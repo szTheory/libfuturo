@@ -403,7 +403,8 @@ endif()
 if(EXPECTED_GABBABOY_ENABLED)
   add_library(gabbaboy_installed_consumer_objects OBJECT EXCLUDE_FROM_ALL
     gabbaboy_session.c gabbaboy_fixture.h gabbaboy_oracle.h
-    gabbaboy_cgb_mbc5_fixture.h gabbaboy_cgb_mbc5_oracle.h)
+    gabbaboy_cgb_mbc5_fixture.h gabbaboy_cgb_mbc5_oracle.h
+    gabbaboy_cgb_mbc1_fixture.h gabbaboy_cgb_mbc1_oracle.h)
   target_link_libraries(gabbaboy_installed_consumer_objects PRIVATE
     libfuturo::libfuturo)
   target_compile_definitions(gabbaboy_installed_consumer_objects PRIVATE
@@ -593,7 +594,7 @@ if(EXPECTED_GABBABOY_ENABLED)
     COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-mbc5-preflight)
   set_tests_properties(gabbaboy_installed_cgb_mbc5_preflight PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior2 native=80/1B/00/02 media=8192 result=pass"
+      "gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior3 native=80/1B/00/02 media=8192 result=pass"
     TIMEOUT 30)
   add_test(NAME gabbaboy_installed_cgb_mbc5_media
     COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-mbc5-media)
@@ -654,11 +655,77 @@ if(EXPECTED_GABBABOY_ENABLED)
       "gabbaboy_source_cgb_mbc5_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failures=copy-import,replacement-matrix result=pass"
     TIMEOUT 90)
 
+  add_test(NAME gabbaboy_installed_cgb_mbc1_preflight
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-mbc1-preflight)
+  set_tests_properties(gabbaboy_installed_cgb_mbc1_preflight PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_preflight: profile=api1/behavior3 native=80/03/00/02 media=8192 result=pass"
+    TIMEOUT 30)
+  add_test(NAME gabbaboy_installed_cgb_mbc1_media
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-mbc1-media)
+  set_tests_properties(gabbaboy_installed_cgb_mbc1_media PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_media: identity=gabbaboy-cgb-mbc1-battery-v1 extent=8192 generation=0,1,2,3 import=changed\\+1 identical=stable ownership=isolated result=pass"
+    TIMEOUT 45)
+  add_test(NAME gabbaboy_installed_cgb_mbc1_admission
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-mbc1-admission)
+  set_tests_properties(gabbaboy_installed_cgb_mbc1_admission PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_admission: accepted=80/03/00/02 rejected=compatibility,cgb-only,nonbattery,rom-64k,ram-32k,rtc,rumble,checksum,truncated,oversize active=preserved result=pass"
+    TIMEOUT 45)
+  add_test(NAME gabbaboy_installed_cgb_mbc1_refusals
+    COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-mbc1-refusals)
+  set_tests_properties(gabbaboy_installed_cgb_mbc1_refusals PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation zero-work=import-window-open result=pass"
+    TIMEOUT 45)
+  add_test(NAME gabbaboy_installed_cgb_mbc1_save_restart
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=cgb-mbc1
+      -DGABBABOY_SAVE_TEST_MODE=restart
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySaveRestart.cmake")
+  set_tests_properties(gabbaboy_installed_cgb_mbc1_save_restart PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_save_restart: fixture-digest=sha256:650f7d8d7782862ea07db1bcdf0c4c48ca72c096051af3d8ef51f266473d4fc2 writer-pid=[0-9]+ restorer-pid=[0-9]+ writer-restorer=distinct-process import-before-advance=pass retained-record=byte-identical idempotent=byte-identical result=pass"
+    TIMEOUT 90)
+  add_test(NAME gabbaboy_installed_cgb_mbc1_save_envelope_refusals
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=cgb-mbc1
+      -DGABBABOY_SAVE_TEST_MODE=refusals
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySaveRestart.cmake")
+  set_tests_properties(gabbaboy_installed_cgb_mbc1_save_envelope_refusals PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,foreign-dmg-mbc1,foreign-cgb-mbc5,extent=0,8191,8193 imports=zero previous=exact ack=exact repeated=preserved continuation=literal result=pass"
+    TIMEOUT 90)
+  add_test(NAME gabbaboy_installed_cgb_mbc1_save_recovery
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=cgb-mbc1
+      -DGABBABOY_SAVE_TEST_MODE=recovery
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySaveRestart.cmake")
+  set_tests_properties(gabbaboy_installed_cgb_mbc1_save_recovery PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_save_recovery: writer-pid=[0-9]+ first-restorer-pid=[0-9]+ failed-writer-pid=[0-9]+ recovery-pid=[0-9]+ processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass retained-record=byte-identical result=pass"
+    TIMEOUT 120)
+  add_test(NAME gabbaboy_installed_cgb_mbc1_save_oracle_controls
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_installed_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=cgb-mbc1
+      -DGABBABOY_SAVE_TEST_MODE=oracle-controls
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGabbaBoySaveRestart.cmake")
+  set_tests_properties(gabbaboy_installed_cgb_mbc1_save_oracle_controls PROPERTIES
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failure=selected-record result=pass"
+    TIMEOUT 90)
+
   # This second consumer proves the production archive links without sanitizer
   # runtimes even when a downstream app uses ordinary toolchain flags.
   add_executable(gabbaboy_installed_link_check
     gabbaboy_session.c gabbaboy_fixture.h gabbaboy_oracle.h
-    gabbaboy_cgb_mbc5_fixture.h gabbaboy_cgb_mbc5_oracle.h)
+    gabbaboy_cgb_mbc5_fixture.h gabbaboy_cgb_mbc5_oracle.h
+    gabbaboy_cgb_mbc1_fixture.h gabbaboy_cgb_mbc1_oracle.h)
   target_link_libraries(gabbaboy_installed_link_check PRIVATE
     libfuturo::libfuturo)
   target_compile_definitions(gabbaboy_installed_link_check PRIVATE
@@ -756,8 +823,25 @@ target_compile_options(nesturbator_installed_link_check PRIVATE
 if(EXPECTED_MUHTARI_ENABLED AND
    EXPECTED_MUHTARI_API_REVISION STREQUAL "7")
   set(_muhtari_source_revision "d5fd241e3f4d701d73867cc2e465c56a6fe6793d")
+  set(_muhtari_a78_fixture_args)
+  set(_muhtari_oracle_fixture_args)
+  if(DEFINED LIBFUTURO_MUHTARI_A78_FIXTURE_FILE AND
+     NOT "${LIBFUTURO_MUHTARI_A78_FIXTURE_FILE}" STREQUAL "")
+    list(APPEND _muhtari_a78_fixture_args
+      --fixture "${LIBFUTURO_MUHTARI_A78_FIXTURE_FILE}")
+    list(APPEND _muhtari_oracle_fixture_args
+      "-DMUHTARI_FIXTURE_FILE=${LIBFUTURO_MUHTARI_A78_FIXTURE_FILE}")
+  endif()
+  set(_muhtari_oracle_helper
+    "${CMAKE_CURRENT_SOURCE_DIR}/ExpectMuhtariOracleFailure.cmake")
+  if(DEFINED LIBFUTURO_MUHTARI_ORACLE_HELPER AND
+     NOT "${LIBFUTURO_MUHTARI_ORACLE_HELPER}" STREQUAL "")
+    set(_muhtari_oracle_helper "${LIBFUTURO_MUHTARI_ORACLE_HELPER}")
+  endif()
   add_executable(muhtari_installed_consumer
-    muhtari_session.c muhtari_fixture.h muhtari_oracle.h)
+    muhtari_session.c muhtari_fixture.h muhtari_oracle.h
+    muhtari_two_button_fixture.h muhtari_select_fixture.h
+    muhtari_select_oracle.h)
   target_link_libraries(muhtari_installed_consumer PRIVATE
     libfuturo::libfuturo)
   target_compile_definitions(muhtari_installed_consumer PRIVATE
@@ -768,27 +852,31 @@ if(EXPECTED_MUHTARI_ENABLED AND
   target_link_options(muhtari_installed_consumer PRIVATE
     -fsanitize=address,undefined)
   add_test(NAME muhtari_installed_consumer
-    COMMAND "$<TARGET_FILE:muhtari_installed_consumer>")
+    COMMAND "$<TARGET_FILE:muhtari_installed_consumer>"
+      ${_muhtari_a78_fixture_args})
   set_tests_properties(muhtari_installed_consumer PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "muhtari_session: source=${_muhtari_source_revision} profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass"
+      "muhtari_session: source=${_muhtari_source_revision} profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass two-button-pins=16 result=pass"
     TIMEOUT 30)
   add_test(NAME muhtari_installed_load_refusals
-    COMMAND "$<TARGET_FILE:muhtari_installed_consumer>" --load-refusals)
+    COMMAND "$<TARGET_FILE:muhtari_installed_consumer>"
+      ${_muhtari_a78_fixture_args} --load-refusals)
   set_tests_properties(muhtari_installed_load_refusals PROPERTIES
     PASS_REGULAR_EXPRESSION
       "muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass"
     TIMEOUT 30)
   add_test(NAME muhtari_installed_frame_boundaries
-    COMMAND "$<TARGET_FILE:muhtari_installed_consumer>" --frame-boundaries)
+    COMMAND "$<TARGET_FILE:muhtari_installed_consumer>"
+      ${_muhtari_a78_fixture_args} --frame-boundaries)
   set_tests_properties(muhtari_installed_frame_boundaries PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass"
+      "muhtari_frame_boundaries: rejected=14 unsupported-input-bits=4 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass"
     TIMEOUT 90)
   add_test(NAME muhtari_installed_oracle_negative_control
     COMMAND "${CMAKE_COMMAND}"
       "-DMUHTARI_SESSION_EXE=$<TARGET_FILE:muhtari_installed_consumer>"
-      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectMuhtariOracleFailure.cmake")
+      ${_muhtari_oracle_fixture_args}
+      -P "${_muhtari_oracle_helper}")
   set_tests_properties(muhtari_installed_oracle_negative_control PROPERTIES
     PASS_REGULAR_EXPRESSION
       "muhtari_oracle_negative_control: detected expected indexed mismatch normal-exit=0 wrong-exit=1"
@@ -796,7 +884,9 @@ if(EXPECTED_MUHTARI_ENABLED AND
 
   # This downstream link intentionally has no sanitizer runtime flags.
   add_executable(muhtari_installed_link_check
-    muhtari_session.c muhtari_fixture.h muhtari_oracle.h)
+    muhtari_session.c muhtari_fixture.h muhtari_oracle.h
+    muhtari_two_button_fixture.h muhtari_select_fixture.h
+    muhtari_select_oracle.h)
   target_link_libraries(muhtari_installed_link_check PRIVATE
     libfuturo::libfuturo)
   target_compile_definitions(muhtari_installed_link_check PRIVATE

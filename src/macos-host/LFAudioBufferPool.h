@@ -12,7 +12,14 @@ extern "C" {
 #endif
 
 #define LF_AUDIO_BUFFER_POOL_CAPACITY 5U
-#define LF_AUDIO_BUFFER_POOL_MAX_FRAMES 801U
+#define LF_AUDIO_BUFFER_POOL_MAX_SUPPORTED_FRAMES 962U
+#if defined(LF_HOST_PROFILE_PAL)
+#define LF_AUDIO_PROFILE_MAX_FRAMES 962U
+#define LF_AUDIO_PROFILE_PREVIOUS_FRAMES 961U
+#else
+#define LF_AUDIO_PROFILE_MAX_FRAMES 801U
+#define LF_AUDIO_PROFILE_PREVIOUS_FRAMES 800U
+#endif
 
 typedef struct lf_audio_buffer_token {
   uint32_t slot;
@@ -37,6 +44,7 @@ typedef struct lf_audio_buffer_pool {
   /* High bit closes admission; low bits count owner-side schedule leases. */
   atomic_uint_fast32_t scheduling_state;
   uint32_t generation;
+  size_t max_frames;
   size_t next_slot;
 } lf_audio_buffer_pool;
 
@@ -47,7 +55,7 @@ typedef enum lf_audio_buffer_claim_result {
   LF_AUDIO_BUFFER_DISARMED = 3
 } lf_audio_buffer_claim_result;
 
-bool lf_audio_buffer_pool_init(lf_audio_buffer_pool *pool);
+bool lf_audio_buffer_pool_init(lf_audio_buffer_pool *pool, size_t max_frames);
 bool lf_audio_buffer_pool_begin_generation(lf_audio_buffer_pool *pool);
 /* Hold a lease across claim, copy, and AVFAudio submission; disarm closes the
    gate and waits until every admitted submission releases its lease. */

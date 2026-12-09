@@ -41,6 +41,8 @@ static int profile_matches(const lf_profile *profile,
                 "muhtari-363b2e338f69ad7a71c4c7df93f76eea6e6fed0a") == 0 &&
          profile->api_revision == 8U && profile->input_mask ==
                                             LF_MUHTARI_PAL_ORACLE_INPUT_MASK &&
+         (profile->input_mask &
+          LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT) == 0U &&
          profile->video_format == LF_VIDEO_INDEX8 &&
          profile->video_width == LF_MUHTARI_PAL_ORACLE_VIDEO_WIDTH &&
          profile->video_height == LF_MUHTARI_PAL_ORACLE_VIDEO_HEIGHT &&
@@ -82,6 +84,30 @@ static void print_pal_fixture_identity(const lf_load_request *request) {
   lf_muhtari_oracle_hex_digest(digest, hex_digest);
   (void)printf("muhtari_api8_pal_fixture_identity: bytes=%zu sha256=%s\n",
                request->content_size_bytes, hex_digest);
+}
+
+static int emit_fixture(const char *path) {
+  uint8_t fixture[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
+  const size_t fixture_bytes =
+      lf_build_muhtari_fixture(fixture, sizeof(fixture));
+  if (path == NULL || path[0] == '\0' ||
+      fixture_bytes != sizeof(fixture)) {
+    return fail("PAL fixture generation");
+  }
+  FILE *output = fopen(path, "wb");
+  if (output == NULL) {
+    return fail("PAL fixture output open");
+  }
+  const size_t written = fwrite(fixture, 1U, fixture_bytes, output);
+  const int close_status = fclose(output);
+  if (written != fixture_bytes || close_status != 0) {
+    return fail("PAL fixture output write");
+  }
+  lf_load_request request = {.struct_size = sizeof(request)};
+  request.content_data = fixture;
+  request.content_size_bytes = fixture_bytes;
+  print_pal_fixture_identity(&request);
+  return 0;
 }
 
 static int load_pal_fixture(lf_instance **instance, uint8_t *fixture) {
@@ -279,8 +305,10 @@ static int progress_matches(lf_instance *instance, uint64_t cumulative_units) {
          result.stop_reason == LF_STOP_BUDGET_REACHED;
 }
 
-static int advance_pair_matches(lf_instance *subject, lf_instance *control,
-                                size_t frame_index) {
+static int advance_pair_sampled_buttons(lf_instance *subject,
+                                        lf_instance *control,
+                                        size_t frame_index,
+                                        uint32_t expected_buttons) {
   uint8_t subject_video[VIDEO_BUFFER_BYTES];
   uint8_t control_video[VIDEO_BUFFER_BYTES];
   int16_t subject_audio[LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY];
@@ -321,8 +349,8 @@ static int advance_pair_matches(lf_instance *subject, lf_instance *control,
          control_result.actual_units == 1U &&
          subject_result.cumulative_units == (uint64_t)frame_index + 1U &&
          control_result.cumulative_units == (uint64_t)frame_index + 1U &&
-         subject_result.sampled_buttons == 0U &&
-         control_result.sampled_buttons == 0U &&
+         subject_result.sampled_buttons == expected_buttons &&
+         control_result.sampled_buttons == expected_buttons &&
          subject_result.video_valid == 1U &&
          control_result.video_valid == 1U &&
          subject_result.audio_valid == 1U &&
@@ -337,6 +365,11 @@ static int advance_pair_matches(lf_instance *subject, lf_instance *control,
              (size_t)LF_MUHTARI_PAL_ORACLE_AUDIO_CAPACITY &&
          memcmp(subject_video, control_video, sizeof(subject_video)) == 0 &&
          memcmp(subject_audio, control_audio, sizeof(subject_audio)) == 0;
+}
+
+static int advance_pair_matches(lf_instance *subject, lf_instance *control,
+                                size_t frame_index) {
+  return advance_pair_sampled_buttons(subject, control, frame_index, 0U);
 }
 
 static int buffer_has_sentinel(const uint8_t *buffer, size_t bytes) {
@@ -542,11 +575,31 @@ static int pal_refusals_preserve_continuation(void) {
   lf_instance *subject = NULL;
   lf_instance *control = NULL;
   size_t frame_index = 0U;
+  const lf_input valid_input = {.struct_size = sizeof(valid_input),
+                                .buttons = UINT32_C(0x0001)};
+  const lf_input select_input = {
+      .struct_size = sizeof(select_input),
+      .buttons = LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT,
+  };
+  const lf_input released_input = {.struct_size = sizeof(released_input),
+                                  .buttons = 0U};
   int ok = 0;
   if (!load_pal_fixture(&subject, subject_fixture) ||
       !load_pal_fixture(&control, control_fixture)) {
     goto cleanup;
   }
+  if (lf_set_input(subject, &valid_input) != LF_OK ||
+      lf_set_input(control, &valid_input) != LF_OK ||
+      lf_set_input(subject, &select_input) != LF_INVALID_ARGUMENT ||
+      !advance_pair_sampled_buttons(subject, control, frame_index,
+                                    valid_input.buttons) ||
+      lf_set_input(subject, &released_input) != LF_OK ||
+      lf_set_input(control, &released_input) != LF_OK) {
+    (void)fprintf(stderr,
+                  "muhtari_api8_pal_profile: Select refusal or pending input preservation failed\n");
+    goto cleanup;
+  }
+  frame_index += 1U;
   if (!reject_pal_configurations(subject, control, subject_fixture,
                                  frame_index)) {
     (void)fprintf(stderr, "muhtari_api8_pal_profile: config refusal failed\n");
@@ -702,7 +755,13 @@ cleanup:
   return ok;
 }
 
-int main(void) {
+int main(int argc, char *argv[]) {
+  if (argc == 3 && strcmp(argv[1], "--emit-fixture") == 0) {
+    return emit_fixture(argv[2]);
+  }
+  if (argc != 1) {
+    return fail("usage: muhtari_api8_pal_consumer [--emit-fixture path]");
+  }
   lf_profile ntsc_default = {.struct_size = sizeof(ntsc_default)};
   lf_profile ntsc_named = {.struct_size = sizeof(ntsc_named)};
   lf_profile pal_profile = {.struct_size = sizeof(pal_profile)};

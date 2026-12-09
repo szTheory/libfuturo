@@ -1695,6 +1695,10 @@ int main(int argc, char **argv) {
       .configuration_id = LF_MUHTARI_API8_CONFIGURATION,
   };
   const lf_input input = {.struct_size = sizeof(input), .buttons = 1U};
+  const lf_input select_input = {
+      .struct_size = sizeof(select_input),
+      .buttons = UINT32_C(0x00020000),
+  };
   const lf_run_request run_request = {
       .struct_size = sizeof(run_request),
       .work_units = 1U,
@@ -1713,6 +1717,8 @@ int main(int argc, char **argv) {
       strcmp(profile.profile_id, LF_MUHTARI_API8_PROFILE) != 0 ||
       profile.core_id == NULL || strcmp(profile.core_id, "muhtari") != 0 ||
       profile.api_revision != 8U || profile.behavior_revision != 6U ||
+      profile.input_mask != UINT32_C(0x000000F1) ||
+      (profile.input_mask & select_input.buttons) != 0U ||
       profile.video_format != LF_VIDEO_INDEX8 ||
       profile.video_width != LF_MUHTARI_API8_VIDEO_WIDTH ||
       profile.video_height != LF_MUHTARI_API8_VIDEO_HEIGHT ||
@@ -1724,6 +1730,9 @@ int main(int argc, char **argv) {
       profile.effective_configuration_id == NULL ||
       strcmp(profile.effective_configuration_id,
              LF_MUHTARI_API8_CONFIGURATION) != 0) {
+    (void)fprintf(stderr,
+                  "muhtari_api8_profile: metadata input_mask=0x%08" PRIx32 " expected=0x000000F1\n",
+                  profile.input_mask);
     return fail("public API 8 profile metadata mismatch", LF_UNSUPPORTED);
   }
   if (lf_build_muhtari_fixture(content, sizeof(content)) != sizeof(content)) {
@@ -1746,6 +1755,11 @@ int main(int argc, char **argv) {
   if (status != LF_OK) {
     (void)lf_destroy(&instance);
     return fail("public digital input submission failed", status);
+  }
+  status = lf_set_input(instance, &select_input);
+  if (status != LF_INVALID_ARGUMENT) {
+    (void)lf_destroy(&instance);
+    return fail("API 8 Select input refusal mismatch", status);
   }
   status = lf_advance(instance, &run_request, &run_result);
   if (status != LF_OK || run_result.requested_units != 1U ||

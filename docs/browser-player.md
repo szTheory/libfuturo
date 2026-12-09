@@ -55,11 +55,17 @@ scripts/check-browser-host-worktree.sh all
 `mac-player` builds the exact dirty-source snapshot, launches visible pinned
 Chrome for Testing `158.0.8127.36` on macOS arm64, exercises the player, and
 retains its build and qualification reports under
-`build/browser-host-worktree/<run-id>/`. It uses generated fixtures, a
-temporary browser profile and HOME, and mock keychain mode. The route does not
-reset or change the system keychain. `all` runs the separate existing API 8
-Linux/amd64 browser route; its report does not qualify the API 7 Mac player.
-The smoke route is only a diagnostic and does not count as full qualification.
+`build/browser-host-worktree/<run-id>/`. Run it from a GUI-capable macOS arm64
+session. It uses generated fixtures, a temporary browser profile and HOME,
+and Chromium's `--use-mock-keychain` mode. Chromium documents this flag as a
+way to avoid its Safe Storage Keychain prompt; it can change subsystem
+behavior, so the result qualifies this test configuration. The report records
+the flag and cleanup, but does not record whether macOS displayed a Keychain
+dialog or prove that every system Keychain access is impossible. If any
+Keychain dialog appears, cancel it and stop the run; never choose a
+reset/default action. The separate `all` route runs the API 8 Linux/amd64
+browser regression; its report does not qualify the API 7 Mac player. The
+smoke route is diagnostic only and does not count as full qualification.
 
 ## Playing
 

@@ -50,6 +50,10 @@ static const uint32_t kWarmNTSCPalette[256] = {
     0xe7c966, 0xf3d675, 0xffe384, 0xffef93,
 };
 
+static const uint32_t kDMGPalette[4] = {
+    0xE0F8D0U, 0x88C070U, 0x346856U, 0x081820U,
+};
+
 @interface LFDisplaySurface ()
 - (instancetype)initWithGeneration:(uint64_t)generation
                              width:(NSUInteger)width
@@ -128,19 +132,59 @@ static const uint32_t kWarmNTSCPalette[256] = {
 + (LFDisplaySurface *)surfaceForRawIndices:(NSData *)rawIndices
                                   rowBytes:(NSUInteger)rowBytes
                                 generation:(uint64_t)generation {
-  const NSUInteger width = LFDisplayWidth;
-  const NSUInteger height = LFDisplayHeight;
-  if (rawIndices == nil || rowBytes < width ||
-      rowBytes > NSUIntegerMax / height) {
+  return [self surfaceForRawIndices:rawIndices
+                              width:LFDisplayWidth
+                             height:LFDisplayHeight
+                           rowBytes:rowBytes
+                         generation:generation];
+}
+
++ (LFDisplaySurface *)surfaceForRawIndices:(NSData *)rawIndices
+                                     width:(NSUInteger)width
+                                    height:(NSUInteger)height
+                                  rowBytes:(NSUInteger)rowBytes
+                                generation:(uint64_t)generation {
+  return [self surfaceForRawIndices:rawIndices
+                              width:width
+                             height:height
+                           rowBytes:rowBytes
+                           palette:LFDisplayPaletteA78
+                         generation:generation];
+}
+
++ (LFDisplaySurface *)surfaceForRawIndices:(NSData *)rawIndices
+                                     width:(NSUInteger)width
+                                    height:(NSUInteger)height
+                                  rowBytes:(NSUInteger)rowBytes
+                                  palette:(LFDisplayPalette)palette
+                                generation:(uint64_t)generation {
+  if (rawIndices == nil || width == 0U || height == 0U || rowBytes < width ||
+      rowBytes > NSUIntegerMax / height ||
+      width > NSUIntegerMax / LFDisplayBytesPerPixel ||
+      (palette != LFDisplayPaletteA78 && palette != LFDisplayPaletteDMG) ||
+      (palette == LFDisplayPaletteDMG &&
+       (width != 160U || height != 144U))) {
     return nil;
   }
   const NSUInteger lastRowStart = (height - 1U) * rowBytes;
   if (lastRowStart > NSUIntegerMax - width ||
-      rawIndices.length < lastRowStart + width) {
+      rawIndices.length < lastRowStart + width ||
+      width * LFDisplayBytesPerPixel > NSUIntegerMax / height) {
     return nil;
   }
 
   NSData *sourceSnapshot = [rawIndices copy];
+  if (palette == LFDisplayPaletteDMG) {
+    const uint8_t *source = sourceSnapshot.bytes;
+    for (NSUInteger y = 0U; y < height; ++y) {
+      const uint8_t *sourceRow = source + y * rowBytes;
+      for (NSUInteger x = 0U; x < width; ++x) {
+        if (sourceRow[x] >= 4U) {
+          return nil;
+        }
+      }
+    }
+  }
   NSMutableData *rgba =
       [NSMutableData dataWithLength:width * height * LFDisplayBytesPerPixel];
   if (rgba == nil) {
@@ -153,7 +197,9 @@ static const uint32_t kWarmNTSCPalette[256] = {
     const uint8_t *sourceRow = source + y * rowBytes;
     uint8_t *destinationRow = destination + y * outputStride;
     for (NSUInteger x = 0U; x < width; ++x) {
-      const uint32_t color = kWarmNTSCPalette[sourceRow[x]];
+      const uint32_t color = palette == LFDisplayPaletteDMG
+                                 ? kDMGPalette[sourceRow[x]]
+                                 : kWarmNTSCPalette[sourceRow[x]];
       destinationRow[x * LFDisplayBytesPerPixel] =
           (uint8_t)((color >> 16U) & 0xFFU);
       destinationRow[x * LFDisplayBytesPerPixel + 1U] =
@@ -205,9 +251,20 @@ static const uint32_t kWarmNTSCPalette[256] = {
 
 + (CGRect)destinationRectForBounds:(CGRect)bounds
                        backingScale:(CGFloat)backingScale {
+  return [self destinationRectForBounds:bounds
+                           backingScale:backingScale
+                                  width:LFDisplayWidth
+                                 height:LFDisplayHeight];
+}
+
++ (CGRect)destinationRectForBounds:(CGRect)bounds
+                       backingScale:(CGFloat)backingScale
+                              width:(NSUInteger)width
+                             height:(NSUInteger)height {
   if (!isfinite(backingScale) || backingScale <= 0.0 ||
       !isfinite(bounds.size.width) || !isfinite(bounds.size.height) ||
-      bounds.size.width <= 0.0 || bounds.size.height <= 0.0) {
+      bounds.size.width <= 0.0 || bounds.size.height <= 0.0 || width == 0U ||
+      height == 0U) {
     return CGRectZero;
   }
   const CGFloat availableWidth =
@@ -219,39 +276,37 @@ static const uint32_t kWarmNTSCPalette[256] = {
     return CGRectZero;
   }
 
-  const CGFloat widthScale = availableWidth / (CGFloat)LFDisplayWidth;
-  const CGFloat heightScale = availableHeight / (CGFloat)LFDisplayHeight;
+  const CGFloat sourceWidth = (CGFloat)width;
+  const CGFloat sourceHeight = (CGFloat)height;
+  const CGFloat widthScale = availableWidth / sourceWidth;
+  const CGFloat heightScale = availableHeight / sourceHeight;
   const CGFloat fitScale = fmin(widthScale, heightScale);
   CGFloat destinationWidth = 0.0;
   CGFloat destinationHeight = 0.0;
   if (fitScale >= 1.0) {
     const CGFloat integralScale = floor(fitScale);
-    destinationWidth = (CGFloat)LFDisplayWidth * integralScale;
-    destinationHeight = (CGFloat)LFDisplayHeight * integralScale;
+    destinationWidth = sourceWidth * integralScale;
+    destinationHeight = sourceHeight * integralScale;
   } else if (widthScale <= heightScale) {
     destinationWidth = availableWidth;
     destinationHeight =
-        floor(destinationWidth * (CGFloat)LFDisplayHeight /
-                  (CGFloat)LFDisplayWidth +
+        floor(destinationWidth * sourceHeight / sourceWidth +
               0.5);
     if (destinationHeight > availableHeight) {
       destinationHeight = availableHeight;
       destinationWidth =
-          floor(destinationHeight * (CGFloat)LFDisplayWidth /
-                    (CGFloat)LFDisplayHeight +
+          floor(destinationHeight * sourceWidth / sourceHeight +
                 0.5);
     }
   } else {
     destinationHeight = availableHeight;
     destinationWidth =
-        floor(destinationHeight * (CGFloat)LFDisplayWidth /
-                  (CGFloat)LFDisplayHeight +
+        floor(destinationHeight * sourceWidth / sourceHeight +
               0.5);
     if (destinationWidth > availableWidth) {
       destinationWidth = availableWidth;
       destinationHeight =
-          floor(destinationWidth * (CGFloat)LFDisplayHeight /
-                    (CGFloat)LFDisplayWidth +
+          floor(destinationWidth * sourceHeight / sourceWidth +
                 0.5);
     }
   }

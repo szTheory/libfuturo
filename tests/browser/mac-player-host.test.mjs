@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PLAYER_SOURCE = await readFile(path.join(ROOT, "examples/web-player/player.mjs"), "utf8");
+const PLAYER_HTML = await readFile(path.join(ROOT, "examples/web-player/index.html"), "utf8");
+const PLAYER_CSS = await readFile(path.join(ROOT, "examples/web-player/player.css"), "utf8");
 
 class FakeElement {
   constructor(selector) {
@@ -18,6 +20,20 @@ class FakeElement {
     this.width = 320;
     this.height = 242;
     this.listeners = new Map();
+    this.dataset = {};
+    this.attributes = new Map();
+    this.classes = new Set();
+    this.classList = {
+      add: name => this.classes.add(name),
+      remove: name => this.classes.delete(name),
+      contains: name => this.classes.has(name),
+      toggle: (name, force) => {
+        const shouldAdd = force === undefined ? !this.classes.has(name) : Boolean(force);
+        if (shouldAdd) this.classes.add(name);
+        else this.classes.delete(name);
+        return shouldAdd;
+      },
+    };
     this.image = null;
     this.context = {
       fillStyle: "",
@@ -33,6 +49,8 @@ class FakeElement {
   }
 
   getContext() { return this.context; }
+  setAttribute(name, value) { this.attributes.set(name, String(value)); }
+  getAttribute(name) { return this.attributes.get(name) ?? null; }
   addEventListener(type, callback) {
     const callbacks = this.listeners.get(type) ?? [];
     callbacks.push(callback);
@@ -110,6 +128,8 @@ class FakeAudioContext {
   }
   async resume() {
     this.resumeCount += 1;
+    if (this.options.resumePromise) await this.options.resumePromise;
+    if (this.state === "closed") return;
     if (this.options.failResumeCount >= this.resumeCount) throw new Error("audio denied");
     this.changeState("running");
   }
@@ -263,6 +283,8 @@ test("runtime readiness gates file selection and content loading does not start 
   const harness = makeHarness({ createModule: () => pendingModule.promise });
   await flushMicrotasks();
   const input = harness.elements.get("#content-file");
+  const heading = harness.elements.get("#session-heading");
+  assert.equal(heading.textContent, "No cartridge selected");
   assert.equal(input.disabled, true);
   assert.equal(harness.elements.get("#start-session").disabled, true);
   pendingModule.resolve(harness.module);
@@ -270,9 +292,81 @@ test("runtime readiness gates file selection and content loading does not start 
   await selectFile(harness, fakeFile("generated.a78", [1, 2, 3]));
   assert.equal(app.runtimeReady, true);
   assert.equal(app.sessionState, "ready");
+  assert.equal(heading.textContent, "Cartridge ready");
   assert.equal(harness.module.calls.loads.length, 1);
   assert.equal(FakeAudioContext.instances.length, 0);
   assert.equal(harness.elements.get("#start-session").hidden, false);
+});
+
+test("runtime initialization failure marks the player unavailable", async () => {
+  FakeAudioContext.instances = [];
+  const harness = makeHarness({ createModule: async () => { throw new Error("Wasm unavailable"); } });
+  const app = await harness.boot;
+  await flushMicrotasks();
+
+  assert.equal(app.runtimeReady, false);
+  assert.equal(app.sessionState, "failed");
+  assert.equal(harness.elements.get("#session-heading").textContent, "Player unavailable");
+  assert.equal(harness.elements.get("#content-file").disabled, true);
+});
+
+test("console actions remain hidden until the guest is running", async () => {
+  FakeAudioContext.instances = [];
+  const harness = await readyHarness();
+  const replacementHelp = harness.elements.get("#file-replacement-help");
+  const heading = harness.elements.get("#session-heading");
+  const pause = harness.elements.get("#pause-session");
+  const resume = harness.elements.get("#resume-session");
+  assert.equal(heading.textContent, "No cartridge selected");
+  assert.equal(replacementHelp.hidden, true);
+  assert.equal(harness.elements.get("#content-file").getAttribute("aria-describedby"),
+    "file-help file-profile-hint file-error");
+  assert.equal(harness.elements.get("#console-actions").hidden, true);
+  assert.equal(pause.classList.contains("button-primary"), false);
+  assert.equal(resume.classList.contains("button-primary"), false);
+  await selectFile(harness, fakeFile("generated.a78", [1]));
+  assert.equal(heading.textContent, "Cartridge ready");
+  assert.equal(replacementHelp.hidden, true);
+  assert.equal(harness.elements.get("#console-actions").hidden, true);
+
+  harness.elements.get("#start-session").dispatch("click");
+  await flushMicrotasks();
+  assert.equal(heading.textContent, "Session running");
+  assert.equal(replacementHelp.hidden, false);
+  assert.equal(harness.elements.get("#content-file").getAttribute("aria-describedby"),
+    "file-help file-profile-hint file-error file-replacement-help");
+  assert.equal(harness.elements.get("#console-actions").hidden, false);
+  assert.equal(pause.classList.contains("button-primary"), true);
+  assert.equal(resume.classList.contains("button-primary"), false);
+
+  harness.elements.get("#pause-session").dispatch("click");
+  assert.equal(heading.textContent, "Session paused");
+  assert.equal(replacementHelp.hidden, false);
+  assert.equal(harness.elements.get("#content-file").getAttribute("aria-describedby"),
+    "file-help file-profile-hint file-error file-replacement-help");
+  assert.equal(harness.elements.get("#console-actions").hidden, true);
+  assert.equal(pause.classList.contains("button-primary"), false);
+  assert.equal(resume.classList.contains("button-primary"), true);
+});
+
+test("active file replacement warns before ending the session and returns to a ready heading", async () => {
+  FakeAudioContext.instances = [];
+  const harness = await readyHarness();
+  await selectFile(harness, fakeFile("first.a78", [1]));
+  harness.elements.get("#start-session").dispatch("click");
+  await flushMicrotasks();
+
+  const replacementHelp = harness.elements.get("#file-replacement-help");
+  assert.equal(replacementHelp.hidden, false);
+  assert.match(PLAYER_HTML, /Choosing another file ends this session and discards gameplay progress\./);
+  await selectFile(harness, fakeFile("second.a78", [2]));
+
+  assert.equal(harness.app.sessionState, "ready");
+  assert.equal(harness.elements.get("#session-heading").textContent, "Cartridge ready");
+  assert.equal(replacementHelp.hidden, true);
+  assert.equal(harness.elements.get("#content-file").getAttribute("aria-describedby"),
+    "file-help file-profile-hint file-error");
+  assert.equal(harness.module.calls.loads.length, 2);
 });
 
 test("unsupported file feedback is fixed, clears the selection, and leaves retry available", async () => {
@@ -285,6 +379,7 @@ test("unsupported file feedback is fixed, clears the selection, and leaves retry
   assert.equal(error.includes(secretName), false);
   assert.equal(harness.elements.get("#content-file").value, "");
   assert.equal(harness.app.sessionState, "empty");
+  assert.equal(harness.elements.get("#session-heading").textContent, "No cartridge selected");
   assert.equal(FakeAudioContext.instances.length, 0);
   await selectFile(harness, fakeFile("retry.a78", [4, 5, 6]));
   assert.equal(harness.app.sessionState, "ready");
@@ -346,15 +441,172 @@ test("hidden-page resume is explicit and key handling leaves Tab and modified sh
   const canvas = harness.elements.get("#playfield");
   const tab = canvas.dispatch("keydown", { code: "Tab", altKey: false, ctrlKey: false, metaKey: false });
   const modified = canvas.dispatch("keydown", { code: "KeyZ", altKey: true, ctrlKey: false, metaKey: false });
+  const shiftModified = canvas.dispatch("keydown", { code: "KeyZ", altKey: false, ctrlKey: false, metaKey: false, shiftKey: true });
   assert.equal(tab.defaultPrevented, undefined);
   assert.equal(modified.defaultPrevented, undefined);
+  assert.equal(shiftModified.defaultPrevented, undefined);
   harness.document.hidden = true;
   harness.app.fireDocument("visibilitychange");
   assert.equal(harness.app.sessionState, "hidden");
   assert.equal(harness.elements.get("#start-session").hidden, true);
   assert.equal(harness.elements.get("#resume-session").hidden, false);
+  assert.equal(harness.elements.get("#resume-session").classList.contains("button-primary"), true);
   assert.equal(harness.frames.size, 0);
   assert.equal(FakeAudioContext.instances[0].sources.length, 0);
+});
+
+test("profile copy and selected-file emphasis match the UI contract", async () => {
+  const harness = await readyHarness();
+  const fileInput = harness.elements.get("#content-file");
+  const start = harness.elements.get("#start-session");
+  assert.match(PLAYER_HTML, /<p class="profile">Atari 7800 · NTSC<\/p>/);
+  assert.match(PLAYER_HTML, /id="file-profile-hint" class="fine-print">\s*This player accepts local Atari 7800 NTSC \.a78 content through its supported profile\./);
+  assert.match(PLAYER_HTML, /aria-describedby="file-help file-profile-hint file-error"/);
+  assert.match(PLAYER_HTML, /<label class="file-label" for="content-file">Choose local \.a78 file<\/label>/);
+  assert.equal(fileInput.dataset.contentReady, "false");
+  assert.equal(start.hidden, true);
+  assert.match(PLAYER_CSS, /\.button-small\s*\{\s*min-height:\s*44px/);
+  assert.match(PLAYER_HTML, /id="start-session" class="button button-primary"/);
+  assert.match(PLAYER_CSS, /\.file-input::file-selector-button\s*\{[^}]*background:\s*var\(--accent\);[^}]*color:\s*#101820;/s);
+  assert.match(PLAYER_CSS, /\.file-input\[data-content-ready="true"\]::file-selector-button\s*\{[^}]*border:\s*1px solid #8797a3;[^}]*background:\s*#263843;[^}]*color:\s*var\(--text\);/s);
+  const narrowRules = PLAYER_CSS.match(/@media \(max-width: 360px\)\s*\{([\s\S]*?)\n\}/)?.[1];
+  assert.ok(narrowRules, "the approved 360px rule must remain in place");
+  assert.match(narrowRules, /\.file-input::file-selector-button\s*\{[^}]*margin-right:\s*4px;[^}]*padding-left:\s*8px;[^}]*padding-right:\s*8px;/s);
+  assert.match(narrowRules, /\.file-input\s*\{[^}]*color:\s*transparent;[^}]*\}/s,
+    "only the narrow native picker status text should be suppressed");
+  assert.match(PLAYER_CSS, /\.file-input\s*\{[^}]*min-width:\s*0;[^}]*min-height:\s*44px/s);
+  assert.match(PLAYER_CSS, /\.file-input::file-selector-button\s*\{[^}]*min-height:\s*44px/s);
+  assert.match(PLAYER_HTML, /class="session-actions" aria-label="Session actions"[\s\S]*?class="console-actions" aria-label="Atari 7800 controls"[\s\S]*?class="audio-status"/);
+  assert.match(PLAYER_CSS, /\.audio-status\s*\{[^}]*border-top:\s*1px solid/s);
+
+  await selectFile(harness, fakeFile("generated.a78", [1]));
+  assert.equal(fileInput.dataset.contentReady, "true");
+  assert.equal(start.hidden, false);
+  assert.equal(harness.elements.get("#player-status").textContent,
+    "A78 selected. Start a session when the emulator is ready.");
+
+  harness.elements.get("#stop-session").dispatch("click");
+  assert.equal(fileInput.dataset.contentReady, "false");
+  assert.equal(start.hidden, true);
+});
+
+test("hiding the page invalidates a session start while audio resume is pending", async () => {
+  FakeAudioContext.instances = [];
+  const pendingResume = deferred();
+  const harness = await readyHarness({ audioOptions: { resumePromise: pendingResume.promise } });
+  await selectFile(harness, fakeFile("generated.a78", [1]));
+  harness.elements.get("#start-session").dispatch("click");
+  await flushMicrotasks();
+
+  assert.equal(harness.app.sessionState, "ready");
+  assert.equal(harness.frames.size, 0);
+
+  harness.document.hidden = true;
+  harness.app.fireDocument("visibilitychange");
+  pendingResume.resolve();
+  await flushMicrotasks();
+
+  assert.equal(harness.app.sessionState, "hidden");
+  assert.equal(harness.frames.size, 0);
+  assert.equal(FakeAudioContext.instances[0].state, "closed");
+});
+
+test("pagehide retires a session start while audio resume is pending", async () => {
+  FakeAudioContext.instances = [];
+  const pendingResume = deferred();
+  const harness = await readyHarness({ audioOptions: { resumePromise: pendingResume.promise } });
+  await selectFile(harness, fakeFile("generated.a78", [1]));
+  harness.elements.get("#start-session").dispatch("click");
+  await flushMicrotasks();
+
+  harness.app.fireWindow("pagehide");
+  pendingResume.resolve();
+  await flushMicrotasks();
+
+  assert.equal(harness.app.sessionState, "hidden");
+  assert.equal(harness.frames.size, 0);
+  assert.equal(FakeAudioContext.instances[0].state, "closed");
+});
+
+test("hiding the page suspends a pending explicit audio resume", async () => {
+  FakeAudioContext.instances = [];
+  const harness = await readyHarness();
+  await selectFile(harness, fakeFile("generated.a78", [1]));
+  harness.elements.get("#start-session").dispatch("click");
+  await flushMicrotasks();
+  const context = FakeAudioContext.instances[0];
+  const pendingResume = deferred();
+  context.options.resumePromise = pendingResume.promise;
+  context.changeState("suspended");
+
+  harness.elements.get("#resume-audio").dispatch("click");
+  await flushMicrotasks();
+  harness.document.hidden = true;
+  harness.app.fireDocument("visibilitychange");
+  pendingResume.resolve();
+  await flushMicrotasks();
+
+  assert.equal(harness.app.sessionState, "hidden");
+  assert.equal(context.state, "suspended");
+});
+
+test("a stale explicit audio resume cannot suspend a reopened session", async () => {
+  FakeAudioContext.instances = [];
+  const harness = await readyHarness();
+  await selectFile(harness, fakeFile("first.a78", [1]));
+  harness.elements.get("#start-session").dispatch("click");
+  await flushMicrotasks();
+  const oldContext = FakeAudioContext.instances[0];
+  const lateResume = deferred();
+  oldContext.options.resumePromise = lateResume.promise;
+  oldContext.changeState("suspended");
+
+  harness.elements.get("#resume-audio").dispatch("click");
+  await flushMicrotasks();
+  harness.elements.get("#stop-session").dispatch("click");
+  await selectFile(harness, fakeFile("second.a78", [2]));
+  harness.elements.get("#start-session").dispatch("click");
+  await flushMicrotasks();
+  const currentContext = FakeAudioContext.instances[1];
+  assert.equal(currentContext.state, "running");
+
+  lateResume.resolve();
+  await flushMicrotasks();
+
+  assert.equal(oldContext.state, "closed");
+  assert.equal(currentContext.state, "running");
+  assert.equal(harness.app.sessionState, "running");
+});
+
+test("audio scheduling keeps a hard cap on queued frame sources", async () => {
+  FakeAudioContext.instances = [];
+  const harness = await readyHarness();
+  await selectFile(harness, fakeFile("generated.a78", [1]));
+  harness.elements.get("#start-session").dispatch("click");
+  await flushMicrotasks();
+
+  for (let frame = 0; frame < 32; frame += 1) {
+    assert.equal(harness.app.runNextFrame(2000 + frame * 20), true);
+  }
+
+  const sources = FakeAudioContext.instances[0].sources;
+  assert.ok(sources.length <= 8, `scheduled ${sources.length} sources without playback advancing`);
+  assert.ok(sources.every(source => source.startedAt <= 10.16), "audio queue exceeded its bounded lookahead");
+});
+
+test("window blur clears queued console switches before the next guest frame", async () => {
+  FakeAudioContext.instances = [];
+  const harness = await readyHarness();
+  await selectFile(harness, fakeFile("generated.a78", [1]));
+  harness.elements.get("#start-session").dispatch("click");
+  await flushMicrotasks();
+  harness.elements.get("#reset-console").dispatch("click");
+  harness.elements.get("#select-console").dispatch("click");
+
+  harness.app.fireWindow("blur");
+  assert.equal(harness.app.runNextFrame(2000), true);
+
+  assert.equal(harness.module.calls.advances[0], 0);
 });
 
 test("audio refusal reports actual suspension and a later gesture can resume it", async () => {

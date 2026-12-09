@@ -103,7 +103,7 @@ preflight_output=$("$consumer" --cgb-mbc5-preflight 2>&1) || {
   fail_stage 'public CGB MBC5 admission/profile check failed'
 }
 printf '%s\n' "$preflight_output"
-grep -Fq 'gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior2 native=80/1B/00/02 media=8192 result=pass' <<<"$preflight_output" ||
+grep -Fq 'gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior3 native=80/1B/00/02 media=8192 result=pass' <<<"$preflight_output" ||
   fail_stage 'public CGB MBC5 admission marker was missing'
 
 stage=native-media

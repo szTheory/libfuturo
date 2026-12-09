@@ -80,7 +80,8 @@ export function consumerReport({
       runner_name: { applicability: "not-applicable", value: null },
       image_version: { applicability: "not-applicable", value: null },
       github_actions: {
-        applicability: "not-applicable", sha: null, run_id: null, run_attempt: null,
+        applicability: "not-applicable", sha: null, ref: null, workflow_ref: null,
+        run_id: null, run_attempt: null,
         workflow: null, job: null, event_name: null,
       },
     },
@@ -365,6 +366,7 @@ export async function createPassingRun({
       root,
       reportPath,
       evidenceDirectory,
+      consumerReport: consumer,
       report,
       finalizeOutput: finalized.stdout,
       cleanup: () => rmSync(root, { recursive: true, force: true }),

@@ -246,6 +246,9 @@ static int lf_write_status(NSString *statusPath, const char *state,
       [NSWorkspaceOpenConfiguration configuration];
   configuration.createsNewApplicationInstance = YES;
   configuration.arguments = arguments;
+  if ([arguments containsObject:@"--test-player-full-screen"]) {
+    configuration.activates = YES;
+  }
   self.launchCompleted = NO;
   self.launchError = nil;
   self.application = nil;
@@ -300,6 +303,28 @@ static int lf_write_status(NSString *statusPath, const char *state,
   }
   if (self.application.isTerminated) {
     return [self publishState:"terminated" errorCode:0];
+  }
+
+  if ([arguments containsObject:@"--test-player-full-screen"]) {
+    const BOOL activationRequested = [self.application
+        activateWithOptions:NSApplicationActivateAllWindows];
+    const uint64_t activationDeadline =
+        lf_monotonic_milliseconds() + UINT64_C(3000);
+    while (!self.application.isActive &&
+           lf_monotonic_milliseconds() < activationDeadline) {
+      (void)CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.02, true);
+      if (![self readControlRequests]) {
+        return NO;
+      }
+      if (!self.failed) {
+        (void)poll(NULL, 0U, 30);
+      }
+    }
+    if (!self.application.isActive) {
+      (void)fprintf(stderr,
+                    "native smoke supervisor: full-screen app activation timed out requested=%d\n",
+                    activationRequested);
+    }
   }
 
   if (self.terminationRequested) {

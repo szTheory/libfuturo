@@ -22,25 +22,34 @@ Muhtari-specific values and behavior.
 | Source origin / commit | `https://github.com/szTheory/muhtari.git` / `d5fd241e3f4d701d73867cc2e465c56a6fe6793d` |
 | API / behavior revision | `7` / `6` |
 | Effective configurations | Default: `muhtari-ntsc-joystick-default`; diagnostic: `muhtari-ntsc-battery-diagnostic` |
-| Default region, firmware, devices | NTSC, no BIOS, one-button joystick on each port |
+| Default region, firmware, devices | NTSC, no BIOS, two-button ProLine on each port |
 | Maximum content extent | 1,048,704 bytes |
 
 The adapter requires the exact Muhtari API and a nonzero reported behavior
 revision, and checks the fixed NTSC dimensions, cadence and sound format at
 creation and before load. It does not add mutable emulator options. A NULL
 configuration ID selects `muhtari-ntsc-joystick-default`; that identifier is
-also accepted explicitly. The battery-diagnostic selector is also accepted;
-other well-formed IDs return `LF_UNSUPPORTED`. Profile and capability queries
-use the same selector as load so their metadata describes the effective
-configuration.
+also accepted explicitly for compatibility with existing callers. Despite its
+historical name, this API 7 configuration selects a two-button ProLine on both
+ports. Button 1 is physical right fire and Button 2 is physical left fire. The
+battery-diagnostic selector is also accepted; other well-formed IDs return
+`LF_UNSUPPORTED`. Profile and capability queries use the same selector as load
+so their metadata describes the effective configuration.
 
 | Selector | Input mask | Device topology | In-memory media copy/import |
 |---|---:|---|---|
-| `NULL` or `muhtari-ntsc-joystick-default` | `0xF1F1` | NTSC, no BIOS, joystick on both ports, HSC off, expansion off | Unsupported; `media_extent_bytes=0` |
+| `NULL` or `muhtari-ntsc-joystick-default` | `0x3F3F3` | NTSC, no BIOS, two-button ProLine on both ports, HSC off, expansion off | Unsupported; `media_extent_bytes=0` |
 | `muhtari-ntsc-battery-diagnostic` | `0xF1` | NTSC, no BIOS, joystick on Muhtari port 1 (libfuturo input port 0), HSC plus SaveKey on Muhtari port 2 | Supported; exact loaded extent is 34,816 bytes |
 
-The battery diagnostic is additive: the Phase 5 default selector, two-port
-joystick behavior, and unsupported media capability remain unchanged.
+The battery diagnostic is additive: it retains its own `0xF1` mask and
+joystick/SaveKey topology. The API 7 default selector keeps its historical
+configuration ID while using the two-button ProLine topology.
+
+Console Select is logical input bit `0x00020000`, accepted only by the normal
+API 7 `muhtari-ntsc-v1` configuration. Submit it through `lf_set_input`; the
+the core samples it at the start of the next positive guest advance. API 7 PAL,
+the battery diagnostic, and the separate API 8 NTSC and PAL profiles do not
+advertise or accept this bit.
 
 Muhtari is an optional SDK dependency. The base configuration leaves it off.
 An enabled installation includes a colocated `muhtari::muhtari` static target,
@@ -51,8 +60,9 @@ tree before configuration.
 ## Content loading and replacement
 
 The caller supplies a nonempty in-memory A78 image. The adapter enforces the
-1,048,704-byte limit before parsing. The default selector uses NTSC, both
-joystick ports, HSC off and expansion off; the battery-diagnostic selector
+1,048,704-byte limit before parsing. The default selector uses NTSC,
+two-button ProLine devices on both ports, HSC off and expansion off; the
+battery-diagnostic selector
 uses the diagnostic topology in the table above. Muhtari validates the image
 and copies accepted content during the load call; the caller may then release
 or change its bytes.
@@ -94,8 +104,8 @@ native API is not a sandbox.
 
 | Field | Selected profile behavior |
 |---|---|
-| Input mask (default configuration) | `0xF1F1`: port 0 bit 0 Button 1, bits 4–7 Up/Down/Left/Right; port 1 uses the same controls at bits 8 and 12–15. |
-| Input mask (battery diagnostic configuration) | `0xF1`: port 0 bit 0 Button 1 and bits 4–7 Up/Down/Left/Right; no port 1 input bits are supported. |
+| Input mask (default configuration) | `0x3F3F3`: port 0 bit 0 Button 1 (physical right fire), bit 1 Button 2 (physical left fire), bits 4–7 Up/Down/Left/Right; port 1 uses Button 1/2 at bits 8/9 and directions at bits 12–15; bit 16 is the global console Reset switch and bit 17 is console Select. |
+| Input mask (battery diagnostic configuration) | `0xF1`: port 0 bit 0 Button 1 and bits 4–7 Up/Down/Left/Right; no port 1 or console-switch bits are supported. |
 | Input sample point | The first packet is applied before fast boot's first opcode. Later packets are sampled at the start of the next positive advance, at VBLANK. `lf_set_input` alone does no guest work. |
 | Work unit | One completed profile frame-advance interval; maximum one unit per call, one-unit atomic quantum, zero reported overshoot. |
 | Cadence | Steady state is `39375000/656711` frames per second. This rational cadence does not make the first partial interval a full-length frame. |
@@ -105,6 +115,10 @@ native API is not a sandbox.
 | Video extent | Required checked extent is `(height - 1) * stride + width`. Only active pixels are written; row padding and trailing bytes remain unchanged. |
 | Audio | Native-endian signed 16-bit mono interleaved PCM at `48000/1` Hz; maximum 801 samples per positive call. |
 | Audio capacity | Every positive call requires room for 801 samples, including startup. Only produced samples are copied; the caller tail stays unchanged. |
+
+The separate API 8 NTSC battery diagnostic uses input mask `0xF1`; its PAL
+profile retains the two-port joystick input mask `0xF1F1`. Neither API 8 path
+advertises or accepts Reset, Select, or Button 2.
 
 The first successful interval after load is a partial startup interval of
 8,190 guest ticks and 54 samples. Later steady intervals cover 119,402 ticks

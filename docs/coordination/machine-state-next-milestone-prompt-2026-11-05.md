@@ -1,0 +1,11 @@
+# Prompt to resume the LibFuturo machine-state milestone discussion
+
+Read docs/coordination/machine-state-next-milestone-context-2026-11-05.md, then re-read the current machine-state STATE.md, v1.4 audit, current product roadmap and any newer project-owned handoff. The context note is a dated recommendation, not an accepted scope.
+
+Continue the existing $gsd-new-milestone discussion for the machine-state workstream. Keep Phase numbering after Phase 11. Compare a same-build, battery-free fresh-process snapshot proof with (a) resolving battery-backed media rollback/recovery first and (b) requalifying a contrasting core such as released Muhtari API 8. Treat shared authorship, core-side API availability, and planned or unmerged APIs as context only; require an exact released pin/profile and LibFuturo consumer evidence for qualification. Recommend one milestone-sized outcome and explain the adopter value, exact identity/compatibility boundary, prerequisites, exclusions and cheapest decisive evidence.
+
+If fresh-process restore is the recommendation, explicitly address the current same-process/same-instance/successful-load-session restriction. Decide what state identity must allow a new process and instance to restore; do not assume the current per-instance epoch is a unique process or content identity. Keep battery-backed snapshots unsupported unless their effect on battery RAM and host save-generation/revision recovery is resolved.
+
+Refresh the rolling product roadmap with immediate/near/mid/long ordering after the owner accepts the milestone outcome. Keep the v1.3 NES-through-LibFuturo route and its existing Nesturbator package/profile/scenario gate separate. Carry API semantic-alignment feedback into future core milestones as a recommendation only; do not freeze common signatures, ABI or state format without demonstrated adapter friction.
+
+Present any remaining material owner choice before creating v1.5 requirements and its milestone roadmap. Once the owner accepts one outcome, continue through the existing GSD workflow to create those planning artifacts and update the rolling roadmap. Do not execute implementation or touch sibling repositories, hosted CI, hardware, releases or publication. Preserve all current stops and limits.

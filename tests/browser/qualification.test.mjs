@@ -588,6 +588,17 @@ test("rejects absent, null, and incorrectly typed identity or child facts", asyn
 test("rejects single-field mutations across source, runner, build, browser, and runtime identity", async t => {
   const fixture = await makePassingRun(t);
   const digest = value => value.repeat(64);
+  const hostedRunner = (source, overrides = {}) => ({
+    kind: "github-actions", os: "ubuntu", architecture: "x64",
+    runner_name: { applicability: "observed", value: "GitHub Actions 2" },
+    image_version: { applicability: "observed", value: "20261101.1" },
+    github_actions: {
+      applicability: "applicable", sha: source, ref: "refs/heads/main",
+      workflow_ref: "owner/repo/.github/workflows/browser.yml@refs/heads/main",
+      run_id: "12345", run_attempt: 1, workflow: "Browser qualification",
+      job: "browser", event_name: "push", ...overrides,
+    },
+  });
   const mutations = [
     ["source commit", report => { report.identity.source_commit = "0".repeat(40); }],
     ["source tree", report => { report.identity.source_tree = "0".repeat(40); }],
@@ -644,18 +655,25 @@ test("rejects single-field mutations across source, runner, build, browser, and 
         runner_name: { applicability: "observed", value: "GitHub Actions 2" },
         image_version: { applicability: "observed", value: "20261101.1" },
         github_actions: {
-          applicability: "applicable", sha: "b".repeat(40), run_id: "12345", run_attempt: 1,
+          applicability: "applicable", sha: "b".repeat(40), ref: "refs/heads/main",
+          workflow_ref: "owner/repo/.github/workflows/browser.yml@refs/heads/main",
+          run_id: "12345", run_attempt: 1,
           workflow: "browser", job: "qualify", event_name: "push",
         },
       };
     }],
+    ["hosted ref", report => { report.identity.outer_runner = hostedRunner(report.identity.source_commit, { ref: null }); }],
+    ["hosted workflow ref", report => { report.identity.outer_runner = hostedRunner(report.identity.source_commit, { workflow_ref: null }); }],
     ["hosted retry attempt", report => {
       report.identity.outer_runner = {
         kind: "github-actions", os: "ubuntu", architecture: "x64",
         runner_name: { applicability: "not-provided", value: null },
         image_version: { applicability: "not-provided", value: null },
         github_actions: {
-          applicability: "applicable", sha: report.identity.source_commit, run_id: "12345", run_attempt: 2,
+          applicability: "applicable", sha: report.identity.source_commit,
+          ref: "refs/heads/main",
+          workflow_ref: "owner/repo/.github/workflows/browser.yml@refs/heads/main",
+          run_id: "12345", run_attempt: 2,
           workflow: "browser", job: "qualify", event_name: "push",
         },
       };

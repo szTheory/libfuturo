@@ -20,11 +20,21 @@ red/green/blue byte order. Each RGB555 channel expands independently as
 installed consumers on local macOS arm64; see the
 [CGB support record](support/gabbaboy-cgb-v1.md) for the exact qualification.
 
-This profile does not claim CGB save persistence, RTC behavior, machine
-snapshots, game-level compatibility, physical hardware or perceptual accuracy,
-browser support, another platform, hosted qualification, or release
-qualification. It adds no public API, ABI, or enum change and does not change
-the pinned dependency.
+The profile reports API revision 1 and behavior revision 3. Its battery-backed
+behavior covers two exact tuples: native CGB MBC5 `$80/$1B/$00/$02` and native CGB MBC1 `$80/$03/$00/$02`, each with a 32 KiB ROM and exactly 8 KiB of RAM. Their media
+identities are `gabbaboy-cgb-mbc5-battery-v1` and
+`gabbaboy-cgb-mbc1-battery-v1`; the profile-level media extent remains zero
+because the loaded cartridge selects the span. The Phase 7 CGB MBC1 qualification record contains the result and exact tested identities:
+[CGB MBC1 qualification record](../.planning/workstreams/gabbaboy/phases/07-cgb-mbc1-battery-save-and-restart/07-QUALIFICATION.md).
+See the [CGB support record](support/gabbaboy-cgb-v1.md) for host ownership,
+restore ordering, recovery limits, and the full compatibility boundary.
+
+This profile does not claim other mapper or bank geometries, compatibility-mode
+battery, RTC or rumble behavior, machine snapshots, crash/power-loss durability,
+cross-process locking, game-level compatibility, physical hardware or
+perceptual accuracy, browser support, another platform, hosted qualification,
+or release qualification. It adds no public API, ABI, or enum change and does
+not change the pinned dependency.
 
 `gabbaboy-dmg-v1` is an optional, default-off native profile built from
 GabbaBoy v0.3.0 source commit
@@ -76,7 +86,7 @@ declaration revisions, not GabbaBoy ABI or revision values. The MBC5 media
 addition advances the DMG behavior revision from 2 to 3; the optional DMG MBC1
 snapshot route below advances it from 3 to 4. API revision 1, public struct
 layouts, enums, and function signatures remain unchanged. The separately
-selected CGB profile remains at behavior revision 2.
+selected CGB profile remains at behavior revision 3.
 GabbaBoy has no stable binary ABI or runtime version-query API. The LibFuturo
 build identity therefore binds the full upstream commit and version, source,
 public headers, target configuration, selected profile, LibFuturo sources, and
@@ -205,8 +215,8 @@ exceptions:
   with identity `gabbaboy-dmg-mbc5-battery-v1`.
 
 Other mapper, RAM, battery, RTC, rumble, or CGB topologies are outside this
-profile and return `LF_UNSUPPORTED`; the separately selected CGB profile
-remains ROM-only and makes no battery-persistence claim. Malformed or truncated
+DMG profile and return `LF_UNSUPPORTED`; the separately selected CGB profile
+has its own exact native MBC1 and MBC5 support boundaries above. Malformed or truncated
 input returns `LF_INVALID_ARGUMENT`; content above the 32 KiB bound returns
 `LF_LIMIT_EXCEEDED`. Refusal occurs before replacing the active content, so a
 rejected load preserves a loaded continuation.

@@ -1,24 +1,40 @@
 # Experimental, digest-pinned Nesturbator release package for local macOS arm64.
-# The exact archive SHA is the trust boundary for extraction; this route does
-# not claim a release-bound provider receipt or formal NES qualification.
+# The archive and paired release receipt bind the exact source and package;
+# provider candidate-only semantics and experimental NES scope remain intact.
 
-set(_nesturbator_package_version "0.1.15")
+include("${CMAKE_CURRENT_LIST_DIR}/NesturbatorReleaseReceipt.cmake")
+
+set(_nesturbator_package_version "0.1.20")
 set(_nesturbator_package_source_revision
-  "9bc313fcf4e128fb1655ec2d68759f0f33a82734")
+  "939bfbed1c72586fa101959794b60039f31754e8")
 set(_nesturbator_package_archive_name
-  "nesturbator-0.1.15-library-macos-arm64.zip")
+  "nesturbator-0.1.20-library-macos-arm64.zip")
 set(_nesturbator_package_archive_sha256
-  "886e5a4ac71e0243f4ae02f5446c0441896a52256a8ba6c924e6bafd4028f50c")
+  "a9d148778738d3946b03d9bfbfa3942ec456df709e4ce5c0607d87216994194f")
 set(_nesturbator_package_profile_id "nesturbator-ntsc-v1")
 
 function(_lf_nesturbator_package_fail message_text)
   message(FATAL_ERROR "Nesturbator experimental package: ${message_text}")
 endfunction()
 
+# The release archive ships its CMake exports and library under lib. The
+# installed SDK and native player also use the canonical receipt/notice layout.
+if(NOT CMAKE_INSTALL_LIBDIR STREQUAL "lib")
+  _lf_nesturbator_package_fail("package mode requires CMAKE_INSTALL_LIBDIR=lib")
+endif()
+if(NOT CMAKE_INSTALL_DATADIR STREQUAL "share")
+  _lf_nesturbator_package_fail("package mode requires CMAKE_INSTALL_DATADIR=share")
+endif()
+
 if(NOT DEFINED LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE OR
    "${LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE}" STREQUAL "")
   _lf_nesturbator_package_fail(
     "LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE is required when package mode is enabled")
+endif()
+if(NOT DEFINED LIBFUTURO_NESTURBATOR_PACKAGE_RECEIPT OR
+   "${LIBFUTURO_NESTURBATOR_PACKAGE_RECEIPT}" STREQUAL "")
+  _lf_nesturbator_package_fail(
+    "LIBFUTURO_NESTURBATOR_PACKAGE_RECEIPT is required when package mode is enabled")
 endif()
 if(NOT EXISTS "${LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE}" OR
    IS_DIRECTORY "${LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE}")
@@ -31,7 +47,7 @@ if(NOT _nesturbator_archive_name STREQUAL _nesturbator_package_archive_name)
     "archive name differs from the selected release asset")
 endif()
 file(SIZE "${LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE}" _nesturbator_archive_size)
-if(NOT _nesturbator_archive_size EQUAL 126460)
+if(NOT _nesturbator_archive_size EQUAL 126686)
   _lf_nesturbator_package_fail(
     "archive byte length differs from the selected release asset")
 endif()
@@ -89,8 +105,18 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
     "use a fresh dedicated Release build directory for package mode")
 endif()
 
+set(_nesturbator_private_receipt
+  "${CMAKE_BINARY_DIR}/provider-ntsc-release.json")
+lf_nesturbator_prepare_release_receipt(
+  "${LIBFUTURO_NESTURBATOR_PACKAGE_RECEIPT}"
+  "${_nesturbator_private_receipt}"
+  LIBFUTURO_NESTURBATOR_RECEIPT_SHA256)
+file(READ "${_nesturbator_private_receipt}" _nesturbator_release_receipt_json)
+set(LIBFUTURO_NESTURBATOR_RECEIPT_RELATIVE_PATH
+  "${CMAKE_INSTALL_DATADIR}/libfuturo/nesturbator/provider-ntsc-release.json")
+
 set(_nesturbator_package_root
-  "${CMAKE_BINARY_DIR}/_libfuturo_nesturbator_v0.1.15")
+  "${CMAKE_BINARY_DIR}/_libfuturo_nesturbator_v0.1.20")
 if(EXISTS "${_nesturbator_package_root}")
   _lf_nesturbator_package_fail(
     "the extraction directory already exists; configure with a fresh build directory")
@@ -154,6 +180,11 @@ foreach(_relative_path IN LISTS _nesturbator_required_files)
     _lf_nesturbator_package_fail("package member escapes extraction root: ${_relative_path}")
   endif()
 endforeach()
+
+# Receipt member hashes are checked after the exact archive has been extracted
+# and before the provider config or imported target is loaded.
+lf_nesturbator_validate_release_receipt_members(
+  "${_nesturbator_private_receipt}" "${_nesturbator_package_root}")
 
 set(_nesturbator_provider_json
   "${_nesturbator_package_root}/docs/provider-ntsc.json")
@@ -224,12 +255,12 @@ if(NOT _nesturbator_header_identity_text MATCHES
    NOT _nesturbator_header_identity_text MATCHES
    "NESTURBATOR_VERSION_MINOR 1" OR
    NOT _nesturbator_header_identity_text MATCHES
-   "NESTURBATOR_VERSION_PATCH 15" OR
+   "NESTURBATOR_VERSION_PATCH 20" OR
    NOT _nesturbator_header_identity_text MATCHES
    "NESTURBATOR_ABI_VERSION 1" OR
    NOT _nesturbator_header_identity_text MATCHES
    "NESTURBATOR_BEHAVIOUR_REVISION 10")
-  _lf_nesturbator_package_fail("public header identity differs from v0.1.15")
+  _lf_nesturbator_package_fail("public header identity differs from v0.1.20")
 endif()
 
 find_program(_nesturbator_bash NAMES bash REQUIRED)

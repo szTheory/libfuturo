@@ -13,7 +13,7 @@
     <main class="page">
       <header class="page-header">
         <h1>Atari 7800</h1>
-        <p class="profile">Muhtari · NTSC · two-button controls</p>
+        <p class="profile">Atari 7800 · NTSC</p>
       </header>
 
       <p id="player-status" class="status" role="status" aria-live="polite" aria-atomic="true">
@@ -22,7 +22,7 @@
 
       <div class="player-layout">
         <section class="controls-panel" aria-label="Game controls">
-          <h2>No cartridge selected</h2>
+          <h2 id="session-heading">No cartridge selected</h2>
           <p id="file-help" class="body-copy">
             Choose a local .a78 file to begin. Its bytes stay in memory for this tab and are not uploaded or saved.
           </p>
@@ -32,9 +32,16 @@
             class="file-input"
             type="file"
             accept=".a78"
-            aria-describedby="file-help file-error"
+            data-content-ready="false"
+            aria-describedby="file-help file-profile-hint file-error"
             disabled
           />
+          <p id="file-profile-hint" class="fine-print">
+            This player accepts local Atari 7800 NTSC .a78 content through its supported profile.
+          </p>
+          <p id="file-replacement-help" class="fine-print" hidden>
+            Choosing another file ends this session and discards gameplay progress.
+          </p>
           <p id="file-error" class="error" hidden></p>
 
           <div class="session-actions" aria-label="Session actions">

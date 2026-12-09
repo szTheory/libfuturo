@@ -30,7 +30,11 @@
 #define LF_BUILD_ID "unversioned"
 #endif
 
+#if LF_MUHTARI_API_REVISION == 8
 #define LF_MUHTARI_INPUT_MASK UINT32_C(0x0000F1F1)
+#else
+#define LF_MUHTARI_INPUT_MASK UINT32_C(0x0001F3F3)
+#endif
 #define LF_MUHTARI_DIAGNOSTIC_INPUT_MASK UINT32_C(0x000000F1)
 #define LF_MUHTARI_BATTERY_EXTENT ((size_t)34816U)
 #define LF_MUHTARI_BATTERY_LAYOUT_VERSION 1U
@@ -247,6 +251,24 @@ static const char *configuration_id_for(
   }
 }
 
+static uint32_t muhtari_logical_input_mask(
+    lf_muhtari_profile profile, lf_muhtari_configuration configuration) {
+  if (configuration == LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC) {
+    return LF_MUHTARI_DIAGNOSTIC_INPUT_MASK;
+  }
+
+  uint32_t input_mask = LF_MUHTARI_INPUT_MASK;
+#if LF_MUHTARI_API_REVISION == 7
+  if (profile == LF_MUHTARI_PROFILE_NTSC &&
+      configuration == LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT) {
+    input_mask |= LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT;
+  }
+#else
+  (void)profile;
+#endif
+  return input_mask;
+}
+
 static int checked_video_extent(lf_muhtari_profile profile, size_t stride,
                                 size_t *extent) {
   const size_t rows_before_last = (size_t)profile_video_height(profile) - 1U;
@@ -347,10 +369,7 @@ static void fill_profile(lf_profile *out, const muhtari_versions *versions,
       .build_id = k_build_id,
       .api_revision = versions->api,
       .behavior_revision = versions->behaviour_revision,
-      .input_mask = configuration ==
-                            LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC
-                        ? LF_MUHTARI_DIAGNOSTIC_INPUT_MASK
-                        : LF_MUHTARI_INPUT_MASK,
+      .input_mask = muhtari_logical_input_mask(profile, configuration),
       .max_work_units = 1U,
       .max_guest_units = UINT32_MAX,
       .atomic_quantum_units = 1U,
@@ -596,10 +615,20 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
                        ? MUHTARI_HSC_ON
                        : MUHTARI_HSC_OFF;
   media.port[0] = MUHTARI_PORT_JOYSTICK;
+#if LF_MUHTARI_API_REVISION == 7
+  if (configuration == LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT) {
+    media.port[0] = MUHTARI_PORT_PROLINE;
+  }
+#endif
   media.port[1] = configuration ==
                           LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC
                       ? MUHTARI_PORT_SAVEKEY
                       : MUHTARI_PORT_JOYSTICK;
+#if LF_MUHTARI_API_REVISION == 7
+  if (configuration == LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT) {
+    media.port[1] = MUHTARI_PORT_PROLINE;
+  }
+#endif
   media.expansion = MUHTARI_EXPANSION_OFF;
   core_status = muhtari_load(state->core, &media);
   if (core_status != MUHTARI_STATUS_OK) {
@@ -633,11 +662,10 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
 
 lf_status lf_muhtari_set_input(lf_muhtari_state *state,
                                const lf_input *input) {
-  const uint32_t input_mask =
-      state != NULL && state->configuration ==
-                           LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC
-          ? LF_MUHTARI_DIAGNOSTIC_INPUT_MASK
-          : LF_MUHTARI_INPUT_MASK;
+  const uint32_t input_mask = state != NULL
+                                  ? muhtari_logical_input_mask(
+                                        state->profile, state->configuration)
+                                  : 0U;
   if (state == NULL || input == NULL ||
       input->struct_size != sizeof(*input) ||
       (input->buttons & ~input_mask) != 0U) {
@@ -661,7 +689,8 @@ static void fill_run_metadata(lf_muhtari_profile profile,
 }
 
 static muhtari_input_ex make_core_input(
-    uint32_t buttons, lf_muhtari_configuration configuration) {
+    uint32_t buttons, lf_muhtari_profile profile,
+    lf_muhtari_configuration configuration) {
   muhtari_input_ex input;
   memset(&input, 0, sizeof(input));
   input.size = (uint32_t)sizeof(input);
@@ -670,11 +699,20 @@ static muhtari_input_ex make_core_input(
                                  LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC
                              ? MUHTARI_PORT_SAVEKEY
                              : MUHTARI_PORT_JOYSTICK;
+#if LF_MUHTARI_API_REVISION == 7
+  if (configuration == LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT) {
+    input.port[0].device = MUHTARI_PORT_PROLINE;
+    input.port[1].device = MUHTARI_PORT_PROLINE;
+  }
+#endif
   for (size_t port = 0U; port < 2U; ++port) {
     const uint32_t shift = (uint32_t)(port * 8U);
     const uint32_t port_buttons = (buttons >> shift) & UINT32_C(0xFF);
     if ((port_buttons & 1U) != 0U) {
       input.port[port].buttons |= MUHTARI_BUTTON_1;
+    }
+    if ((port_buttons & 2U) != 0U) {
+      input.port[port].buttons |= MUHTARI_BUTTON_2;
     }
     if ((port_buttons & 16U) != 0U) {
       input.port[port].buttons |= MUHTARI_BUTTON_UP;
@@ -689,6 +727,19 @@ static muhtari_input_ex make_core_input(
       input.port[port].buttons |= MUHTARI_BUTTON_RIGHT;
     }
   }
+#if LF_MUHTARI_API_REVISION == 7
+  if (profile == LF_MUHTARI_PROFILE_NTSC &&
+      configuration == LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT) {
+    if ((buttons & LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_RESET) != 0U) {
+      input.switches |= MUHTARI_SWITCH_RESET;
+    }
+    if ((buttons & LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT) != 0U) {
+      input.switches |= MUHTARI_SWITCH_SELECT;
+    }
+  }
+#else
+  (void)profile;
+#endif
   return input;
 }
 
@@ -747,7 +798,8 @@ lf_status lf_muhtari_advance(lf_muhtari_state *state,
     return LF_BUFFER_TOO_SMALL;
   }
 
-  input = make_core_input(state->pending_buttons, state->configuration);
+  input = make_core_input(state->pending_buttons, state->profile,
+                          state->configuration);
   core_status = muhtari_set_input_ex(state->core, &input);
   if (core_status != MUHTARI_STATUS_OK) {
     return map_core_status(core_status);

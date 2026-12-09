@@ -14,6 +14,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 typedef BOOL (^LFAudioLockFreeCheckOverride)(NSUInteger index,
                                             BOOL actualLockFree);
+typedef void (^LFAudioCompletionCallbackHook)(void);
 
 typedef struct LFAudioOutputEvidence {
   double outputSampleRate;
@@ -34,11 +35,19 @@ typedef struct LFAudioOutputEvidence {
 - (instancetype)initWithManualRendering:(BOOL)manualRendering
                 requirePlaybackEvidence:(BOOL)requirePlaybackEvidence
                  lockFreeCheckOverride:(nullable LFAudioLockFreeCheckOverride)override;
+- (instancetype)initWithManualRendering:(BOOL)manualRendering
+                requirePlaybackEvidence:(BOOL)requirePlaybackEvidence
+                 lockFreeCheckOverride:(nullable LFAudioLockFreeCheckOverride)override
+                           channelCount:(uint32_t)channelCount
+                  maximumScalarCapacity:(size_t)maximumScalarCapacity;
 - (BOOL)startManualRendering;
 - (BOOL)renderManualFrames:(AVAudioFrameCount)frameCount
                   toBuffer:(AVAudioPCMBuffer *)buffer
                      error:(NSError * _Nullable * _Nullable)error;
 - (BOOL)hasDataPlayedBack;
+- (void)failNextResumeForTesting;
+- (void)setCompletionCallbackHookForTesting:
+    (nullable LFAudioCompletionCallbackHook)hook;
 - (LFAudioOutputEvidence)evidence;
 - (nullable NSString *)liveEvidenceMarker;
 - (AVAudioFormat *)sourceFormat;

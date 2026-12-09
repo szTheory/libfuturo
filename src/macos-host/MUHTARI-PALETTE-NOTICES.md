@@ -1,6 +1,6 @@
 # Muhtari warm NTSC palette notices
 
-`LFDisplayAdapter.m` copies the 256-entry warm NTSC table from `host/palette.c`
+`LFDisplayAdapter.m` and `examples/web-player/player.c` copy the 256-entry warm NTSC table from `host/palette.c`
 in Muhtari commit
 `d5fd241e3f4d701d73867cc2e465c56a6fe6793d` (source SHA-256
 `d48f699211ee046cd3921894036686fe7f741b0c56e169d6ac4c97e3476b419b`). The
@@ -27,7 +27,7 @@ table carries both the MIT license for Muhtari's transcription and the
 BSD-3-Clause license for the source material. These colors are an emulator
 palette approximation, not calibrated Atari hardware or CRT output.
 
-The libfuturo maintainers own the host adapter and must keep this notice with
+The libfuturo maintainers own both host adapters and must keep this notice with
 the copied table in source and relocated host distributions. If the palette
 source pin or copied material changes, update this provenance and both license
 texts.

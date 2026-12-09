@@ -10,7 +10,15 @@ const consumerHost = readFileSync(path.join(root, "tests/web-consumer/consumer-h
 const consumerCmake = readFileSync(path.join(root, "tests/web-consumer/CMakeLists.txt"), "utf8");
 const packageCmake = readFileSync(path.join(root, "tests/web-package/CMakeLists.txt"), "utf8");
 const packageScript = readFileSync(path.join(root, "scripts/check-browser-package.sh"), "utf8");
-const paletteNotice = readFileSync(path.join(root, "tests/installed-macos-host/MUHTARI-PALETTE-NOTICES.md"), "utf8");
+const api7ConsumerRunner = readFileSync(path.join(root, "scripts/check-browser-api7-consumer.sh"), "utf8");
+const worktreeScript = readFileSync(path.join(root, "scripts/check-browser-host-worktree.sh"), "utf8");
+const rootCmake = readFileSync(path.join(root, "CMakeLists.txt"), "utf8");
+const webConfigTemplate = readFileSync(path.join(root, "cmake/libfuturoWebConfig.cmake.in"), "utf8");
+const api7Consumer = readFileSync(path.join(root, "tests/installed-consumer/muhtari_api7_web_consumer.c"), "utf8");
+const api7ConsumerCmake = readFileSync(path.join(root, "tests/installed-consumer/api7-web-consumer/CMakeLists.txt"), "utf8");
+const api7Fixture = readFileSync(path.join(root, "tests/installed-consumer/muhtari_web_fixture.h"), "utf8");
+const api7ResetFixture = readFileSync(path.join(root, "tests/installed-consumer/muhtari_reset_fixture.h"), "utf8");
+const paletteNotice = readFileSync(path.join(root, "src/macos-host/MUHTARI-PALETTE-NOTICES.md"), "utf8");
 const paletteOracle = JSON.parse(readFileSync(
   path.join(root, "tests/browser/fixtures/muhtari-pal-v0.12.0-palette.json"), "utf8"));
 
@@ -140,11 +148,11 @@ test("PAL media refusal precedes public calls and exposes sanitized API counters
 
 test("installed identity names both ordered pairs and stages the PAL oracle", () => {
   assertContains(packageCmake,
-    /libfuturo_web_PROFILE_IDS[\s\S]*?muhtari-ntsc-v2;muhtari-pal-v1/,
-    "installed package must export both ordered profile IDs");
+    /set\(_expected_profiles "muhtari-ntsc-v2;muhtari-pal-v1"\)/,
+    "API8 export validation must retain both ordered profile IDs");
   assertContains(packageCmake,
-    /libfuturo_web_CONFIGURATION_IDS[\s\S]*?muhtari-ntsc-battery-diagnostic;muhtari-pal-joystick-default/,
-    "installed package must export both ordered configurations");
+    /set\(_expected_configurations[\s\S]*?muhtari-ntsc-battery-diagnostic;muhtari-pal-joystick-default/,
+    "API8 export validation must retain both ordered configurations");
   assertContains(consumerCmake,
     /libfuturo_web_PROFILE_IDS[\s\S]*?muhtari-ntsc-v2;muhtari-pal-v1/,
     "consumer must verify both ordered profile IDs");
@@ -160,4 +168,92 @@ test("installed identity names both ordered pairs and stages the PAL oracle", ()
   assertContains(packageScript,
     /cp \/src\/tests\/installed-consumer\/muhtari_pal_oracle\.h/,
     "installed consumer build must stage the PAL oracle header");
+});
+
+test("API7 Web package has its own exact identity while API8 keeps both profiles", () => {
+  assertContains(rootCmake,
+    /LIBFUTURO_BUILD_WEB requires LIBFUTURO_ENABLE_MUHTARI=ON and API revision 7 or 8/,
+    "the Web build must accept only the two pinned API revisions");
+  assertContains(rootCmake,
+    /set\(LIBFUTURO_WEB_PROFILE_IDS "muhtari-ntsc-v1"\)[\s\S]*?set\(LIBFUTURO_WEB_CONFIGURATION_IDS "muhtari-ntsc-joystick-default"\)/,
+    "API7 must export only its joystick-default NTSC pair");
+  assertContains(rootCmake,
+    /set\(LIBFUTURO_WEB_PROFILE_IDS "muhtari-ntsc-v2;muhtari-pal-v1"\)[\s\S]*?muhtari-ntsc-battery-diagnostic;muhtari-pal-joystick-default/,
+    "API8 must retain its ordered NTSC/PAL profile set");
+  assertContains(rootCmake,
+    /profile=\$\{LIBFUTURO_WEB_DEFAULT_PROFILE_ID\}[\s\S]*?configuration=\$\{LIBFUTURO_WEB_DEFAULT_CONFIGURATION_ID\}/,
+    "the package fingerprint must include the selected API profile and configuration");
+  assertContains(webConfigTemplate,
+    /set\(libfuturo_web_PROFILE_ID "@LIBFUTURO_WEB_PACKAGE_PROFILE_ID@"\)[\s\S]*?@LIBFUTURO_WEB_PACKAGE_CONFIGURATION_IDS@/,
+    "installed metadata must be generated from the selected API contract");
+  assertContains(packageCmake,
+    /EXPECTED_WEB_API_REVISION STREQUAL "7"[\s\S]*?d5fd241e3f4d701d73867cc2e465c56a6fe6793d[\s\S]*?muhtari-ntsc-joystick-default/,
+    "the export check must positively pin the API7 source and profile");
+  assertContains(packageCmake,
+    /EXPECTED_WEB_API_REVISION STREQUAL "8"[\s\S]*?363b2e338f69ad7a71c4c7df93f76eea6e6fed0a[\s\S]*?muhtari-pal-joystick-default/,
+    "the export check must preserve API8 source and PAL profile");
+});
+
+test("API7 relocated consumer verifies output, capabilities, inputs, and mismatches", () => {
+  assertContains(api7Fixture,
+    /generated-muhtari-a78-api7-v1[\s\S]*?783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256/,
+    "API7 must use the exact generated A78 fixture digest");
+  for (const [pattern, message] of [
+    [/api_revision == 7U[\s\S]*?behavior_revision == 6U/, "API and behavior revisions must match"],
+    [/input_mask == UINT32_C\(0x0003F3F3\)/, "the full supported input mask must match"],
+    [/min_video_stride_bytes == 320U[\s\S]*?max_audio_samples_per_call == 801U[\s\S]*?max_content_bytes == 1048704U/, "profile-reported output and content bounds must be exact"],
+    [/LF_CAP_IN_MEMORY_MEDIA_COPY/, "battery-media support must be queried through the public capability API"],
+    [/LF_CAP_SNAPSHOT/, "snapshot support must be queried through the public capability API"],
+    [/LF_MUHTARI_ORACLE_FIRST_FRAME_SAMPLES[\s\S]*?LF_MUHTARI_ORACLE_STEADY_FRAME_SAMPLES/, "first and steady output intervals must use the exact oracle"],
+    [/lf_muhtari_two_button_oracle_cases/, "the generated guest must cover all two-button input combinations"],
+    [/run_reset_guest_diagnostic[\s\S]*?0x36[\s\S]*?0x72[\s\S]*?0x36/, "Reset must change guest-visible output and recover after release"],
+    [/run_select_guest_diagnostic[\s\S]*?lf_muhtari_select_oracle_case_at/, "Select must use a guest-visible output oracle"],
+    [/generated guest-visible Reset D0 output oracle failed/, "Reset failures must identify the Reset oracle"],
+    [/generated guest-visible Select D1 output oracle failed/, "Select failures must identify the Select oracle"],
+    [/live_session_continued=pass/, "configuration refusal must preserve the active guest session"],
+  ]) assertContains(api7Consumer, pattern, message);
+  assertContains(api7ResetFixture,
+    /SWCHB D0[\s\S]*?AND #\$01[\s\S]*?0x72[\s\S]*?0x36/,
+    "Reset fixture must read the guest switch pin and render distinct asserted/released states");
+  assertContains(api7ConsumerCmake,
+    /set\(libfuturo_web_DIR[\s\S]*?EXPECTED_INSTALL_PREFIX[\s\S]*?find_package\(libfuturo_web 0\.1\.0 EXACT CONFIG REQUIRED NO_DEFAULT_PATH/,
+    "consumer must resolve only the relocated package prefix");
+  assertContains(api7ConsumerCmake,
+    /message\(FATAL_ERROR "installed browser package identity mismatch"\)/,
+    "cross-version package metadata must fail configuration");
+  assertContains(packageScript,
+    /--api7-package-only[\s\S]*?WEB_API_REVISION=7[\s\S]*?LIBFUTURO_MUHTARI_API_REVISION=\$WEB_API_REVISION/,
+    "the API7-only route must force the pinned API revision");
+  assertContains(api7ConsumerRunner,
+    /runner-observations\.json[\s\S]*?evidence_scope: runner\.kind \+ [\s\S]*?source snapshot; API7 package\/consumer only/,
+    "API7 evidence must use the observed runner and source snapshot kind");
+  assertContains(packageScript,
+    /API7_PACKAGE_ONLY[\s\S]*?check-browser-api7-consumer\.sh/,
+    "API7 consumer must run after package creation through its isolated runner");
+  assertContains(api7ConsumerRunner,
+    /target=\/relocated,readonly[\s\S]*?target=\/consumer-source,readonly[\s\S]*?target=\/consumer-build[\s\S]*?target=\/consumer-output/,
+    "the isolated consumer receives only the relocated package, copied sources, its own build, and evidence");
+  assert.doesNotMatch(api7ConsumerRunner,
+    /target=\/(?:src|work)(?:[,/]|$)/,
+    "the isolated consumer container must not mount checkout, package build, or staging paths");
+  assert.ok(api7ConsumerRunner.includes("/src(/| )") &&
+    api7ConsumerRunner.includes("/proc/self/mountinfo"),
+  "the consumer run must verify that the checkout path is not mounted");
+  assertContains(api7ConsumerRunner,
+    /find \/src -mindepth 1 -maxdepth 1[\s\S]*?test ! -e \/work\/build[\s\S]*?test ! -e \/work\/stage/,
+    "the consumer run must prove the checkout is not mounted or visible, and package-build/stage paths are absent");
+  assertContains(api7ConsumerRunner,
+    /checkout\/build\/staging denied; relocated headers only[\s\S]*?checkout_path:[\s\S]*?not-mounted[\s\S]*?package_build_path:[\s\S]*?not-mounted[\s\S]*?staging_path:[\s\S]*?not-mounted/,
+    "the API7 report must encode the actual path-denial boundary");
+  assert.ok(api7ConsumerRunner.includes('printf "%.0f\\n"') &&
+    api7ConsumerRunner.includes('printf "%.6f\\n"') &&
+    !api7ConsumerRunner.includes('printf "%.0f\\\\n"') &&
+    !api7ConsumerRunner.includes('printf "%.6f\\\\n"'),
+  "API7 timing commands must emit parseable newline-terminated numbers");
+  assertContains(worktreeScript,
+    /scripts\/check-browser-api7-consumer\.sh/,
+    "the isolated snapshot route must include the dedicated API7 consumer runner");
+  assertContains(worktreeScript,
+    /api7-package[\s\S]*?muhtari_api7_web_consumer\.c[\s\S]*?muhtari_web_fixture\.h[\s\S]*?muhtari_reset_fixture\.h/,
+    "the isolated snapshot route must include the new API7 consumer sources");
 });

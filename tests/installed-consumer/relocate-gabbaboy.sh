@@ -4,9 +4,93 @@ set -eu
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 root_dir=$(CDPATH= cd -- "$script_dir/../.." && pwd)
 . "$root_dir/scripts/source-worktree-fingerprint.sh"
+ctest_result_parser() {
+  python3 - "$@" <<'PY'
+import json
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+row_pattern = re.compile(
+    r"^\s*(\d+)/(\d+)\s+Test\s+#\d+:\s+([A-Za-z0-9_.-]+)"
+    r"\s+\.+\s*\*{0,3}\s*(Passed|Failed|Not Run)(?:\s|$)"
+)
+
+def parse_rows(text):
+    total = None
+    rows = {}
+    indices = set()
+    for line in text.splitlines():
+        match = row_pattern.match(line)
+        if not match:
+            continue
+        index, count, name, status = match.groups()
+        index, count = int(index), int(count)
+        if total is None:
+            total = count
+        if count != total or name in rows or index in indices:
+            raise ValueError("inconsistent or duplicate CTest result row")
+        rows[name] = (index, status)
+        indices.add(index)
+    return total, rows
+
+mode = sys.argv[1]
+if mode == "control":
+    dotted = "  1/1 Test #1: gabbaboy_installed.cgb_mbc1 ... Passed  0.01 sec\n"
+    if parse_rows(dotted) != (1, {"gabbaboy_installed.cgb_mbc1": (1, "Passed")}):
+        raise SystemExit("dotted padded Passed row was not parsed exactly")
+    for status in ("Failed", "Not Run"):
+        sample = (
+            "  1/1 Test #1: gabbaboy_installed.cgb_mbc1 ... "
+            f"{status}  0.01 sec\n"
+        )
+        total, rows = parse_rows(sample)
+        if total != 1 or rows.get("gabbaboy_installed.cgb_mbc1", (None, None))[1] == "Passed":
+            raise SystemExit(f"same-name {status} row was accepted")
+    print("gabbaboy_ctest_pass_parser: padded-dotted=passed same-name=failed,not-run rejected result=pass")
+    raise SystemExit(0)
+
+_, mode, inventory_path, junit_path, log_path, inventory_names_csv, result_names_csv = sys.argv
+inventory_expected = set(inventory_names_csv.split(","))
+results_expected = set(result_names_csv.split(","))
+with open(inventory_path, encoding="utf-8") as stream:
+    inventory = json.load(stream)
+all_gabbaboy = [item["name"] for item in inventory.get("tests", [])
+                if item.get("name", "").startswith("gabbaboy_installed_")]
+if len(all_gabbaboy) != len(set(all_gabbaboy)) or set(all_gabbaboy) != inventory_expected:
+    raise SystemExit("installed CTest inventory does not match the exact 41-case GabbaBoy set")
+
+root = ET.parse(junit_path).getroot()
+cases = [case.get("name", "") for case in root.iter("testcase")]
+if len(cases) != len(set(cases)) or set(cases) != results_expected:
+    raise SystemExit("JUnit case names do not match the exact selected installed route")
+for suite in [root, *list(root.iter("testsuite"))]:
+    if suite.tag in ("testsuite", "testsuites"):
+        for attr in ("failures", "errors", "skipped"):
+            if int(suite.get(attr, "0")) != 0:
+                raise SystemExit(f"JUnit reports nonzero {attr}")
+
+with open(log_path, encoding="utf-8", errors="replace") as stream:
+    total, rows = parse_rows(stream.read())
+if set(rows) != results_expected or total != len(results_expected):
+    raise SystemExit("CTest result rows do not match the exact selected installed route")
+if sorted(index for index, _ in rows.values()) != list(range(1, len(results_expected) + 1)):
+    raise SystemExit("CTest result row indices are incomplete")
+if any(status != "Passed" for _, status in rows.values()):
+    raise SystemExit("CTest includes a Failed or Not Run result")
+print(f"gabbaboy_ctest_results: inventory={len(inventory_expected)} selected={len(results_expected)} junit=exact log=exact result=pass")
+PY
+}
 preflight_mbc5=0
 preflight_cgb_mbc5=0
-if [ "${1:-}" = '--preflight-cgb-mbc5' ]; then
+preflight_cgb_mbc1=0
+if [ "${1:-}" = '--preflight-cgb-mbc1' ]; then
+  preflight_cgb_mbc1=1
+  build_dir=${2:-"$root_dir/build/gabbaboy"}
+elif [ "${1:-}" = '--check-ctest-pass-parser' ]; then
+  ctest_result_parser control
+  exit $?
+elif [ "${1:-}" = '--preflight-cgb-mbc5' ]; then
   preflight_cgb_mbc5=1
   build_dir=${2:-"$root_dir/build/gabbaboy"}
 elif [ "${1:-}" = '--preflight-mbc5' ]; then
@@ -16,7 +100,9 @@ else
   build_dir=${1:-}
 fi
 cmake_bin=$(command -v cmake)
-if [ "$preflight_cgb_mbc5" -eq 1 ]; then
+if [ "$preflight_cgb_mbc1" -eq 1 ]; then
+  bash "$root_dir/scripts/check-gabbaboy-cgb-mbc1-preflight.sh" --fixture-only
+elif [ "$preflight_cgb_mbc5" -eq 1 ]; then
   bash "$root_dir/scripts/check-gabbaboy-cgb-mbc5-preflight.sh" --fixture-only
 fi
 if { [ "$preflight_mbc5" -eq 1 ] || [ "$preflight_cgb_mbc5" -eq 1 ]; } &&
@@ -49,7 +135,15 @@ case "$(uname -s)/$(uname -m)" in
   Darwin/arm64) ;;
   *) echo "gabbaboy relocation: unsupported native target $(uname -s)/$(uname -m)" >&2; exit 2 ;;
 esac
-if [ "$preflight_cgb_mbc5" -eq 1 ]; then
+if [ "$preflight_cgb_mbc1" -eq 1 ]; then
+  if ! grep -Fqx 'LIBFUTURO_ENABLE_MUHTARI:BOOL=ON' "$build_dir/CMakeCache.txt" ||
+     ! grep -Fqx 'LIBFUTURO_MUHTARI_API_REVISION:STRING=7' "$build_dir/CMakeCache.txt" ||
+     ! grep -Fqx 'LIBFUTURO_ENABLE_GABBABOY:BOOL=ON' "$build_dir/CMakeCache.txt"; then
+    echo 'gabbaboy relocation: CGB MBC1 preflight requires the verified configured build options' >&2
+    exit 3
+  fi
+  bash "$root_dir/scripts/check-gabbaboy-cgb-mbc1-preflight.sh" --source "$build_dir"
+elif [ "$preflight_cgb_mbc5" -eq 1 ]; then
   source_preflight_done=0
   if grep -Fqx 'LIBFUTURO_ENABLE_GABBABOY:BOOL=ON' "$build_dir/CMakeCache.txt"; then
     bash "$root_dir/scripts/check-gabbaboy-cgb-mbc5-preflight.sh" \
@@ -70,7 +164,7 @@ if [ "$preflight_cgb_mbc5" -eq 1 ]; then
       --source "$build_dir"
   fi
 fi
-if [ "$preflight_mbc5" -eq 1 ] || [ "$preflight_cgb_mbc5" -eq 1 ]; then
+if [ "$preflight_mbc5" -eq 1 ] || [ "$preflight_cgb_mbc5" -eq 1 ] || [ "$preflight_cgb_mbc1" -eq 1 ]; then
   source_consumer_build_makefile="$build_dir/CMakeFiles/gabbaboy_source_consumer.dir/build.make"
   source_consumer_object='CMakeFiles/gabbaboy_source_consumer.dir/tests/installed-consumer/gabbaboy_session.c.o'
   if [ -f "$source_consumer_build_makefile" ] && command -v make >/dev/null 2>&1; then
@@ -283,25 +377,28 @@ fi
 for file in CMakeLists.txt gabbaboy_session.c gabbaboy_fixture.h \
     gabbaboy_oracle.h gabbaboy_mbc5_fixture.h \
     gabbaboy_mbc5_oracle.h gabbaboy_cgb_mbc5_fixture.h \
-    gabbaboy_cgb_mbc5_oracle.h nesturbator_save_fixture.h; do
+    gabbaboy_cgb_mbc5_oracle.h gabbaboy_cgb_mbc1_fixture.h \
+    gabbaboy_cgb_mbc1_oracle.h gabbaboy_cgb_mbc1_fixture_check.c \
+    nesturbator_save_fixture.h; do
   cp "$script_dir/$file" "$consumer_source/$file"
 done
 for supervisor in ExpectGabbaBoySnapshotFailure.cmake \
-    ExpectGabbaBoySnapshotSaveRestart.cmake; do
+    ExpectGabbaBoySnapshotSaveRestart.cmake \
+    ExpectGabbaBoySaveRestart.cmake; do
   cp "$root_dir/cmake/$supervisor" "$consumer_source/$supervisor"
 done
 for required_header in gabbaboy_fixture.h gabbaboy_oracle.h \
     gabbaboy_mbc5_fixture.h gabbaboy_mbc5_oracle.h \
     gabbaboy_cgb_mbc5_fixture.h gabbaboy_cgb_mbc5_oracle.h \
+    gabbaboy_cgb_mbc1_fixture.h gabbaboy_cgb_mbc1_oracle.h \
+    gabbaboy_cgb_mbc1_fixture_check.c \
     nesturbator_save_fixture.h ExpectGabbaBoySnapshotFailure.cmake \
-    ExpectGabbaBoySnapshotSaveRestart.cmake; do
+    ExpectGabbaBoySnapshotSaveRestart.cmake ExpectGabbaBoySaveRestart.cmake; do
   if [ ! -s "$consumer_source/$required_header" ]; then
     echo "gabbaboy relocation: staged consumer source is missing $required_header" >&2
     exit 4
   fi
 done
-cp "$root_dir/cmake/ExpectGabbaBoySaveRestart.cmake" \
-  "$consumer_source/ExpectGabbaBoySaveRestart.cmake"
 cp "$root_dir/cmake/ExpectGabbaBoyOracleFailure.cmake" \
   "$consumer_source/ExpectGabbaBoyOracleFailure.cmake"
 cp "$root_dir/LICENSE" "$consumer_source/fixture-license.txt"
@@ -338,6 +435,18 @@ cgb_mbc5_fixture_builder_sha=$(shasum -a 256 \
   "$consumer_source/gabbaboy_cgb_mbc5_fixture.h" | awk '{print $1}')
 cgb_mbc5_oracle_sha=$(shasum -a 256 \
   "$consumer_source/gabbaboy_cgb_mbc5_oracle.h" | awk '{print $1}')
+cgb_mbc1_fixture_builder_sha=$(shasum -a 256 \
+  "$consumer_source/gabbaboy_cgb_mbc1_fixture.h" | awk '{print $1}')
+cgb_mbc1_oracle_sha=$(shasum -a 256 \
+  "$consumer_source/gabbaboy_cgb_mbc1_oracle.h" | awk '{print $1}')
+cgb_mbc1_fixture_check_sha=$(shasum -a 256 \
+  "$consumer_source/gabbaboy_cgb_mbc1_fixture_check.c" | awk '{print $1}')
+cgb_mbc1_fixture_builder_source_sha=$(shasum -a 256 \
+  "$script_dir/gabbaboy_cgb_mbc1_fixture.h" | awk '{print $1}')
+cgb_mbc1_oracle_source_sha=$(shasum -a 256 \
+  "$script_dir/gabbaboy_cgb_mbc1_oracle.h" | awk '{print $1}')
+cgb_mbc1_fixture_check_source_sha=$(shasum -a 256 \
+  "$script_dir/gabbaboy_cgb_mbc1_fixture_check.c" | awk '{print $1}')
 cgb_mbc5_fixture_check_sha=$(shasum -a 256 \
   "$script_dir/gabbaboy_cgb_mbc5_fixture_check.c" | awk '{print $1}')
 fixture_provenance_sha=$(shasum -a 256 "$consumer_source/gabbaboy_fixture.h" | awk '{print $1}')
@@ -345,6 +454,9 @@ mbc5_fixture_provenance_sha=$(shasum -a 256 "$consumer_source/gabbaboy_mbc5_fixt
 fixture_license_sha=$(shasum -a 256 "$consumer_source/fixture-license.txt" | awk '{print $1}')
 if [ "$fixture_provenance_sha" != "$(shasum -a 256 "$script_dir/gabbaboy_fixture.h" | awk '{print $1}')" ] ||
    [ "$mbc5_fixture_provenance_sha" != "$(shasum -a 256 "$script_dir/gabbaboy_mbc5_fixture.h" | awk '{print $1}')" ] ||
+   [ "$cgb_mbc1_fixture_builder_sha" != "$cgb_mbc1_fixture_builder_source_sha" ] ||
+   [ "$cgb_mbc1_oracle_sha" != "$cgb_mbc1_oracle_source_sha" ] ||
+   [ "$cgb_mbc1_fixture_check_sha" != "$cgb_mbc1_fixture_check_source_sha" ] ||
    [ "$fixture_license_sha" != "$(shasum -a 256 "$root_dir/LICENSE" | awk '{print $1}')" ]; then
   echo 'gabbaboy relocation: staged fixture provenance or license identity changed' >&2
   exit 4
@@ -355,10 +467,11 @@ cat > "$scratch/fixture-emitter.c" <<'C'
 #include <stdint.h>
 #include "gabbaboy_fixture.h"
 #include "gabbaboy_cgb_mbc5_fixture.h"
+#include "gabbaboy_cgb_mbc1_fixture.h"
 
 int main(int argc, char **argv) {
   uint8_t image[LF_GABBABOY_FIXTURE_ROM_BYTES];
-  if (argc != 4) return 2;
+  if (argc != 5) return 2;
   size_t bytes = lf_build_gabbaboy_fixture(image, sizeof(image));
   if (bytes != sizeof(image)) return 2;
   FILE *output = fopen(argv[1], "wb");
@@ -379,34 +492,66 @@ int main(int argc, char **argv) {
   if (output == NULL) return 3;
   written = fwrite(image, 1U, bytes, output);
   close_status = fclose(output);
+  if (written != bytes || close_status != 0) return 4;
+  bytes = lf_build_gabbaboy_cgb_mbc1_fixture(image, sizeof(image));
+  if (bytes != sizeof(image)) return 2;
+  output = fopen(argv[4], "wb");
+  if (output == NULL) return 3;
+  written = fwrite(image, 1U, bytes, output);
+  close_status = fclose(output);
   return written == bytes && close_status == 0 ? 0 : 4;
 }
 C
 if [ -n "$osx_architectures" ]; then
   run_bounded fixture-generator-build 30 "$c_compiler" -std=c17 -Wall -Wextra \
     -Werror -arch "$osx_architectures" -isysroot "$sdk_path" \
-    -I "$script_dir" "$scratch/fixture-emitter.c" \
+    -I "$consumer_source" "$scratch/fixture-emitter.c" \
     -o "$scratch/fixture-emitter"
 else
   run_bounded fixture-generator-build 30 "$c_compiler" -std=c17 -Wall -Wextra \
-    -Werror -isysroot "$sdk_path" -I "$script_dir" \
+  -Werror -isysroot "$sdk_path" -I "$consumer_source" \
     "$scratch/fixture-emitter.c" -o "$scratch/fixture-emitter"
 fi
 run_bounded fixture-generator 15 "$scratch/fixture-emitter" \
   "$scratch/base-diagnostic.gb" "$scratch/cgb-color-input.gb" \
-  "$scratch/cgb-mbc5-battery.gb"
+  "$scratch/cgb-mbc5-battery.gb" "$scratch/cgb-mbc1-battery.gb"
+if [ -n "$osx_architectures" ]; then
+  run_bounded cgb-mbc1-checker-build 30 "$c_compiler" -std=c17 -Wall -Wextra \
+    -Werror -arch "$osx_architectures" -isysroot "$sdk_path" \
+    -I "$consumer_source" "$consumer_source/gabbaboy_cgb_mbc1_fixture_check.c" \
+    -o "$scratch/cgb-mbc1-checker"
+else
+  run_bounded cgb-mbc1-checker-build 30 "$c_compiler" -std=c17 -Wall -Wextra \
+    -Werror -isysroot "$sdk_path" -I "$consumer_source" \
+    "$consumer_source/gabbaboy_cgb_mbc1_fixture_check.c" \
+    -o "$scratch/cgb-mbc1-checker"
+fi
+run_bounded cgb-mbc1-checker 15 "$scratch/cgb-mbc1-checker" \
+  "$scratch/cgb-mbc1-checker.gb"
+cgb_mbc1_checker_fixture_sha=$(shasum -a 256 \
+  "$scratch/cgb-mbc1-checker.gb" | awk '{print $1}')
+cgb_mbc1_fixture_sha=$(shasum -a 256 \
+  "$scratch/cgb-mbc1-battery.gb" | awk '{print $1}')
+if [ "$cgb_mbc1_checker_fixture_sha" != "$cgb_mbc1_fixture_sha" ]; then
+  echo 'gabbaboy relocation: staged CGB MBC1 checker bytes differ from staged fixture builder' >&2
+  exit 4
+fi
 fixture_bytes=$(wc -c < "$scratch/base-diagnostic.gb" | tr -d ' ')
 fixture_sha=$(shasum -a 256 "$scratch/base-diagnostic.gb" | awk '{print $1}')
 cgb_fixture_bytes=$(wc -c < "$scratch/cgb-color-input.gb" | tr -d ' ')
 cgb_fixture_sha=$(shasum -a 256 "$scratch/cgb-color-input.gb" | awk '{print $1}')
 cgb_mbc5_fixture_bytes=$(wc -c < "$scratch/cgb-mbc5-battery.gb" | tr -d ' ')
 cgb_mbc5_fixture_sha=$(shasum -a 256 "$scratch/cgb-mbc5-battery.gb" | awk '{print $1}')
+cgb_mbc1_fixture_bytes=$(wc -c < "$scratch/cgb-mbc1-battery.gb" | tr -d ' ')
+cgb_mbc1_fixture_sha=$(shasum -a 256 "$scratch/cgb-mbc1-battery.gb" | awk '{print $1}')
 if [ "$fixture_bytes" != 32768 ] ||
    [ "$fixture_sha" != 50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db ] ||
    [ "$cgb_fixture_bytes" != 32768 ] ||
    [ "$cgb_fixture_sha" != ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac ] ||
    [ "$cgb_mbc5_fixture_bytes" != 32768 ] ||
-   [ "$cgb_mbc5_fixture_sha" != 0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808 ]; then
+   [ "$cgb_mbc5_fixture_sha" != 0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808 ] ||
+   [ "$cgb_mbc1_fixture_bytes" != 32768 ] ||
+   [ "$cgb_mbc1_fixture_sha" != 650f7d8d7782862ea07db1bcdf0c4c48ca72c096051af3d8ef51f266473d4fc2 ]; then
   echo 'gabbaboy relocation: generated base fixture identity differs from its recorded bytes/digest' >&2
   exit 4
 fi
@@ -445,6 +590,8 @@ if [ ! -s "$installed_consumer_object" ]; then
   echo 'gabbaboy relocation: installed consumer object preflight did not produce its object' >&2
   exit 6
 fi
+printf 'gabbaboy_installed_object_preflight: object=%s result=pass\n' \
+  "$installed_consumer_object"
 "$cmake_bin" --build "$consumer_build" \
   --target gabbaboy_installed_consumer gabbaboy_installed_link_check \
   --parallel 2 >> "$consumer_build.build.log" 2>&1
@@ -456,6 +603,8 @@ if [ "$route_mode" = preflight-mbc5 ]; then
   test_regex='^gabbaboy_installed_mbc5_(media|save_restart)$'
 elif [ "$route_mode" = preflight-cgb-mbc5 ]; then
   test_regex='^gabbaboy_installed_cgb_mbc5_'
+elif [ "$route_mode" = preflight-cgb-mbc1 ]; then
+  test_regex='^gabbaboy_installed_cgb_mbc1_'
 else
   test_regex='^gabbaboy_installed_'
 fi
@@ -499,7 +648,7 @@ printf 'cgb_profile=gabbaboy-cgb-v1\ncgb_configuration=gabbaboy-cgb-default\n' \
   >> "$report_tmp"
 printf 'cgb_fixture_bytes=32768\ncgb_fixture_sha256=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac\n' \
   >> "$report_tmp"
-printf 'cgb_mbc5_api_revision=1\ncgb_mbc5_behavior_revision=2\ncgb_mbc5_profile=gabbaboy-cgb-v1\ncgb_mbc5_configuration=gabbaboy-cgb-default\n' \
+printf 'cgb_mbc5_api_revision=1\ncgb_mbc5_behavior_revision=3\ncgb_mbc5_profile=gabbaboy-cgb-v1\ncgb_mbc5_configuration=gabbaboy-cgb-default\n' \
   >> "$report_tmp"
 printf 'cgb_mbc5_fixture_bytes=%s\ncgb_mbc5_fixture_sha256=sha256:%s\ncgb_mbc5_fixture_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h\n' \
   "$cgb_mbc5_fixture_bytes" "$cgb_mbc5_fixture_sha" >> "$report_tmp"
@@ -508,6 +657,10 @@ printf 'cgb_mbc5_fixture_builder_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_
   >> "$report_tmp"
 printf 'cgb_mbc5_oracle_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h\ncgb_mbc5_oracle_sha256=sha256:%s\ncgb_mbc5_media_identity=gabbaboy-cgb-mbc5-battery-v1\ncgb_mbc5_media_extent=8192\n' \
   "$cgb_mbc5_oracle_sha" >> "$report_tmp"
+printf 'cgb_mbc1_api_revision=1\ncgb_mbc1_behavior_revision=3\ncgb_mbc1_profile=gabbaboy-cgb-v1\ncgb_mbc1_configuration=gabbaboy-cgb-default\ncgb_mbc1_fixture_bytes=%s\ncgb_mbc1_fixture_sha256=sha256:%s\ncgb_mbc1_fixture_ref=tests/installed-consumer/gabbaboy_cgb_mbc1_fixture.h\ncgb_mbc1_fixture_builder_ref=tests/installed-consumer/gabbaboy_cgb_mbc1_fixture.h\ncgb_mbc1_fixture_builder_sha256=sha256:%s\ncgb_mbc1_fixture_check_ref=tests/installed-consumer/gabbaboy_cgb_mbc1_fixture_check.c\ncgb_mbc1_fixture_check_sha256=sha256:%s\ncgb_mbc1_oracle_ref=tests/installed-consumer/gabbaboy_cgb_mbc1_oracle.h\ncgb_mbc1_oracle_sha256=sha256:%s\ncgb_mbc1_media_identity=gabbaboy-cgb-mbc1-battery-v1\ncgb_mbc1_media_extent=8192\n' \
+  "$cgb_mbc1_fixture_bytes" "$cgb_mbc1_fixture_sha" \
+  "$cgb_mbc1_fixture_builder_sha" "$cgb_mbc1_fixture_check_sha" \
+  "$cgb_mbc1_oracle_sha" >> "$report_tmp"
 printf 'compatibility_fixture_bytes=32768\ncompatibility_fixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n' \
   >> "$report_tmp"
 printf 'battery_fixture_bytes=32768\nbattery_fixture_sha256=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a\n' \
@@ -518,7 +671,7 @@ printf 'mbc5_fixture_provenance_ref=tests/installed-consumer/gabbaboy_mbc5_fixtu
   "$mbc5_fixture_provenance_sha" >> "$report_tmp"
 printf 'fixture_license=Apache-2.0\nfixture_license_sha256=sha256:%s\n' \
   "$fixture_license_sha" >> "$report_tmp"
-printf 'battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_behavior_revision=3\n' \
+printf 'battery_media_identity=mbc1-battery-ram-v1\nbattery_media_extent=8192\ndmg_api_revision=1\ndmg_behavior_revision=4\n' \
   >> "$report_tmp"
 printf 'battery_media_marker=gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass\n' \
   >> "$report_tmp"
@@ -548,7 +701,7 @@ printf 'mbc5_failure_recovery_marker=gabbaboy_source_mbc5_save_failure: pre-rena
   >> "$report_tmp"
 printf 'mbc5_oracle_marker=gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass\n' \
   >> "$report_tmp"
-printf 'cgb_mbc5_preflight_marker=gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior2 native=80/1B/00/02 media=8192 result=pass\n' \
+printf 'cgb_mbc5_preflight_marker=gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior3 native=80/1B/00/02 media=8192 result=pass\n' \
   >> "$report_tmp"
 printf 'cgb_mbc5_media_marker=gabbaboy_source_cgb_mbc5_media: identity=gabbaboy-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass\n' \
   >> "$report_tmp"
@@ -582,6 +735,7 @@ stage_started=$(date +%s)
 route_mode=canonical
 if [ "$preflight_mbc5" -eq 1 ]; then route_mode=preflight-mbc5; fi
 if [ "$preflight_cgb_mbc5" -eq 1 ]; then route_mode=preflight-cgb-mbc5; fi
+if [ "$preflight_cgb_mbc1" -eq 1 ]; then route_mode=preflight-cgb-mbc1; fi
 run_isolated_stage gabbaboy-downstream 1200 /bin/sh \
   "$scratch/downstream-stage.sh" "$cmake_bin" "$ctest_bin" \
   "$consumer_source" "$consumer_build" "$moved_prefix" \
@@ -592,6 +746,132 @@ stage_elapsed=$(( $(date +%s) - stage_started ))
 normalized_log="$scratch/normalized-ctest.log"
 sed -E 's/^[[:space:]]*[0-9]+: //' "$consumer_build.ctest.log" \
   > "$normalized_log"
+all_installed_tests='gabbaboy_installed_session,gabbaboy_installed_battery_media,gabbaboy_installed_battery_refusals,gabbaboy_installed_save_restart,gabbaboy_installed_save_envelope_refusals,gabbaboy_installed_cgb_session,gabbaboy_installed_cgb_refusals,gabbaboy_installed_cgb_boundaries,gabbaboy_installed_input_stop,gabbaboy_installed_refusals,gabbaboy_installed_boundaries,gabbaboy_installed_oracle_controls,gabbaboy_installed_unsanitized_link,gabbaboy_installed_battery_oracle_controls,gabbaboy_installed_snapshot_replay,gabbaboy_installed_snapshot_capture,gabbaboy_installed_snapshot_refusals,gabbaboy_installed_snapshot_oracle_controls,gabbaboy_installed_snapshot_save_restart,gabbaboy_installed_snapshot_save_oracle_controls,gabbaboy_installed_mbc5_media,gabbaboy_installed_mbc5_refusals,gabbaboy_installed_mbc5_save_restart,gabbaboy_installed_mbc5_save_envelope_refusals,gabbaboy_installed_mbc5_oracle_controls,gabbaboy_installed_cgb_mbc5_preflight,gabbaboy_installed_cgb_mbc5_media,gabbaboy_installed_cgb_mbc5_admission,gabbaboy_installed_cgb_mbc5_refusals,gabbaboy_installed_cgb_mbc5_save_restart,gabbaboy_installed_cgb_mbc5_save_envelope_refusals,gabbaboy_installed_cgb_mbc5_save_recovery,gabbaboy_installed_cgb_mbc5_save_oracle_controls,gabbaboy_installed_cgb_mbc1_preflight,gabbaboy_installed_cgb_mbc1_media,gabbaboy_installed_cgb_mbc1_admission,gabbaboy_installed_cgb_mbc1_refusals,gabbaboy_installed_cgb_mbc1_save_restart,gabbaboy_installed_cgb_mbc1_save_envelope_refusals,gabbaboy_installed_cgb_mbc1_save_recovery,gabbaboy_installed_cgb_mbc1_save_oracle_controls'
+if [ "$preflight_cgb_mbc1" -eq 1 ]; then
+  selected_installed_tests='gabbaboy_installed_cgb_mbc1_preflight,gabbaboy_installed_cgb_mbc1_media,gabbaboy_installed_cgb_mbc1_admission,gabbaboy_installed_cgb_mbc1_refusals,gabbaboy_installed_cgb_mbc1_save_restart,gabbaboy_installed_cgb_mbc1_save_envelope_refusals,gabbaboy_installed_cgb_mbc1_save_recovery,gabbaboy_installed_cgb_mbc1_save_oracle_controls'
+elif [ "$preflight_cgb_mbc5" -eq 1 ]; then
+  selected_installed_tests='gabbaboy_installed_cgb_mbc5_preflight,gabbaboy_installed_cgb_mbc5_media,gabbaboy_installed_cgb_mbc5_admission,gabbaboy_installed_cgb_mbc5_refusals,gabbaboy_installed_cgb_mbc5_save_restart,gabbaboy_installed_cgb_mbc5_save_envelope_refusals,gabbaboy_installed_cgb_mbc5_save_recovery,gabbaboy_installed_cgb_mbc5_save_oracle_controls'
+else
+  selected_installed_tests=$all_installed_tests
+fi
+
+append_cgb_mbc1_marker_summary() {
+  cat >> "$report_tmp" <<'CGB_MBC1_MARKERS'
+cgb_mbc1_preflight_marker=gabbaboy_source_cgb_mbc1_preflight: profile=api1/behavior3 native=80/03/00/02 media=8192 result=pass
+cgb_mbc1_media_marker=gabbaboy_source_cgb_mbc1_media: identity=gabbaboy-cgb-mbc1-battery-v1 extent=8192 generation=0,1,2,3 import=changed+1 identical=stable ownership=isolated result=pass
+cgb_mbc1_admission_marker=gabbaboy_source_cgb_mbc1_admission: accepted=80/03/00/02 rejected=compatibility,cgb-only,nonbattery,rom-64k,ram-32k,rtc,rumble,checksum,truncated,oversize active=preserved result=pass
+cgb_mbc1_refusal_marker=gabbaboy_source_cgb_mbc1_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation zero-work=import-window-open result=pass
+cgb_mbc1_restart_marker=gabbaboy_source_cgb_mbc1_save_restart: fixture-digest=sha256:650f7d8d7782862ea07db1bcdf0c4c48ca72c096051af3d8ef51f266473d4fc2 writer-restorer=distinct-process import-before-advance=pass retained-record=byte-identical idempotent=byte-identical result=pass
+cgb_mbc1_envelope_refusal_marker=gabbaboy_source_cgb_mbc1_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,foreign-dmg-mbc1,foreign-cgb-mbc5,extent=0,8191,8193 imports=zero previous=exact ack=exact repeated=preserved continuation=literal result=pass
+cgb_mbc1_recovery_marker=gabbaboy_source_cgb_mbc1_save_recovery: processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass retained-record=byte-identical result=pass
+cgb_mbc1_oracle_marker=gabbaboy_source_cgb_mbc1_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failure=selected-record result=pass
+CGB_MBC1_MARKERS
+  for marker in \
+    'cgb_mbc1_preflight_marker=gabbaboy_source_cgb_mbc1_preflight: profile=api1/behavior3 native=80/03/00/02 media=8192 result=pass' \
+    'cgb_mbc1_media_marker=gabbaboy_source_cgb_mbc1_media: identity=gabbaboy-cgb-mbc1-battery-v1 extent=8192 generation=0,1,2,3 import=changed+1 identical=stable ownership=isolated result=pass' \
+    'cgb_mbc1_admission_marker=gabbaboy_source_cgb_mbc1_admission: accepted=80/03/00/02 rejected=compatibility,cgb-only,nonbattery,rom-64k,ram-32k,rtc,rumble,checksum,truncated,oversize active=preserved result=pass' \
+    'cgb_mbc1_refusal_marker=gabbaboy_source_cgb_mbc1_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation zero-work=import-window-open result=pass' \
+    'cgb_mbc1_restart_marker=gabbaboy_source_cgb_mbc1_save_restart: fixture-digest=sha256:650f7d8d7782862ea07db1bcdf0c4c48ca72c096051af3d8ef51f266473d4fc2 writer-restorer=distinct-process import-before-advance=pass retained-record=byte-identical idempotent=byte-identical result=pass' \
+    'cgb_mbc1_envelope_refusal_marker=gabbaboy_source_cgb_mbc1_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,foreign-dmg-mbc1,foreign-cgb-mbc5,extent=0,8191,8193 imports=zero previous=exact ack=exact repeated=preserved continuation=literal result=pass' \
+    'cgb_mbc1_recovery_marker=gabbaboy_source_cgb_mbc1_save_recovery: processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass retained-record=byte-identical result=pass' \
+    'cgb_mbc1_oracle_marker=gabbaboy_source_cgb_mbc1_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failure=selected-record result=pass'; do
+    marker_count=$(grep -Fxc "$marker" "$report_tmp" || true)
+    if [ "$marker_count" -ne 1 ]; then
+      echo "gabbaboy relocation: installed report did not emit exactly one CGB MBC1 proof field: $marker" >&2
+      return 1
+    fi
+  done
+}
+
+ctest_result_parser verify "$consumer_build.ctest.inventory.json" \
+  "$consumer_build.ctest.junit.xml" "$consumer_build.ctest.log" \
+  "$all_installed_tests" "$selected_installed_tests"
+if [ "$preflight_cgb_mbc1" -eq 1 ]; then
+  for marker in \
+    'gabbaboy_source_cgb_mbc1_preflight: profile=api1/behavior3 native=80/03/00/02 media=8192 result=pass' \
+    'gabbaboy_source_cgb_mbc1_media: identity=gabbaboy-cgb-mbc1-battery-v1 extent=8192 generation=0,1,2,3 import=changed+1 identical=stable ownership=isolated result=pass' \
+    'gabbaboy_source_cgb_mbc1_admission: accepted=80/03/00/02 rejected=compatibility,cgb-only,nonbattery,rom-64k,ram-32k,rtc,rumble,checksum,truncated,oversize active=preserved result=pass' \
+    'gabbaboy_source_cgb_mbc1_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation zero-work=import-window-open result=pass' \
+    'gabbaboy_source_cgb_mbc1_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,foreign-dmg-mbc1,foreign-cgb-mbc5,extent=0,8191,8193 imports=zero previous=exact ack=exact repeated=preserved continuation=literal result=pass' \
+    'gabbaboy_source_cgb_mbc1_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failure=selected-record result=pass'; do
+    if ! grep -Fq "$marker" "$normalized_log"; then
+      echo "gabbaboy relocation preflight: installed CGB MBC1 output omitted required marker: $marker" >&2
+      exit 5
+    fi
+  done
+  if ! grep -Eq 'gabbaboy_source_cgb_mbc1_save_restart: fixture-digest=sha256:650f7d8d7782862ea07db1bcdf0c4c48ca72c096051af3d8ef51f266473d4fc2 writer-pid=[0-9]+ restorer-pid=[0-9]+ writer-restorer=distinct-process import-before-advance=pass retained-record=byte-identical idempotent=byte-identical result=pass' "$normalized_log" ||
+     ! grep -Eq 'gabbaboy_source_cgb_mbc1_save_recovery: writer-pid=[0-9]+ first-restorer-pid=[0-9]+ failed-writer-pid=[0-9]+ recovery-pid=[0-9]+ processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass retained-record=byte-identical result=pass' "$normalized_log" ||
+     ! grep -Fq 'isolation_stage=gabbaboy-downstream checked_paths=checkout,build,staging outside_read=passed,passed,passed child_read=denied,denied,denied availability=unavailable,unavailable,unavailable result=passed' "$report_tmp"; then
+    echo 'gabbaboy relocation preflight: CGB MBC1 process identities or checkout/build/staging denial evidence is missing' >&2
+    exit 5
+  fi
+  append_cgb_mbc1_marker_summary || exit 5
+  mkdir -p "$evidence_root"
+  cp "$normalized_log" "$evidence_root/installed-consumer.log"
+  cp "$consumer_build.ctest.junit.xml" "$evidence_root/installed-consumer.junit.xml"
+  cp "$consumer_build.ctest.inventory.json" "$evidence_root/installed-consumer.inventory.json"
+  cp "$consumer_build.ctest-process-facts.txt" "$evidence_root/installed-consumer.process-facts.txt"
+  cp "$consumer_build/package-resolution.txt" "$evidence_root/package-resolution.txt"
+  cp "$consumer_build/gabbaboy_installed_consumer" "$evidence_root/gabbaboy_installed_consumer"
+  cp "$consumer_build/gabbaboy_installed_link_check" "$evidence_root/gabbaboy_installed_link_check"
+  cp "$moved_prefix/lib/liblibfuturo.a" "$evidence_root/liblibfuturo.a"
+  cp "$moved_prefix/lib/libgabbaboy_core.a" "$evidence_root/libgabbaboy_core.a"
+  cp "$moved_prefix/lib/cmake/libfuturo/libfuturoConfig.cmake" "$evidence_root/libfuturoConfig.cmake"
+  cp "$moved_prefix/lib/cmake/GabbaBoy/GabbaBoyConfig.cmake" "$evidence_root/GabbaBoyConfig.cmake"
+  cp "$scratch/cgb-mbc1-checker.gb" "$evidence_root/cgb-mbc1-battery.gb"
+  cp "$consumer_source/gabbaboy_cgb_mbc1_fixture.h" \
+    "$evidence_root/cgb-mbc1-fixture-builder.h"
+  cp "$consumer_source/gabbaboy_cgb_mbc1_fixture_check.c" \
+    "$evidence_root/cgb-mbc1-fixture-check.c"
+  cp "$consumer_source/gabbaboy_cgb_mbc1_oracle.h" \
+    "$evidence_root/cgb-mbc1-oracle.h"
+  printf 'route=installed-cgb-mbc1-preflight\nroute_status=passed\ninstalled_tests=8\ntest_count=8\n' >> "$report_tmp"
+  printf 'cgb_mbc1_api_revision=1\ncgb_mbc1_behavior_revision=3\ncgb_mbc1_profile=gabbaboy-cgb-v1\ncgb_mbc1_configuration=gabbaboy-cgb-default\n' >> "$report_tmp"
+  printf 'cgb_mbc1_fixture_bytes=%s\ncgb_mbc1_fixture_sha256=sha256:%s\ncgb_mbc1_fixture_ref=tests/installed-consumer/gabbaboy_cgb_mbc1_fixture.h\ncgb_mbc1_fixture_builder_sha256=sha256:%s\ncgb_mbc1_fixture_builder_source_sha256=sha256:%s\ncgb_mbc1_fixture_builder_artifact_ref=cgb-mbc1-fixture-builder.h\ncgb_mbc1_fixture_builder_artifact_sha256=sha256:%s\ncgb_mbc1_fixture_check_sha256=sha256:%s\ncgb_mbc1_fixture_check_source_sha256=sha256:%s\ncgb_mbc1_fixture_check_artifact_ref=cgb-mbc1-fixture-check.c\ncgb_mbc1_fixture_check_artifact_sha256=sha256:%s\ncgb_mbc1_oracle_ref=tests/installed-consumer/gabbaboy_cgb_mbc1_oracle.h\ncgb_mbc1_oracle_sha256=sha256:%s\ncgb_mbc1_oracle_source_sha256=sha256:%s\ncgb_mbc1_oracle_artifact_ref=cgb-mbc1-oracle.h\ncgb_mbc1_oracle_artifact_sha256=sha256:%s\ncgb_mbc1_fixture_artifact_ref=cgb-mbc1-battery.gb\ncgb_mbc1_fixture_artifact_sha256=sha256:%s\ncgb_mbc1_media_identity=gabbaboy-cgb-mbc1-battery-v1\ncgb_mbc1_media_extent=8192\n' \
+    "$cgb_mbc1_fixture_bytes" "$cgb_mbc1_fixture_sha" \
+    "$cgb_mbc1_fixture_builder_sha" "$cgb_mbc1_fixture_builder_source_sha" \
+    "$(shasum -a 256 "$evidence_root/cgb-mbc1-fixture-builder.h" | awk '{print $1}')" \
+    "$cgb_mbc1_fixture_check_sha" "$cgb_mbc1_fixture_check_source_sha" \
+    "$(shasum -a 256 "$evidence_root/cgb-mbc1-fixture-check.c" | awk '{print $1}')" \
+    "$cgb_mbc1_oracle_sha" "$cgb_mbc1_oracle_source_sha" \
+    "$(shasum -a 256 "$evidence_root/cgb-mbc1-oracle.h" | awk '{print $1}')" \
+    "$cgb_mbc1_fixture_sha" >> "$report_tmp"
+  printf 'consumer_test_command=ctest --test-dir consumer-build -R ^gabbaboy_installed_cgb_mbc1_ --verbose --output-on-failure --output-junit\n' >> "$report_tmp"
+  printf 'installed_test_result=%s|passed\n' \
+    'gabbaboy_installed_cgb_mbc1_preflight' \
+    'gabbaboy_installed_cgb_mbc1_media' \
+    'gabbaboy_installed_cgb_mbc1_admission' \
+    'gabbaboy_installed_cgb_mbc1_refusals' \
+    'gabbaboy_installed_cgb_mbc1_save_restart' \
+    'gabbaboy_installed_cgb_mbc1_save_envelope_refusals' \
+    'gabbaboy_installed_cgb_mbc1_save_recovery' \
+    'gabbaboy_installed_cgb_mbc1_save_oracle_controls' >> "$report_tmp"
+  for evidence_file in installed-consumer.log installed-consumer.junit.xml \
+      installed-consumer.inventory.json installed-consumer.process-facts.txt \
+      package-resolution.txt gabbaboy_installed_consumer \
+      gabbaboy_installed_link_check liblibfuturo.a libgabbaboy_core.a \
+      libfuturoConfig.cmake GabbaBoyConfig.cmake cgb-mbc1-battery.gb \
+      cgb-mbc1-fixture-builder.h cgb-mbc1-fixture-check.c \
+      cgb-mbc1-oracle.h; do
+    digest=$(shasum -a 256 "$evidence_root/$evidence_file" | awk '{print $1}')
+    printf 'evidence=%s|sha256:%s\n' "$evidence_file" "$digest" >> "$report_tmp"
+  done
+  for artifact in gabbaboy_installed_consumer gabbaboy_installed_link_check \
+      liblibfuturo.a libgabbaboy_core.a libfuturoConfig.cmake GabbaBoyConfig.cmake; do
+    digest=$(shasum -a 256 "$evidence_root/$artifact" | awk '{print $1}')
+    printf 'artifact_sha256=%s|sha256:%s\n' "$artifact" "$digest" >> "$report_tmp"
+  done
+  printf 'executed_consumer_executable_path=%s/gabbaboy_installed_consumer\n' \
+    "$consumer_build" >> "$report_tmp"
+  consumer_sha=$(shasum -a 256 "$evidence_root/gabbaboy_installed_consumer" | awk '{print $1}')
+  printf 'executed_consumer_executable_sha256=sha256:%s\n' "$consumer_sha" >> "$report_tmp"
+  cp "$report_tmp" "$evidence_root/installed-route.report"
+  report_sha=$(shasum -a 256 "$evidence_root/installed-route.report" | awk '{print $1}')
+  printf 'report_sha256=sha256:%s\n' "$report_sha" > "$evidence_root/installed-route-report-identity.txt"
+  printf 'gabbaboy_installed_consumer: route=installed-cgb-mbc1-preflight tests=8 result=pass report=%s report_sha256=sha256:%s run_id=%s\n' \
+    "$evidence_root/installed-route.report" "$report_sha" "$run_id"
+  exit 0
+fi
 if [ "$preflight_mbc5" -eq 1 ]; then
   for marker in \
     'gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass' \
@@ -645,7 +925,13 @@ for marker in \
   'gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass' \
   'gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass' \
   'gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass' \
-  'gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior2 native=80/1B/00/02 media=8192 result=pass' \
+  'gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior3 native=80/1B/00/02 media=8192 result=pass' \
+  'gabbaboy_source_cgb_mbc1_preflight: profile=api1/behavior3 native=80/03/00/02 media=8192 result=pass' \
+  'gabbaboy_source_cgb_mbc1_media: identity=gabbaboy-cgb-mbc1-battery-v1 extent=8192 generation=0,1,2,3 import=changed+1 identical=stable ownership=isolated result=pass' \
+  'gabbaboy_source_cgb_mbc1_admission: accepted=80/03/00/02 rejected=compatibility,cgb-only,nonbattery,rom-64k,ram-32k,rtc,rumble,checksum,truncated,oversize active=preserved result=pass' \
+  'gabbaboy_source_cgb_mbc1_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation zero-work=import-window-open result=pass' \
+  'gabbaboy_source_cgb_mbc1_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,foreign-dmg-mbc1,foreign-cgb-mbc5,extent=0,8191,8193 imports=zero previous=exact ack=exact repeated=preserved continuation=literal result=pass' \
+  'gabbaboy_source_cgb_mbc1_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failure=selected-record result=pass' \
   'gabbaboy_source_cgb_mbc5_media: identity=gabbaboy-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass' \
   'gabbaboy_source_cgb_mbc5_admission: accepted=80/1B/00/02 rejected=neighboring-topology,compatibility active=preserved result=pass' \
   'gabbaboy_source_cgb_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation result=pass' \
@@ -655,7 +941,7 @@ for marker in \
   'gabbaboy_source_cgb_mbc5_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failures=copy-import,replacement-matrix result=pass' \
   'gabbaboy_installed_battery_oracle_controls: route=installed wrong=progress,tail,identity ordinary-mismatch=1' \
   'gabbaboy_source_oracle_controls: detected dmg=shade,channel,count,progress cgb=channel,mode,count,progress mismatches normal-exit=0 wrong-exit=1' \
-  '100% tests passed out of 33'; do
+  '100% tests passed out of 41'; do
   if ! grep -Fq "$marker" "$normalized_log"; then
     echo "gabbaboy relocation: installed ctest log omitted required marker: $marker" >&2
     exit 5
@@ -663,10 +949,13 @@ for marker in \
 done
 if ! grep -Eq 'gabbaboy_source_snapshot_save_restart: producer-pid=[0-9]+ restorer-pid=[0-9]+ fixture-digest=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a import-before-advance=pass restore-before-advance=pass selected-r3=exact pre-rename=failed r3-envelope=exact r3-ack=exact live-r2=exact stage-cleanup=pass r2-restaged=pass r2-reopen-before-ack=pass continuation=literal result=pass' "$normalized_log" ||
    ! grep -Eq 'gabbaboy_source_cgb_mbc5_save_restart: fixture-digest=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808 writer-pid=[0-9]+ restorer-pid=[0-9]+ writer-restorer=distinct-process import-before-advance=pass idempotent=byte-identical result=pass' "$normalized_log" ||
-   ! grep -Eq 'gabbaboy_source_cgb_mbc5_save_recovery: writer-pid=[0-9]+ first-restorer-pid=[0-9]+ failed-writer-pid=[0-9]+ recovery-pid=[0-9]+ processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass result=pass' "$normalized_log"; then
+   ! grep -Eq 'gabbaboy_source_cgb_mbc5_save_recovery: writer-pid=[0-9]+ first-restorer-pid=[0-9]+ failed-writer-pid=[0-9]+ recovery-pid=[0-9]+ processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass result=pass' "$normalized_log" ||
+   ! grep -Eq 'gabbaboy_source_cgb_mbc1_save_restart: fixture-digest=sha256:650f7d8d7782862ea07db1bcdf0c4c48ca72c096051af3d8ef51f266473d4fc2 writer-pid=[0-9]+ restorer-pid=[0-9]+ writer-restorer=distinct-process import-before-advance=pass retained-record=byte-identical idempotent=byte-identical result=pass' "$normalized_log" ||
+   ! grep -Eq 'gabbaboy_source_cgb_mbc1_save_recovery: writer-pid=[0-9]+ first-restorer-pid=[0-9]+ failed-writer-pid=[0-9]+ recovery-pid=[0-9]+ processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass retained-record=byte-identical result=pass' "$normalized_log"; then
   echo 'gabbaboy relocation: installed CGB MBC5 fresh-process identities are missing or not distinct' >&2
   exit 5
 fi
+append_cgb_mbc1_marker_summary || exit 5
 
 mkdir -p "$evidence_root"
 cp "$normalized_log" "$evidence_root/installed-consumer.log"
@@ -686,6 +975,13 @@ cp "$moved_prefix/lib/cmake/libfuturo/libfuturoConfig.cmake" \
   "$evidence_root/libfuturoConfig.cmake"
 cp "$moved_prefix/lib/cmake/GabbaBoy/GabbaBoyConfig.cmake" \
   "$evidence_root/GabbaBoyConfig.cmake"
+cp "$scratch/cgb-mbc1-checker.gb" "$evidence_root/cgb-mbc1-battery.gb"
+cp "$consumer_source/gabbaboy_cgb_mbc1_fixture.h" \
+  "$evidence_root/cgb-mbc1-fixture-builder.h"
+cp "$consumer_source/gabbaboy_cgb_mbc1_fixture_check.c" \
+  "$evidence_root/cgb-mbc1-fixture-check.c"
+cp "$consumer_source/gabbaboy_cgb_mbc1_oracle.h" \
+  "$evidence_root/cgb-mbc1-oracle.h"
 printf 'build_id=%s\n' "$build_id" >> "$report_tmp"
 printf 'route=installed\nroute_status=passed\n' >> "$report_tmp"
 printf 'consumer_stage_exit=0\nconsumer_stage_signal=none\nconsumer_stage_timed_out=no\nconsumer_stage_elapsed_seconds=%s\n' \
@@ -700,8 +996,8 @@ printf 'consumer_build_command=cmake --build consumer-build --target gabbaboy_in
   >> "$report_tmp"
 printf 'consumer_test_command=ctest --test-dir consumer-build -R ^gabbaboy_installed_ --verbose --output-on-failure --output-junit\n' \
   >> "$report_tmp"
-printf 'installed_tests=33\n' >> "$report_tmp"
-printf 'test_count=33\n' >> "$report_tmp"
+printf 'installed_tests=41\n' >> "$report_tmp"
+printf 'test_count=41\n' >> "$report_tmp"
 printf 'installed_test_result=gabbaboy_installed_session|passed\ninstalled_test_result=gabbaboy_installed_battery_media|passed\ninstalled_test_result=gabbaboy_installed_battery_refusals|passed\ninstalled_test_result=gabbaboy_installed_save_restart|passed\ninstalled_test_result=gabbaboy_installed_save_envelope_refusals|passed\ninstalled_test_result=gabbaboy_installed_cgb_session|passed\ninstalled_test_result=gabbaboy_installed_cgb_refusals|passed\ninstalled_test_result=gabbaboy_installed_cgb_boundaries|passed\ninstalled_test_result=gabbaboy_installed_input_stop|passed\ninstalled_test_result=gabbaboy_installed_refusals|passed\ninstalled_test_result=gabbaboy_installed_boundaries|passed\ninstalled_test_result=gabbaboy_installed_oracle_controls|passed\ninstalled_test_result=gabbaboy_installed_unsanitized_link|passed\n' \
   >> "$report_tmp"
 printf 'installed_test_result=gabbaboy_installed_battery_oracle_controls|passed\n' \
@@ -712,11 +1008,28 @@ printf 'installed_test_result=gabbaboy_installed_mbc5_media|passed\ninstalled_te
   >> "$report_tmp"
 printf 'installed_test_result=gabbaboy_installed_cgb_mbc5_preflight|passed\ninstalled_test_result=gabbaboy_installed_cgb_mbc5_media|passed\ninstalled_test_result=gabbaboy_installed_cgb_mbc5_admission|passed\ninstalled_test_result=gabbaboy_installed_cgb_mbc5_refusals|passed\ninstalled_test_result=gabbaboy_installed_cgb_mbc5_save_restart|passed\ninstalled_test_result=gabbaboy_installed_cgb_mbc5_save_envelope_refusals|passed\ninstalled_test_result=gabbaboy_installed_cgb_mbc5_save_recovery|passed\ninstalled_test_result=gabbaboy_installed_cgb_mbc5_save_oracle_controls|passed\n' \
   >> "$report_tmp"
+printf 'installed_test_result=gabbaboy_installed_cgb_mbc1_preflight|passed\ninstalled_test_result=gabbaboy_installed_cgb_mbc1_media|passed\ninstalled_test_result=gabbaboy_installed_cgb_mbc1_admission|passed\ninstalled_test_result=gabbaboy_installed_cgb_mbc1_refusals|passed\ninstalled_test_result=gabbaboy_installed_cgb_mbc1_save_restart|passed\ninstalled_test_result=gabbaboy_installed_cgb_mbc1_save_envelope_refusals|passed\ninstalled_test_result=gabbaboy_installed_cgb_mbc1_save_recovery|passed\ninstalled_test_result=gabbaboy_installed_cgb_mbc1_save_oracle_controls|passed\n' \
+  >> "$report_tmp"
+printf 'cgb_mbc1_fixture_builder_artifact_ref=cgb-mbc1-fixture-builder.h\ncgb_mbc1_fixture_builder_artifact_sha256=sha256:%s\ncgb_mbc1_fixture_builder_source_sha256=sha256:%s\n' \
+  "$(shasum -a 256 "$evidence_root/cgb-mbc1-fixture-builder.h" | awk '{print $1}')" \
+  "$cgb_mbc1_fixture_builder_source_sha" >> "$report_tmp"
+printf 'cgb_mbc1_fixture_check_artifact_ref=cgb-mbc1-fixture-check.c\ncgb_mbc1_fixture_check_artifact_sha256=sha256:%s\ncgb_mbc1_fixture_check_source_sha256=sha256:%s\n' \
+  "$(shasum -a 256 "$evidence_root/cgb-mbc1-fixture-check.c" | awk '{print $1}')" \
+  "$cgb_mbc1_fixture_check_source_sha" >> "$report_tmp"
+printf 'cgb_mbc1_oracle_artifact_ref=cgb-mbc1-oracle.h\ncgb_mbc1_oracle_source_sha256=sha256:%s\ncgb_mbc1_oracle_artifact_sha256=sha256:%s\n' \
+  "$cgb_mbc1_oracle_source_sha" \
+  "$(shasum -a 256 "$evidence_root/cgb-mbc1-oracle.h" | awk '{print $1}')" \
+  >> "$report_tmp"
+printf 'cgb_mbc1_fixture_artifact_ref=cgb-mbc1-battery.gb\ncgb_mbc1_fixture_artifact_sha256=sha256:%s\n' \
+  "$(shasum -a 256 "$evidence_root/cgb-mbc1-battery.gb" | awk '{print $1}')" \
+  >> "$report_tmp"
 for evidence_file in installed-consumer.log installed-consumer.junit.xml \
     installed-consumer.inventory.json installed-consumer.process-facts.txt \
     package-resolution.txt gabbaboy_installed_consumer \
     gabbaboy_installed_link_check liblibfuturo.a libgabbaboy_core.a \
-    libfuturoConfig.cmake GabbaBoyConfig.cmake; do
+    libfuturoConfig.cmake GabbaBoyConfig.cmake cgb-mbc1-battery.gb \
+    cgb-mbc1-fixture-builder.h cgb-mbc1-fixture-check.c \
+    cgb-mbc1-oracle.h; do
   digest=$(shasum -a 256 "$evidence_root/$evidence_file" | awk '{print $1}')
   printf 'evidence=%s|sha256:%s\n' "$evidence_file" "$digest" \
     >> "$report_tmp"
@@ -766,5 +1079,5 @@ report_sha=$(shasum -a 256 "$evidence_root/installed-route.report" | awk '{print
 printf 'report_sha256=sha256:%s\n' "$report_sha" \
   > "$evidence_root/installed-route-report-identity.txt"
 
-printf 'gabbaboy_installed_consumer: route=installed tests=33 result=pass report=%s report_sha256=sha256:%s run_id=%s\n' \
+printf 'gabbaboy_installed_consumer: route=installed tests=41 result=pass report=%s report_sha256=sha256:%s run_id=%s\n' \
   "$evidence_root/installed-route.report" "$report_sha" "$run_id"

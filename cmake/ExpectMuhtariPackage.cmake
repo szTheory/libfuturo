@@ -159,7 +159,11 @@ foreach(_consumer_source_file IN ITEMS
     nesturbator_session.c nesturbator_load.c nesturbator_save_fixture.h
     nesturbator_save_oracle.h muhtari_session.c muhtari_fixture.h
     muhtari_oracle.h muhtari_save.c muhtari_save_oracle.h
-    gabbaboy_session.c gabbaboy_fixture.h gabbaboy_oracle.h)
+    gabbaboy_session.c gabbaboy_fixture.h gabbaboy_oracle.h
+    gabbaboy_cgb_mbc5_fixture.h gabbaboy_cgb_mbc5_oracle.h
+    gabbaboy_cgb_mbc1_fixture.h gabbaboy_cgb_mbc1_oracle.h
+    muhtari_two_button_fixture.h muhtari_select_fixture.h
+    muhtari_select_oracle.h)
   file(COPY_FILE
     "${PROJECT_ROOT}/tests/installed-consumer/${_consumer_source_file}"
     "${_consumer_source}/${_consumer_source_file}")

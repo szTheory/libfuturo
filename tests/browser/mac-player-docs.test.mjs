@@ -34,6 +34,10 @@ test("player guide documents local custody, session controls, and unsupported ca
 test("player guide keeps local Mac, API 8 Linux, and hosted evidence distinct", () => {
   assert.match(playerGuide, /check-browser-host-worktree\.sh mac-player/);
   assert.match(playerGuide, /check-browser-host-worktree\.sh all/);
+  assert.match(playerGuide, /GUI-capable macOS arm64/);
+  assert.match(playerGuide, /temporary browser profile and HOME/);
+  assert.match(playerGuide, /--use-mock-keychain/);
+  assert.match(playerGuide, /cancel it and stop the run; never choose a\s+reset\/default action/);
   assert.match(playerGuide, /does not qualify the API 7 Mac player/);
   assert.match(playerGuide, /A local\s+result is not hosted CI evidence/);
 });

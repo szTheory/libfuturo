@@ -15,6 +15,23 @@ enum {
   LFDisplayBytesPerPixel = 4,
 };
 
+typedef NS_ENUM(NSUInteger, LFDisplayPalette) {
+  LFDisplayPaletteA78 = 0,
+  LFDisplayPaletteDMG = 1,
+};
+
+#if defined(LF_HOST_PROFILE_PAL)
+enum {
+  LFDisplayProfileWidth = 320,
+  LFDisplayProfileHeight = 292,
+};
+#else
+enum {
+  LFDisplayProfileWidth = LFDisplayWidth,
+  LFDisplayProfileHeight = LFDisplayHeight,
+};
+#endif
+
 /* Opaque RGBA8, top-to-bottom, tightly packed presentation bytes. */
 @interface LFDisplaySurface : NSObject
 @property(nonatomic, readonly) uint64_t generation;
@@ -28,6 +45,17 @@ enum {
 + (nullable LFDisplaySurface *)surfaceForRawIndices:(NSData *)rawIndices
                                             rowBytes:(NSUInteger)rowBytes
                                           generation:(uint64_t)generation;
++ (nullable LFDisplaySurface *)surfaceForRawIndices:(NSData *)rawIndices
+                                               width:(NSUInteger)width
+                                              height:(NSUInteger)height
+                                            rowBytes:(NSUInteger)rowBytes
+                                          generation:(uint64_t)generation;
++ (nullable LFDisplaySurface *)surfaceForRawIndices:(NSData *)rawIndices
+                                               width:(NSUInteger)width
+                                              height:(NSUInteger)height
+                                            rowBytes:(NSUInteger)rowBytes
+                                            palette:(LFDisplayPalette)palette
+                                          generation:(uint64_t)generation;
 + (nullable LFDisplaySurface *)surfaceForRGB24:(NSData *)rgbBytes
                                          width:(NSUInteger)width
                                         height:(NSUInteger)height
@@ -37,6 +65,10 @@ enum {
     CF_RETURNS_RETAINED;
 + (CGRect)destinationRectForBounds:(CGRect)bounds
                        backingScale:(CGFloat)backingScale;
++ (CGRect)destinationRectForBounds:(CGRect)bounds
+                       backingScale:(CGFloat)backingScale
+                              width:(NSUInteger)width
+                             height:(NSUInteger)height;
 @end
 
 NS_ASSUME_NONNULL_END

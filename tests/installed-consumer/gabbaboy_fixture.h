@@ -351,4 +351,5 @@ static inline size_t lf_build_gabbaboy_battery_fixture(
          sizeof(battery_frame_loop));
   return rom_bytes;
 }
+
 #endif

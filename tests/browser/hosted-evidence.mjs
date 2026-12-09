@@ -8,6 +8,11 @@ const BEGIN_MARKER = "=== LIBFUTURO_BROWSER_QUALIFICATION_BEGIN ===";
 const END_MARKER = "=== LIBFUTURO_BROWSER_QUALIFICATION_END ===";
 const FINAL_BEGIN_MARKER = "=== LIBFUTURO_BROWSER_QUALIFICATION_FINAL_BEGIN ===";
 const FINAL_END_MARKER = "=== LIBFUTURO_BROWSER_QUALIFICATION_FINAL_END ===";
+const HOSTED_ARTIFACT_MARKERS = Object.freeze({
+  api7Consumer: ["=== LIBFUTURO_API7_CONSUMER_BEGIN ===", "=== LIBFUTURO_API7_CONSUMER_END ==="],
+  api8Consumer: ["=== LIBFUTURO_API8_CONSUMER_BEGIN ===", "=== LIBFUTURO_API8_CONSUMER_END ==="],
+  canonicalRoute: ["=== LIBFUTURO_CANONICAL_ROUTE_BEGIN ===", "=== LIBFUTURO_CANONICAL_ROUTE_END ==="],
+});
 const MAX_EVIDENCE_FILE_BYTES = 16 * 1024 * 1024;
 const REPOSITORY = "szTheory/libfuturo";
 const ROUTES = Object.freeze({
@@ -27,6 +32,9 @@ const ROUTES = Object.freeze({
   },
 });
 const ALLOWED_EVENTS = new Set(["pull_request", "push", "workflow_dispatch", "merge_group"]);
+const AUTHORIZED_BASE_BRANCH = "main";
+const AUTHORIZED_MAIN_REF = `refs/heads/${AUTHORIZED_BASE_BRANCH}`;
+const MERGE_QUEUE_REF_PREFIX = `refs/heads/gh-readonly-queue/${AUTHORIZED_BASE_BRANCH}/`;
 
 function objectLike(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -38,6 +46,40 @@ function nonEmptyString(value) {
 
 function sha256(value) {
   return createHash("sha256").update(value).digest("hex");
+}
+
+function reportSha256(value) {
+  return sha256(`${JSON.stringify(value, null, 2)}\n`);
+}
+
+function markedArtifact(text, label, markers) {
+  if (typeof text !== "string") return null;
+  const [beginMarker, endMarker] = markers;
+  const beginCount = text.split(beginMarker).length - 1;
+  const endCount = text.split(endMarker).length - 1;
+  if (beginCount === 0 && endCount === 0) return null;
+  if (beginCount !== 1 || endCount !== 1) {
+    throw new Error(`${label} log must contain exactly one artifact marker pair`);
+  }
+  const begin = text.indexOf(beginMarker) + beginMarker.length;
+  const end = text.indexOf(endMarker);
+  if (end < begin) throw new Error(`${label} artifact end marker precedes its begin marker`);
+  try { return JSON.parse(text.slice(begin, end).trim()); }
+  catch { throw new Error(`${label} marked artifact is not valid JSON`); }
+}
+
+function artifactFromInput(input, label, markers, fallbackText, errors) {
+  if (objectLike(input)) return input;
+  const text = typeof input === "string" ? input : fallbackText;
+  try {
+    const artifact = markedArtifact(text, label, markers);
+    if (artifact) return artifact;
+  } catch (error) {
+    errors.push(error.message);
+    return null;
+  }
+  errors.push(`${label} report is missing or malformed`);
+  return null;
 }
 
 function stringId(value) {
@@ -97,7 +139,9 @@ function validateRoute({ routeName, run, jobs, expectedSource, errors }) {
   if (run.repository?.full_name !== REPOSITORY) {
     errors.push(`${routeName} workflow run repository does not match '${REPOSITORY}'`);
   }
-  const workflowPath = typeof run.path === "string" ? run.path.split("@", 1)[0] : "";
+  const workflowRefSeparator = typeof run.path === "string" ? run.path.lastIndexOf("@") : -1;
+  const workflowPath = workflowRefSeparator >= 0 ? run.path.slice(0, workflowRefSeparator) : "";
+  const workflowRef = workflowRefSeparator >= 0 ? run.path.slice(workflowRefSeparator + 1) : null;
   const acceptedWorkflowPaths = new Set([spec.workflowPath, `${REPOSITORY}/${spec.workflowPath}`]);
   if (!acceptedWorkflowPaths.has(workflowPath)) {
     errors.push(`${routeName} workflow path does not identify '${spec.workflowPath}'`);
@@ -117,6 +161,27 @@ function validateRoute({ routeName, run, jobs, expectedSource, errors }) {
     const matchingPullRequests = pullRequests.filter(pr => pr?.head?.sha === expectedSource);
     if (matchingPullRequests.length !== 1) {
       errors.push(`${routeName} pull_request metadata must bind exactly one PR head to the expected candidate SHA`);
+    } else {
+      const pullRequest = matchingPullRequests[0];
+      if (pullRequest.base?.ref !== AUTHORIZED_BASE_BRANCH) {
+        errors.push(`${routeName} pull_request must target the authorized base ref '${AUTHORIZED_BASE_BRANCH}'`);
+      }
+      if (!Number.isSafeInteger(pullRequest.number) || workflowRef !== `refs/pull/${pullRequest.number}/merge`) {
+        errors.push(`${routeName} pull_request workflow ref must match its authorized merge ref`);
+      }
+    }
+  } else if (run.event === "push" || run.event === "workflow_dispatch") {
+    if (workflowRef !== AUTHORIZED_MAIN_REF || run.head_branch !== AUTHORIZED_BASE_BRANCH) {
+      errors.push(`${routeName} ${run.event} must use the authorized main ref ${AUTHORIZED_MAIN_REF}`);
+    }
+  } else if (run.event === "merge_group") {
+    const queueBranch = typeof workflowRef === "string" && workflowRef.startsWith("refs/heads/")
+      ? workflowRef.slice("refs/heads/".length)
+      : null;
+    if (!workflowRef?.startsWith(MERGE_QUEUE_REF_PREFIX) ||
+        workflowRef.length === MERGE_QUEUE_REF_PREFIX.length ||
+        run.head_branch !== queueBranch) {
+      errors.push(`${routeName} merge_group must use its authorized main merge-queue ref`);
     }
   }
 
@@ -154,6 +219,8 @@ function validateRoute({ routeName, run, jobs, expectedSource, errors }) {
     run_id: runId,
     workflow: run.name,
     event: run.event,
+    authorized_ref: workflowRef,
+    authorized_base_branch: AUTHORIZED_BASE_BRANCH,
     candidate_head_sha: run.head_sha,
     pull_requests: pullRequests.map(pr => ({
       number: Number.isSafeInteger(pr?.number) ? pr.number : null,
@@ -308,6 +375,21 @@ function validateBrowserAggregate({ aggregate, jsonText, run, pullRequestBinding
     errors.push("qualification report outer runner must be Linux x64");
   }
   if (github?.sha !== executedSource) errors.push("qualification source SHA does not match the recorded GITHUB_SHA");
+  const workflowPath = typeof run?.path === "string"
+    ? (run.path.startsWith(`${REPOSITORY}/`) ? run.path : `${REPOSITORY}/${run.path}`)
+    : null;
+  if (github?.workflow_ref !== workflowPath) {
+    errors.push("qualification workflow ref does not match the Actions API workflow path/ref");
+  }
+  const workflowRefSeparator = typeof github?.workflow_ref === "string"
+    ? github.workflow_ref.lastIndexOf("@")
+    : -1;
+  const workflowRefValue = workflowRefSeparator >= 0
+    ? github.workflow_ref.slice(workflowRefSeparator + 1)
+    : null;
+  if (github?.ref !== workflowRefValue) {
+    errors.push("qualification GITHUB_REF does not match the Actions API workflow ref");
+  }
   if (run?.event === "pull_request") {
     if (pullRequestBinding?.merge_commit_sha !== executedSource) {
       errors.push("qualification executed merge SHA does not match the Pull Request API merge_commit_sha");
@@ -337,10 +419,180 @@ function validateBrowserAggregate({ aggregate, jsonText, run, pullRequestBinding
   };
 }
 
+function validateArtifactRunner(label, runner, { run, executedSource }, errors) {
+  const github = runner?.github_actions;
+  if (runner?.kind !== "github-actions" || runner?.os !== "linux" || runner?.architecture !== "x64") {
+    errors.push(`${label} runner must identify the Linux x64 GitHub Actions runner`);
+  }
+  const workflowPath = typeof run?.path === "string"
+    ? (run.path.startsWith(`${REPOSITORY}/`) ? run.path : `${REPOSITORY}/${run.path}`)
+    : null;
+  const separator = typeof workflowPath === "string" ? workflowPath.lastIndexOf("@") : -1;
+  const workflowRefValue = separator >= 0 ? workflowPath.slice(separator + 1) : null;
+  const requireMatch = (actual, expected, field) => {
+    if (actual !== expected) errors.push(`${label} ${field} does not match the browser Actions run`);
+  };
+  if (!objectLike(github)) {
+    errors.push(`${label} runner is missing GitHub Actions identity`);
+    return;
+  }
+  requireMatch(github.sha, executedSource, "source SHA");
+  requireMatch(github.ref, workflowRefValue, "ref");
+  requireMatch(github.workflow_ref, workflowPath, "workflow ref");
+  requireMatch(stringId(github.run_id), stringId(run?.id), "GitHub run ID");
+  requireMatch(github.run_attempt, run?.run_attempt, "run attempt");
+  requireMatch(github.workflow, run?.name, "workflow name");
+  requireMatch(github.job, ROUTES.browser.jobId, "job ID");
+  requireMatch(github.event_name, run?.event, "event name");
+}
+
+function validateBrowserRouteArtifacts({
+  api7Consumer,
+  api8Consumer,
+  canonicalRoute,
+  qualification,
+  run,
+  expectedSource,
+  errors,
+}) {
+  if (!api7Consumer) errors.push("API7 consumer report is missing or malformed");
+  if (!api8Consumer) errors.push("API8 consumer report is missing or malformed");
+  if (!canonicalRoute) errors.push("canonical route report is missing or malformed");
+  if (!api7Consumer || !api8Consumer || !canonicalRoute || !qualification) return null;
+
+  const executedSource = qualification.aggregate?.identity?.source_commit;
+  const sourceTree = qualification.aggregate?.identity?.source_tree;
+  const sourceSnapshot = qualification.aggregate?.identity?.source_snapshot_kind;
+  const runnerBinding = { run, executedSource };
+  const compare = (actual, expected, message) => {
+    if (actual !== expected) errors.push(message);
+  };
+  const compareJson = (actual, expected, message) => {
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) errors.push(message);
+  };
+
+  compare(api7Consumer.status, "api7-relocated-consumer-pass", "API7 consumer report is not a passing report");
+  compare(api7Consumer.source?.revision, executedSource, "API7 consumer source SHA does not match the executed qualification source");
+  compare(api7Consumer.source?.tree, sourceTree, "API7 consumer source tree does not match the executed qualification source");
+  compare(api7Consumer.source?.snapshot_kind, "archived-head", "API7 consumer source is not an archived committed HEAD");
+  compare(api7Consumer.package?.core, "muhtari", "API7 consumer core identity is not Muhtari");
+  compare(api7Consumer.package?.target, "libfuturo::web", "API7 consumer target is not libfuturo::web");
+  compare(api7Consumer.package?.version, "0.10.0", "API7 consumer core version is not 0.10.0");
+  compare(api7Consumer.package?.source_revision, "d5fd241e3f4d701d73867cc2e465c56a6fe6793d", "API7 consumer core source revision is not the accepted version");
+  compare(api7Consumer.package?.api_revision, 7, "API7 consumer package revision is not API 7");
+  compare(api7Consumer.package?.abi_revision, 1, "API7 consumer ABI revision is not 1");
+  compare(api7Consumer.package?.behavior_revision, 6, "API7 consumer behavior revision is not 6");
+  compare(api7Consumer.package?.profile_id, "muhtari-ntsc-v1", "API7 consumer profile identity is not the accepted NTSC profile");
+  compare(api7Consumer.package?.configuration_id, "muhtari-ntsc-joystick-default", "API7 consumer configuration identity is not the accepted joystick configuration");
+  compareJson(api7Consumer.package?.profile_ids, ["muhtari-ntsc-v1"], "API7 consumer profile inventory does not match the accepted API 7 profile");
+  compareJson(api7Consumer.package?.configuration_ids, ["muhtari-ntsc-joystick-default"], "API7 consumer configuration inventory does not match the accepted configuration");
+  compare(api7Consumer.fixture?.id, "generated-muhtari-a78-api7-v1", "API7 consumer fixture identity is not the generated A78 fixture");
+  compare(api7Consumer.fixture?.source, "project-owned-C-generator", "API7 consumer fixture source is not the project generator");
+  compare(api7Consumer.fixture?.bytes, 16512, "API7 consumer fixture size does not match the generated fixture");
+  compare(api7Consumer.fixture?.sha256, "783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256", "API7 consumer fixture digest does not match the generated fixture");
+  compare(api7Consumer.fixture?.first_frame_samples, 54, "API7 consumer first-frame sample count does not match the guest oracle");
+  compare(api7Consumer.fixture?.first_frame_pcm_oracle, "fb41844364ec4a777d23f430416dd2ad5d8d4140824e9e56b96ded43b830854b", "API7 consumer first-frame PCM oracle does not match");
+  compare(api7Consumer.fixture?.steady_frame_samples, 801, "API7 consumer steady-frame sample count does not match the guest oracle");
+  compare(api7Consumer.fixture?.steady_frame_pcm_oracle, "2c8ebfc099b8c89d6b332be438b0efe5a72a957582ffa273baf3f6b1de1e829e", "API7 consumer steady-frame PCM oracle does not match");
+  if (typeof api7Consumer.fixture?.consumer_output !== "string" ||
+      !api7Consumer.fixture.consumer_output.includes("reset_guest=pass select_guest=pass") ||
+      !api7Consumer.fixture.consumer_output.endsWith("result=pass")) {
+    errors.push("API7 consumer fixture output is missing its strict guest-oracle pass markers");
+  }
+  compare(api7Consumer.consumer?.input_cases, 16, "API7 consumer input case count is not 16");
+  compare(api7Consumer.consumer?.reset_guest, "guest-output-oracle-pass", "API7 consumer Reset guest oracle did not pass");
+  compare(api7Consumer.consumer?.select_guest, "guest-output-oracle-pass", "API7 consumer Select guest oracle did not pass");
+  compare(api7Consumer.consumer?.first_and_steady_oracles, "pass", "API7 consumer first and steady frame oracles did not pass");
+  compare(api7Consumer.consumer?.live_session_after_refusal, "pass", "API7 consumer did not preserve the live session after refusal");
+  compare(api7Consumer.consumer?.compile_paths, "checkout/build/staging denied; relocated headers only", "API7 consumer compile path boundary is missing");
+  compare(api7Consumer.consumer?.linked_archives, "both resolved from relocated prefix", "API7 consumer linked archives are not bound to the relocated package");
+  for (const key of ["source_sha256", "javascript_sha256", "wasm_sha256"]) {
+    if (typeof api7Consumer.consumer?.[key] !== "string" || !/^[a-f0-9]{64}$/.test(api7Consumer.consumer[key])) {
+      errors.push(`API7 consumer ${key} is missing or malformed`);
+    }
+  }
+  for (const [key, expected] of Object.entries({
+    checkout_path: "not-mounted",
+    package_build_path: "not-mounted",
+    staging_path: "not-mounted",
+    package_prefix: "/relocated:read-only",
+    consumer_source: "/consumer-source:read-only",
+  })) compare(api7Consumer.consumer?.isolation?.[key], expected, `API7 consumer isolation ${key} is invalid`);
+  compare(api7Consumer.negative_controls?.api8_profile, "refused", "API7 consumer did not refuse the API8 profile negative control");
+  compare(api7Consumer.negative_controls?.pal_profile, "refused", "API7 consumer did not refuse the PAL profile negative control");
+  compare(api7Consumer.negative_controls?.api8_pal_configuration, "refused", "API7 consumer did not refuse the crossed profile/configuration negative control");
+  compare(api7Consumer.negative_controls?.api8_expected_package_metadata, "refused before consumer compile", "API7 consumer did not reject API8 package metadata before compilation");
+  compare(api7Consumer.unsupported_capabilities?.in_memory_media_copy_battery_media, "unsupported", "API7 consumer in-memory battery-media capability boundary is missing");
+  compare(api7Consumer.unsupported_capabilities?.snapshot, "unsupported", "API7 consumer snapshot capability boundary is missing");
+  compare(api7Consumer.browser, "not-run", "API7 consumer incorrectly claims a browser run");
+  compare(api7Consumer.hosted_ci?.status, "not-claimed-by-api7-package-route", "API7 consumer incorrectly claims hosted qualification");
+  validateArtifactRunner("API7 consumer", api7Consumer.runner, runnerBinding, errors);
+
+  compare(api8Consumer.status, "consumer-build-pass", "API8 consumer report is not a passing report");
+  compare(api8Consumer.source_commit, executedSource, "API8 consumer source SHA does not match the executed qualification source");
+  compare(api8Consumer.source_tree, sourceTree, "API8 consumer source tree does not match the executed qualification source");
+  compare(api8Consumer.source_snapshot_kind, "archived-head", "API8 consumer source is not an archived committed HEAD");
+  compare(api8Consumer.package?.core, "muhtari", "API8 consumer core identity is not Muhtari");
+  compare(api8Consumer.package?.core_version, "0.12.0", "API8 consumer core version is not 0.12.0");
+  compare(api8Consumer.package?.api_revision, 8, "API8 consumer package revision is not API 8");
+  compare(api8Consumer.package?.abi_revision, 1, "API8 consumer ABI revision is not 1");
+  compare(api8Consumer.package?.behavior_revision, 6, "API8 consumer behavior revision is not 6");
+  compareJson(api8Consumer.package?.profile_configurations, [
+    { profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-battery-diagnostic" },
+    { profile: "muhtari-pal-v1", configuration: "muhtari-pal-joystick-default" },
+  ], "API8 consumer profile/configuration inventory does not match the canonical route");
+  compare(api8Consumer.browser?.status, "qualification-pass", "API8 consumer browser qualification did not pass");
+  compare(api8Consumer.browser?.requested_platform, "linux/amd64", "API8 consumer browser platform is not Linux/amd64");
+  compareJson(qualification.aggregate.identity?.package, api8Consumer.package,
+    "qualification package identity does not match the API8 consumer report");
+  validateArtifactRunner("API8 consumer", api8Consumer.outer_runner, runnerBinding, errors);
+
+  compare(canonicalRoute.status, "canonical-api7-api8-browser-route-pass", "canonical route report is not a passing report");
+  compare(canonicalRoute.source?.revision, executedSource, "canonical route source SHA does not match the executed qualification source");
+  compare(canonicalRoute.source?.tree, sourceTree, "canonical route source tree does not match the executed qualification source");
+  compare(canonicalRoute.source?.snapshot_kind, sourceSnapshot, "canonical route source snapshot does not match the executed qualification source");
+  validateArtifactRunner("canonical route", canonicalRoute.runner, runnerBinding, errors);
+  compare(canonicalRoute.api7?.status, api7Consumer.status, "canonical route API7 status does not match the API7 consumer report");
+  compare(canonicalRoute.api7?.report_sha256, reportSha256(api7Consumer), "canonical route API7 report digest does not match the API7 consumer report");
+  compareJson(canonicalRoute.api7?.identity, api7Consumer.package, "canonical route API7 package identity does not match the API7 consumer report");
+  compare(canonicalRoute.api8?.status, "qualification-pass", "canonical route API8 status is not passing");
+  compare(canonicalRoute.api8?.consumer_report_sha256, reportSha256(api8Consumer), "canonical route API8 consumer report digest does not match the API8 consumer report");
+  compare(canonicalRoute.api8?.qualification_report_sha256, reportSha256(qualification.aggregate), "canonical route qualification report digest does not match the qualification aggregate");
+  compareJson(canonicalRoute.api8?.identity, api8Consumer.package, "canonical route API8 package identity does not match the API8 consumer report");
+  compareJson(canonicalRoute.api8?.browser, api8Consumer.browser, "canonical route browser identity does not match the API8 consumer report");
+  const qualificationScenarios = Array.isArray(qualification.aggregate.results)
+    ? qualification.aggregate.results.map(result => objectLike(result)
+      ? ({ scenario: result.scenario, status: result.status, attempt: result.attempt, elapsed_seconds: result.elapsed_seconds })
+      : null)
+    : null;
+  compareJson(canonicalRoute.api8?.scenarios, qualificationScenarios,
+    "canonical route scenarios do not match the qualification aggregate");
+  compare(canonicalRoute.firefox?.status, "stopped", "canonical route does not preserve the Firefox stop");
+  compare(canonicalRoute.firefox?.v2_2_attempts, 1, "canonical route does not preserve the single Firefox API7 attempt");
+  compare(canonicalRoute.firefox?.retries, 0, "canonical route records a Firefox retry");
+
+  if (executedSource !== expectedSource && run?.event !== "pull_request") {
+    errors.push("API7/API8 route source does not match the expected hosted source");
+  }
+  return {
+    status: canonicalRoute.status,
+    source_revision: executedSource ?? null,
+    source_tree: sourceTree ?? null,
+    api7_report_sha256: reportSha256(api7Consumer),
+    api8_consumer_report_sha256: reportSha256(api8Consumer),
+    qualification_report_sha256: reportSha256(qualification.aggregate),
+    canonical_route_report_sha256: reportSha256(canonicalRoute),
+    scenario_count: qualification.aggregate.results?.length ?? null,
+  };
+}
+
 export function validateHostedEvidence({
   run,
   jobs,
   qualification,
+  api7Consumer = undefined,
+  api8Consumer = undefined,
+  canonicalRoute = undefined,
   expectedSource,
   pullRequest = undefined,
   nativeRun = undefined,
@@ -372,6 +624,23 @@ export function validateHostedEvidence({
       jsonText: parsedQualification.jsonText,
       run,
       pullRequestBinding: browserPullRequest,
+      expectedSource: source,
+      errors,
+    });
+  }
+
+  const qualificationLog = typeof qualification === "string" ? qualification : null;
+  const routeArtifacts = {
+    api7Consumer: artifactFromInput(api7Consumer, "API7 consumer", HOSTED_ARTIFACT_MARKERS.api7Consumer, qualificationLog, errors),
+    api8Consumer: artifactFromInput(api8Consumer, "API8 consumer", HOSTED_ARTIFACT_MARKERS.api8Consumer, qualificationLog, errors),
+    canonicalRoute: artifactFromInput(canonicalRoute, "canonical route", HOSTED_ARTIFACT_MARKERS.canonicalRoute, qualificationLog, errors),
+  };
+  let browserRoute = null;
+  if (parsedQualification) {
+    browserRoute = validateBrowserRouteArtifacts({
+      ...routeArtifacts,
+      qualification: parsedQualification,
+      run,
       expectedSource: source,
       errors,
     });
@@ -411,6 +680,7 @@ export function validateHostedEvidence({
       browser: {
         ...browser,
         qualification: browserQualification,
+        route: browserRoute,
         source_resolution: browserQualification ? {
           event: run?.event ?? null,
           candidate_head_sha: expectedSource,
@@ -478,7 +748,7 @@ function readEvidence(pathname, label, { text = false } = {}) {
 }
 
 function usage() {
-  return "Usage: node tests/browser/hosted-evidence.mjs --validate --run RUN.json --jobs JOBS.json --qualification REPORT.json --expected-source SHA [--pull-request PR.json] [--native-run RUN.json --native-jobs JOBS.json]";
+  return "Usage: node tests/browser/hosted-evidence.mjs --validate --run RUN.json --jobs JOBS.json --qualification BROWSER_JOB.log --expected-source SHA [--pull-request PR.json] [--native-run RUN.json --native-jobs JOBS.json] (job log must contain the final aggregate plus API7_CONSUMER, API8_CONSUMER, and CANONICAL_ROUTE markers)";
 }
 
 async function runCli() {
@@ -487,7 +757,7 @@ async function runCli() {
     const result = validateHostedEvidence({
       run: readEvidence(options.get("--run"), "browser run"),
       jobs: readEvidence(options.get("--jobs"), "browser jobs"),
-      qualification: readEvidence(options.get("--qualification"), "browser qualification", { text: true }),
+      qualification: readEvidence(options.get("--qualification"), "browser job log", { text: true }),
       expectedSource: options.get("--expected-source"),
       ...(options.has("--pull-request") ? { pullRequest: readEvidence(options.get("--pull-request"), "pull request") } : {}),
       ...(options.has("--native-run") ? {

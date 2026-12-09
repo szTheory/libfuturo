@@ -140,7 +140,11 @@ typedef enum {
    callback context and mailbox alive until process exit, including timeout
    paths where cleanup cannot prove the callback drained. */
 static callback_mailbox g_mailbox;
-static native_dialog_context g_dialog_context;
+static native_dialog_context g_dialog_contexts[] = {
+    { .mailbox = &g_mailbox, .generation = 1 },
+    { .mailbox = &g_mailbox, .generation = 2 },
+    { .mailbox = &g_mailbox, .generation = 3 },
+};
 
 typedef struct {
     bool resize;
@@ -181,9 +185,17 @@ static bool window_transition(SDL_Window *window, Uint32 expected_id,
                               uint64_t *frames)
 {
     uint64_t deadline = monotonic_ms() + LF_TRANSITION_LIMIT_MS;
-    int expected_w = 800;
-    int expected_h = 600;
+    int expected_w = 0;
+    int expected_h = 0;
     if (want_resize) {
+        int initial_w = 0;
+        int initial_h = 0;
+        if (!SDL_GetWindowSize(window, &initial_w, &initial_h) || initial_w < 100 || initial_h < 100) {
+            return false;
+        }
+        /* Shrink inside the current work area so the WM need not clamp the request. */
+        expected_w = initial_w - initial_w / 5;
+        expected_h = initial_h - initial_h / 5;
         if (!SDL_SetWindowSize(window, expected_w, expected_h)) return false;
     } else if (!SDL_SetWindowFullscreen(window, want_fullscreen)) {
         return false;
@@ -191,14 +203,14 @@ static bool window_transition(SDL_Window *window, Uint32 expected_id,
     while (monotonic_ms() < deadline) {
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_EVENT_WINDOW_RESIZED && event.window.windowID == expected_id &&
+            if (want_resize && event.type == SDL_EVENT_WINDOW_RESIZED && event.window.windowID == expected_id &&
                 event.window.data1 == expected_w && event.window.data2 == expected_h) {
                 observed->resize = true;
             }
-            if (want_fullscreen && event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN && event.window.windowID == expected_id) {
+            if (!want_resize && want_fullscreen && event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN && event.window.windowID == expected_id) {
                 observed->fullscreen_enter = true;
             }
-            if (!want_fullscreen && event.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN && event.window.windowID == expected_id) {
+            if (!want_resize && !want_fullscreen && event.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN && event.window.windowID == expected_id) {
                 observed->fullscreen_exit = true;
             }
         }
@@ -210,7 +222,12 @@ static bool window_transition(SDL_Window *window, Uint32 expected_id,
         bool event_state = want_resize ? observed->resize :
             (want_fullscreen ? observed->fullscreen_enter : observed->fullscreen_exit);
         if (event_state && flag_state) {
-            return true;
+            if (!want_resize) return true;
+            int width = 0;
+            int height = 0;
+            if (SDL_GetWindowSize(window, &width, &height) && width == expected_w && height == expected_h) {
+                return true;
+            }
         }
         SDL_Delay(16);
     }
@@ -293,16 +310,20 @@ static bool wait_control(const char *phase, SDL_Window *window,
         FILE *file = fopen(path, "rb");
         if (file != NULL) {
             char line[128] = {0};
-            (void)fgets(line, sizeof(line), file);
+            bool read_line = fgets(line, sizeof(line), file) != NULL;
             fclose(file);
             line[strcspn(line, "\r\n")] = '\0';
             char expected[128];
             (void)snprintf(expected, sizeof(expected), "%s:pass", phase);
-            if (strcmp(line, expected) == 0) {
+            if (read_line && strcmp(line, expected) == 0) {
                 return pump_native_events(window, frames, quit_seen) &&
                        *frames > starting_frames;
             }
-            if (strncmp(line, "blocker:", 8) == 0) {
+            if (read_line && strncmp(line, "blocker:", 8) == 0) {
+                return false;
+            }
+            (void)snprintf(expected, sizeof(expected), "%s:blocker:", phase);
+            if (read_line && strncmp(line, expected, strlen(expected)) == 0) {
                 return false;
             }
         }
@@ -346,7 +367,6 @@ static bool show_picker(SDL_Window *window, const char *phase,
         SDL_DestroyProperties(properties);
         return false;
     }
-    context->generation++;
     pthread_mutex_lock(&context->mailbox->mutex);
     context->mailbox->generation = context->generation;
     context->mailbox->completed = false;
@@ -354,14 +374,14 @@ static bool show_picker(SDL_Window *window, const char *phase,
     context->mailbox->owned_path[0] = '\0';
     pthread_mutex_unlock(&context->mailbox->mutex);
     *active_picker = kind;
-    if (!write_control(command)) {
-        *active_picker = PICKER_NONE;
-        SDL_DestroyProperties(properties);
-        return false;
-    }
+    // SDL's portal driver registers its Response handler inside this call.
+    // The controller may interact only once that handler is installed.
     SDL_ShowFileDialogWithProperties(SDL_FILEDIALOG_OPENFILE, dialog_callback, context, properties);
     *callback_pending = true;
     SDL_DestroyProperties(properties);
+    if (!write_control(command)) {
+        return false;
+    }
     bool controlled = wait_control(command, window, frames, quit_seen, LF_DIALOG_LIMIT_MS);
     if (controlled && kind != PICKER_QUIT) {
         *active_picker = PICKER_NONE;
@@ -376,9 +396,10 @@ static bool wait_mailbox(native_dialog_context *context, SDL_Window *window,
     uint64_t deadline = monotonic_ms() + timeout_ms;
     while (monotonic_ms() < deadline) {
         pthread_mutex_lock(&context->mailbox->mutex);
-        bool done = context->mailbox->completed && context->mailbox->kind == expected;
+        bool completed = context->mailbox->completed;
+        bool matched = context->mailbox->kind == expected;
         pthread_mutex_unlock(&context->mailbox->mutex);
-        if (done) return true;
+        if (completed) return matched;
         if (!pump_native_events(window, frames, quit_seen)) return false;
         SDL_Delay(20);
     }
@@ -521,7 +542,8 @@ static bool read_signal(const char *leaf, char value[128])
     return ok;
 }
 
-static SDL_AudioDeviceID find_run_owned_sink(const char *description)
+static SDL_AudioDeviceID find_run_owned_sink(const char *description, SDL_Window *window,
+                                             uint64_t *frames)
 {
     uint64_t deadline = monotonic_ms() + 5000;
     while (monotonic_ms() < deadline) {
@@ -541,9 +563,27 @@ static SDL_AudioDeviceID find_run_owned_sink(const char *description)
         }
         if (matches == 1) return match;
         if (matches > 1) return 0;
-        SDL_Delay(50);
+        SDL_PumpEvents();
+        if (!check_surface(window, frames)) return 0;
+        SDL_Delay(20);
     }
     return 0;
+}
+
+static bool wait_for_audio_fixture(SDL_Window *window, uint64_t *frames)
+{
+    uint64_t deadline = monotonic_ms() + LF_DIALOG_LIMIT_MS;
+    while (monotonic_ms() < deadline) {
+        char result[128] = {0};
+        if (read_signal("audio-loss-result", result)) {
+            if (strcmp(result, "ready") == 0) return true;
+            if (strncmp(result, "blocked:", 8) == 0) return false;
+        }
+        SDL_PumpEvents();
+        if (!check_surface(window, frames)) return false;
+        SDL_Delay(20);
+    }
+    return false;
 }
 
 static bool wait_for_audio_loss(SDL_Window *window, uint64_t *frames,
@@ -564,7 +604,7 @@ static bool wait_for_audio_loss(SDL_Window *window, uint64_t *frames,
         char result[128] = {0};
         if (read_signal("audio-loss-result", result)) {
             if (strcmp(result, "removed") == 0) helper_confirmed = true;
-            else if (strncmp(result, "blocker:", 8) == 0) return false;
+            else if (strncmp(result, "blocked:", 8) == 0) return false;
         }
         if (!check_surface(window, frames)) return false;
         if (removed && helper_confirmed) return true;
@@ -576,11 +616,13 @@ static bool wait_for_audio_loss(SDL_Window *window, uint64_t *frames,
 static bool audio_loss_and_unavailable(SDL_Window *window, uint64_t *frames,
                                        bool *loss_observed,
                                        bool *unavailable_attempted,
-                                       bool *unavailable_observed)
+                                       bool *unavailable_observed,
+                                       const char **diagnostic)
 {
     *loss_observed = false;
     *unavailable_attempted = false;
     *unavailable_observed = false;
+    *diagnostic = "fixture_setup";
     const char *description = getenv("LF_PHASE8_PULSE_SINK_DESCRIPTION");
     if (description == NULL || description[0] == '\0' || strlen(description) >= 128) {
         return false;
@@ -596,13 +638,22 @@ static bool audio_loss_and_unavailable(SDL_Window *window, uint64_t *frames,
         (unlink(result_path) != 0 && errno != ENOENT)) {
         return false;
     }
-    SDL_AudioDeviceID device = find_run_owned_sink(description);
-    if (device == 0) return false;
+    if (!write_signal("audio-loss-request", "prepare") || !wait_for_audio_fixture(window, frames)) {
+        return false;
+    }
+    *diagnostic = "sink_enumeration";
+    SDL_AudioDeviceID physical_device = find_run_owned_sink(description, window, frames);
+    if (physical_device == 0) return false;
     SDL_AudioSpec wanted = { .format = SDL_AUDIO_S16, .channels = 1, .freq = 48000 };
     SDL_AudioSpec input = {0}, output = {0};
-    SDL_AudioStream *stream = SDL_OpenAudioDeviceStream(device, &wanted, NULL, NULL);
+    *diagnostic = "stream_open";
+    SDL_AudioStream *stream = SDL_OpenAudioDeviceStream(physical_device, &wanted, NULL, NULL);
     if (stream == NULL) return false;
-    bool ok = SDL_GetAudioStreamDevice(stream) == device && SDL_AudioDevicePaused(device) &&
+    SDL_AudioDeviceID stream_device = SDL_GetAudioStreamDevice(stream);
+    *diagnostic = "stream_state";
+    // SDL opens a logical device for the stream, even for an explicit physical sink.
+    bool ok = stream_device != 0 && stream_device != physical_device &&
+              SDL_AudioStreamDevicePaused(stream) &&
               SDL_GetAudioStreamFormat(stream, &input, &output) &&
               input.format == SDL_AUDIO_S16 && input.channels == 1 && input.freq == 48000;
     Sint16 silence[1024] = {0};
@@ -610,13 +661,19 @@ static bool audio_loss_and_unavailable(SDL_Window *window, uint64_t *frames,
          SDL_GetAudioStreamQueued(stream) == (int)sizeof(silence) &&
          SDL_ResumeAudioStreamDevice(stream);
     uint64_t active_deadline = monotonic_ms() + 2000;
-    while (ok && SDL_AudioDevicePaused(device) && monotonic_ms() < active_deadline) {
+    while (ok && SDL_AudioStreamDevicePaused(stream) && monotonic_ms() < active_deadline) {
         if (!check_surface(window, frames)) ok = false;
         SDL_Delay(10);
     }
-    ok = ok && !SDL_AudioDevicePaused(device);
-    if (ok) ok = write_signal("audio-loss-request", "remove");
-    if (ok) ok = wait_for_audio_loss(window, frames, device, LF_DIALOG_LIMIT_MS);
+    ok = ok && !SDL_AudioStreamDevicePaused(stream);
+    if (ok) {
+        *diagnostic = "removal_request";
+        ok = write_signal("audio-loss-request", "remove");
+    }
+    if (ok) {
+        *diagnostic = "logical_removal";
+        ok = wait_for_audio_loss(window, frames, stream_device, LF_DIALOG_LIMIT_MS);
+    }
     SDL_DestroyAudioStream(stream);
     if (!ok) return false;
     *loss_observed = true;
@@ -624,7 +681,8 @@ static bool audio_loss_and_unavailable(SDL_Window *window, uint64_t *frames,
     /* A removed explicit ID must fail; opening a default device here would
        silently turn the unavailable-device control into a fallback pass. */
     *unavailable_attempted = true;
-    SDL_AudioStream *unavailable = SDL_OpenAudioDeviceStream(device, &wanted, NULL, NULL);
+    *diagnostic = "explicit_reopen";
+    SDL_AudioStream *unavailable = SDL_OpenAudioDeviceStream(physical_device, &wanted, NULL, NULL);
     if (unavailable != NULL) {
         SDL_DestroyAudioStream(unavailable);
         return false;
@@ -706,12 +764,11 @@ static int native_run(void)
     bool quit_seen = false;
     bool pending_dialog = false;
     picker_kind active_picker = PICKER_NONE;
+    native_dialog_context *dialog = &g_dialog_contexts[0];
     if (!mailbox_init(&g_mailbox)) {
         puts("{\"schema\":1,\"stage\":\"native\",\"process_exit\":20,\"failure_stage\":\"preflight\",\"sdl_version\":\"unknown\",\"video_driver\":\"unknown\",\"audio_driver\":\"unknown\",\"frames\":0,\"audio_profiles\":{\"a78\":{\"requested_format\":\"s16\",\"requested_rate_hz\":48000,\"requested_channels\":1,\"requested_interleaved\":true,\"queried_format\":\"unknown\",\"queried_rate_hz\":0,\"queried_channels\":0,\"queried_interleaved\":false,\"query_succeeded\":false,\"initially_paused\":false,\"progress_drained\":false},\"dmg\":{\"requested_format\":\"s16\",\"requested_rate_hz\":48000,\"requested_channels\":2,\"requested_interleaved\":true,\"queried_format\":\"unknown\",\"queried_rate_hz\":0,\"queried_channels\":0,\"queried_interleaved\":false,\"query_succeeded\":false,\"initially_paused\":false,\"progress_drained\":false}},\"scenarios\":{\"window_shown\":\"not_run\",\"window_resize\":\"not_run\",\"fullscreen_enter\":\"not_run\",\"fullscreen_exit\":\"not_run\",\"portal_cancel\":\"not_run\",\"portal_accept\":\"not_run\",\"portal_quit\":\"not_run\",\"callback_copy\":\"not_run\",\"event_loop_progress\":\"not_run\",\"a78_audio\":\"not_run\",\"dmg_audio\":\"not_run\",\"device_loss\":\"not_run\",\"device_unavailable\":\"not_run\"},\"cleanup\":\"pass\"}");
         return 20;
     }
-    g_dialog_context.mailbox = &g_mailbox;
-    g_dialog_context.generation = 0;
     if (!SDL_SetHint(SDL_HINT_FILE_DIALOG_DRIVER, "portal") ||
         !SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_EVENTS)) {
         goto done;
@@ -758,9 +815,9 @@ static int native_run(void)
     scenarios.event_loop_attempted = true;
     scenarios.cancel_attempted = true;
     uint64_t cancel_frames = frames;
-    if (!show_picker(window, "cancel", &g_dialog_context, &frames, &quit_seen,
+    if (!show_picker(window, "cancel", dialog, &frames, &quit_seen,
                      &active_picker, &pending_dialog) ||
-        !wait_mailbox(&g_dialog_context, window, &frames, &quit_seen, RESULT_CANCELED, LF_DIALOG_LIMIT_MS)) {
+        !wait_mailbox(dialog, window, &frames, &quit_seen, RESULT_CANCELED, LF_DIALOG_LIMIT_MS)) {
         goto done;
     }
     scenarios.cancel = true;
@@ -769,11 +826,12 @@ static int native_run(void)
     SDL_Delay(100);
 
     failed_stage = "portal_accept";
+    dialog = &g_dialog_contexts[1];
     scenarios.accept_attempted = true;
     uint64_t accept_frames = frames;
-    if (!show_picker(window, "accept", &g_dialog_context, &frames, &quit_seen,
+    if (!show_picker(window, "accept", dialog, &frames, &quit_seen,
                      &active_picker, &pending_dialog) ||
-        !wait_mailbox(&g_dialog_context, window, &frames, &quit_seen, RESULT_ACCEPTED, LF_DIALOG_LIMIT_MS)) {
+        !wait_mailbox(dialog, window, &frames, &quit_seen, RESULT_ACCEPTED, LF_DIALOG_LIMIT_MS)) {
         goto done;
     }
     scenarios.accept = true;
@@ -783,30 +841,37 @@ static int native_run(void)
     const char *root = getenv("LF_PHASE8_TMP");
     char fixture[LF_PATH_LIMIT];
     if (root == NULL || snprintf(fixture, sizeof(fixture), "%s/fixture.bin", root) >= (int)sizeof(fixture) ||
-        !accepted_fixture(&g_dialog_context, fixture)) {
+        !accepted_fixture(dialog, fixture)) {
         failed_stage = "callback_copy";
         goto done;
     }
     scenarios.callback_copy = true;
 
     failed_stage = "portal_quit";
+    dialog = &g_dialog_contexts[2];
     scenarios.quit_attempted = true;
     uint64_t quit_frames = frames;
-    if (!show_picker(window, "quit", &g_dialog_context, &frames, &quit_seen,
+    if (!show_picker(window, "quit", dialog, &frames, &quit_seen,
                      &active_picker, &pending_dialog)) {
+        (void)write_signal("picker-quit-diagnostic", "open");
         goto done;
     }
     SDL_Event quit_event;
     SDL_zero(quit_event);
     quit_event.type = SDL_EVENT_QUIT;
     if (SDL_PushEvent(&quit_event) != 1 ||
-        !wait_for_quit(window, &frames, &quit_seen, LF_DIALOG_LIMIT_MS) ||
-        !write_control("picker-teardown-quit") ||
+        !wait_for_quit(window, &frames, &quit_seen, LF_DIALOG_LIMIT_MS)) {
+        (void)write_signal("picker-quit-diagnostic", "quit_event");
+        goto done;
+    }
+    if (!write_control("picker-teardown-quit") ||
         !wait_control("picker-teardown-quit", window, &frames, &quit_seen, LF_DIALOG_LIMIT_MS)) {
+        (void)write_signal("picker-quit-diagnostic", "teardown");
         goto done;
     }
     active_picker = PICKER_NONE;
-    if (!wait_mailbox(&g_dialog_context, window, &frames, &quit_seen, RESULT_CANCELED, LF_DIALOG_LIMIT_MS)) {
+    if (!wait_mailbox(dialog, window, &frames, &quit_seen, RESULT_CANCELED, LF_DIALOG_LIMIT_MS)) {
+        (void)write_signal("picker-quit-diagnostic", "callback");
         goto done;
     }
     scenarios.quit = true;
@@ -824,11 +889,16 @@ static int native_run(void)
 
     failed_stage = "audio_loss_unavailable";
     scenarios.loss_attempted = true;
+    const char *audio_loss_diagnostic = "fixture_setup";
     bool audio_degraded_route_complete = audio_loss_and_unavailable(window, &frames,
                                                 &scenarios.loss,
                                                 &scenarios.unavailable_attempted,
-                                                &scenarios.unavailable);
-    if (!audio_degraded_route_complete) goto done;
+                                                &scenarios.unavailable,
+                                                &audio_loss_diagnostic);
+    if (!audio_degraded_route_complete) {
+        (void)write_signal("audio-loss-diagnostic", audio_loss_diagnostic);
+        goto done;
+    }
     failed_stage = "none";
     ok = true;
 done:
@@ -840,7 +910,7 @@ done:
                 wait_control(teardown, window, &frames, &quit_seen, LF_DIALOG_LIMIT_MS);
             if (closed) active_picker = PICKER_NONE;
         }
-        bool drained = closed && wait_callback_drain(&g_dialog_context, window, &frames,
+        bool drained = closed && wait_callback_drain(dialog, window, &frames,
                                                       &quit_seen, LF_DIALOG_LIMIT_MS);
         pending_dialog = !drained;
     }

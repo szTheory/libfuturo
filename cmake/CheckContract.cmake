@@ -140,9 +140,12 @@ foreach(_obligation IN ITEMS
     "DMG-compatibility"
     "red/green/blue"
     "(c << 3) | (c >> 2)"
-    "API revision 1 and behavior revision 2"
-    "native CGB MBC5 type `\$1B`"
+    "API revision 1 and behavior revision 3"
+    "native CGB MBC5 `\$80/\$1B/\$00/\$02`"
     "gabbaboy-cgb-mbc5-battery-v1"
+    "native CGB MBC1 `\$80/\$03/\$00/\$02`"
+    "gabbaboy-cgb-mbc1-battery-v1"
+    "Phase 7 CGB MBC1 qualification record"
     "8 KiB of RAM"
     "profile-level media extent remains"
     "local macOS arm64")
@@ -158,13 +161,20 @@ foreach(_obligation IN ITEMS
     "DMG-compatibility fixture"
     "red, green, blue byte order"
     "(c << 3) | (c >> 2)"
-    "battery-backed native-CGB MBC5 fixture"
+    "battery-backed native-CGB fixtures exercise"
     "Native CGB MBC5 battery persistence"
+    "Native CGB MBC1 battery persistence"
     "\$143=\$80"
     "\$147=\$1B"
     "\$148=\$00"
     "\$149=\$02"
     "gabbaboy-cgb-mbc5-battery-v1"
+    "\$147=\$03"
+    "gabbaboy-cgb-mbc1-battery-v1"
+    "exactly 8 KiB of"
+    "pre-rename step"
+    "650f7d8d7782862ea07db1bcdf0c4c48ca72c096051af3d8ef51f266473d4fc2"
+    "fresh process before the first positive advance"
     "caller-owned media span"
     "host owns the complete save record"
     "validates the complete host record before import"
@@ -176,17 +186,17 @@ foreach(_obligation IN ITEMS
     "source-built and relocated-installed consumer"
     "Phase 6 qualification passed"
     "does not qualify battery persistence"
-    "other CGB battery topologies"
-    "DMG-compatibility battery"
-    "RTC behavior"
+    "other mapper or bank geometries"
+    "compatibility-mode battery"
+    "RTC or rumble"
     "machine snapshots"
-    "game-level compatibility"
+    "retail-game compatibility"
     "physical hardware accuracy"
     "perceptual color"
     "browser support"
-    "another operating system or CPU"
+    "another operating system"
     "hosted qualification"
-    "release/tag/publication qualification"
+    "release/tag/publication"
     "API, ABI, or enum changes"
     "dependency pin")
   require_text("docs/support/gabbaboy-cgb-v1.md" "${_obligation}"
@@ -204,6 +214,24 @@ require_file(
 require_text("docs/support/gabbaboy-cgb-v1.md"
   "[Phase 6 qualification record](../../.planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-QUALIFICATION.md)"
   "exact CGB battery qualification record link")
+require_file(
+  ".planning/workstreams/gabbaboy/phases/07-cgb-mbc1-battery-save-and-restart/07-QUALIFICATION.md"
+  "Phase 7 CGB MBC1 qualification record")
+require_text("docs/support/gabbaboy-cgb-v1.md"
+  "[Phase 7 qualification record](../../.planning/workstreams/gabbaboy/phases/07-cgb-mbc1-battery-save-and-restart/07-QUALIFICATION.md)"
+  "exact current CGB MBC1 qualification link")
+foreach(_obligation IN ITEMS
+    "Native CGB MBC1 battery fixture"
+    "650f7d8d7782862ea07db1bcdf0c4c48ca72c096051af3d8ef51f266473d4fc2"
+    "21e5c926649700dd5e7daa4b27eee3cbbaf6cd918786b9c4deb5dadf5de37a1f"
+    "1949dde433d855ace0eb4c3b51f46b024f7c770b20cee77cc623e0ba30729b5b"
+    "936e0eee5c72f4e74fef69a0bf7866193f3c1478755e52e6e9dde79f17cc9d9d"
+    "literal progress checkpoints 0, 1, 2, and 3"
+    "gabbaboy-cgb-mbc1-battery-v1"
+    "local macOS arm64")
+  require_text("tests/fixtures/gabbaboy/README.md" "${_obligation}"
+    "CGB MBC1 fixture provenance ${_obligation}")
+endforeach()
 foreach(_obligation IN ITEMS
     "DMG ROM-only"
     "MBC1 and MBC5 battery-save"
@@ -260,7 +288,8 @@ set(_gabbaboy_ctest_count "${CMAKE_MATCH_1}")
 file(READ
   "${_project_root}/tests/installed-consumer/relocate-gabbaboy.sh"
   _gabbaboy_relocation)
-string(REGEX MATCH "installed_tests=([0-9]+)" _gabbaboy_report_inventory
+string(REGEX MATCH "printf 'installed_tests=([0-9]+).*report_tmp"
+  _gabbaboy_report_inventory
   "${_gabbaboy_relocation}")
 set(_gabbaboy_report_count "${CMAKE_MATCH_1}")
 file(READ "${_project_root}/scripts/check.sh" _gabbaboy_check)

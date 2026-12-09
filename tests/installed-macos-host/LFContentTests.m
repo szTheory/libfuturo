@@ -138,6 +138,7 @@ static int checkSizeCases(NSString *directory) {
         readAtPath:path maximumBytes:kMaximumBytes error:&error];
     if ((content != nil) != shouldSucceed ||
         (content != nil && content.length != sizes[index]) ||
+        (sizes[index] == 0U && error.code != LFContentReaderErrorExtent) ||
         (content == nil && error == nil) || probe.openCalls != 1U ||
         probe.closeCalls != 1U ||
         probe.statCalls != (shouldSucceed ? 2U : 1U) ||
@@ -269,7 +270,8 @@ static int checkInjectedFailures(NSString *directory) {
   error = nil;
   content = [readerWithProbe(&allocationProbe)
       readAtPath:path maximumBytes:kMaximumBytes error:&error];
-  if (content != nil || error == nil || allocationProbe.closeCalls != 1U ||
+  if (content != nil || error.code != LFContentReaderErrorAllocation ||
+      allocationProbe.closeCalls != 1U ||
       allocationProbe.allocationCalls != 1U || allocationProbe.freeCalls != 0U ||
       allocationProbe.statCalls != 1U || allocationProbe.readCalls != 0U) {
     (void)unlink(path.fileSystemRepresentation);
@@ -281,11 +283,12 @@ static int checkInjectedFailures(NSString *directory) {
   error = nil;
   content = [readerWithProbe(&shortProbe)
       readAtPath:path maximumBytes:kMaximumBytes error:&error];
-  if (content != nil || error == nil || shortProbe.closeCalls != 1U ||
+  if (content != nil || error.code != LFContentReaderErrorChanged ||
+      shortProbe.closeCalls != 1U ||
       shortProbe.allocationCalls != 1U || shortProbe.freeCalls != 1U ||
       shortProbe.statCalls != 1U || shortProbe.readCalls < 1U) {
     (void)unlink(path.fileSystemRepresentation);
-    return fail("post-stat truncation cleanup");
+    return fail("post-stat truncation classification and cleanup");
   }
 
   (void)unlink(path.fileSystemRepresentation);
@@ -299,7 +302,8 @@ static int checkInjectedFailures(NSString *directory) {
   error = nil;
   content = [readerWithProbe(&growthProbe)
       readAtPath:path maximumBytes:kMaximumBytes error:&error];
-  if (content != nil || error == nil || growthProbe.closeCalls != 1U ||
+  if (content != nil || error.code != LFContentReaderErrorChanged ||
+      growthProbe.closeCalls != 1U ||
       growthProbe.allocationCalls != 1U || growthProbe.freeCalls != 1U ||
       growthProbe.statCalls != 1U || growthProbe.readCalls < 2U) {
     (void)unlink(path.fileSystemRepresentation);

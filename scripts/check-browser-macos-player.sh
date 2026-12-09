@@ -48,6 +48,7 @@ readonly SOURCE_REVISION="$(git -C "$ROOT_DIR" rev-parse HEAD)"
 readonly SOURCE_TREE="$(git -C "$ROOT_DIR" rev-parse 'HEAD^{tree}')"
 readonly SOURCE_SNAPSHOT="${LIBFUTURO_SOURCE_SNAPSHOT:-committed-head}"
 readonly RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+readonly DOCKER_PARENT_RUN_ID="${LIBFUTURO_DOCKER_RUN_ID:-$RUN_ID}"
 readonly RUN_DIR="$ROOT_DIR/build/browser-macos-player/$RUN_ID"
 readonly PLAYER_SOURCE="$RUN_DIR/source"
 readonly PLAYER_BUILD="$RUN_DIR/player-build"
@@ -170,6 +171,10 @@ cc -std=c17 -Wall -Wextra -Wconversion -Wshadow -Werror \
 readonly PACKAGE_LOG="$EVIDENCE_DIR/api7-package-route.log"
 set +e
 (cd "$ROOT_DIR" && \
+  LIBFUTURO_DOCKER_NAME_PREFIX=libfuturo-browser-host-mac-player \
+  LIBFUTURO_DOCKER_TASK_LABEL=browser-host-mac-player \
+  LIBFUTURO_DOCKER_STAGE_LABEL=api7-package \
+  LIBFUTURO_DOCKER_RUN_ID="$RUN_ID" \
   LIBFUTURO_SOURCE_SNAPSHOT="$SOURCE_SNAPSHOT" \
   scripts/check-browser-package.sh --api7-package-only) 2>&1 | tee "$PACKAGE_LOG"
 readonly PACKAGE_STATUS="${PIPESTATUS[0]}"
@@ -228,7 +233,13 @@ if [[ "$SDK_RESOLVED_PLATFORM" != "$SDK_PLATFORM" ]]; then
   exit 2
 fi
 
-docker run --rm --platform "$SDK_PLATFORM" \
+docker run --rm --name "libfuturo-browser-host-mac-player-build-${RUN_ID}" \
+  --label 'com.libfuturo.project=libfuturo' \
+  --label 'com.libfuturo.task=browser-host-mac-player' \
+  --label 'com.libfuturo.stage=player-build' \
+  --label "com.libfuturo.run-id=$RUN_ID" \
+  --label "com.libfuturo.parent-run=$DOCKER_PARENT_RUN_ID" \
+  --platform "$SDK_PLATFORM" \
   --mount "type=bind,source=$PLAYER_SOURCE,target=/player-source,readonly" \
   --mount "type=bind,source=$API7_PREFIX,target=/relocated,readonly" \
   --mount "type=bind,source=$PLAYER_BUILD,target=/player-build" \

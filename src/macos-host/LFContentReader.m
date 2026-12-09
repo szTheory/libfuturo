@@ -141,11 +141,14 @@ static NSString *const kLFContentReaderErrorDomain =
   if (LF_READER_STAT(descriptor, &before) != 0) {
     goto cleanup;
   }
-  if (!S_ISREG(before.st_mode) || before.st_size <= 0 ||
-      (uintmax_t)before.st_size > (uintmax_t)maximumBytes ||
-      (uintmax_t)before.st_size > (uintmax_t)SIZE_MAX) {
+  if (!S_ISREG(before.st_mode) || before.st_size <= 0) {
     errorCode = LFContentReaderErrorExtent;
     errorMessage = @"The selected content has an invalid size or file type.";
+    goto cleanup;
+  }
+  if ((uintmax_t)before.st_size > (uintmax_t)maximumBytes) {
+    errorCode = LFContentReaderErrorTooLarge;
+    errorMessage = @"The selected content exceeds its configured size limit.";
     goto cleanup;
   }
   size = (size_t)before.st_size;
@@ -162,9 +165,14 @@ static NSString *const kLFContentReaderErrorDomain =
     if (count < 0 && errno == EINTR) {
       continue;
     }
-    if (count <= 0) {
+    if (count < 0) {
       errorCode = LFContentReaderErrorRead;
       errorMessage = @"The selected content is incomplete or unreadable.";
+      goto cleanup;
+    }
+    if (count == 0) {
+      errorCode = LFContentReaderErrorChanged;
+      errorMessage = @"The selected content changed while it was being read.";
       goto cleanup;
     }
     offset += (size_t)count;

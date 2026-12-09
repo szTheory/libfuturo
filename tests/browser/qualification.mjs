@@ -318,7 +318,8 @@ function outerRunnerErrors(runner) {
     errors.push("identity.outer_runner.github_actions must be a JSON object");
   } else if (runner.kind === "local") {
     if (github.applicability !== "not-applicable" ||
-        ["sha", "run_id", "run_attempt", "workflow", "job", "event_name"].some(key => github[key] !== null)) {
+        ["sha", "ref", "workflow_ref", "run_id", "run_attempt", "workflow", "job", "event_name"]
+          .some(key => github[key] !== null)) {
       errors.push("identity.outer_runner GitHub Actions facts must be explicitly not-applicable locally");
     }
   } else {
@@ -327,6 +328,9 @@ function outerRunnerErrors(runner) {
     }
     if (typeof github.sha !== "string" || !/^[a-f0-9]{40}$/.test(github.sha)) {
       errors.push("identity.outer_runner.github_actions.sha must be a 40-character commit SHA");
+    }
+    if (!nonEmptyString(github.ref) || !nonEmptyString(github.workflow_ref)) {
+      errors.push("identity.outer_runner GitHub Actions ref and workflow_ref are required");
     }
     if (!nonEmptyString(github.run_id) || !Number.isSafeInteger(github.run_attempt) || github.run_attempt !== 1 ||
         !nonEmptyString(github.workflow) || !nonEmptyString(github.job) || !nonEmptyString(github.event_name)) {
@@ -854,7 +858,7 @@ function embeddedScenarioReport(browserReport, identity) {
     outerRunner.runner_name = project(outerRunner.runner_name, ["applicability", "value"]);
     outerRunner.image_version = project(outerRunner.image_version, ["applicability", "value"]);
     outerRunner.github_actions = project(outerRunner.github_actions,
-      ["applicability", "sha", "run_id", "run_attempt", "workflow", "job", "event_name"]);
+      ["applicability", "sha", "ref", "workflow_ref", "run_id", "run_attempt", "workflow", "job", "event_name"]);
   }
   const container = project(browserReport.container, [
     "os_name", "architecture", "node_version", "node_platform", "node_architecture", "node_versions",

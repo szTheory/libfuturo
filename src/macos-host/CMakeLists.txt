@@ -5,6 +5,8 @@ set(LF_MACOS_HOST_APPLICATION_SOURCE
   "${CMAKE_CURRENT_LIST_DIR}/LFHostApplication.m")
 set(LF_MACOS_HOST_SESSION_SOURCE
   "${CMAKE_CURRENT_LIST_DIR}/LFHostSession.m")
+set(LF_MACOS_HOST_BATTERY_SAVE_SOURCE
+  "${CMAKE_CURRENT_LIST_DIR}/LFHostBatterySave.m")
 set(LF_MACOS_HOST_CONTENT_READER_SOURCE
   "${CMAKE_CURRENT_LIST_DIR}/LFContentReader.m")
 set(LF_MACOS_HOST_INPUT_STATE_SOURCE
@@ -29,11 +31,67 @@ set(LF_MACOS_HOST_SOURCE_ROOT "${CMAKE_CURRENT_LIST_DIR}")
 set(LF_MACOS_HOST_PRODUCTION_SOURCES
   "${LF_MACOS_HOST_APPLICATION_SOURCE}"
   "${LF_MACOS_HOST_SESSION_SOURCE}"
+  "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
   "${LF_MACOS_HOST_INPUT_STATE_SOURCE}"
   "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
   "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
+
+option(LF_HOST_EXPERIMENTAL_NES
+  "Enable the exact locally selected experimental Nesturbator session route" OFF)
+
+function(lf_macos_host_enable_experimental_nes target)
+  if(NOT LF_HOST_EXPERIMENTAL_NES)
+    return()
+  endif()
+  if(NOT LF_HOST_DUAL_PROFILE)
+    message(FATAL_ERROR
+      "Experimental NES requires LF_HOST_DUAL_PROFILE=ON")
+  endif()
+  if(NOT APPLE OR NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin" OR
+     NOT libfuturo_NESTURBATOR_PACKAGE_MODE STREQUAL "release-package" OR
+     NOT libfuturo_NESTURBATOR_EXPERIMENTAL OR
+     NOT libfuturo_NESTURBATOR_VERSION STREQUAL "0.1.20" OR
+     NOT libfuturo_NESTURBATOR_SOURCE_REVISION STREQUAL
+       "939bfbed1c72586fa101959794b60039f31754e8" OR
+     NOT libfuturo_NESTURBATOR_ZIP_SHA256 STREQUAL
+       "a9d148778738d3946b03d9bfbfa3942ec456df709e4ce5c0607d87216994194f" OR
+     NOT libfuturo_NESTURBATOR_RELEASE_RECEIPT_SHA256 STREQUAL
+       "1cc746f36378156af9a089072b8bf90c4846c04b8f77ac19dea926f0bedd8a66" OR
+     NOT libfuturo_NESTURBATOR_RELEASE_RECEIPT STREQUAL
+       "share/libfuturo/nesturbator/provider-ntsc-release.json" OR
+     NOT libfuturo_NESTURBATOR_PROFILE_ID STREQUAL "nesturbator-ntsc-v1" OR
+     NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$" OR
+     (DEFINED CMAKE_OSX_ARCHITECTURES AND
+      NOT CMAKE_OSX_ARCHITECTURES STREQUAL "" AND
+      NOT CMAKE_OSX_ARCHITECTURES STREQUAL "arm64"))
+    message(FATAL_ERROR
+      "Experimental NES requires the exact receipt-bound v0.1.20 release package and native macOS arm64")
+  endif()
+  target_compile_definitions(${target} PRIVATE LF_HOST_EXPERIMENTAL_NES=1)
+endfunction()
+
+include("${CMAKE_CURRENT_LIST_DIR}/NesturbatorNoticeVerification.cmake")
+
+function(lf_macos_host_add_signing_target target package_prefix)
+  set(_bundle "$<TARGET_BUNDLE_DIR:${target}>")
+  set(_notice_check "")
+  if(LF_HOST_EXPERIMENTAL_NES)
+    set(_notice_check
+      COMMAND "${CMAKE_COMMAND}"
+        "-DLF_NOTICE_DIRECTORY=${_bundle}/Contents/Resources/Notices/Nesturbator"
+        "-DLF_NOTICE_RECEIPT=${package_prefix}/${libfuturo_NESTURBATOR_RELEASE_RECEIPT}"
+        "-DLF_NOTICE_RECEIPT_SHA256=${libfuturo_NESTURBATOR_RELEASE_RECEIPT_SHA256}"
+        -P "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/NesturbatorNoticeVerification.cmake")
+  endif()
+  add_custom_target(sign_${target} ALL
+    ${_notice_check}
+    COMMAND "${CODESIGN_EXECUTABLE}" --force --sign - "${_bundle}"
+    COMMENT "Signing the completed local development player bundle"
+    VERBATIM)
+  add_dependencies(sign_${target} ${target})
+endfunction()
 
 function(lf_macos_host_add_notice_resources target package_prefix)
   get_filename_component(_lf_install_prefix "${package_prefix}" REALPATH)
@@ -43,6 +101,10 @@ function(lf_macos_host_add_notice_resources target package_prefix)
     "${_lf_install_prefix}/share/licenses/muhtari/LICENSE")
   set(_lf_notice_muhtari_third_party
     "${_lf_install_prefix}/share/licenses/muhtari/THIRD-PARTY-NOTICES.md")
+  set(_lf_notice_gabbaboy
+    "${_lf_install_prefix}/share/licenses/gabbaboy/LICENSE")
+  set(_lf_notice_gabbaboy_third_party
+    "${_lf_install_prefix}/share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md")
   set(_lf_notice_palette
     "${LF_MACOS_HOST_SOURCE_ROOT}/MUHTARI-PALETTE-NOTICES.md")
   set(_lf_notice_resources
@@ -50,6 +112,69 @@ function(lf_macos_host_add_notice_resources target package_prefix)
     "${_lf_notice_muhtari}"
     "${_lf_notice_muhtari_third_party}"
     "${_lf_notice_palette}")
+  if(LF_HOST_DUAL_PROFILE)
+    list(APPEND _lf_notice_resources
+      "${_lf_notice_gabbaboy}"
+      "${_lf_notice_gabbaboy_third_party}")
+  endif()
+  if(LF_HOST_EXPERIMENTAL_NES)
+    set(_lf_notice_nesturbator_license
+      "${_lf_install_prefix}/share/licenses/nesturbator/LICENSE")
+    set(_lf_notice_nesturbator_third_party
+      "${_lf_install_prefix}/share/licenses/nesturbator/THIRD-PARTY-NOTICES.md")
+    set(_lf_notice_nesturbator_dabg
+      "${_lf_install_prefix}/share/licenses/nesturbator/DABG-ZLIB-LICENSE.txt")
+    lf_macos_host_validate_nesturbator_notices(
+      "${_lf_install_prefix}/share/licenses/nesturbator"
+      "${_lf_install_prefix}/${libfuturo_NESTURBATOR_RELEASE_RECEIPT}"
+      "${libfuturo_NESTURBATOR_RELEASE_RECEIPT_SHA256}"
+      _lf_nesturbator_failed_notice)
+    if(_lf_nesturbator_failed_notice)
+      message(FATAL_ERROR
+        "Nesturbator app resource does not match receipt-bound hash: ${_lf_nesturbator_failed_notice}")
+    endif()
+
+    # Mutate a scratch install prefix during test configurations to prove that
+    # the packaging gate rejects altered notice sources without touching the SDK.
+    get_property(_lf_notice_control_ran GLOBAL PROPERTY
+      LF_MACOS_HOST_NOTICE_HASH_CONTROL_RAN)
+    if(BUILD_TESTING AND NOT _lf_notice_control_ran)
+      set(_lf_notice_control_prefix
+        "${CMAKE_CURRENT_BINARY_DIR}/lf-nesturbator-notice-source-control")
+      set(_lf_notice_control_receipt
+        "${_lf_notice_control_prefix}/${libfuturo_NESTURBATOR_RELEASE_RECEIPT}")
+      set(_lf_notice_control_dir
+        "${_lf_notice_control_prefix}/share/licenses/nesturbator")
+      file(REMOVE_RECURSE "${_lf_notice_control_prefix}")
+      file(MAKE_DIRECTORY "${_lf_notice_control_dir}")
+      file(MAKE_DIRECTORY
+        "${_lf_notice_control_prefix}/share/libfuturo/nesturbator")
+      file(COPY_FILE "${_lf_install_prefix}/${libfuturo_NESTURBATOR_RELEASE_RECEIPT}"
+        "${_lf_notice_control_receipt}")
+      foreach(_lf_notice_control_name LICENSE THIRD-PARTY-NOTICES.md
+          DABG-ZLIB-LICENSE.txt)
+        file(COPY_FILE
+          "${_lf_install_prefix}/share/licenses/nesturbator/${_lf_notice_control_name}"
+          "${_lf_notice_control_dir}/${_lf_notice_control_name}")
+      endforeach()
+      file(APPEND
+        "${_lf_notice_control_dir}/THIRD-PARTY-NOTICES.md"
+        "\nmutation control\n")
+      lf_macos_host_validate_nesturbator_notices(
+        "${_lf_notice_control_dir}" "${_lf_notice_control_receipt}"
+        "${libfuturo_NESTURBATOR_RELEASE_RECEIPT_SHA256}" _lf_mutated_failed_notice)
+      file(REMOVE_RECURSE "${_lf_notice_control_prefix}")
+      if(NOT "${_lf_mutated_failed_notice}" STREQUAL "THIRD-PARTY-NOTICES.md")
+        message(FATAL_ERROR
+          "Nesturbator notice source mutation control did not reject changed bytes")
+      endif()
+      set_property(GLOBAL PROPERTY LF_MACOS_HOST_NOTICE_HASH_CONTROL_RAN TRUE)
+    endif()
+    list(APPEND _lf_notice_resources
+      "${_lf_notice_nesturbator_license}"
+      "${_lf_notice_nesturbator_third_party}"
+      "${_lf_notice_nesturbator_dabg}")
+  endif()
   foreach(_lf_notice IN LISTS _lf_notice_resources)
     if(NOT EXISTS "${_lf_notice}")
       message(FATAL_ERROR "required product notice is missing: ${_lf_notice}")
@@ -63,12 +188,33 @@ function(lf_macos_host_add_notice_resources target package_prefix)
     MACOSX_PACKAGE_LOCATION Resources/Notices/Muhtari)
   set_source_files_properties("${_lf_notice_palette}" PROPERTIES
     MACOSX_PACKAGE_LOCATION Resources/Notices)
+  if(LF_HOST_DUAL_PROFILE)
+    set_source_files_properties("${_lf_notice_gabbaboy}" PROPERTIES
+      MACOSX_PACKAGE_LOCATION Resources/Notices/GabbaBoy)
+    set_source_files_properties("${_lf_notice_gabbaboy_third_party}" PROPERTIES
+      MACOSX_PACKAGE_LOCATION Resources/Notices/GabbaBoy)
+  endif()
+  if(LF_HOST_EXPERIMENTAL_NES)
+    foreach(_lf_nesturbator_notice
+        "${_lf_notice_nesturbator_license}"
+        "${_lf_notice_nesturbator_third_party}"
+        "${_lf_notice_nesturbator_dabg}")
+      set_source_files_properties("${_lf_nesturbator_notice}" PROPERTIES
+        MACOSX_PACKAGE_LOCATION Resources/Notices/Nesturbator)
+    endforeach()
+  endif()
   target_sources("${target}" PRIVATE ${_lf_notice_resources})
 endfunction()
 
 # This file is both the reusable source manifest consumed by the test project
 # and a standalone product build when configured from src/macos-host itself.
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_LIST_DIR)
+  option(LF_HOST_DUAL_PROFILE
+    "Build the profile-aware A78 and DMG product player" OFF)
+  if(LF_HOST_EXPERIMENTAL_NES AND NOT LF_HOST_DUAL_PROFILE)
+    message(FATAL_ERROR
+      "Experimental NES requires LF_HOST_DUAL_PROFILE=ON")
+  endif()
   project(libfuturo_player LANGUAGES C OBJC)
   include(CTest)
 
@@ -89,8 +235,58 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_LIST_DIR)
      NOT TARGET muhtari::muhtari)
     message(FATAL_ERROR "installed LibFuturo package is missing public targets")
   endif()
+  if(LF_HOST_DUAL_PROFILE)
+    if(NOT TARGET GabbaBoy::core OR NOT libfuturo_GABBABOY_ENABLED OR
+       NOT libfuturo_GABBABOY_VERSION STREQUAL "0.3.0" OR
+       NOT libfuturo_GABBABOY_SOURCE_REVISION STREQUAL
+         "a3f3390451f9a893aa47475f15a722ada86daaa6")
+      message(FATAL_ERROR
+        "dual-profile player requires the selected GabbaBoy 0.3.0 source pin")
+    endif()
+    get_target_property(_lf_gabbaboy_location GabbaBoy::core
+      IMPORTED_LOCATION)
+    if(NOT _lf_gabbaboy_location)
+      foreach(_lf_gabbaboy_config IMPORTED_LOCATION_NOCONFIG
+          IMPORTED_LOCATION_DEBUG IMPORTED_LOCATION_RELEASE
+          IMPORTED_LOCATION_RELWITHDEBINFO IMPORTED_LOCATION_MINSIZEREL)
+        get_target_property(_lf_gabbaboy_candidate GabbaBoy::core
+          "${_lf_gabbaboy_config}")
+        if(_lf_gabbaboy_candidate AND
+           NOT _lf_gabbaboy_candidate MATCHES "-NOTFOUND$")
+          set(_lf_gabbaboy_location "${_lf_gabbaboy_candidate}")
+          break()
+        endif()
+      endforeach()
+    endif()
+    if(NOT _lf_gabbaboy_location OR NOT EXISTS "${_lf_gabbaboy_location}")
+      message(FATAL_ERROR "installed GabbaBoy archive is missing")
+    endif()
+    file(REAL_PATH "${_lf_gabbaboy_location}" _lf_gabbaboy_real_archive)
+    string(FIND "${_lf_gabbaboy_real_archive}" "${_lf_install_prefix}/"
+      _lf_gabbaboy_prefix_index)
+    if(NOT _lf_gabbaboy_prefix_index EQUAL 0)
+      message(FATAL_ERROR "installed GabbaBoy archive escaped its prefix")
+    endif()
+  endif()
   if(NOT libfuturo_MUHTARI_ENABLED)
     message(FATAL_ERROR "installed LibFuturo package lacks Muhtari support")
+  endif()
+  if(libfuturo_MUHTARI_API_REVISION STREQUAL "8")
+    if(NOT libfuturo_MUHTARI_VERSION STREQUAL "0.12.0" OR
+       NOT libfuturo_MUHTARI_SOURCE_REVISION STREQUAL
+         "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a")
+      message(FATAL_ERROR "API 8 PAL host requires pinned Muhtari 0.12.0")
+    endif()
+    set(LF_HOST_PROFILE_DEFINITION LF_HOST_PROFILE_PAL=1)
+    set(LF_MACOS_HOST_PRODUCT_TARGET libfuturo_pal_player)
+    set(LF_MACOS_HOST_PRODUCT_BUNDLE_NAME "LibFuturo PAL")
+    set(LF_MACOS_HOST_PRODUCT_BUNDLE_IDENTIFIER org.libfuturo.player.pal)
+  elseif(NOT libfuturo_MUHTARI_API_REVISION STREQUAL "7")
+    message(FATAL_ERROR "unsupported Muhtari API revision for macOS host")
+  else()
+    set(LF_MACOS_HOST_PRODUCT_TARGET libfuturo_player)
+    set(LF_MACOS_HOST_PRODUCT_BUNDLE_NAME LibFuturo)
+    set(LF_MACOS_HOST_PRODUCT_BUNDLE_IDENTIFIER org.libfuturo.player)
   endif()
 
   find_library(APPKIT_FRAMEWORK AppKit REQUIRED)
@@ -101,20 +297,22 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_LIST_DIR)
   find_library(AVFAUDIO_FRAMEWORK AVFAudio REQUIRED)
   find_program(CODESIGN_EXECUTABLE codesign REQUIRED)
 
-  add_executable(libfuturo_player MACOSX_BUNDLE
+  add_executable(${LF_MACOS_HOST_PRODUCT_TARGET} MACOSX_BUNDLE
     ${LF_MACOS_HOST_PRODUCTION_SOURCES})
-  lf_macos_host_add_notice_resources(libfuturo_player "${_lf_install_prefix}")
-  set_target_properties(libfuturo_player PROPERTIES
-    MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.player
-    MACOSX_BUNDLE_BUNDLE_NAME LibFuturo
+  lf_macos_host_add_notice_resources(
+    ${LF_MACOS_HOST_PRODUCT_TARGET} "${_lf_install_prefix}")
+  set_target_properties(${LF_MACOS_HOST_PRODUCT_TARGET} PROPERTIES
+    MACOSX_BUNDLE_GUI_IDENTIFIER ${LF_MACOS_HOST_PRODUCT_BUNDLE_IDENTIFIER}
+    MACOSX_BUNDLE_BUNDLE_NAME "${LF_MACOS_HOST_PRODUCT_BUNDLE_NAME}"
     MACOSX_BUNDLE_SHORT_VERSION_STRING 0.1.0
     MACOSX_BUNDLE_BUNDLE_VERSION 0.1.0)
-  add_custom_command(TARGET libfuturo_player POST_BUILD
-    COMMAND "${CODESIGN_EXECUTABLE}" --force --sign -
-      "$<TARGET_BUNDLE_DIR:libfuturo_player>"
-    COMMENT "Signing the local development player bundle"
-    VERBATIM)
-  target_link_libraries(libfuturo_player PRIVATE
+  if(libfuturo_MUHTARI_API_REVISION STREQUAL "8")
+    set_target_properties(${LF_MACOS_HOST_PRODUCT_TARGET} PROPERTIES
+      OUTPUT_NAME "${LF_MACOS_HOST_PRODUCT_BUNDLE_NAME}")
+  endif()
+  lf_macos_host_add_signing_target(
+    ${LF_MACOS_HOST_PRODUCT_TARGET} "${_lf_install_prefix}")
+  target_link_libraries(${LF_MACOS_HOST_PRODUCT_TARGET} PRIVATE
     libfuturo::libfuturo
     "${APPKIT_FRAMEWORK}"
     "${FOUNDATION_FRAMEWORK}"
@@ -122,11 +320,51 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_LIST_DIR)
     "${COREGRAPHICS_FRAMEWORK}"
     "${UNIFORMTYPEIDENTIFIERS_FRAMEWORK}"
     "${AVFAUDIO_FRAMEWORK}")
-  target_compile_definitions(libfuturo_player PRIVATE
+  target_compile_definitions(${LF_MACOS_HOST_PRODUCT_TARGET} PRIVATE
+    ${LF_HOST_PROFILE_DEFINITION}
     LF_MACOS_HOST_PRODUCT_ENTRY=1)
-  target_include_directories(libfuturo_player PRIVATE
+  lf_macos_host_enable_experimental_nes(${LF_MACOS_HOST_PRODUCT_TARGET})
+  if(LF_HOST_DUAL_PROFILE)
+    target_compile_definitions(${LF_MACOS_HOST_PRODUCT_TARGET} PRIVATE
+      LF_HOST_DUAL_PROFILE=1)
+  endif()
+  target_include_directories(${LF_MACOS_HOST_PRODUCT_TARGET} PRIVATE
     "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}")
-  target_compile_options(libfuturo_player PRIVATE
+  target_compile_options(${LF_MACOS_HOST_PRODUCT_TARGET} PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
     $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>)
+endif()
+
+get_property(_lf_host_config_control_ran GLOBAL PROPERTY
+  LF_MACOS_HOST_CONFIG_CONTROL_ADDED)
+if(BUILD_TESTING AND NOT _lf_host_config_control_ran)
+  set(_lf_host_config_control_script
+    "${CMAKE_CURRENT_BINARY_DIR}/lf-host-experimental-nes-config-control.cmake")
+  file(WRITE "${_lf_host_config_control_script}" [=[
+file(REMOVE_RECURSE "${LF_HOST_CONFIG_CONTROL_BINARY}")
+execute_process(
+  COMMAND "${CMAKE_COMMAND}" -S "${LF_HOST_CONFIG_CONTROL_SOURCE}"
+    -B "${LF_HOST_CONFIG_CONTROL_BINARY}"
+    -DLF_HOST_EXPERIMENTAL_NES=ON -DLF_HOST_DUAL_PROFILE=OFF
+  RESULT_VARIABLE _result
+  OUTPUT_VARIABLE _stdout
+  ERROR_VARIABLE _stderr)
+set(_output "${_stdout}\n${_stderr}")
+file(REMOVE_RECURSE "${LF_HOST_CONFIG_CONTROL_BINARY}")
+if(_result EQUAL 0 OR
+   NOT _output MATCHES "Experimental NES requires LF_HOST_DUAL_PROFILE=ON")
+  message(FATAL_ERROR
+    "Experimental NES dual-profile-off control failed: ${_output}")
+endif()
+message(STATUS
+  "host_config_control: experimental-nes=requires-dual-profile result=pass")
+]=])
+  add_test(NAME macos_host_experimental_nes_requires_dual_profile
+    COMMAND "${CMAKE_COMMAND}"
+      "-DLF_HOST_CONFIG_CONTROL_SOURCE=${LF_MACOS_HOST_SOURCE_ROOT}"
+      "-DLF_HOST_CONFIG_CONTROL_BINARY=${CMAKE_CURRENT_BINARY_DIR}/lf-host-config-control"
+      -P "${_lf_host_config_control_script}")
+  set_tests_properties(macos_host_experimental_nes_requires_dual_profile
+    PROPERTIES RUN_SERIAL TRUE)
+  set_property(GLOBAL PROPERTY LF_MACOS_HOST_CONFIG_CONTROL_ADDED TRUE)
 endif()

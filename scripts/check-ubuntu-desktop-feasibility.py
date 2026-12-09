@@ -39,6 +39,16 @@ ATTEMPT4_REVIEW_PATH = PHASE_DIR / "08-06-REVIEW.md"
 ATTEMPT4_OPERATION_REVIEW_PATH = PHASE_DIR / "08-06-OPERATION-REVIEW.md"
 ATTEMPT4_READBACK_WRAPPER = ROOT.parent / "aws-personal/scripts/libfuturo-desktop-sdl-feasibility-attempt-4-readback"
 ATTEMPT5_EVIDENCE_PATH = PHASE_DIR / "evidence/desktop-feasibility-attempt-5.json"
+PRIVATE_SESSION_READINESS_PATH = PHASE_DIR / "evidence/phase8-private-session-readiness-14.json"
+PRIVATE_SESSION_READINESS_FOLLOWUP_02_PATH = PHASE_DIR / "evidence/phase8-private-session-readiness-14-follow-up-02.json"
+PRIVATE_SESSION_READINESS_FOLLOWUP_03_PATH = PHASE_DIR / "evidence/phase8-private-session-readiness-14-follow-up-03.json"
+PRIVATE_SESSION_READINESS_AFTER_XDCV_INSTALL_PATH = PHASE_DIR / "evidence/phase8-private-session-readiness-14-after-xdcv-install-01.json"
+PRIVATE_DCV_INVENTORY_DIAGNOSTIC_PATH = PHASE_DIR / "evidence/phase8-private-dcv-inventory-diagnostic-14.json"
+PRIVATE_DCV_INVENTORY_DIAGNOSTIC_02_PATH = PHASE_DIR / "evidence/phase8-private-dcv-inventory-diagnostic-14-follow-up-02.json"
+PRIVATE_DCV_INVENTORY_DIAGNOSTIC_03_PATH = PHASE_DIR / "evidence/phase8-private-dcv-inventory-diagnostic-14-follow-up-03.json"
+PRIVATE_DCV_INVENTORY_DIAGNOSTIC_04_PATH = PHASE_DIR / "evidence/phase8-private-dcv-inventory-diagnostic-14-follow-up-04.json"
+PRIVATE_XDCV_DIAGNOSTIC_FOLLOWUP_01_PATH = PHASE_DIR / "evidence/phase8-private-xdcv-diagnostic-14-follow-up-01.json"
+PRIVATE_XDCV_INSTALL_FOLLOWUP_01_PATH = PHASE_DIR / "evidence/phase8-private-xdcv-install-14-follow-up-01.json"
 ATTEMPT5_REVIEW_PATH = PHASE_DIR / "08-10-REVIEW.md"
 ATTEMPT5_OPERATION_REVIEW_PATH = PHASE_DIR / "08-10-OPERATION-REVIEW.md"
 ATTEMPT5_PRIVATE_WRAPPER = ROOT.parent / "aws-personal/scripts/libfuturo-aws"
@@ -69,8 +79,21 @@ ATTEMPT2_RESERVATION_SHA256 = "2c4f988575758510bf54447d6b03b4f5a741972b5cc98f9c2
 ATTEMPT3_SERVICE_SHA256 = "1f675cf6cca873d08d5530deb27d43ec30cb0afd1afa64acd72a80f07ede07f4"
 ORIGINAL_RECOVERY_EVIDENCE_SHA256 = "cb3e241c57152b3f5f7b3de53664a692b226dd9f7cc6c6a8d795fd6f3918b7fb"
 ATTEMPT3_EVIDENCE_SCHEMA = "libfuturo.phase8.attempt-3-evidence.v1"
+ATTEMPT3_HISTORICAL_SOURCE_SHA256 = {
+    "tests/ubuntu-desktop-feasibility/CMakeLists.txt": "9367d95f7bf5043369a109485dc30fc1ef641535e690fa1c644bc7a33ba8c6ce",
+    "tests/ubuntu-desktop-feasibility/desktop_probe.c": "37114257fc46df4a50663464d5f803e54f77b2e4799f477a077ebf3e391a0e3c",
+    "tests/ubuntu-desktop-feasibility/portal-control.py": "146b4188f07d6b0aaa7467e810ac65108870a77d417ad974c56a81ac19a99276",
+    "tests/ubuntu-desktop-feasibility/run-guest.sh": "141ae34526d1c820af7a15b3b7a6bdaf356bf850086b560233b5144b1bd0feb1",
+    "tests/ubuntu-desktop-feasibility/session-recovery.py": "d95a164d2c01bdf3edb889dd12be2810630df34f202ea59270f87316027e31aa",
+    "tests/ubuntu-desktop-feasibility/session-unlock.py": "d1220139063a74efcb02f2d646f8312f16cc1d34ddb0340b2e0e98b4064ffde6",
+}
 ATTEMPT4_EVIDENCE_SCHEMA = "libfuturo.phase8.attempt-4-evidence.v1"
 ATTEMPT5_EVIDENCE_SCHEMA = "libfuturo.phase8.attempt-5-evidence.v1"
+PRIVATE_SESSION_READINESS_SCHEMA = "libfuturo.phase8.private-session-readiness.v1"
+PRIVATE_DCV_INVENTORY_DIAGNOSTIC_SCHEMA = "libfuturo.phase8.dcv-inventory-diagnostic.v1"
+PRIVATE_XDCV_DIAGNOSTIC_SCHEMA = "libfuturo.phase8.xdcv-support-diagnostic.v1"
+PRIVATE_XDCV_INSTALL_SCHEMA_V1 = "libfuturo.phase8.xdcv-package-install.v1"
+PRIVATE_XDCV_INSTALL_SCHEMA = "libfuturo.phase8.xdcv-package-install.v2"
 DELIVERY_DIAGNOSTIC_SCHEMA = "libfuturo.phase8.delivery-diagnostic.v1"
 AUTHORIZED_DELIVERY_DIAGNOSTIC_SCHEMA = "libfuturo.phase8.authorized-delivery-diagnostic.v1"
 DELIVERY_DIAGNOSTIC_SHA256 = "9c3bf461f26573ede372ba727d52c6ce3dc06fd67a5a17c8f67bc05531b97433"
@@ -94,7 +117,7 @@ CONSOLE_PHASES = {"apt_update", "dcv_install", "desktop_ready"}
 ORIGINAL_DOCUMENT_SHA256 = "ac796ca34c102ccd3a87e7f7002155cb2b4d5e1c08d6e1fc271312f94110e167"
 MAX_DOCUMENT_BYTES = 51200
 MAX_GUEST_OUTPUT_BYTES = 4096
-EXPECTED_PAYLOAD_TAR_BYTES = 215040
+EXPECTED_PAYLOAD_TAR_BYTES = 225280
 PAYLOAD_LZMA_MEMORY_LIMIT = 8 * 1024 * 1024
 MAX_ARCHIVE_BYTES = 100 * 1024 * 1024
 MAX_ARCHIVE_MEMBERS = 30000
@@ -210,12 +233,12 @@ def payload_xz_filters() -> list[dict[str, Any]]:
     return [
         {
             "id": lzma.FILTER_LZMA2,
-            "dict_size": 128 * 1024,
+            "dict_size": 256 * 1024,
             "lc": 3,
             "lp": 0,
-            "pb": 2,
+            "pb": 0,
             "mode": lzma.MODE_NORMAL,
-            "nice_len": 64,
+            "nice_len": 192,
             "mf": lzma.MF_BT4,
             "depth": 0,
         }
@@ -526,7 +549,9 @@ def validate_guest_runner_contract(source: str) -> None:
         'flock -n 9',
         'trap root_cleanup EXIT',
         'session_gate="$root_temp/session-recovery.py"',
-        'timeout --signal=TERM --kill-after=2 65s python3 "$session_gate" --prepare --state-file "$session_state_file"',
+        'prepare_args=(--prepare --state-file "$session_state_file")',
+        'prepare_args+=(--replace-idle-console)',
+        'timeout --signal=TERM --kill-after=2 65s python3 "$session_gate" "${prepare_args[@]}"',
         'timeout --signal=TERM --kill-after=2 30s python3 "$session_gate" --cleanup --state-file "$session_state_file"',
         'export LF_PHASE8_SESSION_ACTION="$session_action" LF_PHASE8_DCV_TYPE="$session_dcv_type" LF_PHASE8_XDCV="$session_xdcv"',
         'for source_file in CMakeLists.txt desktop_probe.c portal-control.py session-unlock.py session-recovery.py run-guest.sh; do',
@@ -608,10 +633,10 @@ def validate_session_recovery_contract(source: str) -> None:
         '"dcv", "create-session", "--type", "virtual", "--owner", "ubuntu"',
         '"dcv", "close-session", prior_console',
         'state["phase"] = "create_dispatched"',
-        'before_create = _dcv_list(run, deadline, clock)',
-        'if _logind_sessions(unlock, run, deadline):',
+        'before_create = _dcv_list(run, deadline, clock, after_close=prior_console or None)',
+        'if _logind_sessions(unlock, login_run, deadline):',
         '"dcv", "describe-session", listed["id"], "--json"',
-        'unlocked = unlock.ensure_unlocked_created(run, observed["display"])',
+        'unlocked = unlock.ensure_unlocked_created(login_run, observed["display"])',
         'unlock.restore_created_session(',
     )
     if any(pattern not in helper for pattern in required):
@@ -623,9 +648,9 @@ def validate_session_recovery_contract(source: str) -> None:
     virtual_create = helper.find('[\n        "dcv", "create-session"')
     if min(xdcv_check, console_close, virtual_create) < 0 or not xdcv_check < console_close < virtual_create:
         raise ValidationError("Xdcv prerequisite check does not precede session mutations")
-    prepare_source = helper[helper.index("def prepare("):helper.index("def cleanup(")]
+    prepare_source = helper[helper.index("def prepare("):helper.index("def _restore_idle_console(")]
     if prepare_source.count('"dcv", "create-session"') != 1:
-        raise ValidationError("session recovery must contain exactly one create request")
+        raise ValidationError("session preparation must contain exactly one virtual create request")
     allowlist = re.search(r"readonly PACKAGE_ALLOWLIST=\(.*?\)", source, re.DOTALL)
     if allowlist is None or "nice-xdcv" in allowlist.group(0):
         raise ValidationError("nice-xdcv was added to the fixed guest package allowlist")
@@ -687,7 +712,7 @@ def validate_c_record(record: Any, *, require_pass: bool) -> dict[str, Any]:
         }
         if not isinstance(audio, dict) or set(audio) != expected_fields:
             raise ValidationError(f"{profile_name} audio observation has unexpected fields")
-        if audio["requested_format"] not in {"s16", "unknown"} or audio["queried_format"] not in {"s16", "unknown"}:
+        if audio["requested_format"] not in {"s16", "unknown"} or audio["queried_format"] not in {"s16", "unknown", "other"}:
             raise ValidationError(f"{profile_name} audio format enum is invalid")
         for key in ("requested_rate_hz", "queried_rate_hz", "requested_channels", "queried_channels"):
             if type(audio[key]) is not int or audio[key] < 0:
@@ -1646,6 +1671,18 @@ def run_preflight() -> dict[str, Any]:
     rejected: list[str] = []
     rejected.append("fixed_package_install_contract_verified")
     rejected.append("unique_session_unlock_and_restore_controls_verified")
+    console_recovery = subprocess.run(
+        [sys.executable, "-B", str(PROBE_DIR / "console-recovery-test.py")],
+        cwd=ROOT, capture_output=True, text=True, timeout=10, check=False,
+    )
+    if console_recovery.returncode:
+        raise ValidationError("offline console restoration checks failed")
+    native_result = subprocess.run(
+        [sys.executable, "-B", str(PROBE_DIR / "native-result-test.py")],
+        cwd=ROOT, capture_output=True, text=True, timeout=15, check=False,
+    )
+    if native_result.returncode:
+        raise ValidationError("offline native result encoding checks failed")
     rejected.append("fake_dcv_logind_create_reuse_and_cleanup_controls_verified")
     rejected.append("pinned_original_and_attempt2_failures_verified")
     rejected.append("document_size_within_51200_byte_limit_verified")
@@ -2160,7 +2197,7 @@ def run_preflight() -> dict[str, Any]:
           or hashlib.sha256(ATTEMPT3_EVIDENCE_PATH.read_bytes()).hexdigest()
           != attempt3_saved_evidence_digest):
         raise ValidationError("offline attempt-3 fixture changed the already-saved native evidence")
-    rejected.append("attempt3_current_source_and_exact_terminal_result_path_verified_in_memory")
+    rejected.append("attempt3_pinned_historical_source_and_exact_terminal_result_path_verified_in_memory")
     blocked_attempt3 = {
         **attempt3_sent_fixture,
         "outcome": "preflight_blocked", "document_service_sha256": None,
@@ -3033,7 +3070,7 @@ def _attempt3_evidence_record(expected_doc_hash: str, *, runner_result: str,
         "attempt_number": 3,
         "runner_result": runner_result,
         "runner_process_exit": process_exit,
-        "source_sha256": source_hashes(),
+        "source_sha256": dict(ATTEMPT3_HISTORICAL_SOURCE_SHA256),
         "proposed_document_sha256": expected_doc_hash,
         "send_count": envelope["send_count"] if envelope is not None else 1,
         "private_envelope": dict(envelope) if envelope is not None else None,
@@ -3133,11 +3170,11 @@ def validate_attempt3_evidence_record(evidence: Any) -> dict[str, Any]:
             or evidence.get("attempt_number") != 3
             or evidence.get("runner_result") not in {"valid", "timeout", "invalid_output", "invalid_envelope"}):
         raise ValidationError("attempt-3 evidence schema is invalid")
-    if evidence["source_sha256"] != source_hashes():
-        raise ValidationError("attempt-3 evidence source hashes are stale")
-    expected_doc_hash = canonical_document_digest(fixed_document())
-    if evidence["proposed_document_sha256"] != expected_doc_hash:
-        raise ValidationError("attempt-3 evidence document proposal is stale")
+    if evidence["source_sha256"] != ATTEMPT3_HISTORICAL_SOURCE_SHA256:
+        raise ValidationError("attempt-3 historical source binding is invalid")
+    expected_doc_hash = evidence["proposed_document_sha256"]
+    if not isinstance(expected_doc_hash, str) or re.fullmatch(r"[0-9a-f]{64}", expected_doc_hash) is None:
+        raise ValidationError("attempt-3 historical document digest is invalid")
     if evidence["runner_process_exit"] is not None and type(evidence["runner_process_exit"]) is not int:
         raise ValidationError("attempt-3 runner process exit is invalid")
     envelope_value = evidence["private_envelope"]
@@ -3172,7 +3209,10 @@ def validate_attempt3_evidence_file(path: Path = ATTEMPT3_EVIDENCE_PATH) -> dict
         info = os.lstat(path)
         if stat.S_IMODE(info.st_mode) != 0o600 or info.st_uid != os.getuid():
             raise OSError("evidence permissions")
-        evidence = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_json_object)
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != DELIVERY_DIAGNOSTIC_SHA256:
+            raise OSError("historical evidence digest mismatch")
+        evidence = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
     except (OSError, json.JSONDecodeError, ValueError) as error:
         raise ValidationError("attempt-3 evidence is unreadable or has unsafe permissions") from error
     return validate_attempt3_evidence_record(evidence)
@@ -3813,10 +3853,14 @@ def _attempt5_operation_binding(*, require_current_sources: bool = True) -> tupl
         raise ValidationError("attempt-5 reviewed source map is invalid")
     if require_current_sources and reviewed_source != current_source:
         raise ValidationError("attempt-5 reviewed source hashes differ from the current fixed route")
-    expected_document = canonical_document_digest(fixed_document())
+    expected_document = value.get("document_sha256")
+    if (not isinstance(expected_document, str)
+            or re.fullmatch(r"[0-9a-f]{64}", expected_document) is None):
+        raise ValidationError("attempt-5 reviewed document digest is invalid")
+    if require_current_sources and expected_document != canonical_document_digest(fixed_document()):
+        raise ValidationError("attempt-5 reviewed document differs from current source")
     expected_packages = sha256_bytes(canonical_json(list(PACKAGE_ALLOWLIST)))
-    if (value["document_sha256"] != expected_document
-            or value["package_allowlist_sha256"] != expected_packages
+    if (value["package_allowlist_sha256"] != expected_packages
             or value["operation_fingerprint"] != attempt5_operation_fingerprint(
                 reviewed_source, expected_document, expected_packages,
             )):
@@ -4058,7 +4102,7 @@ def validate_attempt5_evidence_record(evidence: Any) -> dict[str, Any]:
     if evidence["package_allowlist_sha256"] != sha256_bytes(canonical_json(list(PACKAGE_ALLOWLIST))):
         raise ValidationError("attempt-5 package allowlist digest is invalid")
     document = evidence["document"]
-    expected_doc = canonical_document_digest(fixed_document())
+    expected_doc = operation_review["document_sha256"]
     if (not isinstance(document, dict)
             or set(document) != {"name", "version", "proposed_sha256", "service_sha256", "send_sha256", "hash_type", "step_name"}
             or document.get("name") != DOCUMENT_NAME
@@ -4155,6 +4199,474 @@ def validate_attempt5_evidence_file(path: Path = ATTEMPT5_EVIDENCE_PATH) -> dict
     except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
         raise ValidationError("attempt-5 evidence is invalid JSON") from error
     return validate_attempt5_evidence_record(evidence)
+
+
+def validate_private_ssh_native_evidence(attempt: str = "initial") -> dict[str, Any]:
+    def load(path: Path) -> tuple[dict[str, Any], bytes]:
+        raw = _read_small_regular_file(path, max_bytes=16384, label="private native evidence")
+        try:
+            item = json.loads(raw, object_pairs_hook=_unique_json_object)
+        except (ValueError, UnicodeError) as error:
+            raise ValidationError("invalid private native evidence JSON") from error
+        if not isinstance(item, dict):
+            raise ValidationError("invalid private native evidence record")
+        return item, raw
+
+    suffix, review_file = {
+        "initial": ("", "08-14-NATIVE-OPERATION-REVIEW.json"),
+        "retry": ("-retry", "08-14-NATIVE-RETRY-REVIEW.json"),
+        "display-wait": ("-display-wait", "08-14-NATIVE-DISPLAY-WAIT-REVIEW.json"),
+        "prebuilt": ("-bundle", "08-14-NATIVE-BUNDLE-REVIEW.json"),
+        "handoff": ("-bundle-handoff", "08-14-NATIVE-BUNDLE-HANDOFF-REVIEW.json"),
+        "desktop-bus": ("-bundle-bus", "08-14-NATIVE-BUNDLE-BUS-REVIEW.json"),
+        "managed": ("-managed", "08-14-NATIVE-MANAGED-REVIEW.json"),
+        "managed-runtime": ("-managed-runtime", "08-14-NATIVE-MANAGED-RUNTIME-REVIEW.json"),
+        "managed-result": ("-managed-result", "08-14-NATIVE-MANAGED-RESULT-REVIEW.json"),
+        "managed-capture": ("-managed-capture", "08-14-NATIVE-MANAGED-CAPTURE-REVIEW.json"),
+        "managed-resize": ("-managed-resize", "08-14-NATIVE-MANAGED-RESIZE-REVIEW.json"),
+        "managed-portal": ("-managed-portal", "08-14-NATIVE-MANAGED-PORTAL-REVIEW.json"),
+        "managed-picker": ("-managed-picker", "08-14-NATIVE-MANAGED-PICKER-REVIEW.json"),
+        "managed-accept": ("-managed-accept", "08-14-NATIVE-MANAGED-ACCEPT-REVIEW.json"),
+        "managed-accept-retry": ("-managed-accept-retry", "08-14-NATIVE-MANAGED-ACCEPT-RETRY-REVIEW.json"),
+        "managed-transport": ("-managed-transport", "08-14-NATIVE-MANAGED-TRANSPORT-REVIEW.json"),
+        "managed-audio": ("-managed-audio", "08-14-NATIVE-MANAGED-AUDIO-REVIEW.json"),
+        "managed-quit": ("-managed-quit", "08-14-NATIVE-MANAGED-QUIT-REVIEW.json"),
+    }[attempt]
+    record, _ = load(PHASE_DIR / f"evidence/desktop-feasibility-private-ssh-14{suffix}.json")
+    review, review_bytes = load(PHASE_DIR / review_file)
+    if attempt == "display-wait":
+        _, prior_bytes = load(PHASE_DIR / "evidence/desktop-feasibility-private-ssh-14-retry.json")
+        if review.get("display_wait_prior_sha256") != hashlib.sha256(prior_bytes).hexdigest():
+            raise ValidationError("display-wait result is not bound to the verified prior operation")
+    preflight, _ = load(PHASE_DIR / f"evidence/phase8-private-ssh-preflight-native-14{suffix}.json")
+    if attempt in {"handoff", "desktop-bus"}:
+        predecessor_suffix = {"handoff": "", "desktop-bus": "-handoff"}[attempt]
+        _, prior_bytes = load(PHASE_DIR / f"evidence/desktop-feasibility-private-ssh-14-bundle{predecessor_suffix}.json")
+        if review.get("handoff_prior_sha256") != hashlib.sha256(prior_bytes).hexdigest():
+            raise ValidationError("handoff result is not bound to the verified prior operation")
+    managed = attempt in {"managed", "managed-runtime", "managed-result", "managed-capture",
+                          "managed-resize", "managed-portal", "managed-picker", "managed-accept",
+                          "managed-accept-retry", "managed-transport", "managed-audio", "managed-quit"}
+    prebuilt = managed or attempt in {"prebuilt", "handoff", "desktop-bus"}
+    branch = ("prebuilt_probe_with_dcv_display_identity" if prebuilt
+              else "close_idle_console_create_virtual")
+    if managed:
+        branch = "prebuilt_probe_on_managed_gdm_console"
+        _, readiness = load(PHASE_DIR / "evidence/phase8-managed-gdm-readiness.json")
+        if review.get("managed_readiness_sha256") != hashlib.sha256(readiness).hexdigest():
+            raise ValidationError("managed run is not bound to its original desktop readiness")
+    if attempt in {"managed-runtime", "managed-result", "managed-capture", "managed-resize",
+                   "managed-portal", "managed-picker", "managed-accept", "managed-accept-retry",
+                   "managed-transport", "managed-audio", "managed-quit"}:
+        prior_suffix = {"managed-runtime": "", "managed-result": "-runtime",
+                        "managed-capture": "-result", "managed-resize": "-capture",
+                        "managed-portal": "-resize", "managed-picker": "-portal",
+                        "managed-accept": "-picker", "managed-accept-retry": "-accept",
+                        "managed-transport": "-accept-retry", "managed-audio": "-transport",
+                        "managed-quit": "-audio"}[attempt]
+        _, predecessor = load(PHASE_DIR / f"evidence/desktop-feasibility-private-ssh-14-managed{prior_suffix}.json")
+        if review.get("managed_prior_sha256") != hashlib.sha256(predecessor).hexdigest():
+            raise ValidationError("managed runtime result is not bound to the prior probe")
+    if attempt == "managed-portal":
+        _, diagnosis = load(PHASE_DIR / "evidence/phase8-managed-portal-diagnosis.json")
+        if review.get("portal_diagnosis_sha256") != hashlib.sha256(diagnosis).hexdigest():
+            raise ValidationError("managed portal result is not bound to the build diagnosis")
+    if attempt == "managed-picker":
+        _, after = load(PHASE_DIR / "evidence/phase8-managed-picker-post-run.json")
+        if review.get("picker_post_run_sha256") != hashlib.sha256(after).hexdigest():
+            raise ValidationError("managed picker result is not bound to the prior cleanup observation")
+    if attempt == "managed-audio":
+        _, diagnosis = load(PHASE_DIR / "evidence/phase8-managed-audio-diagnosis.json")
+        if review.get("audio_diagnosis_sha256") != hashlib.sha256(diagnosis).hexdigest():
+            raise ValidationError("managed audio result is not bound to the prior routing diagnosis")
+    if attempt == "managed-quit":
+        _, audio = load(PHASE_DIR / "evidence/phase8-native-audio-hotplug.json")
+        if review.get("audio_hotplug_sha256") != hashlib.sha256(audio).hexdigest():
+            raise ValidationError("managed picker quit result is not bound to the audio hotplug diagnosis")
+    if (record.get("schema") != "libfuturo.phase8.private-native-operation.v1"
+            or record.get("review_sha256") != hashlib.sha256(review_bytes).hexdigest()
+            or review.get("schema") != "libfuturo.phase8.private-native-review.v1"
+            or review.get("branch") != branch):
+        raise ValidationError("private native evidence is not bound to its operation review")
+    result = record.get("result")
+    candidate_selected = record.get("candidate_selected")
+    if not isinstance(candidate_selected, bool):
+        raise ValidationError("private native decision has invalid type")
+    if result is None:
+        if candidate_selected or record.get("blocker") in {None, "none"}:
+            raise ValidationError("private native result is missing")
+        return {"candidate_selected": False, "blocker": record["blocker"], "console": "unknown"}
+    expected_preflight = {
+        "schema": "libfuturo.phase8.private-ssh-preflight.v1",
+        "observed_at": preflight.get("observed_at"),
+        "status": "ready", "blocker": "none", "target_scope": "original_bound_instance",
+        "ec2_health": "both_checks_ok", "ssm_heartbeat": "online_fresh",
+        "agent_version": "minimum_met", "credential_source": "rolesanywhere",
+    }
+    _utc_timestamp(preflight.get("observed_at"), "native target preflight")
+    if (not isinstance(result, dict) or preflight != expected_preflight
+            or result.get("schema") != "libfuturo.phase8.private-native-guest.v1"
+            or result.get("console") not in {"verified", "unverified", "unknown"}
+            or not isinstance(result.get("blocker"), str)):
+        raise ValidationError("private native result lacks the required target or console evidence")
+    guest = result.get("guest")
+    if guest is not None:
+        validate_guest_record(guest, require_pass=candidate_selected)
+    if prebuilt and guest is not None:
+        if (guest["package_setup"]["state"] != "not_run"
+                or guest["package_setup"]["installed_count"] != 0):
+            raise ValidationError("prebuilt qualification unexpectedly reports guest package mutation")
+        if guest["stage"] == "native" and guest["sdl"]["binary_sha256"] != review.get("runtime_binary_sha256"):
+            raise ValidationError("prebuilt result reports a different executable")
+    expected_session = ({"action": "reused", "type": "console", "xdcv": "not_required"}
+                        if managed else {"action": "created", "type": "virtual", "xdcv": "present"})
+    proven = (
+        record.get("blocker") == "none" and result["blocker"] == "none"
+        and result.get("runner_exit") == 0 and result["console"] == "verified"
+        and guest is not None and guest["process_exit"] == 0
+        and guest["stage"] == "native" and guest["target"]["session_type"] == "x11"
+        and guest.get("session_recovery") == expected_session
+    )
+    if candidate_selected != proven:
+        raise ValidationError("private native candidate decision contradicts the saved result")
+    return {
+        "candidate_selected": candidate_selected,
+        "blocker": ((guest or {}).get("blocker")
+                    or (((guest or {}).get("probe") or {}).get("failure_stage") if not candidate_selected else None)
+                    or ("console_restore_unverified" if result["console"] == "unverified" else None)
+                    or result["blocker"]),
+        "console": result["console"],
+    }
+
+
+def validate_private_session_readiness_record(value: Any) -> dict[str, Any]:
+    keys = {
+        "schema", "observed_at", "status", "blocker", "dcv_inventory",
+        "dcv_session_count", "dcv_console_count", "dcv_virtual_count",
+        "dcv_owner_state", "connected_clients", "active_graphical_sessions",
+        "x11_session", "desktop_lock_state", "display_match", "xdcv",
+        "candidate_branch",
+    }
+    if (not isinstance(value, dict) or set(value) != keys
+            or value.get("schema") != PRIVATE_SESSION_READINESS_SCHEMA):
+        raise ValidationError("private session-readiness schema mismatch")
+    _utc_timestamp(value.get("observed_at"), "private session-readiness timestamp")
+    counts = ("dcv_session_count", "dcv_console_count", "dcv_virtual_count",
+              "active_graphical_sessions")
+    if any(type(value.get(key)) is not int or not 0 <= value[key] <= 512 for key in counts):
+        raise ValidationError("private session-readiness count invalid")
+    enums = {
+        "status": {"ready", "blocked"},
+        "blocker": {
+            "none", "dcv_inventory_invalid", "dcv_inventory_timeout",
+            "dcv_inventory_too_large", "dcv_inventory_unavailable",
+            "dcv_client_connected", "dcv_session_ambiguous", "dcv_session_not_accepted",
+            "desktop_session_ambiguous", "desktop_session_lock_state_unknown",
+            "desktop_session_missing", "desktop_session_not_accepted",
+            "session_control_output_too_large", "session_control_unavailable",
+            "session_gate_unavailable", "virtual_session_support_unavailable",
+            "virtual_session_support_unknown", "readiness_failed",
+            "machine_identity_unavailable", "credential_process_mismatch",
+            "static_credentials_not_disabled", "target_binding_unavailable",
+            "target_binding_invalid", "target_readback_mismatch", "ec2_health_unavailable",
+            "ec2_health_blocked", "ssm_heartbeat_unavailable", "ssm_heartbeat_not_online",
+            "ssm_heartbeat_stale", "ssm_agent_version_blocked",
+            "instance_network_readback_invalid", "ssh_tool_unavailable",
+            "ephemeral_key_failed", "eic_push_failed", "ssh_transport_failed",
+            "host_key_changed", "diagnosis_output_invalid", "diagnosis_failed",
+            "policy_reconciliation_required",
+        },
+        "dcv_inventory": {"valid", "empty", "invalid", "unavailable", "unknown"},
+        "dcv_owner_state": {"none", "ubuntu_only", "other", "mixed", "unknown"},
+        "connected_clients": {"none", "present", "unknown"},
+        "x11_session": {"active", "absent", "ambiguous", "unsupported", "unknown"},
+        "desktop_lock_state": {"locked", "unlocked", "unknown"},
+        "display_match": {"yes", "no", "not_applicable", "unknown"},
+        "xdcv": {"present", "missing", "not_required", "unknown"},
+        "candidate_branch": {
+            "reuse_existing", "create_virtual", "close_idle_console_create_virtual", "stop",
+        },
+    }
+    if any(value.get(key) not in accepted for key, accepted in enums.items()):
+        raise ValidationError("private session-readiness enum invalid")
+    if ((value["status"] == "ready") != (value["blocker"] == "none")
+            or (value["status"] == "ready") == (value["candidate_branch"] == "stop")):
+        raise ValidationError("private session-readiness decision inconsistent")
+    if value["dcv_session_count"] != value["dcv_console_count"] + value["dcv_virtual_count"]:
+        raise ValidationError("private session-readiness DCV counts inconsistent")
+    if (value["dcv_inventory"] == "empty" and value["dcv_session_count"] != 0
+            or value["dcv_inventory"] == "valid" and value["dcv_session_count"] == 0):
+        raise ValidationError("private session-readiness inventory inconsistent")
+    if value["status"] == "ready":
+        if (value["dcv_inventory"] not in {"valid", "empty"}
+                or value["connected_clients"] != "none"
+                or value["xdcv"] not in {"present", "not_required"}):
+            raise ValidationError("private session-readiness readiness claim unsupported")
+        if value["candidate_branch"] == "reuse_existing":
+            if (value["dcv_session_count"] != 1 or value["dcv_owner_state"] != "ubuntu_only"
+                    or value["active_graphical_sessions"] != 1
+                    or value["x11_session"] != "active"
+                    or value["desktop_lock_state"] not in {"locked", "unlocked"}
+                    or value["display_match"] != "yes"
+                    or (value["dcv_virtual_count"] == 1 and value["xdcv"] != "present")
+                    or (value["dcv_console_count"] == 1 and value["xdcv"] != "not_required")):
+                raise ValidationError("private session-readiness reuse branch inconsistent")
+        elif value["candidate_branch"] == "create_virtual":
+            if (value["dcv_session_count"] != 0 or value["dcv_owner_state"] != "none"
+                    or value["active_graphical_sessions"] != 0
+                    or value["x11_session"] != "absent"
+                    or value["desktop_lock_state"] != "unknown"
+                    or value["display_match"] != "not_applicable"
+                    or value["xdcv"] != "present"):
+                raise ValidationError("private session-readiness create branch inconsistent")
+        elif value["candidate_branch"] == "close_idle_console_create_virtual":
+            if (value["dcv_session_count"] != 1 or value["dcv_console_count"] != 1
+                    or value["dcv_virtual_count"] != 0
+                    or value["dcv_owner_state"] != "ubuntu_only"
+                    or value["active_graphical_sessions"] != 0
+                    or value["x11_session"] != "absent"
+                    or value["desktop_lock_state"] != "unknown"
+                    or value["display_match"] != "not_applicable"
+                    or value["xdcv"] != "present"):
+                raise ValidationError("private session-readiness close branch inconsistent")
+    return value
+
+
+def validate_private_session_readiness_evidence(
+    path: Path = PRIVATE_SESSION_READINESS_PATH,
+) -> dict[str, Any]:
+    if (path not in {PRIVATE_SESSION_READINESS_PATH,
+                     PRIVATE_SESSION_READINESS_FOLLOWUP_02_PATH,
+                     PRIVATE_SESSION_READINESS_FOLLOWUP_03_PATH,
+                     PRIVATE_SESSION_READINESS_AFTER_XDCV_INSTALL_PATH} or path.is_symlink()):
+        raise ValidationError("private session-readiness evidence path is unsafe")
+    raw = _read_small_regular_file(path, max_bytes=16 * 1024,
+                                  label="private session-readiness evidence")
+    try:
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+        raise ValidationError("private session-readiness evidence is invalid JSON") from error
+    return validate_private_session_readiness_record(value)
+
+
+def validate_private_dcv_inventory_diagnostic_record(value: Any) -> dict[str, Any]:
+    keys = {"schema", "observed_at", "status", "blocker", "detail", "session_count"}
+    if (not isinstance(value, dict) or set(value) != keys
+            or value.get("schema") != PRIVATE_DCV_INVENTORY_DIAGNOSTIC_SCHEMA):
+        raise ValidationError("private DCV diagnostic schema mismatch")
+    _utc_timestamp(value.get("observed_at"), "private DCV diagnostic timestamp")
+    blockers = {
+        "none", "dcv_inventory_invalid", "dcv_inventory_unavailable",
+        "dcv_inventory_timeout", "dcv_inventory_too_large",
+        "session_control_unavailable", "diagnosis_failed",
+        "policy_reconciliation_required", "machine_identity_unavailable",
+        "credential_process_mismatch", "static_credentials_not_disabled",
+        "target_binding_unavailable", "target_binding_invalid", "target_readback_mismatch",
+        "ec2_health_unavailable", "ec2_health_blocked", "ssm_heartbeat_unavailable",
+        "ssm_heartbeat_not_online", "ssm_heartbeat_stale", "ssm_agent_version_blocked",
+        "instance_network_readback_invalid", "ssh_tool_unavailable", "ephemeral_key_failed",
+        "eic_push_failed", "ssh_transport_failed", "host_key_changed",
+        "diagnosis_output_invalid",
+    }
+    details = {
+        "none", "unknown", "timeout", "list_command_failed", "list_output_too_large",
+        "list_line_invalid", "list_line_blank", "list_prefix_spacing", "list_command_banner",
+        "list_json_text", "list_prefix_variant", "list_session_id_quoted",
+        "list_session_id_shape_invalid", "list_field_spacing", "list_owner_field_missing",
+        "list_owner_spacing", "list_type_field_missing", "list_session_type_invalid",
+        "list_name_field_missing", "list_name_terminator_invalid", "list_name_quote_variant",
+        "list_name_too_long", "list_line_format_variant", "duplicate_session_id",
+        "describe_command_failed",
+        "describe_output_too_large", "describe_json_invalid", "describe_fields_invalid",
+        "display_type_invalid", "display_format_invalid", "authority_type_invalid",
+    }
+    if (value.get("status") not in {"valid", "blocked"}
+            or value.get("blocker") not in blockers or value.get("detail") not in details
+            or type(value.get("session_count")) is not int
+            or not 0 <= value["session_count"] <= 512):
+        raise ValidationError("private DCV diagnostic field invalid")
+    if value["status"] == "valid":
+        if value["blocker"] != "none" or value["detail"] != "none":
+            raise ValidationError("private DCV diagnostic valid result inconsistent")
+    elif value["blocker"] == "none" or value["detail"] == "none" or value["session_count"] != 0:
+        raise ValidationError("private DCV diagnostic blocked result inconsistent")
+    return value
+
+
+def validate_private_dcv_inventory_diagnostic_evidence(
+    path: Path = PRIVATE_DCV_INVENTORY_DIAGNOSTIC_PATH,
+) -> dict[str, Any]:
+    if path not in {PRIVATE_DCV_INVENTORY_DIAGNOSTIC_PATH,
+                    PRIVATE_DCV_INVENTORY_DIAGNOSTIC_02_PATH,
+                    PRIVATE_DCV_INVENTORY_DIAGNOSTIC_03_PATH,
+                    PRIVATE_DCV_INVENTORY_DIAGNOSTIC_04_PATH} or path.is_symlink():
+        raise ValidationError("private DCV diagnostic evidence path is unsafe")
+    raw = _read_small_regular_file(path, max_bytes=16 * 1024,
+                                  label="private DCV diagnostic evidence")
+    try:
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+        raise ValidationError("private DCV diagnostic evidence is invalid JSON") from error
+    return validate_private_dcv_inventory_diagnostic_record(value)
+
+
+def validate_private_xdcv_diagnostic_record(value: Any) -> dict[str, Any]:
+    keys = {"schema", "observed_at", "package_query", "xdcv_executable"}
+    if (not isinstance(value, dict) or set(value) != keys
+            or value.get("schema") != PRIVATE_XDCV_DIAGNOSTIC_SCHEMA):
+        raise ValidationError("private Xdcv diagnostic schema mismatch")
+    _utc_timestamp(value.get("observed_at"), "private Xdcv diagnostic timestamp")
+    if (value.get("package_query") not in {
+            "installed", "not_installed", "no_record", "unavailable", "unexpected", "unknown",
+        }
+            or value.get("xdcv_executable") not in {"present", "missing", "unknown"}):
+        raise ValidationError("private Xdcv diagnostic enum invalid")
+    return value
+
+
+def validate_private_xdcv_diagnostic_evidence(
+    path: Path = PRIVATE_XDCV_DIAGNOSTIC_FOLLOWUP_01_PATH,
+) -> dict[str, Any]:
+    if path != PRIVATE_XDCV_DIAGNOSTIC_FOLLOWUP_01_PATH or path.is_symlink():
+        raise ValidationError("private Xdcv diagnostic evidence path is unsafe")
+    raw = _read_small_regular_file(path, max_bytes=16 * 1024,
+                                  label="private Xdcv diagnostic evidence")
+    try:
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+        raise ValidationError("private Xdcv diagnostic evidence is invalid JSON") from error
+    return validate_private_xdcv_diagnostic_record(value)
+
+
+def validate_private_xdcv_install_record(value: Any) -> dict[str, Any]:
+    base_keys = {
+        "schema", "observed_at", "status", "blocker", "mutation",
+        "server_version", "package_version", "archive_sha256", "deb_sha256",
+        "apt_plan", "xdcv_executable", "xorg_unchanged", "divert_unchanged",
+        "services_unchanged", "package_delta",
+    }
+    if not isinstance(value, dict):
+        raise ValidationError("private Xdcv install schema mismatch")
+    schema = value.get("schema")
+    if schema == PRIVATE_XDCV_INSTALL_SCHEMA_V1:
+        if set(value) != base_keys:
+            raise ValidationError("private Xdcv install schema mismatch")
+        apt_failure_class = "not_applicable"
+    elif schema == PRIVATE_XDCV_INSTALL_SCHEMA:
+        if set(value) != base_keys | {"apt_failure_class"}:
+            raise ValidationError("private Xdcv install schema mismatch")
+        apt_failure_class = value.get("apt_failure_class")
+        if not isinstance(apt_failure_class, str) or apt_failure_class not in {
+            "not_applicable", "none", "lock_busy", "network_unavailable",
+            "dependency_unavailable", "dpkg_failed", "archive_error",
+            "output_too_large", "unknown",
+        }:
+            raise ValidationError("private Xdcv apt failure enum invalid")
+    else:
+        raise ValidationError("private Xdcv install schema mismatch")
+    _utc_timestamp(value.get("observed_at"), "private Xdcv install timestamp")
+    blockers = {
+        "none", "ubuntu_version_unsupported", "architecture_unsupported",
+        "dcv_server_not_installed", "dcv_server_version_invalid", "command_timeout",
+        "command_unavailable", "command_output_invalid", "package_state_unavailable",
+        "package_state_invalid", "xdcv_package_version_mismatch", "xdcv_executable_missing",
+        "xorg_diversion_state_unavailable", "service_state_unavailable",
+        "vendor_download_invalid", "vendor_download_too_large", "vendor_download_failed",
+        "vendor_checksum_invalid", "vendor_checksum_mismatch", "vendor_archive_invalid",
+        "xdcv_package_missing_or_ambiguous", "xdcv_package_size_invalid",
+        "xdcv_package_identity_invalid", "xdcv_package_control_invalid",
+        "xdcv_package_maintainer_scripts_present", "xdcv_package_payload_invalid",
+        "xdcv_package_payload_forbidden", "apt_simulation_failed",
+        "apt_plan_not_package_only", "apt_install_failed", "package_delta_unexpected",
+        "guest_invariant_changed", "xdcv_install_verification_failed", "install_failed",
+        "package_hooks_unverified",
+        "target_binding_unavailable", "credential_process_mismatch",
+        "static_credentials_not_disabled", "target_binding_invalid", "target_binding_mismatch",
+        "target_readback_mismatch", "ec2_health_unavailable", "ec2_health_blocked",
+        "ssm_heartbeat_unavailable", "ssm_heartbeat_not_online", "ssm_heartbeat_stale",
+        "ssm_agent_version_blocked", "instance_network_readback_invalid",
+        "ssh_tool_unavailable", "ephemeral_key_failed", "eic_push_failed",
+        "ssh_transport_failed", "host_key_changed", "diagnosis_output_invalid",
+        "diagnosis_failed", "diagnostic_already_attempted",
+    }
+    enums = {
+        "status": {"installed", "already_installed", "blocked"},
+        "blocker": blockers,
+        "mutation": {"none", "not_started", "started", "completed", "unknown"},
+        "apt_plan": {"only_nice_xdcv", "not_needed", "unknown"},
+        "xdcv_executable": {"present", "missing", "unknown"},
+        "xorg_unchanged": {"yes", "no", "not_checked", "unknown"},
+        "divert_unchanged": {"yes", "no", "not_checked", "unknown"},
+        "services_unchanged": {"yes", "no", "not_checked", "unknown"},
+        "package_delta": {"only_nice_xdcv", "none", "not_checked", "unexpected", "unknown"},
+    }
+    if any(value.get(key) not in allowed for key, allowed in enums.items()):
+        raise ValidationError("private Xdcv install enum invalid")
+    for key, pattern in (
+        ("server_version", r"(?:[0-9]{4}\.[0-9]+\.[0-9]+-1)?"),
+        ("package_version", r"(?:[0-9]{4}\.[0-9]+\.[0-9]+-[0-9]+)?"),
+        ("archive_sha256", r"(?:[0-9a-f]{64})?"),
+        ("deb_sha256", r"(?:[0-9a-f]{64})?"),
+    ):
+        if not isinstance(value.get(key), str) or re.fullmatch(pattern, value[key]) is None:
+            raise ValidationError("private Xdcv install value invalid")
+    if value["server_version"] and value["package_version"]:
+        server_stream = re.match(r"^([0-9]{4}\.[0-9]+)\.[0-9]+-1$", value["server_version"])
+        package_stream = re.match(r"^([0-9]{4}\.[0-9]+)\.[0-9]+-[0-9]+$", value["package_version"])
+        if server_stream is None or package_stream is None or server_stream.group(1) != package_stream.group(1):
+            raise ValidationError("private Xdcv install release mismatch")
+    if value["status"] == "installed":
+        if (value["blocker"] != "none" or value["mutation"] != "completed"
+                or value["apt_plan"] != "only_nice_xdcv" or value["xdcv_executable"] != "present"
+                or value["xorg_unchanged"] != "yes" or value["divert_unchanged"] != "yes"
+                or value["services_unchanged"] != "yes" or value["package_delta"] != "only_nice_xdcv"
+                or not value["server_version"] or not value["package_version"]
+                or not value["archive_sha256"] or not value["deb_sha256"]):
+            raise ValidationError("private Xdcv install success claim inconsistent")
+        if schema == PRIVATE_XDCV_INSTALL_SCHEMA and apt_failure_class != "none":
+            raise ValidationError("private Xdcv install apt result inconsistent")
+    elif value["status"] == "already_installed":
+        if (value["blocker"] != "none" or value["mutation"] != "none"
+                or value["apt_plan"] != "not_needed" or value["xdcv_executable"] != "present"
+                or value["xorg_unchanged"] != "not_checked"
+                or value["divert_unchanged"] != "not_checked"
+                or value["services_unchanged"] != "not_checked"
+                or value["package_delta"] != "not_checked"
+                or not value["server_version"] or not value["package_version"]):
+            raise ValidationError("private Xdcv existing-package claim inconsistent")
+        if schema == PRIVATE_XDCV_INSTALL_SCHEMA and apt_failure_class != "not_applicable":
+            raise ValidationError("private Xdcv existing-package apt result inconsistent")
+    elif value["blocker"] == "none":
+        raise ValidationError("private Xdcv blocked result lacks blocker")
+    elif schema == PRIVATE_XDCV_INSTALL_SCHEMA:
+        if value["blocker"] in {"apt_simulation_failed", "apt_install_failed"}:
+            if apt_failure_class not in {
+                "lock_busy", "network_unavailable", "dependency_unavailable",
+                "dpkg_failed", "archive_error", "output_too_large", "unknown",
+            }:
+                raise ValidationError("private Xdcv blocked apt result lacks failure class")
+            expected_mutation = (
+                "unknown" if value["blocker"] == "apt_install_failed" else "not_started"
+            )
+            if value["mutation"] != expected_mutation:
+                raise ValidationError("private Xdcv apt mutation state is inconsistent")
+        elif apt_failure_class not in {"not_applicable", "none", "unknown"}:
+            raise ValidationError("private Xdcv non-apt blocker has apt result")
+    return value
+
+
+def validate_private_xdcv_install_evidence(
+    path: Path = PRIVATE_XDCV_INSTALL_FOLLOWUP_01_PATH,
+) -> dict[str, Any]:
+    if path != PRIVATE_XDCV_INSTALL_FOLLOWUP_01_PATH or path.is_symlink():
+        raise ValidationError("private Xdcv install evidence path is unsafe")
+    raw = _read_small_regular_file(path, max_bytes=16 * 1024,
+                                  label="private Xdcv install evidence")
+    try:
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_json_object)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as error:
+        raise ValidationError("private Xdcv install evidence is invalid JSON") from error
+    return validate_private_xdcv_install_record(value)
 
 
 def _write_attempt5_evidence(evidence: dict[str, Any]) -> None:
@@ -5304,6 +5816,34 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument("--validate-authorized-delivery-diagnostic-08-08-evidence", action="store_true", help="Validate the fixed 08-08 authorized-read snapshot")
     group.add_argument("--record-authorized-delivery-diagnostic-08-08-follow-up-evidence", action="store_true", help="Append one authorized observation to the fixed 08-08 follow-up sequence")
     group.add_argument("--validate-authorized-delivery-diagnostic-08-08-follow-ups", action="store_true", help="Validate every present fixed 08-08 follow-up snapshot")
+    group.add_argument("--validate-private-ssh-native-managed-resize-evidence", action="store_true", help="Validate the managed desktop result with work-area-safe native resize")
+    group.add_argument("--validate-private-ssh-native-managed-portal-evidence", action="store_true", help="Validate the managed desktop result with the portal-enabled SDL build")
+    group.add_argument("--validate-private-ssh-native-managed-picker-evidence", action="store_true", help="Validate the managed desktop result with top-level picker lookup")
+    group.add_argument("--validate-private-ssh-native-managed-accept-evidence", action="store_true", help="Validate the managed desktop result with bounded picker row selection")
+    group.add_argument("--validate-private-ssh-native-managed-accept-retry-evidence", action="store_true", help="Validate the managed desktop result after the blocked read-only preflight")
+    group.add_argument("--validate-private-ssh-native-managed-transport-evidence", action="store_true", help="Validate the managed desktop result after the SSH handshake failure")
+    group.add_argument("--validate-private-ssh-native-managed-audio-evidence", action="store_true", help="Validate the managed desktop result with the deferred audio-loss fixture")
+    group.add_argument("--validate-private-ssh-native-managed-quit-evidence", action="store_true", help="Validate the managed desktop result with synchronized picker interactions")
+    group.add_argument("--validate-private-ssh-native-managed-capture-evidence", action="store_true", help="Validate captured native results from the managed X11 desktop")
+    group.add_argument("--validate-private-ssh-native-managed-result-evidence", action="store_true", help="Validate the managed probe with preserved runtime result")
+    group.add_argument("--validate-private-ssh-native-managed-runtime-evidence", action="store_true", help="Validate the managed console probe with the corrected runtime tool check")
+    group.add_argument("--validate-private-ssh-native-managed-evidence", action="store_true", help="Validate the prebuilt probe result from the managed X11 console")
+    group.add_argument("--validate-private-ssh-native-bus-evidence", action="store_true", help="Validate the prebuilt run with compositor D-Bus verification")
+    group.add_argument("--validate-private-ssh-native-handoff-evidence", action="store_true", help="Validate the prebuilt test handoff and result offline")
+    group.add_argument("--validate-private-ssh-native-prebuilt-evidence", action="store_true", help="Validate native evidence from an externally built probe running on the VM")
+    group.add_argument("--validate-private-ssh-native-display-wait-evidence", action="store_true", help="Validate the fixed native SSH display-wait result offline")
+    group.add_argument("--validate-private-ssh-native-retry-evidence", action="store_true", help="Validate the fixed native SSH retry result offline")
+    group.add_argument("--validate-private-ssh-native-evidence", action="store_true", help="Validate the fixed native SSH result offline")
+    group.add_argument("--validate-private-session-readiness", action="store_true", help="Validate the sanitized strict DCV/logind SSH-readiness record")
+    group.add_argument("--validate-private-session-readiness-follow-up-02", action="store_true", help="Validate the fresh sanitized strict DCV/logind readiness follow-up")
+    group.add_argument("--validate-private-session-readiness-follow-up-03", action="store_true", help="Validate the next fresh sanitized strict DCV/logind readiness follow-up")
+    group.add_argument("--validate-private-dcv-inventory-diagnostic", action="store_true", help="Validate the fixed-stage sanitized DCV parser diagnostic")
+    group.add_argument("--validate-private-dcv-inventory-diagnostic-02", action="store_true", help="Validate the second fixed-stage sanitized DCV parser diagnostic")
+    group.add_argument("--validate-private-dcv-inventory-diagnostic-03", action="store_true", help="Validate the third fixed-stage sanitized DCV parser diagnostic")
+    group.add_argument("--validate-private-dcv-inventory-diagnostic-04", action="store_true", help="Validate the fourth fixed-stage sanitized DCV parser diagnostic")
+    group.add_argument("--validate-private-xdcv-diagnostic-follow-up-01", action="store_true", help="Validate the fixed-stage sanitized Xdcv package and executable diagnostic")
+    group.add_argument("--validate-private-xdcv-install-follow-up-01", action="store_true", help="Validate the fixed one-shot Xdcv package-install result")
+    group.add_argument("--validate-private-session-readiness-after-xdcv-install-01", action="store_true", help="Validate fresh readiness after the fixed Xdcv package operation")
     args = parser.parse_args(argv)
     try:
         if args.preflight:
@@ -5359,6 +5899,95 @@ def main(argv: list[str] | None = None) -> int:
             result = record_authorized_delivery_diagnostic_08_08_follow_up_evidence()
         elif args.validate_authorized_delivery_diagnostic_08_08_follow_ups:
             result = validate_authorized_delivery_diagnostic_08_08_follow_ups()
+        elif args.validate_private_ssh_native_managed_resize_evidence:
+            result = validate_private_ssh_native_evidence("managed-resize")
+        elif args.validate_private_ssh_native_managed_portal_evidence:
+            result = validate_private_ssh_native_evidence("managed-portal")
+        elif args.validate_private_ssh_native_managed_picker_evidence:
+            result = validate_private_ssh_native_evidence("managed-picker")
+        elif args.validate_private_ssh_native_managed_accept_evidence:
+            result = validate_private_ssh_native_evidence("managed-accept")
+        elif args.validate_private_ssh_native_managed_accept_retry_evidence:
+            result = validate_private_ssh_native_evidence("managed-accept-retry")
+        elif args.validate_private_ssh_native_managed_transport_evidence:
+            result = validate_private_ssh_native_evidence("managed-transport")
+        elif args.validate_private_ssh_native_managed_audio_evidence:
+            result = validate_private_ssh_native_evidence("managed-audio")
+        elif args.validate_private_ssh_native_managed_quit_evidence:
+            result = validate_private_ssh_native_evidence("managed-quit")
+        elif args.validate_private_ssh_native_managed_capture_evidence:
+            result = validate_private_ssh_native_evidence("managed-capture")
+        elif args.validate_private_ssh_native_managed_result_evidence:
+            result = validate_private_ssh_native_evidence("managed-result")
+        elif args.validate_private_ssh_native_managed_runtime_evidence:
+            result = validate_private_ssh_native_evidence("managed-runtime")
+        elif args.validate_private_ssh_native_managed_evidence:
+            result = validate_private_ssh_native_evidence("managed")
+        elif args.validate_private_ssh_native_bus_evidence:
+            result = validate_private_ssh_native_evidence("desktop-bus")
+        elif args.validate_private_ssh_native_handoff_evidence:
+            result = validate_private_ssh_native_evidence("handoff")
+        elif args.validate_private_ssh_native_prebuilt_evidence:
+            result = validate_private_ssh_native_evidence("prebuilt")
+        elif args.validate_private_ssh_native_display_wait_evidence:
+            result = validate_private_ssh_native_evidence("display-wait")
+        elif args.validate_private_ssh_native_retry_evidence:
+            result = validate_private_ssh_native_evidence("retry")
+        elif args.validate_private_ssh_native_evidence:
+            result = validate_private_ssh_native_evidence()
+        elif args.validate_private_session_readiness:
+            record = validate_private_session_readiness_evidence()
+            result = {"status": record["status"], "candidate_branch": record["candidate_branch"],
+                      "blocker": record["blocker"]}
+        elif args.validate_private_session_readiness_follow_up_02:
+            record = validate_private_session_readiness_evidence(
+                PRIVATE_SESSION_READINESS_FOLLOWUP_02_PATH,
+            )
+            result = {"status": record["status"], "candidate_branch": record["candidate_branch"],
+                      "blocker": record["blocker"]}
+        elif args.validate_private_session_readiness_follow_up_03:
+            record = validate_private_session_readiness_evidence(
+                PRIVATE_SESSION_READINESS_FOLLOWUP_03_PATH,
+            )
+            result = {"status": record["status"], "candidate_branch": record["candidate_branch"],
+                      "blocker": record["blocker"]}
+        elif args.validate_private_dcv_inventory_diagnostic:
+            record = validate_private_dcv_inventory_diagnostic_evidence()
+            result = {"status": record["status"], "blocker": record["blocker"],
+                      "detail": record["detail"], "session_count": record["session_count"]}
+        elif args.validate_private_dcv_inventory_diagnostic_02:
+            record = validate_private_dcv_inventory_diagnostic_evidence(
+                PRIVATE_DCV_INVENTORY_DIAGNOSTIC_02_PATH,
+            )
+            result = {"status": record["status"], "blocker": record["blocker"],
+                      "detail": record["detail"], "session_count": record["session_count"]}
+        elif args.validate_private_dcv_inventory_diagnostic_03:
+            record = validate_private_dcv_inventory_diagnostic_evidence(
+                PRIVATE_DCV_INVENTORY_DIAGNOSTIC_03_PATH,
+            )
+            result = {"status": record["status"], "blocker": record["blocker"],
+                      "detail": record["detail"], "session_count": record["session_count"]}
+        elif args.validate_private_dcv_inventory_diagnostic_04:
+            record = validate_private_dcv_inventory_diagnostic_evidence(
+                PRIVATE_DCV_INVENTORY_DIAGNOSTIC_04_PATH,
+            )
+            result = {"status": record["status"], "blocker": record["blocker"],
+                      "detail": record["detail"], "session_count": record["session_count"]}
+        elif args.validate_private_xdcv_diagnostic_follow_up_01:
+            record = validate_private_xdcv_diagnostic_evidence()
+            result = {"package_query": record["package_query"],
+                      "xdcv_executable": record["xdcv_executable"]}
+        elif args.validate_private_xdcv_install_follow_up_01:
+            record = validate_private_xdcv_install_evidence()
+            result = {"status": record["status"], "blocker": record["blocker"],
+                      "mutation": record["mutation"], "apt_plan": record["apt_plan"],
+                      "package_delta": record["package_delta"]}
+        elif args.validate_private_session_readiness_after_xdcv_install_01:
+            record = validate_private_session_readiness_evidence(
+                PRIVATE_SESSION_READINESS_AFTER_XDCV_INSTALL_PATH,
+            )
+            result = {"status": record["status"], "candidate_branch": record["candidate_branch"],
+                      "blocker": record["blocker"]}
         elif args.validate_native_original_recovery_evidence:
             result = validate_replacement_evidence_file(
                 ORIGINAL_RECOVERY_EVIDENCE_PATH, allow_historical_source=True,
@@ -5372,13 +6001,35 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"status": "blocked", "reason": "local operation failed"}, sort_keys=True), file=sys.stderr)
         return 2
     print(json.dumps(result, sort_keys=True))
-    if args.validate_native_evidence and result.get("candidate_selected") is not True:
+    if (args.validate_native_evidence or args.validate_private_ssh_native_evidence or args.validate_private_ssh_native_retry_evidence
+            or args.validate_private_ssh_native_display_wait_evidence
+            or args.validate_private_ssh_native_prebuilt_evidence
+            or args.validate_private_ssh_native_handoff_evidence
+            or args.validate_private_ssh_native_bus_evidence
+            or args.validate_private_ssh_native_managed_evidence
+            or args.validate_private_ssh_native_managed_runtime_evidence
+            or args.validate_private_ssh_native_managed_result_evidence
+            or args.validate_private_ssh_native_managed_capture_evidence
+            or args.validate_private_ssh_native_managed_resize_evidence
+            or args.validate_private_ssh_native_managed_portal_evidence
+            or args.validate_private_ssh_native_managed_picker_evidence
+            or args.validate_private_ssh_native_managed_accept_evidence
+            or args.validate_private_ssh_native_managed_accept_retry_evidence
+            or args.validate_private_ssh_native_managed_transport_evidence
+            or args.validate_private_ssh_native_managed_audio_evidence
+            or args.validate_private_ssh_native_managed_quit_evidence) and result.get("candidate_selected") is not True:
         return 2
     if args.run_native_attempt_3 and result.get("candidate_selected") is not True:
         return 2
     if (args.capture_native_attempt_4_evidence or args.validate_native_attempt_4_evidence) and result.get("candidate_selected") is not True:
         return 2
     if (args.capture_native_attempt_5_evidence or args.validate_native_attempt_5_evidence) and result.get("candidate_selected") is not True:
+        return 2
+    if (args.validate_private_xdcv_install_follow_up_01
+            and result.get("status") not in {"installed", "already_installed"}):
+        return 2
+    if (args.validate_private_session_readiness_after_xdcv_install_01
+            and result.get("status") != "ready"):
         return 2
     return 0
 

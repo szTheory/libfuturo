@@ -1,16 +1,22 @@
-restore_original_paths() {
-  restore_error=0
-  chmod "$ROOT_MODE" "$ROOT_DIR" 2>/dev/null || restore_error=1
-  chmod "$BUILD_MODE" "$BUILD_DIR" 2>/dev/null || restore_error=1
-  if [ "$restore_error" -ne 0 ]; then
-    echo "relocation consumer: could not restore original source/build permissions" >&2
-    return 1
-  fi
-  PATHS_PROTECTED=0
+write_isolation_profile() {
+  profile_path=$1
+  root_literal=$(printf '%s' "$ROOT_DIR" | sed 's/\\/\\\\/g; s/"/\\"/g')
+  build_literal=$(printf '%s' "$BUILD_DIR" | sed 's/\\/\\\\/g; s/"/\\"/g')
+  cat > "$profile_path" <<EOF
+(version 1)
+(allow default)
+(deny file-read* (subpath "$root_literal"))
+(deny file-write* (subpath "$root_literal"))
+(deny file-read* (subpath "$build_literal"))
+(deny file-write* (subpath "$build_literal"))
+EOF
 }
 
 probe_original_paths() {
-  /bin/sh -c '
+  sandbox_exec=$1
+  profile_path=$2
+  shift 2
+  "$sandbox_exec" -f "$profile_path" /bin/sh -c '
     source_dir=$1; build_dir=$2; stage_dir=$3
     source_file=$4; build_file=$5; stage_file=$6
     for path in "$source_dir" "$build_dir"; do
@@ -30,21 +36,7 @@ probe_original_paths() {
         "$stage_dir" "$stage_file" >&2
       exit 1
     fi
-  ' probe "$1" "$2" "$3" "$1/CMakeLists.txt" "$2/CMakeCache.txt" "$4"
-}
-
-protect_original_paths() {
-  PATHS_PROTECTED=1
-  if ! chmod 000 "$BUILD_DIR" || ! chmod 000 "$ROOT_DIR"; then
-    echo "relocation consumer: could not protect original source/build permissions" >&2
-    return 1
-  fi
-  if command -v record_protected_path_diagnostics >/dev/null 2>&1; then
-    if ! record_protected_path_diagnostics; then
-      echo "relocation consumer: could not record protected-path diagnostics" >&2
-      return 1
-    fi
-  fi
+  ' probe "$@"
 }
 
 run_bounded() {
@@ -58,12 +50,14 @@ run_bounded() {
   LF_PROCESS_TREE_CLEANUP_FAILED=0
   bounded_cancel_handler() {
     cancel_signal=$1
-    if [ "$label" = macos-host ] && [ -n "${CASE_ROOT:-}" ]; then
-      if [ ! -f "$CASE_ROOT/cleanup-started.txt" ]; then
-        printf 'reason=signal\nsignal=%s\nstarted_epoch=%s\n' \
-          "$cancel_signal" "$(date +%s)" > "$CASE_ROOT/cleanup-started.txt"
-      fi
-    fi
+    case "$label" in
+      macos-host*)
+        if [ -n "${CASE_ROOT:-}" ] && [ ! -f "$CASE_ROOT/cleanup-started.txt" ]; then
+          printf 'reason=signal\nsignal=%s\nstarted_epoch=%s\n' \
+            "$cancel_signal" "$(date +%s)" > "$CASE_ROOT/cleanup-started.txt"
+        fi
+        ;;
+    esac
     lf_process_tree_cancel_handler "$cancel_signal"
   }
   trap 'bounded_cancel_handler HUP' HUP
@@ -82,10 +76,14 @@ run_bounded() {
     if [ $((now - started_at)) -ge "$timeout_seconds" ]; then
       timed_out=1
       LF_PROCESS_TREE_CLEANUP_ACTIVE=1
-      if [ "$label" = macos-host ] && [ -n "${CASE_ROOT:-}" ]; then
-        printf 'reason=timeout\ntimeout_seconds=%s\nstarted_epoch=%s\n' \
-          "$timeout_seconds" "$(date +%s)" > "$CASE_ROOT/cleanup-started.txt"
-      fi
+      case "$label" in
+        macos-host*)
+          if [ -n "${CASE_ROOT:-}" ] && [ ! -f "$CASE_ROOT/cleanup-started.txt" ]; then
+            printf 'reason=timeout\ntimeout_seconds=%s\nstarted_epoch=%s\n' \
+              "$timeout_seconds" "$(date +%s)" > "$CASE_ROOT/cleanup-started.txt"
+          fi
+          ;;
+      esac
       if ! lf_process_tree_terminate "$command_pid"; then
         cleanup_failed=1
       else
@@ -121,7 +119,8 @@ run_bounded() {
   trap 'exit 130' INT
   trap 'exit 143' TERM
   bounded_signal=$LF_PROCESS_TREE_CANCEL_SIGNAL
-  if [ "$label" = macos-host ]; then
+  case "$label" in
+    macos-host*)
     if [ -z "$bounded_signal" ]; then
       bounded_signal=none
     fi
@@ -129,8 +128,9 @@ run_bounded() {
     printf 'format=libfuturo-host-ctest-process-v1\nctest_pid=%s\nexit_status=%s\nsignal=%s\ntimed_out=%s\nelapsed_seconds=%s\n' \
       "$command_pid" "$command_status" "$bounded_signal" \
       "$([ "$timed_out" -eq 1 ] && printf yes || printf no)" \
-      "$elapsed_seconds" > "$SCRATCH/macos-host.process-facts.txt"
-  fi
+      "$elapsed_seconds" > "$SCRATCH/$label.process-facts.txt"
+      ;;
+  esac
   if [ "$LF_PROCESS_TREE_CLEANUP_FAILED" -ne 0 ]; then
     cleanup_failed=1
   fi
@@ -158,30 +158,31 @@ run_isolated_stage() {
   stage_name=$1
   timeout_limit=$2
   shift 2
-  if ! protect_original_paths; then
-    if ! restore_original_paths; then
-      echo "relocation consumer: $stage_name could not restore permissions after protection failure" >&2
-      return 1
-    fi
+  sandbox_exec=$(command -v sandbox-exec || true)
+  if [ -z "$sandbox_exec" ]; then
+    echo "relocation consumer: $stage_name requires macOS sandbox-exec for safe path isolation" >&2
     return 1
   fi
-  if ! probe_original_paths "$ROOT_DIR" "$BUILD_DIR" "$STAGE_ROOT" \
+  isolation_profile="$SCRATCH/$stage_name.sandbox.sb"
+  if ! write_isolation_profile "$isolation_profile"; then
+    echo "relocation consumer: $stage_name could not create its path-isolation profile" >&2
+    return 1
+  fi
+  if ! [ -r "$ROOT_DIR/CMakeLists.txt" ] || ! [ -r "$BUILD_DIR/CMakeCache.txt" ]; then
+    echo "relocation consumer: checkout/build must remain accessible to the host while isolating the child" >&2
+    return 1
+  fi
+  if ! probe_original_paths "$sandbox_exec" "$isolation_profile" \
+      "$ROOT_DIR" "$BUILD_DIR" "$STAGE_ROOT" \
       "$STAGE_ROOT/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake"; then
-    if ! restore_original_paths; then
-      echo "relocation consumer: $stage_name could not restore original permissions after isolation probe failure" >&2
-      return 1
-    fi
-    echo "relocation consumer: $stage_name isolation probe did not block original paths" >&2
+    echo "relocation consumer: $stage_name sandbox did not block checkout/build paths or preserve the absent staging path" >&2
     return 1
   fi
-  if run_bounded "$stage_name" "$timeout_limit" "$@"; then
+  if run_bounded "$stage_name" "$timeout_limit" \
+      "$sandbox_exec" -f "$isolation_profile" "$@"; then
     stage_status=0
   else
     stage_status=$?
-  fi
-  if ! restore_original_paths; then
-    echo "relocation consumer: $stage_name could not restore original permissions after stage" >&2
-    return 1
   fi
   [ "$stage_status" -eq 0 ] || return "$stage_status"
   printf 'isolation_stage=%s checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\n' \

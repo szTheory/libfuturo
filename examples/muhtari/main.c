@@ -215,7 +215,7 @@ int main(int argc, char **argv) {
   if (profile.profile_id == NULL ||
       strcmp(profile.profile_id, "muhtari-ntsc-v1") != 0 ||
       profile.core_id == NULL || strcmp(profile.core_id, "muhtari") != 0 ||
-      profile.input_mask != UINT32_C(0xF1F1) || profile.max_work_units != 1U ||
+      profile.input_mask != UINT32_C(0x3F3F3) || profile.max_work_units != 1U ||
       profile.max_guest_units != UINT32_MAX ||
       profile.atomic_quantum_units != 1U || profile.max_overshoot_units != 0U ||
       profile.time_unit != LF_TIME_FRAME ||
