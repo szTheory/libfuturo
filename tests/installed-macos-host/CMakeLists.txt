@@ -726,6 +726,14 @@ if(BUILD_TESTING)
     )
   endif()
 
+  add_test(NAME diagnostics_evidence_contract
+    COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/test_diagnostics_evidence.py"
+  )
+  set_tests_properties(diagnostics_evidence_contract PROPERTIES
+    TIMEOUT 60
+  )
+
   if(LF_HOST_EXPERIMENTAL_NES)
     add_test(NAME replay_evidence_contract
       COMMAND "${Python3_EXECUTABLE}" -B
