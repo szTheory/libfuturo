@@ -868,6 +868,72 @@ class ReplayEvidenceContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "event-lifecycle-duplicate"):
             replay_evidence.validate_capture_evidence(capture, definition)
 
+    def test_guest_advances_cannot_overlap(self):
+        definition = replay_evidence.default_definition()
+        events = []
+        for event_type, advance in (
+            ("advance-started", 1),
+            ("input-received", 1),
+            ("input-sampled", 1),
+            ("core-advance-started", 1),
+            ("advance-started", 2),
+        ):
+            events.append({
+                "event_seq": len(events) + 1,
+                "event_type": event_type,
+                "monotonic_ns": (len(events) + 1) * 1000,
+                "guest_advance_id": advance,
+                "guest_frame_sequence": None,
+                "host_callback_id": None,
+            })
+        capture = {
+            "schema_version": replay_evidence.SCHEMA_VERSION,
+            "events": events,
+            "frames": [],
+            "capture_status": "incomplete",
+        }
+        with self.assertRaisesRegex(ValueError, "event-lifecycle-overlap"):
+            replay_evidence.validate_capture_evidence(capture, definition)
+
+    def test_next_advance_requires_prior_frame_output(self):
+        definition = replay_evidence.default_definition()
+        events = []
+        for event_type, advance, frame in (
+            ("advance-started", 1, None),
+            ("input-received", 1, None),
+            ("input-sampled", 1, None),
+            ("core-advance-started", 1, None),
+            ("advance-completed", 1, 1),
+            ("advance-started", 2, None),
+        ):
+            events.append({
+                "event_seq": len(events) + 1,
+                "event_type": event_type,
+                "monotonic_ns": (len(events) + 1) * 1000,
+                "guest_advance_id": advance,
+                "guest_frame_sequence": frame,
+                "host_callback_id": None,
+            })
+        capture = {
+            "schema_version": replay_evidence.SCHEMA_VERSION,
+            "events": events,
+            "frames": [],
+            "capture_status": "incomplete",
+        }
+        with self.assertRaisesRegex(ValueError, "event-lifecycle-overlap"):
+            replay_evidence.validate_capture_evidence(capture, definition)
+
+    def test_incomplete_event_capture_still_obeys_duration_limit(self):
+        definition = replay_evidence.default_definition()
+        capture, _ = complete_capture_evidence(definition)
+        capture["capture_status"] = "incomplete"
+        capture["events"][-1]["monotonic_ns"] = (
+            capture["events"][0]["monotonic_ns"]
+            + replay_evidence.MAX_REPLAY_DURATION_SECONDS * 1_000_000_000 + 1
+        )
+        with self.assertRaisesRegex(ValueError, "event-duration"):
+            replay_evidence.validate_capture_evidence(capture, definition)
+
     def test_png_decompression_is_bounded_and_rejects_trailing_stream_data(self):
         header = struct.pack(">IIBBBBB", 1, 1, 8, 6, 0, 0, 0)
 

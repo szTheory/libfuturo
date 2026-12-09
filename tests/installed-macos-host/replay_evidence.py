@@ -293,6 +293,10 @@ def _validate_event_stream(events: Any, scenario: dict[str, Any],
                 if event_type in seen:
                     raise ValueError("event-lifecycle-duplicate")
                 if event_type == "advance-started":
+                    if (last_started_advance > 0 and
+                            not {"advance-completed", "frame-output"}.issubset(
+                                advances.get(last_started_advance, set()))):
+                        raise ValueError("event-lifecycle-overlap")
                     if guest != last_started_advance + 1:
                         raise ValueError(f"event-lifecycle-order-start-{guest}")
                     last_started_advance = guest
@@ -317,8 +321,7 @@ def _validate_event_stream(events: Any, scenario: dict[str, Any],
             not required_types.issubset(advances.get(advance, set()))
             for advance in range(1, final_advance + 1)):
         raise ValueError("event-missing-guest-progress")
-    if capture_status == "complete" and \
-            previous_time - events[0]["monotonic_ns"] > \
+    if previous_time - events[0]["monotonic_ns"] > \
             MAX_REPLAY_DURATION_SECONDS * 1_000_000_000:
         raise ValueError("event-duration")
 

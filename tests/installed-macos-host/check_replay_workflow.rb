@@ -4,6 +4,8 @@ require "yaml"
 
 EXPECTED_REPLAY =
   'LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 ./scripts/check-macos-player.sh --replay "$report_root/replay.json"'
+EXPECTED_BUILD =
+  'LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 ./scripts/check-macos-player.sh --build'
 EXPECTED_VERIFY =
   'python3 -B tests/installed-macos-host/replay_evidence.py verify "$report_root/replay.json" --expect-app-checkpoints 3 --require-fixed-consumer'
 EXPECTED_ACTION = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
@@ -23,6 +25,12 @@ end
 def upload_step(workflow)
   steps_for(workflow).find do |step|
     step.fetch("with", {}).fetch("name", nil) == "macos-player-replay-diagnostics"
+  end
+end
+
+def build_step(workflow)
+  steps_for(workflow).find do |step|
+    step.fetch("run", "").strip == EXPECTED_BUILD
   end
 end
 
@@ -46,6 +54,11 @@ def contract_errors(native, linux = nil)
   errors << "native preflight must run this workflow contract before package work" unless
     preflight && preflight.fetch("run", "").include?(EXPECTED_CHECKER) &&
     package_index && preflight_index && preflight_index < package_index
+  build = build_step(native)
+  build_index = steps.index(build) if build
+  errors << "native workflow must build the experimental NES replay host before replay" unless
+    build && package_index && build_index &&
+    package_index < build_index && build_index < replay_index
   errors << "replay step must follow package checks and precede PAL qualification" unless
     package_index && pal_index && package_index < replay_index && replay_index < pal_index
   errors << "replay step must use a private report_root under RUNNER_TEMP" unless
@@ -147,6 +160,15 @@ def run_negative_controls(native, linux)
   mutation.call("artifact retention") do |candidate, _|
     upload_step(candidate).fetch("with")["retention-days"] = 14
   end
+  mutation.call("missing experimental replay-host build") do |candidate, _|
+    steps_for(candidate).reject! do |step|
+      step.fetch("run", "").strip == EXPECTED_BUILD
+    end
+  end
+  mutation.call("non-experimental replay-host build") do |candidate, _|
+    build = build_step(candidate)
+    build["run"] = "./scripts/check-macos-player.sh --build"
+  end
   mutation.call("missing recurring contract gate") do |candidate, _|
     preflight = steps_for(candidate).find { |step| step.fetch("name", "") == "Preflight PAL checks" }
     preflight["run"] = preflight.fetch("run", "").sub(EXPECTED_CHECKER, "")
@@ -167,7 +189,7 @@ def main
       return 1
     end
     run_negative_controls(native, linux)
-    puts "replay_workflow_contract: status=pass negative_controls=13"
+    puts "replay_workflow_contract: status=pass negative_controls=15"
     0
   rescue Psych::Exception, KeyError, TypeError, NoMethodError, RuntimeError => error
     warn "replay workflow contract: invalid workflow structure (#{error.class}: #{error.message})"

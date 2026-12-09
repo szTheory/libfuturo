@@ -225,10 +225,13 @@ and checked again for dimensions, length, and digest by the verifier.
 Capture must finish within 15 seconds and is bounded to 2,048 events, three
 image pairs, 1,024 pixels per dimension, 2 MiB per PNG, 512 KiB per report, and
 16 MiB for the report plus its image files. A missing record, pair, or cap
-failure sets `capture_status` to `incomplete` and fails the report. Replay
-success also requires independent passes from the relocated consumer and the
-installed player, each tied to its own run identity and generated-fixture
-expectations. A passing image capture cannot change either oracle's result.
+failure sets `capture_status` to `incomplete` and fails the report. An
+incomplete capture that exceeds the 15-second bound is published as its
+in-limit event prefix with only the frames linked to those retained events; a
+retained stream that still exceeds the bound is rejected. Replay success also
+requires independent passes from the relocated consumer and the installed
+player, each tied to its own run identity and generated-fixture expectations. A
+passing image capture cannot change either oracle's result.
 
 The capture directory and files are private to the current user. Successful
 runs remove their local staging scratch while leaving the published report and
