@@ -152,7 +152,8 @@ const OBSERVER = String.raw`(() => {
     const original = Storage.prototype[method];
     Storage.prototype[method] = function(...args) { state.storageWrites += 1; return original.apply(this, args); };
   }
-  addEventListener('keydown', event => queueMicrotask(() => state.keys.push({ code: event.code, prevented: event.defaultPrevented, target: event.target?.id || '' }), { once: true }));
+  addEventListener('keydown', event => queueMicrotask(() => state.keys.push({ code: event.code, shiftKey: event.shiftKey,
+    prevented: event.defaultPrevented, target: event.target?.id || '' }), { once: true }));
   addEventListener('error', event => state.errors.push(String(event.message || 'script error')));
 })();`;
 
@@ -177,6 +178,89 @@ async function evaluate(cdp, expression, awaitPromise = true) {
   return result.result?.value;
 }
 
+function runSystemEvents(script) {
+  return spawnSync("/usr/bin/osascript", ["-e", script], { encoding: "utf8", timeout: 5_000 });
+}
+
+function frontmostProcessId() {
+  const result = runSystemEvents('tell application "System Events" to get unix id of first process whose frontmost is true');
+  assert(result.status === 0, "could not inspect the frontmost process ID");
+  const pid = Number(result.stdout.trim());
+  assert(Number.isSafeInteger(pid) && pid > 0, "could not identify the frontmost process ID");
+  return pid;
+}
+
+function processBundleId(pid) {
+  const result = runSystemEvents(`tell application "System Events" to get bundle identifier of first process whose unix id is ${pid}`);
+  assert(result.status === 0, "could not inspect the pinned browser process");
+  return result.stdout.trim();
+}
+
+function processStartTime(pid) {
+  const result = spawnSync("/bin/ps", ["-p", String(pid), "-o", "lstart="], { encoding: "utf8", timeout: 5_000 });
+  assert(result.status === 0, "could not inspect the process start time");
+  const startTime = result.stdout.trim();
+  assert(startTime.length > 0, "could not identify when the process started");
+  return startTime;
+}
+
+function processIdentity(pid) {
+  assert(Number.isSafeInteger(pid) && pid > 0, "process identity requires a valid process ID");
+  const bundleId = processBundleId(pid);
+  assert(/^[A-Za-z0-9.-]+$/.test(bundleId), "could not identify the process bundle");
+  return { pid, bundleId, startTime: processStartTime(pid) };
+}
+
+function matchesProcessIdentity(identity) {
+  try {
+    return processBundleId(identity.pid) === identity.bundleId && processStartTime(identity.pid) === identity.startTime;
+  } catch {
+    return false;
+  }
+}
+
+function activateExistingProcess(identity, failureMessage) {
+  assert(identity && matchesProcessIdentity(identity), "the recorded process identity is no longer running");
+  const result = runSystemEvents(`tell application "System Events"
+    if bundle identifier of (first process whose unix id is ${identity.pid}) is "${identity.bundleId}" then
+      set frontmost of (first process whose unix id is ${identity.pid}) to true
+    else
+      error "recorded process bundle identity changed"
+    end if
+  end tell`);
+  assert(result.status === 0, failureMessage);
+  assert(matchesProcessIdentity(identity), "the recorded process identity changed during activation");
+}
+
+function activateAndPressZoomShortcutForProcess(identity) {
+  const result = runSystemEvents(`tell application "System Events"
+    if bundle identifier of (first process whose unix id is ${identity.pid}) is "${identity.bundleId}" then
+      set frontmost of (first process whose unix id is ${identity.pid}) to true
+      repeat 20 times
+        if frontmost of (first process whose unix id is ${identity.pid}) then exit repeat
+        delay 0.1
+      end repeat
+    else
+      error "pinned browser process bundle identity changed"
+    end if
+    if frontmost of (first process whose unix id is ${identity.pid}) then
+      if (bundle identifier of (first process whose unix id is ${identity.pid})) is "${identity.bundleId}" then
+        keystroke "+" using {command down}
+        return ((unix id of (first process whose frontmost is true)) as string) & "|" & (bundle identifier of (first process whose frontmost is true))
+      else
+        error "pinned browser process identity is no longer frontmost"
+      end if
+    else
+      error "pinned browser process identity is no longer frontmost"
+    end if
+  end tell`);
+  assert(result.status === 0, `pinned browser identity was not frontmost for the guarded zoom shortcut: ${result.stderr.trim()}`);
+  const [frontmostPid, frontmostBundleId] = result.stdout.trim().split("|");
+  assert(Number(frontmostPid) === identity.pid && frontmostBundleId === identity.bundleId,
+    "the guarded zoom shortcut ran without the pinned browser process remaining frontmost");
+  return { pid: Number(frontmostPid), bundleId: frontmostBundleId };
+}
+
 async function loadTarget(cdp, url) {
   await cdp.send("Page.enable");
   await cdp.send("Runtime.enable");
@@ -185,6 +269,87 @@ async function loadTarget(cdp, url) {
   await cdp.send("Page.navigate", { url }, 45_000);
     await waitFor(async () => (await evaluate(cdp, "document.readyState === 'complete'")) === true, "document load");
   await waitFor(async () => (await evaluate(cdp, "document.querySelector('#player-status')?.textContent.includes('Emulator ready')")) === true, "Wasm runtime readiness", 20_000);
+}
+
+async function scrollPageToTop(cdp) {
+  const atTop = await evaluate(cdp, "(() => { window.scrollTo(0, 0); return window.scrollY === 0; })()");
+  assert(atTop, "could not return the player viewport to the top before capturing evidence");
+}
+
+async function captureRunningActions(cdp) {
+  const geometry = await evaluate(cdp, `(() => {
+    const session = document.querySelector(".session-actions");
+    const consoleActions = document.querySelector("#console-actions");
+    const audioStatus = document.querySelector(".audio-status");
+    const stopHelp = document.querySelector("#stop-help");
+    const groups = [session, consoleActions, audioStatus];
+    if (groups.some(element => !element) || !stopHelp) return { pass: false, reason: "missing_action_region" };
+    if (session.getBoundingClientRect().top < 0) session.scrollIntoView({ block: "start", inline: "nearest" });
+    if (audioStatus.getBoundingClientRect().bottom > innerHeight) audioStatus.scrollIntoView({ block: "end", inline: "nearest" });
+
+    const toPageRect = element => {
+      const rect = element.getBoundingClientRect();
+      return { left: rect.left + scrollX, top: rect.top + scrollY,
+        right: rect.right + scrollX, bottom: rect.bottom + scrollY };
+    };
+    const groupRects = groups.map(toPageRect);
+    const actionBounds = {
+      left: Math.min(...groupRects.map(rect => rect.left)),
+      top: Math.min(...groupRects.map(rect => rect.top)),
+      right: Math.max(...groupRects.map(rect => rect.right)),
+      bottom: Math.max(...groupRects.map(rect => rect.bottom)),
+    };
+    const pickerParts = [
+      document.querySelector("#file-help"),
+      document.querySelector('label[for="content-file"]'),
+      document.querySelector("#content-file"),
+      document.querySelector("#file-profile-hint"),
+      document.querySelector("#file-replacement-help"),
+      document.querySelector("#file-error"),
+    ].filter(element => element && !element.hidden);
+    if (pickerParts.length === 0) return { pass: false, reason: "missing_picker_region" };
+    const pickerBottom = Math.max(...pickerParts.map(element => toPageRect(element).bottom));
+    const stopHelpBounds = toPageRect(stopHelp);
+    const viewport = { left: scrollX, top: scrollY, right: scrollX + innerWidth, bottom: scrollY + innerHeight };
+    const clip = {
+      x: Math.max(viewport.left, actionBounds.left - 8),
+      y: Math.max(viewport.top, actionBounds.top - 8),
+      width: Math.min(viewport.right, actionBounds.right + 8) - Math.max(viewport.left, actionBounds.left - 8),
+      height: Math.min(viewport.bottom, actionBounds.bottom + 8) - Math.max(viewport.top, actionBounds.top - 8),
+      scale: 1,
+    };
+    const clipValues = [clip.x, clip.y, clip.width, clip.height, pickerBottom,
+      actionBounds.left, actionBounds.top, actionBounds.right, actionBounds.bottom];
+    const finitePositive = clipValues.every(Number.isFinite) && clip.width > 0 && clip.height > 0;
+    const enclosesActions = clip.x <= actionBounds.left && clip.y <= actionBounds.top &&
+      clip.x + clip.width >= actionBounds.right && clip.y + clip.height >= actionBounds.bottom;
+    const pickerExcluded = clip.y >= pickerBottom + 8;
+    const stopHelpWithinSpan = !stopHelp.hidden && stopHelpBounds.top >= actionBounds.top &&
+      stopHelpBounds.bottom <= actionBounds.bottom;
+    const withinVisibleSurface = clip.x >= viewport.left && clip.y >= viewport.top &&
+      clip.x + clip.width <= viewport.right && clip.y + clip.height <= viewport.bottom;
+    const checks = { finite_positive: finitePositive, encloses_action_groups: enclosesActions,
+      picker_row_excluded: pickerExcluded, stop_help_within_span: stopHelpWithinSpan,
+      within_visible_surface: withinVisibleSurface };
+    return { pass: Object.values(checks).every(Boolean), clip, actionBounds, pickerBottom,
+      stopHelpBounds, viewport, checks };
+  })()`);
+  assert(geometry && geometry.pass === true,
+    `running action crop geometry was rejected: ${JSON.stringify(geometry?.checks ?? { reason: geometry?.reason ?? "unavailable" })}`);
+
+  const captured = await cdp.send("Page.captureScreenshot", {
+    format: "png", captureBeyondViewport: false, fromSurface: true, clip: geometry.clip,
+  });
+  const bytes = Buffer.from(captured.data, "base64");
+  assert(bytes.length > 0, "running action crop screenshot was empty");
+  const screenshotPath = path.join(path.dirname(REPORT_PATH), "mac-player-running-actions.png");
+  await writeFile(screenshotPath, bytes, { mode: 0o600 });
+  return {
+    screenshot: { file: path.basename(screenshotPath), sha256: sha256(bytes) },
+    observation: { action_bounds: geometry.actionBounds, clip: geometry.clip,
+      picker_bottom: geometry.pickerBottom, stop_help_bounds: geometry.stopHelpBounds,
+      viewport: geometry.viewport, checks: geometry.checks },
+  };
 }
 
 async function click(cdp, selector) {
@@ -264,13 +429,14 @@ async function main() {
     observations: { network: [], frames: [], accessibility: {}, viewport: {}, audio: {}, cleanup: {} },
     screenshots: {},
     cleanup: { browser_processes_retired: false, browser_profile_removed: false, browser_home_removed: false,
-      generated_fixtures_removed: false, browser_extraction_removed: false },
+      generated_fixtures_removed: false, browser_extraction_removed: false, prior_foreground_process_restored: false },
   };
   let profile = "";
   let browserHome = "";
   let browserCdp;
   let pageCdp;
   let browserProcess;
+  let preLaunchFrontmostIdentity = null;
   let launchOutput = "";
   let launchError = null;
   const responseBodies = new Map();
@@ -306,6 +472,7 @@ async function main() {
     profile = await mkdtemp(path.join(os.tmpdir(), "libfuturo-cft-profile-"));
     browserHome = await mkdtemp(path.join(os.tmpdir(), "libfuturo-cft-home-"));
     const activePort = path.join(profile, "DevToolsActivePort");
+    preLaunchFrontmostIdentity = processIdentity(frontmostProcessId());
     browserProcess = spawn(BINARY, ["--use-mock-keychain", "--disable-breakpad", "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
       "--disable-component-update", "--disable-sync", "--disable-extensions", "--disable-default-apps",
       "--disable-features=MediaRouter,DialMediaRouteProvider,OptimizationHints", "--no-service-autorun", "--no-proxy-server",
@@ -546,24 +713,69 @@ async function main() {
     await key(pageCdp, "keyUp", "Escape", "Escape");
     await key(pageCdp, "keyDown", "z", "KeyZ", 1);
     await key(pageCdp, "keyUp", "z", "KeyZ", 1);
+    await key(pageCdp, "keyDown", "Tab", "Tab", 8);
+    await key(pageCdp, "keyUp", "Tab", "Tab", 8);
+    const reverseTab = await evaluate(pageCdp, `(() => ({active:document.activeElement.id,
+      keys:window.__libfuturoObservation.keys.slice(-1)}))()`);
+    assert(reverseTab.active === "select-console" &&
+      reverseTab.keys.some(k => k.code === "Tab" && k.shiftKey && !k.prevented && k.target === "playfield"),
+    "Shift+Tab must leave the playfield unhandled and move focus to the preceding native control");
+    await click(pageCdp, "#playfield");
     await key(pageCdp, "keyDown", "Tab", "Tab");
     await key(pageCdp, "keyUp", "Tab", "Tab");
     const focusAndEscape = await evaluate(pageCdp, `(() => ({active:document.activeElement.id,
+      activeHref:document.activeElement.closest('a')?.href || '',
       focusVisible:document.activeElement.matches(':focus-visible') && getComputedStyle(document.activeElement).outlineStyle!=='none',
       keys:window.__libfuturoObservation.keys.slice(-4)}))()`);
-    assert(focusAndEscape.focusVisible && focusAndEscape.keys.some(k => k.code === "Tab" && !k.prevented) &&
+    assert(focusAndEscape.focusVisible && focusAndEscape.activeHref.endsWith("/NOTICE-palette.md") &&
+      focusAndEscape.keys.some(k => k.code === "Tab" && !k.shiftKey && !k.prevented && k.target === "playfield") &&
       focusAndEscape.keys.some(k => k.code === "Escape" && !k.prevented) &&
       focusAndEscape.keys.some(k => k.code === "KeyZ" && !k.prevented),
     "Tab, Escape, modified shortcuts or visible keyboard focus were captured incorrectly");
     scenario("keyboard_console_input", true, { port0_keys: Object.keys(inputOutcomes), focused_key_events: observer.length,
-      canvas_oracle_samples: inputOutcomes, tab_escape: true, escape_unhandled: true,
+      canvas_oracle_samples: inputOutcomes, tab_escape: true, shift_tab_unhandled: true,
+      shift_tab_target: reverseTab.active, forward_tab_unhandled: true, escape_unhandled: true,
       modified_key_unhandled: true, visible_keyboard_focus: focusAndEscape.focusVisible });
 
+    const runningActions = await evaluate(pageCdp, `(() => {
+      const session = document.querySelector(".session-actions");
+      const pause = document.querySelector("#pause-session");
+      const stop = document.querySelector("#stop-session");
+      const consoleActions = document.querySelector("#console-actions");
+      const audioStatus = document.querySelector(".audio-status");
+      const visible = element => !element.hidden && element.getBoundingClientRect().width > 0 &&
+        element.getBoundingClientRect().height > 0;
+      const pauseStyle = getComputedStyle(pause);
+      const stopStyle = getComputedStyle(stop);
+      return {
+        pause_visible_primary: visible(pause) && pause.classList.contains("button-primary") &&
+          pauseStyle.backgroundColor === "rgb(255, 209, 102)",
+        stop_visible_secondary: visible(stop) && stop.classList.contains("button-stop") &&
+          !stop.classList.contains("button-primary") && stopStyle.backgroundColor === "rgb(38, 56, 67)",
+        session_actions_grouped: pause.parentElement === session && stop.parentElement === session,
+        console_actions_separate: visible(consoleActions) && consoleActions !== session &&
+          consoleActions.parentElement === session.parentElement &&
+          [...consoleActions.querySelectorAll("button")].length === 2 &&
+          [...consoleActions.querySelectorAll("button")].every(visible),
+        audio_status_separate: visible(audioStatus) && audioStatus !== session &&
+          audioStatus !== consoleActions && audioStatus.parentElement === session.parentElement &&
+          Boolean(document.querySelector("#audio-copy").textContent.trim()),
+      };
+    })()`);
+    assert(Object.values(runningActions).every(Boolean),
+      `running session action hierarchy was not observed: ${JSON.stringify(runningActions)}`);
+    const runningActionCapture = await captureRunningActions(pageCdp);
+    report.screenshots.running_actions = runningActionCapture.screenshot;
+    report.observations.running_actions = { ...runningActionCapture.observation, hierarchy: runningActions };
 
     await click(pageCdp, "#pause-session");
     const paused = await evaluate(pageCdp, `({status:document.querySelector('#player-status').textContent,resume:!document.querySelector('#resume-session').hidden,
+      resumePrimary:document.querySelector('#resume-session').classList.contains('button-primary'),
+      stop:!document.querySelector('#stop-session').hidden,
+      stopPrimary:document.querySelector('#stop-session').classList.contains('button-primary'),
       pauseHidden:document.querySelector('#pause-session').hidden, pending:window.__libfuturoObservation.rafPending.size})`);
-    assert(paused.status.includes("paused") && paused.resume && paused.pauseHidden, "Pause did not expose an explicit Resume action");
+    assert(paused.status.includes("paused") && paused.resume && paused.resumePrimary && paused.stop &&
+      !paused.stopPrimary && paused.pauseHidden, "Pause did not expose a primary Resume action and secondary Stop");
     await click(pageCdp, "#resume-session");
     await waitFor(async () => (await evaluate(pageCdp,
       "document.querySelector('#player-status').textContent.includes('resumed')")) === true, "resume before hiding tab");
@@ -585,7 +797,7 @@ async function main() {
     await click(pageCdp, "#stop-session");
     const stopped = await evaluate(pageCdp, `({status:document.querySelector('#player-status').textContent,
       inputEmpty:document.querySelector('#content-file').value === '', pending:window.__libfuturoObservation.rafPending.size})`);
-    assert(stopped.status.includes("No cartridge selected") && stopped.inputEmpty && stopped.pending === 0,
+    assert(stopped.status.includes("Emulator ready") && stopped.inputEmpty && stopped.pending === 0,
       "Stop did not clear selection or retire scheduled work");
     const audioAfterStop = await evaluate(pageCdp, "window.__libfuturoObservation.contextRefs.map(c=>c.state)");
     assert(audioAfterStop.every(state => state === "closed"), "Stop left an active browser AudioContext");
@@ -623,6 +835,7 @@ async function main() {
       focusVisible:getComputedStyle(c).outlineStyle!=='none' && getComputedStyle(c).outlineWidth!=='0px' }; })()`);
     await pageCdp.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 900, deviceScaleFactor: 1, mobile: false });
     const narrow = await evaluate(pageCdp, "({width:innerWidth,scroll:document.documentElement.scrollWidth})");
+    await scrollPageToTop(pageCdp);
     const narrowShot = await pageCdp.send("Page.captureScreenshot", { format: "png", fromSurface: true, captureBeyondViewport: false });
     const narrowShotPath = path.join(path.dirname(REPORT_PATH), "mac-player-320.png");
     await writeFile(narrowShotPath, Buffer.from(narrowShot.data, "base64"), { mode: 0o600 });
@@ -639,31 +852,22 @@ async function main() {
       visible_keyboard_focus: focusAndEscape.focusVisible, polite_status: true });
     assert(accessPass, "accessibility tree or 320 CSS pixel layout contract failed");
 
+    await scrollPageToTop(pageCdp);
+    const defaultShot = await pageCdp.send("Page.captureScreenshot", { format: "png", fromSurface: true, captureBeyondViewport: false });
+    const defaultShotPath = path.join(path.dirname(REPORT_PATH), "mac-player-default.png");
+    await writeFile(defaultShotPath, Buffer.from(defaultShot.data, "base64"), { mode: 0o600 });
+    report.screenshots.default = { file: path.basename(defaultShotPath), sha256: sha256(Buffer.from(defaultShot.data, "base64")) };
+
     // This is a browser chrome zoom command sent through the real desktop key
-    // path, not emulated DPR or CSS/page scale. This briefly activates the
-    // browser for its real zoom shortcut, then restores the prior app.
+    // path, not emulated DPR or CSS/page scale. Target only the already-running
+    // browser PID; activating by bundle ID can launch a different matching app.
     const appBundleId = spawnSync("/usr/libexec/PlistBuddy", ["-c", "Print :CFBundleIdentifier", path.join(APP, "Contents/Info.plist")], { encoding: "utf8" }).stdout.trim();
     assert(/^[A-Za-z0-9.-]+$/.test(appBundleId), "could not identify the pinned browser app bundle");
-    const frontmostResult = spawnSync("/usr/bin/osascript", ["-e", 'tell application "System Events" to get bundle identifier of first process whose frontmost is true'], { encoding: "utf8" });
-    assert(frontmostResult.status === 0, "could not record the prior foreground application for the bounded zoom check");
-    const priorBundleId = frontmostResult.stdout.trim();
-    assert(/^[A-Za-z0-9.-]+$/.test(priorBundleId), "could not identify the prior foreground application");
-    const activateBrowser = spawnSync("/usr/bin/osascript", ["-e", `tell application id "${appBundleId}" to activate`],
-      { encoding: "utf8", timeout: 5_000 });
-    assert(activateBrowser.status === 0, "could not activate the pinned browser for the bounded zoom check");
-    let zoomFrontmostBundleId = "";
-    for (let index = 0; index < 20; index += 1) {
-      const frontmost = spawnSync("/usr/bin/osascript", ["-e", 'tell application "System Events" to get bundle identifier of first process whose frontmost is true'],
-        { encoding: "utf8", timeout: 5_000 });
-      if (frontmost.status === 0) zoomFrontmostBundleId = frontmost.stdout.trim();
-      if (zoomFrontmostBundleId === appBundleId) break;
-      await sleep(100);
-    }
-    report.observations.viewport.zoom_app_activation = { target_bundle_id: appBundleId,
-      frontmost_bundle_id: zoomFrontmostBundleId, target_process_id: browserProcess.pid,
-      matched: zoomFrontmostBundleId === appBundleId };
-    assert(zoomFrontmostBundleId === appBundleId,
-      "the pinned browser did not become frontmost for the bounded zoom check");
+    assert(Number.isSafeInteger(browserProcess.pid) && browserProcess.pid > 0,
+      "the pinned browser child has no valid process ID");
+    const browserProcessIdentity = processIdentity(browserProcess.pid);
+    assert(browserProcessIdentity.bundleId === appBundleId,
+      "the launched process does not belong to the pinned browser bundle");
     const beforeZoom = await evaluate(pageCdp, "devicePixelRatio");
     const browserWindow = await browserCdp.send("Browser.getWindowForTarget", { targetId: pageTarget.id });
     const beforeBounds = browserWindow.bounds;
@@ -674,13 +878,18 @@ async function main() {
     let zoomPass = false;
     let actualBounds = browserWindow;
     try {
-      const zoomCommand = spawnSync("/usr/bin/osascript", ["-e", 'tell application "System Events" to keystroke "+" using {command down}'],
-        { encoding: "utf8", timeout: 5_000 });
-      assert(zoomCommand.status === 0, "real browser zoom shortcut was unavailable; the zoom scenario cannot be qualified");
+      const zoomFrontmost = activateAndPressZoomShortcutForProcess(browserProcessIdentity);
+      const zoomFrontmostProcessId = zoomFrontmost.pid;
+      const zoomFrontmostBundleId = zoomFrontmost.bundleId;
+      report.observations.viewport.zoom_app_activation = { target_bundle_id: appBundleId,
+        frontmost_bundle_id: zoomFrontmostBundleId, target_process_id: browserProcess.pid,
+        frontmost_process_id: zoomFrontmostProcessId,
+        matched: zoomFrontmostProcessId === browserProcess.pid && zoomFrontmostBundleId === appBundleId };
+      assert(zoomFrontmostProcessId === browserProcess.pid && zoomFrontmostBundleId === appBundleId,
+        "the pinned browser process did not become frontmost for the bounded zoom check");
       afterZoom = await evaluate(pageCdp, "devicePixelRatio");
       for (let index = 0; index < 8 && afterZoom < beforeZoom * 1.9; index += 1) {
-        const press = spawnSync("/usr/bin/osascript", ["-e", 'tell application "System Events" to keystroke "+" using {command down}'], { encoding: "utf8", timeout: 5_000 });
-        assert(press.status === 0, "real browser zoom shortcut failed during the bounded zoom check");
+        activateAndPressZoomShortcutForProcess(browserProcessIdentity);
         await sleep(120);
         afterZoom = await evaluate(pageCdp, "devicePixelRatio");
       }
@@ -701,6 +910,7 @@ async function main() {
       zoomOverflow = await evaluate(pageCdp, "document.documentElement.scrollWidth");
       zoomPass = actualZoom >= 1.9 && actualZoom <= 2.1 && Math.abs(zoomWidth - 320) <= 2 && zoomOverflow <= zoomWidth;
       if (zoomPass) {
+        await scrollPageToTop(pageCdp);
         const zoomShot = await pageCdp.send("Page.captureScreenshot", { format: "png", fromSurface: true, captureBeyondViewport: false });
         const zoomShotPath = path.join(path.dirname(REPORT_PATH), "mac-player-200-percent.png");
         await writeFile(zoomShotPath, Buffer.from(zoomShot.data, "base64"), { mode: 0o600 });
@@ -709,16 +919,15 @@ async function main() {
       }
     } finally {
       await browserCdp.send("Browser.setWindowBounds", { windowId: browserWindow.windowId, bounds: beforeBounds }).catch(() => {});
-      const restore = spawnSync("/usr/bin/osascript", ["-e", `tell application id "${priorBundleId}" to activate`], { encoding: "utf8", timeout: 5_000 });
-      if (restore.status !== 0) throw new Error("could not restore the prior foreground application after the bounded zoom check");
+      activateExistingProcess(preLaunchFrontmostIdentity,
+        "could not restore the already-running prior foreground process after the bounded zoom check");
+      if (frontmostProcessId() !== preLaunchFrontmostIdentity.pid || !matchesProcessIdentity(preLaunchFrontmostIdentity)) {
+        throw new Error("the same prior foreground process was not restored after the bounded zoom check");
+      }
     }
     report.observations.viewport.browser_zoom_200 = { before_dpr: beforeZoom, after_dpr: afterZoom,
       ratio: actualZoom, css_width: zoomWidth, scroll_width: zoomOverflow, observed: zoomPass,
       window_before: beforeBounds, window_after: actualBounds.bounds, source: "real browser command-plus shortcut" };
-    const defaultShot = await pageCdp.send("Page.captureScreenshot", { format: "png", fromSurface: true, captureBeyondViewport: false });
-    const defaultShotPath = path.join(path.dirname(REPORT_PATH), "mac-player-default.png");
-    await writeFile(defaultShotPath, Buffer.from(defaultShot.data, "base64"), { mode: 0o600 });
-    report.screenshots.default = { file: path.basename(defaultShotPath), sha256: sha256(Buffer.from(defaultShot.data, "base64")) };
     scenario("browser_zoom_200", zoomPass, report.observations.viewport.browser_zoom_200);
 
     const allPassed = report.scenarios.every(row => row.status === "pass");
@@ -751,11 +960,27 @@ async function main() {
       if (profile && existsSync(profile)) await rm(profile, { recursive: true, force: true });
       if (browserHome && existsSync(browserHome)) await rm(browserHome, { recursive: true, force: true });
     }
+    if (browserProcess && preLaunchFrontmostIdentity) {
+      try {
+        if (!matchesProcessIdentity(preLaunchFrontmostIdentity)) {
+          throw new Error("the process that was frontmost before Chrome launched is no longer the same process");
+        }
+        if (frontmostProcessId() !== preLaunchFrontmostIdentity.pid) {
+          activateExistingProcess(preLaunchFrontmostIdentity,
+            "could not restore the process that was frontmost before the test browser launched");
+        }
+        report.cleanup.prior_foreground_process_restored = frontmostProcessId() === preLaunchFrontmostIdentity.pid &&
+          matchesProcessIdentity(preLaunchFrontmostIdentity);
+      } catch {
+        report.cleanup.prior_foreground_process_restored = false;
+      }
+    }
     if (server.listening) await new Promise(resolve => { server.closeAllConnections(); server.close(resolve); });
     report.cleanup.browser_processes_retired = !processGroupExists();
     report.cleanup.browser_profile_removed = !profile || !existsSync(profile);
     report.cleanup.browser_home_removed = !browserHome || !existsSync(browserHome);
-    if (report.status === "qualified" && (!report.cleanup.browser_processes_retired || !report.cleanup.browser_profile_removed)) {
+    if (report.status === "qualified" && (!report.cleanup.browser_processes_retired || !report.cleanup.browser_profile_removed ||
+        !report.cleanup.prior_foreground_process_restored)) {
       report.status = "qualification-incomplete";
       report.scenarios.push({ name: "cleanup", status: "fail", details: report.cleanup });
     } else if (report.status === "qualified") {

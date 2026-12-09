@@ -29,6 +29,10 @@ REQUIRED_NOTICES = (
     "Resources/Notices/Muhtari/THIRD-PARTY-NOTICES.md",
     "Resources/Notices/MUHTARI-PALETTE-NOTICES.md",
 )
+DUAL_PROFILE_NOTICES = (
+    "Resources/Notices/GabbaBoy/LICENSE",
+    "Resources/Notices/GabbaBoy/THIRD_PARTY_NOTICES.md",
+)
 REQUIRED_FRAMEWORKS = (
     "AppKit",
     "Foundation",
@@ -218,7 +222,11 @@ def inspect_bundle(bundle: Path) -> None:
             "bundle-architecture", "product executable is not arm64-only")
 
     contents = bundle / "Contents"
-    for notice in REQUIRED_NOTICES:
+    dual_profile = any(
+        (contents / notice).exists() for notice in DUAL_PROFILE_NOTICES
+    )
+    notices = REQUIRED_NOTICES + (DUAL_PROFILE_NOTICES if dual_profile else ())
+    for notice in notices:
         require((contents / notice).is_file(),
                 "bundle-notice", f"required notice is missing: {notice}")
 
@@ -353,7 +361,12 @@ def check_archive_controls(candidate: Path, work_dir: Path) -> int:
     mutations: list[tuple[str, Path, str]] = []
 
     with zipfile.ZipFile(candidate, "r") as source:
-        for notice in REQUIRED_NOTICES:
+        dual_profile = any(
+            f"{APP_NAME}/Contents/{notice}" in source.namelist()
+            for notice in DUAL_PROFILE_NOTICES
+        )
+        notices = REQUIRED_NOTICES + (DUAL_PROFILE_NOTICES if dual_profile else ())
+        for notice in notices:
             member = f"{APP_NAME}/Contents/{notice}"
             output = work_dir / f"missing-{Path(notice).name}.zip"
             replace_archive_member(candidate, output, with_member_change(member, None))
@@ -417,6 +430,14 @@ def check_archive_controls(candidate: Path, work_dir: Path) -> int:
              stat.S_IFREG | 0o644),
         )
         mutations.append(("generated A78 content", content_archive, "bundle-content"))
+
+        dmg_content_archive = work_dir / "generated-dmg-content.zip"
+        replace_archive_member(
+            candidate, dmg_content_archive, lambda info, data: (info, data),
+            (f"{APP_NAME}/Contents/Resources/diagnostic.gb", b"generated DMG content",
+             stat.S_IFREG | 0o644),
+        )
+        mutations.append(("generated DMG content", dmg_content_archive, "bundle-content"))
 
         symlink_archive = work_dir / "symlink-entry.zip"
         replace_archive_member(

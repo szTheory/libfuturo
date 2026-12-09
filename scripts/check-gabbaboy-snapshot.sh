@@ -2,13 +2,13 @@
 set -euo pipefail
 
 usage() {
-  printf 'Usage: %s [--preflight-only | --focused]\n' "$0" >&2
+  printf 'Usage: %s [--preflight-only | --focused | --fresh-process-focused | --fresh-process]\n' "$0" >&2
 }
 
 mode=${1:-full}
 if [[ $# -gt 1 ]]; then usage; exit 2; fi
 case "$mode" in
-  full|--preflight-only|--focused) ;;
+  full|--preflight-only|--focused|--fresh-process-focused|--fresh-process) ;;
   *) usage; exit 2 ;;
 esac
 
@@ -51,11 +51,29 @@ BUILD_DEFAULT="$ROOT_DIR/build/gabbaboy-snapshot-phase9-default"
 BUILD_API8="$ROOT_DIR/build/gabbaboy-snapshot-phase9-api8"
 mkdir -p "$BUILD_MAIN"
 FINGERPRINT_LOG="$BUILD_MAIN/phase9-source-fingerprints.txt"
+if [[ "$mode" == --fresh-process-focused || "$mode" == --fresh-process ]]; then
+  FINGERPRINT_LOG="$BUILD_MAIN/phase10-source-fingerprints.txt"
+fi
 FINGERPRINT_BEFORE=$(source_worktree_fingerprint "$ROOT_DIR") || {
   printf '%s\n' 'gabbaboy_snapshot: first-failure-stage=source-fingerprint-before' >&2
   exit 1
 }
 printf 'before=%s\n' "$FINGERPRINT_BEFORE" > "$FINGERPRINT_LOG"
+if [[ "$mode" == --fresh-process-focused || "$mode" == --fresh-process ]]; then
+  PHASE10_IDENTITY_LOG="$BUILD_MAIN/phase10-source-identity.txt"
+  {
+    printf 'mode=%s\n' "${mode#--}"
+    printf 'command=bash scripts/check-gabbaboy-snapshot.sh %s\n' "$mode"
+    printf 'source_commit=%s\n' "$(git rev-parse HEAD)"
+    printf 'source_worktree_fingerprint=%s\n' "$FINGERPRINT_BEFORE"
+    printf 'target=%s/%s\n' "$(uname -s)" "$(uname -m)"
+    printf 'clang=%s\n' "$(xcrun --find clang 2>/dev/null || true)"
+    printf 'sdk=%s\n' "$(xcrun --show-sdk-path 2>/dev/null || true)"
+    printf 'core_version=0.3.0\n'
+    printf 'core_revision=a3f3390451f9a893aa47475f15a722ada86daaa6\n'
+    printf 'build_main=%s\n' "$BUILD_MAIN"
+  } > "$PHASE10_IDENTITY_LOG"
+fi
 
 stage=initialization
 ACTIVE_PID=
@@ -194,6 +212,7 @@ EXPECTED_MAIN_TESTS=(
   gabbaboy_source_snapshot_refusals
   gabbaboy_source_snapshot_oracle_controls
   gabbaboy_source_snapshot_save_restart
+  gabbaboy_source_snapshot_save_oracle_controls
   gabbaboy_source_battery_media
   gabbaboy_source_battery_refusals
   gabbaboy_source_mbc5_profile
@@ -254,6 +273,18 @@ EXPECTED_FOCUSED_TESTS=(
   gabbaboy_source_snapshot_capture
   gabbaboy_source_snapshot_refusals
   gabbaboy_source_snapshot_oracle_controls
+)
+EXPECTED_FRESH_PROCESS_TESTS=(
+  gabbaboy_source_snapshot_replay
+  gabbaboy_source_snapshot_capture
+  gabbaboy_source_snapshot_refusals
+  gabbaboy_source_snapshot_oracle_controls
+  gabbaboy_source_snapshot_save_restart
+  gabbaboy_source_snapshot_save_oracle_controls
+  gabbaboy_source_save_restart
+  gabbaboy_source_save_envelope_refusals
+  gabbaboy_source_battery_media
+  gabbaboy_source_battery_refusals
 )
 EXPECTED_DEFAULT_TESTS=(gabbaboy_disabled)
 EXPECTED_API8_TESTS=(
@@ -372,6 +403,40 @@ print(f"tests={len(selected)} regex={pattern.pattern}")
 PY
 }
 
+validate_fresh_process_registration() {
+  local expected=$1
+  local mapping="$BUILD_MAIN/phase9-source-test-targets.tsv"
+  local required="$BUILD_MAIN/required-tests.txt"
+  [[ -s "$mapping" ]] || fail_stage fresh-process-target-map 1 "$BUILD_MAIN/phase9-configure.log"
+  [[ -s "$required" ]] || fail_stage fresh-process-required-tests 1 "$BUILD_MAIN/phase9-configure.log"
+  python3 - "$expected" "$mapping" "$required" <<'PY'
+import collections
+import pathlib
+import sys
+
+expected_path, mapping_path, required_path = map(pathlib.Path, sys.argv[1:])
+expected = expected_path.read_text().splitlines()
+rows = []
+for line in mapping_path.read_text().splitlines():
+    fields = line.split("\t")
+    if len(fields) != 2 or not all(fields):
+        raise SystemExit(f"invalid CTest target-map row: {line!r}")
+    rows.append(tuple(fields))
+mapping = collections.defaultdict(list)
+for name, target in rows:
+    mapping[name].append(target)
+required = required_path.read_text().splitlines()
+required_counts = collections.Counter(required)
+for name in expected:
+    targets = mapping.get(name, [])
+    if targets != ["gabbaboy_source_consumer"]:
+        raise SystemExit(f"{name}: expected one source-consumer target registration, found {targets!r}")
+    if required_counts[name] != 1:
+        raise SystemExit(f"{name}: expected exactly one required-test registration, found {required_counts[name]}")
+print(f"tests={len(expected)} targets=gabbaboy_source_consumer required=all-once")
+PY
+}
+
 verify_junit() {
   local junit=$1 expected=$2 label=$3
   python3 - "$junit" "$expected" "$label" <<'PY'
@@ -412,7 +477,9 @@ run_test_subset() {
   capture_ctest_inventory "$build_dir" "$inventory" "$diagnostic"
   stage="$name-inventory-validation"
   validate_regex_inventory "$inventory" "$expected" "$regex" "$prefix.tests.txt"
-  run_stage "$name" 600 "$log" \
+  local timeout_seconds=600
+  [[ "$name" == phase10-focused ]] && timeout_seconds=900
+  run_stage "$name" "$timeout_seconds" "$log" \
     env "LIBFUTURO_EXPECTED_SOURCE_COMMIT=$(git rev-parse HEAD)" \
       "LIBFUTURO_EXPECTED_SOURCE_FINGERPRINT=$FINGERPRINT_BEFORE" \
       ctest --test-dir "$build_dir" --output-on-failure --no-tests=error \
@@ -441,6 +508,29 @@ if [[ "$mode" == --focused ]]; then
     -R '^gabbaboy_source_snapshot_(replay|capture|refusals|oracle_controls)$'
   check_source_fingerprint focused
   printf 'gabbaboy_snapshot: mode=focused tests=4 result=pass\n'
+  exit 0
+fi
+
+if [[ "$mode" == --fresh-process-focused ]]; then
+  FRESH_INVENTORY="$BUILD_MAIN/phase10-source.inventory.json"
+  capture_ctest_inventory "$BUILD_MAIN" "$FRESH_INVENTORY" \
+    "$BUILD_MAIN/phase10-source-inventory.log"
+  prepare_main_inventory "$FRESH_INVENTORY" "$BUILD_MAIN/phase10-source"
+  write_expected "$BUILD_MAIN/phase10-focused.expected-tests.txt" \
+    "${EXPECTED_FRESH_PROCESS_TESTS[@]}"
+  validate_fresh_process_registration \
+    "$BUILD_MAIN/phase10-focused.expected-tests.txt"
+  run_stage fresh-process-consumer-link 180 \
+    "$BUILD_MAIN/phase10-consumer-link.log" \
+    cmake --build "$BUILD_MAIN" --target gabbaboy_source_consumer
+  run_test_subset "$BUILD_MAIN" phase10-focused \
+    "$BUILD_MAIN/phase10-focused.expected-tests.txt" \
+    '^gabbaboy_source_(snapshot_(replay|capture|refusals|oracle_controls|save_restart|save_oracle_controls)|save_restart|save_envelope_refusals|battery_media|battery_refusals)$' \
+    phase10-focused.xml \
+    -R '^gabbaboy_source_(snapshot_(replay|capture|refusals|oracle_controls|save_restart|save_oracle_controls)|save_restart|save_envelope_refusals|battery_media|battery_refusals)$'
+  check_source_fingerprint fresh-process-focused
+  printf 'gabbaboy_snapshot: mode=fresh-process-focused tests=%s fingerprint=%s result=pass\n' \
+    "${#EXPECTED_FRESH_PROCESS_TESTS[@]}" "$FINGERPRINT_BEFORE"
   exit 0
 fi
 
@@ -538,13 +628,29 @@ verify_junit "$BUILD_API8/phase9-api8.xml" \
 tail -n 18 "$BUILD_API8/phase9-api8-tests.log"
 check_source_fingerprint api8-regressions
 
-write_expected "$BUILD_MAIN/phase9-focused.expected-tests.txt" \
-  "${EXPECTED_FOCUSED_TESTS[@]}"
-run_test_subset "$BUILD_MAIN" phase9-focused \
-  "$BUILD_MAIN/phase9-focused.expected-tests.txt" \
-  '^gabbaboy_source_snapshot_(replay|capture|refusals|oracle_controls)$' \
-  phase9-focused.xml \
-  -R '^gabbaboy_source_snapshot_(replay|capture|refusals|oracle_controls)$'
-check_source_fingerprint final
-printf 'gabbaboy_snapshot: mode=full source-tests=%s default-off=pass api8-tests=%s focused-tests=4 fingerprint=%s result=pass\n' \
-  "${#EXPECTED_MAIN_TESTS[@]}" "${#EXPECTED_API8_TESTS[@]}" "$FINGERPRINT_BEFORE"
+if [[ "$mode" == --fresh-process ]]; then
+  write_expected "$BUILD_MAIN/phase10-focused.expected-tests.txt" \
+    "${EXPECTED_FRESH_PROCESS_TESTS[@]}"
+  validate_fresh_process_registration \
+    "$BUILD_MAIN/phase10-focused.expected-tests.txt"
+  run_test_subset "$BUILD_MAIN" phase10-focused \
+    "$BUILD_MAIN/phase10-focused.expected-tests.txt" \
+    '^gabbaboy_source_(snapshot_(replay|capture|refusals|oracle_controls|save_restart|save_oracle_controls)|save_restart|save_envelope_refusals|battery_media|battery_refusals)$' \
+    phase10-focused.xml \
+    -R '^gabbaboy_source_(snapshot_(replay|capture|refusals|oracle_controls|save_restart|save_oracle_controls)|save_restart|save_envelope_refusals|battery_media|battery_refusals)$'
+  check_source_fingerprint final
+  printf 'gabbaboy_snapshot: mode=fresh-process source-tests=%s default-off=pass api8-tests=%s focused-tests=%s fingerprint=%s result=pass\n' \
+    "${#EXPECTED_MAIN_TESTS[@]}" "${#EXPECTED_API8_TESTS[@]}" \
+    "${#EXPECTED_FRESH_PROCESS_TESTS[@]}" "$FINGERPRINT_BEFORE"
+else
+  write_expected "$BUILD_MAIN/phase9-focused.expected-tests.txt" \
+    "${EXPECTED_FOCUSED_TESTS[@]}"
+  run_test_subset "$BUILD_MAIN" phase9-focused \
+    "$BUILD_MAIN/phase9-focused.expected-tests.txt" \
+    '^gabbaboy_source_snapshot_(replay|capture|refusals|oracle_controls)$' \
+    phase9-focused.xml \
+    -R '^gabbaboy_source_snapshot_(replay|capture|refusals|oracle_controls)$'
+  check_source_fingerprint final
+  printf 'gabbaboy_snapshot: mode=full source-tests=%s default-off=pass api8-tests=%s focused-tests=4 fingerprint=%s result=pass\n' \
+    "${#EXPECTED_MAIN_TESTS[@]}" "${#EXPECTED_API8_TESTS[@]}" "$FINGERPRINT_BEFORE"
+fi

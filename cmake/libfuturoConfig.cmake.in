@@ -138,6 +138,10 @@ set(libfuturo_NESTURBATOR_ZIP_SHA256
   "@LIBFUTURO_NESTURBATOR_ZIP_SHA256@")
 set(libfuturo_NESTURBATOR_PROFILE_ID
   "@LIBFUTURO_NESTURBATOR_PROFILE_ID@")
+set(libfuturo_NESTURBATOR_RELEASE_RECEIPT
+  "@LIBFUTURO_NESTURBATOR_RECEIPT_RELATIVE_PATH@")
+set(libfuturo_NESTURBATOR_RELEASE_RECEIPT_SHA256
+  "@LIBFUTURO_NESTURBATOR_RECEIPT_SHA256@")
 set(libfuturo_BUILD_ID "@LIBFUTURO_BUILD_ID@")
 
 set(_libfuturo_nesturbator_cmake_dir
@@ -146,11 +150,17 @@ if(libfuturo_NESTURBATOR_PACKAGE_MODE STREQUAL "release-package")
   set(_libfuturo_exact_package_files
     "lib/libnesturbator.a|@LIBFUTURO_NESTURBATOR_ARCHIVE_SHA256@"
     "include/nesturbator.h|@LIBFUTURO_NESTURBATOR_HEADER_SHA256@"
+    "LICENSE|@LIBFUTURO_NESTURBATOR_LICENSE_SHA256@"
     "docs/provider-ntsc.json|@LIBFUTURO_NESTURBATOR_PROVIDER_JSON_SHA256@"
+    "docs/provider-ntsc.md|@LIBFUTURO_NESTURBATOR_PROVIDER_GUIDE_SHA256@"
+    "docs/nrom-gameplay.md|@LIBFUTURO_NESTURBATOR_GAMEPLAY_GUIDE_SHA256@"
+    "THIRD-PARTY-NOTICES.md|@LIBFUTURO_NESTURBATOR_THIRD_PARTY_NOTICES_SHA256@"
+    "docs/licenses/DABG-ZLIB-LICENSE.txt|@LIBFUTURO_NESTURBATOR_DABG_LICENSE_SHA256@"
     "lib/cmake/nesturbator/nesturbatorConfig.cmake|@LIBFUTURO_NESTURBATOR_CONFIG_SHA256@"
     "lib/cmake/nesturbator/nesturbatorConfigVersion.cmake|@LIBFUTURO_NESTURBATOR_CONFIG_VERSION_SHA256@"
     "lib/cmake/nesturbator/nesturbatorTargets.cmake|@LIBFUTURO_NESTURBATOR_TARGETS_SHA256@"
-    "lib/cmake/nesturbator/nesturbatorTargets-release.cmake|@LIBFUTURO_NESTURBATOR_TARGETS_RELEASE_SHA256@")
+    "lib/cmake/nesturbator/nesturbatorTargets-release.cmake|@LIBFUTURO_NESTURBATOR_TARGETS_RELEASE_SHA256@"
+    "${libfuturo_NESTURBATOR_RELEASE_RECEIPT}|${libfuturo_NESTURBATOR_RELEASE_RECEIPT_SHA256}")
   foreach(_pinned_file IN LISTS _libfuturo_exact_package_files)
     string(REPLACE "|" ";" _pinned_parts "${_pinned_file}")
     list(GET _pinned_parts 0 _pinned_relative_path)
@@ -199,18 +209,21 @@ if(NOT _libfuturo_nesturbator_identity_valid)
   return()
 endif()
 if(libfuturo_NESTURBATOR_PACKAGE_MODE STREQUAL "release-package")
-  if(NOT libfuturo_NESTURBATOR_VERSION STREQUAL "0.1.15" OR
+  if(NOT libfuturo_NESTURBATOR_VERSION STREQUAL "0.1.20" OR
      NOT libfuturo_NESTURBATOR_SOURCE_REVISION STREQUAL
-       "9bc313fcf4e128fb1655ec2d68759f0f33a82734" OR
+       "939bfbed1c72586fa101959794b60039f31754e8" OR
      NOT libfuturo_NESTURBATOR_ZIP_SHA256 STREQUAL
-       "886e5a4ac71e0243f4ae02f5446c0441896a52256a8ba6c924e6bafd4028f50c" OR
-     NOT libfuturo_NESTURBATOR_PROFILE_ID STREQUAL "nesturbator-ntsc-v1")
+       "a9d148778738d3946b03d9bfbfa3942ec456df709e4ce5c0607d87216994194f" OR
+     NOT libfuturo_NESTURBATOR_PROFILE_ID STREQUAL "nesturbator-ntsc-v1" OR
+     NOT libfuturo_NESTURBATOR_RELEASE_RECEIPT STREQUAL
+       "share/libfuturo/nesturbator/provider-ntsc-release.json" OR
+     NOT libfuturo_NESTURBATOR_RELEASE_RECEIPT_SHA256 STREQUAL
+       "1cc746f36378156af9a089072b8bf90c4846c04b8f77ac19dea926f0bedd8a66")
     set(libfuturo_FOUND FALSE)
     set(libfuturo_NOT_FOUND_MESSAGE
       "Installed Nesturbator release metadata differs from the exact experimental package")
     return()
   endif()
-  set(libfuturo_NESTURBATOR_RELEASE_RECEIPT "unavailable")
 endif()
 unset(_libfuturo_nesturbator_cmake_dir)
 

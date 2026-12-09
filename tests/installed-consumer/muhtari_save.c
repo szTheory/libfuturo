@@ -526,7 +526,7 @@ static int verify_discovery(void) {
   lf_profile diagnostic_profile = {.struct_size = sizeof(lf_profile)};
   uint32_t supported = 0U;
   return lf_get_profile("muhtari-ntsc-v1", NULL, &default_profile) == LF_OK &&
-         default_profile.input_mask == UINT32_C(0xF1F1) &&
+         default_profile.input_mask == UINT32_C(0x3F3F3) &&
          default_profile.effective_configuration_id != NULL &&
          strcmp(default_profile.effective_configuration_id,
                 "muhtari-ntsc-joystick-default") == 0 &&

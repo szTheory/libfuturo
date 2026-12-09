@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import importlib.util
 import json
 import os
@@ -22,12 +23,18 @@ import unittest.mock
 
 STATE_SCHEMA = "libfuturo.phase8.session-recovery-state.v1"
 RESULT_SCHEMA = "libfuturo.phase8.session-recovery.v1"
+READINESS_SCHEMA = "libfuturo.phase8.private-session-readiness.v1"
+DCV_INVENTORY_DIAGNOSTIC_SCHEMA = "libfuturo.phase8.dcv-inventory-diagnostic.v1"
+XDCV_SUPPORT_DIAGNOSTIC_SCHEMA = "libfuturo.phase8.xdcv-support-diagnostic.v1"
 MAX_CONTROL_OUTPUT_BYTES = 64 * 1024
 SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 DISPLAY_RE = re.compile(r"^:[0-9]+(?:\.[0-9]+)?$")
 LIST_RE = re.compile(
-    r"^Session: ([A-Za-z0-9_-]{1,64}) \(owner:([^\s()]{1,64}) "
-    r"type:(console|virtual) name:'([^'\r\n]{0,256})'\)$"
+    r"^Session:[ \t]{1,4}(?P<quote>['\"]?)(?P<session_id>[A-Za-z0-9_-]{1,64})(?P=quote)"
+    r"[ \t]{0,4}\(owner:[ \t]{0,4}(?P<owner>[^\s()]{1,64})"
+    r"[ \t]{1,4}type:[ \t]{0,4}(?P<session_type>console|virtual)"
+    r"(?:[ \t]{1,4}name:[ \t]{0,4}(?P<name>(?:'[^'\r\n]{0,256}'|"
+    r'"[^"\r\n]{0,256}"|[A-Za-z0-9_-]{1,64})))?[ \t]{0,4}\)$'
 )
 STATE_KEYS = {
     "schema", "phase", "action", "session_id", "dcv_type", "logind_session_id",
@@ -35,16 +42,41 @@ STATE_KEYS = {
 }
 PHASES = {
     "reuse_intent", "created_intent", "create_dispatched", "created",
-    "prepared", "cleanup_blocked",
+    "prepared", "cleanup_blocked", "virtual_close_dispatched", "console_restore_dispatched",
 }
 RUNNER = Callable[[list[str], float], tuple[int, str]]
+READINESS_BLOCKERS = {
+    "none", "dcv_inventory_invalid", "dcv_inventory_timeout",
+    "dcv_inventory_too_large", "dcv_inventory_unavailable",
+    "dcv_client_connected", "dcv_session_ambiguous", "dcv_session_not_accepted",
+    "desktop_session_ambiguous", "desktop_session_lock_state_unknown",
+    "desktop_session_missing", "desktop_session_not_accepted",
+    "session_control_output_too_large", "session_control_unavailable",
+    "session_gate_unavailable", "virtual_session_support_unavailable",
+    "virtual_session_support_unknown", "policy_reconciliation_required",
+    "readiness_failed",
+}
+DCV_INVENTORY_DIAGNOSTIC_DETAILS = {
+    "none", "unknown", "timeout", "list_command_failed", "list_output_too_large",
+    "list_line_invalid", "list_line_blank", "list_prefix_spacing", "list_command_banner",
+    "list_json_text", "list_prefix_variant", "list_session_id_quoted",
+    "list_session_id_shape_invalid", "list_field_spacing", "list_owner_field_missing",
+    "list_owner_spacing", "list_type_field_missing", "list_session_type_invalid",
+    "list_name_field_missing", "list_name_terminator_invalid", "list_name_quote_variant",
+    "list_name_too_long", "list_line_format_variant", "duplicate_session_id",
+    "describe_command_failed", "describe_output_too_large", "describe_json_invalid",
+    "describe_fields_invalid", "display_type_invalid", "display_format_invalid",
+    "authority_type_invalid",
+}
 
 
 class RecoveryFailure(Exception):
-    def __init__(self, blocker: str, *, cleanup: bool = False) -> None:
+    def __init__(self, blocker: str, *, cleanup: bool = False,
+                 detail: str = "unknown") -> None:
         super().__init__(blocker)
         self.blocker = blocker
         self.cleanup = cleanup
+        self.detail = detail
 
 
 def run_command(argv: list[str], timeout: float) -> tuple[int, str]:
@@ -205,46 +237,132 @@ def _deadline(now: Callable[[], float] = time.monotonic) -> float:
     return now() + 45.0
 
 
-def _dcv_list(run: RUNNER, deadline: float,
-              now: Callable[[], float] = time.monotonic) -> list[dict[str, Any]]:
+def _dcv_list_line_failure_detail(line: str) -> str:
+    """Classify a list-format mismatch without retaining any line values."""
+    if not line:
+        return "list_line_blank"
+    if not line.startswith("Session: "):
+        if line.startswith("Session:"):
+            return "list_prefix_spacing"
+        if line.startswith("Processing command"):
+            return "list_command_banner"
+        if line.lstrip().startswith("{"):
+            return "list_json_text"
+        return "list_prefix_variant"
+    body = line[len("Session: "):]
+    if body.startswith(("'", '"')):
+        quote = body[0]
+        quoted_id, closing_quote, remainder = body[1:].partition(quote)
+        if not closing_quote:
+            return "list_session_id_quoted"
+        valid_quoted_id = SESSION_ID_RE.fullmatch(quoted_id) is not None
+        if (not valid_quoted_id
+                and not remainder.startswith((" (owner:", "(owner:"))):
+            return "list_session_id_quoted"
+        if not valid_quoted_id:
+            return "list_session_id_shape_invalid"
+        body = quoted_id + remainder
+    session_id, separator, remainder = body.partition(" (owner:")
+    if not separator:
+        return "list_field_spacing" if "(owner:" in line else "list_owner_field_missing"
+    if any(character.isspace() for character in session_id):
+        return "list_field_spacing"
+    if not SESSION_ID_RE.fullmatch(session_id):
+        return "list_session_id_shape_invalid"
+    owner, separator, remainder = remainder.partition(" type:")
+    if not separator:
+        return "list_field_spacing" if "type:" in line else "list_type_field_missing"
+    if not owner:
+        return "list_owner_field_missing"
+    if any(character.isspace() for character in owner):
+        return "list_owner_spacing"
+    session_type, separator, remainder = remainder.partition(" name:'")
+    if not separator:
+        return "list_field_spacing" if "name:" in line else "list_name_field_missing"
+    if session_type not in {"console", "virtual"}:
+        return "list_session_type_invalid"
+    if not remainder.endswith("')"):
+        return "list_name_terminator_invalid"
+    name = remainder[:-2]
+    if "'" in name:
+        return "list_name_quote_variant"
+    if len(name) > 256:
+        return "list_name_too_long"
+    return "list_line_format_variant"
+
+
+def _confirmed_blank_inventory(run: RUNNER, output: str, session_id: str,
+                               deadline: float, now: Callable[[], float]) -> bool:
+    # Only used after a journaled close or during its own virtual creation.
+    for candidate in dict.fromkeys((session_id, "console")):
+        remaining = deadline - now()
+        if remaining <= 0:
+            return False
+        rc, body = run(["dcv", "describe-session", candidate, "--json"], min(6.0, remaining))
+        if rc == 0 or body.strip():
+            return False
     remaining = deadline - now()
     if remaining <= 0:
-        raise RecoveryFailure("dcv_inventory_timeout")
+        return False
+    rc, endpoints = run(["dcv", "list-endpoints"], min(6.0, remaining))
+    if rc != 0 or re.search(r"(?<![0-9])8443(?![0-9])", endpoints) is None:
+        return False
+    remaining = deadline - now()
+    if remaining <= 0:
+        return False
+    return run(["dcv", "list-sessions"], min(6.0, remaining)) == (0, output)
+
+
+def _dcv_list(run: RUNNER, deadline: float, now: Callable[[], float] = time.monotonic,
+              *, after_close: str | None = None) -> list[dict[str, Any]]:
+    remaining = deadline - now()
+    if remaining <= 0:
+        raise RecoveryFailure("dcv_inventory_timeout", detail="timeout")
     rc, output = run(["dcv", "list-sessions"], min(8.0, remaining))
     if rc != 0:
-        raise RecoveryFailure("dcv_inventory_unavailable")
+        raise RecoveryFailure("dcv_inventory_unavailable", detail="list_command_failed")
     if len(output.encode("utf-8")) > MAX_CONTROL_OUTPUT_BYTES:
-        raise RecoveryFailure("dcv_inventory_too_large")
-    if output == "":
+        raise RecoveryFailure("dcv_inventory_too_large", detail="list_output_too_large")
+    if output in {"There are no sessions available.", "There are no sessions available.\n"}:
+        return []
+    if (after_close and output in {"", "\n"}
+            and _confirmed_blank_inventory(run, output, after_close, deadline, now)):
         return []
     lines = output.splitlines()
     if not lines or any(not line for line in lines):
-        raise RecoveryFailure("dcv_inventory_invalid")
+        raise RecoveryFailure("dcv_inventory_invalid", detail="list_line_blank")
     entries: list[dict[str, str]] = []
     seen: set[str] = set()
     for line in lines:
         match = LIST_RE.fullmatch(line)
         if match is None:
-            raise RecoveryFailure("dcv_inventory_invalid")
-        session_id, owner, session_type, name = match.groups()
+            raise RecoveryFailure(
+                "dcv_inventory_invalid", detail=_dcv_list_line_failure_detail(line),
+            )
+        session_id = match.group("session_id")
+        owner = match.group("owner")
+        session_type = match.group("session_type")
+        name = match.group("name") or ""
         if session_id in seen:
-            raise RecoveryFailure("dcv_inventory_invalid")
+            raise RecoveryFailure("dcv_inventory_invalid", detail="duplicate_session_id")
         seen.add(session_id)
         entries.append({"id": session_id, "owner": owner, "type": session_type, "name": name})
     described: list[dict[str, Any]] = []
     for listed in entries:
         remaining = deadline - now()
         if remaining <= 0:
-            raise RecoveryFailure("dcv_inventory_timeout")
+            raise RecoveryFailure("dcv_inventory_timeout", detail="timeout")
         rc, raw = run(["dcv", "describe-session", listed["id"], "--json"], min(8.0, remaining))
         if rc != 0:
-            raise RecoveryFailure("dcv_inventory_unavailable")
+            raise RecoveryFailure("dcv_inventory_unavailable", detail="describe_command_failed")
         if len(raw.encode("utf-8")) > 16 * 1024:
-            raise RecoveryFailure("dcv_inventory_invalid")
+            raise RecoveryFailure("dcv_inventory_invalid", detail="describe_output_too_large")
         try:
             value = json.loads(raw, object_pairs_hook=_unique_object)
         except (ValueError, TypeError):
-            raise RecoveryFailure("dcv_inventory_invalid") from None
+            raise RecoveryFailure(
+                "dcv_inventory_invalid", detail="describe_json_invalid",
+            ) from None
         if (not isinstance(value, dict)
                 or value.get("id") != listed["id"]
                 or not isinstance(value.get("owner"), str)
@@ -253,23 +371,65 @@ def _dcv_list(run: RUNNER, deadline: float,
                 or value.get("type") != listed["type"]
                 or type(value.get("num-of-connections")) is not int
                 or value["num-of-connections"] < 0):
-            raise RecoveryFailure("dcv_inventory_invalid")
+            raise RecoveryFailure("dcv_inventory_invalid", detail="describe_fields_invalid")
         display = value.get("x11-display", "")
-        if display and (not isinstance(display, str) or not DISPLAY_RE.fullmatch(display)):
-            raise RecoveryFailure("dcv_inventory_invalid")
+        if not isinstance(display, str):
+            raise RecoveryFailure("dcv_inventory_invalid", detail="display_type_invalid")
+        if display and not DISPLAY_RE.fullmatch(display):
+            raise RecoveryFailure("dcv_inventory_invalid", detail="display_format_invalid")
         authority = value.get("x11-authority", "")
-        if authority and not isinstance(authority, str):
-            raise RecoveryFailure("dcv_inventory_invalid")
+        if not isinstance(authority, str):
+            raise RecoveryFailure("dcv_inventory_invalid", detail="authority_type_invalid")
         described.append({
             "id": listed["id"], "owner": value["owner"], "type": value["type"],
             "connections": value["num-of-connections"], "display": display,
             "authority": authority,
+            "storage_empty": "storage-root" in value and value["storage-root"] in ("", None),
         })
     return described
 
 
+def inspect_dcv_inventory_diagnostic(
+    run: RUNNER = run_command,
+    clock: Callable[[], float] = time.monotonic,
+) -> dict[str, Any]:
+    """Expose only a fixed parser-stage category for a strict DCV inventory read."""
+    record: dict[str, Any] = {
+        "schema": DCV_INVENTORY_DIAGNOSTIC_SCHEMA,
+        "observed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "status": "blocked", "blocker": "diagnosis_failed",
+        "detail": "unknown", "session_count": 0,
+    }
+    try:
+        sessions = _dcv_list(run, _deadline(clock), clock)
+        record.update({
+            "status": "valid", "blocker": "none", "detail": "none",
+            "session_count": len(sessions),
+        })
+    except RecoveryFailure as error:
+        allowed_blockers = {
+            "dcv_inventory_invalid", "dcv_inventory_unavailable",
+            "dcv_inventory_timeout", "dcv_inventory_too_large",
+            "session_control_unavailable",
+        }
+        record.update({
+            "status": "blocked",
+            "blocker": error.blocker if error.blocker in allowed_blockers else "diagnosis_failed",
+            "detail": (error.detail if error.detail in DCV_INVENTORY_DIAGNOSTIC_DETAILS
+                       else "unknown"),
+        })
+    except Exception:
+        pass
+    return record
+
+
 def _logind_sessions(unlock: Any, run: RUNNER, deadline: float) -> list[Any]:
     return unlock.active_graphical_sessions(run, deadline)
+
+
+def _loginctl_runner(run: RUNNER) -> RUNNER:
+    """Adapt the generic control runner to loginctl's command namespace."""
+    return lambda argv, timeout: run(["loginctl", *argv], timeout)
 
 
 def _target_session(sessions: list[Any]) -> Any:
@@ -320,8 +480,197 @@ def _xdcv_status(run: RUNNER, which: Callable[[str], str | None]) -> str:
     return "unknown"
 
 
+def inspect_xdcv_support_diagnostic(
+    run: RUNNER = run_command,
+    which: Callable[[str], str | None] = shutil.which,
+    *, observed_at: str | None = None,
+) -> dict[str, Any]:
+    """Return fixed, read-only package-query and Xdcv executable outcomes."""
+    result = {
+        "schema": XDCV_SUPPORT_DIAGNOSTIC_SCHEMA,
+        "observed_at": observed_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "package_query": "unknown",
+        "xdcv_executable": "unknown",
+    }
+    try:
+        rc, output = run(["dpkg-query", "-W", "-f=${Status}", "nice-xdcv"], 5.0)
+    except RecoveryFailure:
+        result["package_query"] = "unavailable"
+    else:
+        status = output.strip()
+        if rc == 0 and status == "install ok installed":
+            result["package_query"] = "installed"
+        elif rc == 0 and status in {
+            "deinstall ok config-files", "purge ok not-installed",
+            "unknown ok not-installed",
+        }:
+            result["package_query"] = "not_installed"
+        elif rc == 1 and not status:
+            # dpkg-query completed but has no package record to report.
+            result["package_query"] = "no_record"
+        else:
+            result["package_query"] = "unexpected"
+    try:
+        result["xdcv_executable"] = "present" if which("Xdcv") is not None else "missing"
+    except Exception:
+        result["xdcv_executable"] = "unknown"
+    return result
+
+
 def _inventory_matches(before: list[dict[str, Any]], after: list[dict[str, Any]]) -> bool:
     return before == after
+
+
+def _readiness_owner_state(sessions: list[dict[str, Any]]) -> str:
+    owners = {item["owner"] for item in sessions}
+    if not owners:
+        return "none"
+    if owners == {"ubuntu"}:
+        return "ubuntu_only"
+    if "ubuntu" in owners:
+        return "mixed"
+    return "other"
+
+
+def _readiness_record(*, observed_at: str | None = None, **values: Any) -> dict[str, Any]:
+    result = {
+        "schema": READINESS_SCHEMA,
+        "observed_at": observed_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "status": "blocked",
+        "blocker": "readiness_failed",
+        "dcv_inventory": "unknown",
+        "dcv_session_count": 0,
+        "dcv_console_count": 0,
+        "dcv_virtual_count": 0,
+        "dcv_owner_state": "unknown",
+        "connected_clients": "unknown",
+        "active_graphical_sessions": 0,
+        "x11_session": "unknown",
+        "desktop_lock_state": "unknown",
+        "display_match": "unknown",
+        "xdcv": "unknown",
+        "candidate_branch": "stop",
+    }
+    result.update(values)
+    return result
+
+
+def _readiness_failure(record: dict[str, Any], blocker: str) -> dict[str, Any]:
+    record["status"] = "blocked"
+    record["blocker"] = blocker if blocker in READINESS_BLOCKERS else "readiness_failed"
+    record["candidate_branch"] = "stop"
+    return record
+
+
+def inspect_readiness(
+    run: RUNNER = run_command,
+    which: Callable[[str], str | None] = shutil.which,
+    clock: Callable[[], float] = time.monotonic,
+    unlock_module: Any | None = None,
+) -> dict[str, Any]:
+    """Return a sanitized, read-only DCV/logind readiness snapshot."""
+    record = _readiness_record()
+    try:
+        unlock = unlock_module or _load_unlock_module()
+        deadline = _deadline(clock)
+        dcv_sessions = _dcv_list(run, deadline, clock)
+        if len(dcv_sessions) > 512:
+            return _readiness_failure(record, "dcv_inventory_too_large")
+        record.update({
+            "dcv_inventory": "valid" if dcv_sessions else "empty",
+            "dcv_session_count": len(dcv_sessions),
+            "dcv_console_count": sum(item["type"] == "console" for item in dcv_sessions),
+            "dcv_virtual_count": sum(item["type"] == "virtual" for item in dcv_sessions),
+            "dcv_owner_state": _readiness_owner_state(dcv_sessions),
+            "connected_clients": "present" if any(
+                item["connections"] > 0 for item in dcv_sessions
+            ) else "none",
+        })
+        if record["connected_clients"] == "present":
+            return _readiness_failure(record, "dcv_client_connected")
+
+        login_run = _loginctl_runner(run)
+        graphical = _logind_sessions(unlock, login_run, deadline)
+        record["active_graphical_sessions"] = len(graphical)
+        if len(graphical) > 1:
+            record["x11_session"] = "ambiguous"
+            return _readiness_failure(record, "desktop_session_ambiguous")
+
+        if graphical:
+            try:
+                session = _target_session(graphical)
+            except RecoveryFailure as error:
+                record["x11_session"] = "unsupported"
+                if error.blocker == "desktop_session_lock_state_unknown":
+                    return _readiness_failure(record, error.blocker)
+                return _readiness_failure(record, error.blocker)
+            record["x11_session"] = "active"
+            record["desktop_lock_state"] = (
+                "locked" if session.locked == "yes" else "unlocked"
+            )
+            try:
+                dcv = _require_single_matching_dcv(session, dcv_sessions)
+            except RecoveryFailure as error:
+                record["display_match"] = "no"
+                return _readiness_failure(record, error.blocker)
+            record["display_match"] = "yes"
+            if dcv["type"] == "virtual":
+                xdcv = _xdcv_status(run, which)
+                record["xdcv"] = xdcv
+                if xdcv != "present":
+                    return _readiness_failure(
+                        record,
+                        "virtual_session_support_unavailable" if xdcv == "missing"
+                        else "virtual_session_support_unknown",
+                    )
+            else:
+                record["xdcv"] = "not_required"
+            record.update({"status": "ready", "blocker": "none",
+                           "candidate_branch": "reuse_existing"})
+            return record
+
+        record["x11_session"] = "absent"
+        record["desktop_lock_state"] = "unknown"
+        if len(dcv_sessions) > 1:
+            return _readiness_failure(record, "dcv_session_ambiguous")
+        if dcv_sessions:
+            session = dcv_sessions[0]
+            if session["owner"] != "ubuntu" or session["type"] != "console":
+                return _readiness_failure(record, "dcv_session_not_accepted")
+            record["display_match"] = "not_applicable"
+        else:
+            record["display_match"] = "not_applicable"
+
+        xdcv = _xdcv_status(run, which)
+        record["xdcv"] = xdcv
+        if xdcv != "present":
+            return _readiness_failure(
+                record,
+                "virtual_session_support_unavailable" if xdcv == "missing"
+                else "virtual_session_support_unknown",
+            )
+        record.update({
+            "status": "ready",
+            "blocker": "none",
+            "candidate_branch": (
+                "close_idle_console_create_virtual" if dcv_sessions
+                else "create_virtual"
+            ),
+        })
+        return record
+    except RecoveryFailure as error:
+        blocker = error.blocker
+    except Exception:
+        blocker = "readiness_failed"
+
+    if blocker.startswith("dcv_inventory_"):
+        record["dcv_inventory"] = (
+            "invalid" if blocker in {"dcv_inventory_invalid", "dcv_inventory_too_large"}
+            else "unavailable"
+        )
+    elif blocker.startswith("session_control_") or blocker.startswith("session_inventory_"):
+        record["active_graphical_sessions"] = 0
+    return _readiness_failure(record, blocker)
 
 
 def _write_result(action: str, dcv_type: str, xdcv: str) -> None:
@@ -337,7 +686,8 @@ def prepare(state_path_text: str, run: RUNNER = run_command,
             which: Callable[[str], str | None] = shutil.which,
             sleeper: Callable[[float], None] = time.sleep,
             clock: Callable[[], float] = time.monotonic,
-            *, test_owner_uid: int | None = None) -> dict[str, Any]:
+            *, replace_idle_console: bool = False,
+            test_owner_uid: int | None = None) -> dict[str, Any]:
     if os.geteuid() != 0 and test_owner_uid is None:
         raise RecoveryFailure("session_recovery_requires_root")
     owner_uid = 0 if test_owner_uid is None else test_owner_uid
@@ -345,10 +695,13 @@ def prepare(state_path_text: str, run: RUNNER = run_command,
     if os.path.lexists(state_path):
         raise RecoveryFailure("session_state_already_exists")
     unlock = _load_unlock_module()
+    login_run = _loginctl_runner(run)
     deadline = _deadline(clock)
     dcv_sessions = _dcv_list(run, deadline, clock)
     _check_no_clients(dcv_sessions)
-    active = _logind_sessions(unlock, run, deadline)
+    active = _logind_sessions(unlock, login_run, deadline)
+    if replace_idle_console and (active or not dcv_sessions):
+        raise RecoveryFailure("dcv_console_state_changed")
     if active:
         session = _target_session(active)
         dcv = _require_single_matching_dcv(session, dcv_sessions)
@@ -367,7 +720,7 @@ def prepare(state_path_text: str, run: RUNNER = run_command,
         })
         _write_state(state_path, state, create=True, owner_uid=owner_uid)
         try:
-            unlocked = unlock.ensure_unlocked(run)
+            unlocked = unlock.ensure_unlocked(login_run)
             if (unlocked.get("session_id") != session.session_id
                     or unlocked.get("display") != session.display):
                 raise RecoveryFailure("desktop_session_changed")
@@ -383,8 +736,11 @@ def prepare(state_path_text: str, run: RUNNER = run_command,
         raise RecoveryFailure("dcv_session_ambiguous")
     prior_console = ""
     if dcv_sessions:
+        if not replace_idle_console:
+            raise RecoveryFailure("dcv_console_replacement_not_enabled")
         console = dcv_sessions[0]
-        if console["owner"] != "ubuntu" or console["type"] != "console":
+        if (console["id"] != "console" or console["owner"] != "ubuntu"
+                or console["type"] != "console" or not console["storage_empty"]):
             raise RecoveryFailure("dcv_session_not_accepted")
         prior_console = console["id"]
 
@@ -411,7 +767,7 @@ def prepare(state_path_text: str, run: RUNNER = run_command,
         # Reconfirm the full inventory and the lack of a login session directly
         # before closing the pre-existing console.
         current = _dcv_list(run, deadline, clock)
-        current_active = _logind_sessions(unlock, run, deadline)
+        current_active = _logind_sessions(unlock, login_run, deadline)
         if current_active or not _inventory_matches(dcv_sessions, current):
             raise RecoveryFailure("dcv_console_state_changed")
         console = current[0]
@@ -422,10 +778,10 @@ def prepare(state_path_text: str, run: RUNNER = run_command,
         if remaining <= 0:
             raise RecoveryFailure("dcv_console_close_timeout")
         rc, _ = run(["dcv", "close-session", prior_console], min(10.0, remaining))
-        after = _dcv_list(run, deadline, clock)
+        after = _dcv_list(run, deadline, clock, after_close=prior_console)
         if any(item["id"] == prior_console for item in after) or after:
             raise RecoveryFailure("dcv_console_close_failed")
-        if _logind_sessions(unlock, run, deadline):
+        if _logind_sessions(unlock, login_run, deadline):
             raise RecoveryFailure("desktop_session_changed")
         # A nonzero close result is acceptable only when exact readback proves
         # the expected console is gone and the complete inventory is empty.
@@ -433,10 +789,10 @@ def prepare(state_path_text: str, run: RUNNER = run_command,
 
     # Recheck the full DCV and logind inventories immediately before the
     # virtual create request, including after an eligible console disposal.
-    before_create = _dcv_list(run, deadline, clock)
+    before_create = _dcv_list(run, deadline, clock, after_close=prior_console or None)
     if before_create:
         raise RecoveryFailure("dcv_session_state_changed")
-    if _logind_sessions(unlock, run, deadline):
+    if _logind_sessions(unlock, login_run, deadline):
         raise RecoveryFailure("desktop_session_changed")
     state["phase"] = "created_intent"
     _write_state(state_path, state, owner_uid=owner_uid)
@@ -456,21 +812,23 @@ def prepare(state_path_text: str, run: RUNNER = run_command,
 
     observed: dict[str, Any] | None = None
     while clock() < deadline:
-        current = _dcv_list(run, deadline, clock)
+        current = _dcv_list(run, deadline, clock, after_close=session_id if prior_console else None)
         matches = [item for item in current if item["id"] == session_id]
         if matches:
             if len(matches) != 1 or len(current) != 1:
                 raise RecoveryFailure("dcv_virtual_create_ambiguous")
-            observed = matches[0]
-            break
-        if rc != 0:
+            session = matches[0]
+            if (session["owner"] != "ubuntu" or session["type"] != "virtual"
+                    or session["connections"] != 0):
+                raise RecoveryFailure("dcv_virtual_session_not_accepted")
+            if session["display"]:
+                observed = session
+                break
+        elif rc != 0:
             raise RecoveryFailure("dcv_virtual_create_failed")
         sleeper(0.25)
     if observed is None:
         raise RecoveryFailure("dcv_virtual_start_timeout")
-    if (observed["owner"] != "ubuntu" or observed["type"] != "virtual"
-            or observed["connections"] != 0 or not DISPLAY_RE.fullmatch(observed["display"])):
-        raise RecoveryFailure("dcv_virtual_session_not_accepted")
     state["phase"] = "created"
     state["display"] = observed["display"]
     _write_state(state_path, state, owner_uid=owner_uid)
@@ -480,7 +838,7 @@ def prepare(state_path_text: str, run: RUNNER = run_command,
     logind_deadline = min(deadline, clock() + 25.0)
     logind_session = None
     while clock() < logind_deadline:
-        active = _logind_sessions(unlock, run, logind_deadline)
+        active = _logind_sessions(unlock, login_run, logind_deadline)
         matches = [item for item in active if item.name == "ubuntu" and item.session_type == "x11"
                    and item.display == observed["display"]]
         if len(matches) == 1 and len(active) == 1:
@@ -503,7 +861,7 @@ def prepare(state_path_text: str, run: RUNNER = run_command,
     })
     _write_state(state_path, state, owner_uid=owner_uid)
     try:
-        unlocked = unlock.ensure_unlocked_created(run, observed["display"])
+        unlocked = unlock.ensure_unlocked_created(login_run, observed["display"])
         if (unlocked.get("session_id") != logind_session.session_id
                 or unlocked.get("display") != observed["display"]
                 or unlocked.get("remote") != logind_session.remote):
@@ -517,6 +875,37 @@ def prepare(state_path_text: str, run: RUNNER = run_command,
     return {"action": "created", "type": "virtual", "xdcv": "present"}
 
 
+def _restore_idle_console(state_path: Path, state: dict[str, Any], run: RUNNER,
+                          login_run: RUNNER, unlock: Any, deadline: float,
+                          owner_uid: int) -> None:
+    """Keep recovery provenance until the configured console is verified."""
+    if state["prior_console_id"] != "console":
+        raise RecoveryFailure("dcv_console_restore_identity_invalid", cleanup=True)
+    if _logind_sessions(unlock, login_run, deadline):
+        raise RecoveryFailure("desktop_session_cleanup_unverified", cleanup=True)
+    inventory = _dcv_list(run, deadline, after_close=state["session_id"])
+    if not inventory:
+        if state["phase"] == "console_restore_dispatched":
+            raise RecoveryFailure("dcv_console_restore_ambiguous", cleanup=True)
+        state["phase"] = "console_restore_dispatched"
+        _write_state(state_path, state, owner_uid=owner_uid)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RecoveryFailure("dcv_console_restore_timeout", cleanup=True)
+        run([
+            "dcv", "create-session", "--type", "console", "--owner", "ubuntu",
+            "--name", "console", "--max-concurrent-clients", "1", "console",
+        ], min(12.0, remaining))
+        inventory = _dcv_list(run, deadline)
+    if (len(inventory) != 1 or inventory[0]["id"] != "console"
+            or inventory[0]["type"] != "console" or inventory[0]["owner"] != "ubuntu"
+            or inventory[0]["connections"] != 0 or not inventory[0]["storage_empty"]):
+        raise RecoveryFailure("dcv_console_restore_unverified", cleanup=True)
+    if _logind_sessions(unlock, login_run, deadline):
+        raise RecoveryFailure("desktop_session_cleanup_unverified", cleanup=True)
+    state_path.unlink()
+
+
 def cleanup(state_path_text: str, run: RUNNER = run_command,
             *, test_owner_uid: int | None = None) -> bool:
     if os.geteuid() != 0 and test_owner_uid is None:
@@ -525,6 +914,7 @@ def cleanup(state_path_text: str, run: RUNNER = run_command,
     state_path = _safe_state_path(state_path_text, owner_uid)
     state = _read_state(state_path, owner_uid=owner_uid)
     unlock = _load_unlock_module()
+    login_run = _loginctl_runner(run)
     deadline = _deadline()
     if state["action"] == "reused":
         if state["was_locked"]:
@@ -533,11 +923,11 @@ def cleanup(state_path_text: str, run: RUNNER = run_command,
                 state["display"], "user", "yes",
             )
             ok = unlock.restore_locked_session(
-                state["logind_session_id"], run, expected_identity,
+                state["logind_session_id"], login_run, expected_identity,
             )
             if not ok:
                 raise RecoveryFailure("desktop_session_lock_restore_failed", cleanup=True)
-        sessions = _logind_sessions(unlock, run, deadline)
+        sessions = _logind_sessions(unlock, login_run, deadline)
         matches = [item for item in sessions if item.session_id == state["logind_session_id"]]
         expected_locked = "yes" if state["was_locked"] else "no"
         if (len(matches) != 1 or len(sessions) != 1
@@ -559,21 +949,19 @@ def cleanup(state_path_text: str, run: RUNNER = run_command,
     # Only an identifier recorded before this operation's create request can
     # be closed. For an ambiguous create result, first prove the generated ID
     # is the exact Ubuntu-owned virtual session with no client connection.
-    inventory = _dcv_list(run, deadline)
+    aftermath = state["session_id"] if state["prior_console_id"] and state["phase"] in {
+        "created_intent", "virtual_close_dispatched", "console_restore_dispatched",
+    } else None
+    inventory = _dcv_list(run, deadline, after_close=aftermath)
     matches = [item for item in inventory if item["id"] == state["session_id"]]
     if not matches:
+        if state["prior_console_id"] and state["phase"] in {
+            "created_intent", "virtual_close_dispatched", "console_restore_dispatched",
+        }:
+            _restore_idle_console(state_path, state, run, login_run, unlock, deadline, owner_uid)
+            return True
         if state["phase"] == "created_intent":
-            # The create request was not issued. Accept only the exact untouched
-            # prior console, or an empty inventory after its approved close.
-            prior_console_untouched = (
-                bool(state["prior_console_id"])
-                and len(inventory) == 1
-                and inventory[0]["id"] == state["prior_console_id"]
-                and inventory[0]["owner"] == "ubuntu"
-                and inventory[0]["type"] == "console"
-                and inventory[0]["connections"] == 0
-            )
-            if inventory and not prior_console_untouched:
+            if inventory:
                 raise RecoveryFailure("dcv_virtual_cleanup_ambiguous", cleanup=True)
             state_path.unlink()
             return True
@@ -590,7 +978,7 @@ def cleanup(state_path_text: str, run: RUNNER = run_command,
             or len(inventory) != 1):
         raise RecoveryFailure("dcv_virtual_cleanup_identity_changed", cleanup=True)
     _check_no_clients(inventory)
-    active = _logind_sessions(unlock, run, deadline)
+    active = _logind_sessions(unlock, login_run, deadline)
     expected_display = state["display"] or dcv["display"]
     if not DISPLAY_RE.fullmatch(expected_display):
         raise RecoveryFailure("desktop_session_cleanup_unverified", cleanup=True)
@@ -629,7 +1017,7 @@ def cleanup(state_path_text: str, run: RUNNER = run_command,
     if state["was_locked"]:
         if not unlock.restore_created_session(
                 state["logind_session_id"], state["display"], state["remote"],
-                run, state["uid"]):
+                login_run, state["uid"]):
             raise RecoveryFailure("desktop_session_lock_restore_failed", cleanup=True)
     # The initial client check above protects the logind work. Re-read the
     # complete DCV inventory after lock restoration and immediately before
@@ -642,11 +1030,14 @@ def cleanup(state_path_text: str, run: RUNNER = run_command,
             or final_matches[0]["display"] != expected_display):
         raise RecoveryFailure("dcv_virtual_cleanup_identity_changed", cleanup=True)
     _check_no_clients(final_inventory)
+    if state["prior_console_id"]:
+        state["phase"] = "virtual_close_dispatched"
+        _write_state(state_path, state, owner_uid=owner_uid)
     rc, _ = run(["dcv", "close-session", state["session_id"]], 12.0)
-    after = _dcv_list(run, deadline)
+    after = _dcv_list(run, deadline, after_close=state["session_id"] if state["prior_console_id"] else None)
     if after:
         raise RecoveryFailure("dcv_virtual_close_failed", cleanup=True)
-    after_logind = _logind_sessions(unlock, run, deadline)
+    after_logind = _logind_sessions(unlock, login_run, deadline)
     if (inferred_session is not None
             and any(item.session_id == inferred_session.session_id for item in after_logind)):
         raise RecoveryFailure("desktop_session_close_unverified", cleanup=True)
@@ -654,7 +1045,10 @@ def cleanup(state_path_text: str, run: RUNNER = run_command,
             and any(item.display == expected_display for item in after_logind)):
         raise RecoveryFailure("desktop_session_close_unverified", cleanup=True)
     del rc
-    state_path.unlink()
+    if state["prior_console_id"]:
+        _restore_idle_console(state_path, state, run, login_run, unlock, deadline, owner_uid)
+    else:
+        state_path.unlink()
     return True
 
 
@@ -704,6 +1098,8 @@ class FakeWorld:
 
     def __call__(self, argv: list[str], _timeout: float) -> tuple[int, str]:
         self.calls.append(list(argv))
+        if argv[:1] == ["loginctl"]:
+            argv = argv[1:]
         if argv[:1] == ["dpkg-query"]:
             if self.activate_before_create:
                 self.login_records["9"] = _login_record(display=":5")
@@ -724,7 +1120,9 @@ class FakeWorld:
                 f"Session: {item['id']} (owner:{item['owner']} type:{item['type']} name:'{item.get('name', 'x')}')\n"
                 for item in self.dcv
             )
-            return 0, output + (output.splitlines(keepends=True)[0] if self.duplicate_list and output else "")
+            if not output:
+                return 0, "There are no sessions available.\n"
+            return 0, output + (output.splitlines(keepends=True)[0] if self.duplicate_list else "")
         if argv[:2] == ["dcv", "describe-session"] and argv[-1:] == ["--json"]:
             item = next((value for value in self.dcv if value["id"] == argv[2]), None)
             if item is None:
@@ -734,7 +1132,8 @@ class FakeWorld:
             return 0, json.dumps({
                 "id": item["id"], "owner": item["owner"], "type": item["type"],
                 "num-of-connections": item["connections"], "x11-display": item["display"],
-                "x11-authority": "/run/user/1000/dcv/session.xauth",
+                "x11-authority": item.get("authority", "/run/user/1000/dcv/session.xauth"),
+                "storage-root": item.get("storage-root", ""),
             })
         if argv[:2] == ["dcv", "close-session"] and len(argv) == 3:
             if self.close_noop:
@@ -745,6 +1144,9 @@ class FakeWorld:
                 self.login_records["9"] = _login_record(display=":5")
             self.closed.append(argv[2])
             return (1 if self.close_error else 0), ""
+        if argv[:4] == ["dcv", "create-session", "--type", "console"]:
+            self.dcv.append(_dcv_record())
+            return 0, ""
         if argv[:2] == ["dcv", "create-session"]:
             self.created += 1
             session_id = argv[-1]
@@ -816,380 +1218,6 @@ class FakeClock:
         self.value += max(seconds, 1.0)
 
 
-def self_test() -> None:
-    from tempfile import TemporaryDirectory
-
-    unlock = _load_unlock_module()
-
-    def invoke(world: FakeWorld, *, login_records: dict[str, dict[str, str]] | None = None,
-               expect: str | None = None, cleanup_after: bool = True,
-               clock: FakeClock | None = None) -> tuple[dict[str, Any] | None, Path | None]:
-        with TemporaryDirectory() as raw:
-            directory = Path(raw)
-            os.chmod(directory, 0o700)
-            state_path = directory / "session.json"
-            world.state_path = state_path
-            fake_clock = clock or FakeClock()
-            try:
-                result = prepare(
-                    str(state_path), world, world.which, fake_clock.sleep, fake_clock.now,
-                    test_owner_uid=os.getuid(),
-                )
-                if login_records is not None:
-                    world.login_records = login_records
-                if expect is not None:
-                    raise AssertionError(f"expected {expect}, got prepared")
-                state = _read_state(state_path, owner_uid=os.getuid())
-                assert result["action"] in {"created", "reused"}
-                if cleanup_after:
-                    cleanup(str(state_path), world, test_owner_uid=os.getuid())
-                    assert not state_path.exists()
-                return result, None
-            except RecoveryFailure as error:
-                if expect is None:
-                    raise
-                assert error.blocker == expect, (error.blocker, expect)
-                return None, state_path if state_path.exists() else None
-
-    try:
-        empty = FakeWorld()
-        result, _ = invoke(empty)
-        assert result == {"action": "created", "type": "virtual", "xdcv": "present"}
-        assert empty.created == 1 and len(empty.closed) == 1
-        assert empty.create_state_snapshot is not None
-        assert empty.create_state_snapshot["phase"] == "create_dispatched"
-        assert empty.create_state_mode == 0o600
-        create_command = next(call for call in empty.calls if call[:2] == ["dcv", "create-session"])
-        assert create_command[-1].startswith("lfp8-")
-        assert "--max-concurrent-clients" in create_command and create_command[create_command.index("--max-concurrent-clients") + 1] == "1"
-        assert empty.created == 1
-
-        locked_created = FakeWorld(created_locked="yes")
-        locked_result, _ = invoke(locked_created)
-        assert locked_result is not None and locked_result["action"] == "created"
-        assert any(call == ["lock-session", "11"] for call in locked_created.calls)
-        assert locked_created.login_records == {} and len(locked_created.closed) == 1
-
-        remote_no_virtual = FakeWorld(created_remote="no")
-        result, _ = invoke(remote_no_virtual)
-        assert result is not None and result["action"] == "created"
-        assert remote_no_virtual.login_records == {}
-
-        reuse = FakeWorld(
-            sessions=[_dcv_record()], login_records={"1": _login_record(locked="yes")},
-        )
-        result, _ = invoke(reuse)
-        assert result == {"action": "reused", "type": "console", "xdcv": "not_required"}
-        assert reuse.created == 0 and reuse.login_records["1"]["LockedHint"] == "yes"
-
-        reuse_unlocked = FakeWorld(
-            sessions=[_dcv_record()], login_records={"1": _login_record(locked="no")},
-        )
-        result, _ = invoke(reuse_unlocked)
-        assert result is not None and result["action"] == "reused"
-        assert not any(call[0] in {"unlock-session", "lock-session"} for call in reuse_unlocked.calls)
-
-        reuse_remote_no = FakeWorld(
-            sessions=[_dcv_record()], login_records={"1": _login_record(remote="no")},
-        )
-        invoke(reuse_remote_no, expect="desktop_session_not_accepted")
-        assert reuse_remote_no.created == 0 and reuse_remote_no.closed == []
-
-        idle_console = FakeWorld(sessions=[_dcv_record()])
-        result, _ = invoke(idle_console)
-        assert (result is not None and idle_console.closed[0] == "console"
-                and len(idle_console.closed) == 2 and idle_console.created == 1)
-
-        readback_close = FakeWorld(sessions=[_dcv_record()], close_error=True)
-        result, _ = invoke(readback_close)
-        assert result is not None and readback_close.created == 1
-        assert readback_close.closed[0] == "console"
-
-        active_before_create = FakeWorld()
-        active_before_create.activate_before_create = True
-        invoke(active_before_create, expect="desktop_session_changed")
-        assert active_before_create.created == 0 and active_before_create.closed == []
-
-        active_after_close = FakeWorld(sessions=[_dcv_record()])
-        active_after_close.activate_after_close = True
-        invoke(active_after_close, expect="desktop_session_changed")
-        assert active_after_close.created == 0 and active_after_close.closed == ["console"]
-
-        no_xdcv = FakeWorld(sessions=[_dcv_record()], xdcv=False)
-        invoke(no_xdcv, expect="virtual_session_support_unavailable")
-        assert no_xdcv.closed == [] and no_xdcv.created == 0
-        assert not any(call[:2] in (["dcv", "close-session"], ["dcv", "create-session"]) for call in no_xdcv.calls)
-
-        xdcv_unknown = FakeWorld(sessions=[_dcv_record()], dpkg_state="error")
-        invoke(xdcv_unknown, expect="virtual_session_support_unknown")
-        assert xdcv_unknown.closed == [] and xdcv_unknown.created == 0
-
-        connected = FakeWorld(sessions=[_dcv_record(connections=1)])
-        invoke(connected, expect="dcv_client_connected")
-        assert connected.closed == [] and connected.created == 0
-
-        ambiguous = FakeWorld(sessions=[_dcv_record(), _dcv_record(session_id="other", display=":1")])
-        invoke(ambiguous, expect="dcv_session_ambiguous")
-        assert ambiguous.closed == [] and ambiguous.created == 0
-
-        many_logind = FakeWorld(
-            login_records={"1": _login_record(), "2": _login_record(display=":1")},
-        )
-        invoke(many_logind, expect="desktop_session_ambiguous")
-        assert many_logind.created == 0 and many_logind.closed == []
-
-        no_dcv_for_active = FakeWorld(login_records={"1": _login_record()})
-        invoke(no_dcv_for_active, expect="dcv_session_ambiguous")
-        assert no_dcv_for_active.created == 0 and no_dcv_for_active.closed == []
-
-        collision = FakeWorld(sessions=[_dcv_record(session_id="lfp8-" + "0" * 32)])
-        with unittest.mock.patch.object(secrets, "token_hex", return_value="0" * 32):
-            invoke(collision, expect="dcv_session_id_unavailable")
-        assert collision.created == 0 and collision.closed == []
-
-        wrong_owner = FakeWorld(sessions=[_dcv_record(owner="other")])
-        invoke(wrong_owner, expect="dcv_session_not_accepted")
-        assert wrong_owner.closed == [] and wrong_owner.created == 0
-
-        mismatch = FakeWorld(
-            sessions=[_dcv_record()], login_records={"1": _login_record(display=":1")},
-        )
-        invoke(mismatch, expect="dcv_session_not_accepted")
-
-        malformed = FakeWorld(malformed_list=True)
-        invoke(malformed, expect="dcv_inventory_invalid")
-        assert malformed.created == 0 and malformed.closed == []
-
-        duplicate = FakeWorld(sessions=[_dcv_record()], duplicate_list=True)
-        invoke(duplicate, expect="dcv_inventory_invalid")
-        assert duplicate.created == 0 and duplicate.closed == []
-
-        malformed_describe = FakeWorld(sessions=[_dcv_record()], malformed_describe=True)
-        invoke(malformed_describe, expect="dcv_inventory_invalid")
-        assert malformed_describe.created == 0 and malformed_describe.closed == []
-
-        wrong_type = FakeWorld(sessions=[_dcv_record(session_type="unexpected")])
-        invoke(wrong_type, expect="dcv_inventory_invalid")
-        assert wrong_type.created == 0 and wrong_type.closed == []
-
-        create_error = FakeWorld(create_error=True)
-        result, _ = invoke(create_error)
-        assert result is not None and create_error.created == 1
-
-        # A nonzero create response is usable only when exact readback finds
-        # the one expected session; an absent session keeps the provenance.
-        ambiguous_create = FakeWorld(create_error=True, create_visible=False)
-        clock = FakeClock()
-        with TemporaryDirectory() as raw:
-            state_path = Path(raw) / "session.json"
-            os.chmod(Path(raw), 0o700)
-            ambiguous_create.state_path = state_path
-            try:
-                prepare(str(state_path), ambiguous_create, ambiguous_create.which,
-                        clock.sleep, clock.now, test_owner_uid=os.getuid())
-            except RecoveryFailure as error:
-                assert error.blocker == "dcv_virtual_create_failed"
-            else:
-                raise AssertionError("ambiguous create response was accepted without a session")
-            assert ambiguous_create.created == 1
-            try:
-                cleanup(str(state_path), ambiguous_create, test_owner_uid=os.getuid())
-            except RecoveryFailure as error:
-                assert error.blocker == "dcv_virtual_create_ambiguous"
-            else:
-                raise AssertionError("ambiguous create provenance was discarded")
-            assert state_path.exists() and ambiguous_create.closed == []
-
-        timed_out_create = FakeWorld(create_visible=False)
-        clock = FakeClock()
-        with TemporaryDirectory() as raw:
-            state_path = Path(raw) / "session.json"
-            os.chmod(Path(raw), 0o700)
-            timed_out_create.state_path = state_path
-            try:
-                prepare(str(state_path), timed_out_create, timed_out_create.which,
-                        clock.sleep, clock.now, test_owner_uid=os.getuid())
-            except RecoveryFailure as error:
-                assert error.blocker == "dcv_virtual_start_timeout"
-            else:
-                raise AssertionError("missing session did not time out")
-            assert timed_out_create.created == 1
-            try:
-                cleanup(str(state_path), timed_out_create, test_owner_uid=os.getuid())
-            except RecoveryFailure as error:
-                assert error.blocker == "dcv_virtual_create_ambiguous"
-            else:
-                raise AssertionError("timed-out create was not retained as ambiguous")
-            assert state_path.exists() and timed_out_create.closed == []
-
-        extra_created = FakeWorld(extra_on_create=True)
-        invoke(extra_created, expect="dcv_virtual_create_ambiguous")
-        assert extra_created.created == 1 and extra_created.closed == []
-
-        unexpected_owner = FakeWorld(created_owner="other")
-        invoke(unexpected_owner, expect="dcv_virtual_session_not_accepted")
-        assert unexpected_owner.created == 1 and unexpected_owner.closed == []
-
-        unexpected_type = FakeWorld(created_type="console")
-        invoke(unexpected_type, expect="dcv_virtual_session_not_accepted")
-        assert unexpected_type.created == 1 and unexpected_type.closed == []
-
-        close_noop = FakeWorld(sessions=[_dcv_record()], close_noop=True)
-        invoke(close_noop, expect="dcv_console_close_failed")
-        assert close_noop.created == 0 and close_noop.closed == []
-
-        cleanup_connected = FakeWorld(connect_before_cleanup=False)
-        with TemporaryDirectory() as raw:
-            state_path = Path(raw) / "session.json"
-            os.chmod(Path(raw), 0o700)
-            result = prepare(
-                str(state_path), cleanup_connected, cleanup_connected.which,
-                lambda _seconds: None, test_owner_uid=os.getuid(),
-            )
-            own = cleanup_connected.dcv[0]
-            own["connections"] = 1
-            try:
-                cleanup(str(state_path), cleanup_connected, test_owner_uid=os.getuid())
-            except RecoveryFailure as error:
-                assert error.blocker == "dcv_client_connected"
-                assert state_path.exists() and cleanup_connected.closed == []
-            else:
-                raise AssertionError("connected created session was closed")
-            assert result["action"] == "created"
-
-        connect_after_restore = FakeWorld(
-            created_locked="yes", connect_after_lock_restore=True,
-        )
-        with TemporaryDirectory() as raw:
-            state_path = Path(raw) / "session.json"
-            os.chmod(Path(raw), 0o700)
-            prepare(str(state_path), connect_after_restore, connect_after_restore.which,
-                    lambda _seconds: None, test_owner_uid=os.getuid())
-            assert connect_after_restore.login_records["11"]["LockedHint"] == "no"
-            try:
-                cleanup(str(state_path), connect_after_restore, test_owner_uid=os.getuid())
-            except RecoveryFailure as error:
-                assert error.blocker == "dcv_client_connected"
-                assert state_path.exists() and connect_after_restore.closed == []
-                assert connect_after_restore.client_injected_after_lock_restore
-                assert connect_after_restore.login_records["11"]["LockedHint"] == "yes"
-            else:
-                raise AssertionError("client arriving after lock restoration was closed")
-
-        disappeared = FakeWorld()
-        with TemporaryDirectory() as raw:
-            state_path = Path(raw) / "session.json"
-            os.chmod(Path(raw), 0o700)
-            prepare(str(state_path), disappeared, disappeared.which,
-                    lambda _seconds: None, test_owner_uid=os.getuid())
-            disappeared.dcv.clear()
-            try:
-                cleanup(str(state_path), disappeared, test_owner_uid=os.getuid())
-            except RecoveryFailure as error:
-                assert error.blocker == "dcv_virtual_session_missing"
-            else:
-                raise AssertionError("disappearing session was treated as a clean close")
-            assert state_path.exists() and disappeared.closed == []
-
-        extra_before_cleanup = FakeWorld()
-        with TemporaryDirectory() as raw:
-            state_path = Path(raw) / "session.json"
-            os.chmod(Path(raw), 0o700)
-            prepare(str(state_path), extra_before_cleanup, extra_before_cleanup.which,
-                    lambda _seconds: None, test_owner_uid=os.getuid())
-            extra_before_cleanup.dcv.append(_dcv_record(session_id="unexpected", display=":7"))
-            try:
-                cleanup(str(state_path), extra_before_cleanup, test_owner_uid=os.getuid())
-            except RecoveryFailure as error:
-                assert error.blocker == "dcv_virtual_cleanup_identity_changed"
-            else:
-                raise AssertionError("unexpected session appeared before cleanup")
-            assert state_path.exists() and extra_before_cleanup.closed == []
-
-        extra_login_before_cleanup = FakeWorld()
-        with TemporaryDirectory() as raw:
-            state_path = Path(raw) / "session.json"
-            os.chmod(Path(raw), 0o700)
-            prepare(str(state_path), extra_login_before_cleanup, extra_login_before_cleanup.which,
-                    lambda _seconds: None, test_owner_uid=os.getuid())
-            extra_login_before_cleanup.login_records["12"] = _login_record(display=":8")
-            try:
-                cleanup(str(state_path), extra_login_before_cleanup, test_owner_uid=os.getuid())
-            except RecoveryFailure as error:
-                assert error.blocker == "desktop_session_cleanup_unverified"
-            else:
-                raise AssertionError("unexpected active session appeared before cleanup")
-            assert state_path.exists() and extra_login_before_cleanup.closed == []
-
-        cleanup_close_failure = FakeWorld(close_noop=True)
-        with TemporaryDirectory() as raw:
-            state_path = Path(raw) / "session.json"
-            os.chmod(Path(raw), 0o700)
-            prepare(str(state_path), cleanup_close_failure, cleanup_close_failure.which,
-                    lambda _seconds: None, test_owner_uid=os.getuid())
-            try:
-                cleanup(str(state_path), cleanup_close_failure, test_owner_uid=os.getuid())
-            except RecoveryFailure as error:
-                assert error.blocker == "dcv_virtual_close_failed"
-            else:
-                raise AssertionError("failed close reported clean cleanup")
-            assert state_path.exists() and cleanup_close_failure.closed == []
-
-        interrupted_before_logind_record = FakeWorld()
-        with TemporaryDirectory() as raw:
-            state_path = Path(raw) / "session.json"
-            os.chmod(Path(raw), 0o700)
-            prepare(str(state_path), interrupted_before_logind_record,
-                    interrupted_before_logind_record.which, lambda _seconds: None,
-                    test_owner_uid=os.getuid())
-            state = _read_state(state_path, owner_uid=os.getuid())
-            state.update({"logind_session_id": "", "uid": "", "remote": ""})
-            _write_state(state_path, state, owner_uid=os.getuid())
-            cleanup(str(state_path), interrupted_before_logind_record,
-                    test_owner_uid=os.getuid())
-            assert not state_path.exists() and interrupted_before_logind_record.closed == [state["session_id"]]
-
-        replaced_login = FakeWorld()
-        with TemporaryDirectory() as raw:
-            state_path = Path(raw) / "session.json"
-            os.chmod(Path(raw), 0o700)
-            prepare(str(state_path), replaced_login, replaced_login.which,
-                    lambda _seconds: None, test_owner_uid=os.getuid())
-            replaced_login.login_records["11"]["Display"] = ":9"
-            try:
-                cleanup(str(state_path), replaced_login, test_owner_uid=os.getuid())
-            except RecoveryFailure as error:
-                assert error.blocker == "desktop_session_cleanup_unverified"
-            else:
-                raise AssertionError("replaced logind session was accepted")
-            assert state_path.exists() and replaced_login.closed == []
-
-        expired_calls: list[list[str]] = []
-        try:
-            _dcv_list(lambda argv, _timeout: (expired_calls.append(argv) or (0, "")),
-                      time.monotonic() - 1)
-        except RecoveryFailure as error:
-            assert error.blocker == "dcv_inventory_timeout"
-        else:
-            raise AssertionError("expired inventory deadline was accepted")
-        assert expired_calls == []
-
-        class SignalExit(Exception):
-            pass
-
-        try:
-            with unittest.mock.patch.object(os, "write", lambda *_args: 1), \
-                    unittest.mock.patch.object(os, "_exit", lambda status: (_ for _ in ()).throw(SignalExit(status))):
-                handle_signal(signal.SIGTERM, None)
-        except SignalExit as error:
-            assert error.args == (22,)
-        else:
-            raise AssertionError("signal handler did not exit with the bounded failure code")
-    finally:
-        pass
-    print("session recovery controls: pass (all DCV/logind operations injected)")
-
-
 def _emit_blocked(blocker: str, *, xdcv: str = "unknown", action: str = "blocked",
                   dcv_type: str = "unknown", cleanup_state: str = "pass") -> None:
     print(json.dumps({
@@ -1208,12 +1236,28 @@ def main(argv: list[str] | None = None) -> int:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--prepare", action="store_true")
     group.add_argument("--cleanup", action="store_true")
+    group.add_argument("--readiness", action="store_true")
     group.add_argument("--self-test", action="store_true")
     parser.add_argument("--state-file")
+    parser.add_argument("--replace-idle-console", action="store_true")
     args = parser.parse_args(argv)
     if args.self_test:
-        self_test()
+        import runpy
+
+        controls = runpy.run_path(str(Path(__file__).with_name("session-recovery-controls.py")),
+                                init_globals=globals())
+        controls["self_test"]()
         return 0
+    if args.readiness:
+        try:
+            record = inspect_readiness()
+            print(json.dumps(record, sort_keys=True, separators=(",", ":")))
+            return 0 if record["status"] == "ready" else 22
+        except Exception:
+            print(json.dumps(_readiness_failure(
+                _readiness_record(), "readiness_failed",
+            ), sort_keys=True, separators=(",", ":")))
+            return 22
     if not args.state_file:
         print("session recovery state file required", file=sys.stderr)
         return 22
@@ -1223,7 +1267,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.cleanup:
             cleanup(args.state_file)
             return 0
-        outcome = prepare(args.state_file)
+        outcome = prepare(args.state_file, replace_idle_console=args.replace_idle_console)
         _write_result(outcome["action"], outcome["type"], outcome["xdcv"])
         return 0
     except RecoveryFailure as error:

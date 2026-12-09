@@ -2,6 +2,12 @@
 # supervisor. AppKit owns the NSRunningApplication; this file never signals an
 # application PID.
 
+native_smoke_nes_path_marker=private-rom-path-sentinel
+
+native_smoke_nes_fixture_dir() {
+  printf '%s/%s/nes-fixtures\n' "$1" "$native_smoke_nes_path_marker"
+}
+
 # Parse the supervisor's atomic status record. The app exit code is unavailable
 # through NSRunningApplication, so `terminated` means only that the exact
 # returned instance reports isTerminated. Result markers are validated
@@ -230,6 +236,19 @@ native_smoke_cleanup_failed_run() {
 
   if "$smoke_stop_supervisor_command"; then
     "$smoke_preserve_scratch_command" "$smoke_scratch_path" || true
+    smoke_fixture_dir=$(native_smoke_nes_fixture_dir "$smoke_scratch_path")
+    # A symlink above the fixture directory could redirect recursive removal.
+    if [ -d "$smoke_scratch_path" ] &&
+        [ ! -L "$smoke_scratch_path" ] &&
+        [ ! -L "${smoke_fixture_dir%/*}" ] &&
+        [ -d "$smoke_fixture_dir" ]; then
+      if /bin/rm -rf -- "$smoke_fixture_dir"; then
+        echo 'native host smoke: removed generated NES fixtures after exact app termination' >&2
+      else
+        echo 'native host smoke: could not remove generated NES fixtures' >&2
+        return 1
+      fi
+    fi
     return 0
   else
     smoke_stop_status=$?

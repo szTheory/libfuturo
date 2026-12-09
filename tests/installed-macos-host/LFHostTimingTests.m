@@ -15,8 +15,31 @@
 #include <stdlib.h>
 #include <string.h>
 
+static int fail(const char *message);
+
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+@interface LFHostSession (NESCadenceTesting)
+- (BOOL)verifyExperimentalNESCadenceForTesting;
+@end
+
+static int check_nes_cadence_policy(void) {
+  LFHostSession *session = [[LFHostSession alloc]
+      initWithFrameHandler:^(LFHostFrame *frame) { (void)frame; }];
+  if (session == nil || ![session verifyExperimentalNESCadenceForTesting]) {
+    return fail("NES 60/1 rational host cadence from 0/0 provider cadence");
+  }
+  (void)puts("host_nes_timing: core-cadence=0/0 host-rate=60/1 deadlines=1..120,long-ordinal drift=none rounding=ceil bounded result=pass");
+  return EXIT_SUCCESS;
+}
+#endif
+
+#if defined(LF_HOST_PROFILE_PAL)
+static const uint64_t kRateNumerator = UINT64_C(3546894);
+static const uint64_t kRateDenominator = UINT64_C(71051);
+#else
 static const uint64_t kRateNumerator = UINT64_C(39375000);
 static const uint64_t kRateDenominator = UINT64_C(656711);
+#endif
 static const uint64_t kNanosecondsPerSecond = UINT64_C(1000000000);
 
 typedef struct {
@@ -120,6 +143,27 @@ static BOOL read_scheduler(LFHostSession *session, uint64_t *index,
     completed = YES;
   }];
   return run_loop_until(^{ return completed; }, 2.0);
+}
+
+static BOOL read_paused(LFHostSession *session, BOOL *paused) {
+  __block BOOL completed = NO;
+  [session readPauseStateForTesting:^(BOOL isPaused) {
+    *paused = isPaused;
+    completed = YES;
+  }];
+  return run_loop_until(^{ return completed; }, 2.0);
+}
+
+static BOOL set_paused(LFHostSession *session, BOOL paused) {
+  __block BOOL completed = NO;
+  __block BOOL success = NO;
+  [session setSteadyUpdatesPaused:paused
+                       completion:^(BOOL changed, NSError *error) {
+    (void)error;
+    success = changed;
+    completed = YES;
+  }];
+  return run_loop_until(^{ return completed; }, 2.0) && success;
 }
 
 static BOOL set_audio_muted_and_wait(LFHostSession *session,
@@ -576,12 +620,318 @@ static BOOL run_stale_callback_history(NSString *fixturePath) {
   }
 }
 
+static BOOL run_pause_resume_history(NSString *fixturePath) {
+  NSObject *clockLock = [[NSObject alloc] init];
+  NSObject *traceLock = [[NSObject alloc] init];
+  __block uint64_t fakeNow = UINT64_C(9000000000);
+  __block NSUInteger advances = 0U;
+  LFHostClock clock = ^uint64_t{
+    @synchronized(clockLock) {
+      return fakeNow;
+    }
+  };
+  LFHostSessionObserver observer = ^(LFHostSessionEvent event,
+                                     LFHostFrame *frame,
+                                     NSData *audioSamples,
+                                     NSUInteger audioCapacity,
+                                     uint32_t inputButtons) {
+    (void)frame;
+    (void)audioSamples;
+    (void)audioCapacity;
+    (void)inputButtons;
+    if (event == LFHostSessionEventAdvanceStarted) {
+      @synchronized(traceLock) {
+        ++advances;
+      }
+    }
+  };
+  LFHostSession *session = [[LFHostSession alloc]
+      initWithFrameHandler:^(LFHostFrame *frame) { (void)frame; }
+                  callbackQueue:dispatch_get_main_queue()
+                          clock:clock
+                       observer:observer];
+  if (session == nil || ![session enableManualTimerDeliveryForTesting] ||
+      !open_session(session, fixturePath) || !start_steady(session)) {
+    [session stopWithCompletion:nil];
+    return NO;
+  }
+
+  uint64_t initialIndex = 0U;
+  uint64_t initialDeadline = 0U;
+  BOOL active = NO;
+  if (!read_scheduler(session, &initialIndex, &initialDeadline, &active) ||
+      !active || initialIndex != 1U || initialDeadline == 0U ||
+      !set_paused(session, YES)) {
+    [session stopWithCompletion:nil];
+    return NO;
+  }
+  BOOL paused = NO;
+  uint64_t pausedIndex = 0U;
+  uint64_t pausedDeadline = UINT64_MAX;
+  if (!read_paused(session, &paused) || !paused ||
+      !read_scheduler(session, &pausedIndex, &pausedDeadline, &active) ||
+      active || pausedDeadline != 0U || pausedIndex != initialIndex) {
+    [session stopWithCompletion:nil];
+    return NO;
+  }
+
+  @synchronized(clockLock) {
+    fakeNow += UINT64_C(10000000000);
+  }
+  __block BOOL pausedTimerDone = NO;
+  [session deliverTimerForTestingWithCompletion:^{
+    pausedTimerDone = YES;
+  }];
+  if (!run_loop_until(^{ return pausedTimerDone; }, 2.0)) {
+    [session stopWithCompletion:nil];
+    return NO;
+  }
+  @synchronized(traceLock) {
+    if (advances != 1U) {
+      [session stopWithCompletion:nil];
+      return NO;
+    }
+  }
+
+  uint64_t resumeOrigin = 0U;
+  @synchronized(clockLock) {
+    resumeOrigin = fakeNow;
+  }
+  if (!set_paused(session, NO)) {
+    [session stopWithCompletion:nil];
+    return NO;
+  }
+  uint64_t resumedIndex = 0U;
+  uint64_t resumedDeadline = 0U;
+  uint64_t expectedDeadline = 0U;
+  if (!reference_deadline(resumeOrigin, 1U, &expectedDeadline) ||
+      !read_scheduler(session, &resumedIndex, &resumedDeadline, &active) ||
+      !active || resumedIndex != 1U || resumedDeadline != expectedDeadline ||
+      !read_paused(session, &paused) || paused) {
+    [session stopWithCompletion:nil];
+    return NO;
+  }
+
+  @synchronized(clockLock) {
+    fakeNow = expectedDeadline;
+  }
+  if (!fire_timer(session, NULL) ||
+      !scheduler_advanced_after(session, resumeOrigin, 1U) ||
+      !set_paused(session, YES)) {
+    [session stopWithCompletion:nil];
+    return NO;
+  }
+  __block BOOL stopped = NO;
+  [session stopWithCompletion:^{
+    stopped = YES;
+  }];
+  const BOOL stopFinished = run_loop_until(^{ return stopped; }, 5.0);
+  @synchronized(traceLock) {
+    return stopFinished && advances == 2U;
+  }
+}
+
+#if defined(LF_HOST_PROFILE_PAL)
+static int run_pal_timing_test(const char *fixtureArgument) {
+  if (fixtureArgument == NULL || fixtureArgument[0] == '\0') {
+    return fail("PAL fixture argument");
+  }
+  (void)[NSApplication sharedApplication];
+  NSObject *clockLock = [[NSObject alloc] init];
+  __block uint64_t fakeNow = UINT64_C(4000000000);
+  __block NSUInteger advances = 0U;
+  __block NSUInteger finished = 0U;
+  __block BOOL outputValid = YES;
+  __block LFTimingTrace trace = {0};
+  LFHostClock clock = ^uint64_t{
+    @synchronized(clockLock) {
+      return fakeNow;
+    }
+  };
+  LFHostSessionObserver observer = ^(LFHostSessionEvent event,
+                                     LFHostFrame *frame,
+                                     NSData *audioSamples,
+                                     NSUInteger audioCapacity,
+                                     uint32_t inputButtons) {
+    (void)inputButtons;
+    if (event == LFHostSessionEventAdvanceStarted) {
+      ++advances;
+    } else if (event == LFHostSessionEventAdvanceFinished) {
+      ++finished;
+      if (frame == nil || audioSamples == nil || audioCapacity != 962U ||
+          frame.rawIndices.length != (NSUInteger)320U * (NSUInteger)292U ||
+          frame.displaySurface.width != 320U ||
+          frame.displaySurface.height != 292U ||
+          frame.audioProducedSamples > 962U) {
+        outputValid = NO;
+      }
+    }
+  };
+  LFHostSession *session = [[LFHostSession alloc]
+      initWithFrameHandler:^(LFHostFrame *frame) { (void)frame; }
+             callbackQueue:dispatch_get_main_queue()
+                     clock:clock
+                  observer:observer];
+  if (session == nil || ![session enableManualTimerDeliveryForTesting] ||
+      !open_session(session,
+                    [NSString stringWithUTF8String:fixtureArgument]) ||
+      !start_steady(session)) {
+    return fail("PAL open and timer startup");
+  }
+
+  const uint64_t origin = fakeNow;
+  uint64_t index = 0U;
+  uint64_t deadline = 0U;
+  BOOL active = NO;
+  uint64_t expectedDeadline = 0U;
+  NSUInteger completedTimers = 0U;
+  if (!reference_deadline(origin, 1U, &expectedDeadline) ||
+      !read_scheduler(session, &index, &deadline, &active) || !active ||
+      index != 1U || deadline != expectedDeadline) {
+    return fail("PAL first rational deadline");
+  }
+
+  fakeNow = expectedDeadline - 1U;
+  if (!fire_timer(session, &completedTimers) || advances != 1U ||
+      !read_scheduler(session, &index, &deadline, &active) || !active ||
+      index != 1U || deadline != expectedDeadline) {
+    return fail("PAL deadline minus-one boundary");
+  }
+  fakeNow = expectedDeadline;
+  if (!fire_timer(session, &completedTimers) || advances != 2U ||
+      !reference_deadline(origin, 2U, &expectedDeadline) ||
+      !read_scheduler(session, &index, &deadline, &active) || !active ||
+      index != 2U || deadline != expectedDeadline) {
+    return fail("PAL deadline equality boundary");
+  }
+  fakeNow = expectedDeadline + 1U;
+  if (!fire_timer(session, &completedTimers) || advances != 3U ||
+      !reference_deadline(origin, 3U, &expectedDeadline) ||
+      !read_scheduler(session, &index, &deadline, &active) || !active ||
+      index != 3U || deadline != expectedDeadline) {
+    return fail("PAL deadline plus-one boundary");
+  }
+
+  fakeNow = origin + UINT64_C(500000000);
+  if (!fire_timer(session, &completedTimers) || advances != 4U) {
+    return fail("PAL overdue delivery advances once");
+  }
+  uint64_t expectedIndex = 4U;
+  do {
+    if (!reference_deadline(origin, expectedIndex, &expectedDeadline)) {
+      return fail("PAL overdue reference overflow");
+    }
+    if (expectedDeadline > fakeNow) {
+      break;
+    }
+    ++expectedIndex;
+  } while (expectedIndex < 10000U);
+  if (expectedIndex >= 10000U ||
+      !read_scheduler(session, &index, &deadline, &active) || !active ||
+      index != expectedIndex || deadline != expectedDeadline ||
+      !outputValid || finished != advances || completedTimers != 4U) {
+    return fail("PAL overdue rational recovery and full output bounds");
+  }
+  if (!close_session(session, clockLock, &trace)) {
+    return fail("PAL stop drains timer and session");
+  }
+
+  NSObject *faultClockLock = [[NSObject alloc] init];
+  __block uint64_t faultNow = UINT64_C(8000000000);
+  __block NSUInteger faultAdvances = 0U;
+  __block NSUInteger faultFinishes = 0U;
+  __block NSUInteger faultDestroys = 0U;
+  __block NSUInteger faultReleases = 0U;
+  __block BOOL rejectedSteadyOutput = NO;
+  LFHostClock faultClock = ^uint64_t{
+    @synchronized(faultClockLock) {
+      return faultNow;
+    }
+  };
+  LFHostSessionObserver faultObserver = ^(LFHostSessionEvent event,
+                                          LFHostFrame *frame,
+                                          NSData *audioSamples,
+                                          NSUInteger audioCapacity,
+                                          uint32_t inputButtons) {
+    (void)audioSamples;
+    (void)audioCapacity;
+    (void)inputButtons;
+    if (event == LFHostSessionEventAdvanceStarted) {
+      ++faultAdvances;
+    } else if (event == LFHostSessionEventAdvanceFinished) {
+      ++faultFinishes;
+      if (faultAdvances > 1U && frame == nil) {
+        rejectedSteadyOutput = YES;
+      }
+    } else if (event == LFHostSessionEventInstanceDestroyed) {
+      ++faultDestroys;
+    } else if (event == LFHostSessionEventOutputBuffersReleased) {
+      ++faultReleases;
+    }
+  };
+  LFHostSession *faultSession = [[LFHostSession alloc]
+      initWithFrameHandler:^(LFHostFrame *frame) { (void)frame; }
+             callbackQueue:dispatch_get_main_queue()
+                     clock:faultClock
+                  observer:faultObserver];
+  LFHostSessionResultMutation rejectSteadyResult = ^(lf_run_result *result) {
+    result->actual_units = 0U;
+  };
+  uint64_t faultIndex = 0U;
+  uint64_t faultDeadline = 0U;
+  BOOL faultActive = NO;
+  __block LFTimingTrace faultTrace = {0};
+  NSUInteger faultTimers = 0U;
+  if (faultSession == nil ||
+      ![faultSession enableManualTimerDeliveryForTesting] ||
+      !open_session(faultSession,
+                    [NSString stringWithUTF8String:fixtureArgument]) ||
+      ![faultSession armResultMutationForTesting:rejectSteadyResult] ||
+      !start_steady(faultSession) ||
+      !read_scheduler(faultSession, &faultIndex, &faultDeadline, &faultActive) ||
+      !faultActive || faultIndex != 1U ||
+      !reference_deadline(faultNow, 1U, &expectedDeadline) ||
+      faultDeadline != expectedDeadline) {
+    return fail("PAL steady-failure setup");
+  }
+  faultNow = faultDeadline;
+  if (!fire_timer(faultSession, &faultTimers) ||
+      !close_session(faultSession, faultClockLock, &faultTrace) ||
+      faultAdvances != 2U || faultFinishes != 2U || !rejectedSteadyOutput ||
+      faultDestroys != 1U || faultReleases != 1U || faultTimers != 1U ||
+      !fire_timer(faultSession, &faultTimers) || faultAdvances != 2U ||
+      faultTimers != 2U) {
+    return fail("PAL steady failure stops output and drains once");
+  }
+  (void)printf("host_pal_timing: cadence=3546894/71051 "
+               "boundary=minus-one,equal,plus-one overdue=skip rational=exact "
+               "steady-failure=cleanup-once stale=none "
+               "result=pass\n");
+  return EXIT_SUCCESS;
+}
+#endif
+
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+    if (argc == 2 && argv[1] != NULL &&
+        strcmp(argv[1], "--nes-timing") == 0) {
+      return check_nes_cadence_policy();
+    }
+#endif
+#if defined(LF_HOST_PROFILE_PAL)
+    if (argc != 2 || argv[1] == NULL) {
+      return fail("PAL fixture argument");
+    }
+    return run_pal_timing_test(argv[1]);
+#else
     if (argc != 2 || argv[1] == NULL || argv[1][0] == '\0') {
       return fail("fixture argument");
     }
     (void)[NSApplication sharedApplication];
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+    if (check_nes_cadence_policy() != EXIT_SUCCESS) return EXIT_FAILURE;
+#endif
 
     NSObject *clockLock = [[NSObject alloc] init];
     NSObject *traceLock = [[NSObject alloc] init];
@@ -1077,6 +1427,10 @@ int main(int argc, const char *argv[]) {
             [NSString stringWithUTF8String:argv[1]])) {
       return fail("old session callbacks must not affect a later session");
     }
+    if (!run_pause_resume_history(
+            [NSString stringWithUTF8String:argv[1]])) {
+      return fail("pause stops guest work and resume reanchors scheduling");
+    }
     LFAudioMuteProgress muteProgress = {0};
     if (!run_audio_close_history(
             [NSString stringWithUTF8String:argv[1]], &muteProgress)) {
@@ -1097,5 +1451,6 @@ int main(int argc, const char *argv[]) {
         (unsigned long)muteProgress.mutedAdvances,
         (unsigned long)muteProgress.unmutedAdvances);
     return EXIT_SUCCESS;
+#endif
   }
 }

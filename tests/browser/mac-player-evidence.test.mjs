@@ -4,6 +4,7 @@ import test from "node:test";
 import { validateMacPlayerEvidence, REQUIRED_SCENARIOS } from "./mac-player-evidence.mjs";
 
 const ASSETS = ["index.html", "player.mjs", "player.css", "player-wasm.mjs", "player-wasm.wasm", "NOTICE-palette.md"];
+const SDK_IMAGE = "emscripten/emsdk:7.0.0@sha256:6bd7aef93408b10bf7b36642cb7c91119b302f720b9ec2d20439f73cf07fe894";
 const sha = value => createHash("sha256").update(value).digest("hex");
 const clone = value => structuredClone(value);
 
@@ -12,6 +13,8 @@ function evidence() {
   const build = {
     schema_version: 1, status: "mac-player-build-pass", run_id: "20261121T120000Z-1234",
     source: { revision: "a".repeat(40), tree: "b".repeat(40), snapshot_kind: "worktree-snapshot", checkout_head: "c".repeat(40) },
+    host: { os: "macOS", architecture: "arm64", browser: "not-run", hardware: "not-run" },
+    sdk: { image: SDK_IMAGE, requested_platform: "linux/amd64", resolved_platform: "linux/amd64", docker_daemon_platform: "linux/aarch64" },
     package: { core: "muhtari", version: "0.10.0", source_revision: "d5fd241e3f4d701d73867cc2e465c56a6fe6793d",
       api_revision: 7, abi_revision: 1, behavior_revision: 6, profile_id: "muhtari-ntsc-v1",
       configuration_id: "muhtari-ntsc-joystick-default", config_sha256: sha("config"),
@@ -21,8 +24,10 @@ function evidence() {
   const origin = "http://127.0.0.1:42917/";
   const assetMap = Object.fromEntries(ASSETS.map(name => [name, { ...files[name] }]));
   const browserAssetNames = ASSETS.filter(name => name !== "NOTICE-palette.md");
+  const mimeFor = name => name.endsWith(".wasm") ? "application/wasm" : name.endsWith(".css") ? "text/css" :
+    name.endsWith(".html") ? "text/html" : "text/javascript";
   const network = browserAssetNames.map(name => ({ url: new URL(name === "index.html" ? "/" : `/${name}`, origin).href,
-    method: "GET", status: 200, mime: name.endsWith(".wasm") ? "application/wasm" : "text/javascript" }));
+    method: "GET", status: 200, mime: mimeFor(name) }));
   const servedBodyHashes = Object.fromEntries(ASSETS.map(name => [new URL(name === "index.html" ? "/" : `/${name}`, origin).href, files[name]]));
   const details = {
     server_assets_identity: { only_fixed_assets: true },
@@ -31,13 +36,14 @@ function evidence() {
     frame_audio_oracle: { dimensions: "320x242", first_partial_pcm_samples: 54, sample_rate: 48000, channels: 1,
       pcm_sha256: ["fb41844364ec4a777d23f430416dd2ad5d8d4140824e9e56b96ded43b830854b",
         "2c8ebfc099b8c89d6b332be438b0efe5a72a957582ffa273baf3f6b1de1e829e"] },
-    keyboard_console_input: { focused_key_events: 8 },
+    keyboard_console_input: { focused_key_events: 8, shift_tab_unhandled: true,
+      shift_tab_target: "select-console", forward_tab_unhandled: true },
     pause_visibility_resume_stop: { stop: { pending: 0 } },
     privacy_network_storage: { storage_calls: 0 },
     accessibility_layout: { at_320_css_pixels: { width: 320, scroll: 320 } },
     browser_zoom_200: { observed: true, ratio: 2, css_width: 320 },
     cleanup: { browser_processes_retired: true, browser_profile_removed: true, browser_home_removed: true,
-      generated_fixtures_removed: true, browser_extraction_removed: true },
+      generated_fixtures_removed: true, browser_extraction_removed: true, prior_foreground_process_restored: true },
   };
   const browser = {
     schema_version: 1, status: "qualified", mode: "qualify", run_id: "20261121T120020Z-acde1234",
@@ -86,19 +92,41 @@ const mutations = [
   ["wrong API revision", report => { report.package.api_revision = 8; }],
   ["wrong browser digest", report => { report.browser.archive_sha256 = "0".repeat(64); }],
   ["system keychain mode", report => { report.browser.keychain_mode = "system"; }],
+  ["wrong Wasm MIME", report => { report.observations.network.find(row => row.url.endsWith(".wasm")).mime = "application/octet-stream"; }],
+  ["missing response MIME", report => { delete report.observations.network.find(row => row.url.endsWith(".wasm")).mime; }],
   ["missing cleanup", report => { report.cleanup.generated_fixtures_removed = false; }],
+  ["missing prior foreground restoration", report => { report.cleanup.prior_foreground_process_restored = false; }],
   ["browser home remains", report => { report.cleanup.browser_home_removed = false; }],
   ["extra built asset", report => { report.assets.extra = { bytes: 1, sha256: sha("extra") }; }],
   ["unapproved network URL", report => { report.observations.network[0].url = "https://example.invalid/content.a78"; }],
   ["mismatched served bytes", report => { report.observations.served_body_hashes[report.observations.network[0].url].sha256 = "0".repeat(64); }],
   ["zoom was not observed", report => { report.scenarios.find(row => row.name === "browser_zoom_200").details.observed = false; }],
+  ["missing Shift+Tab observation", report => {
+    delete report.scenarios.find(row => row.name === "keyboard_console_input").details.shift_tab_unhandled;
+  }],
   ["stale build fingerprint", report => { report.build_report_sha256 = "0".repeat(64); }],
 ];
 
 for (const [name, mutate] of mutations) {
   test(`rejects ${name}`, () => {
     const { build, browser } = evidence();
-    mutate(browser);
+    mutate(browser, build);
+    assert.throws(() => validateMacPlayerEvidence("qualify", build, browser), /Mac player evidence rejected/);
+  });
+}
+
+const buildMutations = [
+  ["missing native host identity", build => { delete build.host; }],
+  ["non-native host architecture", build => { build.host.architecture = "x86_64"; }],
+  ["wrong pinned SDK image", build => { build.sdk.image = "emscripten/emsdk:latest"; }],
+  ["wrong resolved SDK platform", build => { build.sdk.resolved_platform = "linux/arm64"; }],
+];
+
+for (const [name, mutate] of buildMutations) {
+  test(`rejects ${name}`, () => {
+    const { build, browser } = evidence();
+    mutate(build);
+    browser.build_report_sha256 = sha(`${JSON.stringify(build, null, 2)}\n`);
     assert.throws(() => validateMacPlayerEvidence("qualify", build, browser), /Mac player evidence rejected/);
   });
 }

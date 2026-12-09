@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-SCRIPT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd -P)
+SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 . "$SCRIPT_DIR/native-smoke-cleanup.sh"
 CONTROL_DIR=$(/usr/bin/mktemp -d "${TMPDIR:-/tmp}/native-smoke-controls.XXXXXX")
 CONTROL_STATUS=$CONTROL_DIR/status.txt
@@ -267,7 +267,7 @@ fi
 reset_control_case graceful
 if native_smoke_cleanup_failed_run \
     fake_stop_supervised_app fake_preserve_scratch \
-    /tmp/native-smoke-failed-confirmed; then
+    "$CONTROL_DIR/failed-confirmed"; then
   :
 else
   echo 'failed run cleanup rejected confirmed app termination' >&2
@@ -275,7 +275,7 @@ else
 fi
 [ "$CONTROL_STATE" = terminated ]
 [ "$CONTROL_REAPED" -eq 1 ]
-[ "$CONTROL_PRESERVED" = /tmp/native-smoke-failed-confirmed ]
+[ "$CONTROL_PRESERVED" = "$CONTROL_DIR/failed-confirmed" ]
 [ -z "$CONTROL_REMOVED" ]
 
 reset_control_case graceful
@@ -295,3 +295,108 @@ fi
 [ -z "$CONTROL_MARKER" ]
 
 printf 'native_smoke_cleanup_controls: state=exact-instance result=required termination=normal,force grace=bounded scratch=preserved-on-failure,unknown result=pass\n'
+
+if [ "${1:-}" = --protocol-only ]; then
+  exit 0
+fi
+
+KNOWN_SCRATCH=$CONTROL_DIR/known
+KNOWN_FIXTURES=$(native_smoke_nes_fixture_dir "$KNOWN_SCRATCH")
+/bin/mkdir -p "$KNOWN_FIXTURES"
+: > "$KNOWN_FIXTURES/generated.nes"
+reset_control_case graceful
+native_smoke_cleanup_failed_run \
+  fake_stop_supervised_app fake_preserve_scratch "$KNOWN_SCRATCH"
+[ -d "$KNOWN_SCRATCH" ] && [ ! -e "$KNOWN_FIXTURES" ] || {
+  echo 'native host smoke: confirmed failed-run cleanup did not remove only the generated fixtures' >&2
+  exit 1
+}
+
+UNKNOWN_SCRATCH=$CONTROL_DIR/unknown
+UNKNOWN_FIXTURES=$(native_smoke_nes_fixture_dir "$UNKNOWN_SCRATCH")
+/bin/mkdir -p "$UNKNOWN_FIXTURES"
+: > "$UNKNOWN_FIXTURES/generated.nes"
+reset_control_case graceful
+CONTROL_STATE=unknown
+write_control_state
+if native_smoke_cleanup_failed_run \
+    fake_stop_supervised_app fake_preserve_scratch "$UNKNOWN_SCRATCH"; then
+  echo 'native host smoke: failed-run cleanup accepted unknown app state' >&2
+  exit 1
+else
+  [ "$?" -eq 2 ]
+fi
+[ -f "$UNKNOWN_FIXTURES/generated.nes" ] || {
+  echo 'native host smoke: unknown-state fixtures were removed' >&2
+  exit 1
+}
+
+OUTSIDE_FIXTURES=$CONTROL_DIR/outside/nes-fixtures
+CONTROL_BUNDLE=$CONTROL_DIR/missing-info.app
+CONTROL_SUPERVISOR=$CONTROL_DIR/fake-supervisor
+CONTROL_SCRIPTS=$CONTROL_DIR/scripts
+/bin/mkdir -p "$OUTSIDE_FIXTURES" "$CONTROL_BUNDLE" "$CONTROL_SCRIPTS"
+printf 'keep\n' > "$OUTSIDE_FIXTURES/sentinel"
+
+SYMLINK_SCRATCH=$CONTROL_DIR/linked
+/bin/mkdir "$SYMLINK_SCRATCH"
+/bin/ln -s "$CONTROL_DIR/outside" "$SYMLINK_SCRATCH/$native_smoke_nes_path_marker"
+reset_control_case graceful
+native_smoke_cleanup_failed_run \
+  fake_stop_supervised_app fake_preserve_scratch "$SYMLINK_SCRATCH"
+[ -f "$OUTSIDE_FIXTURES/sentinel" ] || {
+  echo 'native host smoke: cleanup followed a symlink outside scratch' >&2
+  exit 1
+}
+
+cat > "$CONTROL_SUPERVISOR" <<'SH'
+#!/bin/sh
+set -eu
+printf 'terminated 0\n' > "$1.tmp"
+/bin/mv "$1.tmp" "$1"
+SH
+/bin/chmod +x "$CONTROL_SUPERVISOR"
+
+check_failed_harness_preserves_outside_fixtures() {
+  control_run_scratch=$CONTROL_DIR/$1
+  control_runner=$2
+  control_expected_failure=$3
+  /bin/mkdir "$control_run_scratch"
+  if TMPDIR="$control_run_scratch" NES_FIXTURE_DIR="$OUTSIDE_FIXTURES" \
+      /bin/sh "$control_runner" "$CONTROL_BUNDLE" "$CONTROL_DIR/fixture.a78" \
+      "$CONTROL_SUPERVISOR" ntsc > "$control_run_scratch/output" 2>&1; then
+    echo "native host smoke: $1 unexpectedly passed" >&2
+    exit 1
+  else
+    [ "$?" -eq 1 ]
+  fi
+  if ! /usr/bin/grep -Fqx "native host smoke: $control_expected_failure" \
+      "$control_run_scratch/output"; then
+    /bin/cat "$control_run_scratch/output" >&2
+    exit 1
+  fi
+  if [ ! -f "$OUTSIDE_FIXTURES/sentinel" ]; then
+    echo "native host smoke: $1 removed fixtures outside scratch" >&2
+    exit 1
+  fi
+}
+
+check_failed_harness_preserves_outside_fixtures early-preflight \
+  "$SCRIPT_DIR/run-native-smoke.sh" 'app bundle failed its no-launch preflight'
+/usr/bin/grep -Fqx 'reason=info-plist-missing' \
+  "$CONTROL_DIR/early-preflight"/libfuturo-host-smoke.*/bundle-preflight.txt
+
+# Pass only the bundle preflight in the test copy so the actual harness can
+# exercise a failed non-NES run with a supervisor that launches no app.
+/bin/cp "$SCRIPT_DIR/run-native-smoke.sh" "$SCRIPT_DIR/native-smoke-cleanup.sh" \
+  "$SCRIPT_DIR/test-native-smoke-cleanup.sh" "$CONTROL_SCRIPTS/"
+cat > "$CONTROL_SCRIPTS/native-app-bundle-preflight.sh" <<'SH'
+#!/bin/sh
+printf 'result=pass\n' > "$2"
+SH
+check_failed_harness_preserves_outside_fixtures non-nes \
+  "$CONTROL_SCRIPTS/run-native-smoke.sh" 'app terminated without producing a success result'
+/usr/bin/grep -Fqx 'terminated 0' \
+  "$CONTROL_DIR/non-nes"/libfuturo-host-smoke.*/supervisor-status
+printf 'native_smoke_fixture_cleanup_controls: failed=confirmed,unknown unknown=preserved result=pass\n'
+printf 'native_smoke_fixture_ownership_controls: early-preflight=preserved non-nes=preserved symlink=preserved result=pass\n'

@@ -14,8 +14,9 @@ static uint_fast64_t lf_audio_token_value(uint32_t generation,
   return ((uint_fast64_t)generation << 32U) | (uint_fast64_t)sequence;
 }
 
-bool lf_audio_buffer_pool_init(lf_audio_buffer_pool *pool) {
-  if (pool == NULL) {
+bool lf_audio_buffer_pool_init(lf_audio_buffer_pool *pool, size_t max_frames) {
+  if (pool == NULL || max_frames == 0U ||
+      max_frames > LF_AUDIO_BUFFER_POOL_MAX_SUPPORTED_FRAMES) {
     return false;
   }
   for (size_t index = 0U; index < LF_AUDIO_BUFFER_POOL_CAPACITY; ++index) {
@@ -30,6 +31,7 @@ bool lf_audio_buffer_pool_init(lf_audio_buffer_pool *pool) {
   atomic_init(&pool->callbacks_enabled, true);
   atomic_init(&pool->scheduling_state, 0U);
   pool->generation = 1U;
+  pool->max_frames = max_frames;
   pool->next_slot = 0U;
   return true;
 }
@@ -107,7 +109,7 @@ lf_audio_buffer_claim_result lf_audio_buffer_pool_claim(
     lf_audio_buffer_pool *pool, size_t frame_count,
     lf_audio_buffer_token *token) {
   if (pool == NULL || token == NULL || frame_count == 0U ||
-      frame_count > LF_AUDIO_BUFFER_POOL_MAX_FRAMES) {
+      frame_count > pool->max_frames) {
     return LF_AUDIO_BUFFER_INVALID;
   }
   if ((atomic_load_explicit(&pool->scheduling_state,

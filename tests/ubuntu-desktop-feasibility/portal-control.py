@@ -12,6 +12,7 @@ import time
 
 MAX_NODES = 2048
 MAX_DEPTH = 24
+MAX_TOP_LEVEL = 128
 DIALOG_TIMEOUT = 10.0
 COMMANDS = {"picker-cancel", "picker-accept", "picker-quit", "picker-teardown-cancel", "picker-teardown-accept", "picker-teardown-quit"}
 SCENARIOS = {
@@ -76,9 +77,19 @@ def _walk(root):
 
 def _matching_dialogs(desktop, marker):
     matches = []
-    for node, parent, index in _walk(desktop):
-        if marker in _name(node) and _role(node) in {"dialog", "file chooser", "file chooser dialog"}:
-            matches.append((node, parent, index))
+    visited = 0
+    # AT-SPI exposes applications directly under the desktop, then their windows.
+    # Scan those levels only. Walk widgets after identifying the run-owned window.
+    for app, _ in _children(desktop):
+        visited += 1
+        if visited > MAX_TOP_LEVEL:
+            raise ControlBlocked("tree_limit")
+        for node, index in _children(app):
+            visited += 1
+            if visited > MAX_TOP_LEVEL:
+                raise ControlBlocked("tree_limit")
+            if _name(node) == marker and _role(node) in {"dialog", "file chooser", "file chooser dialog", "frame", "window"}:
+                matches.append((node, app, index))
     return matches
 
 
@@ -128,23 +139,47 @@ def _button(dialog, accepted):
     return None
 
 
-def _activate_fixture(dialog):
-    fixture_matches = []
-    for node, parent, index in _descendants(dialog):
-        if _name(node).strip() == "fixture.bin":
-            fixture_matches.append((node, parent, index))
-    if len(fixture_matches) != 1:
-        raise ControlBlocked("fixture_not_unique")
-    node, parent, index = fixture_matches[0]
-    selected = False
-    if parent is not None:
-        try:
-            selection = parent.querySelection()
-            selected = bool(selection.selectChild(index))
-        except Exception:
-            selected = False
+def _fixture_row(dialog, deadline):
+    # GTK populates the directory asynchronously and exposes the filename as
+    # a label inside the selectable file row. Several labels may name one row.
+    row_roles = {"table row", "list item", "tree item"}
+    while time.monotonic() < deadline:
+        nodes = _descendants(dialog)
+        positions = {id(node): (parent, index) for node, parent, index in nodes}
+        rows = {}
+        for node, _, _ in nodes:
+            if _name(node) != "fixture.bin":
+                continue
+            candidate = node
+            parent, index = positions[id(node)]
+            while parent is not None and parent is not dialog:
+                if _role(candidate) in row_roles:
+                    break
+                if _role(parent) in {"table", "tree table", "list", "list box"}:
+                    break
+                candidate = parent
+                parent, index = positions[id(parent)]
+            if parent is not None and parent is not dialog:
+                rows[id(candidate)] = (candidate, parent, index)
+        if len(rows) > 1:
+            raise ControlBlocked("fixture_not_unique")
+        if rows:
+            return next(iter(rows.values()))
+        time.sleep(0.1)
+    raise ControlBlocked("fixture_missing")
+
+
+def _activate_fixture(dialog, deadline):
+    row, parent, index = _fixture_row(dialog, deadline)
+    try:
+        selection = parent.querySelection()
+        if not selection.isChildSelected(index):
+            selection.selectChild(index)
+        selected = selection.isChildSelected(index)
+    except Exception:
+        selected = False
     if not selected:
-        selected = _perform(node, {"select", "activate", "click"})
+        selected = _perform(row, {"select"})
     if not selected:
         raise ControlBlocked("fixture_not_selectable")
 
@@ -163,7 +198,7 @@ def _process(command: str, desktop, marker: str):
         # its specifically titled portal open for the bounded drain test.
         return "picker-quit:pass", False
     if command == "picker-accept":
-        _activate_fixture(dialog)
+        _activate_fixture(dialog, deadline)
     else:
         cancel = _button(dialog, {"cancel"})
         if cancel is None or not _perform(cancel, {"click", "press", "activate"}):
@@ -191,6 +226,7 @@ def main() -> int:
         return 2
     command_path = root / "controller-command"
     result_path = root / "controller-result"
+    first_error_path = root / "controller-first-error"
     if command_path.is_symlink() or result_path.is_symlink():
         return 2
     try:
@@ -221,12 +257,16 @@ def main() -> int:
                 result, stop = _process(command, desktop, marker)
             except ControlBlocked as error:
                 safe = str(error)
-                allowed = {"tree_limit", "ambiguous_dialog", "dialog_timeout", "fixture_not_unique", "fixture_not_selectable", "accept_action_unavailable", "cancel_action_unavailable"}
-                _write_result(result_path, "blocker:" + (safe if safe in allowed else "control_failed"))
-                return 21
+                allowed = {"tree_limit", "ambiguous_dialog", "dialog_timeout", "fixture_missing",
+                           "fixture_not_unique", "fixture_not_selectable", "accept_action_unavailable",
+                           "cancel_action_unavailable"}
+                reason = safe if safe in allowed else "control_failed"
+                result, stop = f"{command}:blocker:{reason}", False
             except Exception:
-                _write_result(result_path, "blocker:accessibility_error")
-                return 21
+                reason = "accessibility_error"
+                result, stop = f"{command}:blocker:{reason}", False
+            if ":blocker:" in result and not first_error_path.exists():
+                _write_result(first_error_path, reason)
             _write_result(result_path, result)
             if stop:
                 return 0

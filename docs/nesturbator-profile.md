@@ -14,16 +14,28 @@ Shared obligations are defined in the [native contract](contract.md):
 [LC-HOST-01](contract.md#lc-host-01). This file remains authoritative for
 Nesturbator-specific values and profile behavior.
 
-## Exact v0.1.15 release-package experiment
+## Exact v0.1.20 release-package experiment
 
 The source-based v0.1.12 profile and qualification records below remain scoped
 to that source route. A separate local macOS arm64 consumer experiment uses the
-exact Nesturbator v0.1.15 library archive (`886e5a4ac71e0243f4ae02f5446c0441896a52256a8ba6c924e6bafd4028f50c`)
-and its public NTSC profile. Its pinned tag resolves to
-`9bc313fcf4e128fb1655ec2d68759f0f33a82734`, but v0.1.15 has no
-release-bound provider receipt, so that tag-to-archive relationship is not
-independently established. This is experimental local package-consumer
-evidence, not formal NES support or a broad compatibility claim.
+exact Nesturbator v0.1.20 library archive
+(`a9d148778738d3946b03d9bfbfa3942ec456df709e4ce5c0607d87216994194f`), source
+commit `939bfbed1c72586fa101959794b60039f31754e8`, and the paired
+`provider-ntsc-release.json` receipt
+(`1cc746f36378156af9a089072b8bf90c4846c04b8f77ac19dea926f0bedd8a66`). The
+receipt binds the published archive and source identity. The embedded provider
+profile still reports `candidate-only` and `release_binding=pending`. This
+remains experimental local package-consumer evidence, not formal NES support or
+a broad compatibility claim.
+
+The macOS player uses this exact release-package route only when explicitly
+enabled by `LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1`. The player bundle keeps
+the Nesturbator notices and contains no game content. Its native controls are
+Arrow keys, Z, X, Return, and Shift; host presentation is nominally 60/1 Hz and
+does not claim that cadence from the core. The player does not persist NES
+battery RAM or machine snapshots, so game-written progress can be lost on
+session close. The receipt does not qualify LibFuturo's host or named titles,
+and the player experiment does not change the formal support gate.
 
 The package declares API 1, behavior revision 10, state format 4, and profile
 `nesturbator-ntsc-v1`. Its declared NTSC cadence is 39,375,000/655,171 frames
@@ -37,12 +49,19 @@ samples. The generated, in-memory NROM consumer observed input-dependent
 colors and deterministic silence while preserving video padding and the
 unused audio tail.
 
-The exact command is
-`bash scripts/check-nesturbator-package.sh --verify --evidence .planning/workstreams/macos-player/phases/11-exact-nesturbator-package-consumer/evidence/exact-package-consumer.json`.
-The [sanitized run record](../.planning/workstreams/macos-player/phases/11-exact-nesturbator-package-consumer/evidence/exact-package-consumer.json)
-contains the observed package digests, profile values, refusal controls and
-attestation disposition. Formal support still requires a later immutable
-receipt-bearing release and independent LibFuturo qualification.
+The macOS player keeps its host-owned nominal 60/1-Hz presentation cadence by
+linearly resampling each 798/799-sample NES packet to 800 audio sink frames.
+That prevents queue drift and changes pitch by at most 0.25% relative to the
+provider packet; the provider's public format remains 48 kHz mono PCM.
+
+The package identity and relocated-consumer result are recorded in the
+[final Plan 12-04 run record](../.planning/workstreams/macos-player/phases/12-experimental-nes-playback-in-the-macos-player/evidence/nesturbator-v0120-consumer-postreview.json).
+It keeps the upstream workflow attestation result and local Sigstore verifier
+result in separate fields, along with package digests, profile values, and
+refusal controls. The exact relocated consumer, generated-cartridge player
+path, and local installation have now passed for v0.1.20. The route remains
+experimental because broad title and board compatibility is not qualified;
+formal support is a separate project decision.
 
 ## Identity and effective configuration
 
@@ -84,10 +103,15 @@ passes the adapter's extent gate, then remains subject to core validation.
 | Result | Active session and result postcondition |
 |---|---|
 | `LF_OK` | The core has copied the accepted content. `loaded=1`, content extent and effective configuration describe the new cartridge. The adapter resets pending input, frame/tick history, and a prior halted state only after the core reports successful load. |
-| `LF_INVALID_ARGUMENT` | Invalid records, required pointers, empty content, or core-refused content are reported. A valid result record still describes the prior active session; if no content was active, it reports `loaded=0`, zero extent and NULL configuration. |
+| `LF_INVALID_ARGUMENT` | Invalid records, required pointers, empty content, or core-refused content are reported. A valid result record still describes the prior active session; if no content was active, it reports `loaded=0`, zero extent and NULL configuration. The macOS player uses generic refusal copy for this status because it does not identify whether a cartridge is malformed, truncated, or outside the supported mapper set. |
 | `LF_UNSUPPORTED` | A well-formed request names an unavailable configuration. The prior loaded state and metadata remain active. |
 | `LF_LIMIT_EXCEEDED` | Content above 64 MiB is rejected before parser reads or core allocation. The prior session remains active. |
 | `LF_RESOURCE_EXHAUSTED` | A forwarded allocator refusal during candidate cartridge allocation is returned. The pinned loader allocates and copies the candidate before replacing the active cartridge; the prior session remains active. |
+
+The macOS player reports `LF_RESOURCE_EXHAUSTED` as an allocation failure and
+routes other load statuses that do not describe a cartridge refusal to a
+session error. It labels content unsupported only when the public API returns
+`LF_UNSUPPORTED` for a profile/configuration request.
 
 For load failures, the consumer test checks the active metadata, caller content
 bytes, pending input and next frame against an untouched instance with the same

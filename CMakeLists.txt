@@ -14,11 +14,14 @@ option(LIBFUTURO_ENABLE_MUHTARI
 option(LIBFUTURO_ENABLE_GABBABOY
   "Build and install the optional GabbaBoy DMG profile" OFF)
 option(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE
-  "Use the exact Nesturbator v0.1.15 macOS arm64 release package experimentally" OFF)
+  "Use the exact Nesturbator v0.1.20 macOS arm64 release package experimentally" OFF)
 set(LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE "" CACHE FILEPATH
-  "Exact Nesturbator v0.1.15 macOS arm64 release ZIP")
+  "Exact Nesturbator v0.1.20 macOS arm64 release ZIP")
+# FILEPATH cache conversion can open a FIFO before the bounded receipt reader.
+set(LIBFUTURO_NESTURBATOR_PACKAGE_RECEIPT "" CACHE STRING
+  "Paired immutable Nesturbator v0.1.20 provider release receipt")
 option(LIBFUTURO_BUILD_WEB
-  "Build the opt-in Emscripten package for the exact Muhtari API 8 profile" OFF)
+  "Build the opt-in Emscripten package for the exact selected Muhtari API profiles" OFF)
 set(LIBFUTURO_WEB_SDK_IMAGE "" CACHE STRING
   "Pinned SDK image identity included in the browser package fingerprint")
 set(LIBFUTURO_WEB_SDK_PLATFORM "" CACHE STRING
@@ -31,6 +34,8 @@ option(LIBFUTURO_WEB_TEST_IDENTITY
 set(LIBFUTURO_MUHTARI_API_REVISION "7" CACHE STRING
   "Select the supported Muhtari API revision (7 or 8)")
 set_property(CACHE LIBFUTURO_MUHTARI_API_REVISION PROPERTY STRINGS 7 8)
+set(LIBFUTURO_MUHTARI_A78_FIXTURE_FILE "" CACHE FILEPATH
+  "Optional run-owned A78 fixture shared by the API 7 consumer tests")
 if(NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "7" AND
    NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "8")
   message(FATAL_ERROR
@@ -55,9 +60,10 @@ if(GIT_FOUND)
 endif()
 
 if(NOT LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE AND
-   NOT "${LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE}" STREQUAL "")
+   (NOT "${LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE}" STREQUAL "" OR
+    NOT "${LIBFUTURO_NESTURBATOR_PACKAGE_RECEIPT}" STREQUAL ""))
   message(FATAL_ERROR
-    "LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE requires LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE=ON")
+    "Nesturbator package archive and receipt require LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE=ON")
 endif()
 
 # Keep the browser graph separate at configure time. The selected static
@@ -70,9 +76,10 @@ if(LIBFUTURO_BUILD_WEB)
       "LIBFUTURO_BUILD_WEB requires the Emscripten CMake toolchain (emcmake)")
   endif()
   if(NOT LIBFUTURO_ENABLE_MUHTARI OR
-     NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "8")
+     (NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "7" AND
+      NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "8"))
     message(FATAL_ERROR
-      "LIBFUTURO_BUILD_WEB requires LIBFUTURO_ENABLE_MUHTARI=ON and API revision 8")
+      "LIBFUTURO_BUILD_WEB requires LIBFUTURO_ENABLE_MUHTARI=ON and API revision 7 or 8")
   endif()
   if(LIBFUTURO_ENABLE_GABBABOY)
     message(FATAL_ERROR
@@ -85,12 +92,18 @@ if(LIBFUTURO_BUILD_WEB)
     set(LIBFUTURO_GIT_REVISION "${LIBFUTURO_WEB_SOURCE_REVISION}")
   endif()
 
-  set(LIBFUTURO_WEB_PROFILE_IDS
-    "muhtari-ntsc-v2"
-    "muhtari-pal-v1")
-  set(LIBFUTURO_WEB_CONFIGURATION_IDS
-    "muhtari-ntsc-battery-diagnostic"
-    "muhtari-pal-joystick-default")
+  if(_muhtari_verified_api_revision STREQUAL "7")
+    set(LIBFUTURO_WEB_PROFILE_IDS "muhtari-ntsc-v1")
+    set(LIBFUTURO_WEB_CONFIGURATION_IDS "muhtari-ntsc-joystick-default")
+  else()
+    set(LIBFUTURO_WEB_PROFILE_IDS "muhtari-ntsc-v2;muhtari-pal-v1")
+    set(LIBFUTURO_WEB_CONFIGURATION_IDS
+      "muhtari-ntsc-battery-diagnostic;muhtari-pal-joystick-default")
+  endif()
+  list(GET LIBFUTURO_WEB_PROFILE_IDS 0 LIBFUTURO_WEB_DEFAULT_PROFILE_ID)
+  list(GET LIBFUTURO_WEB_CONFIGURATION_IDS 0
+    LIBFUTURO_WEB_DEFAULT_CONFIGURATION_ID)
+  set(LIBFUTURO_WEB_BEHAVIOR_REVISION "6")
   list(LENGTH LIBFUTURO_WEB_PROFILE_IDS _libfuturo_web_profile_count)
   list(LENGTH LIBFUTURO_WEB_CONFIGURATION_IDS
     _libfuturo_web_configuration_count)
@@ -112,7 +125,7 @@ if(LIBFUTURO_BUILD_WEB)
   endforeach()
 
   set(_libfuturo_web_identity
-    "package=libfuturo-web\ncore=muhtari\napi=${_muhtari_verified_api_revision}\nversion=${_muhtari_verified_version}\nsource=${_muhtari_verified_revision}\nprofile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\n${_libfuturo_web_profile_set_identity}sdk-image=${LIBFUTURO_WEB_SDK_IMAGE}\nsdk-platform=${LIBFUTURO_WEB_SDK_PLATFORM}\n")
+    "package=libfuturo-web\ncore=muhtari\napi=${_muhtari_verified_api_revision}\nversion=${_muhtari_verified_version}\nsource=${_muhtari_verified_revision}\nprofile=${LIBFUTURO_WEB_DEFAULT_PROFILE_ID}\nconfiguration=${LIBFUTURO_WEB_DEFAULT_CONFIGURATION_ID}\n${_libfuturo_web_profile_set_identity}sdk-image=${LIBFUTURO_WEB_SDK_IMAGE}\nsdk-platform=${LIBFUTURO_WEB_SDK_PLATFORM}\n")
   foreach(_web_identity_variable
       CMAKE_SYSTEM_NAME CMAKE_SYSTEM_PROCESSOR CMAKE_C_COMPILER_ID
       CMAKE_C_COMPILER_VERSION CMAKE_C_COMPILER_TARGET CMAKE_C_FLAGS
@@ -200,6 +213,7 @@ if(LIBFUTURO_BUILD_WEB)
       add_test(NAME web_package_export
         COMMAND "${CMAKE_COMMAND}"
           "-DEXPECTED_WEB_PREFIX=${LIBFUTURO_WEB_TEST_PREFIX}"
+          "-DEXPECTED_WEB_API_REVISION=${_muhtari_verified_api_revision}"
           "-DEXPECTED_WEB_BUILD_ID=${LIBFUTURO_WEB_BUILD_ID}"
           "-DEXPECTED_WEB_SOURCE_REVISION=${LIBFUTURO_GIT_REVISION}"
           -S "${CMAKE_CURRENT_SOURCE_DIR}/tests/web-package"
@@ -233,10 +247,20 @@ if(LIBFUTURO_BUILD_WEB)
     "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
   set(LIBFUTURO_WEB_PACKAGE_API_REVISION
     "${_muhtari_verified_api_revision}")
+  set(LIBFUTURO_WEB_PACKAGE_BEHAVIOR_REVISION
+    "${LIBFUTURO_WEB_BEHAVIOR_REVISION}")
   set(LIBFUTURO_WEB_PACKAGE_VERSION "${_muhtari_verified_version}")
   set(LIBFUTURO_WEB_PACKAGE_SOURCE_REVISION "${_muhtari_verified_revision}")
-set(LIBFUTURO_WEB_PACKAGE_LIBFUTURO_SOURCE_REVISION
-  "${LIBFUTURO_GIT_REVISION}")
+  set(LIBFUTURO_WEB_PACKAGE_LIBFUTURO_SOURCE_REVISION
+    "${LIBFUTURO_GIT_REVISION}")
+  set(LIBFUTURO_WEB_PACKAGE_PROFILE_ID
+    "${LIBFUTURO_WEB_DEFAULT_PROFILE_ID}")
+  set(LIBFUTURO_WEB_PACKAGE_CONFIGURATION_ID
+    "${LIBFUTURO_WEB_DEFAULT_CONFIGURATION_ID}")
+  set(LIBFUTURO_WEB_PACKAGE_PROFILE_IDS
+    "${LIBFUTURO_WEB_PROFILE_IDS}")
+  set(LIBFUTURO_WEB_PACKAGE_CONFIGURATION_IDS
+    "${LIBFUTURO_WEB_CONFIGURATION_IDS}")
   set(LIBFUTURO_MUHTARI_PACKAGE_API_REVISION
     "${_muhtari_verified_api_revision}")
   set(LIBFUTURO_MUHTARI_PACKAGE_VERSION "${_muhtari_verified_version}")
@@ -375,10 +399,11 @@ if(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE)
       "${_gabbaboy_verified_revision}")
 
     set(_combined_identity
-      "route=release-package\nversion=${LIBFUTURO_NESTURBATOR_PACKAGE_VERSION}\nsource=${LIBFUTURO_NESTURBATOR_SOURCE_REVISION}\nzip=${LIBFUTURO_NESTURBATOR_ZIP_SHA256}\nprovider-archive=${LIBFUTURO_NESTURBATOR_ARCHIVE_SHA256}\nprofile=${LIBFUTURO_NESTURBATOR_PROFILE_ID}\nmuhtari-api=${_muhtari_verified_api_revision}\nmuhtari-version=${_muhtari_verified_version}\nmuhtari-source=${_muhtari_verified_revision}\ngabbaboy-version=${_gabbaboy_verified_version}\ngabbaboy-source=${_gabbaboy_verified_revision}\nbase-revision=${LIBFUTURO_GIT_REVISION}\n")
+      "route=release-package\nversion=${LIBFUTURO_NESTURBATOR_PACKAGE_VERSION}\nsource=${LIBFUTURO_NESTURBATOR_SOURCE_REVISION}\nzip=${LIBFUTURO_NESTURBATOR_ZIP_SHA256}\nreceipt=${LIBFUTURO_NESTURBATOR_RECEIPT_SHA256}\nprovider-archive=${LIBFUTURO_NESTURBATOR_ARCHIVE_SHA256}\nprofile=${LIBFUTURO_NESTURBATOR_PROFILE_ID}\nmuhtari-api=${_muhtari_verified_api_revision}\nmuhtari-version=${_muhtari_verified_version}\nmuhtari-source=${_muhtari_verified_revision}\ngabbaboy-version=${_gabbaboy_verified_version}\ngabbaboy-source=${_gabbaboy_verified_revision}\nbase-revision=${LIBFUTURO_GIT_REVISION}\n")
     set(_combined_identity_files
       CMakeLists.txt
       cmake/NesturbatorReleasePackage.cmake
+      cmake/NesturbatorReleaseReceipt.cmake
       cmake/MuhtariProbe.cmake
       cmake/GabbaBoyProbe.cmake
       cmake/libfuturoConfig.cmake.in
@@ -451,6 +476,8 @@ if(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE)
       DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/libfuturo")
     install(DIRECTORY "${LIBFUTURO_NESTURBATOR_PACKAGE_ROOT}/"
       DESTINATION ".")
+    install(FILES "${_nesturbator_private_receipt}"
+      DESTINATION "${CMAKE_INSTALL_DATADIR}/libfuturo/nesturbator")
     install(FILES
         "${LIBFUTURO_NESTURBATOR_PACKAGE_ROOT}/LICENSE"
         "${LIBFUTURO_NESTURBATOR_PACKAGE_ROOT}/THIRD-PARTY-NOTICES.md"
@@ -510,7 +537,7 @@ if(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE)
     message(STATUS
       "libfuturo combined experimental package: Nesturbator ${LIBFUTURO_NESTURBATOR_PACKAGE_VERSION}, Muhtari API ${_muhtari_verified_api_revision}, GabbaBoy ${_gabbaboy_verified_version}")
     message(STATUS
-      "Nesturbator release receipt: unavailable; formal support remains unqualified")
+      "Nesturbator v0.1.20 release receipt: ${LIBFUTURO_NESTURBATOR_RECEIPT_SHA256}; formal NES support remains unqualified")
     return()
   endif()
 
@@ -527,10 +554,11 @@ if(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE)
     "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
 
   set(_nesturbator_identity_manifest
-    "route=release-package\nversion=${LIBFUTURO_NESTURBATOR_PACKAGE_VERSION}\nsource=${LIBFUTURO_NESTURBATOR_SOURCE_REVISION}\nzip=${LIBFUTURO_NESTURBATOR_ZIP_SHA256}\nprovider-archive=${LIBFUTURO_NESTURBATOR_ARCHIVE_SHA256}\nprofile=${LIBFUTURO_NESTURBATOR_PROFILE_ID}\nbase-revision=${LIBFUTURO_GIT_REVISION}\n")
+    "route=release-package\nversion=${LIBFUTURO_NESTURBATOR_PACKAGE_VERSION}\nsource=${LIBFUTURO_NESTURBATOR_SOURCE_REVISION}\nzip=${LIBFUTURO_NESTURBATOR_ZIP_SHA256}\nreceipt=${LIBFUTURO_NESTURBATOR_RECEIPT_SHA256}\nprovider-archive=${LIBFUTURO_NESTURBATOR_ARCHIVE_SHA256}\nprofile=${LIBFUTURO_NESTURBATOR_PROFILE_ID}\nbase-revision=${LIBFUTURO_GIT_REVISION}\n")
   set(_nesturbator_identity_files
     CMakeLists.txt
     cmake/NesturbatorReleasePackage.cmake
+    cmake/NesturbatorReleaseReceipt.cmake
     scripts/check-nesturbator-archive-architecture.sh
     cmake/libfuturoConfig.cmake.in
     include/libfuturo/libfuturo.h
@@ -610,11 +638,13 @@ if(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE)
     DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/libfuturo")
   install(DIRECTORY "${LIBFUTURO_NESTURBATOR_PACKAGE_ROOT}/"
     DESTINATION ".")
+  install(FILES "${_nesturbator_private_receipt}"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/libfuturo/nesturbator")
 
   message(STATUS
     "libfuturo experimental Nesturbator package: v${LIBFUTURO_NESTURBATOR_PACKAGE_VERSION} profile=${LIBFUTURO_NESTURBATOR_PROFILE_ID} source=${LIBFUTURO_NESTURBATOR_SOURCE_REVISION}")
   message(STATUS
-    "Nesturbator release receipt: unavailable; formal support remains unqualified")
+    "Nesturbator v0.1.20 release receipt: ${LIBFUTURO_NESTURBATOR_RECEIPT_SHA256}; formal NES support remains unqualified")
   return()
 endif()
 
@@ -703,6 +733,9 @@ function(lf_compute_build_fingerprint target_name result_var)
       tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h
       tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h
       tests/installed-consumer/gabbaboy_cgb_mbc5_fixture_check.c
+      tests/installed-consumer/gabbaboy_cgb_mbc1_fixture.h
+      tests/installed-consumer/gabbaboy_cgb_mbc1_oracle.h
+      tests/installed-consumer/gabbaboy_cgb_mbc1_fixture_check.c
       cmake/ExpectGabbaBoySaveRestart.cmake
       cmake/ExpectGabbaBoyOracleFailure.cmake)
   endif()
@@ -1053,6 +1086,10 @@ install(FILES
   DESTINATION "${_libfuturo_cmake_dir}"
 )
 install(FILES LICENSE DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/libfuturo")
+install(FILES
+    "${nesturbator_SOURCE_DIR}/LICENSE"
+    "${nesturbator_SOURCE_DIR}/THIRD-PARTY-NOTICES.md"
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/nesturbator")
 
 if(LIBFUTURO_ENABLE_MUHTARI)
   set(_muhtari_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
@@ -1152,7 +1189,9 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     tests/installed-consumer/gabbaboy_mbc5_fixture.h
     tests/installed-consumer/gabbaboy_mbc5_oracle.h
     tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h
-    tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h)
+    tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h
+    tests/installed-consumer/gabbaboy_cgb_mbc1_fixture.h
+    tests/installed-consumer/gabbaboy_cgb_mbc1_oracle.h)
   target_link_libraries(gabbaboy_source_consumer PRIVATE libfuturo)
   target_compile_options(gabbaboy_source_consumer PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
@@ -1216,19 +1255,19 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_mbc5_profile: api=1 behavior=3 capability=caller-media-copy extent=content-selected result=pass"
     TIMEOUT 30)
-  add_required_consumer_test(gabbaboy_source_mbc5_media
-    gabbaboy_source_consumer --mbc5-media)
-  set_tests_properties(gabbaboy_source_mbc5_media PROPERTIES
-    LABELS "gabbaboy-profile"
-    PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed\\+1 result=pass"
-    TIMEOUT 30)
   add_required_consumer_test(gabbaboy_source_mbc5_admission
     gabbaboy_source_consumer --mbc5-admission)
   set_tests_properties(gabbaboy_source_mbc5_admission PROPERTIES
     LABELS "gabbaboy-profile"
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_mbc5_admission: accepted=\\$1B/00/02 rejected=other-topology active=preserved result=pass"
+    TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_source_mbc5_media
+    gabbaboy_source_consumer --mbc5-media)
+  set_tests_properties(gabbaboy_source_mbc5_media PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed\\+1 result=pass"
     TIMEOUT 30)
   add_required_consumer_test(gabbaboy_source_mbc5_refusals
     gabbaboy_source_consumer --mbc5-refusals)
@@ -1331,7 +1370,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_source_cgb_mbc5_preflight PROPERTIES
     LABELS "gabbaboy-profile"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior2 native=80/1B/00/02 media=8192 result=pass"
+      "gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior3 native=80/1B/00/02 media=8192 result=pass"
     TIMEOUT 30)
   add_required_consumer_test(gabbaboy_source_cgb_mbc5_media
     gabbaboy_source_consumer --cgb-mbc5-media)
@@ -1354,6 +1393,90 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     PASS_REGULAR_EXPRESSION
       "gabbaboy_source_cgb_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation result=pass"
     TIMEOUT 45)
+  add_required_consumer_test(gabbaboy_source_cgb_mbc1_preflight
+    gabbaboy_source_consumer --cgb-mbc1-preflight)
+  set_tests_properties(gabbaboy_source_cgb_mbc1_preflight PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_preflight: profile=api1/behavior3 native=80/03/00/02 media=8192 result=pass"
+    TIMEOUT 30)
+  add_required_consumer_test(gabbaboy_source_cgb_mbc1_media
+    gabbaboy_source_consumer --cgb-mbc1-media)
+  set_tests_properties(gabbaboy_source_cgb_mbc1_media PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_media: identity=gabbaboy-cgb-mbc1-battery-v1 extent=8192 generation=0,1,2,3 import=changed\\+1 identical=stable ownership=isolated result=pass"
+    TIMEOUT 45)
+  add_required_consumer_test(gabbaboy_source_cgb_mbc1_admission
+    gabbaboy_source_consumer --cgb-mbc1-admission)
+  set_tests_properties(gabbaboy_source_cgb_mbc1_admission PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_admission: accepted=80/03/00/02 rejected=compatibility,cgb-only,nonbattery,rom-64k,ram-32k,rtc,rumble,checksum,truncated,oversize active=preserved result=pass"
+    TIMEOUT 45)
+  add_required_consumer_test(gabbaboy_source_cgb_mbc1_refusals
+    gabbaboy_source_consumer --cgb-mbc1-refusals)
+  set_tests_properties(gabbaboy_source_cgb_mbc1_refusals PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation zero-work=import-window-open result=pass"
+    TIMEOUT 45)
+  add_test(NAME gabbaboy_source_cgb_mbc1_save_restart
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=cgb-mbc1
+      -DGABBABOY_SAVE_TEST_MODE=restart
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectGabbaBoySaveRestart.cmake")
+  file(APPEND "${_required_tests}"
+    "gabbaboy_source_cgb_mbc1_save_restart\n")
+  file(APPEND "${_required_targets}" "gabbaboy_source_consumer\n")
+  set_tests_properties(gabbaboy_source_cgb_mbc1_save_restart PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_save_restart: fixture-digest=sha256:650f7d8d7782862ea07db1bcdf0c4c48ca72c096051af3d8ef51f266473d4fc2 writer-pid=[0-9]+ restorer-pid=[0-9]+ writer-restorer=distinct-process import-before-advance=pass retained-record=byte-identical idempotent=byte-identical result=pass"
+    TIMEOUT 90)
+  add_test(NAME gabbaboy_source_cgb_mbc1_save_envelope_refusals
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=cgb-mbc1
+      -DGABBABOY_SAVE_TEST_MODE=refusals
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectGabbaBoySaveRestart.cmake")
+  file(APPEND "${_required_tests}"
+    "gabbaboy_source_cgb_mbc1_save_envelope_refusals\n")
+  file(APPEND "${_required_targets}" "gabbaboy_source_consumer\n")
+  set_tests_properties(gabbaboy_source_cgb_mbc1_save_envelope_refusals PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,foreign-dmg-mbc1,foreign-cgb-mbc5,extent=0,8191,8193 imports=zero previous=exact ack=exact repeated=preserved continuation=literal result=pass"
+    TIMEOUT 90)
+  add_test(NAME gabbaboy_source_cgb_mbc1_save_recovery
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=cgb-mbc1
+      -DGABBABOY_SAVE_TEST_MODE=recovery
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectGabbaBoySaveRestart.cmake")
+  file(APPEND "${_required_tests}"
+    "gabbaboy_source_cgb_mbc1_save_recovery\n")
+  file(APPEND "${_required_targets}" "gabbaboy_source_consumer\n")
+  set_tests_properties(gabbaboy_source_cgb_mbc1_save_recovery PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_save_recovery: writer-pid=[0-9]+ first-restorer-pid=[0-9]+ failed-writer-pid=[0-9]+ recovery-pid=[0-9]+ processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass retained-record=byte-identical result=pass"
+    TIMEOUT 120)
+  add_test(NAME gabbaboy_source_cgb_mbc1_save_oracle_controls
+    COMMAND "${CMAKE_COMMAND}"
+      "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
+      -DGABBABOY_SAVE_TEST_PROFILE=cgb-mbc1
+      -DGABBABOY_SAVE_TEST_MODE=oracle-controls
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectGabbaBoySaveRestart.cmake")
+  file(APPEND "${_required_tests}"
+    "gabbaboy_source_cgb_mbc1_save_oracle_controls\n")
+  file(APPEND "${_required_targets}" "gabbaboy_source_consumer\n")
+  set_tests_properties(gabbaboy_source_cgb_mbc1_save_oracle_controls PROPERTIES
+    LABELS "gabbaboy-profile"
+    PASS_REGULAR_EXPRESSION
+      "gabbaboy_source_cgb_mbc1_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failure=selected-record result=pass"
+    TIMEOUT 90)
   add_test(NAME gabbaboy_source_cgb_mbc5_save_restart
     COMMAND "${CMAKE_COMMAND}"
       "-DGABBABOY_SESSION_EXE=$<TARGET_FILE:gabbaboy_source_consumer>"
@@ -1420,7 +1543,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_cgb_source_stop_compat PROPERTIES
     LABELS "gabbaboy-profile"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_cgb_source_stop_compat: behavior=2 vblank-before-stop=zero-work buffers=unchanged result=pass"
+      "gabbaboy_cgb_source_stop_compat: behavior=3 vblank-before-stop=zero-work buffers=unchanged result=pass"
     TIMEOUT 30)
   add_required_consumer_test(gabbaboy_cgb_source_refusals
     gabbaboy_source_consumer --cgb-refusals)
@@ -1506,7 +1629,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_installed_consumer PROPERTIES
     LABELS "gabbaboy-installed"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_installed_consumer: route=installed tests=33 result=pass"
+      "gabbaboy_installed_consumer: route=installed tests=41 result=pass"
     TIMEOUT 1200
     RUN_SERIAL TRUE)
 
@@ -1548,7 +1671,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     LABELS "gabbaboy-evidence"
     PASS_REGULAR_EXPRESSION
       "gabbaboy_result_controls: valid and reindexed pairs accepted; unrelated full-suite test failure isolated; inconsistent, malformed, missing, failed and substituted evidence rejected result=pass"
-    TIMEOUT 30)
+    TIMEOUT 90)
 
   add_test(NAME verification_identity_fields
     COMMAND /bin/bash
@@ -1799,7 +1922,18 @@ endif()
 
 if(LIBFUTURO_ENABLE_MUHTARI AND
    LIBFUTURO_MUHTARI_API_REVISION STREQUAL "7")
-  add_executable(muhtari_session tests/installed-consumer/muhtari_session.c)
+  set(_muhtari_a78_fixture_args)
+  set(_muhtari_oracle_fixture_args)
+  if(DEFINED LIBFUTURO_MUHTARI_A78_FIXTURE_FILE AND
+     NOT "${LIBFUTURO_MUHTARI_A78_FIXTURE_FILE}" STREQUAL "")
+    list(APPEND _muhtari_a78_fixture_args
+      --fixture "${LIBFUTURO_MUHTARI_A78_FIXTURE_FILE}")
+    list(APPEND _muhtari_oracle_fixture_args
+      "-DMUHTARI_FIXTURE_FILE=${LIBFUTURO_MUHTARI_A78_FIXTURE_FILE}")
+  endif()
+  add_executable(muhtari_session
+    tests/installed-consumer/muhtari_session.c
+    tests/installed-consumer/muhtari_two_button_fixture.h)
   target_link_libraries(muhtari_session PRIVATE libfuturo)
   target_compile_definitions(muhtari_session PRIVATE
     "LIBFUTURO_MUHTARI_SOURCE_REVISION=\"${_muhtari_verified_revision}\"")
@@ -1807,27 +1941,29 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
     -fsanitize=address,undefined -fno-omit-frame-pointer)
   target_link_options(muhtari_session PRIVATE -fsanitize=address,undefined)
-  add_required_consumer_test(muhtari_session muhtari_session)
+  add_required_consumer_test(muhtari_session muhtari_session
+    ${_muhtari_a78_fixture_args})
   set_tests_properties(muhtari_session PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "muhtari_session: source=${_muhtari_verified_revision} profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass"
+      "muhtari_session: source=${_muhtari_verified_revision} profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass two-button-pins=16 result=pass"
     TIMEOUT 30)
   add_required_consumer_test(muhtari_load_refusals muhtari_session
-    --load-refusals)
+    ${_muhtari_a78_fixture_args} --load-refusals)
   set_tests_properties(muhtari_load_refusals PROPERTIES
     PASS_REGULAR_EXPRESSION
       "muhtari_load_refusals: cases=8 histories=loaded,unloaded continuation=3 allocation-ordinals=measured default-reset=pass result=pass"
     TIMEOUT 60)
   add_required_consumer_test(muhtari_frame_boundaries muhtari_session
-    --frame-boundaries)
+    ${_muhtari_a78_fixture_args} --frame-boundaries)
   set_tests_properties(muhtari_frame_boundaries PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass"
+      "muhtari_frame_boundaries: rejected=14 unsupported-input-bits=4 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass"
     TIMEOUT 90)
   add_test(
     NAME muhtari_oracle_negative_control
     COMMAND "${CMAKE_COMMAND}"
       "-DMUHTARI_SESSION_EXE=$<TARGET_FILE:muhtari_session>"
+      ${_muhtari_oracle_fixture_args}
       -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectMuhtariOracleFailure.cmake"
   )
   file(APPEND "${_required_tests}" "muhtari_oracle_negative_control\n")
@@ -2423,11 +2559,23 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_GABBABOY AND
     nesturbator_snapshot_oracle_control
     nesturbator_battery_snapshot_recovery
     nesturbator_battery_snapshot_oracle_control
-    muhtari_session
-    muhtari_load_refusals
-    muhtari_frame_boundaries
-    muhtari_guest_limit
   )
+  if(LIBFUTURO_MUHTARI_API_REVISION STREQUAL "7")
+    list(APPEND _phase9_snapshot_explicit_tests
+      muhtari_session
+      muhtari_load_refusals
+      muhtari_frame_boundaries
+      muhtari_guest_limit
+    )
+  else()
+    list(APPEND _phase9_snapshot_explicit_tests
+      muhtari_api8_profile
+      muhtari_api8_pal_profile
+      muhtari_api8_fixture_boundary
+      muhtari_api8_fixture_oracle_controls
+      muhtari_api8_snapshot_contract
+    )
+  endif()
   get_property(_phase9_snapshot_registered_tests DIRECTORY PROPERTY TESTS)
   foreach(_phase9_test_name IN LISTS _phase9_snapshot_explicit_tests)
     if(NOT _phase9_test_name IN_LIST _phase9_snapshot_registered_tests)
@@ -2476,6 +2624,8 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_GABBABOY AND
       set(_phase9_target_name nesturbator_session)
     elseif(_phase9_test_name STREQUAL "muhtari_guest_limit")
       set(_phase9_target_name muhtari_boundaries)
+    elseif(_phase9_test_name MATCHES "^muhtari_api8_")
+      set(_phase9_target_name muhtari_api8_consumer)
     elseif(_phase9_test_name MATCHES "^muhtari_")
       set(_phase9_target_name muhtari_session)
     else()

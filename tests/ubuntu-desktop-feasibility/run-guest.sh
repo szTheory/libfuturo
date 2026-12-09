@@ -899,7 +899,11 @@ if [[ "${LF_PHASE8_INNER:-0}" != "1" ]]; then
   trap 'root_signal 130' INT
   package_state=already_present
   package_installed_count=0
-  if ! session_gate_result=$(timeout --signal=TERM --kill-after=2 65s python3 "$session_gate" --prepare --state-file "$session_state_file" 2>/dev/null); then
+  prepare_args=(--prepare --state-file "$session_state_file")
+  if [[ "${LF_PHASE8_REPLACE_IDLE_CONSOLE:-0}" == "1" ]]; then
+    prepare_args+=(--replace-idle-console)
+  fi
+  if ! session_gate_result=$(timeout --signal=TERM --kill-after=2 65s python3 "$session_gate" "${prepare_args[@]}" 2>/dev/null); then
     mapfile -t session_result_fields < <(python3 - "$session_gate_result" <<'PY'
 import json, sys
 try:
@@ -1266,7 +1270,8 @@ if [[ "$(id -u)" -eq 0 || "$(uname -m)" != "x86_64" ]]; then
   exit 22
 fi
 
-readonly SCRATCH="$LF_PHASE8_TMP/work"
+readonly RESULT_DIR="$LF_PHASE8_TMP"
+readonly SCRATCH="$RESULT_DIR/work"
 cleanup_active=0
 if ! mkdir -m 700 "$SCRATCH" 2>/dev/null; then
   emit_blocked "private_scratch_unavailable" "${LF_PHASE8_OS:-unknown}" "${LF_PHASE8_SESSION_TYPE:-unknown}" "blocked"
@@ -1279,8 +1284,17 @@ audio_module_id=
 audio_sink_name=
 audio_sink_description=
 default_sink_before=
+audio_default_restored() {
+  local attempt current
+  for ((attempt=0; attempt<5; attempt++)); do
+    current=$(timeout 1 pactl get-default-sink 2>/dev/null || true)
+    [[ "$current" == "$default_sink_before" ]] && return 0
+    sleep 0.1
+  done
+  return 1
+}
 cleanup() {
-  local had_error=0
+  local had_error=0 sinks
   stop_process() {
     local pid="$1" i
     [[ "$pid" =~ ^[0-9]+$ ]] || return 0
@@ -1298,13 +1312,16 @@ cleanup() {
   stop_process "$controller_pid"
   if [[ "$audio_module_id" =~ ^[0-9]+$ ]]; then
     timeout --signal=TERM --kill-after=2 5 pactl unload-module "$audio_module_id" >/dev/null 2>&1 || had_error=1
-    if pactl list short sinks 2>/dev/null | awk -v name="$audio_sink_name" '$2 == name {found=1} END {exit found ? 0 : 1}'; then had_error=1; fi
     audio_module_id=
   fi
   if [[ -n "$default_sink_before" ]]; then
-    local default_after
-    default_after=$(pactl get-default-sink 2>/dev/null || true)
-    [[ "$default_after" == "$default_sink_before" ]] || had_error=1
+    audio_default_restored || had_error=1
+  fi
+  if [[ -n "$audio_sink_name" ]]; then
+    if ! sinks=$(timeout 2 pactl list short sinks 2>/dev/null) ||
+      awk -v name="$audio_sink_name" '$2 == name {found=1} END {exit found ? 0 : 1}' <<< "$sinks"; then
+      had_error=1
+    fi
   fi
   if [[ -f "$SCRATCH/fixture.bin" || -L "$SCRATCH/fixture.bin" ]]; then rm -f -- "$SCRATCH/fixture.bin" || had_error=1; fi
   rm -rf -- "$SCRATCH" || had_error=1
@@ -1317,7 +1334,14 @@ trap 'cleanup; exit 130' INT
 cleanup_active=1
 
 blocker=
-for tool in cmake cc make python3 curl sha256sum tar timeout loginctl pactl pgrep runuser gdbus pkg-config; do
+bundle=${LF_PHASE8_PREBUILT_BUNDLE:-}
+tools=(python3 sha256sum timeout pactl pgrep gdbus)
+if [[ -n "$bundle" ]]; then
+  export PYTHONPATH="$bundle/python" LD_LIBRARY_PATH="$bundle/lib"
+else
+  tools+=(cmake cc make curl tar pkg-config)
+fi
+for tool in "${tools[@]}"; do
   command -v "$tool" >/dev/null 2>&1 || blocker="missing_$tool"
 done
 if [[ -z "$blocker" ]]; then
@@ -1340,7 +1364,12 @@ subprocess.run([
 PY
 fi
 if [[ -z "$blocker" ]] && ! pgrep -u "$(id -u)" -x gnome-shell >/dev/null 2>&1; then blocker=compositor_unavailable; fi
-if [[ -z "$blocker" ]] && ! pgrep -u "$(id -u)" -x xdg-desktop-portal >/dev/null 2>&1; then blocker=portal_unavailable; fi
+if [[ -z "$blocker" ]]; then
+  owner=$(timeout 5 gdbus call --session --dest org.freedesktop.DBus \
+    --object-path /org/freedesktop/DBus --method org.freedesktop.DBus.NameHasOwner \
+    org.freedesktop.portal.Desktop 2>/dev/null || true)
+  [[ "$owner" == "(true,)" ]] || blocker=portal_unavailable
+fi
 if [[ -z "$blocker" ]]; then
   pactl info >/dev/null 2>&1 || blocker=audio_server_unavailable
 fi
@@ -1354,6 +1383,15 @@ if [[ -n "$blocker" ]]; then
   exit 22
 fi
 
+if [[ -n "$bundle" ]]; then
+  binary="$bundle/bin/ubuntu_desktop_probe"
+  archive_hash="$SDL_SHA256"
+  if ! (cd "$bundle" && sha256sum --strict -c runtime-sha256.txt >/dev/null) \
+      || [[ ! -x "$binary" || -L "$binary" ]]; then
+    emit_blocked "prebuilt_bundle_identity_invalid" "$LF_PHASE8_OS" "$LF_PHASE8_SESSION_TYPE" pass
+    exit 22
+  fi
+else
 if [[ "$LF_PHASE8_SESSION_TYPE" == "x11" ]]; then
   for module in libpulse x11 xext xrandr xcursor xfixes xi xss; do
     pkg-config --exists "$module" || blocker="missing_development_headers_$module"
@@ -1429,29 +1467,60 @@ if [[ ! -x "$binary" || -L "$binary" ]]; then
   emit_blocked "probe_binary_missing" "$LF_PHASE8_OS" "$LF_PHASE8_SESSION_TYPE" pass
   exit 22
 fi
+fi
 binary_hash=$(sha256sum "$binary" | awk '{print $1}')
 
 marker=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')
 [[ "$marker" =~ ^[0-9a-f]{16}$ ]] || { emit_blocked "run_marker_failed" "$LF_PHASE8_OS" "$LF_PHASE8_SESSION_TYPE" pass; exit 22; }
 export LF_PHASE8_RUN_MARKER="$marker"
 export LF_PHASE8_TMP="$SCRATCH"
+if ! (umask 077; printf '%s\n' 'libfuturo-desktop-probe' > "$SCRATCH/fixture.bin"); then
+  emit_blocked "picker_fixture_creation_failed" "$LF_PHASE8_OS" "$LF_PHASE8_SESSION_TYPE" pass
+  exit 22
+fi
 default_sink_before=$(pactl get-default-sink 2>/dev/null || true)
 audio_sink_name="lfp8_$marker"
 audio_sink_description="LFPhase8-$marker"
-audio_module_id=$(timeout --signal=TERM --kill-after=2 5 pactl load-module module-null-sink "sink_name=$audio_sink_name" "sink_properties=device.description=$audio_sink_description" 2>/dev/null || true)
-audio_loss_available=0
-if [[ "$audio_module_id" =~ ^[0-9]+$ && -n "$default_sink_before" ]]; then
-  sink_count=$(pactl list short sinks 2>/dev/null | awk -v name="$audio_sink_name" '$2 == name {n++} END {print n+0}')
-  default_sink_after=$(pactl get-default-sink 2>/dev/null || true)
-  if [[ "$sink_count" == "1" && "$default_sink_after" == "$default_sink_before" ]]; then
-    audio_loss_available=1
-  else
-    timeout --signal=TERM --kill-after=2 5 pactl unload-module "$audio_module_id" >/dev/null 2>&1 || true
-    audio_module_id=
+export LF_PHASE8_PULSE_SINK_DESCRIPTION="$audio_sink_description"
+audio_fixture_prepare() {
+  local current sinks inputs fallback_only=0
+  current=$(timeout 2 pactl get-default-sink 2>/dev/null) || return 1
+  [[ -n "$default_sink_before" && "$current" == "$default_sink_before" ]] || return 1
+  if [[ "$current" == auto_null ]]; then
+    sinks=$(timeout 2 pactl list short sinks 2>/dev/null) || return 1
+    inputs=$(timeout 2 pactl list short sink-inputs 2>/dev/null) || return 1
+    [[ "$(awk '{print $2}' <<< "$sinks")" == auto_null && -z "$inputs" ]] || return 1
+    fallback_only=1
   fi
-fi
-export LF_PHASE8_AUDIO_LOSS_AVAILABLE="$audio_loss_available"
-if ((audio_loss_available)); then export LF_PHASE8_PULSE_SINK_DESCRIPTION="$audio_sink_description"; fi
+  audio_module_id=$(timeout --signal=TERM --kill-after=2 5 pactl load-module module-null-sink \
+    "sink_name=$audio_sink_name" "sink_properties=device.description=$audio_sink_description" 2>/dev/null || true)
+  if [[ ! "$audio_module_id" =~ ^[0-9]+$ ]]; then
+    # Reconcile a lost load response by the unique name for cleanup only.
+    audio_module_id=$(timeout 2 pactl list short modules 2>/dev/null |
+      awk -v key="sink_name=$audio_sink_name" '
+        $2 == "module-null-sink" { for (i = 3; i <= NF; i++) if ($i == key) print $1 }' || true)
+    return 1
+  fi
+  sinks=$(timeout 2 pactl list short sinks 2>/dev/null) || return 1
+  current=$(timeout 2 pactl get-default-sink 2>/dev/null) || return 1
+  [[ "$(awk -v name="$audio_sink_name" '$2 == name {n++} END {print n+0}' <<< "$sinks")" == 1 ]] || return 1
+  if [[ "$fallback_only" == 1 ]]; then
+    inputs=$(timeout 2 pactl list short sink-inputs 2>/dev/null) || return 1
+    [[ -z "$inputs" && ( "$current" == auto_null || "$current" == "$audio_sink_name" ) ]] &&
+      awk -v name="$audio_sink_name" '$2 != name && $2 != "auto_null" { bad=1 } END { exit bad }' <<< "$sinks"
+  else
+    [[ "$current" == "$default_sink_before" ]]
+  fi
+}
+audio_fixture_remove() {
+  local sinks
+  [[ "$audio_module_id" =~ ^[0-9]+$ ]] || return 1
+  timeout --signal=TERM --kill-after=2 5 pactl unload-module "$audio_module_id" >/dev/null 2>&1 || return 1
+  audio_module_id=
+  audio_default_restored || return 1
+  sinks=$(timeout 2 pactl list short sinks 2>/dev/null) || return 1
+  ! awk -v name="$audio_sink_name" '$2 == name {found=1} END {exit found ? 0 : 1}' <<< "$sinks"
+}
 python3 ./portal-control.py >"$SCRATCH/controller.log" 2>&1 &
 controller_pid=$!
 sleep 0.1
@@ -1461,40 +1530,47 @@ if ! kill -0 "$controller_pid" 2>/dev/null; then
 fi
 probe_output="$SCRATCH/probe-result.json"
 probe_status=0
-loss_request_handled=0
-timeout --signal=TERM --kill-after=5 90 "$binary" >"$probe_output" 2>"$SCRATCH/probe.log" &
+audio_fixture_state=prepare
+timeout --signal=TERM --kill-after=5 90 "$binary" --native >"$probe_output" 2>"$SCRATCH/probe.log" &
 probe_pid=$!
 loss_request="$SCRATCH/audio-loss-request"
 loss_result="$SCRATCH/audio-loss-result"
 while kill -0 "$probe_pid" 2>/dev/null; do
-  if [[ -e "$loss_request" && "$loss_request_handled" == "0" ]]; then
-    loss_request_handled=1
+  if [[ -e "$loss_request" && "$audio_fixture_state" != done ]]; then
     if [[ ! -f "$loss_request" || -L "$loss_request" || "$(wc -c <"$loss_request")" -gt 32 ]]; then
-      printf '%s\n' 'blocked:loss_request_invalid' >"$SCRATCH/audio-loss-result.tmp"
-      chmod 600 "$SCRATCH/audio-loss-result.tmp"
-      mv -f -- "$SCRATCH/audio-loss-result.tmp" "$loss_result"
-      continue
-    fi
-    request_value=$(cat "$loss_request" 2>/dev/null || true)
-    if [[ "$request_value" != "remove" || ! "$audio_module_id" =~ ^[0-9]+$ || "$audio_loss_available" != "1" ]]; then
-      printf '%s\n' 'blocked:virtual_sink_unavailable' >"$SCRATCH/audio-loss-result.tmp"
-      chmod 600 "$SCRATCH/audio-loss-result.tmp"
-      mv -f -- "$SCRATCH/audio-loss-result.tmp" "$loss_result"
+      audio_fixture_state=done
+      loss_response=blocked:loss_request_invalid
     else
-      timeout --signal=TERM --kill-after=2 5 pactl unload-module "$audio_module_id" >/dev/null 2>&1
-      unload_status=$?
-      sink_count=$(pactl list short sinks 2>/dev/null | awk -v name="$audio_sink_name" '$2 == name {n++} END {print n+0}')
-      default_sink_after=$(pactl get-default-sink 2>/dev/null || true)
-      if ((unload_status == 0)) && [[ "$sink_count" == "0" && "$default_sink_after" == "$default_sink_before" ]]; then
-        audio_module_id=
-        printf '%s\n' 'removed' >"$SCRATCH/audio-loss-result.tmp"
-        chmod 600 "$SCRATCH/audio-loss-result.tmp"
-        mv -f -- "$SCRATCH/audio-loss-result.tmp" "$loss_result"
-      else
-        printf '%s\n' 'blocked:route_or_sink_mismatch' >"$SCRATCH/audio-loss-result.tmp"
-        chmod 600 "$SCRATCH/audio-loss-result.tmp"
-        mv -f -- "$SCRATCH/audio-loss-result.tmp" "$loss_result"
-      fi
+      request_value=$(cat "$loss_request" 2>/dev/null || true)
+      loss_response=
+      case "$audio_fixture_state:$request_value" in
+        prepare:prepare)
+          if audio_fixture_prepare; then
+            audio_fixture_state=remove
+            loss_response=ready
+          else
+            audio_fixture_state=done
+            loss_response=blocked:fixture_setup
+          fi
+          ;;
+        remove:prepare) ;;
+        remove:remove)
+          audio_fixture_state=done
+          if audio_fixture_remove; then
+            loss_response=removed
+          else
+            loss_response=blocked:route_or_sink_mismatch
+          fi
+          ;;
+        *)
+          audio_fixture_state=done
+          loss_response=blocked:loss_request_invalid
+          ;;
+      esac
+    fi
+    if [[ -n "$loss_response" ]]; then
+      (umask 077; printf '%s\n' "$loss_response" >"$SCRATCH/audio-loss-result.tmp")
+      mv -f -- "$SCRATCH/audio-loss-result.tmp" "$loss_result"
     fi
   fi
   sleep 0.03
@@ -1505,15 +1581,20 @@ probe_pid=
 # Stop the controller and remove only this operation's sink before producing
 # the final compact evidence record. Keep the probe JSON until it is wrapped.
 if [[ -f "$probe_output" && ! -L "$probe_output" ]]; then
-  cp -- "$probe_output" "$LF_PHASE8_TMP/final-probe.json" || cleanup_status=blocked
+  cp -- "$probe_output" "$RESULT_DIR/final-probe.json" || cleanup_status=blocked
 fi
+for diagnostic_file in controller-first-error audio-loss-diagnostic picker-quit-diagnostic; do
+  if [[ -f "$SCRATCH/$diagnostic_file" && ! -L "$SCRATCH/$diagnostic_file" ]]; then
+    cp -- "$SCRATCH/$diagnostic_file" "$RESULT_DIR/$diagnostic_file" || cleanup_status=blocked
+  fi
+done
 cleanup
 trap - EXIT HUP INT TERM
 cleanup_active=0
-probe_output="$LF_PHASE8_TMP/final-probe.json"
+probe_output="$RESULT_DIR/final-probe.json"
 
 python3 - "$probe_output" "$probe_status" "$archive_hash" "$binary_hash" "$LF_PHASE8_OS" "$LF_PHASE8_SESSION_TYPE" "$cleanup_status" "${LF_PHASE8_PACKAGE_STATE:-not_run}" "${LF_PHASE8_PACKAGE_INSTALLED_COUNT:-0}" "${LF_PHASE8_PACKAGE_VERSIONS_SHA256:-not_observed}" "${LF_PHASE8_PACKAGE_VERSIONS_JSON:-[]}" <<'PY'
-import json, pathlib, re, sys
+import json, os, pathlib, re, sys
 result_path = pathlib.Path(sys.argv[1])
 probe_status = int(sys.argv[2])
 archive_hash, binary_hash, os_name, session_type, cleanup = sys.argv[3:8]
@@ -1546,7 +1627,7 @@ try:
             raise ValueError("audio_profile_fields")
         if audio["requested_format"] != "s16" or audio["requested_rate_hz"] != 48000 or audio["requested_channels"] != channels or audio["requested_interleaved"] is not True:
             raise ValueError("requested_audio_tuple")
-        if audio["queried_format"] not in {"s16", "unknown"} or type(audio["queried_rate_hz"]) is not int or type(audio["queried_channels"]) is not int:
+        if audio["queried_format"] not in {"s16", "unknown", "other"} or type(audio["queried_rate_hz"]) is not int or type(audio["queried_channels"]) is not int:
             raise ValueError("queried_audio_fields")
         if any(type(audio[name]) is not bool for name in ("queried_interleaved", "query_succeeded", "initially_paused", "progress_drained")):
             raise ValueError("queried_audio_flags")
@@ -1562,10 +1643,51 @@ try:
         raise ValueError("cleanup")
     process_exit = probe["process_exit"]
     stage = "native"
-except Exception:
+    rejection = None
+    if probe["failure_stage"] in {"portal_cancel", "portal_accept", "portal_quit"}:
+        controller_error = result_path.with_name("controller-first-error")
+        allowed = {"tree_limit", "ambiguous_dialog", "dialog_timeout", "fixture_missing", "fixture_not_unique",
+                   "fixture_not_selectable", "accept_action_unavailable", "cancel_action_unavailable",
+                   "accessibility_error", "control_failed"}
+        if controller_error.is_file() and not controller_error.is_symlink() and controller_error.stat().st_size <= 64:
+            reason = controller_error.read_text(encoding="ascii").strip()
+            if reason in allowed:
+                rejection = f"portal_controller_{reason}"
+    if probe["failure_stage"] == "portal_quit" and rejection is None:
+        quit_error = result_path.with_name("picker-quit-diagnostic")
+        if quit_error.is_file() and not quit_error.is_symlink() and quit_error.stat().st_size <= 64:
+            reason = quit_error.read_text(encoding="ascii").strip()
+            if reason in {"open", "quit_event", "teardown", "callback"}:
+                rejection = f"portal_quit_{reason}"
+    if probe["failure_stage"] == "audio_loss_unavailable":
+        diagnostic = result_path.with_name("audio-loss-diagnostic")
+        allowed = {"fixture_setup", "sink_enumeration", "stream_open", "stream_state",
+                   "removal_request", "logical_removal", "explicit_reopen"}
+        if diagnostic.is_file() and not diagnostic.is_symlink() and diagnostic.stat().st_size <= 64:
+            reason = diagnostic.read_text(encoding="ascii").strip()
+            if reason in allowed:
+                rejection = f"audio_loss_{reason}"
+except (OSError, ValueError, KeyError, TypeError) as error:
     probe = None
     process_exit = 22
-    stage = "attempt_inconclusive" if probe_status in (0, 124, 137, 143) or result_path.exists() else "preflight"
+    stage = "attempt_inconclusive"
+    safe_checks = {
+        "shape", "keys", "schema", "exit", "frames", "sdl_version", "driver_category",
+        "audio_profiles", "audio_profile_fields", "requested_audio_tuple", "queried_audio_fields",
+        "queried_audio_flags", "process_status", "scenarios", "failure_stage", "cleanup",
+    }
+    if probe_status == 124:
+        rejection = "native_probe_timed_out"
+    elif probe_status >= 128:
+        rejection = "native_probe_terminated"
+    elif isinstance(error, OSError):
+        rejection = "native_probe_output_unavailable"
+    elif isinstance(error, json.JSONDecodeError):
+        rejection = "native_probe_json_invalid"
+    elif len(error.args) == 1 and isinstance(error.args[0], str) and error.args[0] in safe_checks:
+        rejection = f"native_probe_invalid_{error.args[0]}"
+    else:
+        rejection = "native_probe_inconclusive"
 target = {
     "os": os_name,
     "architecture": "x86_64",
@@ -1589,13 +1711,19 @@ record = {
         "xdcv": os.environ.get("LF_PHASE8_XDCV", "unknown"),
     },
     "cleanup": "pass" if cleanup == "pass" and probe is not None and probe["cleanup"] == "pass" else "blocked",
-    "blocker": "native_probe_inconclusive" if stage == "attempt_inconclusive" else None,
+    "blocker": rejection,
 }
+if record["process_exit"] == 0 and record["cleanup"] != "pass":
+    record.update(process_exit=22, blocker="native_probe_cleanup_unverified")
 encoded = json.dumps(record, sort_keys=True, separators=(",", ":"))
 if len(encoded.encode("utf-8")) > 4096:
+    record["process_exit"] = 22
     encoded = json.dumps({"schema": "libfuturo.phase8.guest-result.v2", "stage": "attempt_inconclusive", "process_exit": 22, "target": target, "sdl": {"version": "not_observed", "archive_sha256": archive_hash, "binary_sha256": binary_hash}, "probe": None, "package_setup": {"state": package_state, "installed_count": int(package_installed_count), "versions_sha256": package_versions_hash}, "toolchain": {"packages": package_versions}, "session_recovery": {"action": os.environ.get("LF_PHASE8_SESSION_ACTION", "blocked"), "type": os.environ.get("LF_PHASE8_DCV_TYPE", "unknown"), "xdcv": os.environ.get("LF_PHASE8_XDCV", "unknown")}, "cleanup": "blocked", "blocker": "result_too_large"}, sort_keys=True, separators=(",", ":"))
 print(encoded)
+raise SystemExit(record["process_exit"])
 PY
 result_status=$?
-if ((probe_status != 0)); then exit "$probe_status"; fi
-exit "$result_status"
+case "$result_status" in
+  0|20|21|22) exit "$result_status" ;;
+  *) emit_inconclusive "$LF_PHASE8_OS" "$LF_PHASE8_SESSION_TYPE"; exit 22 ;;
+esac

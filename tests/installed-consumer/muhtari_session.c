@@ -4,6 +4,9 @@
 
 #include "muhtari_fixture.h"
 #include "muhtari_oracle.h"
+#include "muhtari_select_fixture.h"
+#include "muhtari_select_oracle.h"
+#include "muhtari_two_button_fixture.h"
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -24,10 +27,42 @@
 #define AUDIO_SENTINEL INT16_C(0x5A5A)
 
 static int g_wrong_index_oracle = 0;
+static const char *g_fixture_path = NULL;
 
 static int fail(const char *message) {
   (void)fprintf(stderr, "muhtari_session: %s failed\n", message);
   return 1;
+}
+
+static size_t read_or_build_fixture(uint8_t *content, size_t capacity) {
+  FILE *input = NULL;
+  size_t read_bytes = 0U;
+  int trailing_byte = EOF;
+  int read_failed = 0;
+  int close_failed = 0;
+
+  if (content == NULL || capacity != LF_MUHTARI_FIXTURE_TOTAL_BYTES) {
+    return 0U;
+  }
+  if (g_fixture_path == NULL) {
+    return lf_build_muhtari_fixture(content, capacity);
+  }
+
+  input = fopen(g_fixture_path, "rb");
+  if (input == NULL) {
+    return 0U;
+  }
+  read_bytes = fread(content, 1U, capacity, input);
+  if (read_bytes == capacity) {
+    trailing_byte = fgetc(input);
+  }
+  read_failed = ferror(input);
+  close_failed = fclose(input) != 0;
+  if (read_bytes != capacity || trailing_byte != EOF || read_failed != 0 ||
+      close_failed != 0) {
+    return 0U;
+  }
+  return read_bytes;
 }
 
 static int profile_matches(const lf_profile *profile,
@@ -137,6 +172,39 @@ static int output_tail_is_untouched(const int16_t *audio, size_t produced) {
     }
   }
   return 1;
+}
+
+static int a78_default_media_is_unsupported(lf_instance *instance) {
+  static const char sentinel_identity[] = "media-output-must-remain-untouched";
+  static const uint8_t import_source[] = {UINT8_C(0x21), UINT8_C(0x43),
+                                           UINT8_C(0x65), UINT8_C(0x87)};
+  uint8_t destination[sizeof(import_source)];
+  const lf_media_info expected_info = {
+      .struct_size = sizeof(lf_media_info),
+      .identity = sentinel_identity,
+      .extent_bytes = 23U,
+      .guest_generation = UINT64_C(0x1020304050607080),
+  };
+  lf_media_info info = expected_info;
+
+  memset(destination, OUTPUT_SENTINEL, sizeof(destination));
+  if (lf_copy_media(instance, destination, sizeof(destination), &info) !=
+      LF_UNSUPPORTED) {
+    return 0;
+  }
+  for (size_t index = 0U; index < sizeof(destination); ++index) {
+    if (destination[index] != OUTPUT_SENTINEL) {
+      return 0;
+    }
+  }
+  if (info.struct_size != expected_info.struct_size ||
+      info.identity != expected_info.identity ||
+      info.extent_bytes != expected_info.extent_bytes ||
+      info.guest_generation != expected_info.guest_generation) {
+    return 0;
+  }
+  return lf_import_media(instance, "muhtari-battery-v1", import_source,
+                         sizeof(import_source)) == LF_UNSUPPORTED;
 }
 
 static int indexed_image_matches(const uint8_t *video, size_t stride,
@@ -359,6 +427,224 @@ static int load_fixture(lf_instance *instance, const uint8_t *content,
   *result = (lf_load_result){.struct_size = sizeof(*result)};
   return lf_load(instance, &request, result) == LF_OK &&
          load_result_matches(result, 1, content_bytes);
+}
+
+static int run_two_button_pin_diagnostic(void) {
+  uint8_t content[LF_MUHTARI_TWO_BUTTON_FIXTURE_TOTAL_BYTES];
+  uint8_t video[VIDEO_BUFFER_BYTES];
+  int16_t audio[AUDIO_BUFFER_SAMPLES];
+  lf_instance *instance = NULL;
+  lf_load_result loaded = {.struct_size = sizeof(loaded)};
+  const size_t content_bytes = lf_build_muhtari_two_button_fixture(
+      content, sizeof(content));
+  const lf_run_request request = {
+      .struct_size = sizeof(lf_run_request),
+      .work_units = 1U,
+      .video_data = video,
+      .video_capacity_bytes = sizeof(video),
+      .video_stride_bytes = VIDEO_STRIDE,
+      .audio_data = audio,
+      .audio_capacity_samples = AUDIO_BUFFER_SAMPLES,
+  };
+  int ok = 0;
+
+  if (content_bytes != sizeof(content) ||
+      lf_create("muhtari-ntsc-v1", NULL, &instance) != LF_OK ||
+      instance == NULL ||
+      !load_fixture(instance, content, content_bytes, NULL, &loaded) ||
+      loaded.effective_configuration_id == NULL ||
+      strcmp(loaded.effective_configuration_id,
+             "muhtari-ntsc-joystick-default") != 0) {
+    (void)fprintf(stderr,
+                  "muhtari_two_button: generated fixture/default load failed\n");
+    goto cleanup;
+  }
+
+  for (size_t index = 0U;
+       index < sizeof(lf_muhtari_two_button_oracle_cases) /
+                   sizeof(lf_muhtari_two_button_oracle_cases[0]);
+       ++index) {
+    const lf_muhtari_two_button_oracle_case expected =
+        lf_muhtari_two_button_oracle_cases[index];
+    const lf_input input = {
+        .struct_size = sizeof(lf_input),
+        .buttons = expected.buttons,
+    };
+    if (lf_set_input(instance, &input) != LF_OK) {
+      (void)fprintf(stderr,
+                    "muhtari_two_button: input case=%zu buttons=0x%04x rejected\n",
+                    index, expected.buttons);
+      goto cleanup;
+    }
+    for (size_t frame = 0U; frame < 2U; ++frame) {
+      lf_run_result result = {.struct_size = sizeof(result)};
+      if (lf_advance(instance, &request, &result) != LF_OK ||
+          result.actual_units != 1U ||
+          result.sampled_buttons != expected.buttons ||
+          result.video_valid != 1U || result.audio_valid != 1U) {
+        (void)fprintf(stderr,
+                      "muhtari_two_button: input case=%zu buttons=0x%04x was not sampled\n",
+                      index, expected.buttons);
+        goto cleanup;
+      }
+    }
+    if (!lf_muhtari_two_button_oracle_image_matches(
+            video, VIDEO_STRIDE, expected.background)) {
+      (void)fprintf(
+          stderr,
+          "muhtari_two_button: input case=%zu buttons=0x%04x expected=0x%02x pixel=0x%02x\n",
+          index, expected.buttons, expected.background,
+          video[(size_t)225U * VIDEO_STRIDE]);
+      goto cleanup;
+    }
+  }
+
+  ok = 1;
+cleanup:
+  if (lf_destroy(&instance) != LF_OK || instance != NULL) {
+    (void)fprintf(stderr, "muhtari_two_button: instance cleanup failed\n");
+    ok = 0;
+  }
+  return ok;
+}
+
+static int run_select_guest_diagnostic(void) {
+  uint8_t content[LF_MUHTARI_SELECT_FIXTURE_TOTAL_BYTES];
+  uint8_t video[VIDEO_BUFFER_BYTES];
+  int16_t audio[AUDIO_BUFFER_SAMPLES];
+  lf_instance *instance = NULL;
+  lf_load_result loaded = {.struct_size = sizeof(loaded)};
+  const size_t content_bytes =
+      lf_build_muhtari_select_fixture(content, sizeof(content));
+  const lf_run_request request = {
+      .struct_size = sizeof(lf_run_request),
+      .work_units = 1U,
+      .video_data = video,
+      .video_capacity_bytes = sizeof(video),
+      .video_stride_bytes = VIDEO_STRIDE,
+      .audio_data = audio,
+      .audio_capacity_samples = AUDIO_BUFFER_SAMPLES,
+  };
+  int ok = 0;
+
+  if (content_bytes != sizeof(content) ||
+      lf_create("muhtari-ntsc-v1", NULL, &instance) != LF_OK ||
+      instance == NULL || !load_fixture(instance, content, content_bytes, NULL,
+                                         &loaded) ||
+      loaded.effective_configuration_id == NULL ||
+      strcmp(loaded.effective_configuration_id,
+             "muhtari-ntsc-joystick-default") != 0) {
+    (void)fprintf(stderr,
+                  "muhtari_select_consumer: generated guest/default load failed\n");
+    goto cleanup;
+  }
+
+  {
+    const lf_input released = {.struct_size = sizeof(lf_input), .buttons = 0U};
+    lf_run_result partial = {.struct_size = sizeof(partial)};
+    if (lf_set_input(instance, &released) != LF_OK ||
+        lf_advance(instance, &request, &partial) != LF_OK ||
+        partial.actual_units != 1U || partial.sampled_buttons != 0U ||
+        partial.audio_produced_samples != 54U || partial.video_valid != 1U ||
+        partial.audio_valid != 1U) {
+      (void)fprintf(stderr,
+                    "muhtari_select_consumer: partial frame was not discarded\n");
+      goto cleanup;
+    }
+  }
+
+  for (size_t interval = 0U;
+       interval < (size_t)LF_MUHTARI_SELECT_ORACLE_FRAME_COUNT; ++interval) {
+    const uint32_t buttons = interval == 1U
+                                 ? LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT
+                                 : 0U;
+    lf_input input = {.struct_size = sizeof(input), .buttons = buttons};
+    lf_run_result result = {.struct_size = sizeof(result)};
+    if (lf_set_input(instance, &input) != LF_OK ||
+        lf_advance(instance, &request, &result) != LF_OK ||
+        result.actual_units != 1U || result.sampled_buttons != buttons ||
+        result.video_valid != 1U || result.audio_valid != 1U ||
+        result.audio_produced_samples < 800U ||
+        result.audio_produced_samples > 801U ||
+        lf_muhtari_select_oracle_matches(video, VIDEO_STRIDE, interval) !=
+            LF_MUHTARI_SELECT_ORACLE_MATCH) {
+      (void)fprintf(stderr,
+                    "muhtari_select_consumer: interval=%zu failed\n", interval);
+      goto cleanup;
+    }
+  }
+
+  ok = 1;
+cleanup:
+  if (lf_destroy(&instance) != LF_OK || instance != NULL) {
+    (void)fprintf(stderr, "muhtari_select_consumer: instance cleanup failed\n");
+    ok = 0;
+  }
+  if (ok) {
+    (void)printf("muhtari_select_consumer: source=%s "
+                 "profile=muhtari-ntsc-v1 select-pin=high,low,high result=pass\n",
+                 LIBFUTURO_MUHTARI_SOURCE_REVISION);
+  }
+  return ok;
+}
+
+static int run_diagnostic_select_refusal(void) {
+  uint8_t content[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
+  uint8_t video[VIDEO_BUFFER_BYTES];
+  int16_t audio[AUDIO_BUFFER_SAMPLES];
+  lf_instance *instance = NULL;
+  lf_load_result loaded = {.struct_size = sizeof(loaded)};
+  lf_run_result result = {.struct_size = sizeof(result)};
+  const size_t content_bytes =
+      read_or_build_fixture(content, sizeof(content));
+  const lf_load_request load_request = {
+      .struct_size = sizeof(lf_load_request),
+      .content_data = content,
+      .content_size_bytes = content_bytes,
+      .configuration_id = "muhtari-ntsc-battery-diagnostic",
+  };
+  const lf_run_request request = {
+      .struct_size = sizeof(lf_run_request),
+      .work_units = 1U,
+      .video_data = video,
+      .video_capacity_bytes = sizeof(video),
+      .video_stride_bytes = VIDEO_STRIDE,
+      .audio_data = audio,
+      .audio_capacity_samples = AUDIO_BUFFER_SAMPLES,
+  };
+  const lf_input valid = {.struct_size = sizeof(lf_input), .buttons = 1U};
+  const lf_input select = {
+      .struct_size = sizeof(lf_input),
+      .buttons = LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT,
+  };
+  int ok = 0;
+
+  if (content_bytes != sizeof(content) ||
+      lf_create("muhtari-ntsc-v1", NULL, &instance) != LF_OK ||
+      instance == NULL ||
+      lf_load(instance, &load_request, &loaded) != LF_OK ||
+      loaded.loaded != 1U || loaded.content_size_bytes != content_bytes ||
+      loaded.effective_configuration_id == NULL ||
+      strcmp(loaded.effective_configuration_id,
+             "muhtari-ntsc-battery-diagnostic") != 0 ||
+      lf_set_input(instance, &valid) != LF_OK ||
+      lf_set_input(instance, &select) != LF_INVALID_ARGUMENT ||
+      lf_advance(instance, &request, &result) != LF_OK ||
+      result.actual_units != 1U || result.sampled_buttons != valid.buttons ||
+      result.audio_produced_samples != 54U ||
+      !indexed_image_matches(video, VIDEO_STRIDE, 0U,
+                             LF_MUHTARI_ORACLE_PORT0_FIRE_COLOR)) {
+    (void)fprintf(stderr,
+                  "muhtari_select_consumer: diagnostic refusal lost pending input\n");
+    goto cleanup;
+  }
+
+  ok = 1;
+cleanup:
+  if (lf_destroy(&instance) != LF_OK || instance != NULL) {
+    ok = 0;
+  }
+  return ok;
 }
 
 static int attempt_refusal(const load_refusal_case *test_case,
@@ -642,7 +928,7 @@ static int replacement_resets(const char *initial_configuration,
   lf_load_result replaced = {.struct_size = sizeof(replaced)};
   lf_run_result result = {.struct_size = sizeof(result)};
   const size_t content_bytes =
-      lf_build_muhtari_fixture(content, sizeof(content));
+      read_or_build_fixture(content, sizeof(content));
   int ok = 0;
 
   if (content_bytes != sizeof(content) ||
@@ -707,7 +993,7 @@ static int run_load_refusals(void) {
   uint8_t *oversized_content = (uint8_t *)malloc(max_plus_one);
   uint8_t unsupported_2600[2048] = {0};
   uint8_t fixture[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
-  const size_t fixture_bytes = lf_build_muhtari_fixture(fixture, sizeof(fixture));
+  const size_t fixture_bytes = read_or_build_fixture(fixture, sizeof(fixture));
   load_refusal_case cases[8];
   size_t case_count = 0U;
   int result = 1;
@@ -836,7 +1122,7 @@ typedef enum boundary_rejection {
 static int boundary_pair_create(lf_instance **subject, lf_instance **control,
                                 int load) {
   uint8_t fixture[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
-  const size_t fixture_bytes = lf_build_muhtari_fixture(fixture, sizeof(fixture));
+  const size_t fixture_bytes = read_or_build_fixture(fixture, sizeof(fixture));
   lf_load_result result = {.struct_size = sizeof(result)};
   if (fixture_bytes != sizeof(fixture) ||
       lf_create("muhtari-ntsc-v1", NULL, subject) != LF_OK ||
@@ -1019,7 +1305,7 @@ static int reject_frame_and_continue(boundary_rejection which,
   if (load == 0) {
     uint8_t fixture[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
     const size_t fixture_bytes =
-        lf_build_muhtari_fixture(fixture, sizeof(fixture));
+        read_or_build_fixture(fixture, sizeof(fixture));
     lf_load_result loaded = {.struct_size = sizeof(loaded)};
     if (!load_fixture(subject, fixture, fixture_bytes, NULL, &loaded) ||
         !load_fixture(control, fixture, fixture_bytes, NULL, &loaded) ||
@@ -1076,7 +1362,7 @@ static int valid_boundary_outputs(size_t stride, size_t video_capacity,
       .video_stride_bytes = stride, .audio_data = audio,
       .audio_capacity_samples = audio_capacity,
   };
-  const size_t fixture_bytes = lf_build_muhtari_fixture(content, sizeof(content));
+  const size_t fixture_bytes = read_or_build_fixture(content, sizeof(content));
   const size_t extent = stride * ((size_t)VIDEO_HEIGHT - 1U) +
                         (size_t)VIDEO_WIDTH;
   int ok = 0;
@@ -1185,7 +1471,7 @@ static int run_frame_boundaries(void) {
       {BOUNDARY_SHORT_VIDEO_CAPACITY, "video-extent-minus-one"},
       {BOUNDARY_SHORT_AUDIO_CAPACITY, "audio-capacity-800"},
   };
-  static const unsigned int unsupported_input_bits[] = {1U, 2U, 3U, 9U, 10U, 11U};
+  static const unsigned int unsupported_input_bits[] = {2U, 3U, 10U, 11U};
   const size_t exact_extent =
       (size_t)VIDEO_WIDTH * (size_t)VIDEO_HEIGHT;
   const size_t padded_stride = (size_t)VIDEO_WIDTH + 1U;
@@ -1220,7 +1506,7 @@ static int run_frame_boundaries(void) {
       !valid_boundary_outputs((size_t)VIDEO_WIDTH, exact_extent, 802U)) {
     return fail("zero/one work and exact stride, extent, audio thresholds");
   }
-  (void)printf("muhtari_frame_boundaries: rejected=%zu unsupported-input-bits=6 "
+  (void)printf("muhtari_frame_boundaries: rejected=%zu unsupported-input-bits=4 "
                "stride=319,320,321 video-extent=minus-one,exact,plus-one "
                "stride-overflow=multiply,add audio-capacity=800,801,802 "
                "zero-work=noop result=pass\n",
@@ -1232,6 +1518,7 @@ static int run_session(void) {
   lf_profile profile = {.struct_size = sizeof(profile)};
   lf_profile explicit_default_profile = {.struct_size = sizeof(profile)};
   lf_profile diagnostic_profile = {.struct_size = sizeof(profile)};
+  lf_profile pal_profile = {.struct_size = sizeof(profile)};
   lf_instance *instance = NULL;
   uint8_t content[LF_MUHTARI_FIXTURE_TOTAL_BYTES];
   uint8_t video[VIDEO_BUFFER_BYTES];
@@ -1244,7 +1531,7 @@ static int run_session(void) {
   lf_run_result steady_result = {.struct_size = sizeof(steady_result)};
   lf_run_result control_result = {.struct_size = sizeof(control_result)};
   const size_t content_bytes =
-      lf_build_muhtari_fixture(content, sizeof(content));
+      read_or_build_fixture(content, sizeof(content));
   int result = 1;
 
   if (!lf_muhtari_oracle_sha256_self_check()) {
@@ -1253,13 +1540,13 @@ static int run_session(void) {
   }
   if (lf_get_profile("muhtari-ntsc-v1", NULL, &profile) != LF_OK ||
       !profile_matches(&profile, "muhtari-ntsc-joystick-default",
-                       UINT32_C(0xF1F1)) ||
+                       UINT32_C(0x3F3F3)) ||
       lf_get_profile("muhtari-ntsc-v1",
                      "muhtari-ntsc-joystick-default",
                      &explicit_default_profile) != LF_OK ||
       !profile_matches(&explicit_default_profile,
                        "muhtari-ntsc-joystick-default",
-                       UINT32_C(0xF1F1)) ||
+                       UINT32_C(0x3F3F3)) ||
       lf_get_profile("muhtari-ntsc-v1",
                      "muhtari-ntsc-battery-diagnostic",
                      &diagnostic_profile) != LF_OK ||
@@ -1267,7 +1554,9 @@ static int run_session(void) {
                        "muhtari-ntsc-battery-diagnostic",
                        UINT32_C(0xF1)) ||
       lf_get_profile("muhtari-ntsc-v1", "unknown-configuration",
-                     &diagnostic_profile) != LF_UNSUPPORTED) {
+                     &diagnostic_profile) != LF_UNSUPPORTED ||
+      lf_get_profile("muhtari-pal-v1", NULL, &pal_profile) !=
+          LF_INVALID_ARGUMENT) {
     (void)fail("profile metadata matches the selected NTSC contract");
     goto cleanup;
   }
@@ -1294,6 +1583,10 @@ static int run_session(void) {
       strcmp(loaded.effective_configuration_id,
              "muhtari-ntsc-joystick-default") != 0) {
     (void)fail("owned A78 diagnostic load");
+    goto cleanup;
+  }
+  if (!a78_default_media_is_unsupported(instance)) {
+    (void)fail("default A78 media copy and import are unsupported without output mutation");
     goto cleanup;
   }
 
@@ -1391,6 +1684,40 @@ static int run_session(void) {
     goto cleanup;
   }
 
+  {
+    const lf_input reset_input = {
+        .struct_size = sizeof(lf_input),
+        .buttons = LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_RESET,
+    };
+    const lf_run_request request = {
+        .struct_size = sizeof(lf_run_request),
+        .work_units = 1U,
+        .video_data = video,
+        .video_capacity_bytes = sizeof(video),
+        .video_stride_bytes = VIDEO_STRIDE,
+        .audio_data = audio,
+        .audio_capacity_samples = AUDIO_BUFFER_SAMPLES,
+    };
+    lf_run_result reset_result = {.struct_size = sizeof(lf_run_result)};
+    if (lf_set_input(instance, &reset_input) != LF_OK ||
+        lf_advance(instance, &request, &reset_result) != LF_OK ||
+        reset_result.actual_units != 1U ||
+        reset_result.sampled_buttons != reset_input.buttons) {
+      (void)fail("public API 7 input accepts the global console Reset switch");
+      goto cleanup;
+    }
+  }
+
+  if (!run_two_button_pin_diagnostic()) {
+    (void)fail("generated ProLine two-button guest pin diagnostic");
+    goto cleanup;
+  }
+  if (!run_select_guest_diagnostic() ||
+      !run_diagnostic_select_refusal()) {
+    (void)fail("generated Select guest proof or diagnostic refusal");
+    goto cleanup;
+  }
+
   result = 0;
 cleanup:
   if (lf_destroy(&instance) != LF_OK || instance != NULL) {
@@ -1410,8 +1737,10 @@ cleanup:
     (void)printf("muhtari_session: source=%s profile=muhtari-ntsc-v1 "
                  "fixture=owned-a78-linear-16k ports=two "
                  "first_samples=54 steady_samples=801 raw_video=INDEX8 "
-                 "non_silent_audio=pass result=pass\n",
+                 "non_silent_audio=pass two-button-pins=16 result=pass\n",
                  LIBFUTURO_MUHTARI_SOURCE_REVISION);
+    (void)printf("muhtari_media_capability: default-copy=unsupported "
+                 "default-import=unsupported outputs=untouched result=pass\n");
   }
   return result;
 }
@@ -1442,23 +1771,72 @@ static int emit_fixture(const char *path) {
 }
 
 int main(int argc, char **argv) {
-  if (argc == 3 && strcmp(argv[1], "--emit-fixture") == 0) {
-    return emit_fixture(argv[2]);
+  enum run_mode {
+    RUN_SESSION,
+    RUN_LOAD_REFUSALS,
+    RUN_FRAME_BOUNDARIES,
+    RUN_WRONG_INDEX_ORACLE,
+    RUN_EMIT_FIXTURE
+  } mode = RUN_SESSION;
+  int mode_selected = 0;
+  int fixture_selected = 0;
+
+  for (int index = 1; index < argc; ++index) {
+    if (strcmp(argv[index], "--fixture") == 0) {
+      if (fixture_selected != 0 || index + 1 >= argc ||
+          argv[index + 1][0] == '\0') {
+        goto usage_error;
+      }
+      g_fixture_path = argv[++index];
+      fixture_selected = 1;
+    } else if (strcmp(argv[index], "--emit-fixture") == 0) {
+      if (mode_selected != 0 || index + 1 >= argc ||
+          argv[index + 1][0] == '\0') {
+        goto usage_error;
+      }
+      mode = RUN_EMIT_FIXTURE;
+      mode_selected = 1;
+      g_fixture_path = argv[++index];
+    } else {
+      if (mode_selected != 0) {
+        goto usage_error;
+      }
+      if (strcmp(argv[index], "--load-refusals") == 0) {
+        mode = RUN_LOAD_REFUSALS;
+      } else if (strcmp(argv[index], "--frame-boundaries") == 0) {
+        mode = RUN_FRAME_BOUNDARIES;
+      } else if (strcmp(argv[index], "--wrong-index-oracle") == 0) {
+        mode = RUN_WRONG_INDEX_ORACLE;
+        g_wrong_index_oracle = 1;
+      } else {
+        goto usage_error;
+      }
+      mode_selected = 1;
+    }
   }
-  if (argc == 2 && strcmp(argv[1], "--load-refusals") == 0) {
-    return run_load_refusals();
+
+  if (mode == RUN_EMIT_FIXTURE) {
+    if (fixture_selected != 0) {
+      goto usage_error;
+    }
+    return emit_fixture(g_fixture_path);
   }
-  if (argc == 2 && strcmp(argv[1], "--frame-boundaries") == 0) {
-    return run_frame_boundaries();
+  switch (mode) {
+    case RUN_LOAD_REFUSALS:
+      return run_load_refusals();
+    case RUN_FRAME_BOUNDARIES:
+      return run_frame_boundaries();
+    case RUN_WRONG_INDEX_ORACLE:
+    case RUN_SESSION:
+      return run_session();
+    case RUN_EMIT_FIXTURE:
+      break;
   }
-  if (argc == 2 && strcmp(argv[1], "--wrong-index-oracle") == 0) {
-    g_wrong_index_oracle = 1;
-    return run_session();
-  }
-  if (argc != 1) {
-    (void)fprintf(stderr,
-                  "usage: muhtari_session [--emit-fixture build-path|--load-refusals|--frame-boundaries|--wrong-index-oracle]\n");
-    return 2;
-  }
-  return run_session();
+  return 2;
+
+usage_error:
+  (void)fprintf(stderr,
+                "usage: muhtari_session [--fixture PATH] [--load-refusals|--frame-boundaries|--wrong-index-oracle]\n"
+                "       muhtari_session --emit-fixture PATH\n");
+  return 2;
 }

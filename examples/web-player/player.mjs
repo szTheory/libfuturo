@@ -2,6 +2,8 @@ import createLibFuturoWebPlayer from "./player-wasm.mjs";
 
 const MAX_CONTENT_BYTES = 1_048_704;
 const FRAME_MS = (1000 * 656_711) / 39_375_000;
+const MAX_QUEUED_AUDIO_NODES = 8;
+const MAX_AUDIO_LOOKAHEAD_SECONDS = 0.16;
 const INPUT = Object.freeze({
   button1: 1 << 0,
   button2: 1 << 1,
@@ -24,8 +26,10 @@ const KEY_BITS = new Map([
 
 const elements = {
   status: document.querySelector("#player-status"),
+  sessionHeading: document.querySelector("#session-heading"),
   file: document.querySelector("#content-file"),
   fileError: document.querySelector("#file-error"),
+  fileReplacementHelp: document.querySelector("#file-replacement-help"),
   canvas: document.querySelector("#playfield"),
   start: document.querySelector("#start-session"),
   resume: document.querySelector("#resume-session"),
@@ -58,6 +62,7 @@ let audioGain = null;
 let audioStateListener = null;
 let audioUnavailable = false;
 let audioCursor = 0;
+let pendingStart = false;
 const heldKeys = new Map();
 const activeAudioNodes = new Set();
 
@@ -74,11 +79,24 @@ function updateControls() {
   const running = sessionState === "running";
   const resumable = sessionState === "paused" || sessionState === "hidden";
   const hasContent = hasLoadedContent;
+  const selectedFile = elements.file.files?.[0];
+  elements.sessionHeading.textContent = sessionState === "failed"
+    ? "Player unavailable"
+    : hasContent
+      ? running ? "Session running" : resumable ? "Session paused" : "Cartridge ready"
+      : selectedFile ? "Loading cartridge…" : "No cartridge selected";
+  elements.fileReplacementHelp.hidden = !(hasContent && (running || resumable));
+  const fileDescriptions = ["file-help", "file-profile-hint", "file-error"];
+  if (!elements.fileReplacementHelp.hidden) fileDescriptions.push("file-replacement-help");
+  elements.file.setAttribute("aria-describedby", fileDescriptions.join(" "));
+  elements.file.dataset.contentReady = String(hasContent);
   elements.file.disabled = !runtimeReady || fatalError;
   elements.start.hidden = !hasContent || running || resumable;
-  elements.start.disabled = !runtimeReady || !hasContent;
+  elements.start.disabled = !runtimeReady || !hasContent || pendingStart;
   elements.pause.hidden = !running;
+  elements.pause.classList.toggle("button-primary", running);
   elements.resume.hidden = !resumable;
+  elements.resume.classList.toggle("button-primary", resumable);
   elements.stop.hidden = !hasContent;
   elements.stopHelp.hidden = !hasContent;
   elements.consoleActions.hidden = !running;
@@ -198,6 +216,7 @@ function reflectAudioState() {
 
 function retireScheduledWork() {
   generation += 1;
+  pendingStart = false;
   if (animationFrame !== 0) {
     cancelAnimationFrame(animationFrame);
     animationFrame = 0;
@@ -219,6 +238,11 @@ function scheduleGuestAudio(sampleCount, frameGeneration) {
   if (!audioContext || audioContext.state !== "running" || !audioGain || sampleCount <= 0) return;
   if (frameGeneration !== generation) return;
 
+  const startAt = Math.max(audioContext.currentTime + 0.004, audioCursor);
+  const endAt = startAt + sampleCount / 48_000;
+  if (activeAudioNodes.size >= MAX_QUEUED_AUDIO_NODES ||
+      endAt - audioContext.currentTime > MAX_AUDIO_LOOKAHEAD_SECONDS) return;
+
   const audioPointer = module._lfweb_player_audio_buffer();
   const sampleOffset = audioPointer >>> 1;
   const pcm = module.HEAP16.subarray(sampleOffset, sampleOffset + sampleCount);
@@ -229,7 +253,6 @@ function scheduleGuestAudio(sampleCount, frameGeneration) {
   const source = audioContext.createBufferSource();
   source.buffer = buffer;
   source.connect(audioGain);
-  const startAt = Math.max(audioContext.currentTime + 0.004, audioCursor);
   audioCursor = startAt + buffer.duration;
   activeAudioNodes.add(source);
   source.onended = () => {
@@ -273,10 +296,15 @@ function scheduleFrame(frameGeneration) {
 }
 
 function pauseSession(message = "Session paused.", hidden = false) {
-  if (sessionState !== "running") return;
+  const wasStarting = pendingStart;
+  if (sessionState !== "running" && !wasStarting) return;
   retireScheduledWork();
   sessionState = hidden ? "hidden" : "paused";
-  if (audioContext?.state === "running") void audioContext.suspend().catch(() => {});
+  if (wasStarting) {
+    closeAudioOutput();
+  } else if (audioContext?.state === "running") {
+    void audioContext.suspend().catch(() => {});
+  }
   updateControls();
   reflectAudioState();
   setStatus(message);
@@ -284,18 +312,31 @@ function pauseSession(message = "Session paused.", hidden = false) {
 
 async function resumeAudioFromGesture() {
   if (sessionState !== "running") return;
+  const resumeContext = audioContext;
+  if (!resumeContext) return;
+  const resumeGeneration = generation;
   try {
-    await audioContext?.resume();
+    await resumeContext.resume();
   } catch {
     // The visible state below comes from AudioContext.state, not the request.
+  }
+  if (resumeGeneration !== generation || sessionState !== "running") {
+    if (audioContext === resumeContext && !pendingStart &&
+        (sessionState === "paused" || sessionState === "hidden") && resumeContext.state === "running") {
+      try { await resumeContext.suspend(); } catch {}
+    }
+    reflectAudioState();
+    return;
   }
   reflectAudioState();
 }
 
 async function startOrResumeSession() {
-  if (!runtimeReady || !hasLoadedContent || (sessionState !== "ready" && sessionState !== "paused" && sessionState !== "hidden")) return;
+  if (pendingStart || !runtimeReady || !hasLoadedContent || (sessionState !== "ready" && sessionState !== "paused" && sessionState !== "hidden")) return;
   const isResume = sessionState === "paused" || sessionState === "hidden";
   const startGeneration = retireScheduledWork();
+  pendingStart = true;
+  updateControls();
 
   if (!audioContext) {
     let candidate = null;
@@ -325,8 +366,9 @@ async function startOrResumeSession() {
       // Video and input remain available while audio reports its real state.
     }
   }
-  if (startGeneration !== generation || !hasLoadedContent) return;
+  if (startGeneration !== generation || !pendingStart || !hasLoadedContent) return;
 
+  pendingStart = false;
   sessionState = "running";
   reflectAudioState();
   updateControls();
@@ -336,7 +378,7 @@ async function startOrResumeSession() {
   scheduleFrame(startGeneration);
 }
 
-function stopSession(message = "No cartridge selected.", clearSelection = true) {
+function stopSession(message = "Emulator ready.", clearSelection = true) {
   selectionGeneration += 1;
   retireScheduledWork();
   sessionState = "empty";
@@ -379,6 +421,7 @@ async function loadSelectedFile() {
     setFileError("This file cannot be loaded as the API 7 NTSC profile. Choose another .a78 file and try again.");
     setStatus("The selected file was refused. Choose another .a78 file and try again.");
     elements.file.value = "";
+    updateControls();
     return;
   }
 
@@ -413,7 +456,7 @@ async function loadSelectedFile() {
     hasLoadedContent = true;
     sessionState = "ready";
     setFileError("");
-    setStatus("A78 selected. Start a session when ready.");
+    setStatus("A78 selected. Start a session when the emulator is ready.");
     updateControls();
   } catch {
     if (selection !== selectionGeneration) return;
@@ -438,7 +481,8 @@ async function loadSelectedFile() {
 }
 
 function handleGameKeyDown(event) {
-  if (event.target !== elements.canvas || sessionState !== "running" || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.target !== elements.canvas || sessionState !== "running" ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const bit = KEY_BITS.get(event.code);
   if (bit === undefined) return;
   event.preventDefault();
@@ -462,13 +506,19 @@ elements.reset.addEventListener("click", () => { pendingConsoleSwitches |= INPUT
 elements.select.addEventListener("click", () => { pendingConsoleSwitches |= INPUT.select; });
 elements.canvas.addEventListener("keydown", handleGameKeyDown);
 elements.canvas.addEventListener("keyup", handleGameKeyUp);
-elements.canvas.addEventListener("blur", clearHeldKeys);
-window.addEventListener("blur", clearHeldKeys);
+elements.canvas.addEventListener("blur", () => {
+  clearHeldKeys();
+  pendingConsoleSwitches = 0;
+});
+window.addEventListener("blur", () => {
+  clearHeldKeys();
+  pendingConsoleSwitches = 0;
+});
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) pauseSession("Session paused while this tab was hidden. Resume to continue.", true);
 });
 window.addEventListener("pagehide", () => {
-  if (sessionState === "running") pauseSession("Session paused while this tab was hidden. Resume to continue.", true);
+  if (sessionState === "running" || pendingStart) pauseSession("Session paused while this tab was hidden. Resume to continue.", true);
 });
 
 clearCanvas();
@@ -483,6 +533,8 @@ try {
 } catch {
   module = null;
   runtimeReady = false;
+  fatalError = true;
+  sessionState = "failed";
   setStatus("The emulator could not start. Reload the page and try again.");
   updateControls();
 }

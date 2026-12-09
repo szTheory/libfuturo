@@ -1,0 +1,45 @@
+name: Linux player qualification
+
+on:
+  push:
+    branches: [automation/phase10-linux-player]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-player-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-player:
+    name: Ubuntu 24.04 installed player
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out triggering commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check source and workflow identity
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_REF" = refs/heads/automation/phase10-linux-player
+          git diff --exit-code
+          bash -n scripts/check-linux-player-hosted.sh
+      - name: Install Linux build prerequisites
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install -y --no-install-recommends \
+            libdbus-1-dev libpulse-dev libx11-dev libxext-dev libxrandr-dev \
+            libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev
+      - name: Build and check the installed player
+        run: ./scripts/check-linux-player-hosted.sh "$RUNNER_TEMP/linux-player-evidence"
+      - name: Retain the qualification receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-player-qualification-${{ github.sha }}
+          path: ${{ runner.temp }}/linux-player-evidence/receipt.json
+          if-no-files-found: error
+          retention-days: 14

@@ -15,6 +15,7 @@ typedef NS_ENUM(NSInteger, LFContentReaderErrorCode) {
   LFContentReaderErrorRead = 4,
   LFContentReaderErrorChanged = 5,
   LFContentReaderErrorAllocation = 6,
+  LFContentReaderErrorTooLarge = 7,
 };
 
 @interface LFContentReader : NSObject

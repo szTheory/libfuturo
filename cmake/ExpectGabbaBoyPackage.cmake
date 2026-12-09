@@ -62,6 +62,8 @@ function(copy_consumer_inputs destination)
   foreach(_file IN ITEMS CMakeLists.txt muhtari_disabled.c
       gabbaboy_disabled.c gabbaboy_session.c gabbaboy_fixture.h
       gabbaboy_oracle.h gabbaboy_mbc5_fixture.h gabbaboy_mbc5_oracle.h
+      gabbaboy_cgb_mbc5_fixture.h gabbaboy_cgb_mbc5_oracle.h
+      gabbaboy_cgb_mbc1_fixture.h gabbaboy_cgb_mbc1_oracle.h
       nesturbator_save_fixture.h)
     file(COPY_FILE
       "${PROJECT_ROOT}/tests/installed-consumer/${_file}"
@@ -69,6 +71,8 @@ function(copy_consumer_inputs destination)
   endforeach()
   file(COPY_FILE "${PROJECT_ROOT}/cmake/ExpectGabbaBoyOracleFailure.cmake"
     "${destination}/ExpectGabbaBoyOracleFailure.cmake")
+  file(COPY_FILE "${PROJECT_ROOT}/cmake/ExpectGabbaBoySaveRestart.cmake"
+    "${destination}/ExpectGabbaBoySaveRestart.cmake")
 endfunction()
 
 function(configure_consumer label prefix build)

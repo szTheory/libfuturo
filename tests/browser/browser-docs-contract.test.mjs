@@ -36,7 +36,10 @@ function shellConstant(script, name) {
 }
 
 function cmakeArgument(script, name) {
-  return capture(script, new RegExp(`-D${name}=([^\\s\\\\]+)`), name);
+  const matches = [...script.matchAll(new RegExp(`-D${name}=([^\\s\\\\]+)`, "g"))];
+  const value = matches.at(-1)?.[1];
+  if (!value) throw new Error(`could not read ${name} from the API 8 consumer invocation`);
+  return value;
 }
 
 function profileNumber(profileSource, consumerHost, name, label) {
@@ -86,7 +89,13 @@ function routeIdentity(files) {
   )].map(([, index, profile, configuration]) => ({
     index: Number(index), profile, configuration,
   }));
-  const reportedProfiles = [...script.matchAll(
+  const reportProfilesStart = script.indexOf("profile_configurations: [");
+  const reportProfilesEnd = script.indexOf("], libfuturo_build_id:", reportProfilesStart);
+  if (reportProfilesStart < 0 || reportProfilesEnd < 0) {
+    throw new Error("could not read API 8 profile/configuration pairs from the consumer report template");
+  }
+  const reportProfilesBlock = script.slice(reportProfilesStart, reportProfilesEnd);
+  const reportedProfiles = [...reportProfilesBlock.matchAll(
     /\{\s*profile:\s*\\?"([^"\\]+)\\?",\s*configuration:\s*\\?"([^"\\]+)\\?"\s*\}/g,
   )].map(([, profile, configuration]) => ({ profile, configuration }));
   const cmakeProfiles = capture(cmake,

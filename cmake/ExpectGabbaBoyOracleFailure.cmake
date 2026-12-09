@@ -137,5 +137,47 @@ foreach(kind IN ITEMS shade channel count progress)
   endif()
 endforeach()
 
+execute_process(
+  COMMAND "${GABBABOY_SESSION_EXE}" --cgb-session
+  RESULT_VARIABLE cgb_normal_result
+  OUTPUT_VARIABLE cgb_normal_stdout
+  ERROR_VARIABLE cgb_normal_stderr
+  TIMEOUT 15
+)
+if(NOT "${cgb_normal_result}" STREQUAL "0")
+  message(FATAL_ERROR
+    "gabbaboy_source_oracle_controls: positive CGB route failed with '${cgb_normal_result}'\n${cgb_normal_stdout}\n${cgb_normal_stderr}")
+endif()
+set(cgb_normal_output "${cgb_normal_stdout}\n${cgb_normal_stderr}")
+set(cgb_normal_marker
+  "gabbaboy_cgb_source_session: source=${GABBABOY_EXPECTED_SOURCE} profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass")
+string(FIND "${cgb_normal_output}" "${cgb_normal_marker}"
+  cgb_normal_marker_index)
+if(cgb_normal_marker_index EQUAL -1)
+  message(FATAL_ERROR
+    "gabbaboy_source_oracle_controls: positive CGB route omitted its exact success marker\n${cgb_normal_output}")
+endif()
+
+foreach(kind IN ITEMS channel mode count progress)
+  execute_process(
+    COMMAND "${GABBABOY_SESSION_EXE}" --cgb-oracle-negative "${kind}"
+    RESULT_VARIABLE wrong_result
+    OUTPUT_VARIABLE wrong_stdout
+    ERROR_VARIABLE wrong_stderr
+    TIMEOUT 15
+  )
+  if(NOT "${wrong_result}" STREQUAL "1")
+    message(FATAL_ERROR
+      "gabbaboy_source_oracle_controls: CGB ${kind} mutation returned '${wrong_result}', expected ordinary mismatch exit 1\n${wrong_stdout}\n${wrong_stderr}")
+  endif()
+  set(wrong_output "${wrong_stdout}\n${wrong_stderr}")
+  string(FIND "${wrong_output}"
+    "gabbaboy_oracle_mismatch: profile=cgb kind=${kind}" mismatch_marker)
+  if(mismatch_marker EQUAL -1)
+    message(FATAL_ERROR
+      "gabbaboy_source_oracle_controls: CGB ${kind} mutation omitted its exact mismatch marker\n${wrong_output}")
+  endif()
+endforeach()
+
 message(STATUS
-  "gabbaboy_source_oracle_controls: detected shade,channel,count,progress mismatches normal-exit=0 wrong-exit=1")
+  "gabbaboy_source_oracle_controls: detected dmg=shade,channel,count,progress cgb=channel,mode,count,progress mismatches normal-exit=0 wrong-exit=1")
