@@ -489,29 +489,13 @@ This is the shape produced by `publishNESReplayCaptureStatus:forSession:` and co
 | A7 | Reveal failure must be detected without an API result. | Pitfall 6 | If Finder cannot be checked reliably, the approved reveal-failure alert may be unreachable; document the precondition check. |
 | A8 | 15 seconds is the intended user capture duration because it is the locked reuse of the replay bound. | Bounds | If 15 s is too short for real diagnosis, that is a product decision to change the constant, not a bug. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Diagnostics bundle schema: literal schema 2 or a diagnostics manifest?**
-   - What we know: schema 2 requires a fixed scenario, release receipts, a consumer boundary, and a final advance; a user session has none of these. [VERIFIED: `tests/installed-macos-host/replay_evidence.py:992-1051`]
-   - What's unclear: whether the locked "report schema 2" meant the literal validator or the versioning/envelope convention.
-   - Recommendation: keep `events.json` in the Phase 14 event/frame shape and add `manifest.json` with a diagnostics schema version 1 plus a `report_schema: 2` compatibility note only if it is accurate. Do not emit a schema-2 report that the existing verifier cannot validate. Confirm this interpretation before finalizing the format.
-
-2. **Where does the short build hash come from?**
-   - What we know: both targets set `CFBundleShortVersionString 0.1.0`; no build hash is defined. [VERIFIED: `tests/installed-macos-host/CMakeLists.txt:218-223,275-280`]
-   - What's unclear: whether the top-level `LIBFUTURO_GIT_REVISION` is in scope when the host is configured standalone.
-   - Recommendation: have `src/macos-host/CMakeLists.txt` compute a short revision with `execute_process` and a `"unknown"` fallback, then define `LF_HOST_BUILD_REVISION` on both targets; format `unknown` rather than inventing a hash.
-
-3. **Which frames are selected?**
-   - What we know: the replay path captures exactly three fixed checkpoint pairs. [VERIFIED: `tests/installed-macos-host/replay_evidence.py:33-35`]
-   - What's unclear: for a user session, which three moments matter.
-   - Recommendation: capture the first presented pair and then the first pair at or after 5 s and 10 s elapsed, capped at three pairs; record the selection rule and elapsed times in the manifest.
-
-4. **Does the diagnostics footer survive battery-warning precedence?**
-   - What we know: the warning replaces the whole label. [VERIFIED: `src/macos-host/LFHostApplication.m:2660-2665`]
-   - Recommendation: compose the segment with the warning text; otherwise document the menu title as the only capture indicator during the 8-second warning.
-
-5. **Should the bundle root match the battery-save root?**
-   - Recommendation: follow the locked `libfuturo` path for this phase and note the discrepancy in the docs; do not silently relocate existing battery saves.
+1. **Diagnostics bundle schema** — RESOLVED: reuse the Phase 14 event/frame record shape and bounds in `events.json`, and add a diagnostics `manifest.json` with schema version 1. Do not emit a schema-2 report that the existing replay validator cannot validate. Recorded in CONTEXT.md.
+2. **Short build hash** — RESOLVED: compute a short revision in `src/macos-host/CMakeLists.txt` with `execute_process`, define `LF_HOST_BUILD_REVISION` on both target sets, and format `unknown` when unavailable. 15-01 Task 1 implements this.
+3. **Frame selection** — RESOLVED: capture the first presented pair, then the first pair at or after 5 s and 10 s elapsed, capped at 3 pairs; record the rule and elapsed times in the manifest.
+4. **Footer precedence** — RESOLVED: keep the menu title as the capture indicator while a battery warning occupies the footer label; compose the recording segment when no warning is active.
+5. **Bundle root** — RESOLVED: keep the locked `~/Library/Application Support/libfuturo/diagnostics/` path and document the difference from the battery-save root `org.libfuturo.player`.
 
 ## Environment Availability
 
