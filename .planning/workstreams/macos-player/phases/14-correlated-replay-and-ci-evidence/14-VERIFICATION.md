@@ -1,6 +1,6 @@
 ---
 phase: 14-correlated-replay-and-ci-evidence
-verified: 2026-12-09T00:49:50Z
+verified: 2026-12-09T15:39:34Z
 status: passed
 score: 5/6 must-haves verified (1 accepted, fail-closed test gap)
 covered_files:
@@ -18,12 +18,12 @@ covered_files:
   - tests/installed-macos-host/replay_evidence.py
   - tests/installed-macos-host/test_replay_app_context.py
   - tests/installed-macos-host/test_replay_evidence.py
-covered_digest: "v4:sha256:d453d15c17168cd3e91df06d51ad1d780260f42b90a7406af878b14458a6cec4"
+covered_digest: "v4:sha256:09519e50da20a877ebd4874813e07a3739da7424b6105e27db1653cb8a54cad8"
 behavior_unverified: 1
 overrides_applied: 1
 re_verification:
-  previous_status: none
-  previous_score: none
+  previous_status: passed
+  previous_score: 5/6
   gaps_closed: []
   gaps_remaining: []
   regressions: []
@@ -42,9 +42,9 @@ human_verification:
 
 **Phase Goal:** A maintainer can diagnose a generated replay locally or from CI by correlating sampled input, guest progression, audio submission, and the app's rendering behavior.
 
-**Verified:** 2026-12-09T00:49:50Z
+**Verified:** 2026-12-09T15:39:34Z
 **Status:** passed (all four success criteria delivered; the one residual producer-side trim test gap is accepted as fail-closed and non-blocking — see Accepted Override)
-**Re-verification:** No — initial verification
+**Re-verification:** Yes — refresh of the 2026-12-09T00:49:50Z report after the covered `LFHostSession.m` digest changed. Only `src/macos-host/LFHostSession.m` changed since the verified commit (`2399f76`); commit `363c4ac` ("fix(host): schedule audio once per advance") removed the duplicate pre-Phase14 audio schedule that submitted every advance's audio twice. The remaining single schedule at `LFHostSession.m:1026-1035` still rejects the advance on schedule failure, and the audio-output/audio-submitted observer events remain. The experimental suite now passes 41/41 and the default `host_tracer` and `host_dmg_session` tests pass. Truth statuses are unchanged from the prior report; the source change does not touch event capture, validation, or wiring.
 
 ## Goal Achievement
 
@@ -52,7 +52,7 @@ human_verification:
 
 | # | Truth | Status | Evidence |
 |---|---|---|---|
-| 1 | The report records bounded monotonic timestamps for input receipt/sampling, advance start/completion, frame and audio output, invalidation, rendering, and audio submission, with guest advance/frame identities distinct from host callback identities. | ✓ VERIFIED | `replay_evidence.py:67-72` enumerates all 11 event types; `_validate_event_stream` (188-326) enforces monotonic non-decreasing `monotonic_ns`, ordered `event_seq`, distinct `guest_advance_id`/`guest_frame_sequence` vs `host_callback_id`, render/invalidation/audio callback uniqueness, and rejects a host callback claiming guest progress. Producer emits each at source callbacks: `LFHostSession.m:767` (input-received), `:860` (input-sampled), `:836` (advance-started), `:865` (core-advance-started), `:982` (audio-output), `:996` (audio-submitted), `:945` (advance-completed), `:1141` (invalidation-scheduled); `LFHostApplication.m:3128/3161` (render-started/completed), `:6137` (frame-output). Contract tests (55/55) plus recorded integration cover the ordering and identity gates. |
+| 1 | The report records bounded monotonic timestamps for input receipt/sampling, advance start/completion, frame and audio output, invalidation, rendering, and audio submission, with guest advance/frame identities distinct from host callback identities. | ✓ VERIFIED | `replay_evidence.py:67-72` enumerates all 11 event types; `_validate_event_stream` (188-326) enforces monotonic non-decreasing `monotonic_ns`, ordered `event_seq`, distinct `guest_advance_id`/`guest_frame_sequence` vs `host_callback_id`, render/invalidation/audio callback uniqueness, and rejects a host callback claiming guest progress. Producer emits each at source callbacks: `LFHostSession.m:767` (input-received), `:860` (input-sampled), `:836` (advance-started), `:865` (core-advance-started), `:982` (audio-output), `:989` (audio-submitted), `:945` (advance-completed), `:1141` (invalidation-scheduled); `LFHostApplication.m:3128/3161` (render-started/completed), `:6137` (frame-output). Contract tests (55/55) plus recorded integration cover the ordering and identity gates. |
 | 2 | Three selected core-output and app-rendered PNG pairs are openable, bounded, timestamped, boundary-identified, and cross-linked to report events. | ✓ VERIFIED | `_validate_frame_records` (329-383) requires exactly 3 core/app pairs at advances 8/16/24, fixed relative filenames `{core,app}-frame-0N.png`, `rgba8`, dimensions ≤1024, digest/length, and core `(256,240)`/app callback identity. `_validate_frame_event_links` (386-402) binds each core frame to `frame-output` and each app frame to `render-completed` at the same timestamp. Producer writes metadata-free, ImageIO-reopened PNGs (`LFHostApplication.m:183-296`, `:298-356`) and rejects missing/duplicate/unlinked frames. |
 | 3 | Capture stops at the defined time, frame-count, and size limits; over-limit evidence cannot produce a passing report, and images stay diagnostic while independent fixture oracles decide correctness. | ✓ VERIFIED | Limits `MAX_REPLAY_DURATION_SECONDS=15`, `MAX_EVENT_COUNT=2048`, `MAX_FRAME_PAIRS=3`, `MAX_IMAGE_DIMENSION=1024`, `MAX_IMAGE_BYTES=2 MiB`, `MAX_REPORT_BYTES=512 KiB`, `MAX_EVIDENCE_BYTES=16 MiB` (`replay_evidence.py:26-38`). `_validate_event_stream:324` rejects an over-limit stream for any capture status; frame/report/bundle caps enforced before publication; contract tests cover each (`test_capture_schema_event_count_and_duration_limits_are_enforced`, `test_selected_frame_pairs_and_dimension_limits_are_enforced`, `test_png_metadata_digest_file_and_bundle_limits_are_rejected`). `validate_report:1029-1037` requires both independent boundaries and `capture_status=complete` for a pass; a passing image capture cannot change either oracle. |
 | 4 | The same canonical replay command runs locally and in native CI against generated NROM without requesting screen-recording permission. | ✓ VERIFIED | `native.yml:50-81` builds the experimental NES host, then runs the exact local `--replay` command and `replay_evidence.py verify ... --expect-app-checkpoints 3 --require-fixed-consumer`; `check_replay_workflow.rb` enforces command/verifier/order/pin/retention (15 negative controls, pass). No `ScreenCaptureKit`/`CGWindowListCreateImage`/`CGDisplayStream`/screen-capture access API appears in the replay path; capture uses the app-owned `captureProductionViewForFrame` layer seam (`LFHostApplication.m:645/813/828`). Docs state software-only boundaries (`docs/native-macos-host.md:238-239`). |
@@ -79,7 +79,7 @@ All four success criteria are delivered. The single residual is a fail-closed, d
 | `tests/installed-macos-host/replay_evidence.py` | Versioned event/frame report validation, image metadata, bounded caps, private publication, failure-bundle retention | ✓ VERIFIED | 1,650 lines; report schema v2, capture schema v1, event/frame validators, PNG parser, caps, redaction, atomic publication. Wired into `check-macos-player.sh` and the workflow verifier. |
 | `tests/installed-macos-host/test_replay_evidence.py` | Contract + integration controls | ✓ VERIFIED | 55 active tests, 0 skipped; includes failure-bundle allowlist, redaction, bounds, status preservation, and opt-in `--integration`. |
 | `tests/installed-macos-host/test_replay_app_context.py` | Native replay-context probe | ✓ VERIFIED | Valid private context plus 8 malformed and 5 unsafe-capture refusals; registered as CTest `native_nes_replay_context_validation`. |
-| `src/macos-host/LFHostSession.m` | Test-only monotonic event observation | ✓ VERIFIED | Observer events for input/advance/audio/invalidation; clock uses `CLOCK_MONOTONIC`. |
+| `src/macos-host/LFHostSession.m` | Test-only monotonic event observation | ✓ VERIFIED | Observer events for input/advance/audio/invalidation; clock uses `CLOCK_MONOTONIC`. The `363c4ac` refresh removed a duplicate pre-Phase14 audio schedule; one schedule per advance remains and still rejects on failure (`:1026-1035`). |
 | `src/macos-host/LFHostApplication.m` | Test-only event/frame capture, trim, publication | ✓ VERIFIED | Event records, core/app PNG capture, duration trim, synchronized publish/completion. |
 | `scripts/check-macos-player.sh` | Canonical `--replay` orchestration + failure retention | ✓ VERIFIED | `run_replay` validates destination, builds contexts, runs consumer then app, aggregates/validates report, retains failure bundle, removes success scratch. |
 | `.github/workflows/native.yml` | Canonical replay gate + failure-only artifact upload | ✓ VERIFIED | Experimental build prerequisite, canonical replay + verifier, failure-only pinned upload, 3-day retention. |
@@ -112,12 +112,14 @@ No static/hardcoded data path substitutes for the real callbacks.
 
 | Behavior | Command | Result | Status |
 |---|---|---|---|
-| Event/frame contract, bounds, privacy, bundle allowlist | `python3 -B tests/installed-macos-host/test_replay_evidence.py` | `Ran 55 tests ... OK` | ✓ PASS |
-| Native workflow contract + 15 negative controls | `/usr/bin/ruby tests/installed-macos-host/check_replay_workflow.rb .github/workflows/native.yml` | `replay_workflow_contract: status=pass negative_controls=15` | ✓ PASS |
-| Documentation contract | `./scripts/check-macos-player.sh --docs` | `product_documentation: result=pass` | ✓ PASS |
-| Canonical replay integration (recorded phase execution, not re-run here) | `LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 ... --integration` | `repeated=2 compare=pass app-shutdown=confirmed wrong-checkpoint=1 app=skipped app-checkpoint-mismatch=failed app-partial-evidence=retained failure-bundles=validated success-scratch=removed invalid=refused result=pass` | ✓ PASS (recorded) |
+| Event/frame contract, bounds, privacy, bundle allowlist | `python3 -B tests/installed-macos-host/test_replay_evidence.py` | `Ran 55 tests ... OK` | ✓ PASS (re-run this refresh) |
+| Native workflow contract + 15 negative controls | `/usr/bin/ruby tests/installed-macos-host/check_replay_workflow.rb .github/workflows/native.yml .github/workflows/linux-player.yml` | `replay_workflow_contract: status=pass negative_controls=15` | ✓ PASS (re-run this refresh) |
+| Documentation contract | `./scripts/check-macos-player.sh --docs` | `product_documentation: result=pass` | ✓ PASS (re-run this refresh) |
+| Experimental macOS player suite (post audio-schedule fix) | `LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 ./scripts/check-macos-player.sh --build` | 100% tests passed out of 41 | ✓ PASS (supplied fresh evidence; not re-run) |
+| Default host build/tests | `./scripts/check-macos-player.sh --build` | pass; `host_tracer` and `host_dmg_session` pass | ✓ PASS (supplied fresh evidence; not re-run) |
+| Canonical replay integration (post audio-schedule fix) | `LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 ... --integration` | `repeated=2 compare=pass app-shutdown=confirmed wrong-checkpoint=1 app=skipped app-checkpoint-mismatch=failed app-partial-evidence=retained failure-bundles=validated success-scratch=removed invalid=refused result=pass` | ✓ PASS (supplied fresh evidence; not re-run) |
 
-Per instruction, the native integration and full experimental build were not re-run; the recorded phase-execution result is cited as prior evidence. The local experimental CTest's three `LFHostTests.m` failures (`host_tracer`, `host_dmg_session`, `host_nes_session`) come from large uncommitted changes in another workstream, outside Phase 14's changed set, and are not attributed to this phase.
+Per instruction, the native integration and full experimental build were not re-run in this refresh; their post-fix results are cited as fresh phase-execution evidence. The earlier report's three `LFHostTests.m` failures were resolved by the audio-schedule fix: the experimental suite now passes 41/41 and the default `host_tracer`/`host_dmg_session` tests pass.
 
 ### Probe Execution
 
@@ -176,9 +178,9 @@ No `14-CONTEXT.md` exists for this phase, so there are no trackable `<decisions>
 
 ### Gaps Summary
 
-No goal-blocking gaps. The codebase delivers all four Phase 14 success criteria: the correlated event/frame report with distinct guest/host identities (TIME-01), three bounded timestamped core/app PNG pairs correlated to the report (FRAME-01), and the same canonical replay in local and native CI with failure-only redacted evidence retention and no screen-recording permission (CI-01). The only residual is one producer-side behavior — trimming an over-limit incomplete capture to its in-limit event prefix — that is implemented, documented, and fail-closed by the tested validator, but has no automated control. The code review already recorded this as WR-05 "deferred (non-blocking)". A human decision is requested to accept the documented gap or add a focused control. Bookkeeping note: `REQUIREMENTS.md` (CI-01 unchecked, traceability "Pending") and `ROADMAP.md` (Phase 14 "1/2 plans executed") are expected to be updated after this verification.
+No goal-blocking gaps. The codebase delivers all four Phase 14 success criteria: the correlated event/frame report with distinct guest/host identities (TIME-01), three bounded timestamped core/app PNG pairs correlated to the report (FRAME-01), and the same canonical replay in local and native CI with failure-only redacted evidence retention and no screen-recording permission (CI-01). The only residual is one producer-side behavior — trimming an over-limit incomplete capture to its in-limit event prefix — that is implemented, documented, and fail-closed by the tested validator, but has no automated control. The code review already recorded this as WR-05 "deferred (non-blocking)". A human decision is requested to accept the documented gap or add a focused control. Bookkeeping note: `REQUIREMENTS.md` (CI-01 unchecked, traceability "Pending") and `ROADMAP.md` (Phase 14 marked complete with 2/2 plans) are expected to be updated after this verification.
 
 ---
 
-_Verified: 2026-12-09T00:49:50Z_
+_Verified: 2026-12-09T15:39:34Z_
 _Verifier: Claude (gsd-verifier)_
