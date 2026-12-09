@@ -83,6 +83,11 @@ FRAME_SELECTION_KEYS = {"rule", "elapsed_seconds"}
 EVENTS_DOCUMENT_KEYS = {"schema_version", "events", "frames", "capture_status"}
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
+# A bare lowercase 64-hex token in free text is a SHA-256 digest (the content
+# digest and every frame digest). Its hex digits can contain a maximal run of
+# twelve decimal digits, which would otherwise trip the machine-identifier
+# regex below; mask digest-shaped tokens before scanning for identifiers.
+_SHA256_TOKEN = re.compile(r"\b[0-9a-fA-F]{64}\b")
 _FRAME_FILE = re.compile(r"^frames/(core|app)-frame-(0[1-3])\.png$")
 _ISO8601 = re.compile(
     r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:\d{2}|Z)$"
@@ -521,7 +526,10 @@ def _scan_text(text: str, sentinels: set[str],
             raise ValueError("privacy-home-path")
         if _ABSOLUTE_PATH.search(line):
             raise ValueError("privacy-absolute-path")
-        if _PRIVATE_IDENTIFIER.search(line):
+        # Mask SHA-256 digests before the machine-identifier/mac/ipv4 regex so a
+        # 12-digit run inside a legitimate 64-hex digest is not a false reject.
+        masked = _SHA256_TOKEN.sub("<digest>", line)
+        if _PRIVATE_IDENTIFIER.search(masked):
             raise ValueError("privacy-machine-identifier")
         if _SENSITIVE.search(line):
             raise ValueError("privacy-credential")
