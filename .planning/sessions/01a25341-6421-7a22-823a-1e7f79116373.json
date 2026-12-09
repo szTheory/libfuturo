@@ -2,7 +2,7 @@
   "session_id": "01a25341-6421-7a22-823a-1e7f79116373",
   "role": null,
   "role_id": null,
-  "stopped_at": "Resumed Phase 13 after confirming the sandbox caused the spctl error; the targeted native_profile_player retry passed. Re-running the full canonical build gate outside the sandbox before replay verification.",
-  "last_session": "2026-12-08T14:37:39.494Z",
+  "stopped_at": "Paused at Phase 14 Plan14-02 closeout: run elevated replay integration, finish review and phase verification.",
+  "last_session": "2026-12-09T00:08:59.681Z",
   "resume_file": null
 }

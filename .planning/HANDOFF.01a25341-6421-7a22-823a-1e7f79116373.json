@@ -1,0 +1,138 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-12-09T00:11:13.323Z",
+  "session_id": "01a25341-6421-7a22-823a-1e7f79116373",
+  "role": null,
+  "role_id": null,
+  "phase": "14",
+  "phase_name": "correlated-replay-and-ci-evidence",
+  "phase_dir": ".planning/workstreams/macos-player/phases/14-correlated-replay-and-ci-evidence",
+  "plan": 2,
+  "task": 2,
+  "total_tasks": 2,
+  "status": "paused",
+  "completed_tasks": [
+    {
+      "id": 1,
+      "name": "Add validated replay failure-bundle controls and implementation",
+      "status": "done",
+      "commit": "226d44d, 3921f74"
+    },
+    {
+      "id": 2,
+      "name": "Run canonical native replay in CI and upload only failed evidence",
+      "status": "done",
+      "commit": "f6fe4a3"
+    },
+    {
+      "id": 3,
+      "name": "Resolve first review findings for partial capture, PNG bounds, and synchronized status",
+      "status": "done",
+      "commit": "a23e4b5"
+    }
+  ],
+  "remaining_tasks": [
+    {
+      "id": 1,
+      "name": "Complete review fixes for duration-overrun evidence and overlapping guest advances",
+      "status": "in_progress",
+      "details": "Code and two regression tests are uncommitted in LFHostApplication.m, replay_evidence.py, and test_replay_evidence.py. All 54 Python tests pass and the native host build passes."
+    },
+    {
+      "id": 2,
+      "name": "Run final installed-app replay integration and obtain a fresh code review",
+      "status": "not_verified",
+      "details": "Default execution fails before app launch because sandbox-exec returns Operation not permitted. A harmless escalated sandbox probe passes. The escalated integration was interrupted by the user's pause request and has no result."
+    },
+    {
+      "id": 3,
+      "name": "Refresh Plan14-02 summary/security, record review disposition, and complete Phase 14 verification",
+      "status": "not_started"
+    }
+  ],
+  "blockers": [
+    {
+      "description": "The canonical integration's relocated-package privacy preflight needs macOS sandbox-exec. It is denied in the default command sandbox; a harmless sandbox-exec probe passes with require_escalated.",
+      "type": "technical",
+      "workaround": "After resume, rerun the authorized integration with require_escalated. Do not classify the default-sandbox consumer failure as an app failure or phase result."
+    },
+    {
+      "description": "The fresh code-review agent was interrupted by the explicit pause before it returned.",
+      "type": "technical",
+      "workaround": "Re-run the focused Phase 14 code review after resuming and after integration reaches a terminal result."
+    }
+  ],
+  "async_jobs": [],
+  "human_actions_pending": [],
+  "decisions": [
+    {
+      "decision": "Do not regenerate Phase 14 planning while executing Plan14-02.",
+      "rationale": "No live planner remained, and the accepted 14-02 plan and summary already existed.",
+      "phase": "14"
+    },
+    {
+      "decision": "Use only the exact Plan14-02 replay integration and review work to close the current phase.",
+      "rationale": "The user approved the milestone scope and directed continuation; unrelated dirty workstreams must remain untouched.",
+      "phase": "14"
+    },
+    {
+      "decision": "Pause the active work and save a handoff.",
+      "rationale": "The user explicitly invoked $gsd-pause-work.",
+      "phase": "14"
+    }
+  ],
+  "uncommitted_files": [
+    " M .gitignore",
+    " M .planning/WINDOWS.md",
+    " M .planning/WORKFLOW.md",
+    " M .planning/config.json",
+    " M .planning/quick/261104-bj7-increase-the-outer-relocated-macos-host-/261104-bj7-SUMMARY.md",
+    " M .planning/seeds/SEED-261203-268-game-development-introspection-tools.md",
+    " M .planning/seeds/SEED-261203-ddq-agent-control-of-running-player.md",
+    " M .planning/seeds/SEED-261203-lqx-player-screenshot-video-capture.md",
+    " M .planning/seeds/SEED-261206-yg6-shareable-player-diagnostics.md",
+    " M .planning/sessions/01a25341-6421-7a22-823a-1e7f79116373.json",
+    " M .planning/workstreams/gabbaboy/.verification-ledger.json",
+    " M .planning/workstreams/gabbaboy/MILESTONES.md",
+    " M .planning/workstreams/gabbaboy/ROADMAP.md",
+    " M .planning/workstreams/gabbaboy/STATE.md",
+    " M .planning/workstreams/gabbaboy/state.json",
+    "D  .planning/workstreams/macos-player/MILESTONE-CONTEXT.md",
+    " M .planning/workstreams/macos-player/STATE.md",
+    " M .planning/workstreams/macos-player/config.json",
+    " D .planning/workstreams/macos-player/phases/04-gabbaboy-dmg-consumer-qualification/04-01-PLAN.md",
+    " D .planning/workstreams/macos-player/phases/04-gabbaboy-dmg-consumer-qualification/04-01-SUMMARY.md",
+    " D .planning/workstreams/macos-player/phases/04-gabbaboy-dmg-consumer-qualification/04-CONTEXT.md",
+    " D .planning/workstreams/macos-player/phases/04-gabbaboy-dmg-consumer-qualification/04-PATTERNS.md",
+    " D .planning/workstreams/macos-player/phases/04-gabbaboy-dmg-consumer-qualification/04-PLAN-CHECK.md",
+    " D .planning/workstreams/macos-player/phases/04-gabbaboy-dmg-consumer-qualification/04-QUALIFICATION.md",
+    " D .planning/workstreams/macos-player/phases/04-gabbaboy-dmg-consumer-qualification/04-RESEARCH.md",
+    " D .planning/workstreams/macos-player/phases/04-gabbaboy-dmg-consumer-qualification/04-SECURITY.md",
+    " D .planning/workstreams/macos-player/phases/04-gabbaboy-dmg-consumer-qualification/04-VALIDATION.md",
+    " D .planning/workstreams/macos-player/phases/04-gabbaboy-dmg-consumer-qualification/04-VERIFICATION.md",
+    " D .planning/workstreams/macos-player/phases/04-gabbaboy-dmg-consumer-qualification/evidence/qualification-manifest.json",
+    " D .planning/workstreams/macos-player/phases/04-gabbaboy-dmg-consumer-qualification/evidence/source-route.json",
+    " D .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-01-PLAN.md",
+    " D .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-01-SUMMARY.md",
+    " D .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-02-PLAN.md",
+    " D .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-02-SUMMARY.md",
+    " D .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-03-PLAN.md",
+    " D .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-03-SUMMARY.md",
+    " D .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-04-PLAN.md",
+    " D .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-CONTEXT.md",
+    " D .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-COVERAGE.md",
+    " D .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-DISCUSSION-LOG.md",
+    " D .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-PATTERNS.md",
+    " D .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-PLAN-CHECK.md",
+    " D .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-RESEARCH.md",
+    " D .planning/workstreams/macos-player/phases/05-a78-and-dmg-in-one-macos-player/05-UI-SPEC.md",
+    " D .planning/workstreams/macos-player/phases/07-exact-a78-and-dmg-consumer-qualification/07-01-PLAN.md",
+    " D .planning/workstreams/macos-player/phases/07-exact-a78-and-dmg-consumer-qualification/07-02-PLAN.md",
+    " D .planning/workstreams/macos-player/phases/07-exact-a78-and-dmg-consumer-qualification/07-CONTEXT.md",
+    " D .planning/workstreams/macos-player/phases/07-exact-a78-and-dmg-consumer-qualification/07-COVERAGE.md",
+    " D .planning/workstreams/macos-player/phases/07-exact-a78-and-dmg-consumer-qualification/07-PATTERNS.md",
+    " D .planning/workstreams/macos-player/phases/07-exact-a78-and-dmg-consumer-qualification/07-RESEARCH.md"
+  ],
+  "next_action": "$gsd-resume-work; then run the canonical replay integration with require_escalated, complete focused review and phase verification.",
+  "context_notes": "Measured git status has 327 entries; this array lists the first 50 and omits 277 entries. The three current uncommitted Plan14-02 implementation files are src/macos-host/LFHostApplication.m, tests/installed-macos-host/replay_evidence.py, and tests/installed-macos-host/test_replay_evidence.py. Their changes add bounded partial evidence after 15-second overruns, reject overlapping guest advances, and add two tests; the synthetic test uses SCHEMA_VERSION after its initial run exposed the wrong version constant. Previous committed review fixes are at a23e4b5. REVIEW.md still lists CR-01 and WR-01 open as of the earlier review; the follow-up review was interrupted by the pause. The phase summary is stale at 49 tests. The native test app is not running; the app inventory confirmed installed_macos_host isRunning=false. The task-owned /private/tmp directory and build/macos-player-nes/phase14-debug were removed and verified absent. The default-temp integration scratch is also absent. Existing unrelated staged, modified, deleted, and untracked workspace state is preserved; the handoff commit must be path-scoped."
+}

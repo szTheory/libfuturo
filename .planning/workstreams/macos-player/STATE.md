@@ -6,16 +6,16 @@ current_phase: 14
 current_phase_name: Correlated Replay and CI Evidence
 current_plan: 2 of 2
 status: executing
-stopped_at: Completed 14-01; Plan 14-02 remains
-last_updated: "2026-12-08T21:52:11.434Z"
+stopped_at: "Paused at Phase 14 Plan14-02 closeout: run elevated replay integration, finish review and phase verification."
+last_updated: "2026-12-09T00:08:59.785Z"
 last_activity: 2026-12-08
 last_activity_desc: Plan 14-01 complete; Plan 14-02 remains.
-state_head: b56db782e2e1f2d8603a68c8a84fc1ef804d511a
+state_head: a23e4b584366898e9a2ac2f6ade4cd18352b0f45
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 4
-  completed_plans: 3
+  completed_plans: 4
   percent: 33
 ---
 
@@ -68,8 +68,8 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Session Continuity
 
-**Last session:** 2026-12-08T21:51:28.187Z
-**Stopped At:** Completed 14-01; Plan 14-02 remains
+**Last session:** 2026-12-09T00:08:59.681Z
+**Stopped At:** Paused at Phase 14 Plan14-02 closeout: run elevated replay integration, finish review and phase verification.
 **Resume File:** None
 **Next actor:** Executor continues with Plan 14-02 after this receipt commit.
 **Next command:** $gsd-execute-phase 14 --ws macos-player
