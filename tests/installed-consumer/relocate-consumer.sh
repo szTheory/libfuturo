@@ -147,9 +147,6 @@ HOST_REPORT_PUBLISHED=0
 KEEP_SCRATCH=0
 MUHTARI_SAVE_FIXTURE_CACHE=
 MUHTARI_SAVE_FIXTURE_PATH=
-ROOT_MODE=$(stat -f %Lp "$ROOT_DIR")
-BUILD_MODE=$(stat -f %Lp "$BUILD_DIR")
-PATHS_PROTECTED=0
 HELPER_PID=
 cleanup() {
   cleanup_status=$?
@@ -157,9 +154,6 @@ cleanup() {
   if [ -n "$HELPER_PID" ]; then
     kill -TERM "$HELPER_PID" 2>/dev/null || true
     wait "$HELPER_PID" 2>/dev/null || true
-  fi
-  if [ "$PATHS_PROTECTED" -eq 1 ]; then
-    restore_original_paths || cleanup_status=1
   fi
   if [ "$HOST_MODE" -eq 1 ] &&
      [ "$HOST_REPORT_PUBLISHED" -eq 0 ] &&
@@ -229,7 +223,7 @@ else
   printf 'format=libfuturo-relocation-smoke-v1\n' > "$REPORT_TMP"
 fi
 printf 'run_id=%s\n' "$NONCE" >> "$REPORT_TMP"
-printf 'isolation=candidate-directory-permissions\n' >> "$REPORT_TMP"
+printf 'isolation=macos-per-process-read-write-deny\n' >> "$REPORT_TMP"
 printf 'source_commit=%s\n' "$SOURCE_COMMIT" >> "$REPORT_TMP"
 printf 'source_worktree=%s\n' "$SOURCE_WORKTREE" >> "$REPORT_TMP"
 printf 'dependency_origin=%s\n' "$CORE_ORIGIN" >> "$REPORT_TMP"
@@ -248,29 +242,39 @@ if [ "$MODE" = "--save-restart" ] ||
     "$MUHTARI_SAVE_FIXTURE_HASH" >> "$REPORT_TMP"
 fi
 
-# Calibrate normal cleanup against the real checkout, build, and staging paths.
+# Prove that the child-only sandbox blocks the real checkout/build paths while
+# preserving ordinary access for this host process.
 /bin/mkdir -p "$CONTROL_STAGE"
 printf 'stage-control\n' > "$CONTROL_STAGE/marker"
-CONTROL_STAGE_MODE=$(stat -f %Lp "$CONTROL_STAGE")
-chmod 000 "$CONTROL_STAGE"
-protect_original_paths
-if ! probe_original_paths "$ROOT_DIR" "$BUILD_DIR" "$CONTROL_STAGE" "$CONTROL_STAGE/marker"; then
-  restore_original_paths
-  chmod "$CONTROL_STAGE_MODE" "$CONTROL_STAGE"
-  echo 'relocation consumer: normal isolation control did not block every original path' >&2
+SANDBOX_EXEC=$(command -v sandbox-exec || true)
+if [ -z "$SANDBOX_EXEC" ]; then
+  echo 'relocation consumer: safe path isolation requires macOS sandbox-exec' >&2
   exit 1
 fi
-restore_original_paths
-chmod "$CONTROL_STAGE_MODE" "$CONTROL_STAGE"
+NORMAL_CONTROL_PROFILE="$SCRATCH/normal-control.sandbox.sb"
+if ! write_isolation_profile "$NORMAL_CONTROL_PROFILE" ||
+   ! probe_original_paths "$SANDBOX_EXEC" "$NORMAL_CONTROL_PROFILE" \
+     "$ROOT_DIR" "$BUILD_DIR" "$CONTROL_STAGE" "$CONTROL_STAGE/marker"; then
+  echo 'relocation consumer: child sandbox did not deny checkout/build access' >&2
+  exit 1
+fi
 for path in "$ROOT_DIR/CMakeLists.txt" "$BUILD_DIR/CMakeCache.txt" "$CONTROL_STAGE/marker"; do
-  [ -r "$path" ] || { echo "relocation consumer: normal control did not restore $path" >&2; exit 1; }
+  [ -r "$path" ] || { echo "relocation consumer: host access changed during sandbox control: $path" >&2; exit 1; }
 done
-printf 'normal-control=blocked-and-restored\n' >> "$REPORT_TMP"
+printf 'normal-control=child-sandbox-denied-host-access-preserved\n' >> "$REPORT_TMP"
 
-# A separate helper proves cleanup after deliberate SIGTERM.
+# A separate helper proves cleanup after deliberate SIGTERM using only private
+# scratch paths; no shared checkout/build permissions are changed.
 INTERRUPT_HELPER="$SCRATCH/interruption-control.sh"
 INTERRUPT_READY="$SCRATCH/interruption.ready"
 INTERRUPT_RESULT="$SCRATCH/interruption.result"
+INTERRUPT_ROOT="$SCRATCH/interruption-source"
+INTERRUPT_BUILD="$SCRATCH/interruption-build"
+INTERRUPT_STAGE="$SCRATCH/interruption-stage"
+/bin/mkdir -p "$INTERRUPT_ROOT" "$INTERRUPT_BUILD" "$INTERRUPT_STAGE"
+: > "$INTERRUPT_ROOT/CMakeLists.txt"
+: > "$INTERRUPT_BUILD/CMakeCache.txt"
+: > "$INTERRUPT_STAGE/marker"
 cat > "$INTERRUPT_HELPER" <<'SH'
 #!/bin/sh
 set -eu
@@ -307,10 +311,10 @@ for path in "$source_dir/CMakeLists.txt" "$build_dir/CMakeCache.txt" "$stage_dir
   fi
 done
 : > "$ready_file"
-while :; do :; done
+while :; do /bin/sleep 1; done
 SH
 chmod 700 "$INTERRUPT_HELPER"
-/bin/sh "$INTERRUPT_HELPER" "$ROOT_DIR" "$BUILD_DIR" "$CONTROL_STAGE" \
+/bin/sh "$INTERRUPT_HELPER" "$INTERRUPT_ROOT" "$INTERRUPT_BUILD" "$INTERRUPT_STAGE" \
   "$INTERRUPT_READY" "$INTERRUPT_RESULT" &
 HELPER_PID=$!
 attempt=0
@@ -395,12 +399,28 @@ fi
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_fixture.h" "$CONSUMER_SOURCE/muhtari_fixture.h"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_snapshot.c" "$CONSUMER_SOURCE/muhtari_snapshot.c"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_oracle.h" "$CONSUMER_SOURCE/muhtari_oracle.h"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_pal_oracle.h" \
+  "$CONSUMER_SOURCE/muhtari_pal_oracle.h"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_two_button_fixture.h" \
+  "$CONSUMER_SOURCE/muhtari_two_button_fixture.h"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_select_fixture.h" \
+  "$CONSUMER_SOURCE/muhtari_select_fixture.h"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_select_oracle.h" \
+  "$CONSUMER_SOURCE/muhtari_select_oracle.h"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_save.c" "$CONSUMER_SOURCE/muhtari_save.c"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_save_oracle.h" "$CONSUMER_SOURCE/muhtari_save_oracle.h"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/gabbaboy_disabled.c" "$CONSUMER_SOURCE/gabbaboy_disabled.c"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/gabbaboy_session.c" "$CONSUMER_SOURCE/gabbaboy_session.c"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/gabbaboy_fixture.h" "$CONSUMER_SOURCE/gabbaboy_fixture.h"
 /bin/cp "$ROOT_DIR/tests/installed-consumer/gabbaboy_oracle.h" "$CONSUMER_SOURCE/gabbaboy_oracle.h"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h" \
+  "$CONSUMER_SOURCE/gabbaboy_cgb_mbc5_fixture.h"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h" \
+  "$CONSUMER_SOURCE/gabbaboy_cgb_mbc5_oracle.h"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/gabbaboy_cgb_mbc1_fixture.h" \
+  "$CONSUMER_SOURCE/gabbaboy_cgb_mbc1_fixture.h"
+/bin/cp "$ROOT_DIR/tests/installed-consumer/gabbaboy_cgb_mbc1_oracle.h" \
+  "$CONSUMER_SOURCE/gabbaboy_cgb_mbc1_oracle.h"
 /bin/cp "$ROOT_DIR/cmake/ExpectGabbaBoyOracleFailure.cmake" "$CONSUMER_SOURCE/ExpectGabbaBoyOracleFailure.cmake"
 /bin/cp "$ROOT_DIR/cmake/ExpectMuhtariOracleFailure.cmake" "$CONSUMER_SOURCE/ExpectMuhtariOracleFailure.cmake"
 if [ "$MODE" = "--battery-fresh-process-snapshot" ]; then
@@ -419,10 +439,20 @@ if [ "$HOST_MODE" -eq 1 ]; then
     "$HOST_CONSUMER_SOURCE/docs" "$HOST_CONSUMER_SOURCE/cmake"
   /bin/cp "$ROOT_DIR/scripts/check-macos-player.sh" \
     "$HOST_CONSUMER_SOURCE/scripts/check-macos-player.sh"
+  /bin/cp "$ROOT_DIR/scripts/nesturbator-package-acquisition.sh" \
+    "$HOST_CONSUMER_SOURCE/scripts/nesturbator-package-acquisition.sh"
   /bin/cp "$ROOT_DIR/docs/native-macos-host.md" \
     "$HOST_CONSUMER_SOURCE/docs/native-macos-host.md"
   /bin/cp "$ROOT_DIR/cmake/CheckMacOSHostEvidence.cmake" \
     "$HOST_CONSUMER_SOURCE/cmake/CheckMacOSHostEvidence.cmake"
+  if run_isolated_stage macos-host-evidence-controls 30 "$CMAKE_BIN" \
+      "-DMACOS_HOST_EVIDENCE_MODE=controls" \
+      "-DMACOS_HOST_CONTROL_ROOT=$SCRATCH/macos-host-evidence-controls" \
+      -P "$HOST_CONSUMER_SOURCE/cmake/CheckMacOSHostEvidence.cmake"; then
+    :
+  else
+    exit "$?"
+  fi
   if [ ! -f "$HOST_CONSUMER_SOURCE/src/macos-host/MUHTARI-PALETTE-NOTICES.md" ] ||
      ! grep -Fq 'd5fd241e3f4d701d73867cc2e465c56a6fe6793d' \
        "$HOST_CONSUMER_SOURCE/src/macos-host/MUHTARI-PALETTE-NOTICES.md" ||
@@ -435,8 +465,16 @@ if [ "$HOST_MODE" -eq 1 ]; then
   fi
   /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_oracle.h" \
     "$HOST_CONSUMER_SOURCE/muhtari_oracle.h"
+  /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_pal_oracle.h" \
+    "$HOST_CONSUMER_SOURCE/muhtari_pal_oracle.h"
   /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_fixture.h" \
     "$HOST_CONSUMER_SOURCE/muhtari_fixture.h"
+  /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_two_button_fixture.h" \
+    "$HOST_CONSUMER_SOURCE/muhtari_two_button_fixture.h"
+  /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_select_fixture.h" \
+    "$HOST_CONSUMER_SOURCE/muhtari_select_fixture.h"
+  /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_select_oracle.h" \
+    "$HOST_CONSUMER_SOURCE/muhtari_select_oracle.h"
 fi
 /bin/mv "$STAGE_ROOT" "$SCRATCH/original-stage"
 /bin/mv "$SCRATCH/original-stage/prefix" "$MOVED_PREFIX"
@@ -492,14 +530,16 @@ preserve_failed_macos_host_evidence() {
   printf 'format=libfuturo-macos-host-failure-evidence-v1\n' > "$failure_manifest"
   for evidence_name in macos-host-inventory.json macos-host.junit.xml \
       macos-host.log macos-host.process-facts.txt \
+      macos-host-non-launchservices.junit.xml \
+      macos-host-launchservices.junit.xml \
+      macos-host-non-launchservices.log \
+      macos-host-launchservices.log \
+      macos-host-non-launchservices.process-facts.txt \
+      macos-host-launchservices.process-facts.txt \
       macos-host-bundle-preflight.txt macos-host-report.txt; do
     case "$evidence_name" in
-      macos-host-inventory.json) evidence_source="$SCRATCH/$evidence_name" ;;
-      macos-host.junit.xml) evidence_source="$SCRATCH/$evidence_name" ;;
-      macos-host.log) evidence_source="$SCRATCH/$evidence_name" ;;
-      macos-host.process-facts.txt) evidence_source="$SCRATCH/$evidence_name" ;;
-      macos-host-bundle-preflight.txt) evidence_source="$SCRATCH/$evidence_name" ;;
       macos-host-report.txt) evidence_source="$REPORT_TMP" ;;
+      *) evidence_source="$SCRATCH/$evidence_name" ;;
     esac
     if [ -f "$evidence_source" ]; then
       evidence_safe_name=${evidence_name#macos-host-}
@@ -614,8 +654,10 @@ if run_isolated_stage muhtari-plain-link 30 /usr/bin/env -i \
 else
   exit "$?"
 fi
-MUHTARI_MARKER='muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass result=pass'
-if ! grep -Fq "$MUHTARI_MARKER" "$SCRATCH/muhtari-plain-link.log"; then
+MUHTARI_MARKER='muhtari_session: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 fixture=owned-a78-linear-16k ports=two first_samples=54 steady_samples=801 raw_video=INDEX8 non_silent_audio=pass two-button-pins=16 result=pass'
+MUHTARI_SELECT_MARKER='muhtari_select_consumer: source=d5fd241e3f4d701d73867cc2e465c56a6fe6793d profile=muhtari-ntsc-v1 select-pin=high,low,high result=pass'
+if ! grep -Fq "$MUHTARI_MARKER" "$SCRATCH/muhtari-plain-link.log" ||
+   ! grep -Fq "$MUHTARI_SELECT_MARKER" "$SCRATCH/muhtari-plain-link.log"; then
   echo 'relocation consumer: unsanitized Muhtari link did not run the installed session' >&2
   cat "$SCRATCH/muhtari-plain-link.log" >&2
   exit 1
@@ -716,7 +758,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
       "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
       "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
       --build "$HOST_CONSUMER_BUILD" --target installed_macos_host \
-      libfuturo_player product_app_supervisor \
+      libfuturo_player sign_libfuturo_player product_app_supervisor \
       host_tracer host_content host_input host_input_session host_timing \
       host_display host_audio native_smoke_supervisor native_smoke_protocol_controls \
       --parallel 2; then
@@ -814,22 +856,52 @@ if [ "$HOST_MODE" -eq 1 ]; then
   else
     exit "$?"
   fi
-  # Leave 60 s beyond the 120 s native_window_smoke limit for remaining tests and teardown;
-  # this bounds the aggregate route rather than summing every test's maximum allowance.
-  if run_isolated_stage macos-host 180 ctest \
+  # The installed host tests run with checkout/build access denied. LaunchServices
+  # ignores NSWorkspaceOpenConfiguration.arguments for a sandboxed caller, so run
+  # only those three argument-driven app checks outside the profile.
+  if run_isolated_stage macos-host-non-launchservices 180 ctest \
       --test-dir "$HOST_CONSUMER_BUILD" --output-on-failure --verbose \
       --no-tests=error --stop-on-failure \
-      --output-junit "$SCRATCH/macos-host.junit.xml"; then
+      -E '^(native_window_smoke|native_open_retry|native_lifecycle)$' \
+      --output-junit "$SCRATCH/macos-host-non-launchservices.junit.xml"; then
     :
   else
     exit "$?"
   fi
+  if run_bounded macos-host-launchservices 210 ctest \
+      --test-dir "$HOST_CONSUMER_BUILD" --output-on-failure --verbose \
+      --no-tests=error --stop-on-failure \
+      -R '^(native_window_smoke|native_open_retry|native_lifecycle)$' \
+      --output-junit "$SCRATCH/macos-host-launchservices.junit.xml"; then
+    :
+  else
+    exit "$?"
+  fi
+  if ! /usr/bin/env python3 \
+      "$ROOT_DIR/tests/installed-consumer/merge-macos-host-ctest.py" \
+      "$SCRATCH/macos-host-inventory.json" \
+      "$SCRATCH/macos-host-non-launchservices.junit.xml" \
+      "$SCRATCH/macos-host-launchservices.junit.xml" \
+      "$SCRATCH/macos-host-non-launchservices.process-facts.txt" \
+      "$SCRATCH/macos-host-launchservices.process-facts.txt" \
+      "$SCRATCH/macos-host.junit.xml" \
+      "$SCRATCH/macos-host.process-facts.txt"; then
+    exit 1
+  fi
+  {
+    printf '%s\n' '--- path-isolated host tests ---'
+    /bin/cat "$SCRATCH/macos-host-non-launchservices.log"
+    printf '%s\n' '--- unsandboxed LaunchServices app test ---'
+    /bin/cat "$SCRATCH/macos-host-launchservices.log"
+  } > "$SCRATCH/macos-host.log"
+  printf 'native_launch_stage=native_window_smoke,native_open_retry,native_lifecycle caller=unsandboxed reason=LaunchServices-arguments result=passed\n' \
+    >> "$REPORT_TMP"
   if grep -Eq '<(skipped|failure|error)([[:space:]>]|/)' \
       "$SCRATCH/macos-host.junit.xml"; then
     echo 'relocation consumer: host CTest reported a skipped or failed case' >&2
     exit 1
   fi
-  for host_test in product_launch_smoke product_documentation \
+  for host_test in product_documentation product_launch_smoke \
       product_bundle_boundary product_bundle_boundary_controls \
       host_tracer host_content host_input host_input_session host_timing \
       host_display host_audio native_window_smoke native_smoke_cleanup_controls \
@@ -848,7 +920,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
   CLI_RETRY_MARKER='installed_macos_host: cli=invalid-load error=after-cleanup retry=presented result=pass'
   TRACER_MARKER='host_tracer: profile=muhtari-ntsc-v1 startup=partial steady=pass pcm=pass immutable=pass capacity=801 serialized=pass overlap=pass ownership=pass destroy=once result=pass'
   CONTENT_MARKER='host_content: sizes=empty,1,max-minus-one,max,max-plus-one nonregular=directory,fifo unreadable=pass truncation=pass growth=pass allocation=pass eintr=pass cleanup=pass result=pass'
-  INPUT_MARKER='host_input: mappings=10 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=pass'
+  INPUT_MARKER='host_input: mappings=12 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=pass'
   TIMING_MARKER='host_timing: startup=immediate samples=54 boundary=minus-one,equal,plus-one rational=long-ordinal overload=skip duplicate=single max-inflight=1 sentinel=pass prestop=pass reserved-stop=pass duplicate-stop=pass destroy=once overflow=checked catchup-control=detected wrong-order-control=detected stale-callbacks=filtered audio-close=reserved,disarm,owner-drain,player-stop,engine-stop,quiescent audio-mute=preopen,active,shutdown,post-stop-ignored owner-queue=pass guest=continued pcm=valid muted-advances=3 unmuted-advances=2 deadlines=1-4 stop-controls=detected result=pass'
   DISPLAY_MARKER='host_display: indices=13 channels=RGBA8 alpha=opaque raw=unchanged startup=partial capture=layer-scale1,2 geometry=fit,letterbox,nonmultiple,downscale,nearest mailbox=latest,one-invalidation raw-control=detected rgb-control=detected result=pass'
   AUDIO_TEST_MARKER='host_audio: pool=capacity5 frames=54,800,801 bounds=checked drop=newest tokens=duplicate,stale rejected retirement=concurrent lock-free=10/10 graph=s16-core-input,float32-mono-48000 blocks=54,800,801 order=pass mute-output=silent,restored-source restore-transition=bounded,stable-after=2-of-3-blocks duplicate=stable completion=retired callback=pool-only close=lease-drained forbidden-controls=guest,player-stop-rejected result=pass'
@@ -960,7 +1032,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
   printf 'macos-host-ctest-result=passed\n' >> "$REPORT_TMP"
   printf 'macos-host-ctest-exit=0\nmacos-host-ctest-signal=none\nmacos-host-ctest-timed-out=no\n' \
     >> "$REPORT_TMP"
-  for host_test in product_launch_smoke product_documentation \
+  for host_test in product_documentation product_launch_smoke \
       product_bundle_boundary product_bundle_boundary_controls \
       host_tracer host_content host_input host_input_session \
       host_timing host_display host_audio native_window_smoke native_smoke_cleanup_controls \
@@ -1043,7 +1115,8 @@ fi
 MUHTARI_SESSION_ELAPSED=$(($(date +%s) - MUHTARI_SESSION_STARTED))
 MUHTARI_SESSION_EXECUTABLE="$CONSUMER_BUILD/muhtari_installed_consumer"
 if [ ! -x "$MUHTARI_SESSION_EXECUTABLE" ] ||
-   ! grep -Fq "$MUHTARI_MARKER" "$SCRATCH/muhtari-session.log"; then
+   ! grep -Fq "$MUHTARI_MARKER" "$SCRATCH/muhtari-session.log" ||
+   ! grep -Fq "$MUHTARI_SELECT_MARKER" "$SCRATCH/muhtari-session.log"; then
   echo 'relocation consumer: installed Muhtari session marker is missing or incorrect' >&2
   cat "$SCRATCH/muhtari-session.log" >&2
   exit 1
@@ -1056,6 +1129,7 @@ printf 'muhtari-session-executable-sha256=sha256:%s\n' "$MUHTARI_SESSION_HASH" \
 printf 'muhtari-session-elapsed-seconds=%s\n' "$MUHTARI_SESSION_ELAPSED" \
   >> "$REPORT_TMP"
 printf 'muhtari-session-marker=%s\n' "$MUHTARI_MARKER" >> "$REPORT_TMP"
+printf 'muhtari-select-marker=%s\n' "$MUHTARI_SELECT_MARKER" >> "$REPORT_TMP"
 
 MUHTARI_LOAD_REFUSAL_STARTED=$(date +%s)
 if run_isolated_stage muhtari-load-refusal 30 /usr/bin/env -i \
@@ -1085,7 +1159,7 @@ printf 'muhtari-load-refusal-executable-sha256=sha256:%s\n' \
   "$MUHTARI_LOAD_REFUSAL_HASH" >> "$REPORT_TMP"
 printf 'muhtari-load-refusal-elapsed-seconds=%s\n' \
   "$MUHTARI_LOAD_REFUSAL_ELAPSED" >> "$REPORT_TMP"
-printf 'muhtari-load-refusal-marker=cases:8 histories:loaded,unloaded continuation:3 allocation-ordinals:measured default-reset:pass\n' \
+printf 'muhtari-load-refusal-marker=cases:8 histories:loaded,unloaded continuation:3 allocation-ordinals:measured default-reset=pass\n' \
   >> "$REPORT_TMP"
 
 MUHTARI_BOUNDARIES_STARTED=$(date +%s)
@@ -1101,7 +1175,7 @@ else
   exit "$MUHTARI_BOUNDARIES_STATUS"
 fi
 MUHTARI_BOUNDARIES_ELAPSED=$(($(date +%s) - MUHTARI_BOUNDARIES_STARTED))
-MUHTARI_BOUNDARIES_MARKER='muhtari_frame_boundaries: rejected=14 unsupported-input-bits=6 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass'
+MUHTARI_BOUNDARIES_MARKER='muhtari_frame_boundaries: rejected=14 unsupported-input-bits=4 stride=319,320,321 video-extent=minus-one,exact,plus-one stride-overflow=multiply,add audio-capacity=800,801,802 zero-work=noop result=pass'
 if [ ! -x "$MUHTARI_SESSION_EXECUTABLE" ] ||
    ! grep -Fq "$MUHTARI_BOUNDARIES_MARKER" \
      "$SCRATCH/muhtari-frame-boundaries.log"; then
