@@ -51,6 +51,7 @@ The recall question was applied to each of the six phase requirements: “What c
 
 ## Use in the plans
 
-- Plans 13-01 through 13-04 must reference this reconciliation and preserve all E01–E17 statuses in their assumptions and goal-backward checks.
+- The maintainer reassigned RUNTIME-03 to Phase 14 after Wave 0 found no Playstead LibFuturo consumer. Preserve the original 17-row probe and status ledger: Phase 13 carries E01 and E09–E17; Phase 14 must carry E02–E08. No row is resolved or dropped by this phase-boundary change.
+- Phase 13 plans must reference this reconciliation and preserve E01 and E09–E17 statuses in their assumptions and goal-backward checks. Phase 14 planning must transfer E02–E08 with their original source text, status, and disposition.
 - Plans must retain P01 and P02 as descriptor-less `must_haves.prohibitions` entries; no `check_*` descriptors are wired here.
-- Target-specific discoveries after separate Playstead authorization may resolve an edge only with cited evidence and an explicit status update. Until then, keep it unresolved.
+- Target-specific discoveries may resolve an edge only with cited evidence and an explicit status update. Until then, keep it unresolved.

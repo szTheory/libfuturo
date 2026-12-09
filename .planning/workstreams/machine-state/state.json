@@ -1,0 +1,18 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v1.9 — Muhtari API 8 Linux Qualification",
+  "phases": [
+    {
+      "number": "16",
+      "name": "Muhtari API 8 Linux Qualification",
+      "status": "in_progress"
+    }
+  ],
+  "next": {
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step",
+    "reason": "Phase 1 of 1 · 0% · executing"
+  },
+  "updated_at": "2026-11-11T14:59:54.770Z"
+}

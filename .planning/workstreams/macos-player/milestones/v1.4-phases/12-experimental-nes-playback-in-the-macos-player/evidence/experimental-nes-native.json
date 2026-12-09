@@ -1,0 +1,134 @@
+{
+  "schema": "libfuturo.macos-player.experimental-nes.v1",
+  "phase": "12-experimental-nes-playback-in-the-macos-player",
+  "plan": "03",
+  "observed_at": "2026-12-07T10:15:00Z",
+  "platform": {
+    "os": "macOS",
+    "architecture": "arm64",
+    "execution_context": "host-capable"
+  },
+  "upstream": {
+    "project": "Nesturbator",
+    "version": "0.1.15",
+    "source_commit": "9bc313fcf4e128fb1655ec2d68759f0f33a82734",
+    "archive_sha256": "886e5a4ac71e0243f4ae02f5446c0441896a52256a8ba6c924e6bafd4028f50c",
+    "profile": "nesturbator-ntsc-v1",
+    "release_receipt": "unavailable",
+    "formal_support": "unqualified"
+  },
+  "libfuturo_source": {
+    "head": "dc1c827fe587ebc2726a37ec2cd573e021c4f3ea",
+    "worktree_clean": false,
+    "tracked_delta_sha256": "88a08b70e9756d97cc3f970a2c70bf073b95eb13f35642627e06044dcbe4d6f8",
+    "status_snapshot_sha256": "c71688ad7696a20411efab703f49386cc2b035e97112c514962f8e2aa5d4d26e",
+    "plan_source_files_sha256": {
+      "src/macos-host/LFHostApplication.m": "3eea6cb8144eec4e9b51640f32b0ff257390f9932a29ccc5b7f43dde46afea0b",
+      "tests/installed-macos-host/CMakeLists.txt": "d414931f4b897b7ff945736464004e71f4f48f0684d14b06ca130c0c58d59fb0",
+      "scripts/check-macos-player.sh": "fdcb0f6ae6e67b87a5a134400c44d981bbf39917a362f8ad14d0c3750f6fa300",
+      "tests/installed-macos-host/run-native-smoke.sh": "6411e65b9d43f1c1bf955b75876a81e14ce11f1901afb7046acf15942b30f1b2",
+      "tests/installed-macos-host/check-product-boundary.py": "279c7e38685c6a8ca0bc0c2d44f3e170bf9d057b4dfe0cc6eb5d2bf3e6bfb584",
+      "docs/native-macos-host.md": "b2daec21336b0464c83416cead720252872788d72fdb8cce6edcc380399a68e3",
+      "docs/nesturbator-profile.md": "b9a4cc13d8484a31ebd332260ee05ff9802d9bf7a747e5d8daeb5e8d4c074f3c"
+    }
+  },
+  "fixture_evidence": {
+    "package_smoke": {
+      "id": "generated-project-nrom",
+      "size_bytes": 24592,
+      "sha256": "e74fae7b6d5d8438e7f0c36f3b86f52eab426166b521bb923a8d93bf6d628235",
+      "license": "Apache-2.0",
+      "storage": "memory-only"
+    },
+    "native_player_fixture_sha256": null,
+    "native_player_fixture_digest_note": "The native smoke runner generates and removes its fixture without reporting a digest; no ROM bytes or private fixture paths were retained."
+  },
+  "candidate": {
+    "path": "build/macos-player-product-only-nes/libfuturo_player.app",
+    "bundle_id": "org.libfuturo.player",
+    "executable": "libfuturo_player",
+    "executable_sha256": "f33235a4b3ef96bf1b8e57c4d310175784389cc9d1dddd8d93d4397e0e97c017",
+    "architecture": "arm64",
+    "signature_verification": "pass",
+    "signature_type": "ad-hoc",
+    "cdhash": "f0ac3bcec8113b8cbe4169b45bd35fe0e71715aa",
+    "nesturbator_notice_sha256": {
+      "DABG-ZLIB-LICENSE.txt": "06fa223afb2949c20e030910d7010af2100a9e42ffa3d3f3c1c0307ec2903fdc",
+      "LICENSE": "4cb11312555fd29cd753da2c92771282efbba5287d9b7167038146f57e869ca6",
+      "THIRD-PARTY-NOTICES.md": "c0f0359b44283a423e754c02a63e6fdce03b65e51f309ab2b9c647e3862d7c61"
+    },
+    "rom_content_bundled": false
+  },
+  "verification": {
+    "canonical_command": "LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL=1 ./scripts/check-macos-player.sh --build",
+    "canonical_result": "pass",
+    "ctest": {
+      "passed": 37,
+      "failed": 0,
+      "total": 37,
+      "elapsed_seconds": 49.93
+    },
+    "focused_native_open_retry_after_copy_fix": "pass",
+    "exact_package_smoke": "pass",
+    "moved_prefix_public_consumer": "pass",
+    "native_nes_playback": "pass",
+    "native_nes_interaction": {
+      "result": "pass",
+      "verified": [
+        "real AppKit Cancel callback",
+        "active session, picture and audio preserved on Cancel",
+        "held mapped NES input released at replacement",
+        "retryable error flow and live audio"
+      ]
+    },
+    "native_full_screen_nes": {
+      "result": "pass",
+      "verified": [
+        "visible and accessible NES help",
+        "long-basename layout",
+        "fullscreen geometry and session preservation"
+      ]
+    },
+    "native_profile_player": "pass",
+    "product_bundle_boundary_and_documentation": "pass",
+    "installer_staging": {
+      "first_install_readback": "pass",
+      "repeat_install_readback": "pass",
+      "invalid_candidate_preflight_preserves_existing": "pass",
+      "post_preflight_staging_failure_preserves_existing": "pass",
+      "cleanup": "pass"
+    }
+  },
+  "observed_profile": {
+    "video": "RGB24 256x240; public first-frame oracle matched; generated fixture neutral pixel ba3100 and pressed pixel 690a00",
+    "audio": "native signed-16 mono 48000 Hz; scheduled native output; live audio test passed",
+    "host_presentation_policy": "nominal 60/1 Hz; core cadence remains undeclared",
+    "controls": "documented fixed keyboard map; input release at replacement passed",
+    "persistence": "NES battery RAM and snapshots are not persisted"
+  },
+  "install": {
+    "status": "deferred_running_app",
+    "target": "~/Applications/LibFuturo.app",
+    "active_app_process_detected": true,
+    "installer_invoked": false,
+    "candidate_installed": false,
+    "existing_running_app_changed": false,
+    "next_action": "After the maintainer closes the currently running LibFuturo app, run ./scripts/install-macos-player-local.sh once from the repository root for this exact candidate, and do not launch another player instance until it completes. The known T-12-09 limitation remains: the unchanged installer checks active processes before staging but not immediately before replacement."
+  },
+  "reviews": {
+    "code": {
+      "status": "no_confirmed_product_defect",
+      "finding": "Rollback after moving the existing app to backup was not failure-injection-tested; the isolated failure tests stop before that branch."
+    },
+    "security": {
+      "status": "open_operational_limitation",
+      "threat_id": "T-12-09",
+      "finding": "The unchanged installer checks for an active app before staging but does not recheck immediately before moving the existing bundle. No installer edit or race-based test was authorized."
+    },
+    "ui": {
+      "status": "prior_impeccable_review_completed",
+      "latest_change": "Error-category classification only; no layout change. Final native UI and full-screen assertions passed."
+    }
+  },
+  "support_boundary": "Experimental local NES only. No formal NES support or broad title compatibility claim until the provider receipt is published and LibFuturo qualification is separately completed."
+}

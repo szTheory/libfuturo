@@ -56,6 +56,10 @@ Start from the supported player surfaces and real error flows. Decide how ordina
 - [`native-macos-host.md`](../../docs/native-macos-host.md) describes current macOS player behavior and boundaries; it can anchor a first host-specific diagnostics slice.
 - [Existing game-development introspection seed](SEED-261203-268-game-development-introspection-tools.md) and [live-player control seed](SEED-261203-ddq-agent-control-of-running-player.md) are related future ideas with different goals.
 
+## New dogfooding evidence — 2026-12-07
+
+The maintainer reported input feeling laggy and the display jumping while playing RC Pro-Am 2 in the local Experimental NES route; local CPU pressure may also be present. The installed player executable matches the exact candidate already qualified against Nesturbator v0.1.20. That qualification used generated NROM content, so it does not cover this retail title. The player currently has no useful structured per-session input/presentation timing report or user-shareable diagnostic; the app was closed during this inspection. This makes privacy-safe playback telemetry and a short support-report export more valuable for the next dogfooding milestone, but does not select that milestone by itself.
+
 ## Provenance
 
 Captured from the maintainer's 2026-12-06 follow-up: diagnostics should help the maintainer and other users send back enough signal to fix bugs, including crash reports, and should provide useful context for AI-assisted debugging. The maintainer asked that this be remembered as future work rather than triggering an immediate logging redesign.

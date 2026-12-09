@@ -3,7 +3,8 @@
 - **Recorded:** 2026-11-18
 - **Target:** `$HOME/projects/playstead`
 - **Authorization:** The maintainer explicitly authorized Phase 13 Playstead writes and isolated local/server fixture tests and migration-recovery runs. This does not include a live database, app stand-up, deployment, or release.
-- **Discovery result:** Target identity matches the reviewed ref, but Playstead does not consume LibFuturo. The plan's exact-package identity precondition cannot be met. No Playstead files, databases, or build outputs were changed by Wave 0.
+- **Discovery result:** Target identity matches the reviewed ref, but Playstead does not consume LibFuturo. The original exact-package identity precondition could not be met; the maintainer later accepted moving exact package binding and product record creation to Phase 14. Phase 13 can proceed with generic owner keys and synthetic fixtures. No Playstead files, databases, or build outputs were changed by Wave 0.
+- **Resolution:** The maintainer accepted the phase-boundary recommendation. Phase 13 may implement generic runtime-owner persistence with synthetic owner fixtures and preserve mGBA data; Phase 14 owns binding product records to the exact LibFuturo package Playstead consumes.
 
 ## Target identity and working tree
 
@@ -21,9 +22,9 @@ The five edited persistence files and pending migrations contain substantial ong
 
 Searches of `playstead-mac/Playstead`, `playstead-server/lib`, `playstead-server/priv`, and `Playstead.xcodeproj` found no `libfuturo`, `LF_BUILD_ID`, or GabbaBoy consumer reference. The Xcode project declares `swift-snapshot-testing` 1.19.4 for its test target; it does not declare LibFuturo. The current managed-runtime catalog path is `managed-mgba/catalog`.
 
-Playstead's mGBA state records already carry an mGBA `runtimeManifestSHA256` and related executable, source-commit, patch, and build-input identities. Those values identify the current managed mGBA runtime. They do not identify a LibFuturo package, and the source contains no host-consumption binding from which a LibFuturo package digest could be extracted or verified. **No LibFuturo package digest is available.** Do not invent one, substitute the mGBA manifest digest, or create a LibFuturo record from a placeholder. Plan 13-01 expressly blocks identity-dependent edits when this evidence is unavailable.
+Playstead's mGBA state records already carry an mGBA `runtimeManifestSHA256` and related executable, source-commit, patch, and build-input identities. Those values identify the current managed mGBA runtime. They do not identify a LibFuturo package, and the source contains no host-consumption binding from which a LibFuturo package digest could be extracted or verified. **No LibFuturo package digest is available.** Do not invent one, substitute the mGBA manifest digest, or create a LibFuturo record from a placeholder. Under the accepted phase split, this absence blocks only Phase 14 product identity binding; it does not block Phase 13 generic owner-schema or synthetic-fixture work.
 
-This exposes a phase-order dependency: the active roadmap assigns exact LibFuturo session/package consumption to Phase 14, but Phase 13 currently requires the package already to be consumed before it can implement or verify LibFuturo-owned records.
+The original plan exposed a phase-order dependency by requiring exact package consumption in Phase 13 before Phase 14 delivered it. The maintainer accepted resolving it by moving exact package binding and product LibFuturo records to Phase 14; Phase 13 now implements generic ownership and preservation with synthetic fixtures.
 
 ## Persistence, migrations, tests, and fixtures
 
@@ -64,7 +65,7 @@ This exposes a phase-order dependency: the active roadmap assigns exact LibFutur
   PLAYSTEAD_TEST_DATABASE=playstead_phase13_<unique> MIX_ENV=test mix precommit
   ```
 
-- No migration-upgrade command currently tests the required mixed-owner recovery path. Add an automated fixture test: start from the prior schema in a dedicated test database, insert generated legacy mGBA lines/revisions/selections and acknowledgment metadata, apply the new migration, create a second owner's records only when the host package identity is available, then checkpoint/reopen and compare IDs, digests/bytes, revision ancestry, selections, and acknowledgments. The ordinary `mix test` alias performs migrations before ExUnit; the migration test itself must explicitly construct and upgrade its isolated legacy fixture. Do not point migration commands at a developer or live database.
+- No migration-upgrade command currently tests the required mixed-owner recovery path. Add an automated fixture test: start from the prior schema in a dedicated test database, insert generated legacy mGBA lines/revisions/selections and acknowledgment metadata, apply the new migration, create a synthetic second-owner record set, then checkpoint/reopen and compare IDs, digests/bytes, revision ancestry, selections, and acknowledgments. The synthetic owner proves generic storage partitioning and is not a LibFuturo product record. The ordinary `mix test` alias performs migrations before ExUnit; the migration test itself must explicitly construct and upgrade its isolated legacy fixture. Do not point migration commands at a developer or live database.
 
 ## Additive migration and recovery contract
 
@@ -72,9 +73,9 @@ This exposes a phase-order dependency: the active roadmap assigns exact LibFutur
 2. Preserve every legacy mGBA line, revision, blob digest/bytes, ID, ancestry, selected manual slot/head, and acknowledgment. The migration may add explicit mGBA ownership metadata but must not convert or alias an mGBA record to LibFuturo.
 3. Change local line uniqueness and manual selection uniqueness to include runtime owner. The existing SQLite inline unique key means the migration must use a tested rebuild or an equivalent owner-aware representation that keeps referenced revision IDs intact.
 4. Change server line uniqueness to include runtime owner while preserving line IDs and revision foreign keys. Synchronized selection/head resolution must validate both the authenticated user and the owner of the referenced line before mutation.
-5. Exercise the recovery sequence in isolated fixtures: upgrade the legacy mGBA store; add an independent second-owner record set once its real identity is available; checkpoint, close, reopen, and compare both histories and all selections/acknowledgments. Generated or licensed bytes may be created in memory or a private temp root; raw payloads must not enter tracked fixtures or logs.
+5. Exercise the recovery sequence in isolated fixtures: upgrade the legacy mGBA store; add an independent synthetic-owner record set without claiming it is a LibFuturo product; checkpoint, close, reopen, and compare both histories and all selections/acknowledgments. Exact identity for product LibFuturo records is Phase 14 work. Generated or licensed bytes may be created in memory or a private temp root; raw payloads must not enter tracked fixtures or logs.
 
-**Execution gate:** Items 1–5 are a migration contract, not implementation evidence. The second-owner fixture cannot claim to be LibFuturo-owned until Playstead consumes a verifiable package. Keep runtime-owner implementation and migration-recovery tests blocked until the phase dependency is resolved.
+**Execution gate:** Items 1–5 are a migration contract, not implementation evidence. Phase 13 may exercise a synthetic second owner to prove schema and selection mechanics, but must not call it a LibFuturo record or use a placeholder package digest. Exact package binding and product LibFuturo records remain Phase 14 acceptance.
 
 ## Probe reconciliation and prohibition accounting
 
@@ -83,13 +84,13 @@ The deterministic source is `13-PROBE-RECONCILIATION.md`. Wave 0 found no eviden
 | Row | Requirement / category | Status | Wave 0 disposition |
 |---|---|---|---|
 | E01 | RUNTIME-02 / unclassified | unresolved | Preserve the existing-session resolver and mGBA records; no LibFuturo consumer exists to test. |
-| E02 | RUNTIME-03 / boundary | unresolved | Package/profile limits cannot be grounded without the consumed package. |
-| E03 | RUNTIME-03 / adjacency | unresolved | Same-owner/different-owner identity behavior remains for implementation tests. |
-| E04 | RUNTIME-03 / empty | unresolved | Empty/null identity behavior remains unresolved. |
-| E05 | RUNTIME-03 / ordering | unresolved | Revision ordering and tie behavior remain unresolved. |
-| E06 | RUNTIME-03 / precision | unresolved | Full digest comparison remains required; no digest source is available. |
-| E07 | RUNTIME-03 / idempotency | unresolved | Retry and acknowledgment behavior remains for implementation tests. |
-| E08 | RUNTIME-03 / concurrency | unresolved | Transaction/serialization guarantees remain for implementation tests. |
+| E02 | RUNTIME-03 / boundary | unresolved | Forward to Phase 14; package/profile limits require the actual consumed package. |
+| E03 | RUNTIME-03 / adjacency | unresolved | Forward to Phase 14; Phase 13 separately tests generic owner partition under RECORD-01/02. |
+| E04 | RUNTIME-03 / empty | unresolved | Forward to Phase 14; empty/null product identity behavior remains unresolved. |
+| E05 | RUNTIME-03 / ordering | unresolved | Forward to Phase 14; product revision ordering and tie behavior remain unresolved. |
+| E06 | RUNTIME-03 / precision | unresolved | Forward to Phase 14; full package digest comparison remains required and no digest source exists yet. |
+| E07 | RUNTIME-03 / idempotency | unresolved | Forward to Phase 14; product retry and acknowledgment behavior remains unresolved. |
+| E08 | RUNTIME-03 / concurrency | unresolved | Forward to Phase 14; product transaction/serialization guarantees remain unresolved. |
 | E09 | RECORD-01 / adjacency | unresolved | Distinct runtime battery lines are not yet implemented or tested. |
 | E10 | RECORD-01 / empty | unresolved | First-line and missing-owner behavior remain unresolved. |
 | E11 | RECORD-01 / ordering | unresolved | Target revision ordering and tie behavior remain unresolved. |
@@ -100,7 +101,7 @@ The deterministic source is `13-PROBE-RECONCILIATION.md`. Wave 0 found no eviden
 | E16 | RECORD-04 / idempotency | unresolved | Repeated refusal without mutation remains untested. |
 | E17 | RECORD-04 / concurrency | unresolved | Refusal-before-mutation under concurrency remains untested. |
 
-**No-silent-drop count:** 17 inputs; 0 resolved; 17 unresolved; 3 unclassified (E01, E14, E15). Source row labels, exact probe text, requirement/category, and original disposition are preserved in `13-PROBE-RECONCILIATION.md`.
+**No-silent-drop count:** 17 inputs; 0 resolved; 17 unresolved; 3 unclassified (E01, E14, E15). Phase 13 carries E01 and E09–E17; E02–E08 transfer to Phase 14 with their status unchanged. Source row labels, exact probe text, requirement/category, and original disposition are preserved in `13-PROBE-RECONCILIATION.md`.
 
 | Candidate | Disposition | Wave 0 accounting |
 |---|---|---|

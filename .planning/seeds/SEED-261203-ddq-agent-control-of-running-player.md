@@ -6,6 +6,10 @@ planted_during: v1.3 — Linux Profile-Aware Reference Host, Phase 8
 trigger_when: when scoping a milestone for agent automation or control of a running player
 scope: unknown
 provenance: Maintainer idea from this conversation on 2026-12-03; captured as future work, not a v1.3 scope change
+audit_acknowledged:
+  milestone: v1.3
+  at: 2026-12-06
+  status: dormant
 ---
 
 # SEED-261203-ddq: Agent control of a running LibFuturo Player

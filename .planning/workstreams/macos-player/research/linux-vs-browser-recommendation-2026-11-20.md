@@ -1,0 +1,44 @@
+# Linux Host vs Browser Player: Updated Recommendation
+
+**Prepared:** 2026-11-20. Decision memo for the pending `macos-player` successor discussion; this does not select or start a milestone.
+
+## Recommendation
+
+If the priority is a useful player that the maintainer can try directly on a Mac and that can reach users without a native install, prioritize a **visible browser-player slice** before a Linux desktop port. Route that work through `browser-host`, keep its existing Chrome qualification, and do not retry the stopped Firefox attempt. This recommendation is based on reuse and the stated browser-play product direction, not adoption data.
+
+The first browser outcome should productize the existing Muhtari API 8 NTSC/PAL consumer for one visible Chrome-on-macOS route, built from the installed SDK and served from a local HTTP origin. Prove a generated fixture can be selected, started with a user gesture, rendered, controlled by keyboard, and stopped cleanly; exercise the existing battery diagnostic's save/reload journey if it is part of the launch surface. Keep the supported browser/OS/profile tuple exact. Do not call a Wasm build or today's test harness a finished player.
+
+This does **not** make the browser route equivalent to the macOS A78 + DMG app. The native app uses Muhtari API 7 `muhtari-ntsc-v1` plus GabbaBoy `gabbaboy-dmg-v1`; the browser consumer uses Muhtari API 8 `muhtari-ntsc-v2` and `muhtari-pal-v1`. Adding GabbaBoy to the browser is a distinct core/toolchain/host qualification effort. If same-profile parity with the macOS app is the requirement, Linux is the more direct successor, but it does not help a Mac user run the Linux desktop host without a guest OS.
+
+## Evidence and roadmap comparison
+
+| Question | Linux profile-aware host | Browser player |
+|---|---|---|
+| What is already proven? | macOS v1.2's A78 and DMG path is audited for local macOS arm64 only. Existing Linux SDK checks are API 8 consumer evidence, not the selected API 7 A78 + GabbaBoy host. | Browser-host v2.1 has a local, relocated API 8 NTSC/PAL consumer and eight pinned-Chrome Linux/amd64 scenarios. The page and consumer are under `tests/`, and the route is headless; this is meaningful host evidence, not yet a user-facing product. |
+| Near-term reuse | Reuse LibFuturo's native consumer contract and product behavior, but add Linux window, input, audio, file-dialog, lifecycle, packaging, and DMG save integration. The prior proposal leads with SDL and flags Linux portal/DBus/dialog and audio-device setup as feasibility work. | Reuse the Emscripten `libfuturo::web` package, JS host, Canvas, Web Audio, file selection, profile selector, lifecycle, and IndexedDB battery flow. Convert the test consumer into a supported visible example/player and qualify its real Mac-browser path. |
+| Does it serve this Mac directly? | Not without Linux in Docker/VM or a remote Linux runner. Docker is useful for Linux SDK builds and headless checks, but not sufficient evidence for native desktop dialogs, compositor, or physical audio. QEMU can boot a full guest OS; that adds a guest desktop and device-configuration layer. | Yes: the target browser runs on macOS itself, so no Linux guest is needed for the user's browser experience. Current project evidence is still Linux headless Chrome, so a macOS browser run must be established separately. |
+| Main missing acceptance evidence | Exact A78+DMG source and relocated installed consumer on Linux; a real Linux host/window/audio/input/dialog route; exact-source hosted binding. A Docker/Xvfb pass would not alone establish desktop integration. | Visible Chrome on macOS using the public installed consumer; user-activation audio; local-file selection and recovery; deployed/static-origin behavior; user-visible save constraints. Current test flags and fixture route do not establish a production sandbox or GPU/display-device behavior. |
+| Largest scope risk | SDL/toolkit and desktop services expand the host and CI surface; Linux VM/emulation can hide platform-specific behavior. | Browser policy, async Wasm startup, origin/storage rules, and deployment UX matter. A broad browser matrix is expensive, so keep one exact browser/OS row. Matching GabbaBoy/DMG adds a separate Emscripten port and profile contract. |
+
+Current local facts and limits are recorded in the [v1.2 macOS audit](../milestones/v1.2-MILESTONE-AUDIT.md), [macOS v1.2 context](../milestones/v1.2-MILESTONE-CONTEXT.md), [browser-host v2.1 audit](../../browser-host/milestones/v2.1-MILESTONE-AUDIT.md), [browser-host state](../../browser-host/STATE.md), and [browser host guide](../../../../docs/browser-host.md). The consumer source is [tests/web-consumer/consumer.html](../../../../tests/web-consumer/consumer.html). The guide explicitly limits evidence to its exact generated/pinned fixture, package and headless Chrome route; it disclaims cross-browser, mobile, hardware, broad Wasm, GPU, arbitrary-media, and stable-release claims.
+
+## Firefox stop and current roadmap state
+
+The browser-host worktree records that v2.2 Phase 8's **single Firefox attempt stopped at the trusted-input assertion after a known harness-ordering defect**. The order fix passed a local regression check, but the Firefox browser was not retried; `HOST-10` and `VERIFY-05` remain unqualified, Phase 9 is not started, and the route does not prove Firefox lacks those capabilities. Preserve that one-attempt stop. A Chrome-based browser-player milestone can proceed independently without resuming v2.2 or describing Firefox as qualified.
+
+I checked the actual diffs before relying on roadmap text. The **worktree** `.planning/PRODUCT-ROADMAP.md` has uncommitted updates that archive macOS v1.2 and propose Linux as the next `macos-player` candidate; `HEAD` still shows the earlier v1.2-in-progress state and older prerequisites. The browser-host worktree also has uncommitted state/roadmap corrections for the Firefox stop; `HEAD` still says v2.2 is planned. The checked-in/committed planning baseline is therefore stale in both places; the current worktree has the newer evidence but is not committed. See [PRODUCT-ROADMAP.md](../../../PRODUCT-ROADMAP.md) and the browser-host state/roadmap links above.
+
+The Linux proposal remains sound for native-platform portability and exact A78/DMG parity. I would move it from **Immediate** to a near-term successor while the browser milestone proves a Mac-accessible web route. Do not write browser work under the macOS-player milestone merely because that is the current command scope: it is a separate qualification target and already has its own `browser-host` workstream.
+
+## Smallest decisive milestone boundary
+
+Select one `browser-host` milestone whose first phase delivers a **local, visible Chrome-on-macOS player slice** using the current API 8 Muhtari NTSC/PAL package through the relocated installed SDK. Acceptance should bind the exact LibFuturo/core/profile/browser/OS identities and independently verify generated-content selection, first visible frame, keyboard input, user-activated Web Audio, orderly stop/reopen, and the documented persistence choice. Use the existing Linux headless Chrome route as regression coverage; do not expand browsers, operating systems, profiles, or publish a service in this first cut.
+
+That phase decides whether the existing browser host can become a practical Mac-facing product with bounded work. If it passes, advance browser UX and release design. If it exposes a material blocker, the evidence-led fallback is the Linux profile-aware host with a small SDL/desktop-services feasibility slice and a native Ubuntu x86_64 acceptance route. Neither milestone inherits the other platform's qualification evidence.
+
+## Technical sources checked
+
+- [Emscripten: Building to WebAssembly](https://emscripten.org/docs/compiling/WebAssembly.html) — Emscripten produces Wasm by default and browser startup is asynchronous; a module build alone does not create a user-facing host.
+- [W3C Autoplay Policy Detection Working Draft](https://www.w3.org/TR/2026/WD-autoplay-detection-20261116/) — Web Audio startup depends on user activation, which belongs in the browser player acceptance journey.
+- [Docker Desktop settings](https://docs.docker.com/desktop/settings-and-maintenance/settings/) and [Docker VMM](https://docs.docker.com/desktop/features/vmm/) — Apple Silicon can use Rosetta for amd64 emulation with the Apple Virtualization framework; Docker VMM does not currently support Rosetta and Docker documents amd64 emulation there as slow.
+- [QEMU system emulation](https://www.qemu.org/docs/master/about/) — QEMU can model a whole machine and boot a guest OS, or use a host hypervisor when supported. That is a practical Linux guest route, but introduces guest desktop/device setup beyond a container build.

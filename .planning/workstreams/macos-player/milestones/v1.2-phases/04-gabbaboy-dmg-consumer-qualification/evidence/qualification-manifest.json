@@ -1,0 +1,391 @@
+{
+  "artifacts": [
+    {
+      "path": ".planning/workstreams/macos-player/phases/04-gabbaboy-dmg-consumer-qualification/evidence/source-route.json",
+      "sha256": "cec6469c31b930046cc7fd374b239ee1fc99b3dc0453621de481f0b11d42dcbd"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/build-path.txt",
+      "sha256": "08a07237afd2f5474635e0332674d7f49dd7ffa65e29d18a08819c65815c5b9c"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/build.command.txt",
+      "sha256": "33aea1daadda88a9caf4eccd700aecdb706e887af0dad58ba9f23c884bac5e4b"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/cmake-cache-identity.json",
+      "sha256": "9f1fb92dbe6685b00d6ca9e325cd550bf94238b0e7a5e1642c808e8d7a59f42a"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/configure.command.txt",
+      "sha256": "09ff45b8788b921b69ed1e4a4e38d182f2ae3cdb5d46ef1c5c82cc1c941009c9"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/configure.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/consumer-build.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/consumer-build.log",
+      "sha256": "2669c553e33ffd96cb6c3a58e213ec605dc7364c062886efc3be99e9d42a5592"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/consumer-object.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/consumer-object.log",
+      "sha256": "dc78426798127d1b57e46ddf6f9e58873837e9493aa8f346f16e2b31114dc756"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/controls.command.txt",
+      "sha256": "cc0283b7a6de0a2c44ac60b6b397730b977bded65eb4b22e15f5a5f4315dd264"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/controls.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/controls.inventory.json",
+      "sha256": "639db7b55762e2003acaff3689663cc510f3074bf0b2bd5317eaf55a68c3f13f"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/controls.junit.xml",
+      "sha256": "bed2439eba21c7253e28ed2139173c3930829c9a796e707cda006f683b7be04a"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/controls.log",
+      "sha256": "76b22aa3a81fe79918038c03f32da8cdc38d7d579032a4792601c3a7f714c5c1"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/diagnostic-first-attempt/relocation-failure-sha256.txt",
+      "sha256": "fe0bca6b812f112622e75e7a229fed6d4a7d90807fa42bc320e2d4d76747061f"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/diagnostic-first-attempt/relocation-failure/libfuturo-gabbaboy-relocate.KSKsgrpi/gabbaboy-isolation.sb",
+      "sha256": "6b94d818bb9f06ec5b60956b968e623f5236fcbedab68d37625840bf68c1c891"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/diagnostic-first-attempt/relocation-failure/libfuturo-gabbaboy-relocate.KSKsgrpi/relocation-report.txt",
+      "sha256": "14712fd47cb498af9fa90404712ad2640bd2585bd56d640f44785be87f8be613"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/diagnostic-first-attempt/relocation-failure/libfuturo-gabbaboy-relocate.mCk3EEBK/gabbaboy-isolation.sb",
+      "sha256": "6b94d818bb9f06ec5b60956b968e623f5236fcbedab68d37625840bf68c1c891"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/diagnostic-first-attempt/relocation-failure/libfuturo-gabbaboy-relocate.mCk3EEBK/relocation-report.txt",
+      "sha256": "14712fd47cb498af9fa90404712ad2640bd2585bd56d640f44785be87f8be613"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/diagnostic-first-attempt/relocation.exit",
+      "sha256": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/diagnostic-first-attempt/relocation.junit.xml",
+      "sha256": "3e60d45fe1d866c92275f97ed9a343160998adea62f2b3c7a0289d7eca7da616"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/diagnostic-first-attempt/relocation.log",
+      "sha256": "6048350aa38d019e41029e33a58f900fa10331aaffc542a45cc43271d528f35c"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/diagnostic-first-attempt/relocation.outer-inventory.json",
+      "sha256": "4642fdbbe7a52a613b8b397ae1c21fb7806b2a58d5b9ad16e2b86fb38678aec7"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/dmg-mbc1-battery.gb",
+      "sha256": "6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/final-revalidation.log",
+      "sha256": "888289351cbc8f519d07375e5bf53b17827d4f47f5c536a5a24afcea61523cde"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/fixture-check.json",
+      "sha256": "ae66657579df26e884db5314c7c0c8a1de1326a5dc52d0c8095072849fd62e5e"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/fixture-emit.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/fixture-emit.log",
+      "sha256": "ac648280b77924b0daaf8eba713c338ed53838fbe0311bf41313769d1d98250a"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/gabbaboy_source_consumer",
+      "sha256": "c0698c11da4277ad59b820dc2af93e73ddb30f89c8d3b5d476264e8627bfd234"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/installed-consumer-elevated.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/installed-consumer-elevated.junit.xml",
+      "sha256": "7dd69832679a6c6c533b150452b5eb36baa482400b9bc877b2771db4bec39d99"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/installed-consumer-elevated.log",
+      "sha256": "8cd7b84ab94c0e907643e3a250d91ebbe046dd889d3e1028bc433ab870286a9d"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/installed-consumer.exit",
+      "sha256": "aa67a169b0bba217aa0aa88a65346920c84c42447c36ba5f7ea65f422c1fe5d8"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/installed-consumer.inventory.json",
+      "sha256": "4642fdbbe7a52a613b8b397ae1c21fb7806b2a58d5b9ad16e2b86fb38678aec7"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/installed-consumer.junit.xml",
+      "sha256": "3e60d45fe1d866c92275f97ed9a343160998adea62f2b3c7a0289d7eca7da616"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/installed-consumer.log",
+      "sha256": "6048350aa38d019e41029e33a58f900fa10331aaffc542a45cc43271d528f35c"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/installed-run-id.txt",
+      "sha256": "2b66945a8c323510f15d4c14b8a7e263ae355b7dd38f54ecba856ec5c9c3ce5b"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/pre-relocation-retry-identity.txt",
+      "sha256": "001e49d0b169e7c77c1461d3bd5d84f2e044986523439c7eee58cdf7e6a1bfea"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/GabbaBoyConfig.cmake",
+      "sha256": "98dd8abca594cee35ed006a6ff8cee31a5dcd5a397a355ef3930fca39d419322"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/cgb-mbc1-battery.gb",
+      "sha256": "650f7d8d7782862ea07db1bcdf0c4c48ca72c096051af3d8ef51f266473d4fc2"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/cgb-mbc1-fixture-builder.h",
+      "sha256": "21e5c926649700dd5e7daa4b27eee3cbbaf6cd918786b9c4deb5dadf5de37a1f"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/cgb-mbc1-fixture-check.c",
+      "sha256": "1949dde433d855ace0eb4c3b51f46b024f7c770b20cee77cc623e0ba30729b5b"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/cgb-mbc1-oracle.h",
+      "sha256": "936e0eee5c72f4e74fef69a0bf7866193f3c1478755e52e6e9dde79f17cc9d9d"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/gabbaboy_installed_consumer",
+      "sha256": "6bd68271f74df3a66d39f7c3ef7a9b415dfcc9c4a7251dc3fbff8d5847e1106f"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/gabbaboy_installed_link_check",
+      "sha256": "4788f54856995a5f33088dbc2e450a6c6563fb925e8593838498ff9a00c6f372"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/installed-consumer.inventory.json",
+      "sha256": "470a2bab583bf1d41077eebfe6eb086a93950869ff2b3e547e4f0b45a6338014"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/installed-consumer.junit.xml",
+      "sha256": "4aaee52812380736cd1f202091a017ad15ae00d4b882cd0a2ae4c6b32ba7e4b6"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/installed-consumer.log",
+      "sha256": "f515ea08c6c4886dcc0ff747bb213bf6cef50c01a9235b2568b60a8083d0cabc"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/installed-consumer.process-facts.txt",
+      "sha256": "4ee21b6148fd73aea9d0e303ea56fcf781429f2c7b0b3579c6f3daa56e510c7e"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/installed-route-report-identity.txt",
+      "sha256": "3777dccbe1bb8766a5aee9b5f7de2f8d48b3160822c77b7f9cf41a9641695d09"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/installed-route.report",
+      "sha256": "cebcd2be21e816466834cbd1007b6536e88d0f6376dcbd66ce3d42fd5a983dec"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/libfuturoConfig.cmake",
+      "sha256": "6bfd59e2888cb9c02725f7a233478713f4b637e817f0a7eea9f99d8a9047711c"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/libgabbaboy_core.a",
+      "sha256": "bc679e3ca71b477d3031492974a63f653ef3f8f7548de3e207c249c49ddee093"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/liblibfuturo.a",
+      "sha256": "33bc6d17993cd7bad48cf2c2a66fd7a4feea55f05970127ea9a5078ebdd718b6"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/package-resolution.txt",
+      "sha256": "302392fd1eb07ad4c43db9e7f905dfba0f9e5fae7b5e0a7101224a14a57b2888"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-retry-meta.json",
+      "sha256": "54a2b2731bdd31bdaf73d2613efd13d32d3d280a0f6355600c489170188a3c50"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-retry.command.txt",
+      "sha256": "e9d45646b9fc8732f7ce50f83745530cd1e320e4fc4ac143f8640c1af5911b1f"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-retry.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-retry.junit.xml",
+      "sha256": "7dd69832679a6c6c533b150452b5eb36baa482400b9bc877b2771db4bec39d99"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-retry.log",
+      "sha256": "8cd7b84ab94c0e907643e3a250d91ebbe046dd889d3e1028bc433ab870286a9d"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-retry.outer-inventory.json",
+      "sha256": "4642fdbbe7a52a613b8b397ae1c21fb7806b2a58d5b9ad16e2b86fb38678aec7"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/run-bounded.sh",
+      "sha256": "601688e057f59070f076606def9b85445d207d7936492bf6132c541891d02ebc"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/run-id.txt",
+      "sha256": "7e69ae91593aeba8e7815d71ec02f97ce943afe9986f3b9e55813a233f5889e3"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/run-root.txt",
+      "sha256": "864f83b405e16cbdb11cb233e37e0081a0b7971783c3af738c8475d660ad69f6"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/source-consumer-after.sha256",
+      "sha256": "9480708e4880ce7dad47ccd34f4b748f01b1202c898a64998f5457763c43ff7a"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/source-consumer.arch",
+      "sha256": "c1669e1d8edca98769c37d494b76442a1d6e5ffffd7b4da1fb63aef8ebaf6f01"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/source-consumer.file",
+      "sha256": "25644838c31f8b5089690df4ce3334e9ec75c823e95b4be26784e1a80d8d6c9e"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/source-consumer.sha256",
+      "sha256": "9480708e4880ce7dad47ccd34f4b748f01b1202c898a64998f5457763c43ff7a"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/source-identity.env",
+      "sha256": "e954e0ab5730fcfe39ddf3303bfbf4ff814be2be169e2b58fda1b5dbd99323a5"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/source-route.json",
+      "sha256": "cec6469c31b930046cc7fd374b239ee1fc99b3dc0453621de481f0b11d42dcbd"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/source.command.txt",
+      "sha256": "183d476447ecd14599b0870fb4b649b9307a502898abf3d6c44bf3b13d882915"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/source.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/source.inventory.json",
+      "sha256": "a9040157616aed9c16116e62c6b5705357fde6776df320bb9847932e58b20331"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/source.junit.xml",
+      "sha256": "2d7d07112c2cbf198ae7ba248ec0216c8a9ee4d552f8b01e179c0a526ecbffd6"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/source.log",
+      "sha256": "ec36a4def07c783484f29a31f267c3fb0aadb440d8ef247393e2508625ebf302"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/toolchain.txt",
+      "sha256": "7d9f1c38c51ea587c0656a2f71492e4d5a6168353227694e2271672c52c28e08"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/upstream-identity.txt",
+      "sha256": "30f88868513aaac84edc7d8f3010d69ec95469a94e15313800bfdf84dbea3c05"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/validate-installed.cmake",
+      "sha256": "12b776d4a28fc6faf4eac70c47c6b681856184160d178c08d8e19f27e16973ce"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/validate-installed.exit",
+      "sha256": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/validate-installed.log",
+      "sha256": "31b9fdb0ce61bcc31924943c894db8fec3cd8362d5416e1d83122080b9fb536b"
+    },
+    {
+      "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/verify-qualification.py",
+      "sha256": "55c7bdbbc336ff5e7e6b053ed7c7ddeb5d63fc51eff175e76085d74af162c803"
+    }
+  ],
+  "build_id": "cb318f206fde20fa5c0ec240ff663979e69e77256fb37213e8f3620ab6b7740a",
+  "core": {
+    "configuration": "gabbaboy-dmg-default",
+    "origin": "https://github.com/szTheory/gabbaboy.git",
+    "profile": "gabbaboy-dmg-v1",
+    "revision": "a3f3390451f9a893aa47475f15a722ada86daaa6",
+    "version": "0.3.0"
+  },
+  "fixture": {
+    "battery_ram_bytes": 8192,
+    "bytes": 32768,
+    "header": {
+      "cartridge_type": 3,
+      "dmg_flag": 0,
+      "ram_size_code": 2,
+      "rom_size_code": 0
+    },
+    "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/dmg-mbc1-battery.gb",
+    "rtc": false,
+    "sha256": "6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a"
+  },
+  "installed": {
+    "consumer_sha256": "6bd68271f74df3a66d39f7c3ef7a9b415dfcc9c4a7251dc3fbff8d5847e1106f",
+    "isolation": {
+      "child_read": [
+        "denied",
+        "denied",
+        "denied"
+      ],
+      "outside_read": [
+        "passed",
+        "passed",
+        "passed"
+      ],
+      "paths": [
+        "checkout",
+        "source build",
+        "original stage"
+      ]
+    },
+    "package_identity": "gabbaboy-0.3.0@a3f3390451f9a893aa47475f15a722ada86daaa6/archive=sha256:bc679e3ca71b477d3031492974a63f653ef3f8f7548de3e207c249c49ddee093",
+    "report_sha256": "cebcd2be21e816466834cbd1007b6536e88d0f6376dcbd66ce3d42fd5a983dec",
+    "run_id": "libfuturo-gabbaboy-relocate.KSKsgrpi"
+  },
+  "installed_report_sha256": "cebcd2be21e816466834cbd1007b6536e88d0f6376dcbd66ce3d42fd5a983dec",
+  "package_environment": {
+    "muhtari_api_revision": 7,
+    "muhtari_source_revision": "d5fd241e3f4d701d73867cc2e465c56a6fe6793d",
+    "muhtari_version": "0.10.0"
+  },
+  "raw_evidence_root": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z",
+  "run_id": "libfuturo-macos-player-04.v20261120T230904Z",
+  "schema": "libfuturo-gabbaboy-dmg-qualification-v1",
+  "source": {
+    "commit": "cef893e39ad5e4c5aa9b09bf37059b12bf1f2883",
+    "fingerprint_sha256": "4006eba6c44fddd76e58eadd4824028b8e8db7a936e49a1e21ce544ac2e9fe5a"
+  },
+  "source_consumer_sha256": "c0698c11da4277ad59b820dc2af93e73ddb30f89c8d3b5d476264e8627bfd234",
+  "verdict": "pass"
+}

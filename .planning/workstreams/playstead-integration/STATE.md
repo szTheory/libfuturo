@@ -4,18 +4,18 @@ milestone: v1.5
 milestone_name: Additive Playstead LibFuturo Runtime
 current_phase: 13
 current_phase_name: Runtime-Owned Saves and Snapshot Selections
-status: blocked
-stopped_at: Phase 13 Plan 13-01 Wave 0; no Playstead-consumed LibFuturo package exists to bind the required digest
-last_updated: "2026-11-18T16:19:18Z"
+status: halted
+stopped_at: Phase 13 is parked, incomplete, and awaiting unrelated Playstead target-wide gates; independent LibFuturo work continues
+last_updated: "2026-11-18T22:26:21Z"
 last_activity: 2026-11-18
-last_activity_desc: Phase 13 target refresh recorded; package-consumption dependency blocks implementation
+last_activity_desc: Phase 13 remains parked; independent LibFuturo Quick 261118-hpr Pause/Resume work completed and verified
 state_head: ac4fb5871e991711d87b411401450fc97e99873a
 progress:
   total_phases: 2
   completed_phases: 0
   total_plans: 4
-  completed_plans: 0
-  percent: 0
+  completed_plans: 3
+  percent: 75
 ---
 
 # Project State
@@ -25,16 +25,16 @@ progress:
 See: [PROJECT.md](../../PROJECT.md), the completed [v1.4 roadmap](milestones/v1.4-ROADMAP.md), [requirements](milestones/v1.4-REQUIREMENTS.md), [audit](milestones/v1.4-MILESTONE-AUDIT.md), and [current roadmap](ROADMAP.md). The completed v1.3 records remain in [its archive](milestones/v1.3-ROADMAP.md).
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** v1.5 execution: runtime-owned save lines and snapshot selections, followed by explicit new LibFuturo sessions. Playstead writes and isolated fixture checks are authorized, but Phase 13 is blocked because the host does not yet consume a LibFuturo package whose digest can be bound to its records.
+**Current focus:** v1.5 Phase 13 is parked, not complete, while unrelated Playstead full-suite gates remain unresolved. Independent LibFuturo work continues in `macos-player`; Phase 14 exact package binding and Playstead operational runs remain out of scope.
 
 ## Current Position
 
-Phase: 13 (Runtime-Owned Saves and Snapshot Selections) — READY TO EXECUTE
-Plan: 13-01 — Wave 0 preflight
-Status: Blocked before source edits
-Last activity: 2026-11-18 — Target matches the reviewed ref; LibFuturo package consumption is absent
+Phase: 13 (Runtime-Owned Saves and Snapshot Selections) — HALTED AT FINAL GATES
+Plan: 13-04 — local/server refusal controls and final validation
+Status: Plans 13-01 through 13-03 complete; 13-04 refusal controls pass, but canonical full acceptance gates fail on unrelated dirty-target issues
+Last activity: 2026-11-18 — Focused local/server tests and independent code review passed; full macOS/server gates did not
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [██████░░] 75%
 
 
 ## Performance Metrics
@@ -47,6 +47,7 @@ Progress: [░░░░░░░░░░] 0%
 | 10 | 3/3 | Complete | 2026-11-17 |
 | 11 | 2/2 | Complete | 2026-11-17 |
 | 12 | 2 | - | - |
+| 13 | 3/4 | Halted at final gates | 2026-11-18 |
 **Per-Plan Metrics:**
 
 | Plan | Duration | Tasks | Files |
@@ -57,6 +58,9 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 11 P01 | not-measured | 2 tasks | 7 files |
 | Phase 11 P02 | not-measured-resumed-execution | 3 tasks | 8 files |
 | Phase 12 P02 | 9m 10s | 1 tasks | 5 files |
+| Phase 13 P01 | 23min | 2 tasks | 4 files |
+| Phase 13 P02 | not-measured | 2 tasks | 8 files |
+| Phase 13 P03 | not-measured | 2 tasks | 6 files |
 
 ## Accumulated Context
 
@@ -92,31 +96,32 @@ Progress: [░░░░░░░░░░] 0%
 
 ### Pending Todos
 
-Resolve the Phase 13 / Phase 14 dependency: Phase 13 requires a digest for a LibFuturo package consumed by Playstead, but Phase 14 currently owns that integration. Recommended gap plan: keep generic owner-scoped persistence and legacy preservation in Phase 13; keep exact installed-package identity binding and consumer qualification in Phase 14.
+- Resolve the unrelated Playstead target blockers recorded in [Phase 13 validation](phases/13-runtime-owned-saves-and-snapshot-selections/13-VALIDATION.md), then resume the final Phase 13 gate. Focused owner/refusal controls and independent code review already pass.
 
 ### Blockers/Concerns
 
 - v1.3 is complete for the exact generated GabbaBoy DMG MBC1 route on local Darwin/arm64. The final source and canonical reports bind source commit `48006ffc7f894d433a8b6ef4d735463456deaaf7` plus fingerprint `sha256:cd824cd3f5726965e5fe27633ace3bbfa9b3296749020b2da078370bbeba30fa`; later docs/CheckContract commit `4505aed9d3e21395c9cb843e9a9325ff665d167e` is not the executed source commit. See the archived [qualification](milestones/v1.3-phases/11-relocated-installed-snapshot-qualification/11-QUALIFICATION.md), [verification](milestones/v1.3-phases/11-relocated-installed-snapshot-qualification/11-VERIFICATION.md), and [audit](milestones/v1.3-MILESTONE-AUDIT.md).
 - The maintainer authorized Phase 13 Playstead writes and isolated local/server fixture tests and migration-recovery runs. Live-database access, app stand-up, deployment, and release remain out of scope.
-- Phase 13 Wave 0 refreshed `$HOME/projects/playstead` at branch `feat/dev-standup-and-uat7-closure`, commit `cf62b19e61517cd149f978ba0f2d63803ba3c4e4`. The target has 451 tracked modified paths and 1,858 untracked paths; all five planned persistence files are already modified and six server migrations are untracked. No Playstead file was changed by this execution.
-- No LibFuturo reference exists in the Playstead app/server product source or Xcode package list. The exact digest for a host-consumed LibFuturo package is therefore unavailable; the plan explicitly blocks identity-dependent edits without it. Phase 14 currently owns package consumption, so Phase 13's current precondition conflicts with the roadmap order. See [13-WAVE0.md](phases/13-runtime-owned-saves-and-snapshot-selections/13-WAVE0.md).
-- No Playstead builds, tests, or database commands were run. The test database override was unset; future server tests must use a unique `PLAYSTEAD_TEST_DATABASE`, not the `playstead_test` fallback.
+- Phase 13 Wave 0 refreshed `$HOME/projects/playstead` at branch `feat/dev-standup-and-uat7-closure`, commit `cf62b19e61517cd149f978ba0f2d63803ba3c4e4`. The target has extensive pre-existing dirty work. Plans 13-01 through 13-03 changed only scoped persistence/server/test files; no unrelated target file was staged, and no commit was attempted.
+- No LibFuturo reference exists in the Playstead app/server product source or Xcode package list. This is recorded in [13-WAVE0.md](phases/13-runtime-owned-saves-and-snapshot-selections/13-WAVE0.md) and is a Phase 14 package-integration input, not a Phase 13 blocker. Phase 13 uses synthetic owners and must not create product LibFuturo records or invent a package digest.
+- Plan 13-01's focused local `SaveStoreTests` run passed with four tests and no failures. Plan 13-02's focused server suite passed with 14 tests and its isolated migration-recovery case passed with one test; every invocation used a fresh unique `PLAYSTEAD_TEST_DATABASE`. No live database, app stand-up, deployment, release, or hardware operations were run.
+- Plan 13-04’s owner/refusal code and focused server/migration checks passed (16 tests, 0 failures); independent code review closed its findings. Two snapshot bootstrap fixtures were corrected and the post-fix focused Unit selection passed 85 tests. Final acceptance remains halted: the post-fix full macOS plan had 21 non-Phase13 failures, and server `mix precommit` stops on five unrelated format failures. The raw full server diagnostic is noncanonical because it bypassed the required browser evidence setup. See [13-04-SUMMARY.md](phases/13-runtime-owned-saves-and-snapshot-selections/13-04-SUMMARY.md) and [13-VALIDATION.md](phases/13-runtime-owned-saves-and-snapshot-selections/13-VALIDATION.md).
 - v1.4 is archived as a decision-only milestone; v1.5 planning selects no mGBA migration or worker/sandbox. NES receipt, hosted-source, Firefox, and macOS release gates remain owned by their workstreams.
 - The pre-archive Phase 12 readiness check passed. After archival, the generic freshness query reports stale because the phase files and active requirements file moved; its suggested execute command does not apply to the archived phase. See the [v1.4 audit](milestones/v1.4-MILESTONE-AUDIT.md#post-archive-freshness).
 
 ## Deferred Items
 
-Replacing existing mGBA sessions, mGBA-to-GabbaBoy save/state conversion, additional cartridge/CGB/core/platform routes, Player features, worker isolation, portable snapshot migration, and crash/power-loss recovery remain outside v1.5. Additive Playstead implementation is authorized within the stated limits but cannot pass the Phase 13 identity gate until the package-consumption dependency is resolved.
+Replacing existing mGBA sessions, mGBA-to-GabbaBoy save/state conversion, additional cartridge/CGB/core/platform routes, Player features, worker isolation, portable snapshot migration, and crash/power-loss recovery remain outside v1.5. Additive Phase 13 persistence implementation is authorized within the stated limits. Exact package identity and product LibFuturo record creation remain deferred to Phase 14.
 
 ## Session Continuity
 
-Last session: 2026-11-18
-Stopped at: Phase 13 Plan 13-01 Wave 0; package-consumption prerequisite is absent
-Resume file: None
-Next actor: Maintainer — decide whether to accept the recommended Phase 13 / Phase 14 gap-plan adjustment
-Next command: $gsd-plan-phase 13 --gaps --ws playstead-integration
+Last session: 2026-11-18 — Phase 13 remains parked; independent LibFuturo Quick 261118-hpr Pause/Resume work completed and verified
+Stopped at: Phase 13 scoped fixes and focused checks pass; canonical macOS/server gates remain halted on unrelated target failures. LibFuturo continues independent roadmap work; resume Phase 13 after Playstead owners clear those target-wide gates.
+Resume file: forensics/report-20261118211301.md
+Next actor: Playstead's owners resolve the unrelated target-wide gates when their current work allows; the LibFuturo orchestrator continues an independent project-owned outcome. When the gates pass, resume Phase 13 without repeating its passing focused routes.
+Next command: `$gsd-execute-phase 13 --ws playstead-integration` after those target gates pass. Until then, continue independent LibFuturo work; do not start Phase 14.
 
 ## Operator Next Steps
 
 
-- Resolve the package-consumption dependency with `$gsd-plan-phase 13 --gaps --ws playstead-integration`. Existing scoped Playstead write/test authorization remains in effect after the plan is revised.
+- Resume `$gsd-execute-phase 13 --ws playstead-integration` after unrelated target-wide blockers are resolved. Phase 13 focused owner/refusal behavior is verified, but canonical full acceptance has not passed; Phase 14 remains pending.

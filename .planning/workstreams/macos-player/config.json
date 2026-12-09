@@ -3,6 +3,7 @@
     "create_tag": false
   },
   "workflow": {
-    "use_worktrees": true
+    "use_worktrees": false,
+    "_auto_chain_active": false
   }
 }

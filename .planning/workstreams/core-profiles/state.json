@@ -1,0 +1,23 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v1.0 — Muhtari PAL Profile Qualification",
+  "phases": [
+    {
+      "number": "1",
+      "name": "PAL Public Consumer Proof",
+      "status": "complete"
+    },
+    {
+      "number": "2",
+      "name": "Canonical Native Qualification",
+      "status": "pending"
+    }
+  ],
+  "next": {
+    "command": "$gsd-progress --next",
+    "label": "Advance to the next step",
+    "reason": "Phase 2 of 2 · 50% · executing"
+  },
+  "updated_at": "2026-11-11T22:29:38.788Z"
+}

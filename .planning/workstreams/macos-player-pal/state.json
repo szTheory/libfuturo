@@ -1,0 +1,23 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": "v1.0 — Native macOS PAL Companion",
+  "phases": [
+    {
+      "number": "1",
+      "name": "PAL Host Runtime and Presentation",
+      "status": "complete"
+    },
+    {
+      "number": "2",
+      "name": "Companion Packaging and Installed Qualification",
+      "status": "complete"
+    }
+  ],
+  "next": {
+    "command": "$gsd-progress",
+    "label": "Show progress",
+    "reason": "Unsure of state — showing progress"
+  },
+  "updated_at": "2026-11-19T13:31:13.369Z"
+}

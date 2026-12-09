@@ -15,9 +15,9 @@
     }
   ],
   "next": {
-    "command": "$gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 1 of 2 · 0% · executing"
+    "command": "$gsd-execute-phase 13 --ws playstead-integration",
+    "label": "Resume Phase 13 after target blockers are resolved",
+    "reason": "Post-fix 85-test selection passes; canonical gates remain halted by unrelated macOS failures and server formatter blockers"
   },
-  "updated_at": "2026-11-18T15:22:06.503Z"
+  "updated_at": "2026-11-18T21:31:25Z"
 }

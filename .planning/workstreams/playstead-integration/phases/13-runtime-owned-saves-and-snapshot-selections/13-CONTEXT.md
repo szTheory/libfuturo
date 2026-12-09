@@ -7,9 +7,9 @@
 <domain>
 ## Phase Boundary
 
-Make durable battery-save ownership and machine-snapshot history/selection runtime-specific for the same game content. Keep existing mGBA sessions, records, bytes, revision IDs, selections, and acknowledgments intact. Bind each new LibFuturo record to the exact runtime/core/build, installed package, profile and effective configuration, content digest, and applicable save or state format identity. Keep battery-backed game saves and whole-machine snapshots as separate durable records. Refuse an incompatible operation before it changes a selected durable record or acknowledgment.
+Make durable battery-save ownership and machine-snapshot history/selection runtime-specific for the same game content. Keep existing mGBA sessions, records, bytes, revision IDs, selections, and acknowledgments intact. Implement the generic owner dimension without claiming Playstead already consumes LibFuturo; use synthetic owner fixtures to prove separation. Exact LibFuturo core/build, installed-package, profile/configuration, content, and format binding belongs to Phase 14, when the host actually consumes the package. Keep battery-backed game saves and whole-machine snapshots as separate durable records. Refuse an incompatible operation before it changes a selected durable record or acknowledgment.
 
-This phase covers record ownership and selection. Explicit LibFuturo session creation and the installed end-to-end continuation journey belong to Phase 14. Playstead implementation remains gated on separate write/operational authorization; planning this phase in LibFuturo does not grant that authority.
+This phase covers record ownership and selection. Exact LibFuturo artifact binding, explicit session creation, and the installed end-to-end continuation journey belong to Phase 14. The maintainer authorized Phase 13 Playstead source writes and isolated local/server fixture tests and migration-recovery runs. Live-database access, app stand-up, deployment, release, hardware, and Phase 14 operational runs are not included.
 
 </domain>
 
@@ -23,7 +23,7 @@ This phase covers record ownership and selection. Explicit LibFuturo session cre
 ### Runtime-owned identity
 - Battery-save line identity must distinguish runtime owners for identical content while retaining the existing mGBA line and its revisions and acknowledgments.
 - Machine-state history and manual head/slot selection must distinguish runtime owners while retaining existing mGBA revisions and selections.
-- Bind LibFuturo records to the exact core/build, LibFuturo package, profile/effective configuration, content digest, and relevant save or snapshot format identity. Do not infer compatibility from a console label, byte extent, revision provenance alone, or the `slot`/`save_kind` values.
+- Phase 13 owner-partition fixtures use a synthetic runtime-owner key and make no LibFuturo adoption claim. Phase 14 binds real LibFuturo records to the exact core/build, package consumed by Playstead, profile/effective configuration, content digest, and relevant save or snapshot format identity. Do not infer compatibility from a console label, byte extent, revision provenance alone, or the `slot`/`save_kind` values.
 
 ### Independent persistence lanes
 - Battery-backed game saves and whole-machine snapshots remain separate records with independent capture, persistence, selection, and recovery behavior.
@@ -36,13 +36,14 @@ This phase covers record ownership and selection. Explicit LibFuturo session cre
 ### Fixed qualification boundary
 - Keep this phase within `gabbaboy-dmg-v1` / `gabbaboy-dmg-default`: DMG MBC1 type `$03`, 32 KiB ROM, 8 KiB battery RAM, no RTC or rumble, local macOS arm64.
 - Keep the accepted trusted in-process LibFuturo model. Do not introduce a worker or sandbox, additional profiles/systems/platforms, migration, or broader compatibility claims.
+- Phase 13 may change persistence ownership keys, but must not create a product LibFuturo record from a synthetic package digest. Exact package identity and product record creation are Phase 14 acceptance.
 - Use generated or licensed test content. Do not require private commercial ROM/BIOS material.
 
 ### the agent's Discretion
 - Select schema/API shapes and migration mechanics that add runtime ownership without rewriting existing mGBA records.
 - Choose the smallest suitable local and server-side ownership keys and compatibility checks, provided both local selection and synchronized selection remain runtime-scoped.
 - Choose focused tests and bounded database/test-fixture setup needed to demonstrate preservation, independent selection, refusal-before-mutation, and save-versus-snapshot separation.
-- Keep implementation and operational work in the Playstead checkout paused until the user explicitly authorizes that scope.
+- Use the current Phase 13 sibling-write and isolated-fixture authorization; do not extend it to live databases, app stand-up, deployment/release, hardware, or Phase 14 operational runs.
 
 </decisions>
 
@@ -75,7 +76,7 @@ This phase covers record ownership and selection. Explicit LibFuturo session cre
 <deferred>
 ## Deferred Ideas
 
-- Explicit LibFuturo selection for new sessions and the exact relocated installed consumer journey are Phase 14 work.
+- Exact LibFuturo package binding, explicit selection for new sessions, and the relocated installed consumer journey are Phase 14 work.
 - mGBA conversion, aliasing, or migration; worker/sandbox isolation; other profiles, systems, platforms, hardware; power-loss guarantees; and broad compatibility claims are out of scope.
 
 </deferred>

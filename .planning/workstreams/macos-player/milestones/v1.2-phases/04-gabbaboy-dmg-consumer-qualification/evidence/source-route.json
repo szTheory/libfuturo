@@ -1,0 +1,155 @@
+{
+  "attempt_started_utc": "2026-11-20T23:09:04Z",
+  "controls": {
+    "negative_oracles": [
+      "shade",
+      "channel",
+      "count",
+      "progress",
+      "battery progress",
+      "RAM tail",
+      "identity"
+    ],
+    "package_refusals": [
+      "missing archive",
+      "missing config",
+      "source override",
+      "tampered origin",
+      "revision mismatch",
+      "dirty worktree"
+    ],
+    "result": "passed",
+    "result_refusals": [
+      "inconsistent",
+      "malformed",
+      "missing",
+      "failed",
+      "substituted proof"
+    ],
+    "tests": [
+      "gabbaboy_source_oracle_controls",
+      "gabbaboy_source_battery_oracle_controls",
+      "gabbaboy_package_controls",
+      "gabbaboy_result_controls"
+    ]
+  },
+  "core": {
+    "configuration": "gabbaboy-dmg-default",
+    "origin": "https://github.com/szTheory/gabbaboy.git",
+    "profile": "gabbaboy-dmg-v1",
+    "revision": "a3f3390451f9a893aa47475f15a722ada86daaa6",
+    "version": "0.3.0"
+  },
+  "fixture": {
+    "battery_ram_bytes": 8192,
+    "bytes": 32768,
+    "header": {
+      "cartridge_type": 3,
+      "dmg_flag": 0,
+      "ram_size_code": 2,
+      "rom_size_code": 0
+    },
+    "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/dmg-mbc1-battery.gb",
+    "rtc": false,
+    "sha256": "6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a"
+  },
+  "installed_consumer": {
+    "architecture": "arm64",
+    "build_id": "cb318f206fde20fa5c0ec240ff663979e69e77256fb37213e8f3620ab6b7740a",
+    "consumer_sha256": "6bd68271f74df3a66d39f7c3ef7a9b415dfcc9c4a7251dc3fbff8d5847e1106f",
+    "isolation": {
+      "child_read": [
+        "denied",
+        "denied",
+        "denied"
+      ],
+      "outside_read": [
+        "passed",
+        "passed",
+        "passed"
+      ],
+      "paths": [
+        "checkout",
+        "source build",
+        "original stage"
+      ]
+    },
+    "package_identity": "gabbaboy-0.3.0@a3f3390451f9a893aa47475f15a722ada86daaa6/archive=sha256:bc679e3ca71b477d3031492974a63f653ef3f8f7548de3e207c249c49ddee093",
+    "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/gabbaboy_installed_consumer",
+    "registered_tests": 41,
+    "report_path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/relocation-reports/libfuturo-gabbaboy-relocate.KSKsgrpi/installed-route.report",
+    "report_sha256": "cebcd2be21e816466834cbd1007b6536e88d0f6376dcbd66ce3d42fd5a983dec",
+    "required_tests": [
+      "gabbaboy_installed_session",
+      "gabbaboy_installed_input_stop",
+      "gabbaboy_installed_battery_media",
+      "gabbaboy_installed_battery_oracle_controls"
+    ],
+    "result": "passed",
+    "run_id": "libfuturo-gabbaboy-relocate.KSKsgrpi"
+  },
+  "package_environment": {
+    "muhtari_api_revision": 7,
+    "muhtari_source_revision": "d5fd241e3f4d701d73867cc2e465c56a6fe6793d",
+    "muhtari_version": "0.10.0"
+  },
+  "run_id": "libfuturo-macos-player-04.v20261120T230904Z",
+  "schema": "libfuturo-gabbaboy-dmg-source-route-v1",
+  "scope": "generated project-authored DMG software fixture; macOS arm64; public source and relocated installed consumers",
+  "source": {
+    "commit": "cef893e39ad5e4c5aa9b09bf37059b12bf1f2883",
+    "effective_fingerprint_sha256": "4006eba6c44fddd76e58eadd4824028b8e8db7a936e49a1e21ce544ac2e9fe5a",
+    "fingerprint_includes": "tracked, modified and untracked declared CMake/CMakeLists, cmake, src, include, scripts and tests inputs"
+  },
+  "source_consumer": {
+    "architecture": "arm64",
+    "build_id": "cb318f206fde20fa5c0ec240ff663979e69e77256fb37213e8f3620ab6b7740a",
+    "path": "build/macos-player-qualification/libfuturo-macos-player-04.v20261120T230904Z/gabbaboy_source_consumer",
+    "sha256_after": "c0698c11da4277ad59b820dc2af93e73ddb30f89c8d3b5d476264e8627bfd234",
+    "sha256_before": "c0698c11da4277ad59b820dc2af93e73ddb30f89c8d3b5d476264e8627bfd234",
+    "tests": [
+      {
+        "fixture": "generated base DMG diagnostic from tests/installed-consumer/gabbaboy_fixture.h",
+        "marker": "gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass",
+        "name": "gabbaboy_source_session",
+        "observations": [
+          "160x144 literal video oracle",
+          "stereo signed-16 PCM oracle"
+        ],
+        "result": "passed"
+      },
+      {
+        "fixture": "generated DMG input/STOP diagnostic from tests/installed-consumer/gabbaboy_fixture.h",
+        "marker": "gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass",
+        "name": "gabbaboy_source_input_stop",
+        "observations": [
+          "eight guest-visible logical buttons",
+          "STOP hold/release/resume and lockup guard"
+        ],
+        "result": "passed"
+      },
+      {
+        "fixture": "generated DMG MBC1 battery fixture",
+        "marker": "gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass",
+        "name": "gabbaboy_source_battery_media",
+        "observations": [
+          "full 8192-byte RAM checkpoints",
+          "fresh-process restore and frame continuation"
+        ],
+        "result": "passed"
+      }
+    ]
+  },
+  "toolchain": {
+    "cmake_version": "4.4.3",
+    "compiler": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang",
+    "compiler_architectures": "arm64",
+    "compiler_version": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+    "ctest_version": "4.4.3",
+    "macos_version": "26.6.2",
+    "python_version": "3.14.4",
+    "sdk_path": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+    "sdk_version": "26.5",
+    "target": "Darwin/arm64"
+  }
+}

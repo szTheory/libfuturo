@@ -3,6 +3,10 @@
 **Reviewed:** 2026-12-06  
 **Purpose:** Bound the v1.4 plan to current upstream release facts and this checkout's consumer/player architecture. The broad ecosystem research option was skipped; this is the targeted, read-only review requested for the approved NES experiment.
 
+## Superseding release and qualification update — 2026-12-07
+
+The initial research below accurately described v0.1.15 and the then-unreleased receipt; it is historical and is not a current blocker. Nesturbator v0.1.20 is now published with its immutable provider receipt. LibFuturo pinned that release's macOS arm64 archive and receipt, verified their digests and attestation, ran the relocated public consumer and native playback qualification, and installed the passing app. See the [v0.1.20 release](https://github.com/szTheory/nesturbator/releases/tag/v0.1.20), [Phase 12 verification](../../milestones/v1.4-phases/12-experimental-nes-playback-in-the-macos-player/12-VERIFICATION.md), and [final consumer evidence](../../milestones/v1.4-phases/12-experimental-nes-playback-in-the-macos-player/evidence/nesturbator-v0120-consumer-postreview.json). The app remains labelled Experimental NES because these checks establish one exact NTSC profile with generated NROM content, not broad game/board compatibility or save persistence.
+
 ## Recommendation
 
 Proceed with the user's approved local NES experiment using the exact Nesturbator v0.1.15 macOS arm64 library archive. Treat this as an experimental integration only. Require LibFuturo to verify the downloaded archive against the release digest and its own installed-consumer and player behavior. Do not call the profile formally supported or transfer prior v0.1.12 evidence to v0.1.15.

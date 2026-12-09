@@ -1,5 +1,17 @@
 # GabbaBoy Core Profile Milestones
 
+## v1.6 GabbaBoy CGB MBC1 Battery-Backed Save Persistence (Completed: 2026-11-19)
+
+**Goal:** Qualify host-owned save and fresh-process restore for one generated native-CGB MBC1 `$03` cartridge with 32 KiB ROM and 8 KiB battery RAM through public source and relocated installed consumers.
+
+**Audit:** Passed 11/11 requirements, 1/1 phase, 9/9 integration connections, and 5/5 end-to-end flows. Nyquist validation is compliant; no in-scope gaps or technical debt remain. See the [audit](milestones/v1.6-MILESTONE-AUDIT.md), [archived roadmap](milestones/v1.6-ROADMAP.md), and [archived requirements](milestones/v1.6-REQUIREMENTS.md).
+
+**Qualification:** One generated native-CGB MBC1 `$03` fixture with 32 KiB ROM and 8 KiB battery RAM, pinned GabbaBoy v0.3.0, local macOS arm64 only. The final canonical route passed CTest 90/90 and required results 103/103; sequential API 8 passed source 17/17, installed 7/7, and required results 2/2. The upstream MBC1 evidence is DMG-scoped; no CGB MBC1 game or hardware claim is implied.
+
+**Boundaries:** Keep CGB MBC1 media identity distinct from DMG MBC1 and CGB MBC5. Preserve all existing routes, public API/ABI, dependency pin, and default-off behavior. No RTC, rumble, snapshots, broader topology, hosted qualification, release, or Playstead interoperability is selected. See the [context](milestones/v1.6-MILESTONE-CONTEXT.md), [requirements](REQUIREMENTS.md), and [roadmap](ROADMAP.md).
+
+**What's next:** The selected independent project outcome is native macOS PAL playback in the separate `macos-player-pal` workstream; future GabbaBoy work remains selectable from the rolling product roadmap. No Git staging, commit, branch, worktree, tag, release, or sibling-repository operation was performed at closeout.
+
 ## v1.5 GabbaBoy CGB MBC5 Battery-Backed Save Persistence (Completed: 2026-11-15)
 
 **Delivered:** Bounded host-owned battery save and fresh-process restore for one generated native-CGB MBC5 cartridge profile.

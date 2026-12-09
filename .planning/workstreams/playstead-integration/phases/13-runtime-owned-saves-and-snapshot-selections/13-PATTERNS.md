@@ -1,10 +1,10 @@
 # Phase 13: Runtime-Owned Saves and Snapshot Selections - Pattern Map
 
 - **Mapped:** 2026-11-18
-- **Files analyzed:** 6 named Playstead implementation touchpoints; test paths remain unidentified
+- **Files analyzed:** Six named Playstead implementation touchpoints plus five focused local/server test paths confirmed in Wave 0
 - **Analogs found:** 3 partial contract/test matches / 6
 
-> Scope and access boundary: this phase plans runtime-owned persistence records and selection only. Phase 14 owns selecting LibFuturo for new sessions and the exact installed consumer journey. Playstead implementation paths below are based only on the saved `SOURCE-REVIEW.md`; refresh them against the intended Playstead source after separate implementation authorization. No Playstead checkout files were read. Keep the accepted trusted in-process core model and the exact `gabbaboy-dmg-v1` / `gabbaboy-dmg-default` DMG MBC1 `$03`, 32 KiB ROM, 8 KiB battery RAM, no RTC/rumble, local macOS arm64 boundary.
+> Scope and access boundary: Phase 13 adds generic runtime-owned persistence records and selection using synthetic owner fixtures; it does not create product LibFuturo records. Phase 14 owns new-session selection, exact package identity, and the installed consumer journey. Wave 0 refreshed the named target at `$HOME/projects/playstead`, branch `feat/dev-standup-and-uat7-closure`, commit `cf62b19e61517cd149f978ba0f2d63803ba3c4e4`, and confirmed its persistence/test paths. The checkout is heavily dirty, so execution must make narrow additive edits and preserve unrelated changes. Keep the accepted trusted in-process core model and the selected `gabbaboy-dmg-v1` / `gabbaboy-dmg-default` qualification boundary for any eventual product integration.
 
 ## File Classification
 
@@ -17,15 +17,15 @@
 | `playstead-server/lib/playstead_web/controllers/api/v1/saves_controller.ex` | controller | request-response | None | none: no local HTTP API/backend implementation |
 | `playstead-server/priv/repo/migrations/<new additive runtime-owner migration>.exs` | migration | batch / transform | None | none: no local Ecto persistence layer |
 
-The existing Playstead migration paths in the review (`20260904000001_create_save_lines_and_revisions.exs` and `20261026000004_create_state_head_selections.exs`) are schema-history references. Treat owner scoping as an additive migration after refreshing the authorized target; do not assume those historical migrations should be edited. The review did not identify the local/server test file paths, so tests are intentionally not assigned invented paths.
+The existing Playstead migration paths in the review (`20260904000001_create_save_lines_and_revisions.exs` and `20261026000004_create_state_head_selections.exs`) are schema-history references. Treat owner scoping as a new additive migration; do not edit historical migrations. Wave 0 confirms the focused tests in `playstead-mac/PlaysteadTests/SavesTests/{SaveStoreTests,StateStoreTests,ManualStateRecoveryCaptureIntegrationTests}.swift` and the server controller/state-choice test paths listed in `13-WAVE0.md`.
 
-Every Playstead path in this section is an **external target path requiring source refresh after separate implementation authorization**. The source review describes a dirty snapshot and is not evidence that these files remain current. Its useful evidence is the model summary: the battery line keys omit runtime identity, the local manual slot is keyed by `asset_set_id`, and the server state head is keyed by `save_line_id` while revisions carry compatibility metadata (`SOURCE-REVIEW.md:28-39`).
+These paths are in the separately authorized Playstead target. Wave 0 confirmed the target matches the reviewed source identity but is heavily dirty; before each edit, inspect the current narrow code region and preserve overlapping work. The model summary is grounded in that reviewed snapshot: the battery line keys omit runtime identity, the local manual slot is keyed by `asset_set_id`, and the server state head is keyed by `save_line_id` while revisions carry compatibility metadata (`SOURCE-REVIEW.md:28-39`).
 
 ## Pattern Assignments
 
 ### `playstead-mac/Playstead/Persistence/SaveStore.swift` (service/store, CRUD)
 
-**Target status:** External Playstead path; refresh after separate implementation authorization. The permitted review says the local battery line is currently keyed by `(content_key, save_kind, slot)` and that runtime identity is revision metadata rather than part of the line identity (`SOURCE-REVIEW.md:26-32`).
+**Target status:** Confirmed by the authorized Wave 0 review; the checkout is dirty. The local battery line is currently keyed by `(content_key, save_kind, slot)` and runtime identity is revision metadata rather than part of the line identity (`SOURCE-REVIEW.md:26-32`).
 
 **Closest analog:** `tests/installed-consumer/muhtari_save.c` — partial semantic analog only. It is a LibFuturo consumer test that models host-owned file persistence, not a production store, database, or synchronized record service.
 
@@ -45,13 +45,13 @@ Every Playstead path in this section is an **external target path requiring sour
   result = SAVE_COMMIT_COMMITTED;
 ```
 
-Use the ordering principle: only advance the selected durable revision/ack after successful persistence and verification. Do not copy this file/rename mechanism into the Playstead database; use the target's transaction and storage conventions after refresh. The test's acknowledgment fields are explicitly separate from `guest_generation` (`muhtari_save.c:27-38`; public contract `include/libfuturo/libfuturo.h:155-165`).
+Use the ordering principle: only advance the selected durable revision/ack after successful persistence and verification. Do not copy this file/rename mechanism into the Playstead database; use the transaction and storage conventions recorded by Wave 0. The test's acknowledgment fields are explicitly separate from `guest_generation` (`muhtari_save.c:27-38`; public contract `include/libfuturo/libfuturo.h:155-165`).
 
 **No direct pattern for:** runtime-owner line uniqueness, legacy mGBA row resolution, server synchronization, authorization, or database transaction structure. Preserve the established `battery`/`state` and slot meanings; add owner as an independent key dimension. Keep exact compatibility identity separate from owner namespace.
 
 ### `playstead-mac/Playstead/Persistence/StateStore.swift` (service/store, CRUD)
 
-**Target status:** External Playstead path; refresh after separate implementation authorization. The permitted review reports immutable state revisions with compatibility envelopes but an unpartitioned local `manual` selection per `asset_set_id` (`SOURCE-REVIEW.md:34-39`).
+**Target status:** Confirmed by the authorized Wave 0 review; the checkout is dirty. Immutable state revisions carry compatibility envelopes, but the local `manual` selection is not partitioned by runtime owner (`SOURCE-REVIEW.md:34-39`).
 
 **Closest analog:** `tests/installed-consumer/muhtari_snapshot.c` — partial consumer-contract analog; it has no persistent revision catalog or manual selection store.
 
@@ -87,13 +87,13 @@ Copy the invariant, not the C test helper: after restoring machine state, the pr
 
 ### `playstead-mac/Playstead/Persistence/Migrations.swift` (migration, batch / transform)
 
-**Target status:** External Playstead path; refresh after separate implementation authorization. No relevant local migration analog exists.
+**Target status:** Confirmed by the authorized Wave 0 review; the checkout is dirty. No relevant local migration analog exists.
 
-**Migration guidance:** Keep existing mGBA keys, bytes, revision IDs, selections, history, and acknowledgments intact. Add owner-aware lookup/uniqueness and selection support without converting or backfilling legacy mGBA records. Confirm the target database engine and current migration conventions before choosing column nullability, indexes, or table rebuild mechanics. The source review did not expose schema code or migration behavior in sufficient detail to prescribe a concrete DDL shape.
+**Migration guidance:** Keep existing mGBA keys, bytes, revision IDs, selections, history, and acknowledgments intact. Add owner-aware lookup/uniqueness and selection support without converting records to LibFuturo or rewriting payloads. Wave 0 confirms an SQLite migration path and an isolated prior-schema test fixture; it permits the minimum explicit legacy-owner metadata required by the additive schema. Select nullability/index/rebuild mechanics from the current migration and test conventions, then prove IDs and values survive.
 
 ### `playstead-mac/Playstead/Saves/ManualStateCoordinator.swift` (coordinator, request-response)
 
-**Target status:** External Playstead path; refresh after separate implementation authorization. The review identifies this coordinator as the explicit managed state path, but Phase 13 does not add new-session runtime selection.
+**Target status:** Confirmed by the authorized Wave 0 review; the checkout is dirty. The review identifies this coordinator as the existing managed state path; Phase 13 preserves current session resolution and does not add new-session runtime selection.
 
 **Closest analog:** `tests/installed-consumer/muhtari_snapshot.c` — partial orchestration contract only. The test establishes the order: retain selected save R3, restore snapshot media R2, verify R3 and its acknowledgment remain selected, then explicitly commit/read back R2 before acknowledging it (`muhtari_snapshot.c:1317-1327, 1496-1524`; `docs/support/gabbaboy-dmg-mbc1-snapshot.md:63-73`).
 
@@ -101,17 +101,17 @@ Copy the invariant, not the C test helper: after restoring machine state, the pr
 
 ### `playstead-server/lib/playstead_web/controllers/api/v1/saves_controller.ex` (controller, request-response)
 
-**Target status:** External Playstead path; refresh after separate implementation authorization. The review reports the server battery key as `(user_id, content_key, save_kind, slot)` and the state-head selection as keyed by `save_line_id` (`SOURCE-REVIEW.md:28-39`).
+**Target status:** Confirmed by the authorized Wave 0 review; the checkout is dirty. The server battery key is `(user_id, content_key, save_kind, slot)` and state-head selection is keyed by `save_line_id` (`SOURCE-REVIEW.md:28-39`).
 
 **Closest analog:** None. LibFuturo has no server controller, authenticated API, or server-side persistence layer. Do not invent an authentication or response-format pattern from the core API.
 
-**Implementation invariant:** Carry the same owner scope through upload, revision validation, and state-head selection. Reject wrong owner, content, profile/configuration, build/package, or operation format before changing selected head or acknowledgment. Preserve the legacy mGBA path and identifiers. Reconfirm controller authentication and error conventions from the authorized Playstead source before planning exact edits.
+**Implementation invariant:** Carry the same owner scope through upload, revision validation, and state-head selection. In Phase 13 reject wrong owner, content, and unsupported generic profile before changing selected head or acknowledgment. Exact product package/core/build/configuration/format checks belong to Phase 14. Preserve the legacy mGBA path and identifiers. Use the current controller authentication, transaction, and error conventions confirmed during Wave 0.
 
 ### `playstead-server/priv/repo/migrations/<new additive runtime-owner migration>.exs` (migration, batch / transform)
 
-**Target status:** External Playstead path; filename and schema changes require refresh after separate implementation authorization. No local Ecto migration analog exists.
+**Target status:** Additive Playstead migration authorized; the current migration tail and Ecto/PostgreSQL stack are recorded in Wave 0. No local Ecto migration analog exists.
 
-**Schema references from the permitted review:** `20260904000001_create_save_lines_and_revisions.exs` and `20261026000004_create_state_head_selections.exs` are existing Playstead schema paths, not local files and not a recommendation to rewrite historical migrations. Check existing unique indexes and the actual Ecto/database versions first. Preserve current legacy rows and values; add owner scope without a bulk data rewrite.
+**Schema references from the permitted review:** `20260904000001_create_save_lines_and_revisions.exs` and `20261026000004_create_state_head_selections.exs` are existing Playstead schema paths, not a recommendation to rewrite historical migrations. Wave 0 confirms PostgreSQL through Phoenix/Ecto SQL 3.14. Preserve current legacy rows and values; add owner scope through the new ordered migration without rewriting legacy payloads.
 
 ## Shared Patterns
 
@@ -128,17 +128,17 @@ lf_status lf_restore_snapshot(lf_instance *instance, const uint8_t *source,
 
 Apply to local restore, synchronized head changes, and save acknowledgments. A snapshot can rewind guest media without selecting or acknowledging an older host battery-save revision.
 
-### Validate exact compatibility before mutating selection or acknowledgment
+### Validate the phase's identity boundary before mutating selection or acknowledgment
 
 **Source:** `include/libfuturo/libfuturo.h:214-236`; `docs/support/gabbaboy-dmg-mbc1-snapshot.md:40-46, 63-73`.
 
-The local API binds snapshots to exact core/build, profile/effective configuration, native state format, and content/load identity. Phase 13 adds Playstead's runtime owner and package identity to its own durable selection model; the local API does not provide an owner-scoped database key. Refuse mismatches before any durable bytes, selected ID/head, or acknowledgment changes.
+The local API binds snapshots to exact core/build, profile/effective configuration, native state format, and content/load identity. In Phase 13, validate the generic runtime owner, content, and supported profile before durable bytes, selected ID/head, or acknowledgment changes; use a synthetic owner fixture and do not create a product LibFuturo record. Phase 14 binds product records to the exact consumed package and full compatibility identity. The local API does not provide Playstead's owner-scoped database key.
 
 ### Preserve the legacy mGBA namespace
 
 **Source:** `13-CONTEXT.md` decisions; `SOURCE-REVIEW.md:28-48`.
 
-Retain existing mGBA records on the existing path with their IDs and values. Add a distinct LibFuturo owner dimension; do not encode it in `slot` or `save_kind`, infer it from revision metadata, or migrate old rows.
+Retain existing mGBA records on the existing path with their IDs and values. Add a distinct runtime-owner dimension and use a synthetic second owner in Phase 13 fixtures; do not encode it in `slot` or `save_kind`, infer it from revision metadata, or create product LibFuturo records in this phase.
 
 ### Preserve the accepted trust and qualification boundary
 
@@ -148,10 +148,10 @@ The selected core remains linked into the host process. Do not add a worker/sand
 
 | Target concern | Reason |
 |---|---|
-| Local/server persistence store and owner-scoped uniqueness | LibFuturo has no application persistence database or runtime-owner record namespace. |
-| Local or server database migrations | LibFuturo has no schema migration layer; database/adapter details must be refreshed from Playstead after authorization. |
-| Authenticated server controller and authorization | LibFuturo is a core/host library, not an HTTP service. |
-| Playstead store/controller test paths | The permitted source review does not identify test files. Identify them from the authorized target before planning exact tests. |
+| Local/server persistence store and owner-scoped uniqueness | LibFuturo has no application persistence database or runtime-owner record namespace; use the existing Playstead store/controller patterns confirmed in Wave 0. |
+| Local or server database migrations | LibFuturo has no schema migration layer; use the SQLite and PostgreSQL/Ecto 3.14 patterns confirmed in Wave 0. |
+| Authenticated server controller and authorization | LibFuturo is a core/host library, not an HTTP service; retain the existing Playstead authenticated-user and transaction behavior. |
+| Test implementation details | LibFuturo analogs do not cover Playstead persistence, but Wave 0 identifies the actual local XCTest and server ExUnit files/commands in `13-WAVE0.md`. |
 
 ## Metadata
 

@@ -1,0 +1,240 @@
+{
+  "candidate": {
+    "architecture": "arm64",
+    "bundle_id": "org.libfuturo.player",
+    "executable": "libfuturo_player",
+    "executable_sha256": "322e65d213e686133e972aea052f7968e8eac324635a0653a6a66ce45a8b0c89",
+    "files": [
+      {
+        "path": "Contents/Info.plist",
+        "mode": "0644",
+        "sha256": "c3802b883d917fc7169897e1b1c89d10590433805113ac702e292591c6f9b0b3"
+      },
+      {
+        "path": "Contents/MacOS/libfuturo_player",
+        "mode": "0755",
+        "sha256": "322e65d213e686133e972aea052f7968e8eac324635a0653a6a66ce45a8b0c89"
+      },
+      {
+        "path": "Contents/Resources/Notices/GabbaBoy/LICENSE",
+        "mode": "0644",
+        "sha256": "9b8ffb09e0f0c1feea000e809bfe210f948e866d99b968bb9b7f580b1bd323f9"
+      },
+      {
+        "path": "Contents/Resources/Notices/GabbaBoy/THIRD_PARTY_NOTICES.md",
+        "mode": "0644",
+        "sha256": "799e16fdc0f88918138eda5909fec1c5094176e4649eb7688c08ee2750011ec8"
+      },
+      {
+        "path": "Contents/Resources/Notices/LibFuturo/LICENSE",
+        "mode": "0644",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "path": "Contents/Resources/Notices/MUHTARI-PALETTE-NOTICES.md",
+        "mode": "0644",
+        "sha256": "411a664ea315120e3326142c740d6ab318deef32ab7e16a9da8a1f24c3c1790d"
+      },
+      {
+        "path": "Contents/Resources/Notices/Muhtari/LICENSE",
+        "mode": "0644",
+        "sha256": "7fab3464f2469a1510eb082b2c7de713aa0bcd4219e8ccca223313ce2857fdfe"
+      },
+      {
+        "path": "Contents/Resources/Notices/Muhtari/THIRD-PARTY-NOTICES.md",
+        "mode": "0644",
+        "sha256": "e971b3c58e8b25d624d52e5ecd4b503112122f839f3e29156f199cfc9f32795b"
+      },
+      {
+        "path": "Contents/Resources/Notices/Nesturbator/DABG-ZLIB-LICENSE.txt",
+        "mode": "0644",
+        "sha256": "06fa223afb2949c20e030910d7010af2100a9e42ffa3d3f3c1c0307ec2903fdc"
+      },
+      {
+        "path": "Contents/Resources/Notices/Nesturbator/LICENSE",
+        "mode": "0644",
+        "sha256": "4cb11312555fd29cd753da2c92771282efbba5287d9b7167038146f57e869ca6"
+      },
+      {
+        "path": "Contents/Resources/Notices/Nesturbator/THIRD-PARTY-NOTICES.md",
+        "mode": "0644",
+        "sha256": "bae8c9435c05d019c176bc44a99699e1c2833e7f259fb8b8d38875b5d8105f32"
+      },
+      {
+        "path": "Contents/_CodeSignature/CodeResources",
+        "mode": "0644",
+        "sha256": "62675b4773527a111c5297011987c0238fd3755d136866df467b7284167d83f6"
+      }
+    ],
+    "inventory_sha256": "97c371575d8e45b667d07f4a7279207025c2335ea65a306cb4f4feebabdfbd98",
+    "notice_sha256": {
+      "Nesturbator/DABG-ZLIB-LICENSE.txt": "06fa223afb2949c20e030910d7010af2100a9e42ffa3d3f3c1c0307ec2903fdc",
+      "Nesturbator/LICENSE": "4cb11312555fd29cd753da2c92771282efbba5287d9b7167038146f57e869ca6",
+      "Nesturbator/THIRD-PARTY-NOTICES.md": "bae8c9435c05d019c176bc44a99699e1c2833e7f259fb8b8d38875b5d8105f32"
+    },
+    "product_version": "0.1.0",
+    "relative_path": "build/macos-player-product-only-nes/libfuturo_player.app",
+    "rom_or_test_surface": "absent",
+    "signature": {
+      "designated_requirement": "cdhash H\"997fc718889396be3c6b3164752565212a6a8615\"",
+      "strict_verification": "pass"
+    }
+  },
+  "checks": {
+    "complete_native_suite": {
+      "duration_seconds": 54.54,
+      "execution_context": "Host-capable logged-in macOS arm64 desktop session; full-screen cases ran with an active foreground application.",
+      "failed": 0,
+      "status": "pass",
+      "tests": 39
+    },
+    "documentation_contract": "pass",
+    "installer_controls": {
+      "cases": [
+        "active at preflight defers without changing the signed bundle",
+        "late-active defers after staged signature and before replacement",
+        "activity during helper preparation defers replacement with the old bundle intact",
+        "an inconclusive lsof result refuses installation without changing the bundle",
+        "lsof warnings fail closed at both process checkpoints",
+        "post-backup signature failure restores the old bundle byte-for-byte",
+        "an interruption during backup retirement preserves the verified candidate",
+        "a concurrent installer is excluded while the first transaction holds its lock",
+        "SIGKILL before staging leaves the old bundle intact and allows a safe retry",
+        "a destination created at placement is not overwritten",
+        "a destination created during rollback is preserved with the old bundle recoverable",
+        "initial and repeated installation read back exact identity and notices",
+        "historical active deferral requires exact-target active process evidence",
+        "candidate and test-owned control process remain untouched"
+      ],
+      "status": "pass",
+      "tap_tests": 14
+    },
+    "native_product_launch": {
+      "cause": "The restricted Codex workspace context blocked the LaunchServices and CoreAudio checks; the identical candidate passed in host context.",
+      "host_context_probe": {
+        "candidate_executable_sha256": "322e65d213e686133e972aea052f7968e8eac324635a0653a6a66ce45a8b0c89",
+        "duration_seconds": 1.08,
+        "status": "pass",
+        "test": "product_launch_smoke"
+      },
+      "restricted_workspace_probe": {
+        "app_identity_returned": false,
+        "error_code": 259,
+        "error_domain": "NSCocoaErrorDomain",
+        "interpretation": "Generic file read or format failure; not proof the app bundle is corrupt.",
+        "status": "failed"
+      },
+      "status": "pass"
+    },
+    "no_launch_ctest_subset": {
+      "audio_component_failures": [
+        "host_dmg_session",
+        "host_dmg_audio",
+        "host_nes_audio",
+        "host_timing",
+        "host_audio"
+      ],
+      "excluded_launch_checks": [
+        "product_launch_smoke",
+        "product_bundle_boundary_controls",
+        "native app and UI journeys"
+      ],
+      "execution_context": "Earlier restricted workspace run; superseded by the complete host-context suite below.",
+      "failed": 5,
+      "failure_summary": "AVFAudio could not instantiate an audio component (comp != nullptr)",
+      "passed": 17,
+      "status": "partial"
+    },
+    "package_consumer": {
+      "evidence": "evidence/nesturbator-v0120-consumer-postreview.json",
+      "result": "Both v0.1.20 attestations verified; moved-prefix public consumer passed with original paths inaccessible.",
+      "status": "pass"
+    },
+    "product_bundle_boundary": "pass",
+    "rendered_ui_and_accessibility_readback": {
+      "app_left_running": false,
+      "audio": "The native suite passed live-output checks; no subjective listening claim is made.",
+      "confirmed": [
+        "Experimental NES label identifies Nesturbator v0.1.20 and nesturbator-ntsc-v1",
+        "NES keyboard mapping is visible during gameplay; accessible profile help includes the full mapping, host pacing policy, and the non-persistent save/snapshot caveat",
+        "generated fixture renders the expected frame",
+        "NES window minimum width fits the full visible control footer",
+        "full-screen entry and exit preserve rendered playback",
+        "exact installed app launches to its no-content state with Open and Mute controls"
+      ],
+      "content": "Generated synthetic NROM fixture only on the candidate; installed bundle left at No content.",
+      "method": "Native CTest visual playback checks plus accessibility readback of the exact installed bundle: canceled its startup Open panel, confirmed No content with Open and Mute controls, then quit the app.",
+      "status": "pass",
+      "user_content_opened": false,
+      "discoverability_note": "The no-save warning is in accessible profile help and documentation, not the visible gameplay footer; the UI review recommends a direct visible route to that warning."
+    },
+    "shell_syntax": "pass",
+    "strict_signature_and_designated_requirement": "pass"
+  },
+  "install": {
+    "candidate_installed": true,
+    "exact_target_process_inventory": {
+      "installer_final_recheck": "Passed after staging and before exclusive replacement.",
+      "postinstall": "The installed app was launched for readback and closed.",
+      "preflight": "No exact installed executable process was open before staging.",
+      "status": "inactive"
+    },
+    "existing_running_app_changed": false,
+    "installed_app_launch_readback": {
+      "app_left_running": false,
+      "method": "Launched ~/Applications/LibFuturo.app, dismissed its initial Open panel without selecting content, confirmed No content and Open/Mute controls, then quit; process check confirmed the executable is closed.",
+      "status": "pass",
+      "user_content_opened": false
+    },
+    "installed_path": "~/Applications/LibFuturo.app",
+    "installer_invoked": true,
+    "next_action": "Open a legally obtained local .nes file for experimental play; broad NES compatibility and persistent NES saves are not qualified.",
+    "readback": "pass: exact candidate and installed bundle file inventories, executable, notices, strict signature and designated requirement match",
+    "real_home_installer_invoked": true,
+    "status": "installed"
+  },
+  "package": {
+    "archive": {
+      "asset": "nesturbator-0.1.20-library-macos-arm64.zip",
+      "bytes": 126686,
+      "sha256": "a9d148778738d3946b03d9bfbfa3942ec456df709e4ce5c0607d87216994194f"
+    },
+    "attestations": {
+      "local_sigstore": {
+        "archive_status": "verified",
+        "receipt_status": "verified"
+      },
+      "upstream": {
+        "archive_attestation_status": "verified",
+        "receipt_attestation_status": "verified",
+        "release_source_run": 47748491756,
+        "run_status": "completed-success"
+      }
+    },
+    "source_revision": "939bfbed1c72586fa101959794b60039f31754e8",
+    "version": "0.1.20",
+    "published_receipt": {
+      "asset": "provider-ntsc-release.json",
+      "bytes": 77596,
+      "kind": "provider-release-asset",
+      "sha256": "1cc746f36378156af9a089072b8bf90c4846c04b8f77ac19dea926f0bedd8a66"
+    },
+    "embedded_provider_metadata": {
+      "profile_id": "nesturbator-ntsc-v1",
+      "qualification": {
+        "published_receipt": "provider-ntsc-release.json",
+        "release_binding": "pending",
+        "status": "candidate-only"
+      }
+    }
+  },
+  "phase": "12-experimental-nes-playback-in-the-macos-player",
+  "plan": "05",
+  "reviewed_artifact_sha256": {
+    "scripts/install-macos-player-local.sh": "3033ec244c28f388599e8c3890fac71336ff5e4186c3e1a1bbf4b023290fc5ae",
+    "tests/installed-macos-host/test-local-player-installer.sh": "3ae3129cba8fce6f9bc4439187355b8c14212873c5d90ff49447aa59d5e018a2",
+    "tests/installed-macos-host/verify-local-player-install.py": "bdd29c04ee589b695d25802a61a14d65b8cda9750dfffd2eb408dc5fe905dcc9"
+  },
+  "schema_version": 1,
+  "status": "qualified-installed"
+}

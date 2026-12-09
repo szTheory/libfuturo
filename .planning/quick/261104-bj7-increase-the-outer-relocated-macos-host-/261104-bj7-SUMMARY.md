@@ -56,6 +56,10 @@ coverage:
 duration: "about 2 minutes for canonical check"
 completed: 2026-11-04
 status: partial
+audit_acknowledged:
+  milestone: v1.3
+  at: 2026-12-06
+  status: partial
 ---
 
 # Quick 261104-bj7 Summary
