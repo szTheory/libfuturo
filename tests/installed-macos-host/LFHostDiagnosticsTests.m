@@ -12,6 +12,14 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#if defined(LF_HOST_DIAGNOSTICS) && defined(LF_HOST_SESSION_TESTING)
+/* The dual installed-test build declares the production diagnostics observer
+   setter with the test observer block type it already has available. */
+@interface LFHostSession (LFHostDiagnosticsTesting)
+- (void)setDiagnosticsObserver:(LFHostSessionObserver)observer;
+@end
+#endif
+
 static const char *gFailure = NULL;
 
 #define LF_CHECK(condition, message)                                        \
@@ -376,6 +384,42 @@ static BOOL lf_test_root_override(NSString *root) {
   return YES;
 }
 
+static BOOL lf_test_observer_idle(void) {
+  __block NSUInteger callbacks = 0U;
+  __block BOOL sawAudio = NO;
+  LFHostSession *session = [[LFHostSession alloc]
+      initWithFrameHandler:^(LFHostFrame *frame) {
+        (void)frame;
+      }
+             callbackQueue:dispatch_get_main_queue()
+                     clock:^uint64_t {
+                       return 1U;
+                     }
+                  observer:nil];
+  LF_CHECK(session != nil, "idle: session");
+  [session setDiagnosticsObserver:^(LFHostSessionEvent event,
+                                    LFHostFrame *frame,
+                                    NSData *audioSamples,
+                                    NSUInteger capacity,
+                                    uint32_t buttons) {
+    (void)event;
+    (void)frame;
+    (void)capacity;
+    (void)buttons;
+    ++callbacks;
+    if (audioSamples != nil) {
+      sawAudio = YES;
+    }
+  }];
+  [session setInputButtons:UINT32_C(0x0001)];
+  LF_CHECK(callbacks == 1U, "idle: observer invoked");
+  LF_CHECK(!sawAudio, "idle: no audio payload on input event");
+  [session setDiagnosticsObserver:nil];
+  [session setInputButtons:UINT32_C(0x0002)];
+  LF_CHECK(callbacks == 1U, "idle: nil observer performs no work");
+  return YES;
+}
+
 static BOOL lf_run_all(void) {
   NSString *root = lf_test_create_root();
   LF_CHECK(root != nil, "root: create");
@@ -384,7 +428,8 @@ static BOOL lf_run_all(void) {
             lf_test_interrupted(root) &&
             lf_test_duration_bound(root) &&
             lf_test_write_failure(root) &&
-            lf_test_root_override(root);
+            lf_test_root_override(root) &&
+            lf_test_observer_idle();
   [[NSFileManager defaultManager] removeItemAtPath:root error:nil];
   return ok;
 }
