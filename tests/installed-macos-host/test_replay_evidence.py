@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Regression checks for the versioned installed-app replay report."""
 
+from __future__ import annotations
+
 from copy import deepcopy
 import hashlib
 import json
@@ -1192,6 +1194,18 @@ class ReplayEvidenceContractTests(unittest.TestCase):
         for count in (0, 17):
             with self.subTest(count=count), self.assertRaisesRegex(ValueError, "scenario-steps"):
                 replay_evidence.validate_definition(scenario_with_steps(count))
+
+    def test_prepare_replay_requires_exactly_three_checkpoints(self):
+        # The schema accepts 1-16 steps for forward compatibility, but the
+        # installed-app capture contract can only publish and verify the
+        # three checkpoint pairs it produces. A schema-valid count must be
+        # refused with a typed error, never an unhandled frame-record error.
+        for count in (1, 2, 4, 16):
+            with self.subTest(count=count), self.assertRaisesRegex(
+                    ValueError, "scenario-step-count"):
+                replay_evidence.prepare_replay(definition=scenario_with_steps(count))
+        with self.assertRaisesRegex(ValueError, "release-required"):
+            replay_evidence.prepare_replay(definition=scenario_with_steps(3))
 
     def test_scenario_advance_bounds_and_order_are_exact(self):
         for advance in (1, 120):
