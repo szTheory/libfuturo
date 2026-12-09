@@ -57,6 +57,18 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Preflight PAL checks
+        run: |
+          bash -n scripts/check-macos-player-pal.sh scripts/check-macos-player.sh
+          /usr/bin/ruby tests/installed-macos-host/check_replay_workflow.rb .github/workflows/native.yml
+          ./scripts/check-macos-player-pal.sh --docs
+          ./scripts/check-macos-player.sh --docs
+      - name: Record source and workflow identity
+        run: |
+          test -n "${GITHUB_SHA:-}"
+          test -n "${GITHUB_REF:-}"
+          test -n "${GITHUB_WORKFLOW_REF:-}"
+          printf 'source_sha=%s\nsource_ref=%s\nworkflow_ref=%s\n' "$GITHUB_SHA" "$GITHUB_REF" "$GITHUB_WORKFLOW_REF"
       - name: Run canonical checks
         run: ./scripts/check.sh
 
@@ -67,6 +79,54 @@ jobs:
           bash tests/installed-macos-host/check-product-archive-controls.sh
           ./scripts/check-macos-player.sh --tests 'product_bundle_boundary|product_bundle_boundary_controls'
           ./scripts/check-macos-player.sh --docs
+
+      - name: Build the experimental NES replay host
+        run: LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 ./scripts/check-macos-player.sh --build
+
+      - name: Replay generated NROM and retain failure diagnostics
+        id: phase14_replay
+        run: |
+          set -euo pipefail
+          report_root=$(mktemp -d "${RUNNER_TEMP:-/tmp}/libfuturo-replay.XXXXXX")
+          chmod 700 "$report_root"
+          diagnostics_dir="$report_root/replay.diagnostics"
+          cleanup_report_root() {
+            status=$?
+            trap - EXIT
+            if [[ -d "$report_root" ]]; then
+              if [[ -d "$diagnostics_dir" && ! -L "$diagnostics_dir" ]]; then
+                find "$report_root" -mindepth 1 -maxdepth 1 \
+                  ! -name replay.diagnostics -exec rm -rf -- {} + || status=1
+              else
+                rm -rf -- "$report_root" || status=1
+              fi
+            fi
+            exit "$status"
+          }
+          trap cleanup_report_root EXIT
+          echo "diagnostics_dir=$diagnostics_dir" >> "$GITHUB_OUTPUT"
+          replay_status=0
+          LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 ./scripts/check-macos-player.sh --replay "$report_root/replay.json" || replay_status=$?
+          verify_status=0
+          python3 -B tests/installed-macos-host/replay_evidence.py verify "$report_root/replay.json" --expect-app-checkpoints 3 --require-fixed-consumer || verify_status=$?
+          if [[ "$replay_status" -ne 0 || "$verify_status" -ne 0 ]]; then
+            exit 1
+          fi
+
+      - name: Upload failed replay diagnostics
+        if: ${{ failure() && steps.phase14_replay.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-player-replay-diagnostics
+          path: ${{ steps.phase14_replay.outputs.diagnostics_dir }}
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Qualify the PAL host product
+        run: |
+          ./scripts/check-macos-player-pal.sh --prepare-ci
+          ./scripts/check-macos-player-pal.sh --relocated-tests '^(pal_product_bundle_boundary|pal_product_launch_smoke|host_pal_session|host_pal_timing|host_audio_pal|host_display|host_pal_controls|host_pal_view|native_lifecycle)$'
+          ./scripts/check-macos-player-pal.sh --docs
 ]=])
 elseif(_workflow_kind STREQUAL "browser")
   set(_expected_name "Browser qualification")
@@ -126,7 +186,7 @@ if(NOT "${_workflow_content}" STREQUAL "${_expected_workflow}")
 endif()
 
 if(_workflow_kind STREQUAL "native")
-  message(STATUS "workflow contract: recurring macos-15 arm64 job, read-only checkout, and canonical ./scripts/check.sh verified")
+  message(STATUS "workflow contract: recurring macos-15 arm64 job, read-only checkout, PAL product tests, and source identity verified")
 else()
   message(STATUS "workflow contract: recurring ubuntu-24.04 browser job, read-only checkout, and canonical browser package command verified")
 endif()
