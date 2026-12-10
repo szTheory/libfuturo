@@ -6,6 +6,7 @@
 #import "LFAudioOutput.h"
 #if defined(LF_HOST_DIAGNOSTICS)
 #import "LFHostDiagnostics.h"
+#import "LFHostDiagnosticsStore.h"
 #import "LFSupportReportExport.h"
 #endif
 #include <libfuturo/libfuturo.h>
@@ -169,6 +170,8 @@ typedef NS_ENUM(NSUInteger, LFHostTestDiagnosticsMode) {
   LFHostTestDiagnosticsModeSaveReportExisting = 20,
   LFHostTestDiagnosticsModeSaveCancel = 21,
   LFHostTestDiagnosticsModeSaveFailure = 22,
+  LFHostTestDiagnosticsModeRetentionPrune = 23,
+  LFHostTestDiagnosticsModeRetentionPruneFailure = 24,
 };
 #endif
 
@@ -1523,6 +1526,7 @@ cleanup:
 @property(nonatomic, copy) NSString *testSaveResponse;
 @property(nonatomic, copy) NSString *testSavePath;
 @property(nonatomic) BOOL testSaveFailure;
+@property(nonatomic, copy) NSString *testInspectedBundlePath;
 @property(nonatomic) NSUInteger closeAfterPresentations;
 @property(nonatomic) int exitCode;
 @property(nonatomic, readonly) BOOL testCloseCompleted;
@@ -1842,6 +1846,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
      finalize in this process (capture or failure). Nil until then, which is
      what disables the Copy Support Report menu item. */
   NSURL *_lastSupportReportBundleURL;
+  /* Retention protection: the bundle the user most recently revealed or is
+     inspecting. Pruning never removes it. */
+  NSURL *_inspectedDiagnosticsBundleURL;
   NSArray<NSString *> *_failureRecordedEventTypes;
   /* Abnormal-exit recovery: a read-only scan of the diagnostics root, a
      preference-backed one-offer-per-bundle queue, and a menu item that stays
@@ -1864,6 +1871,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   BOOL _testSaveFailure;
   NSUInteger _testSavePanelPresentations;
   NSURL *_testSaveURLForPanelCompletion;
+  BOOL _testPruneRecorded;
+  NSUInteger _testPruneAnnouncementDelta;
+  BOOL _testPruneFooterChanged;
 #endif
 #endif
 #if defined(LF_HOST_PROFILE_PAL)
@@ -3164,6 +3174,14 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     return;
   }
   _didStart = YES;
+#if defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_DIAGNOSTICS)
+  /* Deterministic retention protection: the journey names the bundle that must
+     survive before any launch-time open failure can prune. */
+  if (self.testInspectedBundlePath.length > 0U) {
+    _inspectedDiagnosticsBundleURL =
+        [NSURL fileURLWithPath:self.testInspectedBundlePath isDirectory:YES];
+  }
+#endif
   _presentationProfileKind = LFHostProfileKindA78;
 #if defined(LF_MACOS_HOST_TESTING)
   if (self.testProductionView) {
@@ -5741,6 +5759,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   if (_incompleteDiagnosticsBundleURLs.count == 0U) {
     return;
   }
+  /* Record the inspected bundle before revealing it; the reveal path also sets
+     this, but recording here keeps the wiring explicit for retention. */
+  _inspectedDiagnosticsBundleURL = _incompleteDiagnosticsBundleURLs.firstObject;
   [self revealDiagnosticsBundleURL:_incompleteDiagnosticsBundleURLs.firstObject];
 }
 
@@ -5761,6 +5782,31 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     [self presentDiagnosticsAlert:LFDiagnosticsAlertStartFailure];
     return;
   }
+  NSArray<NSURL *> *protecting = nil;
+  if (_inspectedDiagnosticsBundleURL != nil) {
+    protecting = @[ _inspectedDiagnosticsBundleURL ];
+  }
+#if defined(LF_MACOS_HOST_TESTING)
+  const NSUInteger pruneAnnouncementsBefore =
+      [self accessibilityAnnouncementCountForTest];
+  NSString *pruneFooterBefore =
+      [self diagnosticsFooterAccessibilityLabelForTest];
+#endif
+  /* Prune before creating the new bundle, so the bundle being created can never
+     be selected and the absolute cap holds after creation. */
+  (void)[LFHostDiagnosticsStore pruneRootURL:rootURL
+                                leavingAtMost:9U
+                                  protecting:protecting];
+#if defined(LF_MACOS_HOST_TESTING)
+  _testPruneAnnouncementDelta =
+      [self accessibilityAnnouncementCountForTest] - pruneAnnouncementsBefore;
+  NSString *pruneFooterAfter =
+      [self diagnosticsFooterAccessibilityLabelForTest];
+  _testPruneFooterChanged = !(pruneFooterBefore == pruneFooterAfter ||
+                              [pruneFooterBefore
+                                  isEqualToString:pruneFooterAfter]);
+  _testPruneRecorded = YES;
+#endif
   NSString *appVersion =
       NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"];
   if (appVersion.length == 0U) {
@@ -5820,6 +5866,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   if (bundleURL == nil) {
     return NO;
   }
+  /* Remember the bundle the user is looking at so retention never removes it. */
+  _inspectedDiagnosticsBundleURL = bundleURL;
   if (_diagnosticsRevealRecorder != nil) {
     _diagnosticsRevealRecorder(bundleURL.path);
   }
@@ -6051,6 +6099,33 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
   NSError *rootError = nil;
   NSURL *rootURL = [self diagnosticsRootURLCreatingIfNeeded:&rootError];
+  if (rootURL != nil) {
+    NSArray<NSURL *> *protecting = nil;
+    if (_inspectedDiagnosticsBundleURL != nil) {
+      protecting = @[ _inspectedDiagnosticsBundleURL ];
+    }
+#if defined(LF_MACOS_HOST_TESTING)
+    const NSUInteger pruneAnnouncementsBefore =
+        [self accessibilityAnnouncementCountForTest];
+    NSString *pruneFooterBefore =
+        [self diagnosticsFooterAccessibilityLabelForTest];
+#endif
+    /* The failure record is a second bundle-creation path; prune before writing
+       it so the absolute cap also holds for failure bundles. */
+    (void)[LFHostDiagnosticsStore pruneRootURL:rootURL
+                                  leavingAtMost:9U
+                                    protecting:protecting];
+#if defined(LF_MACOS_HOST_TESTING)
+    _testPruneAnnouncementDelta =
+        [self accessibilityAnnouncementCountForTest] - pruneAnnouncementsBefore;
+    NSString *pruneFooterAfter =
+        [self diagnosticsFooterAccessibilityLabelForTest];
+    _testPruneFooterChanged = !(pruneFooterBefore == pruneFooterAfter ||
+                                [pruneFooterBefore
+                                    isEqualToString:pruneFooterAfter]);
+    _testPruneRecorded = YES;
+#endif
+  }
   NSString *appVersion =
       NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"];
   if (appVersion.length == 0U) {
@@ -8135,6 +8210,104 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
             _errorAlert == nil;
         [self finishDiagnosticsTestWithSuccess:passed];
         _diagnosticsTestPhase = 3U;
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeRetentionPrune: {
+      if (_diagnosticsTestPhase == 0U) {
+        if (!_incompleteDiagnosticsDetectFinished) {
+          if (phaseElapsed >= 8.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        if (_incompleteDiagnosticsBundleURLs.count == 0U ||
+            ![self canStartDiagnostics]) {
+          if (phaseElapsed >= 12.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        /* The real Inspect action must populate the protected URL and fire the
+           reveal recorder, so a wiring regression fails instead of passing. */
+        NSURL *expectedInspected = _incompleteDiagnosticsBundleURLs.firstObject;
+        _diagnosticsTestRevealRecorded = NO;
+        _diagnosticsTestRevealedPath = nil;
+        [self inspectIncompleteDiagnostics:nil];
+        const BOOL wiring =
+            _inspectedDiagnosticsBundleURL != nil &&
+            [[_inspectedDiagnosticsBundleURL.path stringByStandardizingPath]
+                isEqualToString:
+                    [expectedInspected.path stringByStandardizingPath]] &&
+            _diagnosticsTestRevealRecorded &&
+            [_diagnosticsTestRevealedPath
+                isEqualToString:expectedInspected.path];
+        if (!wiring || self.testInspectedBundlePath.length == 0U) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        NSURL *protectedURL =
+            [NSURL fileURLWithPath:self.testInspectedBundlePath
+                       isDirectory:YES];
+        _inspectedDiagnosticsBundleURL = protectedURL;
+        /* Start and immediately stop in one tick so the capture records no
+           events; the prune happens at capture start. */
+        [self toggleDiagnostics:nil];
+        if (!_diagnosticsActive) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        [self toggleDiagnostics:nil];
+        if (_diagnosticsActive) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        NSURL *rootURL = [self diagnosticsRootURLForScanning];
+        const NSUInteger bundleCount =
+            [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL].count;
+        const BOOL protectedExists = [[NSFileManager defaultManager]
+            fileExistsAtPath:protectedURL.path];
+        const BOOL passed =
+            _testPruneRecorded && _testPruneAnnouncementDelta == 0U &&
+            !_testPruneFooterChanged && protectedExists &&
+            bundleCount == 10U;
+        [self finishDiagnosticsTestWithSuccess:passed];
+        _diagnosticsTestPhase = 1U;
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeRetentionPruneFailure: {
+      if (_diagnosticsTestPhase == 0U) {
+        NSURL *failureBundleURL = nil;
+        @synchronized(self) {
+          failureBundleURL = _lastOpenFailureBundleURL;
+        }
+        if (failureBundleURL == nil || _errorAlert == nil) {
+          if (phaseElapsed >= 12.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        if (self.testInspectedBundlePath.length == 0U) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        NSURL *protectedURL =
+            [NSURL fileURLWithPath:self.testInspectedBundlePath
+                       isDirectory:YES];
+        NSURL *rootURL = [self diagnosticsRootURLForScanning];
+        const NSUInteger bundleCount =
+            [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL].count;
+        const BOOL protectedExists = [[NSFileManager defaultManager]
+            fileExistsAtPath:protectedURL.path];
+        const BOOL passed =
+            _testPruneRecorded && _testPruneAnnouncementDelta == 0U &&
+            !_testPruneFooterChanged && protectedExists &&
+            bundleCount == 10U;
+        [self finishDiagnosticsTestWithSuccess:passed];
+        _diagnosticsTestPhase = 1U;
         return;
       }
       return;
@@ -11695,7 +11868,8 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
                                 NSString **testCopyOutputPath,
                                 NSString **testSaveResponse,
                                 NSString **testSavePath,
-                                BOOL *testSaveFailure
+                                BOOL *testSaveFailure,
+                                NSString **testInspectedBundlePath
 #if defined(LF_HOST_EXPERIMENTAL_NES)
                                 , NSString **testNESReplayPath
 #endif
@@ -11720,6 +11894,7 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   BOOL foundSaveResponse = NO;
   BOOL foundSavePath = NO;
   BOOL foundSaveFailure = NO;
+  BOOL foundInspectedBundle = NO;
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   BOOL foundNESReplay = NO;
 #endif
@@ -11985,6 +12160,10 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testDiagnosticsMode = LFHostTestDiagnosticsModeSaveCancel;
       } else if (strcmp(mode, "save-failure") == 0) {
         *testDiagnosticsMode = LFHostTestDiagnosticsModeSaveFailure;
+      } else if (strcmp(mode, "retention-prune") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeRetentionPrune;
+      } else if (strcmp(mode, "retention-prune-failure") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeRetentionPruneFailure;
       } else {
         return NO;
       }
@@ -12067,6 +12246,18 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
       }
       *testSaveFailure = YES;
       foundSaveFailure = YES;
+    } else if (strcmp(argv[index], "--test-inspected-bundle") == 0 &&
+               index + 1 < argc) {
+      if (foundInspectedBundle || !foundDiagnosticsMode) {
+        return NO;
+      }
+      *testInspectedBundlePath =
+          [NSString stringWithUTF8String:argv[++index]];
+      if (*testInspectedBundlePath == nil ||
+          (*testInspectedBundlePath).length == 0U) {
+        return NO;
+      }
+      foundInspectedBundle = YES;
     } else {
       return NO;
     }
@@ -12482,6 +12673,10 @@ static NSString *lf_diagnostics_test_mode_name(LFHostTestDiagnosticsMode mode) {
       return @"save-cancel";
     case LFHostTestDiagnosticsModeSaveFailure:
       return @"save-failure";
+    case LFHostTestDiagnosticsModeRetentionPrune:
+      return @"retention-prune";
+    case LFHostTestDiagnosticsModeRetentionPruneFailure:
+      return @"retention-prune-failure";
     case LFHostTestDiagnosticsModeNone:
       return @"none";
   }
@@ -12605,6 +12800,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
     NSString *testSaveResponse = nil;
     NSString *testSavePath = nil;
     BOOL testSaveFailure = NO;
+    NSString *testInspectedBundlePath = nil;
 #if defined(LF_HOST_EXPERIMENTAL_NES)
     NSString *testNESReplayPath = nil;
 #endif
@@ -12626,7 +12822,8 @@ int LFHostTestMain(int argc, const char *argv[]) {
                              &testCopyOutputPath,
                              &testSaveResponse,
                              &testSavePath,
-                             &testSaveFailure
+                             &testSaveFailure,
+                             &testInspectedBundlePath
 #if defined(LF_HOST_EXPERIMENTAL_NES)
                              , &testNESReplayPath
 #endif
@@ -12634,7 +12831,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
       lf_append_test_progress([NSString
           stringWithFormat:@"app-start: arguments=rejected argc=%d\n", argc]);
       (void)fprintf(stderr,
-                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path] [--content path --test-diagnostics success|limit|write-failure|interrupt|start-failure|quit-finalize|open-while-recording|close-finalize|reveal-failure|recovery|recovery-repeat|recovery-absent-root|copy-report|copy-report-failure|save-report-new [--test-diagnostics-root path] [--test-defaults-suite name] [--test-pasteboard-name name --test-copy-output path] [--test-save-response ok|cancel --test-save-path path] --test-result-file path]\n");
+                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path] [--content path --test-diagnostics success|limit|write-failure|interrupt|start-failure|quit-finalize|open-while-recording|close-finalize|reveal-failure|recovery|recovery-repeat|recovery-absent-root|copy-report|copy-report-failure|save-report-new|save-report-existing|save-cancel|save-failure|retention-prune|retention-prune-failure [--test-diagnostics-root path] [--test-defaults-suite name] [--test-pasteboard-name name --test-copy-output path] [--test-save-response ok|cancel --test-save-path path] [--test-inspected-bundle path] --test-result-file path]\n");
       return EXIT_FAILURE;
     }
     lf_test_result_path = testResultPath;
@@ -12740,6 +12937,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
     delegate.testSaveResponse = testSaveResponse;
     delegate.testSavePath = testSavePath;
     delegate.testSaveFailure = testSaveFailure;
+    delegate.testInspectedBundlePath = testInspectedBundlePath;
 #if defined(LF_MACOS_HOST_TESTING)
     [delegate configureTestPanelResponseQueue];
 #endif
