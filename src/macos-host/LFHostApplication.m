@@ -162,6 +162,7 @@ typedef NS_ENUM(NSUInteger, LFHostTestDiagnosticsMode) {
   LFHostTestDiagnosticsModeRecoveryRepeat = 14,
   LFHostTestDiagnosticsModeRecoveryAbsentRoot = 15,
   LFHostTestDiagnosticsModeCopyReport = 16,
+  LFHostTestDiagnosticsModeCopyReportFailure = 17,
 };
 #endif
 
@@ -6213,6 +6214,14 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 
 - (void)copySupportReport:(id)sender {
   (void)sender;
+  if ([self supportReportTextURL] == nil) {
+    /* The disabled state is explicit and non-modal: say so, and never touch
+       the pasteboard when there is nothing to copy. */
+    [self postAccessibilityAnnouncement:
+              @"No support report is available to copy."
+                             priority:NSAccessibilityPriorityMedium];
+    return;
+  }
   if (![self performSupportReportCopy]) {
     [self postAccessibilityAnnouncement:
               @"The support report could not be copied."
@@ -7283,6 +7292,30 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           [self finishDiagnosticsTestWithSuccess:NO];
           return;
         }
+        /* Invoking the disabled action is explicit and non-modal: it says there
+           is nothing to copy and leaves the named pasteboard untouched. */
+        NSPasteboard *probePasteboard =
+            [NSPasteboard pasteboardWithName:self.testPasteboardName];
+        NSString *pasteboardBefore =
+            [probePasteboard stringForType:NSPasteboardTypeString];
+        [self copySupportReport:nil];
+        const BOOL noReportAnnounced =
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:
+                    @"No support report is available to copy."];
+        NSString *pasteboardAfter =
+            [probePasteboard stringForType:NSPasteboardTypeString];
+        const BOOL pasteboardUntouched =
+            (pasteboardBefore == nil && pasteboardAfter == nil) ||
+            [pasteboardBefore isEqualToString:pasteboardAfter];
+        const BOOL noCopyOutput =
+            self.testCopyOutputPath.length == 0U ||
+            ![NSFileManager.defaultManager
+                fileExistsAtPath:self.testCopyOutputPath];
+        if (!noReportAnnounced || !pasteboardUntouched || !noCopyOutput) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
         if (![self canStartDiagnostics]) {
           if (phaseElapsed >= 12.0) {
             [self finishDiagnosticsTestWithSuccess:NO];
@@ -7367,6 +7400,59 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         [self finishDiagnosticsTestWithSuccess:announcementMatches &&
                                                outputWritten];
         _diagnosticsTestPhase = 2U;
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeCopyReportFailure: {
+      if (_diagnosticsTestPhase == 0U) {
+        NSURL *failureBundleURL = nil;
+        @synchronized(self) {
+          failureBundleURL = _lastOpenFailureBundleURL;
+        }
+        if (failureBundleURL == nil || _errorAlert == nil) {
+          if (phaseElapsed >= 12.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        /* The failure alert is unchanged and gains no copy control. */
+        const BOOL alertShapeUnchanged =
+            _errorAlert.buttons.count == 2U &&
+            ![_errorAlert.buttons[0].title
+                isEqualToString:@"Copy Support Report"] &&
+            ![_errorAlert.buttons[1].title
+                isEqualToString:@"Copy Support Report"];
+        NSURL *copySourceURL = nil;
+        @synchronized(self) {
+          copySourceURL = _lastSupportReportBundleURL;
+        }
+        NSURL *reportJSONURL =
+            [failureBundleURL URLByAppendingPathComponent:@"report.json"];
+        NSURL *reportTextURL =
+            [failureBundleURL URLByAppendingPathComponent:@"report.txt"];
+        NSFileManager *manager = [NSFileManager defaultManager];
+        const BOOL passed =
+            alertShapeUnchanged && copySourceURL != nil &&
+            [copySourceURL.path isEqualToString:failureBundleURL.path] &&
+            [manager fileExistsAtPath:reportJSONURL.path] &&
+            [manager fileExistsAtPath:reportTextURL.path] &&
+            [self validateMenuItem:_copyMenuItem];
+        if (!passed) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        [self copySupportReport:nil];
+        const BOOL announcementMatches =
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:
+                    @"Support report copied to the clipboard."];
+        const BOOL outputWritten =
+            self.testCopyOutputPath.length > 0U &&
+            [manager fileExistsAtPath:self.testCopyOutputPath];
+        [self finishDiagnosticsTestWithSuccess:announcementMatches &&
+                                               outputWritten];
+        _diagnosticsTestPhase = 1U;
         return;
       }
       return;
@@ -11199,6 +11285,8 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testDiagnosticsMode = LFHostTestDiagnosticsModeRecoveryAbsentRoot;
       } else if (strcmp(mode, "copy-report") == 0) {
         *testDiagnosticsMode = LFHostTestDiagnosticsModeCopyReport;
+      } else if (strcmp(mode, "copy-report-failure") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeCopyReportFailure;
       } else {
         return NO;
       }
@@ -11349,7 +11437,9 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   if (*testDiagnosticsMode != LFHostTestDiagnosticsModeNone) {
     /* The copy journey must use a named pasteboard and a fresh output file so
        it never reads or writes the user's general pasteboard. */
-    if (*testDiagnosticsMode == LFHostTestDiagnosticsModeCopyReport &&
+    if ((*testDiagnosticsMode == LFHostTestDiagnosticsModeCopyReport ||
+         *testDiagnosticsMode ==
+             LFHostTestDiagnosticsModeCopyReportFailure) &&
         (!foundPasteboardName || !foundCopyOutput)) {
       return NO;
     }
@@ -11633,6 +11723,8 @@ static NSString *lf_diagnostics_test_mode_name(LFHostTestDiagnosticsMode mode) {
       return @"recovery-absent-root";
     case LFHostTestDiagnosticsModeCopyReport:
       return @"copy-report";
+    case LFHostTestDiagnosticsModeCopyReportFailure:
+      return @"copy-report-failure";
     case LFHostTestDiagnosticsModeNone:
       return @"none";
   }
@@ -11779,7 +11871,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
       lf_append_test_progress([NSString
           stringWithFormat:@"app-start: arguments=rejected argc=%d\n", argc]);
       (void)fprintf(stderr,
-                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path] [--content path --test-diagnostics success|limit|write-failure|interrupt|start-failure|quit-finalize|open-while-recording|close-finalize|reveal-failure|recovery|recovery-repeat|recovery-absent-root|copy-report [--test-diagnostics-root path] [--test-defaults-suite name] [--test-pasteboard-name name --test-copy-output path] --test-result-file path]\n");
+                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path] [--content path --test-diagnostics success|limit|write-failure|interrupt|start-failure|quit-finalize|open-while-recording|close-finalize|reveal-failure|recovery|recovery-repeat|recovery-absent-root|copy-report|copy-report-failure [--test-diagnostics-root path] [--test-defaults-suite name] [--test-pasteboard-name name --test-copy-output path] --test-result-file path]\n");
       return EXIT_FAILURE;
     }
     lf_test_result_path = testResultPath;
