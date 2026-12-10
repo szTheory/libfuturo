@@ -48,6 +48,7 @@ STATUS=$SCRATCH/supervisor-status
 SUPERVISOR_PID=
 SUPERVISOR_SEQUENCE=0
 CURRENT_MODE=
+DELETE_FAILURE_NAME=
 # One preference suite per run so the recovery offer marker is isolated from the
 # user's real preferences and removed with the other run-owned state.
 RECOVERY_SUITE=
@@ -252,6 +253,10 @@ launch_supervisor() {
       # Name the seeded oldest finalized bundle that must survive the prune.
       set -- "$@" --test-inspected-bundle \
         "$SCRATCH/root-$MODE/2026-01-01T00-00-01"
+      ;;
+    delete-all-partial)
+      # Force exactly one seeded bundle to fail deletion.
+      set -- "$@" --test-delete-failure "$DELETE_FAILURE_NAME"
       ;;
   esac
   "$SUPERVISOR" "$STATUS" "$APP_BUNDLE" -- "$@" <&3 &
@@ -921,6 +926,48 @@ run_mode_delete_all() {
   verify_bundle "$NEW_BUNDLE"
 }
 
+run_mode_delete_all_partial() {
+  MODE=delete-all-partial
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  /bin/mkdir -p "$ROOT"
+  /bin/chmod 700 "$ROOT"
+  seed_retention_bundle "$ROOT" "fail-bundle" complete no
+  seed_retention_bundle "$ROOT" "ok-bundle" complete no
+  DELETE_FAILURE_NAME=fail-bundle
+  OK_BYTES=$(root_regular_file_bytes "$ROOT/ok-bundle")
+  launch_mode "$MODE" "$ROOT" "$RESULT" "$FIXTURE"
+  wait_for_result "$RESULT"
+  assert_save_result_marker "$RESULT" "$MODE"
+  if ! /usr/bin/grep -Fq \
+      "Deleted 1 diagnostics bundle ($OK_BYTES bytes). 1 bundle could not be deleted; choose Delete All Local Diagnostics again to retry." \
+      "$RESULT.progress" 2>/dev/null; then
+    fail_mode 'delete-all-partial announcement is missing or unexpected'
+  fi
+  if ! /usr/bin/grep -Fq \
+      "Stop diagnostics before deleting local diagnostics." \
+      "$RESULT.progress" 2>/dev/null; then
+    fail_mode 'delete-all-partial active-capture copy is missing'
+  fi
+  if ! /usr/bin/grep -Fq \
+      "No local diagnostics were found to delete." \
+      "$RESULT.progress" 2>/dev/null; then
+    fail_mode 'delete-all-partial race copy is missing'
+  fi
+  if ! /usr/bin/grep -Fq \
+      "No local diagnostics are available to delete." \
+      "$RESULT.progress" 2>/dev/null; then
+    fail_mode 'delete-all-partial empty-root copy is missing'
+  fi
+  wait_for_termination
+  reap_mode
+  [ -d "$ROOT/fail-bundle" ] ||
+    fail_mode 'delete-all-partial removed the failed bundle'
+  [ -d "$ROOT" ] || fail_mode 'delete-all-partial removed the root'
+  [ ! -e "$ROOT/ok-bundle" ] ||
+    fail_mode 'delete-all-partial left the healthy bundle in place'
+}
+
 run_mode_recovery_absent_root() {
   SUITE=$1
   MODE=recovery-absent-root
@@ -974,6 +1021,7 @@ run_mode_save_failure
 run_mode_retention_prune
 run_mode_retention_prune_failure
 run_mode_delete_all
+run_mode_delete_all_partial
 
 run_mode limit
 LIMIT_BUNDLE=$(single_bundle "$SCRATCH/root-limit")

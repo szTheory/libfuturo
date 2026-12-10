@@ -1416,6 +1416,153 @@ static BOOL lf_test_store_classification(NSString *parent) {
   return YES;
 }
 
+static BOOL lf_test_store_delete_all(NSString *parent) {
+  /* Full removal: every bundle, finalized and incomplete, with an exact byte
+     total and the incomplete count, followed by the now-empty root. */
+  NSString *root = lf_test_store_root(parent, @"store-delete-full");
+  LF_CHECK(root != nil, "store-delete-full: root");
+  NSString *first =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-01",
+                           @"{\"status\":\"complete\"}", NO);
+  NSString *second =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-02",
+                           @"{\"status\":\"complete\"}", NO);
+  NSString *incomplete =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-03",
+                           @"{\"status\":\"recording\"}", YES);
+  LF_CHECK(first != nil && second != nil && incomplete != nil,
+           "store-delete-full: bundles");
+  unsigned long long expectedBytes = 0U;
+  for (NSString *bundle in @[ first, second, incomplete ]) {
+    expectedBytes += [LFHostDiagnosticsStore
+        regularFileByteTotalUnderBundleURLForTesting:
+            [NSURL fileURLWithPath:bundle isDirectory:YES]];
+  }
+  NSDictionary<NSString *, id> *result = [LFHostDiagnosticsStore
+      deleteAllBundlesUnderRootURL:[NSURL fileURLWithPath:root
+                                               isDirectory:YES]];
+  LF_CHECK([result[@"removed"] unsignedIntegerValue] == 3U,
+           "store-delete-full: removed all bundles");
+  LF_CHECK([result[@"failed"] unsignedIntegerValue] == 0U,
+           "store-delete-full: no failures");
+  LF_CHECK([result[@"incomplete_removed"] unsignedIntegerValue] == 1U,
+           "store-delete-full: incomplete count");
+  LF_CHECK([result[@"bytes"] unsignedLongLongValue] == expectedBytes,
+           "store-delete-full: exact byte total");
+  LF_CHECK(!lf_test_exists(root), "store-delete-full: empty root removed");
+
+  /* Partial failure: a forced failure leaves the named bundle in place and its
+     bytes out of the total, and the non-empty root survives. */
+  NSString *partialRoot = lf_test_store_root(parent, @"store-delete-partial");
+  LF_CHECK(partialRoot != nil, "store-delete-partial: root");
+  NSString *failed =
+      lf_test_store_bundle(partialRoot, @"fail-bundle",
+                           @"{\"status\":\"complete\"}", NO);
+  NSString *succeeded =
+      lf_test_store_bundle(partialRoot, @"ok-bundle",
+                           @"{\"status\":\"complete\"}", NO);
+  LF_CHECK(failed != nil && succeeded != nil, "store-delete-partial: bundles");
+  const unsigned long long succeededBytes = [LFHostDiagnosticsStore
+      regularFileByteTotalUnderBundleURLForTesting:
+          [NSURL fileURLWithPath:succeeded isDirectory:YES]];
+  [LFHostDiagnosticsStore
+      setDeleteFailureBundleNamesForTesting:
+          [NSSet setWithObject:@"fail-bundle"]];
+  result = [LFHostDiagnosticsStore
+      deleteAllBundlesUnderRootURL:
+          [NSURL fileURLWithPath:partialRoot isDirectory:YES]];
+  [LFHostDiagnosticsStore setDeleteFailureBundleNamesForTesting:nil];
+  LF_CHECK([result[@"removed"] unsignedIntegerValue] == 1U,
+           "store-delete-partial: removed the healthy bundle");
+  LF_CHECK([result[@"failed"] unsignedIntegerValue] == 1U,
+           "store-delete-partial: counted the failed bundle");
+  LF_CHECK([result[@"bytes"] unsignedLongLongValue] == succeededBytes,
+           "store-delete-partial: bytes exclude the failed bundle");
+  LF_CHECK(lf_test_exists(failed),
+           "store-delete-partial: failed bundle remains");
+  LF_CHECK(!lf_test_exists(succeeded),
+           "store-delete-partial: healthy bundle removed");
+  LF_CHECK(lf_test_exists(partialRoot),
+           "store-delete-partial: non-empty root remains");
+
+  /* A symlink inside a bundle is unlinked as a link; its outside target is
+     never followed or modified. */
+  NSString *symlinkRoot = lf_test_store_root(parent, @"store-delete-symlink");
+  LF_CHECK(symlinkRoot != nil, "store-delete-symlink: root");
+  NSString *symlinkBundle =
+      lf_test_store_bundle(symlinkRoot, @"2026-01-01T00-00-01",
+                           @"{\"status\":\"complete\"}", NO);
+  NSString *outside =
+      [parent stringByAppendingPathComponent:@"delete-outside-target.txt"];
+  LF_CHECK(symlinkBundle != nil, "store-delete-symlink: bundle");
+  LF_CHECK(lf_test_write_private_file(outside, lf_test_data(@"outside\n")),
+           "store-delete-symlink: outside target");
+  LF_CHECK(symlink(outside.fileSystemRepresentation,
+                   [symlinkBundle stringByAppendingPathComponent:@"link"]
+                       .fileSystemRepresentation) == 0,
+           "store-delete-symlink: link created");
+  result = [LFHostDiagnosticsStore
+      deleteAllBundlesUnderRootURL:[NSURL fileURLWithPath:symlinkRoot
+                                               isDirectory:YES]];
+  LF_CHECK([result[@"removed"] unsignedIntegerValue] == 1U,
+           "store-delete-symlink: bundle removed");
+  LF_CHECK(lf_test_exists(outside),
+           "store-delete-symlink: outside target survives");
+  LF_CHECK([[NSData dataWithContentsOfFile:outside]
+               isEqualToData:lf_test_data(@"outside\n")],
+           "store-delete-symlink: outside target unchanged");
+
+  /* A non-bundle file and a private non-bundle directory survive and keep the
+     root in place. */
+  NSString *nonBundleRoot = lf_test_store_root(parent, @"store-delete-nonbundle");
+  LF_CHECK(nonBundleRoot != nil, "store-delete-nonbundle: root");
+  LF_CHECK(lf_test_store_bundle(nonBundleRoot, @"2026-01-01T00-00-01",
+                                @"{\"status\":\"complete\"}", NO) != nil,
+           "store-delete-nonbundle: bundle");
+  NSString *notesPath =
+      [nonBundleRoot stringByAppendingPathComponent:@"notes.txt"];
+  LF_CHECK(lf_test_write_private_file(notesPath, lf_test_data(@"keep\n")),
+           "store-delete-nonbundle: plain file");
+  NSString *privateDir =
+      [nonBundleRoot stringByAppendingPathComponent:@"not-a-bundle"];
+  LF_CHECK(mkdir(privateDir.fileSystemRepresentation, 0700) == 0,
+           "store-delete-nonbundle: private non-bundle dir");
+  (void)chmod(privateDir.fileSystemRepresentation, 0700);
+  result = [LFHostDiagnosticsStore
+      deleteAllBundlesUnderRootURL:[NSURL fileURLWithPath:nonBundleRoot
+                                               isDirectory:YES]];
+  LF_CHECK([result[@"removed"] unsignedIntegerValue] == 1U,
+           "store-delete-nonbundle: bundle removed");
+  LF_CHECK(lf_test_exists(notesPath),
+           "store-delete-nonbundle: plain file survives");
+  LF_CHECK(lf_test_exists(privateDir),
+           "store-delete-nonbundle: private non-bundle dir survives");
+  LF_CHECK(lf_test_exists(nonBundleRoot),
+           "store-delete-nonbundle: non-empty root remains");
+
+  /* A hidden quarantine is ignored: it is not a bundle and blocks root removal. */
+  NSString *hiddenRoot = lf_test_store_root(parent, @"store-delete-hidden");
+  LF_CHECK(hiddenRoot != nil, "store-delete-hidden: root");
+  LF_CHECK(lf_test_store_bundle(hiddenRoot, @"2026-01-01T00-00-01",
+                                @"{\"status\":\"complete\"}", NO) != nil,
+           "store-delete-hidden: bundle");
+  NSString *hiddenDir =
+      [hiddenRoot stringByAppendingPathComponent:@".leftover.prune.1.1"];
+  LF_CHECK(mkdir(hiddenDir.fileSystemRepresentation, 0700) == 0,
+           "store-delete-hidden: hidden quarantine dir");
+  (void)chmod(hiddenDir.fileSystemRepresentation, 0700);
+  result = [LFHostDiagnosticsStore
+      deleteAllBundlesUnderRootURL:[NSURL fileURLWithPath:hiddenRoot
+                                               isDirectory:YES]];
+  LF_CHECK([result[@"removed"] unsignedIntegerValue] == 1U,
+           "store-delete-hidden: bundle removed");
+  LF_CHECK(lf_test_exists(hiddenDir),
+           "store-delete-hidden: hidden quarantine ignored");
+  LF_CHECK(lf_test_exists(hiddenRoot),
+           "store-delete-hidden: hidden entry keeps the root");
+  return YES;
+}
+
 static BOOL lf_test_store_matrix(NSString *root) {
   return lf_test_store_finalized_before_incomplete(root) &&
          lf_test_store_incomplete_after_finalized(root) &&
@@ -1424,7 +1571,8 @@ static BOOL lf_test_store_matrix(NSString *root) {
          lf_test_store_absent_and_empty(root) &&
          lf_test_store_malformed_manifest(root) &&
          lf_test_store_non_bundle_preservation(root) &&
-         lf_test_store_classification(root);
+         lf_test_store_classification(root) &&
+         lf_test_store_delete_all(root);
 }
 
 static BOOL lf_test_export_new_folder(NSString *root) {
