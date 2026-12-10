@@ -539,6 +539,21 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
             de._validate_event_records(
                 [event(index, event_type, callback=callback)])
 
+    def test_audio_output_requires_frame_sequence_equal_to_advance(self):
+        de._validate_event_records(
+            [event(1, "audio-output", advance=2, frame=2)])
+        with self.assertRaisesRegex(ValueError,
+                                    "event-audio-frame-sequence"):
+            de._validate_event_records(
+                [event(1, "audio-output", advance=2, frame=3)])
+
+    def test_audio_submitted_requires_host_callback(self):
+        de._validate_event_records(
+            [event(1, "audio-submitted", advance=2, frame=2, callback=9)])
+        with self.assertRaisesRegex(ValueError, "event-host-callback-id"):
+            de._validate_event_records(
+                [event(1, "audio-submitted", advance=2, frame=2)])
+
     def test_unknown_event_type_rejected(self):
         with self.assertRaisesRegex(ValueError, "event-record"):
             de._validate_event_records([event(1, "screen-captured")])

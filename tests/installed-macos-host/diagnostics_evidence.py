@@ -354,6 +354,24 @@ def _validate_event_records(events: Any) -> None:
             value = event[name]
             if value is not None and (not _is_int(value) or value <= 0):
                 raise ValueError("event-" + name)
+        # Pinned Phase 14 derivation (Plan 15-01): audio events set
+        # guest_frame_sequence equal to guest_advance_id; audio-submitted and
+        # invalidation-scheduled carry a host callback id; invalidation-
+        # scheduled uses the same frame sequence for both ids.
+        event_type = event["event_type"]
+        advance = event["guest_advance_id"]
+        frame_sequence = event["guest_frame_sequence"]
+        callback = event["host_callback_id"]
+        if event_type in {"audio-output", "audio-submitted"}:
+            if advance is None or frame_sequence != advance:
+                raise ValueError("event-audio-frame-sequence")
+        if event_type in {"audio-submitted", "invalidation-scheduled"}:
+            if callback is None:
+                raise ValueError("event-host-callback-id")
+        if (event_type == "invalidation-scheduled"
+                and frame_sequence is not None
+                and advance != frame_sequence):
+            raise ValueError("event-invalidation-frame-sequence")
 
 
 def _validate_frame_record_shapes(frames: Any) -> list[dict[str, Any]]:

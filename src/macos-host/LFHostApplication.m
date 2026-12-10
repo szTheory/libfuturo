@@ -1670,6 +1670,7 @@ cleanup:
   uint64_t _diagnosticsStartMonotonicNS;
   NSUInteger _diagnosticsNextCheckpoint;
   NSUInteger _diagnosticsAdvanceOrdinal;
+  NSUInteger _diagnosticsHostCallbackSequence;
   NSUInteger _diagnosticsEventSequence;
   NSURL *_diagnosticsLastBundleURL;
   BOOL _diagnosticsLastFinalizeSucceeded;
@@ -4856,7 +4857,13 @@ cleanup:
   (void)audioSamples;
   (void)audioCapacitySamples;
   (void)inputButtons;
-  if (!_diagnosticsActive || _diagnostics == nil) {
+  LFHostDiagnostics *writer = nil;
+  BOOL active = NO;
+  @synchronized(self) {
+    writer = _diagnostics;
+    active = _diagnosticsActive;
+  }
+  if (!active || writer == nil) {
     return;
   }
   NSUInteger advanceOrdinal = 0U;
@@ -4869,8 +4876,16 @@ cleanup:
       advanceOrdinal = _diagnosticsAdvanceOrdinal;
     }
   }
+  /* Mirror the Phase 14 replay mapping pinned by Plan 15-01: guest_advance_id
+     is the advance ordinal; audio events set guest_frame_sequence to the same
+     value; audio-submitted and invalidation-scheduled carry a host callback
+     id; invalidation-scheduled uses the frame sequence for both ids; and an
+     advance-completed with a frame emits a second per-frame frame-output. */
   NSNumber *advanceID = advanceOrdinal > 0U ? @(advanceOrdinal) : nil;
   NSString *type = nil;
+  NSNumber *guestAdvance = advanceID;
+  NSNumber *guestFrame = nil;
+  NSNumber *callbackID = nil;
   switch (event) {
     case LFHostSessionEventInputReceived:
       type = @"input-received";
@@ -4886,17 +4901,33 @@ cleanup:
       break;
     case LFHostSessionEventAudioOutputReady:
       type = @"audio-output";
+      guestFrame = advanceID;
       break;
     case LFHostSessionEventAudioSubmitted:
       type = @"audio-submitted";
+      guestFrame = advanceID;
+      @synchronized(self) {
+        callbackID = @(++_diagnosticsHostCallbackSequence);
+      }
       break;
     case LFHostSessionEventFrameInvalidationScheduled:
       type = @"invalidation-scheduled";
+      if (frame != nil) {
+        guestAdvance = @(frame.sequence);
+        guestFrame = @(frame.sequence);
+      }
+      @synchronized(self) {
+        callbackID = @(++_diagnosticsHostCallbackSequence);
+      }
       break;
     case LFHostSessionEventAdvanceFinished:
       if (frame != nil) {
         [self diagnosticsAppendEventType:@"advance-completed"
-                            guestAdvance:@(frame.sequence)
+                            guestAdvance:advanceID
+                              guestFrame:@(frame.sequence)
+                            hostCallback:nil];
+        [self diagnosticsAppendEventType:@"frame-output"
+                            guestAdvance:advanceID
                               guestFrame:@(frame.sequence)
                             hostCallback:nil];
       } else {
@@ -4911,9 +4942,9 @@ cleanup:
       return;
   }
   [self diagnosticsAppendEventType:type
-                      guestAdvance:advanceID
-                        guestFrame:frame != nil ? @(frame.sequence) : nil
-                      hostCallback:nil];
+                      guestAdvance:guestAdvance
+                        guestFrame:guestFrame
+                      hostCallback:callbackID];
 }
 
 - (void)diagnosticsDidReachStopReason:(LFHostDiagnosticsStopReason)reason {
@@ -5138,6 +5169,7 @@ cleanup:
     _diagnosticsStartMonotonicNS = lf_nes_replay_monotonic_nanoseconds();
     _diagnosticsNextCheckpoint = 1U;
     _diagnosticsAdvanceOrdinal = 0U;
+    _diagnosticsHostCallbackSequence = 0U;
     _diagnosticsEventSequence = 0U;
   }
   _diagnosticsRecording = YES;
