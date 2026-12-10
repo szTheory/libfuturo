@@ -118,6 +118,7 @@ Accent reserved for: **the existing single `●` recording indicator in the foot
 | Delete success announcement | `Deleted N diagnostics bundles (B bytes).` |
 | Delete success with incomplete evidence | `Deleted N diagnostics bundles (B bytes), including M incomplete.` |
 | Delete partial failure | `Deleted N diagnostics bundles (B bytes). M bundles could not be deleted; choose Delete All Local Diagnostics again to retry.` |
+| Delete all-failed (zero removed, one or more failed) | `No diagnostics bundles could be deleted. M bundles could not be deleted; choose Delete All Local Diagnostics again to retry.` |
 | Delete race (root emptied before confirmation completes) | `No local diagnostics were found to delete.` |
 | Delete unavailable, empty root | `No local diagnostics are available to delete.` |
 | Delete unavailable, capture active | `Stop diagnostics before deleting local diagnostics.` |
@@ -222,7 +223,7 @@ Applicable state considerations resolved: 8 covered, 0 backstop, 0 unresolved.
 |----------|------------|--------|---------------------|
 | empty | Save item, Delete item | ✅ covered | Save is disabled with no completed pair and announces `No support report is available to save.` if invoked; Delete is disabled with an empty root and announces `No local diagnostics are available to delete.` if invoked. |
 | loading | Save panel / write | ✅ covered | The standard save panel is the only in-flight state; there is no spinner. The panel is a sheet, and a second invocation while it is open is ignored. |
-| error | Save, Delete | ✅ covered | Save failure posts `The support report could not be saved. Choose another folder and try again.` with no partial files; partial delete reports `Deleted N … M bundles could not be deleted; choose Delete All Local Diagnostics again to retry.` and never claims full removal. Both name the recovery step. |
+| error | Save, Delete | ✅ covered | Save failure posts `The support report could not be saved. Choose another folder and try again.` with no partial files; partial delete reports `Deleted N … M bundles could not be deleted; choose Delete All Local Diagnostics again to retry.`; an all-failed delete reports `No diagnostics bundles could be deleted. M bundles could not be deleted; choose Delete All Local Diagnostics again to retry.` and never claims a successful no-op. Both name the recovery step. |
 | populated | Delete armed state | ✅ covered | Armed title `Delete All Local Diagnostics (Confirm)` plus the arm announcement; enabled state follows the root and capture rules. |
 | partial | Delete result | ✅ covered | Count removed and count not removed are both reported in one announcement; deletion continues past a single failure. |
 | overflow | Announcement text | ✅ covered | Announcements are sentence-bounded and read in full; no truncation. The destination is reduced to the folder display name so a deep path cannot produce an unbounded utterance. |

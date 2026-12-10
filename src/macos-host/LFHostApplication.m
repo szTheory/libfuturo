@@ -6586,6 +6586,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   _deleteAllArmed = NO;
   if (_deleteAllMenuItem != nil) {
     _deleteAllMenuItem.title = @"Delete All Local Diagnostics…";
+    _deleteAllMenuItem.accessibilityLabel = @"Delete All Local Diagnostics";
   }
 }
 
@@ -6597,6 +6598,16 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       [result[@"incomplete_removed"] unsignedIntegerValue];
   const unsigned long long bytes =
       [result[@"bytes"] unsignedLongLongValue];
+  if (removed == 0U && failed > 0U) {
+    /* An all-failed delete must not claim "Deleted 0 diagnostics bundles":
+       that reads as a successful no-op. Lead with the failure and the retry. */
+    NSString *failedNoun = failed == 1U ? @"bundle" : @"bundles";
+    return [NSString
+        stringWithFormat:@"No diagnostics bundles could be deleted. %lu %@ "
+                         @"could not be deleted; choose Delete All Local "
+                         @"Diagnostics again to retry.",
+                         (unsigned long)failed, failedNoun];
+  }
   NSString *bundleNoun = removed == 1U ? @"bundle" : @"bundles";
   NSMutableString *text = [NSMutableString
       stringWithFormat:@"Deleted %lu diagnostics %@ (%llu bytes)",
@@ -6639,6 +6650,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     _deleteAllArmed = YES;
     if (_deleteAllMenuItem != nil) {
       _deleteAllMenuItem.title = @"Delete All Local Diagnostics (Confirm)";
+      _deleteAllMenuItem.accessibilityLabel =
+          @"Delete All Local Diagnostics (Confirm)";
     }
     [self postAccessibilityAnnouncement:
               @"Delete All Local Diagnostics: choose it again to confirm."
@@ -6650,6 +6663,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     _deleteAllArmed = NO;
     if (_deleteAllMenuItem != nil) {
       _deleteAllMenuItem.title = @"Delete All Local Diagnostics…";
+      _deleteAllMenuItem.accessibilityLabel = @"Delete All Local Diagnostics";
     }
     [self postAccessibilityAnnouncement:
               @"No local diagnostics were found to delete."
