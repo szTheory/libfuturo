@@ -1027,6 +1027,10 @@ def _validate_standalone_failure(failure: Any) -> None:
         raise ValueError("failure-fields")
     if "stage" not in failure or "error" not in failure:
         raise ValueError("failure-fields")
+    # stage_description is required by the saved-failure schema; reading it
+    # unconditionally below must not raise KeyError on malformed input.
+    if "stage_description" not in failure:
+        raise ValueError("failure-fields")
     if not set(failure) <= SAVED_FAILURE_KEYS:
         raise ValueError("failure-fields")
     if failure["stage"] not in FAILURE_STAGES:

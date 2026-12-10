@@ -1306,6 +1306,13 @@ class SavedPairContractTests(unittest.TestCase):
             document["failure"].pop("error", None)
         self.assert_rejected(self._rewrite(files, mutate), "failure-fields")
 
+    def test_failure_pair_missing_stage_description_rejected(self):
+        files = self.pair(failure_bundle())
+
+        def mutate(document):
+            document["failure"].pop("stage_description", None)
+        self.assert_rejected(self._rewrite(files, mutate), "failure-fields")
+
     def test_failure_pair_missing_failure_rejected(self):
         files = self.pair(failure_bundle())
 
