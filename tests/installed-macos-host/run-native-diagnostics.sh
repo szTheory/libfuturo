@@ -262,8 +262,11 @@ launch_supervisor() {
         "$SCRATCH/root-$MODE/2026-01-01T00-00-01"
       ;;
     delete-all-partial)
-      # Force exactly one seeded bundle to fail deletion.
-      set -- "$@" --test-delete-failure "$DELETE_FAILURE_NAME"
+      # Force exactly one seeded bundle to fail deletion, and protect it as the
+      # inspected bundle so the journey can assert the partial delete does not
+      # drop inspect protection for surviving evidence.
+      set -- "$@" --test-delete-failure "$DELETE_FAILURE_NAME" \
+        --test-inspected-bundle "$SCRATCH/root-$MODE/fail-bundle"
       ;;
     save-failure-record)
       # Save a completed failure record through the save-panel seam.
