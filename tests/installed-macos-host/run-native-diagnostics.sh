@@ -248,6 +248,11 @@ launch_supervisor() {
       set -- "$@" --test-save-response ok --test-save-path "$SAVE_FAILURE" \
         --test-save-failure
       ;;
+    retention-prune|retention-prune-failure)
+      # Name the seeded oldest finalized bundle that must survive the prune.
+      set -- "$@" --test-inspected-bundle \
+        "$SCRATCH/root-$MODE/2026-01-01T00-00-01"
+      ;;
   esac
   "$SUPERVISOR" "$STATUS" "$APP_BUNDLE" -- "$@" <&3 &
   SUPERVISOR_PID=$!
@@ -750,6 +755,128 @@ run_mode_save_failure() {
   [ -f "$DEST/keep.txt" ] || fail_mode 'save-failure removed keep.txt'
 }
 
+seed_retention_bundle() {
+  ROOT=$1
+  NAME=$2
+  STATUS=$3
+  INCOMPLETE=$4
+  DIR="$ROOT/$NAME"
+  /bin/mkdir -p "$DIR"
+  /bin/chmod 700 "$DIR"
+  printf '{"schema_version":1,"kind":"capture","status":"%s"}\n' "$STATUS" \
+    > "$DIR/manifest.json"
+  /bin/chmod 600 "$DIR/manifest.json"
+  if [ "$INCOMPLETE" = yes ]; then
+    printf 'incomplete\n' > "$DIR/INCOMPLETE"
+    /bin/chmod 600 "$DIR/INCOMPLETE"
+  fi
+}
+
+seed_retention_root() {
+  ROOT=$1
+  /bin/mkdir -p "$ROOT"
+  /bin/chmod 700 "$ROOT"
+  for N in 01 02 03 04 05 06 07 08 09; do
+    seed_retention_bundle "$ROOT" "2026-01-01T00-00-$N" complete no
+  done
+  for N in 10 11 12; do
+    seed_retention_bundle "$ROOT" "2026-01-01T00-00-$N" recording yes
+  done
+  /bin/mkdir -p "$ROOT/not-a-bundle"
+  /bin/chmod 700 "$ROOT/not-a-bundle"
+}
+
+bundle_dir_count() {
+  ROOT=$1
+  COUNT=0
+  for DIR in "$ROOT"/*/; do
+    [ -d "$DIR" ] || continue
+    if [ -f "$DIR/manifest.json" ]; then
+      COUNT=$((COUNT + 1))
+    fi
+  done
+  printf '%s\n' "$COUNT"
+}
+
+is_seeded_bundle_name() {
+  case "$1" in
+    2026-01-01T00-00-0[1-9]|2026-01-01T00-00-1[0-2]) return 0 ;;
+  esac
+  return 1
+}
+
+new_writer_bundle() {
+  ROOT=$1
+  for DIR in "$ROOT"/*/; do
+    [ -d "$DIR" ] || continue
+    [ -f "$DIR/manifest.json" ] || continue
+    NAME=$(/usr/bin/basename "$DIR")
+    if ! is_seeded_bundle_name "$NAME"; then
+      printf '%s\n' "${DIR%/}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+assert_retention_seeded_removals() {
+  ROOT=$1
+  [ -d "$ROOT/2026-01-01T00-00-01" ] ||
+    fail_mode 'protected oldest finalized bundle was pruned'
+  for N in 02 03 04; do
+    [ ! -e "$ROOT/2026-01-01T00-00-$N" ] ||
+      fail_mode "seeded finalized bundle $N survived the prune"
+  done
+  for N in 01 05 06 07 08 09 10 11 12; do
+    [ -d "$ROOT/2026-01-01T00-00-$N" ] ||
+      fail_mode "seeded bundle $N was pruned unexpectedly"
+  done
+  [ -d "$ROOT/not-a-bundle" ] ||
+    fail_mode 'private non-bundle directory was pruned'
+}
+
+run_mode_retention_prune() {
+  MODE=retention-prune
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  seed_retention_root "$ROOT"
+  launch_mode "$MODE" "$ROOT" "$RESULT" "$FIXTURE"
+  wait_for_result "$RESULT"
+  assert_save_result_marker "$RESULT" "$MODE"
+  wait_for_termination
+  reap_mode
+  assert_retention_seeded_removals "$ROOT"
+  COUNT=$(bundle_dir_count "$ROOT")
+  [ "$COUNT" -eq 10 ] ||
+    fail_mode "retention-prune left $COUNT bundle directories"
+  NEW_BUNDLE=$(new_writer_bundle "$ROOT") ||
+    fail_mode 'retention-prune created no new writer bundle'
+  verify_bundle "$NEW_BUNDLE"
+  for N in 10 11 12; do
+    [ -f "$ROOT/2026-01-01T00-00-$N/INCOMPLETE" ] ||
+      fail_mode "incomplete bundle $N lost its INCOMPLETE marker"
+  done
+}
+
+run_mode_retention_prune_failure() {
+  MODE=retention-prune-failure
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  seed_retention_root "$ROOT"
+  launch_mode "$MODE" "$ROOT" "$RESULT" "$MISSING_CONTENT"
+  wait_for_result "$RESULT"
+  assert_save_result_marker "$RESULT" "$MODE"
+  wait_for_termination
+  reap_mode
+  assert_retention_seeded_removals "$ROOT"
+  COUNT=$(bundle_dir_count "$ROOT")
+  [ "$COUNT" -eq 10 ] ||
+    fail_mode "retention-prune-failure left $COUNT bundle directories"
+  FAIL_BUNDLE=$(new_writer_bundle "$ROOT") ||
+    fail_mode 'retention-prune-failure created no new failure bundle'
+  assert_failure_bundle "$FAIL_BUNDLE" content-read 3 no no "$MISSING_CONTENT"
+}
+
 run_mode_recovery_absent_root() {
   SUITE=$1
   MODE=recovery-absent-root
@@ -800,6 +927,8 @@ run_mode_save_report_new
 run_mode_save_report_existing
 run_mode_save_cancel
 run_mode_save_failure
+run_mode_retention_prune
+run_mode_retention_prune_failure
 
 run_mode limit
 LIMIT_BUNDLE=$(single_bundle "$SCRATCH/root-limit")
