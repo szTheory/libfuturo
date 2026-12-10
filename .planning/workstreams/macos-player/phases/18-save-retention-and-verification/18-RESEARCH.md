@@ -543,19 +543,22 @@ def verify_saved_pair(directory):
 | A4 | Pruning before failure-record creation is acceptable in addition to capture start. | Pattern 4 | If retention is defined strictly as capture-start only, failure bundles could exceed 10; deleting them is still the stated escape hatch. |
 | A5 | In normal AppKit use, a save-panel name matching an existing directory navigates into it rather than returning it, so the existing-folder save branch is mostly test-injected. | Pitfall 1, Open Question 1 | If AppKit returns the existing directory instead, the normal save flow may overwrite a user's existing pair where a new subfolder was expected. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **NSSavePanel cannot select a directory. Which save shape should the plan implement?**
+   - **RESOLVED:** Implement the folder-name convention (Panel URL = destination folder; create if absent; reuse if an existing real directory), recorded in `18-CONTEXT.md` "Decided autonomously" ("How NSSavePanel provides the destination folder"). This preserves every copy string, the default name, and the component inventory.
    - What we know: The approved UI-SPEC mandates `NSSavePanel` with a default folder name and folder-selection wording; the SDK says `NSSavePanel` returns a file URL and folder selection is `NSOpenPanel`'s `canChooseDirectories`.
    - What's unclear: Whether "the folder you choose" means a newly named folder or an existing folder selected in place.
    - Recommendation: Implement the folder-name convention (Panel URL = destination folder; create if absent; reuse if an existing real directory). This preserves every copy string, the default name, and the component inventory. If the maintainer intended literal existing-folder selection, amend the UI-SPEC to `NSOpenPanel` and drop the default folder name.
 
 2. **Should prune run for failure bundles as well as capture start?**
+   - **RESOLVED:** Prune before both creation paths so "at most 10 bundles are retained" is true; recorded in `18-CONTEXT.md` "Decided autonomously" ("When pruning runs").
    - What we know: RET-01 says "Starting a capture prunes"; failure bundles are a second bundle-creation path.
    - What's unclear: Whether the absolute 10-bundle cap is intended to include failure records.
    - Recommendation: Prune before both creation paths so "at most 10 bundles are retained" is true; the operation is silent and protects the inspected bundle either way.
 
 3. **How should the journey prove the inspected-bundle protection?**
+   - **RESOLVED:** Use a test-only protected-path injection plus one real action-state assertion; recorded in `18-CONTEXT.md` "Decided autonomously" ("How the inspected bundle is protected deterministically").
    - What we know: `inspectIncompleteDiagnostics:` reveals the first incomplete bundle; launch-time recovery offers can complicate a deterministic journey.
    - What's unclear: Whether the real inspect action is stable enough under the supervised launch, or a test-only protected-path injection is preferable.
    - Recommendation: Add `--test-inspected-bundle` for the journey and unit-test the store's protection for both finalized and incomplete bundles; optionally add one assertion that `inspectIncompleteDiagnostics:` sets the reference.
