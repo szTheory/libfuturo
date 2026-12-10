@@ -838,6 +838,122 @@ static BOOL lf_test_failure_empty_report(NSString *root) {
   return YES;
 }
 
+static BOOL lf_test_report_write_failure_capture(NSString *root) {
+  NSError *error = nil;
+  LFHostDiagnostics *writer = lf_test_writer(root, &error);
+  LF_CHECK(writer != nil, "report-write-capture: init");
+  LF_CHECK([writer appendEvent:lf_test_event(1U, @"advance-started")
+                         error:&error],
+           "report-write-capture: event");
+  [writer setReportWriteFailureForTesting:YES];
+  LF_CHECK(![writer finalizeWithReason:LFHostDiagnosticsStopUser
+                                status:@"complete"
+                                 error:&error],
+           "report-write-capture: finalize fails");
+  NSString *bundle = writer.bundleURL.path;
+  LF_CHECK(!writer.isActive, "report-write-capture: inactive");
+  LF_CHECK(lf_test_mode(bundle) == 0700,
+           "report-write-capture: bundle stays private");
+  LF_CHECK(lf_test_exists([bundle stringByAppendingPathComponent:@"INCOMPLETE"]),
+           "report-write-capture: incomplete marker");
+  LF_CHECK(lf_test_exists([bundle stringByAppendingPathComponent:@"events.jsonl"]),
+           "report-write-capture: sidecar readable");
+  LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"events.json"]),
+           "report-write-capture: no events json");
+  LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"summary.txt"]),
+           "report-write-capture: no summary");
+  LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"report.json"]),
+           "report-write-capture: no report json");
+  LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"report.txt"]),
+           "report-write-capture: no report text");
+  NSDictionary *manifest =
+      lf_test_json([bundle stringByAppendingPathComponent:@"manifest.json"]);
+  LF_CHECK([manifest[@"status"] isEqual:@"recording"],
+           "report-write-capture: manifest recording");
+  LF_CHECK([manifest[@"kind"] isEqual:@"capture"],
+           "report-write-capture: manifest kind");
+  return YES;
+}
+
+static BOOL lf_test_report_write_failure_capture_midpair(NSString *root) {
+  NSError *error = nil;
+  LFHostDiagnostics *writer = lf_test_writer(root, &error);
+  LF_CHECK(writer != nil, "report-write-capture-mid: init");
+  LF_CHECK([writer appendEvent:lf_test_event(1U, @"advance-started")
+                         error:&error],
+           "report-write-capture-mid: event");
+  [writer
+      setReportWriteFailureStageForTesting:
+          LFHostDiagnosticsReportWriteFailureBetweenReportWrites];
+  LF_CHECK(![writer finalizeWithReason:LFHostDiagnosticsStopUser
+                                status:@"complete"
+                                 error:&error],
+           "report-write-capture-mid: finalize fails");
+  NSString *bundle = writer.bundleURL.path;
+  LF_CHECK(!writer.isActive, "report-write-capture-mid: inactive");
+  LF_CHECK(lf_test_mode(bundle) == 0700,
+           "report-write-capture-mid: bundle stays private");
+  LF_CHECK(lf_test_exists([bundle stringByAppendingPathComponent:@"INCOMPLETE"]),
+           "report-write-capture-mid: incomplete marker");
+  LF_CHECK(lf_test_exists([bundle stringByAppendingPathComponent:@"events.jsonl"]),
+           "report-write-capture-mid: sidecar readable");
+  LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"report.json"]),
+           "report-write-capture-mid: no report json");
+  LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"report.txt"]),
+           "report-write-capture-mid: no report text");
+  return YES;
+}
+
+static BOOL lf_test_report_write_failure_failure(NSString *root) {
+  NSError *error = nil;
+  LFHostDiagnostics *writer =
+      lf_test_failure_writer(root, LFHostDiagnosticsFailureStageContentRead, 3,
+                             1, 0, nil, 0U, nil, &error);
+  LF_CHECK(writer != nil, "report-write-failure: init");
+  NSArray<NSDictionary<NSString *, id> *> *events =
+      @[ lf_test_failure_event(1U, @"open-failed") ];
+  [writer setReportWriteFailureForTesting:YES];
+  LF_CHECK(![writer finalizeFailureWithEvents:events error:&error],
+           "report-write-failure: finalize fails");
+  NSString *bundle = writer.bundleURL.path;
+  LF_CHECK(lf_test_mode(bundle) == 0700,
+           "report-write-failure: directory stays private");
+  for (NSString *name in @[
+         @"failure.json", @"summary.txt", @"manifest.json", @"report.json",
+         @"report.txt"
+       ]) {
+    LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:name]),
+             "report-write-failure: no partial evidence file");
+  }
+  return YES;
+}
+
+static BOOL lf_test_report_write_failure_failure_midpair(NSString *root) {
+  NSError *error = nil;
+  LFHostDiagnostics *writer =
+      lf_test_failure_writer(root, LFHostDiagnosticsFailureStageContentRead, 3,
+                             1, 0, nil, 0U, nil, &error);
+  LF_CHECK(writer != nil, "report-write-failure-mid: init");
+  NSArray<NSDictionary<NSString *, id> *> *events =
+      @[ lf_test_failure_event(1U, @"open-failed") ];
+  [writer
+      setReportWriteFailureStageForTesting:
+          LFHostDiagnosticsReportWriteFailureBetweenReportWrites];
+  LF_CHECK(![writer finalizeFailureWithEvents:events error:&error],
+           "report-write-failure-mid: finalize fails");
+  NSString *bundle = writer.bundleURL.path;
+  LF_CHECK(lf_test_mode(bundle) == 0700,
+           "report-write-failure-mid: directory stays private");
+  for (NSString *name in @[
+         @"failure.json", @"summary.txt", @"manifest.json", @"report.json",
+         @"report.txt"
+       ]) {
+    LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:name]),
+             "report-write-failure-mid: no partial evidence file");
+  }
+  return YES;
+}
+
 static BOOL lf_test_root_override(NSString *root) {
   NSString *filePath =
       [root stringByAppendingPathComponent:@"not-a-directory"];
@@ -949,6 +1065,10 @@ static BOOL lf_run_all(void) {
             lf_test_report_timing(root) &&
             lf_test_report_tail(root) &&
             lf_test_failure_empty_report(root) &&
+            lf_test_report_write_failure_capture(root) &&
+            lf_test_report_write_failure_capture_midpair(root) &&
+            lf_test_report_write_failure_failure(root) &&
+            lf_test_report_write_failure_failure_midpair(root) &&
             lf_test_root_override(root) &&
             lf_test_observer_idle() &&
             lf_test_profile_identity_derivation();

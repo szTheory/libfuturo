@@ -399,6 +399,78 @@ def write_bundle(root, files):
         os.chmod(path, 0o600)
 
 
+WRITER_CONSTANT_RE = re.compile(
+    r"^static const [A-Za-z0-9_ ]+ (kLFDiag[A-Za-z0-9_]+) = ([^;]+);",
+    re.MULTILINE)
+
+
+def parse_writer_expression(expression, name):
+    """Evaluate only decimal integers, `*`, and parentheses (or a
+    UINT64_C(...) wrapper) from one writer constant line. This is deliberately
+    not a general-purpose evaluator: any other character is rejected before a
+    value is produced."""
+    text = expression.strip()
+    if text.startswith("UINT64_C(") and text.endswith(")"):
+        text = text[len("UINT64_C("):-1]
+    text = re.sub(r"(\d)[uU]", r"\1", text)
+    if not re.fullmatch(r"[0-9*() ]+", text):
+        raise AssertionError(
+            "%s: unsupported writer expression %r" % (name, expression))
+
+    position = 0
+
+    def skip_spaces():
+        nonlocal position
+        while position < len(text) and text[position] == " ":
+            position += 1
+
+    def parse_primary():
+        nonlocal position
+        skip_spaces()
+        if position < len(text) and text[position] == "(":
+            position += 1
+            value = parse_product()
+            skip_spaces()
+            if position >= len(text) or text[position] != ")":
+                raise AssertionError("%s: unbalanced parenthesis" % name)
+            position += 1
+            return value
+        start = position
+        while position < len(text) and text[position].isdigit():
+            position += 1
+        if position == start:
+            raise AssertionError("%s: expected integer in %r"
+                                 % (name, expression))
+        return int(text[start:position])
+
+    def parse_product():
+        nonlocal position
+        value = parse_primary()
+        while True:
+            saved = position
+            skip_spaces()
+            if position < len(text) and text[position] == "*":
+                position += 1
+                value *= parse_primary()
+            else:
+                position = saved
+                return value
+
+    value = parse_product()
+    skip_spaces()
+    if position != len(text):
+        raise AssertionError("%s: trailing tokens in %r"
+                             % (name, expression))
+    return value
+
+
+def load_writer_constants():
+    source = (Path(__file__).resolve().parents[2]
+              / "src/macos-host/LFHostDiagnostics.m").read_text(encoding="utf-8")
+    return {match.group(1): match.group(2)
+            for match in WRITER_CONSTANT_RE.finditer(source)}
+
+
 class DiagnosticsEvidenceContractTests(unittest.TestCase):
     def setUp(self):
         self._temporary = tempfile.TemporaryDirectory()
@@ -1067,6 +1139,43 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
             self.assert_rejected(complete_with_frames(), "bundle-too-large")
         finally:
             de.MAX_BUNDLE_BYTES = original
+
+    # Test 11: verifier bounds are mechanically tied to the compiled writer.
+    def test_verifier_bounds_match_writer_constants(self):
+        constants = load_writer_constants()
+        expected = {
+            "kLFDiagMaxDurationNS":
+                de.MAX_DURATION_SECONDS * 1000 * 1000 * 1000,
+            "kLFDiagMaxEvents": de.MAX_EVENT_COUNT,
+            "kLFDiagMaxFrames": de.MAX_FRAME_PAIRS * 2,
+            "kLFDiagMaxDimension": de.MAX_IMAGE_DIMENSION,
+            "kLFDiagMaxImageBytes": de.MAX_IMAGE_BYTES,
+            "kLFDiagMaxEventsDocBytes": de.MAX_EVENTS_BYTES,
+            "kLFDiagMaxBundleBytes": de.MAX_BUNDLE_BYTES,
+            "kLFDiagFailureMaxEvents": de.MAX_FAILURE_EVENT_COUNT,
+            "kLFDiagReportMaxEvents": de.MAX_REPORT_EVENTS,
+            "kLFDiagMaxReportBytes": de.MAX_REPORT_BYTES,
+        }
+        for name, verifier_value in expected.items():
+            self.assertIn(name, constants,
+                          "%s is missing from LFHostDiagnostics.m" % name)
+            writer_value = parse_writer_expression(constants[name], name)
+            self.assertEqual(
+                writer_value, verifier_value,
+                "%s drifted: writer=%d verifier=%d"
+                % (name, writer_value, verifier_value))
+
+    def test_writer_expression_parser_rejects_non_arithmetic(self):
+        with self.assertRaises(AssertionError):
+            parse_writer_expression("sizeof(int)", "kLFDiagBogus")
+        with self.assertRaises(AssertionError):
+            parse_writer_expression("2048 + 1", "kLFDiagBogus")
+        self.assertEqual(
+            parse_writer_expression("UINT64_C(15000000000)", "kLFDiagX"),
+            15000000000)
+        self.assertEqual(
+            parse_writer_expression("2U * 1024U * 1024U", "kLFDiagY"),
+            2 * 1024 * 1024)
 
 
 if __name__ == "__main__":
