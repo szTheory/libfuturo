@@ -1570,6 +1570,7 @@ cleanup:
     (nullable void (^)(NSString *path))recorder;
 - (NSString *)lastAccessibilityAnnouncementForTest;
 - (NSUInteger)accessibilityAnnouncementCountForTest;
+- (NSAccessibilityPriorityLevel)lastAccessibilityAnnouncementPriorityForTest;
 - (NSDictionary *)diagnosticsManifestAtURL:(nullable NSURL *)url;
 - (BOOL)diagnosticsBundleIsCompleteAtURL:(nullable NSURL *)url
                           expectedStatus:(NSString *)status;
@@ -1901,6 +1902,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   NSString *_diagnosticsTestRevealedPath;
   NSURL *_diagnosticsTestFirstBundleURL;
   NSUInteger _diagnosticsTestAnnouncementBaseline;
+  BOOL _diagnosticsTestSaveDisabledChecked;
   CGFloat _diagnosticsTestFooterWidthBefore;
   CGFloat _diagnosticsTestMinimumWidthBefore;
   BOOL _diagnosticsRevealFailureForTesting;
@@ -1970,6 +1972,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   NSUInteger _testFeedbackTransitions;
   NSUInteger _testAccessibilityAnnouncements;
   NSString *_testLastAccessibilityAnnouncement;
+  NSAccessibilityPriorityLevel _testLastAccessibilityAnnouncementPriority;
   NSUInteger _testReadyTransitions;
   NSUInteger _testOpenActionInvocations;
   NSUInteger _testOpenPanelRequests;
@@ -4058,6 +4061,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       self.testDiagnosticsMode != LFHostTestDiagnosticsModeNone) {
     ++_testAccessibilityAnnouncements;
     _testLastAccessibilityAnnouncement = [announcement copy];
+    _testLastAccessibilityAnnouncementPriority = priority;
     lf_append_test_progress([NSString
         stringWithFormat:@"announcement: count=%lu text=%@\n",
                              (unsigned long)_testAccessibilityAnnouncements,
@@ -6411,6 +6415,15 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     return;
   }
 #if defined(LF_MACOS_HOST_TESTING)
+  if (self.testDiagnosticsMode == LFHostTestDiagnosticsModeSaveReportNew ||
+      self.testDiagnosticsMode ==
+          LFHostTestDiagnosticsModeSaveReportExisting ||
+      self.testDiagnosticsMode == LFHostTestDiagnosticsModeSaveFailure) {
+    lf_append_test_progress([NSString
+        stringWithFormat:@"save-source: path=%@\n", sourceBundleURL.path]);
+  }
+#endif
+#if defined(LF_MACOS_HOST_TESTING)
   if (_testSaveFailure) {
     _testSaveFailure = NO;
     [LFSupportReportExport
@@ -6576,6 +6589,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 
 - (NSUInteger)accessibilityAnnouncementCountForTest {
   return _testAccessibilityAnnouncements;
+}
+
+- (NSAccessibilityPriorityLevel)lastAccessibilityAnnouncementPriorityForTest {
+  return _testLastAccessibilityAnnouncementPriority;
 }
 
 - (NSDictionary *)diagnosticsManifestAtURL:(NSURL *)url {
@@ -7776,6 +7793,31 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     }
     case LFHostTestDiagnosticsModeSaveReportNew: {
       if (_diagnosticsTestPhase == 0U) {
+        if (!_diagnosticsTestSaveDisabledChecked) {
+          _diagnosticsTestSaveDisabledChecked = YES;
+          /* Before any report exists, Save is disabled and an invocation says
+             so at medium priority without touching the filesystem. */
+          if ([self validateMenuItem:_saveMenuItem]) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+          [self saveSupportReport:nil];
+          if (_savePanel != nil || _errorAlert != nil ||
+              ![[self lastAccessibilityAnnouncementForTest]
+                  isEqualToString:
+                      @"No support report is available to save."] ||
+              [self lastAccessibilityAnnouncementPriorityForTest] !=
+                  NSAccessibilityPriorityMedium) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+          if (self.testSavePath.length > 0U &&
+              [NSFileManager.defaultManager
+                  fileExistsAtPath:self.testSavePath]) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+        }
         NSURL *bundleURL = nil;
         @synchronized(self) {
           bundleURL = _lastSupportReportBundleURL;
@@ -7793,7 +7835,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
             return;
           }
           /* Stop in the same tick so the completed capture records zero
-             events, then save the finalized pair. */
+             events. */
           [self toggleDiagnostics:nil];
           if (_diagnosticsActive) {
             [self finishDiagnosticsTestWithSuccess:NO];
@@ -7808,6 +7850,33 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         return;
       }
       if (_diagnosticsTestPhase == 1U) {
+        /* Save stays available for the earlier completed report while a new
+           capture records; it does not depend on the recording state. */
+        if (!_diagnosticsActive) {
+          if (![self canStartDiagnostics]) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+          [self toggleDiagnostics:nil];
+          if (!_diagnosticsActive) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+        }
+        const BOOL enabledWhileRecording =
+            [self supportReportPairIsReadable] &&
+            [self validateMenuItem:_saveMenuItem];
+        [self toggleDiagnostics:nil];
+        const BOOL stopped = !_diagnosticsActive;
+        if (!enabledWhileRecording || !stopped) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestPhase = 2U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 2U) {
         if (![self supportReportPairIsReadable] ||
             ![self validateMenuItem:_saveMenuItem]) {
           [self finishDiagnosticsTestWithSuccess:NO];
@@ -7822,11 +7891,11 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         }
         /* A second invocation while the panel is pending is ignored. */
         [self saveSupportReport:nil];
-        _diagnosticsTestPhase = 2U;
+        _diagnosticsTestPhase = 3U;
         _diagnosticsTestPhaseStartNS = now;
         return;
       }
-      if (_diagnosticsTestPhase == 2U) {
+      if (_diagnosticsTestPhase == 3U) {
         if (_savePanel != nil) {
           if (phaseElapsed >= 12.0) {
             [self finishDiagnosticsTestWithSuccess:NO];
@@ -7850,13 +7919,18 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                 _diagnosticsTestAnnouncementBaseline + 1U &&
             [[self lastAccessibilityAnnouncementForTest]
                 isEqualToString:expectedAnnouncement] &&
+            [self lastAccessibilityAnnouncementPriorityForTest] ==
+                NSAccessibilityPriorityMedium &&
             _errorAlert == nil &&
+            [[self defaultSaveParentDirectory].path
+                isEqualToString:
+                    [self.testSavePath stringByDeletingLastPathComponent]] &&
             [entrySet isEqualToSet:
                           [NSSet setWithArray:@[
                             @"report.txt", @"report.json"
                           ]]];
         [self finishDiagnosticsTestWithSuccess:passed];
-        _diagnosticsTestPhase = 3U;
+        _diagnosticsTestPhase = 4U;
         return;
       }
       return;
@@ -7924,6 +7998,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                 _diagnosticsTestAnnouncementBaseline + 1U &&
             [[self lastAccessibilityAnnouncementForTest]
                 isEqualToString:expectedAnnouncement] &&
+            [self lastAccessibilityAnnouncementPriorityForTest] ==
+                NSAccessibilityPriorityMedium &&
             _errorAlert == nil;
         [self finishDiagnosticsTestWithSuccess:passed];
         _diagnosticsTestPhase = 3U;
@@ -8054,6 +8130,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
             [[self lastAccessibilityAnnouncementForTest]
                 isEqualToString:@"The support report could not be saved. "
                                 @"Choose another folder and try again."] &&
+            [self lastAccessibilityAnnouncementPriorityForTest] ==
+                NSAccessibilityPriorityMedium &&
             _errorAlert == nil;
         [self finishDiagnosticsTestWithSuccess:passed];
         _diagnosticsTestPhase = 3U;

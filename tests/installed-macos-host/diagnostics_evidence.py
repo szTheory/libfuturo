@@ -960,6 +960,224 @@ def _validate_report_text(text: str, report: dict[str, Any]) -> None:
         raise ValueError("report-text")
 
 
+# Standalone saved-pair contract. A save destination holds report.txt and
+# report.json directly (no manifest, summary, or bundle markers). Unrelated
+# files the user already had in the folder are allowed; any additional report
+# artifact, hidden staging/backup entry, or bundle marker is rejected.
+SAVED_PAIR_FILES = {"report.txt", "report.json"}
+SAVED_BUNDLE_ARTIFACTS = {
+    "manifest.json", "summary.txt", "events.json", "events.jsonl",
+    "INCOMPLETE", "failure.json", "frames",
+}
+SAVED_REPORT_STATUSES = COMPLETE_STATUSES | {"complete"}
+SAVED_FAILURE_KEYS = {
+    "stage", "stage_description", "error", "core_message",
+}
+
+
+def _validate_report_tail_events(events: Any) -> list[dict[str, Any]]:
+    """Validate the report's included event tail without requiring global
+    sequence continuity: the saved report carries only the last N events, so
+    the first event_seq may be greater than one."""
+    if not isinstance(events, list) or len(events) > MAX_REPORT_EVENTS:
+        raise ValueError("report-events")
+    previous_time = 0
+    previous_seq = 0
+    for event in events:
+        if not isinstance(event, dict) or set(event) != EVENT_KEYS:
+            raise ValueError("event-fields")
+        if (not _is_int(event["event_seq"]) or event["event_seq"] <= 0
+                or not _is_int(event["monotonic_ns"])
+                or event["monotonic_ns"] <= 0
+                or event["event_type"] not in EVENT_TYPES):
+            raise ValueError("event-record")
+        if event["event_seq"] <= previous_seq:
+            raise ValueError("event-sequence")
+        if event["monotonic_ns"] < previous_time:
+            raise ValueError("event-time-order")
+        previous_seq = event["event_seq"]
+        previous_time = event["monotonic_ns"]
+        for name in ("guest_advance_id", "guest_frame_sequence",
+                     "host_callback_id"):
+            value = event[name]
+            if value is not None and (not _is_int(value) or value <= 0):
+                raise ValueError("event-" + name)
+        event_type = event["event_type"]
+        advance = event["guest_advance_id"]
+        frame_sequence = event["guest_frame_sequence"]
+        callback = event["host_callback_id"]
+        if event_type in {"audio-output", "audio-submitted"}:
+            if advance is None or frame_sequence != advance:
+                raise ValueError("event-audio-frame-sequence")
+        if event_type in {"render-started", "render-completed"}:
+            if advance is None or frame_sequence != advance or callback is None:
+                raise ValueError("event-render-identity")
+        if event_type in {"audio-submitted", "invalidation-scheduled"}:
+            if callback is None:
+                raise ValueError("event-host-callback-id")
+        if (event_type == "invalidation-scheduled"
+                and frame_sequence is not None
+                and advance != frame_sequence):
+            raise ValueError("event-invalidation-frame-sequence")
+    return events
+
+
+def _validate_standalone_failure(failure: Any) -> None:
+    if not isinstance(failure, dict):
+        raise ValueError("failure-fields")
+    if "stage" not in failure or "error" not in failure:
+        raise ValueError("failure-fields")
+    if not set(failure) <= SAVED_FAILURE_KEYS:
+        raise ValueError("failure-fields")
+    if failure["stage"] not in FAILURE_STAGES:
+        raise ValueError("failure-stage")
+    if not _bounded_identity(failure["stage_description"], 256):
+        raise ValueError("failure-stage-description")
+    error = failure["error"]
+    if not isinstance(error, dict) or not set(error) <= FAILURE_ERROR_KEYS:
+        raise ValueError("failure-error")
+    if not _is_int(error.get("code")) or error["code"] <= 0:
+        raise ValueError("failure-error")
+    for key in ("underlying_code", "core_status"):
+        if key in error and (not _is_int(error[key]) or error[key] <= 0):
+            raise ValueError("failure-error")
+    if "core_message" in failure:
+        message = failure["core_message"]
+        if (not isinstance(message, str) or not message
+                or len(message.encode("utf-8")) > MAX_FAILURE_MESSAGE_BYTES):
+            raise ValueError("failure-message")
+
+
+def _validate_standalone_report(report: Any) -> None:
+    """Validate a report.json copied out of a bundle into a user folder."""
+    if not isinstance(report, dict):
+        raise ValueError("report-fields")
+    allowed = REPORT_KEYS_REQUIRED | REPORT_KEYS_OPTIONAL
+    if not REPORT_KEYS_REQUIRED <= set(report) or set(report) - allowed:
+        raise ValueError("report-fields")
+    if (not _is_int(report["report_schema"])
+            or report["report_schema"] != REPORT_SCHEMA_VERSION):
+        raise ValueError("report-schema")
+    kind = report["kind"]
+    if kind not in MANIFEST_KINDS:
+        raise ValueError("report-kind")
+    status = report["status"]
+    if not isinstance(status, str) or status not in SAVED_REPORT_STATUSES:
+        raise ValueError("report-status")
+    if kind == "failure" and status != "complete":
+        raise ValueError("report-status")
+    if not isinstance(report["generated"], str) or not _ISO8601.match(
+            report["generated"]):
+        raise ValueError("report-generated")
+    app = report["app"]
+    if (not isinstance(app, dict) or set(app) != APP_KEYS
+            or not _bounded_identity(app["version"], 128)
+            or not _bounded_identity(app["build_revision"], 128)):
+        raise ValueError("report-app")
+    if not _bounded_identity(report["profile"], 256):
+        raise ValueError("report-profile")
+    if "content" in report:
+        content = report["content"]
+        if (not isinstance(content, dict) or set(content) != CONTENT_KEYS
+                or not _bounded_identity(content["kind"], 64)
+                or not _sha256(content["sha256"])
+                or not _is_int(content["byte_length"])
+                or not 0 < content["byte_length"] <= 64 * 1024 * 1024):
+            raise ValueError("report-content")
+    if "failure" in report:
+        if kind != "failure":
+            raise ValueError("report-failure")
+        _validate_standalone_failure(report["failure"])
+    elif kind == "failure":
+        raise ValueError("report-failure")
+
+    bounds = report["bounds"]
+    if not isinstance(bounds, dict) or set(bounds) != REPORT_BOUNDS_KEYS:
+        raise ValueError("report-bounds")
+    for key in REPORT_BOUNDS_KEYS:
+        if not _is_int(bounds[key]) or bounds[key] < 0:
+            raise ValueError("report-bounds")
+    if (bounds["max_duration_seconds"] != MAX_DURATION_SECONDS
+            or bounds["max_events"] != MAX_REPORT_EVENTS
+            or bounds["max_frames"] != MAX_REPORT_FRAMES):
+        raise ValueError("report-bounds")
+    if bounds["duration_seconds"] > MAX_DURATION_SECONDS:
+        raise ValueError("report-bounds")
+    if bounds["events_included"] > bounds["events_recorded"]:
+        raise ValueError("report-bounds")
+    if bounds["events_included"] > MAX_REPORT_EVENTS:
+        raise ValueError("report-bounds")
+    if bounds["frames_recorded"] > MAX_FRAME_PAIRS * 2:
+        raise ValueError("report-bounds")
+
+    timing = report["timing"]
+    if not isinstance(timing, dict) or set(timing) != REPORT_TIMING_KEYS:
+        raise ValueError("report-timing")
+    if timing["units"] != "milliseconds" or timing["boundary"] != REPORT_BOUNDARY:
+        raise ValueError("report-timing")
+    if not _is_int(timing["frame_total"]) or timing["frame_total"] < 0:
+        raise ValueError("report-timing")
+    for _, key in REPORT_METRIC_FIELDS:
+        _validate_metric(timing[key])
+    if (not _is_int(timing["dropped_audio_intervals"])
+            or timing["dropped_audio_intervals"] < 0):
+        raise ValueError("report-timing")
+
+    events = _validate_report_tail_events(report["events"])
+    if len(events) != bounds["events_included"]:
+        raise ValueError("report-events")
+    # The saved report carries only a tail, so timing can be recomputed only
+    # when every recorded event is included.
+    if bounds["events_recorded"] == bounds["events_included"]:
+        if timing != compute_timing(events):
+            raise ValueError("report-timing-mismatch")
+    elif timing["frame_total"] < 0:
+        raise ValueError("report-timing")
+
+
+def verify_saved_pair(directory: str | os.PathLike[str], *,
+                      content_sentinel: str | None = None) -> dict[str, Any]:
+    """Validate a standalone saved report pair and return bounded facts."""
+    root = Path(directory)
+    info = os.lstat(root)
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+        raise ValueError("saved-directory")
+    entries = set(os.listdir(root))
+    missing = SAVED_PAIR_FILES - entries
+    if missing:
+        raise ValueError("saved-missing-report")
+    for name in entries:
+        if name.startswith("."):
+            raise ValueError("saved-hidden-entry")
+        if name in SAVED_BUNDLE_ARTIFACTS:
+            raise ValueError("saved-extra-report-artifact")
+        if name not in SAVED_PAIR_FILES and name.startswith("report"):
+            raise ValueError("saved-extra-report-artifact")
+    sentinels = _sentinel_tokens(content_sentinel)
+    report_json = _read_private_regular_file(
+        root / "report.json", MAX_REPORT_BYTES, "report-file")
+    report_text_bytes = _read_private_regular_file(
+        root / "report.txt", MAX_REPORT_BYTES, "report-file")
+    _scan_raw("report.json", report_json, sentinels, False)
+    _scan_raw("report.txt", report_text_bytes, sentinels, False)
+    try:
+        report_json_text = report_json.decode("utf-8")
+        report_text = report_text_bytes.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValueError("privacy-binary-content") from error
+    _scan_text(report_json_text, sentinels, _TRUSTED_REPORT_LINES)
+    _scan_text(report_text, sentinels, _TRUSTED_REPORT_LINES)
+    report = _load_json(report_json, "report-json")
+    _validate_standalone_report(report)
+    _validate_report_text(report_text, report)
+    return {
+        "status": report["status"],
+        "kind": report["kind"],
+        "events": len(report["events"]),
+    }
+
+
+
 def _sentinel_tokens(content_sentinel: str | None) -> set[str]:
     if content_sentinel is None:
         return set()
@@ -1355,6 +1573,10 @@ def main(argv: list[str] | None = None) -> int:
     verify = commands.add_parser("verify", help="validate a diagnostics bundle")
     verify.add_argument("bundle")
     verify.add_argument("--content-sentinel")
+    verify_save = commands.add_parser(
+        "verify-save", help="validate a standalone saved report pair")
+    verify_save.add_argument("directory")
+    verify_save.add_argument("--content-sentinel")
     args = parser.parse_args(argv)
     if args.command == "verify":
         try:
@@ -1369,6 +1591,19 @@ def main(argv: list[str] | None = None) -> int:
         print(
             f"diagnostics_evidence: status=pass shape={state} "
             f"events={result['events']} frames={result['frames']}")
+        return 0
+    if args.command == "verify-save":
+        try:
+            result = verify_saved_pair(
+                args.directory, content_sentinel=args.content_sentinel)
+        except (OSError, ValueError, UnicodeError) as error:
+            stage = str(error).split(":", 1)[0].replace(" ", "-")[:64]
+            print(f"diagnostics_evidence: status=fail stage={stage}",
+                  file=sys.stderr)
+            return 1
+        print(
+            f"diagnostics_evidence: status=pass shape=saved "
+            f"kind={result['kind']} events={result['events']}")
         return 0
     return 2
 
