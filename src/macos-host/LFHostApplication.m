@@ -2762,8 +2762,10 @@ cleanup:
   const CGFloat mutedWidth = ceil(_statusLabel.fittingSize.width);
   _statusLabel.stringValue = [self audioFooterTextForMutedState:NO recording:YES];
   const CGFloat recordingWidth = ceil(_statusLabel.fittingSize.width);
+  _statusLabel.stringValue = [self audioFooterTextForMutedState:YES recording:YES];
+  const CGFloat mutedRecordingWidth = ceil(_statusLabel.fittingSize.width);
   _statusLabel.stringValue = savedText;
-  return MAX(MAX(onWidth, mutedWidth), recordingWidth);
+  return MAX(MAX(MAX(onWidth, mutedWidth), recordingWidth), mutedRecordingWidth);
 }
 - (CGFloat)minimumMuteButtonWidth {
   if (_muteButton == nil) {
