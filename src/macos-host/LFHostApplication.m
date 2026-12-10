@@ -5822,31 +5822,6 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     [self presentDiagnosticsAlert:LFDiagnosticsAlertStartFailure];
     return;
   }
-  NSArray<NSURL *> *protecting = nil;
-  if (_inspectedDiagnosticsBundleURL != nil) {
-    protecting = @[ _inspectedDiagnosticsBundleURL ];
-  }
-#if defined(LF_MACOS_HOST_TESTING)
-  const NSUInteger pruneAnnouncementsBefore =
-      [self accessibilityAnnouncementCountForTest];
-  NSString *pruneFooterBefore =
-      [self diagnosticsFooterAccessibilityLabelForTest];
-#endif
-  /* Prune before creating the new bundle, so the bundle being created can never
-     be selected and the absolute cap holds after creation. */
-  (void)[LFHostDiagnosticsStore pruneRootURL:rootURL
-                                leavingAtMost:9U
-                                  protecting:protecting];
-#if defined(LF_MACOS_HOST_TESTING)
-  _testPruneAnnouncementDelta =
-      [self accessibilityAnnouncementCountForTest] - pruneAnnouncementsBefore;
-  NSString *pruneFooterAfter =
-      [self diagnosticsFooterAccessibilityLabelForTest];
-  _testPruneFooterChanged = !(pruneFooterBefore == pruneFooterAfter ||
-                              [pruneFooterBefore
-                                  isEqualToString:pruneFooterAfter]);
-  _testPruneRecorded = YES;
-#endif
   NSString *appVersion =
       NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"];
   if (appVersion.length == 0U) {
@@ -5873,6 +5848,34 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     [self presentDiagnosticsAlert:LFDiagnosticsAlertStartFailure];
     return;
   }
+  /* Prune only after the replacement bundle exists, so a failed start never
+     deletes older evidence without a replacement. The new bundle and the
+     inspected bundle are protected, so pruning can never select them and the
+     absolute cap still holds after creation. */
+  NSMutableArray<NSURL *> *protecting = [NSMutableArray array];
+  if (_inspectedDiagnosticsBundleURL != nil) {
+    [protecting addObject:_inspectedDiagnosticsBundleURL];
+  }
+  [protecting addObject:writer.bundleURL];
+#if defined(LF_MACOS_HOST_TESTING)
+  const NSUInteger pruneAnnouncementsBefore =
+      [self accessibilityAnnouncementCountForTest];
+  NSString *pruneFooterBefore =
+      [self diagnosticsFooterAccessibilityLabelForTest];
+#endif
+  (void)[LFHostDiagnosticsStore pruneRootURL:rootURL
+                                leavingAtMost:9U
+                                  protecting:protecting];
+#if defined(LF_MACOS_HOST_TESTING)
+  _testPruneAnnouncementDelta =
+      [self accessibilityAnnouncementCountForTest] - pruneAnnouncementsBefore;
+  NSString *pruneFooterAfter =
+      [self diagnosticsFooterAccessibilityLabelForTest];
+  _testPruneFooterChanged = !(pruneFooterBefore == pruneFooterAfter ||
+                              [pruneFooterBefore
+                                  isEqualToString:pruneFooterAfter]);
+  _testPruneRecorded = YES;
+#endif
   @synchronized(self) {
     _diagnostics = writer;
     _diagnosticsActive = YES;
@@ -6141,33 +6144,6 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
   NSError *rootError = nil;
   NSURL *rootURL = [self diagnosticsRootURLCreatingIfNeeded:&rootError];
-  if (rootURL != nil) {
-    NSArray<NSURL *> *protecting = nil;
-    if (_inspectedDiagnosticsBundleURL != nil) {
-      protecting = @[ _inspectedDiagnosticsBundleURL ];
-    }
-#if defined(LF_MACOS_HOST_TESTING)
-    const NSUInteger pruneAnnouncementsBefore =
-        [self accessibilityAnnouncementCountForTest];
-    NSString *pruneFooterBefore =
-        [self diagnosticsFooterAccessibilityLabelForTest];
-#endif
-    /* The failure record is a second bundle-creation path; prune before writing
-       it so the absolute cap also holds for failure bundles. */
-    (void)[LFHostDiagnosticsStore pruneRootURL:rootURL
-                                  leavingAtMost:9U
-                                    protecting:protecting];
-#if defined(LF_MACOS_HOST_TESTING)
-    _testPruneAnnouncementDelta =
-        [self accessibilityAnnouncementCountForTest] - pruneAnnouncementsBefore;
-    NSString *pruneFooterAfter =
-        [self diagnosticsFooterAccessibilityLabelForTest];
-    _testPruneFooterChanged = !(pruneFooterBefore == pruneFooterAfter ||
-                                [pruneFooterBefore
-                                    isEqualToString:pruneFooterAfter]);
-    _testPruneRecorded = YES;
-#endif
-  }
   NSString *appVersion =
       NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"];
   if (appVersion.length == 0U) {
@@ -6217,6 +6193,34 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                     coreMessage:error.localizedDescription
                          error:&initError];
     if (writer != nil) {
+      /* Prune only after the replacement failure bundle exists, so a failed
+         init never deletes older evidence without a replacement. The new and
+         inspected bundles are protected. */
+      NSMutableArray<NSURL *> *protecting = [NSMutableArray array];
+      if (_inspectedDiagnosticsBundleURL != nil) {
+        [protecting addObject:_inspectedDiagnosticsBundleURL];
+      }
+      [protecting addObject:writer.bundleURL];
+#if defined(LF_MACOS_HOST_TESTING)
+      const NSUInteger pruneAnnouncementsBefore =
+          [self accessibilityAnnouncementCountForTest];
+      NSString *pruneFooterBefore =
+          [self diagnosticsFooterAccessibilityLabelForTest];
+#endif
+      (void)[LFHostDiagnosticsStore pruneRootURL:rootURL
+                                    leavingAtMost:9U
+                                      protecting:protecting];
+#if defined(LF_MACOS_HOST_TESTING)
+      _testPruneAnnouncementDelta =
+          [self accessibilityAnnouncementCountForTest] -
+          pruneAnnouncementsBefore;
+      NSString *pruneFooterAfter =
+          [self diagnosticsFooterAccessibilityLabelForTest];
+      _testPruneFooterChanged = !(pruneFooterBefore == pruneFooterAfter ||
+                                  [pruneFooterBefore
+                                      isEqualToString:pruneFooterAfter]);
+      _testPruneRecorded = YES;
+#endif
       NSError *finalizeError = nil;
       if ([writer finalizeFailureWithEvents:events error:&finalizeError]) {
         @synchronized(self) {
@@ -8450,6 +8454,23 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
             [NSURL fileURLWithPath:self.testInspectedBundlePath
                        isDirectory:YES];
         _inspectedDiagnosticsBundleURL = protectedURL;
+        NSURL *rootURL = [self diagnosticsRootURLForScanning];
+        /* Negative path: when the replacement writer cannot initialize, older
+           evidence must not be pruned. Force the init failure through the
+           diagnostics root override; the app-visible root is untouched. */
+        [LFHostDiagnostics
+            setDiagnosticsRootURLForTesting:
+                [NSURL fileURLWithPath:
+                           @"/dev/null/libfuturo-diagnostics-invalid"]];
+        [self toggleDiagnostics:nil];
+        const BOOL failedStart = !_diagnosticsActive && _diagnostics == nil;
+        [LFHostDiagnostics setDiagnosticsRootURLForTesting:nil];
+        const NSUInteger countAfterFailedStart =
+            [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL].count;
+        if (!failedStart || countAfterFailedStart != 10U) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
         /* Start and immediately stop in one tick so the capture records no
            events; the prune happens at capture start. */
         [self toggleDiagnostics:nil];
@@ -8462,7 +8483,6 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           [self finishDiagnosticsTestWithSuccess:NO];
           return;
         }
-        NSURL *rootURL = [self diagnosticsRootURLForScanning];
         const NSUInteger bundleCount =
             [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL].count;
         const BOOL protectedExists = [[NSFileManager defaultManager]
