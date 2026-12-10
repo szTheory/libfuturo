@@ -33,7 +33,7 @@ Requirements for Shareable Player Support Reports. Each maps to a roadmap phase.
 
 - [x] **PRIV-03**: Support reports and failure records exclude ROM/save bytes, raw content paths or filenames, credentials, and unrelated machine identifiers; content is identified only by digest and bounded length, and no upload, network, or screen-capture surface is linked.
 - [x] **VER-01**: The canonical installed-player route proves report generation, failure-path capture, clipboard and save output, pruning, and delete-all through injectable seams, with a contract verifier that accepts the new record shapes and rejects malformed, over-limit, or foreign variants.
-- [ ] **VER-02**: Product-boundary checks prove the shipped binary exposes the new controls and approved copy, links no upload/network/capture surface, and keeps the diagnostics test route out of the product.
+- [x] **VER-02**: Product-boundary checks prove the shipped binary exposes the new controls and approved copy, links no upload/network/capture surface, and keeps the diagnostics test route out of the product.
 
 ## Future Requirements
 
@@ -71,7 +71,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | RET-02 | Phase 18 | Complete |
 | PRIV-03 | Phase 17 | Complete |
 | VER-01 | Phase 18 | Complete |
-| VER-02 | Phase 19 | Pending |
+| VER-02 | Phase 19 | Complete |
 
 **Coverage:**
 - v1.6 requirements: 12 total

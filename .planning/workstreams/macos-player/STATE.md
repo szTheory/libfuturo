@@ -4,18 +4,18 @@ milestone: v1.6
 milestone_name: Shareable Player Support Reports
 current_phase: 19
 current_phase_name: Product Boundary and Documentation Closure
-current_plan: 3
-status: planning
-stopped_at: Phase 18 complete, ready to plan Phase 19
-last_updated: "2026-12-10T21:39:53.178Z"
+current_plan: 1
+status: verifying
+stopped_at: Completed 19-01-PLAN.md
+last_updated: "2026-12-10T22:28:56.003Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 18 complete, transitioned to Phase 19
-state_head: 7331e9122c9435bb87a64ad3586321db630ba00d
+last_activity_desc: Phase 19 execution started
+state_head: ae8953bb5484e8855aa6f102140882c647830b4b
 progress:
   total_phases: 4
   completed_phases: 3
-  total_plans: 9
-  completed_plans: 9
+  total_plans: 10
+  completed_plans: 10
   percent: 75
 ---
 
@@ -26,16 +26,16 @@ progress:
 See the [v1.6 roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [accepted diagnostics due diligence](research/v1.5-player-repro-diagnostics/DUE-DILIGENCE.md). The [project context](../../PROJECT.md) and [v1.5 milestone audit](milestones/v1.5-MILESTONE-AUDIT.md) preserve the existing project direction and installed Experimental NES baseline.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 18 — Save, Retention, and Verification
+**Current focus:** Phase 19 — Product Boundary and Documentation Closure
 
 Keep AWS identifiers, account details, credentials, raw output, and certificate fingerprints out of this repository. See [08-TARGET-ACQUISITION.md](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-TARGET-ACQUISITION.md) and [AMI bootstrap research](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-AMI-BOOTSTRAP-RESEARCH.md).
 
 ## Current Position
 
-Phase: 19 — Product Boundary and Documentation Closure
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-10 — Phase 18 complete, transitioned to Phase 19
+Phase: 19 (Product Boundary and Documentation Closure) — EXECUTING
+Plan: 1 of 1
+Status: Phase complete — ready for verification
+Last activity: 2026-12-10 — Phase 19 execution started
 
 
 ## Progress
@@ -43,7 +43,7 @@ Last activity: 2026-12-10 — Phase 18 complete, transitioned to Phase 19
 **Progress:** [████████░░] 75%
 **Phases Complete:** 0 of 4
 **Plans Complete:** 6 of 9 total v1.6 plans.
-**Current Plan:** 3
+**Current Plan:** 1
 
 ## Performance Metrics
 
@@ -73,11 +73,12 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 | Phase 18 P01 | not-measured | 3 tasks | 9 files |
 | Phase 18 P02 | not-measured | 2 tasks | 7 files |
 | Phase 18 P03 | not-measured | 3 tasks | 10 files |
+| Phase 19 P01 | not-measured | 3 tasks | 3 files |
 
 ## Session Continuity
 
-**Last session:** 2026-12-10T20:22:59.513Z
-**Stopped At:** Phase 18 complete, ready to plan Phase 19
+**Last session:** 2026-12-10T22:28:55.579Z
+**Stopped At:** Completed 19-01-PLAN.md
 **Resume File:** None
 **Next actor:** Executor for Phase 18
 **Next command:** $gsd-execute-phase 18 --ws macos-player
@@ -152,6 +153,9 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - [Phase 18]: Whole-bundle removal renames to a hidden quarantine, deletes with FTS_PHYSICAL, and restores the original name on failure; non-bundle files and the root are never touched.
 - [Phase 18]: Delete-all removes enumerated real bundles only, sums regular-file bytes for fully removed bundles, and rmdir's the root only when empty.
 - [Phase 18]: Arm state is in-process and disarms on Start/Stop, Inspect, Copy, Save, and capture start; verify-save validates failure reports with the failure-event shape.
+- [Phase 19]: Pin excluded-surface facts with unique single-line phrases so earlier prose cannot satisfy a new docs pin.
+- [Phase 19]: Prove launch idleness statically: exactly one _objc_msgSend$startDiagnosticsCapture reference, inside toggleDiagnostics:, and none in applicationDidFinishLaunching: or startHost.
+- [Phase 19]: Add four calibration mutations (missing support copy, stripped support selector, reintroduced crash handler, launch-time capture) for 19 total.
 
 ## Verified Evidence and Remaining Gates
 
