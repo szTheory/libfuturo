@@ -214,7 +214,7 @@ check_docs() {
     'Save Support Report'
     'the folder you choose'
     'Cancelling writes nothing'
-    'no partial pair'
+    'rolls back to the prior pair'
     'At most 10 diagnostics bundles are retained'
     'oldest finalized bundles are pruned first'
     'only after every finalized bundle is gone'

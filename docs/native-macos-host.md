@@ -400,11 +400,14 @@ valid copy source. The action performs no upload or network action.
 
 **Game > Save Support Report…** writes `report.txt` and `report.json` into
 the folder you choose and confirms with a non-modal announcement naming the
-folder. Cancelling writes nothing and creates no folder. A failed save leaves
-no partial pair: the two files are staged and published atomically, and an
-existing pair is replaced as a unit. The saved pair carries the same digest and
-bounded byte length as the bundle pair, and the action performs no upload or
-network action.
+folder. Cancelling writes nothing and creates no folder. When the folder does
+not exist yet, the pair is staged in a temporary directory and published with a
+single atomic rename. When the chosen folder already holds a pair, the prior
+pair is backed up, the new files are staged, and the two files are then renamed
+into place one at a time; a handled failure rolls back to the prior pair, but a
+crash between the renames can briefly leave a mixed pair or hidden
+staging/backup files. The saved pair carries the same digest and bounded byte
+length as the bundle pair, and the action performs no upload or network action.
 
 At most 10 diagnostics bundles are retained. Pruning runs before a new bundle
 is created: oldest finalized bundles are pruned first, and incomplete bundles
