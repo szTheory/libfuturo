@@ -56,6 +56,15 @@ require_local_diagnostics_text() {
     fail "Local diagnostics section is missing a required fact: $text"
 }
 
+require_status_limits_text() {
+  local text="$1"
+  local section
+  section="$(awk '/^## Development status and limits$/{f=1;next} f&&/^## /{exit} f' \
+    "$DOC_PATH")"
+  grep -Fq -- "$text" <<< "$section" ||
+    fail "Development status and limits section is missing a required fact: $text"
+}
+
 check_docs() {
   [[ -f "$DOC_PATH" ]] || fail "product documentation is missing"
   require_doc_text './scripts/check-macos-player.sh --build'
@@ -225,9 +234,37 @@ check_docs() {
     'second confirmation step'
     'the total bytes removed'
     'does not reveal anything in Finder'
+    'local-only and user-triggered'
+    'no upload path'
+    'no network listener or server'
+    'no telemetry'
+    'no automatic background reporting'
+    'no analytics'
+    'no logging dependency'
+    'no crash handler'
+    'no crash-reporting SDK'
+    'no crash dump'
+    'no postmortem attach'
+    'no screen capture, no system screen-recording permission'
+    'no WindowServer recording'
+    'Starting the app does not start a capture'
+    'the only capture start is the'
+    'Inspect Incomplete Diagnostics'
   )
   for local_pin in "${local_diagnostics_pins[@]}"; do
     require_local_diagnostics_text "$local_pin"
+  done
+  local status_limits_pins=(
+    'checked statically on the signed product-only'
+    'four support controls'
+    'link no upload, network, screen-capture, or crash-handler surface'
+    '`startDiagnosticsCapture` only from the'
+    '`--test-diagnostics` route'
+    'LF_MACOS_HOST_TESTING` seam are excluded'
+    'opens its picker and terminates cleanly'
+  )
+  for status_pin in "${status_limits_pins[@]}"; do
+    require_status_limits_text "$status_pin"
   done
   # Failure-record and abnormal-exit recovery surfaces.
   require_doc_text 'content-read'

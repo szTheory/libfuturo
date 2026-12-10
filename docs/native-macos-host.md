@@ -433,6 +433,16 @@ It stays on the Mac until the user chooses to share it. There is
 no screen capture, no system screen-recording permission, no upload,
 no network listener, and no background capture after the session ends.
 
+Support reports are local-only and user-triggered. There is no upload path,
+no network listener or server, and no telemetry.
+There is no automatic background reporting, no analytics, and no logging dependency.
+There is no crash handler and no crash-reporting SDK; the player produces no crash dump
+and performs no postmortem attach.
+There is no screen capture, no system screen-recording permission, and no WindowServer recording.
+Starting the app does not start a capture or write a bundle;
+the only capture start is the user's Game > Start Diagnostics action.
+A failed open may still write its bounded failure record as already described.
+
 If the player exits abnormally during a capture, the bundle remains marked
 `INCOMPLETE` with the manifest status `recording` and the bounded
 `events.jsonl` sidecar that already reached disk. Recovery is local and best effort:
@@ -529,6 +539,15 @@ after `--build`. Automated checks cover the shared host
 implementation and local product bundle, including the generated diagnostic,
 view pixels, keyboard/focus handling, content/retry behavior, cadence, audio,
 and shutdown.
+
+The shipped support boundary is checked statically on the signed product-only build.
+The product binary must contain the four support controls:
+Inspect Incomplete Diagnostics, Copy Support Report, Save Support Report, and Delete All Local Diagnostics.
+It must link no upload, network, screen-capture, or crash-handler surface.
+It must reference `startDiagnosticsCapture` only from the user's `toggleDiagnostics:` action,
+so an ordinary launch starts no capture.
+The `--test-diagnostics` route and every `LF_MACOS_HOST_TESTING` seam are excluded from the product build.
+The installed launch smoke proves the signed bundle opens its picker and terminates cleanly.
 
 After `--build`, create and launch a local ZIP through isolated staging with:
 
