@@ -18,6 +18,16 @@ FOUNDATION_EXPORT NSString *const LFHostDiagnosticsFailureStageContentRead;
 FOUNDATION_EXPORT NSString *const LFHostDiagnosticsFailureStageProfileRejection;
 FOUNDATION_EXPORT NSString *const LFHostDiagnosticsFailureStageSessionCreate;
 
+/* Versioned support-report contract. Every newly finalized capture and failure
+   bundle carries two report files beside the existing files: report.json is the
+   authoritative machine document with report_schema 1, and report.txt is a
+   one-page human report that states the same facts. The writer generates both
+   reports at finalize time; the app never writes them. The manifest records the
+   same report_schema so a verifier can distinguish new bundles from older ones
+   that predate the report pair. */
+FOUNDATION_EXPORT NSInteger const LFHostDiagnosticsReportSchemaVersion;
+FOUNDATION_EXPORT NSUInteger const LFHostDiagnosticsReportMaxEvents;
+
 /* Why a bounded capture stopped. LFHostDiagnosticsStopUser means the user or
    the app stopped a capture that had not reached a limit. Every other value is
    a local bound that ended the capture. */

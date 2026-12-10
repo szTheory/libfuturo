@@ -29,6 +29,9 @@ NSString *const LFHostDiagnosticsFailureStageProfileRejection =
     @"profile-rejection";
 NSString *const LFHostDiagnosticsFailureStageSessionCreate = @"session-create";
 
+NSInteger const LFHostDiagnosticsReportSchemaVersion = 1;
+NSUInteger const LFHostDiagnosticsReportMaxEvents = 20U;
+
 static const uint64_t kLFDiagMaxDurationNS = UINT64_C(15000000000);
 static const NSUInteger kLFDiagMaxEvents = 2048U;
 static const NSUInteger kLFDiagMaxFrames = 6U;
@@ -36,10 +39,26 @@ static const NSUInteger kLFDiagMaxCheckpoint = 3U;
 static const NSUInteger kLFDiagMaxDimension = 1024U;
 static const NSUInteger kLFDiagMaxImageBytes = 2U * 1024U * 1024U;
 static const NSUInteger kLFDiagMaxEventsDocBytes = 512U * 1024U;
+static const NSUInteger kLFDiagMaxReportBytes = 512U * 1024U;
 static const NSUInteger kLFDiagMaxBundleBytes = 16U * 1024U * 1024U;
 static const NSUInteger kLFDiagMaxContentBytes = 64U * 1024U * 1024U;
 static const NSUInteger kLFDiagFailureMaxEvents = 32U;
 static const NSUInteger kLFDiagFailureMaxMessageBytes = 512U;
+static const NSUInteger kLFDiagReportMaxEvents = 20U;
+static const NSUInteger kLFDiagReportMaxDurationSeconds = 15U;
+static const NSUInteger kLFDiagReportMaxFrames = 6U;
+
+/* The fixed timing-boundary and privacy sentences are part of the versioned
+   support-report contract. The stdlib verifier reproduces both byte for byte. */
+static const char *const kLFDiagReportBoundary =
+    "host monotonic timestamps from recorded diagnostics events; excludes "
+    "physical-display and input-to-photon latency";
+static NSString *const kLFDiagPrivacyParagraph =
+    @"This bundle contains no ROM or save bytes, content filenames or paths, "
+    @"credentials, or unrelated machine identifiers. It stays on this Mac "
+    @"until you choose to share it.";
+static NSString *const kLFDiagReportShareLine =
+    @"To share, choose Game > Copy Support Report.";
 
 static const char *const kLFDiagFrameSelectionRule =
     "first pair immediately, then the first pair at or after ~5 s and ~10 s "
@@ -71,6 +90,88 @@ static NSArray<NSString *> *lf_diag_wrap_line(NSString *line,
     [wrapped addObject:rest];
   }
   return wrapped;
+}
+
+/* Format an integer microsecond count as a millisecond string with exactly
+   three decimal places. The stdlib verifier parses this exact form. */
+static NSString *lf_diag_format_ms(unsigned long long microseconds) {
+  return [NSString stringWithFormat:@"%llu.%03llu", microseconds / 1000ULL,
+                                    microseconds % 1000ULL];
+}
+
+/* Read a positive integer event field, treating a missing value or NSNull as
+   absent. Returns NO when the field is absent or not a positive integer. */
+static BOOL lf_diag_event_uint64(NSDictionary<NSString *, id> *event,
+                                 NSString *key, uint64_t *out) {
+  id value = event[key];
+  if (value == nil || value == [NSNull null]) {
+    return NO;
+  }
+  if (![value isKindOfClass:[NSNumber class]] ||
+      CFNumberIsFloatType((__bridge CFNumberRef)value)) {
+    return NO;
+  }
+  const unsigned long long number = [value unsignedLongLongValue];
+  if (number == 0ULL) {
+    return NO;
+  }
+  *out = (uint64_t)number;
+  return YES;
+}
+
+/* Build one timing metric from ascending-unsorted nanosecond samples. All
+   arithmetic is integer nanoseconds; the mean, nearest-rank p95, and max are
+   converted once to integer microseconds with non-negative half-up rounding, so
+   no binary floating point can change a persisted value. */
+static NSDictionary<NSString *, id> *lf_diag_metric(
+    NSArray<NSNumber *> *samplesNS) {
+  const NSUInteger count = samplesNS.count;
+  if (count == 0U) {
+    return @{
+      @"mean_ms" : [NSNull null],
+      @"p95_ms" : [NSNull null],
+      @"max_ms" : [NSNull null],
+      @"sample_count" : @0,
+    };
+  }
+  NSArray<NSNumber *> *sorted =
+      [samplesNS sortedArrayUsingSelector:@selector(compare:)];
+  unsigned long long sumNS = 0ULL;
+  for (NSNumber *sample in sorted) {
+    sumNS += sample.unsignedLongLongValue;
+  }
+  const unsigned long long numerator =
+      sumNS + 500ULL * (unsigned long long)count;
+  const unsigned long long denominator = 1000ULL * (unsigned long long)count;
+  const unsigned long long meanUS = numerator / denominator;
+  const unsigned long long maxNS = sorted.lastObject.unsignedLongLongValue;
+  const unsigned long long maxUS = (maxNS + 500ULL) / 1000ULL;
+  const unsigned long long rank =
+      (95ULL * (unsigned long long)count + 99ULL) / 100ULL;
+  NSUInteger index = rank > 0ULL ? (NSUInteger)(rank - 1ULL) : 0U;
+  if (index >= count) {
+    index = count - 1U;
+  }
+  const unsigned long long p95NS = sorted[index].unsignedLongLongValue;
+  const unsigned long long p95US = (p95NS + 500ULL) / 1000ULL;
+  return @{
+    @"mean_ms" : lf_diag_format_ms(meanUS),
+    @"p95_ms" : lf_diag_format_ms(p95US),
+    @"max_ms" : lf_diag_format_ms(maxUS),
+    @"sample_count" : @(count),
+  };
+}
+
+static NSString *lf_diag_metric_line(NSString *prefix,
+                                     NSDictionary<NSString *, id> *metric) {
+  const NSUInteger count = [metric[@"sample_count"] unsignedIntegerValue];
+  if (count == 0U) {
+    return [NSString stringWithFormat:@"%@: no samples", prefix];
+  }
+  return [NSString stringWithFormat:
+                       @"%@: mean %@ ms · p95 %@ ms · max %@ ms (%lu samples)",
+                       prefix, metric[@"mean_ms"], metric[@"p95_ms"],
+                       metric[@"max_ms"], (unsigned long)count];
 }
 
 #if defined(LF_MACOS_HOST_TESTING)
@@ -586,6 +687,19 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
                               ended:(NSString *)ended
                            duration:(double)duration
                               limit:(nullable NSString *)limit;
+- (NSDictionary<NSString *, id> *)reportTimingForEvents:
+    (NSArray<NSDictionary<NSString *, id> *> *)events;
+- (NSDictionary<NSString *, id> *)reportDocumentWithStatus:(NSString *)status
+                                                     ended:(NSString *)ended
+                                                  duration:
+                                                      (unsigned long long)duration
+                                                    events:
+                                                        (NSArray<
+                                                            NSDictionary<
+                                                                NSString *,
+                                                                id> *> *)events;
+- (NSString *)reportTextWithDocument:
+    (NSDictionary<NSString *, id> *)document;
 - (void)removePublishedFilesIfPresent;
 - (BOOL)finalizeFailure:(NSError *_Nullable *_Nullable)error;
 @end
@@ -925,6 +1039,7 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
   }
   manifest[@"events"] = @(_eventCount);
   manifest[@"frames"] = @(_frameCount);
+  manifest[@"report_schema"] = @(LFHostDiagnosticsReportSchemaVersion);
   if (limit != nil) {
     manifest[@"limit"] = limit;
   }
@@ -1255,11 +1370,290 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
   if (_frameCount == 0U) {
     [lines addObject:@"No frames were captured in this session."];
   }
-  [lines addObject:
-      @"This bundle contains no ROM or save bytes, content filenames or "
-      @"paths, credentials, or unrelated machine identifiers. It stays on "
-      @"this Mac until you choose to share it."];
+  [lines addObject:kLFDiagPrivacyParagraph];
   [lines addObject:@"To share, attach this folder to your report."];
+  NSMutableArray<NSString *> *physical = [NSMutableArray array];
+  for (NSString *line in lines) {
+    [physical addObjectsFromArray:lf_diag_wrap_line(line, 80U)];
+  }
+  return [[physical componentsJoinedByString:@"\n"]
+      stringByAppendingString:@"\n"];
+}
+
+- (NSDictionary<NSString *, id> *)reportTimingForEvents:
+    (NSArray<NSDictionary<NSString *, id> *> *)events {
+  unsigned long long frameTotal = 0ULL;
+  NSMutableArray<NSNumber *> *frameIntervals = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *advanceDurations = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *renderLatencies = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *inputDelays = [NSMutableArray array];
+  BOOL hasLastFrame = NO;
+  uint64_t lastFrameNS = 0ULL;
+  NSMutableDictionary<NSNumber *, NSNumber *> *advanceStarted =
+      [NSMutableDictionary dictionary];
+  NSMutableDictionary<NSNumber *, NSMutableDictionary<NSNumber *, NSNumber *> *>
+      *renderStarted = [NSMutableDictionary dictionary];
+  BOOL hasPendingInput = NO;
+  uint64_t pendingInputNS = 0ULL;
+  NSMutableSet<NSNumber *> *submittedAdvances = [NSMutableSet set];
+  NSMutableArray<NSNumber *> *outputAdvances = [NSMutableArray array];
+
+  for (NSDictionary<NSString *, id> *event in events) {
+    NSString *type = event[@"event_type"];
+    if (![type isKindOfClass:[NSString class]]) {
+      continue;
+    }
+    const uint64_t ns = [event[@"monotonic_ns"] unsignedLongLongValue];
+    uint64_t advance = 0ULL;
+    const BOOL hasAdvance =
+        lf_diag_event_uint64(event, @"guest_advance_id", &advance);
+    uint64_t callback = 0ULL;
+    const BOOL hasCallback =
+        lf_diag_event_uint64(event, @"host_callback_id", &callback);
+
+    if ([type isEqualToString:@"frame-output"]) {
+      ++frameTotal;
+      if (hasLastFrame && ns > lastFrameNS) {
+        [frameIntervals addObject:@(ns - lastFrameNS)];
+      }
+      lastFrameNS = ns;
+      hasLastFrame = YES;
+    } else if ([type isEqualToString:@"advance-started"]) {
+      if (hasAdvance) {
+        advanceStarted[@(advance)] = @(ns);
+      }
+    } else if ([type isEqualToString:@"advance-completed"]) {
+      NSNumber *start = hasAdvance ? advanceStarted[@(advance)] : nil;
+      if (start != nil && ns >= start.unsignedLongLongValue) {
+        [advanceDurations
+            addObject:@(ns - start.unsignedLongLongValue)];
+      }
+    } else if ([type isEqualToString:@"render-started"]) {
+      if (hasAdvance && hasCallback) {
+        NSMutableDictionary<NSNumber *, NSNumber *> *byCallback =
+            renderStarted[@(advance)];
+        if (byCallback == nil) {
+          byCallback = [NSMutableDictionary dictionary];
+          renderStarted[@(advance)] = byCallback;
+        }
+        byCallback[@(callback)] = @(ns);
+      }
+    } else if ([type isEqualToString:@"render-completed"]) {
+      if (hasAdvance && hasCallback) {
+        NSNumber *start = renderStarted[@(advance)][@(callback)];
+        if (start != nil && ns >= start.unsignedLongLongValue) {
+          [renderLatencies
+              addObject:@(ns - start.unsignedLongLongValue)];
+        }
+      }
+    } else if ([type isEqualToString:@"input-received"]) {
+      hasPendingInput = YES;
+      pendingInputNS = ns;
+    } else if ([type isEqualToString:@"input-sampled"]) {
+      if (hasPendingInput && ns >= pendingInputNS) {
+        [inputDelays addObject:@(ns - pendingInputNS)];
+        hasPendingInput = NO;
+      }
+    } else if ([type isEqualToString:@"audio-submitted"]) {
+      if (hasAdvance) {
+        [submittedAdvances addObject:@(advance)];
+      }
+    } else if ([type isEqualToString:@"audio-output"]) {
+      if (hasAdvance) {
+        [outputAdvances addObject:@(advance)];
+      }
+    }
+  }
+
+  unsigned long long droppedAudioIntervals = 0ULL;
+  for (NSNumber *advance in outputAdvances) {
+    if (![submittedAdvances containsObject:advance]) {
+      ++droppedAudioIntervals;
+    }
+  }
+
+  return @{
+    @"units" : @"milliseconds",
+    @"boundary" : [NSString stringWithUTF8String:kLFDiagReportBoundary],
+    @"frame_total" : @(frameTotal),
+    @"frame_interval" : lf_diag_metric(frameIntervals),
+    @"advance_duration" : lf_diag_metric(advanceDurations),
+    @"render_latency" : lf_diag_metric(renderLatencies),
+    @"input_to_sample_delay" : lf_diag_metric(inputDelays),
+    @"dropped_audio_intervals" : @(droppedAudioIntervals),
+  };
+}
+
+- (NSDictionary<NSString *, id> *)reportDocumentWithStatus:(NSString *)status
+                                                     ended:(NSString *)ended
+                                                  duration:
+                                                      (unsigned long long)duration
+                                                    events:
+                                                        (NSArray<
+                                                            NSDictionary<
+                                                                NSString *,
+                                                                id> *> *)events {
+  NSMutableDictionary<NSString *, id> *document =
+      [NSMutableDictionary dictionary];
+  document[@"report_schema"] = @(LFHostDiagnosticsReportSchemaVersion);
+  document[@"kind"] = _bundleKind != nil ? _bundleKind : @"capture";
+  document[@"status"] = status;
+  document[@"generated"] = ended;
+  document[@"app"] = @{
+    @"version" : _appVersion,
+    @"build_revision" : _buildRev,
+  };
+  document[@"profile"] = _profileIdentity;
+  if (![_bundleKind isEqualToString:@"failure"] || _contentDigest != nil) {
+    document[@"content"] = @{
+      @"kind" : _contentKind,
+      @"sha256" : _contentDigest,
+      @"byte_length" : @(_contentByteLength),
+    };
+  }
+  if ([_bundleKind isEqualToString:@"failure"]) {
+    NSMutableDictionary<NSString *, id> *error =
+        [NSMutableDictionary dictionary];
+    error[@"code"] = @(_failureSessionErrorCode);
+    if (_failureUnderlyingErrorCode > 0) {
+      error[@"underlying_code"] = @(_failureUnderlyingErrorCode);
+    }
+    if (_failureCoreStatus > 0) {
+      error[@"core_status"] = @(_failureCoreStatus);
+    }
+    NSMutableDictionary<NSString *, id> *failure =
+        [NSMutableDictionary dictionary];
+    failure[@"stage"] = _failureStage;
+    failure[@"stage_description"] = _failureStageDescription;
+    failure[@"error"] = error;
+    if (_failureCoreMessage != nil &&
+        lf_diag_message_is_path_free(_failureCoreMessage)) {
+      failure[@"core_message"] = _failureCoreMessage;
+    }
+    document[@"failure"] = failure;
+  }
+
+  const NSUInteger total = events.count;
+  const NSUInteger included =
+      total > kLFDiagReportMaxEvents ? kLFDiagReportMaxEvents : total;
+  NSArray<NSDictionary<NSString *, id> *> *tail =
+      included == total ? events
+                        : [events subarrayWithRange:NSMakeRange(
+                                                  total - included,
+                                                  included)];
+  document[@"bounds"] = @{
+    @"duration_seconds" : @(duration),
+    @"max_duration_seconds" : @(kLFDiagReportMaxDurationSeconds),
+    @"events_recorded" : @(total),
+    @"events_included" : @(included),
+    @"max_events" : @(kLFDiagReportMaxEvents),
+    @"frames_recorded" : @(_frameCount),
+    @"max_frames" : @(kLFDiagReportMaxFrames),
+  };
+  document[@"timing"] = [self reportTimingForEvents:events];
+  document[@"events"] = tail;
+  return document;
+}
+
+- (NSString *)reportTextWithDocument:(NSDictionary<NSString *, id> *)document {
+  NSMutableArray<NSString *> *lines = [NSMutableArray array];
+  [lines addObject:@"LibFuturo Support Report"];
+  [lines addObject:[NSString stringWithFormat:@"Kind: %@",
+                                              document[@"kind"]]];
+  [lines addObject:
+             [document[@"status"] isEqualToString:@"stopped-at-limit"]
+                 ? @"Status: Stopped at limit"
+                 : @"Status: Complete"];
+  [lines addObject:[NSString stringWithFormat:@"Generated: %@",
+                                              document[@"generated"]]];
+  NSDictionary<NSString *, id> *app = document[@"app"];
+  [lines addObject:[NSString
+                       stringWithFormat:@"App: LibFuturo %@ (%@)",
+                                        app[@"version"],
+                                        app[@"build_revision"]]];
+  [lines addObject:[NSString stringWithFormat:@"Profile: %@",
+                                              document[@"profile"]]];
+  NSDictionary<NSString *, id> *content = document[@"content"];
+  if (content != nil) {
+    [lines addObject:[NSString
+                         stringWithFormat:
+                             @"Content: %@ file · SHA-256 %@ · %llu bytes",
+                             content[@"kind"], content[@"sha256"],
+                             [content[@"byte_length"]
+                                 unsignedLongLongValue]]];
+  }
+  NSDictionary<NSString *, id> *failure = document[@"failure"];
+  if (failure != nil) {
+    [lines addObject:[NSString stringWithFormat:@"Stage: %@",
+                                                failure[@"stage"]]];
+    NSDictionary<NSString *, id> *error = failure[@"error"];
+    NSMutableString *errorLine = [NSMutableString
+        stringWithFormat:@"Error: session code %lld",
+                         [error[@"code"] longLongValue]];
+    if (error[@"underlying_code"] != nil) {
+      [errorLine appendFormat:@" (underlying %lld)",
+                              [error[@"underlying_code"] longLongValue]];
+    }
+    if (error[@"core_status"] != nil) {
+      [errorLine appendFormat:@" (core status %lld)",
+                              [error[@"core_status"] longLongValue]];
+    }
+    [lines addObject:errorLine];
+    if (failure[@"core_message"] != nil) {
+      [lines addObject:[NSString stringWithFormat:@"Message: %@",
+                                                  failure[@"core_message"]]];
+    }
+  }
+
+  NSDictionary<NSString *, id> *timing = document[@"timing"];
+  [lines addObject:
+             @"Timing (milliseconds; host monotonic timestamps; excludes "
+             @"physical-display and input-to-photon latency):"];
+  [lines addObject:[NSString
+                       stringWithFormat:@"Frames: %llu",
+                                        [timing[@"frame_total"]
+                                            unsignedLongLongValue]]];
+  [lines addObject:lf_diag_metric_line(@"Frame interval",
+                                       timing[@"frame_interval"])];
+  [lines addObject:lf_diag_metric_line(@"Advance duration",
+                                       timing[@"advance_duration"])];
+  [lines addObject:lf_diag_metric_line(@"Render latency",
+                                       timing[@"render_latency"])];
+  [lines addObject:lf_diag_metric_line(@"Input-to-sample delay",
+                                       timing[@"input_to_sample_delay"])];
+  [lines addObject:[NSString
+                       stringWithFormat:@"Dropped audio intervals: %llu",
+                                        [timing[@"dropped_audio_intervals"]
+                                            unsignedLongLongValue]]];
+  [lines addObject:
+             @"Input-to-sample delay is input receipt to the next host "
+             @"sample, not to display."];
+
+  NSArray<NSDictionary<NSString *, id> *> *events = document[@"events"];
+  [lines addObject:[NSString stringWithFormat:@"Recent events (last %lu):",
+                                              (unsigned long)events.count]];
+  if (events.count == 0U) {
+    [lines addObject:@"No events were recorded."];
+  } else {
+    const unsigned long long firstNS =
+        [events.firstObject[@"monotonic_ns"] unsignedLongLongValue];
+    for (NSDictionary<NSString *, id> *event in events) {
+      const unsigned long long ns =
+          [event[@"monotonic_ns"] unsignedLongLongValue];
+      const unsigned long long deltaUS =
+          ns > firstNS ? (ns - firstNS + 500ULL) / 1000ULL : 0ULL;
+      [lines addObject:[NSString
+                           stringWithFormat:
+                               @"#%llu %@ +%@ ms (since the first included "
+                               @"event)",
+                               [event[@"event_seq"] unsignedLongLongValue],
+                               event[@"event_type"],
+                               lf_diag_format_ms(deltaUS)]];
+    }
+  }
+  [lines addObject:kLFDiagPrivacyParagraph];
+  [lines addObject:kLFDiagReportShareLine];
+
   NSMutableArray<NSString *> *physical = [NSMutableArray array];
   for (NSString *line in lines) {
     [physical addObjectsFromArray:lf_diag_wrap_line(line, 80U)];
@@ -1273,12 +1667,20 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
       fileSystemRepresentation]);
   (void)unlink([[_bundlePath stringByAppendingPathComponent:@"summary.txt"]
       fileSystemRepresentation]);
+  (void)unlink([[_bundlePath stringByAppendingPathComponent:@"report.json"]
+      fileSystemRepresentation]);
+  (void)unlink([[_bundlePath stringByAppendingPathComponent:@"report.txt"]
+      fileSystemRepresentation]);
 }
 
 - (void)removePublishedFailureFilesIfPresent {
   (void)unlink([[_bundlePath stringByAppendingPathComponent:@"failure.json"]
       fileSystemRepresentation]);
   (void)unlink([[_bundlePath stringByAppendingPathComponent:@"summary.txt"]
+      fileSystemRepresentation]);
+  (void)unlink([[_bundlePath stringByAppendingPathComponent:@"report.json"]
+      fileSystemRepresentation]);
+  (void)unlink([[_bundlePath stringByAppendingPathComponent:@"report.txt"]
       fileSystemRepresentation]);
   (void)unlink([[_bundlePath stringByAppendingPathComponent:@"manifest.json"]
       fileSystemRepresentation]);
@@ -1362,10 +1764,7 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
     [lines addObject:[NSString stringWithFormat:@"Message: %@",
                                                 _failureCoreMessage]];
   }
-  [lines addObject:
-      @"This bundle contains no ROM or save bytes, content filenames or "
-      @"paths, credentials, or unrelated machine identifiers. It stays on "
-      @"this Mac until you choose to share it."];
+  [lines addObject:kLFDiagPrivacyParagraph];
   [lines addObject:
       @"This is in-app failure evidence; it is not a crash report."];
   NSMutableArray<NSString *> *physical = [NSMutableArray array];
@@ -1571,6 +1970,30 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
     NSData *summaryData = [summary dataUsingEncoding:NSUTF8StringEncoding];
     if (summaryData == nil ||
         !lf_diag_write_atomic(_bundlePath, @"summary.txt", summaryData)) {
+      return [self finalizeFailure:error];
+    }
+
+    NSDictionary<NSString *, id> *reportDocument =
+        [self reportDocumentWithStatus:status
+                                 ended:ended
+                              duration:durationSeconds
+                                events:_events];
+    NSData *reportJSON = [NSJSONSerialization
+        dataWithJSONObject:reportDocument
+                   options:NSJSONWritingSortedKeys
+                     error:nil];
+    NSString *reportText = [self reportTextWithDocument:reportDocument];
+    NSData *reportTextData = [reportText dataUsingEncoding:NSUTF8StringEncoding];
+    if (reportJSON == nil || reportTextData == nil ||
+        reportJSON.length > kLFDiagMaxReportBytes ||
+        reportTextData.length > kLFDiagMaxReportBytes ||
+        eventsData.length + summaryData.length + reportJSON.length +
+                reportTextData.length >
+            kLFDiagMaxBundleBytes) {
+      return [self finalizeFailure:error];
+    }
+    if (!lf_diag_write_atomic(_bundlePath, @"report.json", reportJSON) ||
+        !lf_diag_write_atomic(_bundlePath, @"report.txt", reportTextData)) {
       return [self finalizeFailure:error];
     }
 

@@ -290,9 +290,6 @@ static BOOL lf_test_zero_frames(NSString *root) {
   LFHostDiagnostics *writer = lf_test_writer(root, &error);
   LF_CHECK(writer != nil, "zero: init");
   NSString *bundle = writer.bundleURL.path;
-  LF_CHECK([writer appendEvent:lf_test_event(1U, @"advance-started")
-                         error:&error],
-           "zero: event");
   LF_CHECK([writer finalizeWithReason:LFHostDiagnosticsStopUser
                                status:@"complete"
                                 error:&error],
@@ -300,6 +297,8 @@ static BOOL lf_test_zero_frames(NSString *root) {
   NSDictionary *manifest =
       lf_test_json([bundle stringByAppendingPathComponent:@"manifest.json"]);
   LF_CHECK([manifest[@"kind"] isEqual:@"capture"], "zero: manifest kind");
+  LF_CHECK([manifest[@"report_schema"] isEqual:@1],
+           "zero: manifest report schema");
   LF_CHECK(manifest[@"frame_selection"] == nil, "zero: no frame selection");
   LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"frames"]),
            "zero: no frames directory");
@@ -310,6 +309,52 @@ static BOOL lf_test_zero_frames(NSString *root) {
                                   error:NULL];
   LF_CHECK([summary containsString:@"No frames were captured in this session."],
            "zero: no frames summary line");
+
+  NSString *reportPath =
+      [bundle stringByAppendingPathComponent:@"report.json"];
+  NSString *reportTextPath =
+      [bundle stringByAppendingPathComponent:@"report.txt"];
+  LF_CHECK(lf_test_mode(reportPath) == 0600, "zero: report json mode");
+  LF_CHECK(lf_test_mode(reportTextPath) == 0600, "zero: report text mode");
+  NSDictionary *report = lf_test_json(reportPath);
+  LF_CHECK(report != nil, "zero: report parses");
+  LF_CHECK([report[@"report_schema"] isEqual:@1], "zero: report schema");
+  LF_CHECK([report[@"events"] count] == 0U, "zero: report events empty");
+  NSDictionary *timing = report[@"timing"];
+  LF_CHECK([timing[@"frame_total"] isEqual:@0], "zero: frame total zero");
+  for (NSString *key in @[ @"frame_interval", @"advance_duration",
+                           @"render_latency", @"input_to_sample_delay" ]) {
+    NSDictionary *metric = timing[key];
+    LF_CHECK([metric[@"sample_count"] isEqual:@0],
+             "zero: metric sample count zero");
+    LF_CHECK(metric[@"mean_ms"] == [NSNull null] &&
+                 metric[@"p95_ms"] == [NSNull null] &&
+                 metric[@"max_ms"] == [NSNull null],
+             "zero: metric values null");
+  }
+  NSString *reportText =
+      [NSString stringWithContentsOfFile:reportTextPath
+                               encoding:NSUTF8StringEncoding
+                                  error:NULL];
+  LF_CHECK([reportText hasPrefix:@"LibFuturo Support Report\n"],
+           "zero: report text header");
+  LF_CHECK([reportText containsString:@"No events were recorded."],
+           "zero: report text no events");
+  LF_CHECK([reportText containsString:@"Frame interval: no samples"],
+           "zero: report text no samples");
+  LF_CHECK([reportText containsString:@"Timing (milliseconds;"],
+           "zero: report timing header");
+  LF_CHECK([reportText containsString:@"input-to-photon latency):"],
+           "zero: report timing boundary");
+  LF_CHECK([reportText containsString:
+                        @"Input-to-sample delay is input receipt to the next"],
+           "zero: report input note");
+  LF_CHECK([reportText containsString:
+                        @"To share, choose Game > Copy Support Report."],
+           "zero: report share line");
+  for (NSString *line in [reportText componentsSeparatedByString:@"\n"]) {
+    LF_CHECK(line.length <= 80U, "zero: report wrapped at 80 columns");
+  }
   return YES;
 }
 
