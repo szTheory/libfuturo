@@ -641,6 +641,12 @@ static BOOL lf_test_failure_message_redaction(NSString *root) {
     @"unsupported mapper\rStatus: Complete",
     [NSString stringWithFormat:@"unsupported mapper%CStatus: Complete",
                                (unichar)0x0001],
+    [NSString stringWithFormat:@"unsupported mapper%CStatus: Complete",
+                               (unichar)0x0085],
+    [NSString stringWithFormat:@"unsupported mapper%CStatus: Complete",
+                               (unichar)0x2028],
+    [NSString stringWithFormat:@"unsupported mapper%CStatus: Complete",
+                               (unichar)0x2029],
   ];
   for (NSString *message in pathMessages) {
     NSError *error = nil;

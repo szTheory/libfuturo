@@ -349,7 +349,12 @@ static BOOL lf_diag_message_is_path_free(NSString *message) {
      verifier rejects. */
   for (NSUInteger index = 0U; index < message.length; ++index) {
     const unichar character = [message characterAtIndex:index];
-    if (character < 0x20U || character == 0x7FU) {
+    /* C0 controls and DEL, plus the Unicode line/paragraph separators
+       (NEL U+0085, LINE SEPARATOR U+2028, PARAGRAPH SEPARATOR U+2029). The
+       verifier's Python `splitlines()` splits on all three, so admitting them
+       would publish a multi-line `Message:` the verifier rejects. */
+    if (character < 0x20U || character == 0x7FU || character == 0x0085U ||
+        character == 0x2028U || character == 0x2029U) {
       return NO;
     }
   }
