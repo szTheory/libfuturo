@@ -4726,7 +4726,19 @@ cleanup:
                       guestAdvance:(NSNumber *)guestAdvanceID
                         guestFrame:(NSNumber *)guestFrameSequence
                       hostCallback:(NSNumber *)hostCallbackID {
-  if (type.length == 0U || !_diagnosticsActive || _diagnostics == nil) {
+  if (type.length == 0U) {
+    return;
+  }
+  /* The session may deliver input-received on the caller's thread, so read the
+     writer state under the same lock finalize uses and retain the writer in a
+     local for the duration of the append. */
+  LFHostDiagnostics *writer = nil;
+  BOOL active = NO;
+  @synchronized(self) {
+    writer = _diagnostics;
+    active = _diagnosticsActive;
+  }
+  if (!active || writer == nil) {
     return;
   }
   const uint64_t monotonicNS = lf_nes_replay_monotonic_nanoseconds();
@@ -4750,16 +4762,21 @@ cleanup:
                                                 : (id)[NSNull null],
   };
   NSError *error = nil;
-  if (![_diagnostics appendEvent:event error:&error]) {
-    if (_diagnostics.hasReachedStopReason) {
-      [self diagnosticsDidReachStopReason:_diagnostics.reachedStopReason];
+  if (![writer appendEvent:event error:&error]) {
+    if (writer.hasReachedStopReason) {
+      [self diagnosticsDidReachStopReason:writer.reachedStopReason];
     }
   }
 }
 
 - (void)diagnosticsCaptureAppFrameIfNeeded:(LFHostFrame *)frame {
-  if (!_diagnosticsActive || _diagnostics == nil || frame == nil ||
-      _gameView == nil) {
+  LFHostDiagnostics *writer = nil;
+  BOOL active = NO;
+  @synchronized(self) {
+    writer = _diagnostics;
+    active = _diagnosticsActive;
+  }
+  if (!active || writer == nil || frame == nil || _gameView == nil) {
     return;
   }
   const uint64_t now = lf_nes_replay_monotonic_nanoseconds();
@@ -4817,17 +4834,17 @@ cleanup:
                         guestFrame:@(frame.sequence)
                       hostCallback:nil];
   NSError *error = nil;
-  if (![_diagnostics writeFrameForBoundary:@"core"
-                                checkpoint:checkpoint
-                                      rgba:packed
-                                     width:width
-                                    height:height
-                               monotonicNS:now
-                            guestAdvanceID:frame.sequence
-                            hostCallbackID:nil
-                                     error:&error]) {
-    if (_diagnostics.hasReachedStopReason) {
-      [self diagnosticsDidReachStopReason:_diagnostics.reachedStopReason];
+  if (![writer writeFrameForBoundary:@"core"
+                          checkpoint:checkpoint
+                                rgba:packed
+                               width:width
+                              height:height
+                         monotonicNS:now
+                      guestAdvanceID:frame.sequence
+                      hostCallbackID:nil
+                               error:&error]) {
+    if (writer.hasReachedStopReason) {
+      [self diagnosticsDidReachStopReason:writer.reachedStopReason];
     }
     return;
   }
@@ -4840,19 +4857,19 @@ cleanup:
                                             boundedLogicalRaster:YES
                                                           result:&capture];
   const uint64_t appNow = lf_nes_replay_monotonic_nanoseconds();
-  if (captured && appNow != 0U && _diagnosticsActive && _diagnostics != nil) {
+  if (captured && appNow != 0U && active) {
     NSError *appError = nil;
-    if (![_diagnostics writeFrameForBoundary:@"app"
-                                  checkpoint:checkpoint
-                                        rgba:capture.rgbaBytes
-                                       width:capture.pixelWidth
-                                      height:capture.pixelHeight
-                                 monotonicNS:appNow
-                              guestAdvanceID:frame.sequence
-                              hostCallbackID:nil
-                                       error:&appError]) {
-      if (_diagnostics.hasReachedStopReason) {
-        [self diagnosticsDidReachStopReason:_diagnostics.reachedStopReason];
+    if (![writer writeFrameForBoundary:@"app"
+                            checkpoint:checkpoint
+                                  rgba:capture.rgbaBytes
+                                 width:capture.pixelWidth
+                                height:capture.pixelHeight
+                           monotonicNS:appNow
+                        guestAdvanceID:frame.sequence
+                        hostCallbackID:nil
+                                 error:&appError]) {
+      if (writer.hasReachedStopReason) {
+        [self diagnosticsDidReachStopReason:writer.reachedStopReason];
       }
     }
   }
@@ -5015,34 +5032,42 @@ cleanup:
                              announce:(BOOL)announce
                                reveal:(BOOL)reveal
                         clearObserver:(BOOL)clearObserver {
-  if (_diagnostics == nil) {
+  LFHostDiagnostics *writer = nil;
+  @synchronized(self) {
+    writer = _diagnostics;
+  }
+  if (writer == nil) {
     return;
   }
   NSError *error = nil;
   BOOL finalized = NO;
-  if (_diagnostics.isActive) {
+  if (writer.isActive) {
     if (reason == LFHostDiagnosticsStopWriteFailure) {
       /* A frame/event write failure is an interrupted capture. Abandon it so
          the manifest stays recording with INCOMPLETE and the sidecar remains
          readable; never ask finalizeWithReason: for an invalid status. */
-      [_diagnostics abandon];
+      [writer abandon];
     } else {
-      finalized = [_diagnostics finalizeWithReason:reason
-                                            status:status
-                                             error:&error];
+      finalized = [writer finalizeWithReason:reason
+                                      status:status
+                                       error:&error];
     }
   }
-  NSURL *bundleURL = _diagnostics.bundleURL;
+  NSURL *bundleURL = writer.bundleURL;
   _diagnosticsLastBundleURL = bundleURL;
   _diagnosticsLastFinalizeSucceeded = finalized;
   _diagnosticsLastStatus = finalized ? status : @"recording";
-  _diagnosticsActive = NO;
-  _diagnosticsRecording = NO;
+  @synchronized(self) {
+    _diagnosticsActive = NO;
+    _diagnosticsRecording = NO;
+  }
   if (clearObserver && _session != nil) {
     [_session setDiagnosticsObserver:nil];
   }
-  _diagnostics = nil;
-  _diagnosticsObserverBlock = nil;
+  @synchronized(self) {
+    _diagnostics = nil;
+    _diagnosticsObserverBlock = nil;
+  }
   [self refreshDiagnosticsFooter];
   if (finalized) {
     if (announce) {
@@ -5214,8 +5239,8 @@ cleanup:
     [self presentDiagnosticsAlert:LFDiagnosticsAlertStartFailure];
     return;
   }
-  _diagnostics = writer;
   @synchronized(self) {
+    _diagnostics = writer;
     _diagnosticsActive = YES;
     _diagnosticsStartMonotonicNS = lf_nes_replay_monotonic_nanoseconds();
     _diagnosticsNextCheckpoint = 1U;
