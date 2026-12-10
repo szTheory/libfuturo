@@ -4962,14 +4962,23 @@ cleanup:
 }
 
 - (void)diagnosticsDidReachStopReason:(LFHostDiagnosticsStopReason)reason {
+  LFHostDiagnostics *stopped = nil;
   @synchronized(self) {
     if (!_diagnosticsActive) {
       return;
     }
     _diagnosticsActive = NO;
+    stopped = _diagnostics;
   }
   dispatch_async(dispatch_get_main_queue(), ^{
-    if (self->_diagnostics == nil) {
+    LFHostDiagnostics *current = nil;
+    @synchronized(self) {
+      current = self->_diagnostics;
+    }
+    /* Only finalize the exact writer that reached the bound. A new capture can
+       start after the active flag clears, and a user Stop can replace the
+       writer; neither must be finalized with this older stop reason. */
+    if (stopped == nil || current != stopped) {
       return;
     }
     if (reason == LFHostDiagnosticsStopWriteFailure) {
