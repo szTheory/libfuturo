@@ -16,8 +16,9 @@ NS_ASSUME_NONNULL_BEGIN
    renamed to a hidden quarantine and the quarantine has been deleted with a
    physical (symlink-following-free) walk. A failed quarantine deletion that
    removed nothing restores the original directory name; a partial delete stays
-   under the hidden quarantine name. Non-bundle files and the root are never
-   deleted. */
+   under the hidden quarantine name. Delete-all and prune sweep such hidden
+   quarantines first, so a later delete-all retry finishes the removal.
+   Non-quarantine non-bundle files and the root are never deleted. */
 @interface LFHostDiagnosticsStore : NSObject
 
 /* Real bundle directories directly beneath rootURL, sorted by bundle name
@@ -25,6 +26,11 @@ NS_ASSUME_NONNULL_BEGIN
    directory with no group/other permission bits that contains a private
    regular manifest.json. Returns an empty array when the root is absent. */
 + (NSArray<NSURL *> *)bundleURLsUnderRootURL:(nullable NSURL *)rootURL;
+
+/* YES when delete-all has something to remove beneath rootURL: at least one
+   real bundle directory, or a hidden partial-delete quarantine remnant left by
+   an earlier failed removal. Returns NO for an absent root. */
++ (BOOL)hasDeletableDiagnosticsUnderRootURL:(nullable NSURL *)rootURL;
 
 /* YES only when manifest.json reads as status "complete" or "stopped-at-limit"
    through the bounded private read and no INCOMPLETE marker exists. Malformed,
@@ -34,25 +40,30 @@ NS_ASSUME_NONNULL_BEGIN
 /* Removes oldest finalized bundles first until the bundle count is at most
    maximum, then oldest incomplete bundles only if the count is still over the
    cap. Protected URLs are never removed and still count toward the cap. Returns
-   the number of bundles fully removed. An absent or empty root is a no-op that
-   creates nothing. */
+   the number of bundles fully removed. Hidden partial-delete quarantine
+   remnants are swept first (they do not count toward the cap). An absent or
+   empty root is a no-op that creates nothing. */
 + (NSUInteger)pruneRootURL:(NSURL *)rootURL
               leavingAtMost:(NSUInteger)maximum
                 protecting:(nullable NSArray<NSURL *> *)protectedURLs;
 
 /* Deletes every real bundle directory directly beneath rootURL, finalized and
-   incomplete, then removes the root only when it holds no non-dot entries.
-   Each bundle is removed whole (rename to a hidden quarantine, physical walk),
-   never following a symlink. A per-bundle failure does not abort the rest.
+   incomplete, sweeps any hidden partial-delete quarantine remnant, then removes
+   the root only when it holds no non-dot entries. Each bundle is removed whole
+   (rename to a hidden quarantine, physical walk), never following a symlink. A
+   per-bundle failure does not abort the rest.
 
    Returns a dictionary with the unsigned-integer keys:
-     removed           - bundles fully removed
-     failed            - bundles that could not be removed and remain in place
+     removed           - bundles (and swept quarantine remnants) fully removed
+     failed            - entries that could not be removed: an untouched bundle
+                         remains in place, and a partially removed bundle remains
+                         only as a hidden `.name.prune.*` quarantine that a later
+                         delete-all retries and sweeps
      bytes             - summed logical st_size of regular files, counted only
-                         for fully removed bundles
+                         for fully removed entries
      incomplete_removed - removed bundles that were not finalized
-   An absent root is a no-op. Non-bundle files, private non-bundle directories,
-   and the root itself are never removed recursively. */
+   An absent root is a no-op. Non-quarantine non-bundle files, private non-bundle
+   directories, and the root itself are never removed recursively. */
 + (NSDictionary<NSString *, id> *)deleteAllBundlesUnderRootURL:
     (nullable NSURL *)rootURL;
 

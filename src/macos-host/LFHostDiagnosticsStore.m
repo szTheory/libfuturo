@@ -2,6 +2,7 @@
 
 #import "LFHostDiagnosticsStore.h"
 
+#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -210,6 +211,74 @@ static unsigned long long lf_store_measure_tree(const char *path) {
   return total;
 }
 
+/* Quarantine names are `.<original>.prune.<pid>.<seq>` (see
+   lf_store_quarantine_path). Recognizing the shape lets delete-all and prune
+   sweep a partial-delete remnant that bundle enumeration skips as a dot entry,
+   so a later delete-all retry actually finishes the removal. */
+static BOOL lf_store_is_quarantine_name(const char *name) {
+  if (name == NULL || name[0] != '.') {
+    return NO;
+  }
+  const char *marker = strstr(name, ".prune.");
+  if (marker == NULL || marker == name) {
+    return NO;
+  }
+  const char *suffix = marker + strlen(".prune.");
+  return isdigit((unsigned char)suffix[0]) != 0 &&
+         strchr(suffix, '.') != NULL;
+}
+
+/* Removes every private hidden quarantine directory beneath rootPath. A
+   partial-delete remnant is a real directory (never a symlink) owned by the
+   current user with no group/other bits; lf_store_private_entry enforces that,
+   and lf_store_remove_tree never follows a symlink. The root itself is never
+   removed. Counts each fully removed remnant in *removed and each that survives
+   in *failed; *bytes receives the logical regular-file bytes of removed
+   remnants. Any pointer may be NULL. */
+static void lf_store_sweep_quarantines(NSString *rootPath,
+                                       NSUInteger *removed,
+                                       NSUInteger *failed,
+                                       unsigned long long *bytes) {
+  if (!lf_store_private_entry(rootPath, YES)) {
+    return;
+  }
+  DIR *directory = opendir(rootPath.fileSystemRepresentation);
+  if (directory == NULL) {
+    return;
+  }
+  NSMutableArray<NSString *> *paths = [NSMutableArray array];
+  struct dirent *entry = NULL;
+  while ((entry = readdir(directory)) != NULL) {
+    if (!lf_store_is_quarantine_name(entry->d_name)) {
+      continue;
+    }
+    NSString *name = [NSString stringWithUTF8String:entry->d_name];
+    if (name.length == 0U) {
+      continue;
+    }
+    NSString *path = [rootPath stringByAppendingPathComponent:name];
+    if (lf_store_private_entry(path, YES)) {
+      [paths addObject:path];
+    }
+  }
+  (void)closedir(directory);
+  for (NSString *path in paths) {
+    const unsigned long long measured =
+        lf_store_measure_tree(path.fileSystemRepresentation);
+    BOOL removedAny = NO;
+    if (lf_store_remove_tree(path.fileSystemRepresentation, &removedAny) == 0) {
+      if (removed != NULL) {
+        ++*removed;
+      }
+      if (bytes != NULL) {
+        *bytes += measured;
+      }
+    } else if (failed != NULL) {
+      ++*failed;
+    }
+  }
+}
+
 @implementation LFHostDiagnosticsStore
 
 #if defined(LF_MACOS_HOST_TESTING)
@@ -259,6 +328,37 @@ static unsigned long long lf_store_measure_tree(const char *path) {
   return [matches copy];
 }
 
++ (BOOL)hasDeletableDiagnosticsUnderRootURL:(NSURL *)rootURL {
+  if (rootURL == nil || !lf_store_private_entry(rootURL.path, YES)) {
+    return NO;
+  }
+  if ([self bundleURLsUnderRootURL:rootURL].count > 0U) {
+    return YES;
+  }
+  DIR *directory = opendir(rootURL.path.fileSystemRepresentation);
+  if (directory == NULL) {
+    return NO;
+  }
+  BOOL found = NO;
+  struct dirent *entry = NULL;
+  while ((entry = readdir(directory)) != NULL) {
+    if (!lf_store_is_quarantine_name(entry->d_name)) {
+      continue;
+    }
+    NSString *name = [NSString stringWithUTF8String:entry->d_name];
+    if (name.length == 0U) {
+      continue;
+    }
+    NSString *path = [rootURL.path stringByAppendingPathComponent:name];
+    if (lf_store_private_entry(path, YES)) {
+      found = YES;
+      break;
+    }
+  }
+  (void)closedir(directory);
+  return found;
+}
+
 + (BOOL)bundleURLIsFinalized:(NSURL *)bundleURL {
   if (bundleURL == nil) {
     return NO;
@@ -303,6 +403,9 @@ static unsigned long long lf_store_measure_tree(const char *path) {
   if (rootURL == nil) {
     return 0U;
   }
+  /* Finish any partial delete left behind under a hidden quarantine before
+     applying the retention cap; a remnant is not a bundle for cap purposes. */
+  lf_store_sweep_quarantines(rootURL.path, NULL, NULL, NULL);
   NSArray<NSURL *> *bundles = [self bundleURLsUnderRootURL:rootURL];
   if (bundles.count <= maximum) {
     return 0U;
@@ -382,6 +485,9 @@ static unsigned long long lf_store_measure_tree(const char *path) {
   NSUInteger incompleteRemoved = 0U;
   unsigned long long bytes = 0U;
   if (rootURL != nil) {
+    /* Sweep a partial delete's hidden quarantine remnant first so a retry
+       actually finishes that removal; the remnant then counts as removed. */
+    lf_store_sweep_quarantines(rootURL.path, &removed, &failed, &bytes);
     NSArray<NSURL *> *bundles = [self bundleURLsUnderRootURL:rootURL];
     for (NSURL *bundleURL in bundles) {
       NSString *name = bundleURL.lastPathComponent;

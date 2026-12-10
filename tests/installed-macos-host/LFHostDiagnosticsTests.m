@@ -1312,6 +1312,22 @@ static BOOL lf_test_store_partial_delete_quarantine(NSString *parent) {
            "store-partial-quarantine: remnant stays quarantined");
   LF_CHECK(lf_test_exists(root),
            "store-partial-quarantine: root kept by the hidden entry");
+  /* A later delete-all must see and sweep the hidden remnant, so the announced
+     "choose Delete All Local Diagnostics again to retry" actually finishes the
+     removal instead of reporting an empty root. */
+  LF_CHECK([LFHostDiagnosticsStore
+               hasDeletableDiagnosticsUnderRootURL:
+                   [NSURL fileURLWithPath:root isDirectory:YES]],
+           "store-partial-quarantine: remnant is reported as deletable");
+  result = [LFHostDiagnosticsStore
+      deleteAllBundlesUnderRootURL:[NSURL fileURLWithPath:root
+                                               isDirectory:YES]];
+  LF_CHECK([result[@"removed"] unsignedIntegerValue] == 1U,
+           "store-partial-quarantine: retry swept the remnant");
+  LF_CHECK([result[@"failed"] unsignedIntegerValue] == 0U,
+           "store-partial-quarantine: retry reported no failure");
+  LF_CHECK(!lf_test_exists(root),
+           "store-partial-quarantine: retry removed the empty root");
   return YES;
 }
 
@@ -1572,7 +1588,8 @@ static BOOL lf_test_store_delete_all(NSString *parent) {
   LF_CHECK(lf_test_exists(nonBundleRoot),
            "store-delete-nonbundle: non-empty root remains");
 
-  /* A hidden quarantine is ignored: it is not a bundle and blocks root removal. */
+  /* A hidden partial-delete quarantine is swept by delete-all so a retry
+     removes the remnant and can then remove the now-empty root. */
   NSString *hiddenRoot = lf_test_store_root(parent, @"store-delete-hidden");
   LF_CHECK(hiddenRoot != nil, "store-delete-hidden: root");
   LF_CHECK(lf_test_store_bundle(hiddenRoot, @"2026-01-01T00-00-01",
@@ -1586,12 +1603,12 @@ static BOOL lf_test_store_delete_all(NSString *parent) {
   result = [LFHostDiagnosticsStore
       deleteAllBundlesUnderRootURL:[NSURL fileURLWithPath:hiddenRoot
                                                isDirectory:YES]];
-  LF_CHECK([result[@"removed"] unsignedIntegerValue] == 1U,
-           "store-delete-hidden: bundle removed");
-  LF_CHECK(lf_test_exists(hiddenDir),
-           "store-delete-hidden: hidden quarantine ignored");
-  LF_CHECK(lf_test_exists(hiddenRoot),
-           "store-delete-hidden: hidden entry keeps the root");
+  LF_CHECK([result[@"removed"] unsignedIntegerValue] == 2U,
+           "store-delete-hidden: bundle and quarantine removed");
+  LF_CHECK(!lf_test_exists(hiddenDir),
+           "store-delete-hidden: hidden quarantine swept");
+  LF_CHECK(!lf_test_exists(hiddenRoot),
+           "store-delete-hidden: empty root removed after the sweep");
   return YES;
 }
 
