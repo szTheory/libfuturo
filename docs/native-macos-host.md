@@ -390,6 +390,24 @@ If the player exits abnormally during a capture, the bundle remains marked
 it retains the available evidence and distinguishes a partial capture from a
 completed one.
 
+When content fails to open, the player writes a bounded failure record before
+the alert appears, so the evidence survives even if the alert is dismissed. The
+record names the stage as `content-read`, `profile-rejection`, or
+`session-create` plus the raw session error code, and carries the player/build
+identity and the attempted profile. It includes the content SHA-256 digest and
+bounded byte length only when the read reached that point, contains no
+filename or path, and keeps the last 32 events before the failure. The failure
+alert offers **Show Diagnostics** to reveal it.
+
+On the next launch the player detects an `INCOMPLETE` bundle and labels it
+`incomplete in-app evidence`: it shows an alert with **Show in Finder** and
+makes exactly `one offer per bundle`, tracked in app preferences rather than by
+changing the evidence. While incomplete evidence exists, the
+**Game > Inspect Incomplete Diagnostics** menu item stays enabled and reveals
+the newest bundle. This is `not a crash report`; it does not capture the crash
+itself. Recovery only reads the bundle, so its bytes and modification times are
+unchanged.
+
 ## PAL companion
 
 The API 8 `muhtari-pal-v1` companion is a separate local development app under
