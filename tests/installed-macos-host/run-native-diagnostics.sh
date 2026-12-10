@@ -315,6 +315,15 @@ run_mode success
 SUCCESS_BUNDLE=$(single_bundle "$SCRATCH/root-success")
 assert_complete_bundle "$SUCCESS_BUNDLE"
 verify_bundle "$SUCCESS_BUNDLE"
+# The app also asserts manifest.profile equals the session's derived identity;
+# here confirm the recorded profile names the fixture session's profile_id.
+SUCCESS_PROFILE=$(manifest_field "$SUCCESS_BUNDLE" profile || true)
+case "$SUCCESS_PROFILE" in
+  *nesturbator-ntsc-v1*) ;;
+  *)
+    fail_mode 'success manifest profile does not name the session profile'
+    ;;
+esac
 
 run_mode limit
 LIMIT_BUNDLE=$(single_bundle "$SCRATCH/root-limit")

@@ -53,3 +53,31 @@ Every fix was committed atomically. Verification ran in the main checkout
   pixel appearance and an actual Finder window opening remain genuinely human
   checks.
 - WR-06's symlink rejection applies only to the app-owned Application Support subtree; test-override roots intentionally bypass it so runs under `/var` (a symlink on macOS) still work.
+
+## Cross-phase integration fixes (Phase 14 contract)
+
+A post-execution integration check compared Phase 14's replay contract
+(`tests/installed-macos-host/replay_evidence.py`, producer at
+`src/macos-host/LFHostApplication.m:3324-3364`) with the Phase 15 diagnostics
+adapter and verifier. Four warnings were fixed; all source + verifier + native
+assertions landed together.
+
+| Finding | Severity | Outcome | Fix |
+|---------|----------|---------|-----|
+| W1 | Warning | fixed | The diagnostics capture allocates one host-callback id for the render-started/render-completed pair, passes it to the app-frame write, and uses one timestamp for the app frame and its render-completed event. The verifier now requires a non-null callback on render events, a positive app-frame callback, and an exact app-frame ↔ render-completed tuple match. The success journey asserts the same link natively. |
+| W2 | Warning | fixed | The start path reports `_session.diagnosticsProfileIdentity` (profile_id · core_id · build_id, nil components omitted) instead of a fixed NES string. A session-level test proves the formatter uses real profile fields and is not pinned to NES; the verifier accepts a manifest naming a different profile; the success journey asserts `manifest.profile` equals the session identity. |
+| W3 | Warning | fixed | The presentation handler no longer emits a duplicate `frame-output`; each completed advance carries exactly one, matching Phase 14. The verifier rejects duplicate lifecycle/frame-output events for the same advance. |
+| W4 | Warning | fixed | The adapter samples `monotonic_ns` inside the same critical section that assigns `event_seq` and appends there, so sequence, file and time order stay non-decreasing. The verifier rejects out-of-order `monotonic_ns`. |
+
+Residual limitation: a non-NES product route (A78/DMG/PAL) cannot be launched
+from this experimental-NES build, so W2's derivation is proven by the
+session-level formatter test plus the verifier's different-profile case rather
+than a live non-NES capture. The `native_diagnostics` success journey still
+asserts the derived NES identity end to end.
+
+## Tracked tech debt
+
+- The diagnostics adapter duplicates Phase 14's PNG encode, SHA-256 and event
+  vocabulary implementations. Future direction: extract one shared bounded
+  evidence helper used by both the replay and diagnostics producers, keeping the
+  schemas separate.

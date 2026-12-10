@@ -361,6 +361,17 @@ def _validate_manifest_base(manifest: Any) -> dict[str, Any]:
 def _validate_event_records(events: Any) -> None:
     if not isinstance(events, list) or len(events) > MAX_EVENT_COUNT:
         raise ValueError("event-count")
+    # The eight ordered lifecycle types mirror replay_evidence.py: each may
+    # occur at most once per guest advance. A second frame-output for the same
+    # advance (the pre-fix presentation-handler duplicate) is rejected here.
+    lifecycle_types = {
+        "advance-started", "input-received", "input-sampled",
+        "core-advance-started", "audio-output", "audio-submitted",
+        "advance-completed", "frame-output",
+    }
+    seen_lifecycle: set[tuple[int, str]] = set()
+    previous_time = 0
+    previous_seq = 0
     for event in events:
         if not isinstance(event, dict) or set(event) != EVENT_KEYS:
             raise ValueError("event-fields")
@@ -369,6 +380,13 @@ def _validate_event_records(events: Any) -> None:
                 or event["monotonic_ns"] <= 0
                 or event["event_type"] not in EVENT_TYPES):
             raise ValueError("event-record")
+        # File order must agree with sequence order and non-decreasing time.
+        if event["event_seq"] <= previous_seq:
+            raise ValueError("event-sequence")
+        if event["monotonic_ns"] < previous_time:
+            raise ValueError("event-time-order")
+        previous_seq = event["event_seq"]
+        previous_time = event["monotonic_ns"]
         for name in ("guest_advance_id", "guest_frame_sequence",
                      "host_callback_id"):
             value = event[name]
@@ -377,7 +395,9 @@ def _validate_event_records(events: Any) -> None:
         # Pinned Phase 14 derivation (Plan 15-01): audio events set
         # guest_frame_sequence equal to guest_advance_id; audio-submitted and
         # invalidation-scheduled carry a host callback id; invalidation-
-        # scheduled uses the same frame sequence for both ids.
+        # scheduled uses the same frame sequence for both ids; and the
+        # render-started/render-completed pair carries a non-null host
+        # callback id with the same guest identity on both events.
         event_type = event["event_type"]
         advance = event["guest_advance_id"]
         frame_sequence = event["guest_frame_sequence"]
@@ -385,6 +405,9 @@ def _validate_event_records(events: Any) -> None:
         if event_type in {"audio-output", "audio-submitted"}:
             if advance is None or frame_sequence != advance:
                 raise ValueError("event-audio-frame-sequence")
+        if event_type in {"render-started", "render-completed"}:
+            if advance is None or frame_sequence != advance or callback is None:
+                raise ValueError("event-render-identity")
         if event_type in {"audio-submitted", "invalidation-scheduled"}:
             if callback is None:
                 raise ValueError("event-host-callback-id")
@@ -392,6 +415,11 @@ def _validate_event_records(events: Any) -> None:
                 and frame_sequence is not None
                 and advance != frame_sequence):
             raise ValueError("event-invalidation-frame-sequence")
+        if event_type in lifecycle_types and advance is not None:
+            key = (advance, event_type)
+            if key in seen_lifecycle:
+                raise ValueError("event-lifecycle-duplicate")
+            seen_lifecycle.add(key)
 
 
 def _validate_frame_record_shapes(frames: Any) -> list[dict[str, Any]]:
@@ -426,7 +454,12 @@ def _validate_frame_record_shapes(frames: Any) -> list[dict[str, Any]]:
                 or not _sha256(frame["sha256"])):
             raise ValueError("frame-metadata")
         callback = frame["host_callback_id"]
-        if callback is not None and (not _is_int(callback) or callback <= 0):
+        if boundary == "app":
+            # The app frame must carry the positive host callback id shared
+            # with its render-started/render-completed pair.
+            if not _is_int(callback) or callback <= 0:
+                raise ValueError("frame-app-callback")
+        elif callback is not None and (not _is_int(callback) or callback <= 0):
             raise ValueError("frame-host-callback")
         key = (boundary, checkpoint)
         if key in seen:
@@ -437,6 +470,29 @@ def _validate_frame_record_shapes(frames: Any) -> list[dict[str, Any]]:
     if len(checkpoints) > MAX_FRAME_PAIRS:
         raise ValueError("frame-pair-count")
     return records
+
+
+def _validate_frame_event_links(events: list[dict[str, Any]],
+                                frames: list[dict[str, Any]]) -> None:
+    """Each app frame must match a render-completed event exactly.
+
+    Phase 14 links an app frame to its render-completed event by
+    (guest_advance_id, guest_frame_sequence, host_callback_id, monotonic_ns).
+    The diagnostics writer shares one timestamp and callback id across both.
+    """
+    completed = {
+        (event["guest_advance_id"], event["guest_frame_sequence"],
+         event["host_callback_id"], event["monotonic_ns"])
+        for event in events
+        if event["event_type"] == "render-completed"
+    }
+    for frame in frames:
+        if frame["boundary"] != "app":
+            continue
+        key = (frame["guest_advance_id"], frame["guest_frame_sequence"],
+               frame["host_callback_id"], frame["monotonic_ns"])
+        if key not in completed:
+            raise ValueError("frame-event-link")
 
 
 def _verify_frame_files(root: Path, records: list[dict[str, Any]]) -> int:
@@ -636,6 +692,7 @@ def verify_bundle(root: str | os.PathLike[str], *,
             raise ValueError("events-document")
         _validate_event_records(document["events"])
         records = _validate_frame_record_shapes(document["frames"])
+        _validate_frame_event_links(document["events"], records)
         if (manifest["events"] != len(document["events"])
                 or manifest["frames"] != len(records)):
             raise ValueError("manifest-counts-mismatch")

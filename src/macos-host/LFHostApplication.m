@@ -1594,6 +1594,11 @@ cleanup:
                       guestAdvance:(nullable NSNumber *)guestAdvanceID
                         guestFrame:(nullable NSNumber *)guestFrameSequence
                       hostCallback:(nullable NSNumber *)hostCallbackID;
+- (void)diagnosticsAppendEventType:(NSString *)type
+                      guestAdvance:(nullable NSNumber *)guestAdvanceID
+                        guestFrame:(nullable NSNumber *)guestFrameSequence
+                      hostCallback:(nullable NSNumber *)hostCallbackID
+                       monotonicNS:(uint64_t)monotonicNS;
 - (nullable NSURL *)diagnosticsRootURLCreatingIfNeeded:
     (NSError *_Nullable *_Nullable)error;
 - (void)refreshDiagnosticsFooter;
@@ -1673,6 +1678,7 @@ cleanup:
   NSUInteger _diagnosticsAdvanceOrdinal;
   NSUInteger _diagnosticsHostCallbackSequence;
   NSUInteger _diagnosticsEventSequence;
+  uint64_t _diagnosticsLastEventMonotonicNS;
   NSURL *_diagnosticsLastBundleURL;
   BOOL _diagnosticsLastFinalizeSucceeded;
   void (^_diagnosticsRevealRecorder)(NSString *path);
@@ -4743,46 +4749,65 @@ cleanup:
                       guestAdvance:(NSNumber *)guestAdvanceID
                         guestFrame:(NSNumber *)guestFrameSequence
                       hostCallback:(NSNumber *)hostCallbackID {
+  [self diagnosticsAppendEventType:type
+                      guestAdvance:guestAdvanceID
+                        guestFrame:guestFrameSequence
+                      hostCallback:hostCallbackID
+                       monotonicNS:0U];
+}
+
+- (void)diagnosticsAppendEventType:(NSString *)type
+                      guestAdvance:(NSNumber *)guestAdvanceID
+                        guestFrame:(NSNumber *)guestFrameSequence
+                      hostCallback:(NSNumber *)hostCallbackID
+                       monotonicNS:(uint64_t)monotonicNS {
   if (type.length == 0U) {
     return;
   }
-  /* The session may deliver input-received on the caller's thread, so read the
-     writer state under the same lock finalize uses and retain the writer in a
-     local for the duration of the append. */
-  LFHostDiagnostics *writer = nil;
-  BOOL active = NO;
+  BOOL reachedStop = NO;
+  LFHostDiagnosticsStopReason stopReason = LFHostDiagnosticsStopUser;
+  /* The session may deliver input-received on the caller's thread, so the
+     writer state, the timestamp, the sequence and the append all share one
+     critical section: that keeps event_seq order, file order and monotonic_ns
+     order non-decreasing even when a caller-thread event races a scheduled
+     frame. */
   @synchronized(self) {
-    writer = _diagnostics;
-    active = _diagnosticsActive;
-  }
-  if (!active || writer == nil) {
-    return;
-  }
-  const uint64_t monotonicNS = lf_nes_replay_monotonic_nanoseconds();
-  if (monotonicNS == 0U) {
-    return;
-  }
-  NSUInteger sequence = 0U;
-  @synchronized(self) {
-    sequence = ++_diagnosticsEventSequence;
-  }
-  NSDictionary<NSString *, id> *event = @{
-    @"event_seq" : @(sequence),
-    @"event_type" : type,
-    @"monotonic_ns" : @(monotonicNS),
-    @"guest_advance_id" : guestAdvanceID != nil ? guestAdvanceID
-                                                : (id)[NSNull null],
-    @"guest_frame_sequence" : guestFrameSequence != nil
-        ? guestFrameSequence
-        : (id)[NSNull null],
-    @"host_callback_id" : hostCallbackID != nil ? hostCallbackID
-                                                : (id)[NSNull null],
-  };
-  NSError *error = nil;
-  if (![writer appendEvent:event error:&error]) {
-    if (writer.hasReachedStopReason) {
-      [self diagnosticsDidReachStopReason:writer.reachedStopReason];
+    LFHostDiagnostics *writer = _diagnostics;
+    if (!_diagnosticsActive || writer == nil) {
+      return;
     }
+    if (monotonicNS == 0U) {
+      monotonicNS = lf_nes_replay_monotonic_nanoseconds();
+    }
+    if (monotonicNS < _diagnosticsLastEventMonotonicNS) {
+      monotonicNS = _diagnosticsLastEventMonotonicNS;
+    }
+    if (monotonicNS == 0U) {
+      return;
+    }
+    _diagnosticsLastEventMonotonicNS = monotonicNS;
+    const NSUInteger sequence = ++_diagnosticsEventSequence;
+    NSDictionary<NSString *, id> *event = @{
+      @"event_seq" : @(sequence),
+      @"event_type" : type,
+      @"monotonic_ns" : @(monotonicNS),
+      @"guest_advance_id" : guestAdvanceID != nil ? guestAdvanceID
+                                                  : (id)[NSNull null],
+      @"guest_frame_sequence" : guestFrameSequence != nil
+          ? guestFrameSequence
+          : (id)[NSNull null],
+      @"host_callback_id" : hostCallbackID != nil ? hostCallbackID
+                                                  : (id)[NSNull null],
+    };
+    NSError *error = nil;
+    if (![writer appendEvent:event error:&error] &&
+        writer.hasReachedStopReason) {
+      reachedStop = YES;
+      stopReason = writer.reachedStopReason;
+    }
+  }
+  if (reachedStop) {
+    [self diagnosticsDidReachStopReason:stopReason];
   }
 }
 
@@ -4846,10 +4871,17 @@ cleanup:
     }
     packed = tight;
   }
-  [self diagnosticsAppendEventType:@"frame-output"
-                      guestAdvance:@(frame.sequence)
-                        guestFrame:@(frame.sequence)
-                      hostCallback:nil];
+  /* The Phase 14 replay derivation emits exactly one frame-output per completed
+     advance, from advance-finished; this presentation checkpoint must not add a
+     second one. The render-started/render-completed pair carries one host
+     callback id that also lands on the app frame, so the frame and its
+     render-completed event share (guest_advance_id, guest_frame_sequence,
+     host_callback_id, monotonic_ns). */
+  NSUInteger callbackValue = 0U;
+  @synchronized(self) {
+    callbackValue = ++_diagnosticsHostCallbackSequence;
+  }
+  NSNumber *callbackID = @(callbackValue);
   NSError *error = nil;
   if (![writer writeFrameForBoundary:@"core"
                           checkpoint:checkpoint
@@ -4868,32 +4900,55 @@ cleanup:
   [self diagnosticsAppendEventType:@"render-started"
                       guestAdvance:@(frame.sequence)
                         guestFrame:@(frame.sequence)
-                      hostCallback:nil];
+                      hostCallback:callbackID];
   LFProductionViewCapture capture = {0};
   const BOOL captured = [_gameView captureProductionViewForFrame:frame
                                             boundedLogicalRaster:YES
                                                           result:&capture];
-  const uint64_t appNow = lf_nes_replay_monotonic_nanoseconds();
-  if (captured && appNow != 0U && active) {
-    NSError *appError = nil;
-    if (![writer writeFrameForBoundary:@"app"
-                            checkpoint:checkpoint
-                                  rgba:capture.rgbaBytes
-                                 width:capture.pixelWidth
-                                height:capture.pixelHeight
-                           monotonicNS:appNow
-                        guestAdvanceID:frame.sequence
-                        hostCallbackID:nil
-                                 error:&appError]) {
-      if (writer.hasReachedStopReason) {
-        [self diagnosticsDidReachStopReason:writer.reachedStopReason];
+  const uint64_t sampledAppNow = lf_nes_replay_monotonic_nanoseconds();
+  /* Append the render-completed event and write the app frame inside one
+     critical section, with one clamped timestamp for both. A concurrent
+     finalize takes this same lock to snapshot the writer, so it can never keep
+     an app frame whose matching render-completed event is missing. The event
+     is appended first: if the frame write then fails, the bundle has an event
+     without a frame (accepted) rather than a frame without its event
+     (rejected by the verifier). */
+  @synchronized(self) {
+    if (!_diagnosticsActive || _diagnostics == nil) {
+      return;
+    }
+    uint64_t appNow = sampledAppNow;
+    if (appNow == 0U) {
+      appNow = lf_nes_replay_monotonic_nanoseconds();
+    }
+    if (appNow < _diagnosticsLastEventMonotonicNS) {
+      appNow = _diagnosticsLastEventMonotonicNS;
+    }
+    if (appNow == 0U) {
+      return;
+    }
+    [self diagnosticsAppendEventType:@"render-completed"
+                        guestAdvance:@(frame.sequence)
+                          guestFrame:@(frame.sequence)
+                        hostCallback:callbackID
+                         monotonicNS:appNow];
+    if (_diagnosticsActive && captured) {
+      NSError *appError = nil;
+      if (![_diagnostics writeFrameForBoundary:@"app"
+                                    checkpoint:checkpoint
+                                          rgba:capture.rgbaBytes
+                                         width:capture.pixelWidth
+                                        height:capture.pixelHeight
+                                   monotonicNS:appNow
+                                guestAdvanceID:frame.sequence
+                                hostCallbackID:callbackID
+                                         error:&appError]) {
+        if (_diagnostics.hasReachedStopReason) {
+          [self diagnosticsDidReachStopReason:_diagnostics.reachedStopReason];
+        }
       }
     }
   }
-  [self diagnosticsAppendEventType:@"render-completed"
-                      guestAdvance:@(frame.sequence)
-                        guestFrame:@(frame.sequence)
-                      hostCallback:nil];
   @synchronized(self) {
     _diagnosticsNextCheckpoint = checkpoint + 1U;
   }
@@ -5241,8 +5296,14 @@ cleanup:
   if (appVersion.length == 0U) {
     appVersion = @"0.1";
   }
-  static NSString *const profileIdentity =
-      @"Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.20";
+  /* Report the profile this session actually opened, not a fixed product
+     label: LF_HOST_DIAGNOSTICS is compiled into the default A78/DMG and PAL
+     products too, where the NES identity would be wrong. */
+  NSString *profileIdentity = _session.diagnosticsProfileIdentity;
+  if (profileIdentity.length == 0U) {
+    [self presentDiagnosticsAlert:LFDiagnosticsAlertStartFailure];
+    return;
+  }
   LFHostDiagnostics *writer = [[LFHostDiagnostics alloc]
       initWithRootURL:rootURL
            appVersion:appVersion
@@ -5264,6 +5325,7 @@ cleanup:
     _diagnosticsAdvanceOrdinal = 0U;
     _diagnosticsHostCallbackSequence = 0U;
     _diagnosticsEventSequence = 0U;
+    _diagnosticsLastEventMonotonicNS = 0U;
   }
   _diagnosticsRecording = YES;
   __weak LFHostApplicationDelegate *weakSelf = self;
@@ -5488,6 +5550,83 @@ cleanup:
   return [object isKindOfClass:[NSDictionary class]] ? object : nil;
 }
 
+/* Native assertion that the Phase 14 render identity survived into the
+   diagnostics bundle: every render event carries a positive host callback id,
+   and every app frame matches a render-completed event by
+   (guest_advance_id, guest_frame_sequence, host_callback_id, monotonic_ns). */
+- (BOOL)diagnosticsRenderEvidenceIsValidAtURL:(NSURL *)url {
+  if (url == nil) {
+    return NO;
+  }
+  NSData *data = [NSData
+      dataWithContentsOfFile:
+          [url.path stringByAppendingPathComponent:@"events.json"]];
+  if (data == nil) {
+    return NO;
+  }
+  id object = [NSJSONSerialization JSONObjectWithData:data
+                                              options:0
+                                                error:nil];
+  if (![object isKindOfClass:[NSDictionary class]]) {
+    return NO;
+  }
+  NSArray *events = object[@"events"];
+  NSArray *frames = object[@"frames"];
+  if (![events isKindOfClass:[NSArray class]] ||
+      ![frames isKindOfClass:[NSArray class]]) {
+    return NO;
+  }
+  NSMutableSet<NSString *> *renderCompleted = [NSMutableSet set];
+  BOOL sawRenderStarted = NO;
+  for (id item in events) {
+    if (![item isKindOfClass:[NSDictionary class]]) {
+      return NO;
+    }
+    NSString *type = item[@"event_type"];
+    if (![type isEqualToString:@"render-started"] &&
+        ![type isEqualToString:@"render-completed"]) {
+      continue;
+    }
+    NSNumber *callback = item[@"host_callback_id"];
+    if (![callback isKindOfClass:[NSNumber class]] ||
+        callback.integerValue <= 0) {
+      return NO;
+    }
+    if ([type isEqualToString:@"render-started"]) {
+      sawRenderStarted = YES;
+    } else {
+      [renderCompleted addObject:[NSString stringWithFormat:@"%@|%@|%@|%@",
+          item[@"guest_advance_id"], item[@"guest_frame_sequence"],
+          item[@"host_callback_id"], item[@"monotonic_ns"]]];
+    }
+  }
+  if (!sawRenderStarted || renderCompleted.count == 0U) {
+    return NO;
+  }
+  NSUInteger appFrames = 0U;
+  for (id item in frames) {
+    if (![item isKindOfClass:[NSDictionary class]]) {
+      return NO;
+    }
+    if (![item[@"boundary"] isEqualToString:@"app"]) {
+      continue;
+    }
+    ++appFrames;
+    NSNumber *callback = item[@"host_callback_id"];
+    if (![callback isKindOfClass:[NSNumber class]] ||
+        callback.integerValue <= 0) {
+      return NO;
+    }
+    NSString *key = [NSString stringWithFormat:@"%@|%@|%@|%@",
+        item[@"guest_advance_id"], item[@"guest_frame_sequence"],
+        item[@"host_callback_id"], item[@"monotonic_ns"]];
+    if (![renderCompleted containsObject:key]) {
+      return NO;
+    }
+  }
+  return appFrames > 0U;
+}
+
 - (BOOL)diagnosticsBundleIsCompleteAtURL:(NSURL *)url
                           expectedStatus:(NSString *)status {
   if (url == nil || status.length == 0U) {
@@ -5676,6 +5815,16 @@ cleanup:
       if (_diagnosticsTestPhase == 2U) {
         NSDictionary *manifest =
             [self diagnosticsManifestAtURL:_diagnosticsLastBundleURL];
+        /* The manifest must name the session's actual profile, derived from the
+           opened lf_profile, rather than a fixed product label. */
+        NSString *sessionProfileIdentity =
+            _session != nil ? _session.diagnosticsProfileIdentity : nil;
+        const BOOL profileMatchesSession =
+            sessionProfileIdentity.length > 0U &&
+            [manifest[@"profile"] isEqual:sessionProfileIdentity];
+        const BOOL renderEvidenceValid =
+            [self diagnosticsRenderEvidenceIsValidAtURL:
+                      _diagnosticsLastBundleURL];
         const BOOL passed =
             !_diagnosticsActive && _diagnosticsLastFinalizeSucceeded &&
             [[self diagnosticsMenuTitleForTest]
@@ -5688,6 +5837,8 @@ cleanup:
             [self diagnosticsBundleIsCompleteAtURL:_diagnosticsLastBundleURL
                                     expectedStatus:@"complete"] &&
             [manifest[@"frames"] unsignedIntegerValue] > 0U &&
+            profileMatchesSession &&
+            renderEvidenceValid &&
             _diagnosticsTestRevealRecorded &&
             _diagnosticsTestRevealedPath.length > 0U;
         [self finishDiagnosticsTestWithSuccess:passed];

@@ -456,6 +456,49 @@ static BOOL lf_test_observer_idle(void) {
   return YES;
 }
 
+static BOOL lf_test_profile_identity_derivation(void) {
+  lf_profile real = {.struct_size = sizeof(real)};
+  LF_CHECK(lf_get_profile("nesturbator-ntsc-v1", NULL, &real) == LF_OK,
+           "profile: NES profile query");
+  LFHostSession *session = [[LFHostSession alloc]
+      initWithFrameHandler:^(LFHostFrame *frame) {
+        (void)frame;
+      }
+             callbackQueue:dispatch_get_main_queue()
+                     clock:^uint64_t {
+                       return 1U;
+                     }
+                  observer:nil];
+  LF_CHECK(session != nil, "profile: session");
+  NSString *nes =
+      [session diagnosticsProfileIdentityForProfileForTesting:&real];
+  LF_CHECK(nes.length > 0U, "profile: NES identity non-empty");
+  LF_CHECK([nes containsString:@"nesturbator-ntsc-v1"],
+           "profile: NES identity carries profile_id");
+  if (real.core_id != NULL) {
+    LF_CHECK([nes containsString:[NSString stringWithUTF8String:real.core_id]],
+             "profile: NES identity carries core_id");
+  }
+  if (real.build_id != NULL) {
+    LF_CHECK([nes containsString:[NSString stringWithUTF8String:real.build_id]],
+             "profile: NES identity carries build_id");
+  }
+  /* A different profile's identity must come from its own fields, proving the
+     production start path is not pinned to the NES label. build_id is NULL to
+     prove nil components are omitted rather than rendered as a placeholder. */
+  lf_profile other = {.struct_size = sizeof(other)};
+  other.profile_id = "muhtari-ntsc-v1";
+  other.core_id = "muhtari";
+  other.build_id = NULL;
+  NSString *otherIdentity =
+      [session diagnosticsProfileIdentityForProfileForTesting:&other];
+  LF_CHECK([otherIdentity isEqualToString:@"muhtari-ntsc-v1 · muhtari"],
+           "profile: identity uses real fields and omits nil components");
+  LF_CHECK(![otherIdentity containsString:@"nesturbator"],
+           "profile: identity is not pinned to NES");
+  return YES;
+}
+
 static BOOL lf_run_all(void) {
   NSString *root = lf_test_create_root();
   LF_CHECK(root != nil, "root: create");
@@ -466,7 +509,8 @@ static BOOL lf_run_all(void) {
             lf_test_write_failure(root) &&
             lf_test_frame_write_failure(root) &&
             lf_test_root_override(root) &&
-            lf_test_observer_idle();
+            lf_test_observer_idle() &&
+            lf_test_profile_identity_derivation();
   [[NSFileManager defaultManager] removeItemAtPath:root error:nil];
   return ok;
 }
