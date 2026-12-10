@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFHostDiagnostics.h"
+#import "LFHostDiagnosticsStore.h"
 #import "LFSupportReportExport.h"
 #import "LFHost.h"
 #import "LFHostSessionTesting.h"
@@ -1107,6 +1108,325 @@ static NSData *lf_test_data(NSString *string) {
   return [string dataUsingEncoding:NSUTF8StringEncoding];
 }
 
+/* ---- LFHostDiagnosticsStore retention matrix --------------------------- */
+
+static NSString *lf_test_store_root(NSString *parent, NSString *name) {
+  NSString *root = [parent stringByAppendingPathComponent:name];
+  if (mkdir(root.fileSystemRepresentation, 0700) != 0) {
+    return nil;
+  }
+  if (chmod(root.fileSystemRepresentation, 0700) != 0) {
+    return nil;
+  }
+  return root;
+}
+
+static NSString *lf_test_store_bundle(NSString *root, NSString *name,
+                                      NSString *manifestJSON,
+                                      BOOL incomplete) {
+  NSString *bundle = [root stringByAppendingPathComponent:name];
+  if (mkdir(bundle.fileSystemRepresentation, 0700) != 0) {
+    return nil;
+  }
+  if (chmod(bundle.fileSystemRepresentation, 0700) != 0) {
+    return nil;
+  }
+  if (!lf_test_write_private_file(
+          [bundle stringByAppendingPathComponent:@"manifest.json"],
+          lf_test_data(manifestJSON))) {
+    return nil;
+  }
+  if (incomplete &&
+      !lf_test_write_private_file(
+          [bundle stringByAppendingPathComponent:@"INCOMPLETE"],
+          lf_test_data(@"x"))) {
+    return nil;
+  }
+  return bundle;
+}
+
+static BOOL lf_test_store_finalized_before_incomplete(NSString *parent) {
+  NSString *root = lf_test_store_root(parent, @"store-order");
+  LF_CHECK(root != nil, "store-order: root");
+  NSString *oldest =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-01",
+                           @"{\"status\":\"complete\"}", NO);
+  NSString *second =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-02",
+                           @"{\"status\":\"stopped-at-limit\"}", NO);
+  NSString *interrupted =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-03",
+                           @"{\"status\":\"recording\"}", YES);
+  LF_CHECK(oldest != nil && second != nil && interrupted != nil,
+           "store-order: bundles");
+  const NSUInteger removed = [LFHostDiagnosticsStore
+      pruneRootURL:[NSURL fileURLWithPath:root isDirectory:YES]
+      leavingAtMost:1U
+        protecting:nil];
+  LF_CHECK(removed == 2U, "store-order: removed both finalized bundles");
+  LF_CHECK(!lf_test_exists(oldest), "store-order: oldest finalized removed");
+  LF_CHECK(!lf_test_exists(second), "store-order: newer finalized removed");
+  LF_CHECK(lf_test_exists(interrupted),
+           "store-order: incomplete kept after finalized exhaustion");
+  return YES;
+}
+
+static BOOL lf_test_store_incomplete_after_finalized(NSString *parent) {
+  NSString *root = lf_test_store_root(parent, @"store-incomplete");
+  LF_CHECK(root != nil, "store-incomplete: root");
+  NSString *onlyFinalized =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-01",
+                           @"{\"status\":\"complete\"}", NO);
+  NSString *oldestIncomplete =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-02",
+                           @"{\"status\":\"recording\"}", YES);
+  NSString *newestIncomplete =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-03",
+                           @"{\"status\":\"recording\"}", YES);
+  LF_CHECK(onlyFinalized != nil && oldestIncomplete != nil &&
+               newestIncomplete != nil,
+           "store-incomplete: bundles");
+  const NSUInteger removed = [LFHostDiagnosticsStore
+      pruneRootURL:[NSURL fileURLWithPath:root isDirectory:YES]
+      leavingAtMost:1U
+        protecting:nil];
+  LF_CHECK(removed == 2U, "store-incomplete: removed finalized then oldest");
+  LF_CHECK(!lf_test_exists(onlyFinalized),
+           "store-incomplete: finalized removed first");
+  LF_CHECK(!lf_test_exists(oldestIncomplete),
+           "store-incomplete: oldest incomplete removed after finalized");
+  LF_CHECK(lf_test_exists(newestIncomplete),
+           "store-incomplete: newest incomplete survives");
+  return YES;
+}
+
+static BOOL lf_test_store_protection(NSString *parent) {
+  NSString *finalizedRoot = lf_test_store_root(parent, @"store-protect-final");
+  LF_CHECK(finalizedRoot != nil, "store-protect-final: root");
+  NSString *protectedFinalized =
+      lf_test_store_bundle(finalizedRoot, @"2026-01-01T00-00-01",
+                           @"{\"status\":\"complete\"}", NO);
+  NSString *victimFinalized =
+      lf_test_store_bundle(finalizedRoot, @"2026-01-01T00-00-02",
+                           @"{\"status\":\"complete\"}", NO);
+  LF_CHECK(protectedFinalized != nil && victimFinalized != nil,
+           "store-protect-final: bundles");
+  NSUInteger removed = [LFHostDiagnosticsStore
+      pruneRootURL:[NSURL fileURLWithPath:finalizedRoot isDirectory:YES]
+      leavingAtMost:1U
+        protecting:@[
+          [NSURL fileURLWithPath:protectedFinalized isDirectory:YES]
+        ]];
+  LF_CHECK(removed == 1U, "store-protect-final: removed the unprotected bundle");
+  LF_CHECK(lf_test_exists(protectedFinalized),
+           "store-protect-final: protected finalized survives");
+  LF_CHECK(!lf_test_exists(victimFinalized),
+           "store-protect-final: unprotected finalized removed");
+
+  NSString *incompleteRoot = lf_test_store_root(parent, @"store-protect-incomplete");
+  LF_CHECK(incompleteRoot != nil, "store-protect-incomplete: root");
+  NSString *finalized =
+      lf_test_store_bundle(incompleteRoot, @"2026-01-01T00-00-01",
+                           @"{\"status\":\"complete\"}", NO);
+  NSString *protectedIncomplete =
+      lf_test_store_bundle(incompleteRoot, @"2026-01-01T00-00-02",
+                           @"{\"status\":\"recording\"}", YES);
+  NSString *victimIncomplete =
+      lf_test_store_bundle(incompleteRoot, @"2026-01-01T00-00-03",
+                           @"{\"status\":\"recording\"}", YES);
+  LF_CHECK(finalized != nil && protectedIncomplete != nil &&
+               victimIncomplete != nil,
+           "store-protect-incomplete: bundles");
+  removed = [LFHostDiagnosticsStore
+      pruneRootURL:[NSURL fileURLWithPath:incompleteRoot isDirectory:YES]
+      leavingAtMost:1U
+        protecting:@[
+          [NSURL fileURLWithPath:protectedIncomplete isDirectory:YES]
+        ]];
+  LF_CHECK(removed == 2U,
+           "store-protect-incomplete: removed finalized and unprotected");
+  LF_CHECK(lf_test_exists(protectedIncomplete),
+           "store-protect-incomplete: protected incomplete survives");
+  LF_CHECK(!lf_test_exists(victimIncomplete),
+           "store-protect-incomplete: unprotected incomplete removed");
+  return YES;
+}
+
+static BOOL lf_test_store_deletion_failure(NSString *parent) {
+  NSString *root = lf_test_store_root(parent, @"store-failure");
+  LF_CHECK(root != nil, "store-failure: root");
+  NSString *first =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-01",
+                           @"{\"status\":\"complete\"}", NO);
+  NSString *second =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-02",
+                           @"{\"status\":\"complete\"}", NO);
+  LF_CHECK(first != nil && second != nil, "store-failure: bundles");
+  [LFHostDiagnosticsStore
+      setPruneDeletionFailureBundleNameForTesting:@"2026-01-01T00-00-01"];
+  const NSUInteger removed = [LFHostDiagnosticsStore
+      pruneRootURL:[NSURL fileURLWithPath:root isDirectory:YES]
+      leavingAtMost:1U
+        protecting:nil];
+  LF_CHECK(removed == 1U,
+           "store-failure: the forced bundle was not counted as removed");
+  LF_CHECK(lf_test_exists(first),
+           "store-failure: original name restored after failed deletion");
+  LF_CHECK(!lf_test_exists(second),
+           "store-failure: the next eligible bundle was removed");
+  NSArray<NSString *> *entries = lf_test_dir_entries(root);
+  LF_CHECK(entries.count == 1U,
+           "store-failure: no hidden quarantine left behind");
+  LF_CHECK([entries.firstObject
+               isEqualToString:@"2026-01-01T00-00-01"],
+           "store-failure: only the restored bundle remains");
+  return YES;
+}
+
+static BOOL lf_test_store_absent_and_empty(NSString *parent) {
+  NSString *absent = [parent stringByAppendingPathComponent:@"store-absent"];
+  const NSUInteger removed = [LFHostDiagnosticsStore
+      pruneRootURL:[NSURL fileURLWithPath:absent isDirectory:YES]
+      leavingAtMost:9U
+        protecting:nil];
+  LF_CHECK(removed == 0U, "store-absent: no removal");
+  LF_CHECK(!lf_test_exists(absent), "store-absent: root was not created");
+  NSString *empty = lf_test_store_root(parent, @"store-empty");
+  LF_CHECK(empty != nil, "store-empty: root");
+  LF_CHECK([LFHostDiagnosticsStore
+               pruneRootURL:[NSURL fileURLWithPath:empty isDirectory:YES]
+               leavingAtMost:9U
+                 protecting:nil] == 0U,
+           "store-empty: no removal");
+  LF_CHECK(lf_test_dir_entries(empty).count == 0U,
+           "store-empty: root stays empty");
+  return YES;
+}
+
+static BOOL lf_test_store_malformed_manifest(NSString *parent) {
+  NSString *root = lf_test_store_root(parent, @"store-malformed");
+  LF_CHECK(root != nil, "store-malformed: root");
+  NSString *finalized =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-01",
+                           @"{\"status\":\"complete\"}", NO);
+  NSString *malformed =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-02", @"not-json", NO);
+  LF_CHECK(finalized != nil && malformed != nil,
+           "store-malformed: bundles");
+  const NSUInteger removed = [LFHostDiagnosticsStore
+      pruneRootURL:[NSURL fileURLWithPath:root isDirectory:YES]
+      leavingAtMost:1U
+        protecting:nil];
+  LF_CHECK(removed == 1U, "store-malformed: removed the finalized bundle");
+  LF_CHECK(!lf_test_exists(finalized),
+           "store-malformed: finalized bundle removed first");
+  LF_CHECK(lf_test_exists(malformed),
+           "store-malformed: malformed manifest kept as incomplete");
+  LF_CHECK(![LFHostDiagnosticsStore
+               bundleURLIsFinalized:[NSURL fileURLWithPath:malformed
+                                                isDirectory:YES]],
+           "store-malformed: malformed manifest is not finalized");
+  return YES;
+}
+
+static BOOL lf_test_store_non_bundle_preservation(NSString *parent) {
+  NSString *root = lf_test_store_root(parent, @"store-nonbundle");
+  LF_CHECK(root != nil, "store-nonbundle: root");
+  NSString *bundle =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-01",
+                           @"{\"status\":\"complete\"}", NO);
+  LF_CHECK(bundle != nil, "store-nonbundle: bundle");
+  LF_CHECK(lf_test_write_private_file(
+               [root stringByAppendingPathComponent:@"notes.txt"],
+               lf_test_data(@"keep\n")),
+           "store-nonbundle: plain file");
+  NSString *privateDir = [root stringByAppendingPathComponent:@"not-a-bundle"];
+  LF_CHECK(mkdir(privateDir.fileSystemRepresentation, 0700) == 0,
+           "store-nonbundle: private non-bundle dir");
+  LF_CHECK(chmod(privateDir.fileSystemRepresentation, 0700) == 0,
+           "store-nonbundle: private non-bundle mode");
+  NSString *openDir = [root stringByAppendingPathComponent:@"open-bundle"];
+  LF_CHECK(mkdir(openDir.fileSystemRepresentation, 0700) == 0,
+           "store-nonbundle: group-readable bundle dir");
+  LF_CHECK(lf_test_write_private_file(
+               [openDir stringByAppendingPathComponent:@"manifest.json"],
+               lf_test_data(@"{\"status\":\"complete\"}")),
+           "store-nonbundle: group-readable manifest");
+  LF_CHECK(chmod(openDir.fileSystemRepresentation, 0755) == 0,
+           "store-nonbundle: widen bundle dir mode");
+  NSArray<NSURL *> *enumerated = [LFHostDiagnosticsStore
+      bundleURLsUnderRootURL:[NSURL fileURLWithPath:root isDirectory:YES]];
+  LF_CHECK(enumerated.count == 1U,
+           "store-nonbundle: only the private bundle is enumerated");
+  const NSUInteger removed = [LFHostDiagnosticsStore
+      pruneRootURL:[NSURL fileURLWithPath:root isDirectory:YES]
+      leavingAtMost:0U
+        protecting:nil];
+  LF_CHECK(removed == 1U, "store-nonbundle: removed the one bundle");
+  LF_CHECK(!lf_test_exists(bundle), "store-nonbundle: bundle removed");
+  LF_CHECK(lf_test_exists([root stringByAppendingPathComponent:@"notes.txt"]),
+           "store-nonbundle: plain file survives");
+  LF_CHECK(lf_test_exists(privateDir),
+           "store-nonbundle: private non-bundle dir survives");
+  LF_CHECK(lf_test_exists(openDir),
+           "store-nonbundle: non-private dir survives");
+  return YES;
+}
+
+static BOOL lf_test_store_classification(NSString *parent) {
+  NSString *root = lf_test_store_root(parent, @"store-classify");
+  LF_CHECK(root != nil, "store-classify: root");
+  NSString *complete =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-01",
+                           @"{\"status\":\"complete\"}", NO);
+  NSString *stopped =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-02",
+                           @"{\"status\":\"stopped-at-limit\"}", NO);
+  NSString *recording =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-03",
+                           @"{\"status\":\"recording\"}", YES);
+  NSString *mixed =
+      lf_test_store_bundle(root, @"2026-01-01T00-00-04",
+                           @"{\"status\":\"complete\"}", YES);
+  LF_CHECK(complete != nil && stopped != nil && recording != nil &&
+               mixed != nil,
+           "store-classify: bundles");
+  LF_CHECK([LFHostDiagnosticsStore
+               bundleURLIsFinalized:[NSURL fileURLWithPath:complete
+                                                isDirectory:YES]],
+           "store-classify: complete is finalized");
+  LF_CHECK([LFHostDiagnosticsStore
+               bundleURLIsFinalized:[NSURL fileURLWithPath:stopped
+                                                isDirectory:YES]],
+           "store-classify: stopped-at-limit is finalized");
+  LF_CHECK(![LFHostDiagnosticsStore
+               bundleURLIsFinalized:[NSURL fileURLWithPath:recording
+                                                isDirectory:YES]],
+           "store-classify: recording is incomplete");
+  LF_CHECK(![LFHostDiagnosticsStore
+               bundleURLIsFinalized:[NSURL fileURLWithPath:mixed
+                                                isDirectory:YES]],
+           "store-classify: INCOMPLETE forces incomplete");
+  NSArray<NSURL *> *sorted = [LFHostDiagnosticsStore
+      bundleURLsUnderRootURL:[NSURL fileURLWithPath:root isDirectory:YES]];
+  LF_CHECK(sorted.count == 4U, "store-classify: enumeration count");
+  LF_CHECK([sorted.firstObject.lastPathComponent
+               isEqualToString:@"2026-01-01T00-00-01"],
+           "store-classify: enumeration is oldest-first");
+  return YES;
+}
+
+static BOOL lf_test_store_matrix(NSString *root) {
+  return lf_test_store_finalized_before_incomplete(root) &&
+         lf_test_store_incomplete_after_finalized(root) &&
+         lf_test_store_protection(root) &&
+         lf_test_store_deletion_failure(root) &&
+         lf_test_store_absent_and_empty(root) &&
+         lf_test_store_malformed_manifest(root) &&
+         lf_test_store_non_bundle_preservation(root) &&
+         lf_test_store_classification(root);
+}
+
 static BOOL lf_test_export_new_folder(NSString *root) {
   NSData *text = lf_test_data(@"report text\n");
   NSData *json = lf_test_data(@"{\"kind\":\"capture\"}\n");
@@ -1428,6 +1748,7 @@ static BOOL lf_run_all(void) {
             lf_test_export_symlinked_final_file(root) &&
             lf_test_export_forced_failure(root) &&
             lf_test_export_pair_readability(root) &&
+            lf_test_store_matrix(root) &&
             lf_test_profile_identity_derivation();
   [[NSFileManager defaultManager] removeItemAtPath:root error:nil];
   return ok;
