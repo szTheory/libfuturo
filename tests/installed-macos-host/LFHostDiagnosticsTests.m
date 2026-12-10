@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFHostDiagnostics.h"
+#import "LFSupportReportExport.h"
 #import "LFHost.h"
 #import "LFHostSessionTesting.h"
 
@@ -1070,6 +1071,296 @@ static BOOL lf_test_profile_identity_derivation(void) {
   return YES;
 }
 
+static NSArray<NSString *> *lf_test_dir_entries(NSString *path) {
+  NSArray<NSString *> *entries =
+      [[NSFileManager defaultManager] contentsOfDirectoryAtPath:path
+                                                          error:NULL];
+  return entries != nil ? entries : @[];
+}
+
+static BOOL lf_test_write_private_file(NSString *path, NSData *data) {
+  if (![data writeToFile:path atomically:NO]) {
+    return NO;
+  }
+  return chmod(path.fileSystemRepresentation, 0600) == 0;
+}
+
+static NSString *lf_test_export_bundle(NSString *root, NSString *name,
+                                       NSData *text, NSData *json) {
+  NSString *bundle = [root stringByAppendingPathComponent:name];
+  if (mkdir(bundle.fileSystemRepresentation, 0700) != 0) {
+    return nil;
+  }
+  if (chmod(bundle.fileSystemRepresentation, 0700) != 0) {
+    return nil;
+  }
+  if (!lf_test_write_private_file(
+          [bundle stringByAppendingPathComponent:@"report.txt"], text) ||
+      !lf_test_write_private_file(
+          [bundle stringByAppendingPathComponent:@"report.json"], json)) {
+    return nil;
+  }
+  return bundle;
+}
+
+static NSData *lf_test_data(NSString *string) {
+  return [string dataUsingEncoding:NSUTF8StringEncoding];
+}
+
+static BOOL lf_test_export_new_folder(NSString *root) {
+  NSData *text = lf_test_data(@"report text\n");
+  NSData *json = lf_test_data(@"{\"kind\":\"capture\"}\n");
+  NSString *bundle = lf_test_export_bundle(root, @"export-bundle-new", text,
+                                           json);
+  LF_CHECK(bundle != nil, "export: new bundle fixture");
+  NSString *destination = [root stringByAppendingPathComponent:@"saved-new"];
+  NSError *error = nil;
+  LF_CHECK([LFSupportReportExport
+               publishReportPairFromBundleURL:
+                   [NSURL fileURLWithPath:bundle isDirectory:YES]
+                                 toFolderURL:
+                                     [NSURL fileURLWithPath:destination
+                                                isDirectory:YES]
+                                       error:&error],
+           "export: new folder publish");
+  LF_CHECK(lf_test_dir_entries(destination).count == 2U,
+           "export: new folder has exactly report.txt and report.json");
+  NSData *savedText = [NSData
+      dataWithContentsOfFile:
+          [destination stringByAppendingPathComponent:@"report.txt"]];
+  NSData *savedJSON = [NSData
+      dataWithContentsOfFile:
+          [destination stringByAppendingPathComponent:@"report.json"]];
+  LF_CHECK([savedText isEqualToData:text], "export: new text bytes identical");
+  LF_CHECK([savedJSON isEqualToData:json], "export: new json bytes identical");
+  LF_CHECK(lf_test_mode(destination) == 0700,
+           "export: new folder is private 0700");
+  LF_CHECK(lf_test_mode([destination stringByAppendingPathComponent:@"report.txt"]) ==
+               0600,
+           "export: new report file is private 0600");
+  for (NSString *entry in lf_test_dir_entries(root)) {
+    LF_CHECK(![entry hasPrefix:@"."], "export: no staging entry remains");
+  }
+  return YES;
+}
+
+static BOOL lf_test_export_existing_folder(NSString *root) {
+  NSData *text = lf_test_data(@"new report text\n");
+  NSData *json = lf_test_data(@"{\"kind\":\"capture\",\"n\":2}\n");
+  NSString *bundle = lf_test_export_bundle(root, @"export-bundle-existing",
+                                           text, json);
+  LF_CHECK(bundle != nil, "export: existing bundle fixture");
+  NSString *destination =
+      [root stringByAppendingPathComponent:@"saved-existing"];
+  LF_CHECK(mkdir(destination.fileSystemRepresentation, 0700) == 0,
+           "export: existing destination");
+  (void)chmod(destination.fileSystemRepresentation, 0700);
+  LF_CHECK(lf_test_write_private_file(
+               [destination stringByAppendingPathComponent:@"report.txt"],
+               lf_test_data(@"stale text\n")),
+           "export: stale text");
+  LF_CHECK(lf_test_write_private_file(
+               [destination stringByAppendingPathComponent:@"report.json"],
+               lf_test_data(@"{}\n")),
+           "export: stale json");
+  LF_CHECK(lf_test_write_private_file(
+               [destination stringByAppendingPathComponent:@"keep.txt"],
+               lf_test_data(@"unrelated\n")),
+           "export: unrelated file");
+  NSError *error = nil;
+  LF_CHECK([LFSupportReportExport
+               publishReportPairFromBundleURL:
+                   [NSURL fileURLWithPath:bundle isDirectory:YES]
+                                 toFolderURL:
+                                     [NSURL fileURLWithPath:destination
+                                                isDirectory:YES]
+                                       error:&error],
+           "export: existing folder publish");
+  NSSet<NSString *> *entries =
+      [NSSet setWithArray:lf_test_dir_entries(destination)];
+  LF_CHECK(([entries isEqualToSet:
+                         [NSSet setWithArray:@[
+                           @"report.txt", @"report.json", @"keep.txt"
+                         ]]]),
+           "export: existing folder entry set is exact");
+  LF_CHECK([[NSData dataWithContentsOfFile:
+                         [destination stringByAppendingPathComponent:@"report.txt"]]
+               isEqualToData:text],
+           "export: existing text replaced");
+  LF_CHECK([[NSData dataWithContentsOfFile:
+                         [destination stringByAppendingPathComponent:@"report.json"]]
+               isEqualToData:json],
+           "export: existing json replaced");
+  LF_CHECK([[NSData dataWithContentsOfFile:
+                         [destination stringByAppendingPathComponent:@"keep.txt"]]
+               isEqualToData:lf_test_data(@"unrelated\n")],
+           "export: unrelated file untouched");
+  return YES;
+}
+
+static BOOL lf_test_export_symlink_destination(NSString *root) {
+  NSData *text = lf_test_data(@"text\n");
+  NSData *json = lf_test_data(@"{}\n");
+  NSString *bundle = lf_test_export_bundle(root, @"export-bundle-symlink",
+                                           text, json);
+  LF_CHECK(bundle != nil, "export: symlink bundle fixture");
+  NSString *real = [root stringByAppendingPathComponent:@"real-folder"];
+  LF_CHECK(mkdir(real.fileSystemRepresentation, 0700) == 0,
+           "export: symlink real folder");
+  NSString *link = [root stringByAppendingPathComponent:@"link-folder"];
+  LF_CHECK(symlink(real.fileSystemRepresentation, link.fileSystemRepresentation) ==
+               0,
+           "export: symlink destination created");
+  NSError *error = nil;
+  LF_CHECK(![LFSupportReportExport
+                publishReportPairFromBundleURL:
+                    [NSURL fileURLWithPath:bundle isDirectory:YES]
+                                  toFolderURL:
+                                      [NSURL fileURLWithPath:link
+                                                 isDirectory:YES]
+                                        error:&error],
+           "export: symlink destination rejected");
+  LF_CHECK(lf_test_dir_entries(real).count == 0U,
+           "export: symlink target received no write");
+  return YES;
+}
+
+static BOOL lf_test_export_regular_file_destination(NSString *root) {
+  NSData *text = lf_test_data(@"text\n");
+  NSData *json = lf_test_data(@"{}\n");
+  NSString *bundle = lf_test_export_bundle(root, @"export-bundle-file", text,
+                                           json);
+  LF_CHECK(bundle != nil, "export: regular-file bundle fixture");
+  NSString *destination = [root stringByAppendingPathComponent:@"file-target"];
+  LF_CHECK(lf_test_write_private_file(destination, lf_test_data(@"original\n")),
+           "export: regular file destination created");
+  NSError *error = nil;
+  LF_CHECK(![LFSupportReportExport
+                publishReportPairFromBundleURL:
+                    [NSURL fileURLWithPath:bundle isDirectory:YES]
+                                  toFolderURL:
+                                      [NSURL fileURLWithPath:destination
+                                                 isDirectory:YES]
+                                        error:&error],
+           "export: regular-file destination rejected");
+  LF_CHECK([[NSData dataWithContentsOfFile:destination]
+               isEqualToData:lf_test_data(@"original\n")],
+           "export: regular-file destination untouched");
+  return YES;
+}
+
+static BOOL lf_test_export_symlinked_final_file(NSString *root) {
+  NSData *text = lf_test_data(@"text\n");
+  NSData *json = lf_test_data(@"{}\n");
+  NSString *bundle = lf_test_export_bundle(root, @"export-bundle-final-link",
+                                           text, json);
+  LF_CHECK(bundle != nil, "export: final-link bundle fixture");
+  NSString *destination =
+      [root stringByAppendingPathComponent:@"saved-final-link"];
+  LF_CHECK(mkdir(destination.fileSystemRepresentation, 0700) == 0,
+           "export: final-link destination");
+  (void)chmod(destination.fileSystemRepresentation, 0700);
+  NSString *outside = [root stringByAppendingPathComponent:@"outside.txt"];
+  LF_CHECK(lf_test_write_private_file(outside, lf_test_data(@"outside\n")),
+           "export: outside target");
+  NSString *finalPath =
+      [destination stringByAppendingPathComponent:@"report.txt"];
+  LF_CHECK(symlink(outside.fileSystemRepresentation,
+                   finalPath.fileSystemRepresentation) == 0,
+           "export: final symlink created");
+  NSError *error = nil;
+  LF_CHECK(![LFSupportReportExport
+                publishReportPairFromBundleURL:
+                    [NSURL fileURLWithPath:bundle isDirectory:YES]
+                                  toFolderURL:
+                                      [NSURL fileURLWithPath:destination
+                                                 isDirectory:YES]
+                                        error:&error],
+           "export: symlinked final file rejected");
+  LF_CHECK([[NSData dataWithContentsOfFile:outside]
+               isEqualToData:lf_test_data(@"outside\n")],
+           "export: symlink target untouched");
+  struct stat info = {0};
+  LF_CHECK(lstat(finalPath.fileSystemRepresentation, &info) == 0 &&
+               S_ISLNK(info.st_mode),
+           "export: final symlink remains a symlink");
+  return YES;
+}
+
+static BOOL lf_test_export_forced_failure(NSString *root) {
+  NSData *text = lf_test_data(@"new text\n");
+  NSData *json = lf_test_data(@"{\"n\":2}\n");
+  NSString *bundle = lf_test_export_bundle(root, @"export-bundle-failure",
+                                           text, json);
+  LF_CHECK(bundle != nil, "export: failure bundle fixture");
+  NSString *destination =
+      [root stringByAppendingPathComponent:@"saved-failure"];
+  LF_CHECK(mkdir(destination.fileSystemRepresentation, 0700) == 0,
+           "export: failure destination");
+  (void)chmod(destination.fileSystemRepresentation, 0700);
+  NSData *priorText = lf_test_data(@"prior text\n");
+  NSData *priorJSON = lf_test_data(@"{\"prior\":1}\n");
+  LF_CHECK(lf_test_write_private_file(
+               [destination stringByAppendingPathComponent:@"report.txt"],
+               priorText),
+           "export: prior text");
+  LF_CHECK(lf_test_write_private_file(
+               [destination stringByAppendingPathComponent:@"report.json"],
+               priorJSON),
+           "export: prior json");
+  LF_CHECK(lf_test_write_private_file(
+               [destination stringByAppendingPathComponent:@"keep.txt"],
+               lf_test_data(@"unrelated\n")),
+           "export: failure unrelated file");
+  [LFSupportReportExport
+      setPublishFailureStageForTesting:
+          LFSupportReportExportFailureStageAfterFirstStagedFile];
+  NSError *error = nil;
+  LF_CHECK(![LFSupportReportExport
+                publishReportPairFromBundleURL:
+                    [NSURL fileURLWithPath:bundle isDirectory:YES]
+                                  toFolderURL:
+                                      [NSURL fileURLWithPath:destination
+                                                 isDirectory:YES]
+                                        error:&error],
+           "export: forced failure reports failure");
+  NSSet<NSString *> *entries =
+      [NSSet setWithArray:lf_test_dir_entries(destination)];
+  LF_CHECK(([entries isEqualToSet:
+                         [NSSet setWithArray:@[
+                           @"report.txt", @"report.json", @"keep.txt"
+                         ]]]),
+           "export: forced failure leaves no staged or backup entry");
+  LF_CHECK([[NSData dataWithContentsOfFile:
+                         [destination stringByAppendingPathComponent:@"report.txt"]]
+               isEqualToData:priorText],
+           "export: forced failure preserves the prior text");
+  LF_CHECK([[NSData dataWithContentsOfFile:
+                         [destination stringByAppendingPathComponent:@"report.json"]]
+               isEqualToData:priorJSON],
+           "export: forced failure preserves the prior json");
+  /* A new-folder failure leaves no destination folder at all. */
+  NSString *fresh = [root stringByAppendingPathComponent:@"saved-failure-new"];
+  [LFSupportReportExport
+      setPublishFailureStageForTesting:
+          LFSupportReportExportFailureStageAfterFirstStagedFile];
+  NSError *freshError = nil;
+  LF_CHECK(![LFSupportReportExport
+                publishReportPairFromBundleURL:
+                    [NSURL fileURLWithPath:bundle isDirectory:YES]
+                                  toFolderURL:
+                                      [NSURL fileURLWithPath:fresh
+                                                 isDirectory:YES]
+                                        error:&freshError],
+           "export: new-folder forced failure reports failure");
+  LF_CHECK(!lf_test_exists(fresh),
+           "export: new-folder forced failure creates no destination");
+  for (NSString *entry in lf_test_dir_entries(root)) {
+    LF_CHECK(![entry hasPrefix:@"."], "export: no staging entry after failure");
+  }
+  return YES;
+}
+
 static BOOL lf_run_all(void) {
   NSString *root = lf_test_create_root();
   LF_CHECK(root != nil, "root: create");
@@ -1092,6 +1383,12 @@ static BOOL lf_run_all(void) {
             lf_test_report_write_failure_failure_midpair(root) &&
             lf_test_root_override(root) &&
             lf_test_observer_idle() &&
+            lf_test_export_new_folder(root) &&
+            lf_test_export_existing_folder(root) &&
+            lf_test_export_symlink_destination(root) &&
+            lf_test_export_regular_file_destination(root) &&
+            lf_test_export_symlinked_final_file(root) &&
+            lf_test_export_forced_failure(root) &&
             lf_test_profile_identity_derivation();
   [[NSFileManager defaultManager] removeItemAtPath:root error:nil];
   return ok;
