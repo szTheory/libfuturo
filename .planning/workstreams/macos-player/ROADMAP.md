@@ -83,11 +83,11 @@ Plans:
 4. Report content excludes ROM/save bytes, raw content paths or filenames, credentials, and unrelated machine identifiers; content is identified only by digest and bounded length, and the report surface links no upload, network, or screen-capture facility.
 5. From the player menu, the user can copy the redacted support summary to the clipboard, receives confirmation feedback, and the action performs no network or upload; automated installed-player checks accept the versioned report shapes for failure and session records, reject malformed, over-limit, foreign, or privacy-leaking variants, and prove the copy path.
 
-**Plans:** 3 plans
+**Plans:** 1/3 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 17-01-PLAN.md — Report pair contract, deterministic timing summary, manifest `report_schema`, and independent verifier coverage for capture and failure bundles.
+- [x] 17-01-PLAN.md — Report pair contract, deterministic timing summary, manifest `report_schema`, and independent verifier coverage for capture and failure bundles.
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 17-02-PLAN.md — Copy Support Report menu action with non-modal confirmation, installed-player copy journey, report-pair boundary assertions, and measured timeout.
@@ -140,6 +140,6 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 16. Failure-Path Evidence Capture | 3/3 | Complete    | 2026-12-10 |
-| 17. Support Report Generation and Copy | 0/3 | Not started | - |
+| 17. Support Report Generation and Copy | 1/3 | In Progress | - |
 | 18. Save, Retention, and Verification | 0/TBD | Not started | - |
 | 19. Product Boundary and Documentation Closure | 0/TBD | Not started | - |
