@@ -885,6 +885,23 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
             lambda: require_launch_idle(launch_capture_disassembly))
         mutation_count += 1
 
+        # Prove the compiled action-path assertion itself rejects a support
+        # control whose required call was removed, rather than passing
+        # vacuously when method slicing or the msgSend token format changes.
+        stripped_action_disassembly = (
+            "-[LFHostApplicationDelegate copySupportReport:]:\n"
+            "0000000000000000\t_objc_msgSend$disarmDeleteAll\n"
+        )
+        expect_check_failure(
+            "stripped support-report action path",
+            "binary-diagnostics-method",
+            lambda: require_call(
+                method_disassembly(stripped_action_disassembly,
+                                   "copySupportReport:"),
+                "performSupportReportCopy", "binary-diagnostics-method",
+                "Copy Support Report does not copy the report pair"))
+        mutation_count += 1
+
         require(compile_commands.is_file(), "calibration",
                 "compile_commands.json is unavailable for calibration")
         entries = json.loads(compile_commands.read_text(encoding="utf-8"))
