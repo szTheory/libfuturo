@@ -6,6 +6,7 @@
 #import "LFAudioOutput.h"
 #if defined(LF_HOST_DIAGNOSTICS)
 #import "LFHostDiagnostics.h"
+#import "LFSupportReportExport.h"
 #endif
 #include <libfuturo/libfuturo.h>
 #if defined(LF_MACOS_HOST_TESTING)
@@ -164,6 +165,7 @@ typedef NS_ENUM(NSUInteger, LFHostTestDiagnosticsMode) {
   LFHostTestDiagnosticsModeCopyReport = 16,
   LFHostTestDiagnosticsModeCopyReportFailure = 17,
   LFHostTestDiagnosticsModeReportWriteFailure = 18,
+  LFHostTestDiagnosticsModeSaveReportNew = 19,
 };
 #endif
 
@@ -1515,6 +1517,9 @@ cleanup:
 @property(nonatomic, copy) NSString *testDefaultsSuiteName;
 @property(nonatomic, copy) NSString *testPasteboardName;
 @property(nonatomic, copy) NSString *testCopyOutputPath;
+@property(nonatomic, copy) NSString *testSaveResponse;
+@property(nonatomic, copy) NSString *testSavePath;
+@property(nonatomic) BOOL testSaveFailure;
 @property(nonatomic) NSUInteger closeAfterPresentations;
 @property(nonatomic) int exitCode;
 @property(nonatomic, readonly) BOOL testCloseCompleted;
@@ -1561,6 +1566,7 @@ cleanup:
 - (void)setDiagnosticsRevealRecorderForTesting:
     (nullable void (^)(NSString *path))recorder;
 - (NSString *)lastAccessibilityAnnouncementForTest;
+- (NSUInteger)accessibilityAnnouncementCountForTest;
 - (NSDictionary *)diagnosticsManifestAtURL:(nullable NSURL *)url;
 - (BOOL)diagnosticsBundleIsCompleteAtURL:(nullable NSURL *)url
                           expectedStatus:(NSString *)status;
@@ -1640,6 +1646,18 @@ cleanup:
 - (nullable NSURL *)supportReportTextURL;
 - (BOOL)performSupportReportCopy;
 - (void)copySupportReport:(nullable id)sender;
+- (BOOL)supportReportPairIsReadable;
+- (void)saveSupportReport:(nullable id)sender;
+- (void)presentSavePanel;
+- (void)completeSavePanel:(NSSavePanel *)panel
+                 response:(NSModalResponse)response
+                folderURL:(nullable NSURL *)folderURL;
+- (NSURL *)defaultSaveParentDirectory;
+- (NSString *)saveFolderDisplayName:(NSURL *)folderURL;
+#if defined(LF_MACOS_HOST_TESTING)
+- (void)provideTestSavePanelResponseForPanel:(NSSavePanel *)panel;
+- (NSUInteger)savePanelPresentationCountForTest;
+#endif
 #endif
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem;
 - (void)postAccessibilityAnnouncement:(NSString *)announcement
@@ -1828,11 +1846,21 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   NSMutableArray<NSURL *> *_incompleteDiagnosticsOfferQueue;
   NSMenuItem *_incompleteDiagnosticsMenuItem;
   NSMenuItem *_copyMenuItem;
+  NSMenuItem *_saveMenuItem;
+  NSSavePanel *_savePanel;
+  NSURL *_saveSourceBundleURL;
   NSAlert *_incompleteEvidenceAlert;
   NSUserDefaults *_diagnosticsOfferDefaults;
   BOOL _incompleteDiagnosticsDetectFinished;
   BOOL _incompleteDiagnosticsAlertPresented;
   BOOL _incompleteDiagnosticsRevealRecorded;
+#if defined(LF_MACOS_HOST_TESTING)
+  NSString *_testSaveResponse;
+  NSString *_testSavePath;
+  BOOL _testSaveFailure;
+  NSUInteger _testSavePanelPresentations;
+  NSURL *_testSaveURLForPanelCompletion;
+#endif
 #endif
 #if defined(LF_HOST_PROFILE_PAL)
   NSMenuItem *_palCapabilitiesMenuItem;
@@ -1869,6 +1897,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   BOOL _diagnosticsTestRevealRecorded;
   NSString *_diagnosticsTestRevealedPath;
   NSURL *_diagnosticsTestFirstBundleURL;
+  NSUInteger _diagnosticsTestAnnouncementBaseline;
   CGFloat _diagnosticsTestFooterWidthBefore;
   CGFloat _diagnosticsTestMinimumWidthBefore;
   BOOL _diagnosticsRevealFailureForTesting;
@@ -3395,6 +3424,13 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   _copyMenuItem.target = self;
   _copyMenuItem.accessibilityLabel = @"Copy Support Report";
   [_gameMenu addItem:_copyMenuItem];
+  _saveMenuItem = [[NSMenuItem alloc]
+      initWithTitle:@"Save Support Report…"
+             action:@selector(saveSupportReport:)
+      keyEquivalent:@""];
+  _saveMenuItem.target = self;
+  _saveMenuItem.accessibilityLabel = @"Save Support Report";
+  [_gameMenu addItem:_saveMenuItem];
 #endif
   gameItem.submenu = _gameMenu;
   [mainMenu addItem:gameItem];
@@ -4170,6 +4206,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
   if (menuItem.action == @selector(copySupportReport:)) {
     return [self supportReportTextURL] != nil;
+  }
+  if (menuItem.action == @selector(saveSupportReport:)) {
+    return [self supportReportPairIsReadable];
   }
 #endif
   return YES;
@@ -6235,6 +6274,204 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
             @"Support report copied to the clipboard."
                              priority:NSAccessibilityPriorityMedium];
 }
+
+- (BOOL)supportReportPairIsReadable {
+  NSURL *bundleURL = nil;
+  @synchronized(self) {
+    bundleURL = _lastSupportReportBundleURL;
+  }
+  return [LFSupportReportExport reportPairIsReadableInBundleURL:bundleURL];
+}
+
+- (void)saveSupportReport:(id)sender {
+  (void)sender;
+  NSURL *bundleURL = nil;
+  @synchronized(self) {
+    bundleURL = _lastSupportReportBundleURL;
+  }
+  if (bundleURL == nil ||
+      ![LFSupportReportExport reportPairIsReadableInBundleURL:bundleURL]) {
+    [self postAccessibilityAnnouncement:
+              @"No support report is available to save."
+                             priority:NSAccessibilityPriorityMedium];
+    return;
+  }
+  /* The standard save panel is the only in-flight state: a second invocation
+     while one is already open is ignored. */
+  if (_savePanel != nil) {
+    return;
+  }
+  _saveSourceBundleURL = bundleURL;
+  [self presentSavePanel];
+}
+
+- (NSString *)defaultSaveFolderName {
+  NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+  formatter.locale =
+      [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+  formatter.timeZone = [NSTimeZone localTimeZone];
+  formatter.dateFormat = @"yyyyMMdd-HHmmss";
+  return [@"support-report-"
+      stringByAppendingString:[formatter stringFromDate:[NSDate date]]];
+}
+
+- (NSURL *)defaultSaveParentDirectory {
+  NSString *lastDirectory = [[self diagnosticsOfferDefaults]
+      stringForKey:@"libfuturo.diagnostics.last-save-directory"];
+  if (lastDirectory.length > 0U) {
+    return [NSURL fileURLWithPath:lastDirectory isDirectory:YES];
+  }
+  NSURL *rootURL = [self diagnosticsRootURLForScanning];
+  if (rootURL != nil) {
+    return [rootURL URLByDeletingLastPathComponent];
+  }
+  return [NSURL fileURLWithPath:NSHomeDirectory() isDirectory:YES];
+}
+
+- (NSString *)saveFolderDisplayName:(NSURL *)folderURL {
+  NSString *name = folderURL.lastPathComponent;
+  if (name.length == 0U) {
+    name = [[NSFileManager defaultManager] displayNameAtPath:folderURL.path];
+  }
+  if (name == nil) {
+    return @"";
+  }
+  NSMutableString *clean = [NSMutableString stringWithCapacity:name.length];
+  for (NSUInteger index = 0U; index < name.length; ++index) {
+    const unichar character = [name characterAtIndex:index];
+    if (character >= 32 && character != 127) {
+      [clean appendFormat:@"%C", character];
+    }
+  }
+  return clean;
+}
+
+- (void)presentSavePanel {
+  if (_window == nil) {
+    return;
+  }
+  NSSavePanel *panel = [NSSavePanel savePanel];
+  panel.title = @"Save Support Report";
+  panel.message =
+      @"The report is saved as report.txt and report.json in the folder you "
+      @"choose.";
+  panel.prompt = @"Save";
+  panel.canCreateDirectories = YES;
+  panel.allowedContentTypes = @[];
+  panel.allowsOtherFileTypes = YES;
+  panel.directoryURL = [self defaultSaveParentDirectory];
+  panel.nameFieldStringValue = [self defaultSaveFolderName];
+  _savePanel = panel;
+#if defined(LF_MACOS_HOST_TESTING)
+  ++_testSavePanelPresentations;
+#endif
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  [panel beginSheetModalForWindow:_window
+                completionHandler:^(NSModalResponse response) {
+                  LFHostApplicationDelegate *strongSelf = weakSelf;
+                  if (strongSelf == nil) {
+                    return;
+                  }
+                  NSURL *selectedURL =
+                      response == NSModalResponseOK ? panel.URL : nil;
+#if defined(LF_MACOS_HOST_TESTING)
+                  if (strongSelf->_testSaveURLForPanelCompletion != nil) {
+                    selectedURL =
+                        strongSelf->_testSaveURLForPanelCompletion;
+                    strongSelf->_testSaveURLForPanelCompletion = nil;
+                  }
+#endif
+                  [strongSelf completeSavePanel:panel
+                                       response:response
+                                      folderURL:selectedURL];
+                }];
+#if defined(LF_MACOS_HOST_TESTING)
+  if (self.testDiagnosticsMode != LFHostTestDiagnosticsModeNone) {
+    [self provideTestSavePanelResponseForPanel:panel];
+    return;
+  }
+#endif
+}
+
+- (void)completeSavePanel:(NSSavePanel *)panel
+                 response:(NSModalResponse)response
+                folderURL:(NSURL *)folderURL {
+  if (_savePanel != panel) {
+    return;
+  }
+  _savePanel = nil;
+  NSURL *sourceBundleURL = _saveSourceBundleURL;
+  _saveSourceBundleURL = nil;
+  if (response != NSModalResponseOK || folderURL == nil) {
+    /* Cancelling writes nothing, creates no destination, and posts no
+       announcement. */
+    return;
+  }
+#if defined(LF_MACOS_HOST_TESTING)
+  if (_testSaveFailure) {
+    _testSaveFailure = NO;
+    [LFSupportReportExport
+        setPublishFailureStageForTesting:
+            LFSupportReportExportFailureStageAfterFirstStagedFile];
+  }
+#endif
+  NSError *error = nil;
+  const BOOL published = sourceBundleURL != nil &&
+      [LFSupportReportExport publishReportPairFromBundleURL:sourceBundleURL
+                                                toFolderURL:folderURL
+                                                      error:&error];
+  if (!published) {
+    [self postAccessibilityAnnouncement:
+              @"The support report could not be saved. Choose another folder "
+              @"and try again."
+                             priority:NSAccessibilityPriorityMedium];
+    return;
+  }
+  NSString *parentDirectory = [folderURL.path stringByDeletingLastPathComponent];
+  if (parentDirectory.length > 0U) {
+    [[self diagnosticsOfferDefaults]
+        setObject:parentDirectory
+           forKey:@"libfuturo.diagnostics.last-save-directory"];
+  }
+  [self postAccessibilityAnnouncement:
+            [NSString stringWithFormat:
+                          @"Saved report.txt and report.json in %@.",
+                          [self saveFolderDisplayName:folderURL]]
+                             priority:NSAccessibilityPriorityMedium];
+}
+
+#if defined(LF_MACOS_HOST_TESTING)
+- (void)provideTestSavePanelResponseForPanel:(NSSavePanel *)panel {
+  NSAssert([NSThread isMainThread], @"test save responses run on AppKit");
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                               (int64_t)(250U * NSEC_PER_MSEC)),
+                 dispatch_get_main_queue(), ^{
+                   LFHostApplicationDelegate *strongSelf = weakSelf;
+                   if (strongSelf == nil || strongSelf->_savePanel != panel) {
+                     return;
+                   }
+                   if ([strongSelf->_testSaveResponse
+                           isEqualToString:@"cancel"]) {
+                     [panel cancel:nil];
+                     return;
+                   }
+                   if (strongSelf.testSavePath.length == 0U) {
+                     [panel cancel:nil];
+                     return;
+                   }
+                   strongSelf->_testSaveURLForPanelCompletion =
+                       [NSURL fileURLWithPath:strongSelf.testSavePath
+                                  isDirectory:YES];
+                   [strongSelf->_window endSheet:panel
+                                      returnCode:NSModalResponseOK];
+                 });
+}
+
+- (NSUInteger)savePanelPresentationCountForTest {
+  return _testSavePanelPresentations;
+}
+#endif
 #endif
 #if defined(LF_MACOS_HOST_TESTING)
 #if defined(LF_HOST_DIAGNOSTICS)
@@ -6332,6 +6569,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 
 - (NSString *)lastAccessibilityAnnouncementForTest {
   return _testLastAccessibilityAnnouncement;
+}
+
+- (NSUInteger)accessibilityAnnouncementCountForTest {
+  return _testAccessibilityAnnouncements;
 }
 
 - (NSDictionary *)diagnosticsManifestAtURL:(NSURL *)url {
@@ -7526,6 +7767,93 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         [self finishDiagnosticsTestWithSuccess:announcementMatches &&
                                                outputWritten];
         _diagnosticsTestPhase = 1U;
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeSaveReportNew: {
+      if (_diagnosticsTestPhase == 0U) {
+        NSURL *bundleURL = nil;
+        @synchronized(self) {
+          bundleURL = _lastSupportReportBundleURL;
+        }
+        if (bundleURL == nil) {
+          if (![self canStartDiagnostics]) {
+            if (phaseElapsed >= 12.0) {
+              [self finishDiagnosticsTestWithSuccess:NO];
+            }
+            return;
+          }
+          [self toggleDiagnostics:nil];
+          if (!_diagnosticsActive) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+          /* Stop in the same tick so the completed capture records zero
+             events, then save the finalized pair. */
+          [self toggleDiagnostics:nil];
+          if (_diagnosticsActive) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+          _diagnosticsTestPhase = 1U;
+          _diagnosticsTestPhaseStartNS = now;
+          return;
+        }
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        if (![self supportReportPairIsReadable] ||
+            ![self validateMenuItem:_saveMenuItem]) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestAnnouncementBaseline =
+            [self accessibilityAnnouncementCountForTest];
+        [self saveSupportReport:nil];
+        if (_savePanel == nil) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        /* A second invocation while the panel is pending is ignored. */
+        [self saveSupportReport:nil];
+        _diagnosticsTestPhase = 2U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 2U) {
+        if (_savePanel != nil) {
+          if (phaseElapsed >= 12.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        NSString *expectedName =
+            [[NSURL fileURLWithPath:self.testSavePath isDirectory:YES]
+                lastPathComponent];
+        NSString *expectedAnnouncement = [NSString
+            stringWithFormat:@"Saved report.txt and report.json in %@.",
+                             expectedName];
+        NSFileManager *manager = [NSFileManager defaultManager];
+        NSArray<NSString *> *entries =
+            [manager contentsOfDirectoryAtPath:self.testSavePath error:NULL];
+        NSSet<NSString *> *entrySet =
+            entries != nil ? [NSSet setWithArray:entries] : nil;
+        const BOOL passed =
+            [self savePanelPresentationCountForTest] == 1U &&
+            [self accessibilityAnnouncementCountForTest] ==
+                _diagnosticsTestAnnouncementBaseline + 1U &&
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:expectedAnnouncement] &&
+            _errorAlert == nil &&
+            [entrySet isEqualToSet:
+                          [NSSet setWithArray:@[
+                            @"report.txt", @"report.json"
+                          ]]];
+        [self finishDiagnosticsTestWithSuccess:passed];
+        _diagnosticsTestPhase = 3U;
         return;
       }
       return;
@@ -11083,7 +11411,10 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
                                 NSString **testDiagnosticsRootPath,
                                 NSString **testDefaultsSuiteName,
                                 NSString **testPasteboardName,
-                                NSString **testCopyOutputPath
+                                NSString **testCopyOutputPath,
+                                NSString **testSaveResponse,
+                                NSString **testSavePath,
+                                BOOL *testSaveFailure
 #if defined(LF_HOST_EXPERIMENTAL_NES)
                                 , NSString **testNESReplayPath
 #endif
@@ -11105,6 +11436,9 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   BOOL foundDefaultsSuite = NO;
   BOOL foundPasteboardName = NO;
   BOOL foundCopyOutput = NO;
+  BOOL foundSaveResponse = NO;
+  BOOL foundSavePath = NO;
+  BOOL foundSaveFailure = NO;
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   BOOL foundNESReplay = NO;
 #endif
@@ -11362,6 +11696,8 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testDiagnosticsMode = LFHostTestDiagnosticsModeCopyReportFailure;
       } else if (strcmp(mode, "report-write-failure") == 0) {
         *testDiagnosticsMode = LFHostTestDiagnosticsModeReportWriteFailure;
+      } else if (strcmp(mode, "save-report-new") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeSaveReportNew;
       } else {
         return NO;
       }
@@ -11414,6 +11750,36 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         return NO;
       }
       foundCopyOutput = YES;
+    } else if (strcmp(argv[index], "--test-save-response") == 0 &&
+               index + 1 < argc) {
+      if (foundSaveResponse || !foundDiagnosticsMode) {
+        return NO;
+      }
+      const char *response = argv[++index];
+      if (strcmp(response, "ok") != 0 && strcmp(response, "cancel") != 0) {
+        return NO;
+      }
+      *testSaveResponse = [NSString stringWithUTF8String:response];
+      if (*testSaveResponse == nil) {
+        return NO;
+      }
+      foundSaveResponse = YES;
+    } else if (strcmp(argv[index], "--test-save-path") == 0 &&
+               index + 1 < argc) {
+      if (foundSavePath || !foundDiagnosticsMode) {
+        return NO;
+      }
+      *testSavePath = [NSString stringWithUTF8String:argv[++index]];
+      if (*testSavePath == nil || (*testSavePath).length == 0U) {
+        return NO;
+      }
+      foundSavePath = YES;
+    } else if (strcmp(argv[index], "--test-save-failure") == 0) {
+      if (foundSaveFailure || !foundDiagnosticsMode) {
+        return NO;
+      }
+      *testSaveFailure = YES;
+      foundSaveFailure = YES;
     } else {
       return NO;
     }
@@ -11516,6 +11882,13 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
          *testDiagnosticsMode ==
              LFHostTestDiagnosticsModeCopyReportFailure) &&
         (!foundPasteboardName || !foundCopyOutput)) {
+      return NO;
+    }
+    /* The new-folder save journey needs an injected OK response and a
+       destination path. */
+    if (*testDiagnosticsMode == LFHostTestDiagnosticsModeSaveReportNew &&
+        (!foundSaveResponse || !foundSavePath ||
+         ![*testSaveResponse isEqualToString:@"ok"])) {
       return NO;
     }
     /* Recovery offers run through the no-content picker path so the deferred
@@ -11802,6 +12175,8 @@ static NSString *lf_diagnostics_test_mode_name(LFHostTestDiagnosticsMode mode) {
       return @"copy-report-failure";
     case LFHostTestDiagnosticsModeReportWriteFailure:
       return @"report-write-failure";
+    case LFHostTestDiagnosticsModeSaveReportNew:
+      return @"save-report-new";
     case LFHostTestDiagnosticsModeNone:
       return @"none";
   }
@@ -11922,6 +12297,9 @@ int LFHostTestMain(int argc, const char *argv[]) {
     NSString *testDefaultsSuiteName = nil;
     NSString *testPasteboardName = nil;
     NSString *testCopyOutputPath = nil;
+    NSString *testSaveResponse = nil;
+    NSString *testSavePath = nil;
+    BOOL testSaveFailure = NO;
 #if defined(LF_HOST_EXPERIMENTAL_NES)
     NSString *testNESReplayPath = nil;
 #endif
@@ -11940,7 +12318,10 @@ int LFHostTestMain(int argc, const char *argv[]) {
                              &testDiagnosticsRootPath,
                              &testDefaultsSuiteName,
                              &testPasteboardName,
-                             &testCopyOutputPath
+                             &testCopyOutputPath,
+                             &testSaveResponse,
+                             &testSavePath,
+                             &testSaveFailure
 #if defined(LF_HOST_EXPERIMENTAL_NES)
                              , &testNESReplayPath
 #endif
@@ -11948,7 +12329,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
       lf_append_test_progress([NSString
           stringWithFormat:@"app-start: arguments=rejected argc=%d\n", argc]);
       (void)fprintf(stderr,
-                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path] [--content path --test-diagnostics success|limit|write-failure|interrupt|start-failure|quit-finalize|open-while-recording|close-finalize|reveal-failure|recovery|recovery-repeat|recovery-absent-root|copy-report|copy-report-failure [--test-diagnostics-root path] [--test-defaults-suite name] [--test-pasteboard-name name --test-copy-output path] --test-result-file path]\n");
+                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path] [--content path --test-diagnostics success|limit|write-failure|interrupt|start-failure|quit-finalize|open-while-recording|close-finalize|reveal-failure|recovery|recovery-repeat|recovery-absent-root|copy-report|copy-report-failure|save-report-new [--test-diagnostics-root path] [--test-defaults-suite name] [--test-pasteboard-name name --test-copy-output path] [--test-save-response ok|cancel --test-save-path path] --test-result-file path]\n");
       return EXIT_FAILURE;
     }
     lf_test_result_path = testResultPath;
@@ -12051,6 +12432,9 @@ int LFHostTestMain(int argc, const char *argv[]) {
     delegate.testDefaultsSuiteName = testDefaultsSuiteName;
     delegate.testPasteboardName = testPasteboardName;
     delegate.testCopyOutputPath = testCopyOutputPath;
+    delegate.testSaveResponse = testSaveResponse;
+    delegate.testSavePath = testSavePath;
+    delegate.testSaveFailure = testSaveFailure;
 #if defined(LF_MACOS_HOST_TESTING)
     [delegate configureTestPanelResponseQueue];
 #endif
