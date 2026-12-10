@@ -1,9 +1,9 @@
 ---
 phase: "18"
 slug: "save-retention-and-verification"
-status: draft
+status: validated
 nyquist_compliant: true
-wave_0_complete: false
+wave_0_complete: true
 created: "2026-12-10"
 ---
 
@@ -40,14 +40,14 @@ Filled from the PLAN.md files after planning; `validate-phase` audits and update
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 18-01-T1 | 01 | 1 | SHR-02, VER-01 | T-18-01..T-18-04 | Symlink-safe destination; exclusive directory rename; no partial pair | native journey | `ctest --test-dir build/macos-player-nes -R '^native_diagnostics$' --output-on-failure` | ✅ | ⬜ pending |
-| 18-01-T2 | 01 | 1 | SHR-02 | T-18-01, T-18-02 | Existing-folder backup/rollback; cancel and forced-failure cleanup | unit + native | `ctest --test-dir build/macos-player-nes -R '^(host_diagnostics\|native_diagnostics)$' --output-on-failure` | ✅ | ⬜ pending |
-| 18-01-T3 | 01 | 1 | SHR-02, VER-01 | T-18-04, T-18-05 | Bounded private read; exact copy; verify-save reject matrix | Python unittest + native | `ctest --test-dir build/macos-player-nes -R '^(diagnostics_evidence_contract\|native_diagnostics)$' --output-on-failure` | ✅ | ⬜ pending |
-| 18-02-T1 | 02 | 2 | RET-01, VER-01 | T-18-07..T-18-10 | Symlink-safe enumeration; inspected-bundle protection | native journey | `ctest --test-dir build/macos-player-nes -R '^native_diagnostics$' --output-on-failure` | ✅ | ⬜ pending |
-| 18-02-T2 | 02 | 2 | RET-01 | T-18-07..T-18-10 | Physical delete; no non-bundle removal; failure-record prune | unit + native | `ctest --test-dir build/macos-player-nes -R '^(host_diagnostics\|native_diagnostics)$' --output-on-failure` | ✅ | ⬜ pending |
-| 18-03-T1 | 03 | 3 | RET-02, VER-01 | T-18-11..T-18-14 | Physical recursive delete; root only if empty; arm/confirm | native journey | `ctest --test-dir build/macos-player-nes -R '^native_diagnostics$' --output-on-failure` | ✅ | ⬜ pending |
-| 18-03-T2 | 03 | 3 | RET-02 | T-18-11..T-18-14 | Partial failure; bytes only for fully removed; arm lifecycle | unit + native | `ctest --test-dir build/macos-player-nes -R '^(host_diagnostics\|native_diagnostics)$' --output-on-failure` | ✅ | ⬜ pending |
-| 18-03-T3 | 03 | 3 | VER-01 | T-18-15 | Verifier reject matrix; docs pins; canonical route | Python unittest + shell + docs | `./scripts/check-macos-player.sh --build` | ✅ | ⬜ pending |
+| 18-01-T1 | 01 | 1 | SHR-02, VER-01 | T-18-01..T-18-04 | Symlink-safe destination; exclusive directory rename; no partial pair | native journey | `ctest --test-dir build/macos-player-nes -R '^native_diagnostics$' --output-on-failure` | ✅ | ✅ green |
+| 18-01-T2 | 01 | 1 | SHR-02 | T-18-01, T-18-02 | Existing-folder backup/rollback; cancel and forced-failure cleanup | unit + native | `ctest --test-dir build/macos-player-nes -R '^(host_diagnostics\|native_diagnostics)$' --output-on-failure` | ✅ | ✅ green |
+| 18-01-T3 | 01 | 1 | SHR-02, VER-01 | T-18-04, T-18-05 | Bounded private read; exact copy; verify-save reject matrix | Python unittest + native | `ctest --test-dir build/macos-player-nes -R '^(diagnostics_evidence_contract\|native_diagnostics)$' --output-on-failure` | ✅ | ✅ green |
+| 18-02-T1 | 02 | 2 | RET-01, VER-01 | T-18-07..T-18-10 | Symlink-safe enumeration; inspected-bundle protection | native journey | `ctest --test-dir build/macos-player-nes -R '^native_diagnostics$' --output-on-failure` | ✅ | ✅ green |
+| 18-02-T2 | 02 | 2 | RET-01 | T-18-07..T-18-10 | Physical delete; no non-bundle removal; failure-record prune | unit + native | `ctest --test-dir build/macos-player-nes -R '^(host_diagnostics\|native_diagnostics)$' --output-on-failure` | ✅ | ✅ green |
+| 18-03-T1 | 03 | 3 | RET-02, VER-01 | T-18-11..T-18-14 | Physical recursive delete; root only if empty; arm/confirm | native journey | `ctest --test-dir build/macos-player-nes -R '^native_diagnostics$' --output-on-failure` | ✅ | ✅ green |
+| 18-03-T2 | 03 | 3 | RET-02 | T-18-11..T-18-14 | Partial failure; bytes only for fully removed; arm lifecycle | unit + native | `ctest --test-dir build/macos-player-nes -R '^(host_diagnostics\|native_diagnostics)$' --output-on-failure` | ✅ | ✅ green |
+| 18-03-T3 | 03 | 3 | VER-01 | T-18-15 | Verifier reject matrix; docs pins; canonical route | Python unittest + shell + docs | `./scripts/check-macos-player.sh --build` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -79,4 +79,4 @@ None expected. The save panel, pruning, and delete-all are proven through inject
 - [x] Feedback latency < 60s
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending execution
+**Approval:** validated 2026-12-10
