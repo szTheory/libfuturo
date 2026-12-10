@@ -24,6 +24,7 @@
 #import <CommonCrypto/CommonDigest.h>
 
 #include <errno.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <math.h>
@@ -157,6 +158,9 @@ typedef NS_ENUM(NSUInteger, LFHostTestDiagnosticsMode) {
   LFHostTestDiagnosticsModeFailureContentRead = 10,
   LFHostTestDiagnosticsModeFailureProfileRejection = 11,
   LFHostTestDiagnosticsModeFailureSessionCreate = 12,
+  LFHostTestDiagnosticsModeRecovery = 13,
+  LFHostTestDiagnosticsModeRecoveryRepeat = 14,
+  LFHostTestDiagnosticsModeRecoveryAbsentRoot = 15,
 };
 #endif
 
@@ -1505,6 +1509,7 @@ cleanup:
 @property(nonatomic) LFHostTestDrainMode testDrainMode;
 @property(nonatomic) LFHostTestDiagnosticsMode testDiagnosticsMode;
 @property(nonatomic, copy) NSString *testDiagnosticsRootPath;
+@property(nonatomic, copy) NSString *testDefaultsSuiteName;
 @property(nonatomic) NSUInteger closeAfterPresentations;
 @property(nonatomic) int exitCode;
 @property(nonatomic, readonly) BOOL testCloseCompleted;
@@ -1607,6 +1612,20 @@ cleanup:
 - (void)refreshDiagnosticsFooter;
 - (BOOL)revealDiagnosticsBundleURL:(nullable NSURL *)bundleURL;
 - (void)presentDiagnosticsAlert:(LFDiagnosticsAlertKind)kind;
+- (nullable NSURL *)diagnosticsRootURLForScanning;
+- (NSArray<NSURL *> *)incompleteDiagnosticsBundlesAtRoot:(nullable NSURL *)rootURL;
+- (void)detectIncompleteDiagnosticsEvidence;
+- (void)presentNextIncompleteDiagnosticsOffer;
+- (void)presentIncompleteDiagnosticsAlertForBundleURL:(NSURL *)bundleURL;
+- (void)inspectIncompleteDiagnostics:(nullable id)sender;
+- (void)refreshIncompleteDiagnosticsMenu;
+- (nonnull NSUserDefaults *)diagnosticsOfferDefaults;
+- (BOOL)incompleteBundleWasOffered:(NSString *)bundleName;
+- (void)markIncompleteBundleOffered:(NSString *)bundleName;
+#if defined(LF_MACOS_HOST_TESTING)
+- (nullable NSString *)incompleteDiagnosticsMenuTitleForTest;
+- (BOOL)incompleteDiagnosticsMenuValidatedForTest;
+#endif
 - (BOOL)lf_isFailureDiagnosticsMode;
 - (void)lf_resetFailureWitness;
 - (void)lf_appendFailureEventType:(NSString *)type;
@@ -1660,6 +1679,55 @@ cleanup:
 #endif
 @end
 
+#if defined(LF_HOST_DIAGNOSTICS)
+/* Read-only incomplete-bundle scan helpers. Every check is fail-closed: a
+   directory entry that is a symlink, a foreign file, or not private is simply
+   skipped, and the scan never creates or mutates anything under the root. */
+static const NSUInteger kLFIncompleteScanMaxEntries = 100U;
+static const off_t kLFIncompleteScanManifestMaxBytes = 512 * 1024;
+static const NSUInteger kLFIncompleteOfferMaxPerLaunch = 10U;
+
+static BOOL lf_incomplete_private_entry(NSString *path, BOOL requireDirectory) {
+  struct stat info = {0};
+  if (lstat(path.fileSystemRepresentation, &info) != 0) {
+    return NO;
+  }
+  if (S_ISLNK(info.st_mode) || info.st_uid != getuid() ||
+      (info.st_mode & (mode_t)077) != 0) {
+    return NO;
+  }
+  return requireDirectory ? S_ISDIR(info.st_mode) : S_ISREG(info.st_mode);
+}
+
+static NSData *lf_incomplete_read_bounded_manifest(NSString *path) {
+  int descriptor = open(path.fileSystemRepresentation,
+                        O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+  if (descriptor < 0) {
+    return nil;
+  }
+  NSMutableData *data = nil;
+  struct stat info = {0};
+  if (fstat(descriptor, &info) == 0 && S_ISREG(info.st_mode) &&
+      info.st_uid == getuid() && (info.st_mode & (mode_t)077) == 0 &&
+      info.st_size > 0 && info.st_size <= kLFIncompleteScanManifestMaxBytes) {
+    data = [NSMutableData dataWithLength:(NSUInteger)info.st_size];
+    NSUInteger offset = 0U;
+    while (offset < data.length) {
+      const ssize_t count =
+          read(descriptor, (uint8_t *)data.mutableBytes + offset,
+               data.length - offset);
+      if (count <= 0) {
+        data = nil;
+        break;
+      }
+      offset += (NSUInteger)count;
+    }
+  }
+  (void)close(descriptor);
+  return data;
+}
+#endif
+
 @implementation LFHostApplicationDelegate {
   NSWindow *_window;
   LFHostView *_gameView;
@@ -1699,6 +1767,17 @@ cleanup:
   NSUInteger _failureEventSequence;
   NSURL *_lastOpenFailureBundleURL;
   NSArray<NSString *> *_failureRecordedEventTypes;
+  /* Abnormal-exit recovery: a read-only scan of the diagnostics root, a
+     preference-backed one-offer-per-bundle queue, and a menu item that stays
+     enabled while incomplete evidence exists. */
+  NSArray<NSURL *> *_incompleteDiagnosticsBundleURLs;
+  NSMutableArray<NSURL *> *_incompleteDiagnosticsOfferQueue;
+  NSMenuItem *_incompleteDiagnosticsMenuItem;
+  NSAlert *_incompleteEvidenceAlert;
+  NSUserDefaults *_diagnosticsOfferDefaults;
+  BOOL _incompleteDiagnosticsDetectFinished;
+  BOOL _incompleteDiagnosticsAlertPresented;
+  BOOL _incompleteDiagnosticsRevealRecorded;
 #endif
 #if defined(LF_HOST_PROFILE_PAL)
   NSMenuItem *_palCapabilitiesMenuItem;
@@ -3248,6 +3327,12 @@ cleanup:
       keyEquivalent:@""];
   _diagnosticsMenuItem.target = self;
   [_gameMenu addItem:_diagnosticsMenuItem];
+  _incompleteDiagnosticsMenuItem = [[NSMenuItem alloc]
+      initWithTitle:@"Inspect Incomplete Diagnostics"
+             action:@selector(inspectIncompleteDiagnostics:)
+      keyEquivalent:@""];
+  _incompleteDiagnosticsMenuItem.target = self;
+  [_gameMenu addItem:_incompleteDiagnosticsMenuItem];
 #endif
   gameItem.submenu = _gameMenu;
   [mainMenu addItem:gameItem];
@@ -3822,10 +3907,22 @@ cleanup:
     [strongSelf->_window performClose:nil];
 #endif
   };
+#if defined(LF_HOST_DIAGNOSTICS)
+  /* Detect incomplete evidence on the shipped launch path, before the initial
+     content-open branch, so the one-offer recovery alert is presented first and
+     no second sheet competes with the picker. */
+  [self detectIncompleteDiagnosticsEvidence];
+#endif
 #if defined(LF_MACOS_HOST_TESTING)
   if (self.contentPath.length > 0U) {
     [self beginOpenContentAtPath:self.contentPath];
-  } else {
+  } else
+#if defined(LF_HOST_DIAGNOSTICS)
+  if (_incompleteDiagnosticsOfferQueue.count > 0U) {
+    [self presentNextIncompleteDiagnosticsOffer];
+  } else
+#endif
+  {
     [self showOpenPanel];
   }
 #if defined(LF_HOST_DIAGNOSTICS)
@@ -3834,7 +3931,14 @@ cleanup:
   }
 #endif
 #else
-  [self showOpenPanel];
+#if defined(LF_HOST_DIAGNOSTICS)
+  if (_incompleteDiagnosticsOfferQueue.count > 0U) {
+    [self presentNextIncompleteDiagnosticsOffer];
+  } else
+#endif
+  {
+    [self showOpenPanel];
+  }
 #endif
 }
 - (void)postAccessibilityAnnouncement:(NSString *)announcement
@@ -3998,6 +4102,9 @@ cleanup:
     }
     menuItem.title = @"Start Diagnostics";
     return [self canStartDiagnostics];
+  }
+  if (menuItem.action == @selector(inspectIncompleteDiagnostics:)) {
+    return _incompleteDiagnosticsBundleURLs.count > 0U;
   }
 #endif
   return YES;
@@ -5289,6 +5396,238 @@ cleanup:
   return [NSURL fileURLWithPath:path isDirectory:YES];
 }
 
+- (NSURL *)diagnosticsRootURLForScanning {
+  NSString *path = nil;
+#if defined(LF_MACOS_HOST_TESTING)
+  if (self.testDiagnosticsRootPath.length == 0U) {
+    /* A test build with no explicit diagnostics root must not read or react to
+       the user's real Application Support tree, mirroring the failure-write
+       guard. */
+    return nil;
+  }
+  path = self.testDiagnosticsRootPath;
+#else
+  NSArray<NSString *> *paths = NSSearchPathForDirectoriesInDomains(
+      NSApplicationSupportDirectory, NSUserDomainMask, YES);
+  if (paths.count == 0U) {
+    return nil;
+  }
+  path = [[paths.firstObject stringByAppendingPathComponent:@"libfuturo"]
+      stringByAppendingPathComponent:@"diagnostics"];
+#endif
+  if (path.length == 0U) {
+    return nil;
+  }
+  return [NSURL fileURLWithPath:path isDirectory:YES];
+}
+
+- (NSArray<NSURL *> *)incompleteDiagnosticsBundlesAtRoot:(NSURL *)rootURL {
+  if (rootURL == nil ||
+      !lf_incomplete_private_entry(rootURL.path, YES)) {
+    return @[];
+  }
+  DIR *directory = opendir(rootURL.path.fileSystemRepresentation);
+  if (directory == NULL) {
+    return @[];
+  }
+  NSMutableArray<NSURL *> *matches = [NSMutableArray array];
+  NSUInteger seen = 0U;
+  struct dirent *entry = NULL;
+  while ((entry = readdir(directory)) != NULL &&
+         seen < kLFIncompleteScanMaxEntries) {
+    ++seen;
+    const char *name = entry->d_name;
+    if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0 ||
+        name[0] == '.' || name[0] == '\0') {
+      continue;
+    }
+    NSString *bundleName = [NSString stringWithUTF8String:name];
+    if (bundleName.length == 0U) {
+      continue;
+    }
+    NSString *bundlePath =
+        [rootURL.path stringByAppendingPathComponent:bundleName];
+    if (!lf_incomplete_private_entry(bundlePath, YES)) {
+      continue;
+    }
+    if (!lf_incomplete_private_entry(
+            [bundlePath stringByAppendingPathComponent:@"INCOMPLETE"], NO)) {
+      continue;
+    }
+    NSString *manifestPath =
+        [bundlePath stringByAppendingPathComponent:@"manifest.json"];
+    if (!lf_incomplete_private_entry(manifestPath, NO)) {
+      continue;
+    }
+    NSData *manifestData = lf_incomplete_read_bounded_manifest(manifestPath);
+    if (manifestData == nil) {
+      continue;
+    }
+    id object = [NSJSONSerialization JSONObjectWithData:manifestData
+                                                options:0
+                                                  error:NULL];
+    if (![object isKindOfClass:[NSDictionary class]] ||
+        ![((NSDictionary *)object)[@"status"] isEqualToString:@"recording"]) {
+      continue;
+    }
+    [matches addObject:[NSURL fileURLWithPath:bundlePath isDirectory:YES]];
+  }
+  (void)closedir(directory);
+  [matches sortUsingComparator:^NSComparisonResult(NSURL *first,
+                                                   NSURL *second) {
+    /* Timestamp names sort lexically, so descending names put the newest
+       bundle first. */
+    return [second.lastPathComponent compare:first.lastPathComponent
+                                     options:NSLiteralSearch];
+  }];
+  return [matches copy];
+}
+
+- (NSUserDefaults *)diagnosticsOfferDefaults {
+  if (_diagnosticsOfferDefaults != nil) {
+    return _diagnosticsOfferDefaults;
+  }
+#if defined(LF_MACOS_HOST_TESTING)
+  if (self.testDefaultsSuiteName.length > 0U) {
+    NSUserDefaults *suite =
+        [[NSUserDefaults alloc] initWithSuiteName:self.testDefaultsSuiteName];
+    if (suite != nil) {
+      _diagnosticsOfferDefaults = suite;
+      return suite;
+    }
+  }
+#endif
+  _diagnosticsOfferDefaults = [NSUserDefaults standardUserDefaults];
+  return _diagnosticsOfferDefaults;
+}
+
+- (NSString *)incompleteOfferKeyForBundleName:(NSString *)bundleName {
+  return [NSString
+      stringWithFormat:@"libfuturo.diagnostics.incomplete-offered.%@",
+                       bundleName];
+}
+
+- (BOOL)incompleteBundleWasOffered:(NSString *)bundleName {
+  if (bundleName.length == 0U) {
+    return NO;
+  }
+  return [[self diagnosticsOfferDefaults]
+      boolForKey:[self incompleteOfferKeyForBundleName:bundleName]];
+}
+
+- (void)markIncompleteBundleOffered:(NSString *)bundleName {
+  if (bundleName.length == 0U) {
+    return;
+  }
+  NSUserDefaults *defaults = [self diagnosticsOfferDefaults];
+  [defaults setBool:YES
+             forKey:[self incompleteOfferKeyForBundleName:bundleName]];
+  /* The offer marker is the only durable state; flush it so a later launch in
+     another process observes it even after a fast exit. */
+  [defaults synchronize];
+}
+
+- (void)refreshIncompleteDiagnosticsMenu {
+  if (_incompleteDiagnosticsMenuItem != nil) {
+    _incompleteDiagnosticsMenuItem.enabled =
+        _incompleteDiagnosticsBundleURLs.count > 0U;
+  }
+  if (_gameMenu != nil) {
+    [_gameMenu update];
+  }
+}
+
+- (void)detectIncompleteDiagnosticsEvidence {
+  _incompleteDiagnosticsDetectFinished = YES;
+  NSURL *rootURL = [self diagnosticsRootURLForScanning];
+  if (rootURL == nil) {
+    _incompleteDiagnosticsBundleURLs = @[];
+    [self refreshIncompleteDiagnosticsMenu];
+    return;
+  }
+  NSArray<NSURL *> *bundles =
+      [self incompleteDiagnosticsBundlesAtRoot:rootURL];
+  _incompleteDiagnosticsBundleURLs = bundles;
+  [self refreshIncompleteDiagnosticsMenu];
+  NSMutableArray<NSURL *> *offers = [NSMutableArray array];
+  for (NSURL *bundleURL in bundles) {
+    if (offers.count >= kLFIncompleteOfferMaxPerLaunch) {
+      break;
+    }
+    if (![self incompleteBundleWasOffered:bundleURL.lastPathComponent]) {
+      [offers addObject:bundleURL];
+    }
+  }
+  _incompleteDiagnosticsOfferQueue = offers;
+}
+
+- (void)presentNextIncompleteDiagnosticsOffer {
+  if (_incompleteDiagnosticsOfferQueue.count == 0U) {
+    /* Every queued offer resolved; only now may the initial picker start. */
+#if defined(LF_MACOS_HOST_TESTING)
+    const BOOL hasContentPath = self.contentPath.length > 0U;
+#else
+    const BOOL hasContentPath = NO;
+#endif
+    if (!hasContentPath && !_closeRequested) {
+      [self showOpenPanel];
+    }
+    return;
+  }
+  NSURL *bundleURL = _incompleteDiagnosticsOfferQueue.firstObject;
+  [_incompleteDiagnosticsOfferQueue removeObjectAtIndex:0];
+  [self presentIncompleteDiagnosticsAlertForBundleURL:bundleURL];
+}
+
+- (void)presentIncompleteDiagnosticsAlertForBundleURL:(NSURL *)bundleURL {
+  if (_window == nil || bundleURL == nil ||
+      _incompleteEvidenceAlert != nil || _errorAlert != nil) {
+    return;
+  }
+  /* One offer per bundle over time: mark the preference when the alert is
+     presented, never by writing inside the bundle. */
+  [self markIncompleteBundleOffered:bundleURL.lastPathComponent];
+  NSAlert *alert = [[NSAlert alloc] init];
+  alert.messageText = @"Incomplete diagnostics evidence";
+  alert.informativeText =
+      @"The player exited before finishing a diagnostics capture. This folder "
+      @"contains incomplete in-app evidence that may help diagnose the exit. "
+      @"It is not a crash report and does not capture the crash itself.";
+  [alert addButtonWithTitle:@"Show in Finder"];
+  [alert addButtonWithTitle:@"Not Now"];
+  _incompleteEvidenceAlert = alert;
+  _incompleteDiagnosticsAlertPresented = YES;
+  [self postAccessibilityAnnouncement:alert.messageText
+                             priority:NSAccessibilityPriorityHigh];
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  [alert beginSheetModalForWindow:_window
+               completionHandler:^(NSModalResponse response) {
+                 LFHostApplicationDelegate *strongSelf = weakSelf;
+                 if (strongSelf == nil) {
+                   return;
+                 }
+                 if (strongSelf->_incompleteEvidenceAlert == alert) {
+                   strongSelf->_incompleteEvidenceAlert = nil;
+                 }
+                 if (response == NSAlertFirstButtonReturn) {
+                   [strongSelf revealDiagnosticsBundleURL:bundleURL];
+                 }
+                 [strongSelf restoreGameViewFocus];
+                 if (strongSelf->_closeRequested) {
+                   return;
+                 }
+                 [strongSelf presentNextIncompleteDiagnosticsOffer];
+               }];
+}
+
+- (void)inspectIncompleteDiagnostics:(id)sender {
+  (void)sender;
+  if (_incompleteDiagnosticsBundleURLs.count == 0U) {
+    return;
+  }
+  [self revealDiagnosticsBundleURL:_incompleteDiagnosticsBundleURLs.firstObject];
+}
+
 - (void)startDiagnosticsCapture {
   if (_session == nil) {
     [self presentDiagnosticsAlert:LFDiagnosticsAlertStartFailure];
@@ -5666,6 +6005,17 @@ cleanup:
 
 - (BOOL)diagnosticsMenuValidatedForTest {
   return _diagnosticsMenuItem != nil && [self validateMenuItem:_diagnosticsMenuItem];
+}
+
+- (NSString *)incompleteDiagnosticsMenuTitleForTest {
+  return _incompleteDiagnosticsMenuItem != nil
+             ? _incompleteDiagnosticsMenuItem.title
+             : nil;
+}
+
+- (BOOL)incompleteDiagnosticsMenuValidatedForTest {
+  return _incompleteDiagnosticsMenuItem != nil &&
+         [self validateMenuItem:_incompleteDiagnosticsMenuItem];
 }
 
 - (NSString *)diagnosticsFooterAccessibilityLabelForTest {
@@ -6595,6 +6945,104 @@ cleanup:
         } else if (phaseElapsed >= 5.0) {
           [self finishDiagnosticsTestWithSuccess:NO];
         }
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeRecovery: {
+      if (_diagnosticsTestPhase == 0U) {
+        if (_incompleteEvidenceAlert == nil) {
+          if (phaseElapsed >= 10.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        NSArray<NSButton *> *buttons = _incompleteEvidenceAlert.buttons;
+        NSString *expectedBody =
+            @"The player exited before finishing a diagnostics capture. This "
+            @"folder contains incomplete in-app evidence that may help "
+            @"diagnose the exit. It is not a crash report and does not capture "
+            @"the crash itself.";
+        const BOOL alertMatches =
+            [_incompleteEvidenceAlert.messageText
+                isEqualToString:@"Incomplete diagnostics evidence"] &&
+            [_incompleteEvidenceAlert.informativeText
+                isEqualToString:expectedBody] &&
+            buttons.count == 2U &&
+            [buttons[0].title isEqualToString:@"Show in Finder"] &&
+            [buttons[1].title isEqualToString:@"Not Now"] &&
+            /* The deferred initial picker has not started, so it cannot be
+               suppressing the offer. */
+            _openPanel == nil;
+        if (!alertMatches) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestFirstBundleURL =
+            _incompleteDiagnosticsBundleURLs.firstObject;
+        [buttons[0] performClick:nil];
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        if (_diagnosticsTestRevealRecorded &&
+            _diagnosticsTestRevealedPath.length > 0U) {
+          NSString *expectedName =
+              _diagnosticsTestFirstBundleURL.lastPathComponent;
+          const BOOL matched =
+              expectedName.length > 0U &&
+              [_diagnosticsTestRevealedPath.lastPathComponent
+                  isEqualToString:expectedName];
+          [self finishDiagnosticsTestWithSuccess:matched];
+          _diagnosticsTestPhase = 2U;
+        } else if (phaseElapsed >= 5.0) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+        }
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeRecoveryRepeat: {
+      if (_diagnosticsTestPhase == 0U) {
+        if (!_incompleteDiagnosticsDetectFinished) {
+          if (phaseElapsed >= 8.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        const BOOL noAlert =
+            _incompleteEvidenceAlert == nil &&
+            !_incompleteDiagnosticsAlertPresented;
+        const BOOL menuOk =
+            [[self incompleteDiagnosticsMenuTitleForTest]
+                isEqualToString:@"Inspect Incomplete Diagnostics"] &&
+            [self incompleteDiagnosticsMenuValidatedForTest];
+        const BOOL hasBundles =
+            _incompleteDiagnosticsBundleURLs.count > 0U;
+        const BOOL noReveal = !_diagnosticsTestRevealRecorded;
+        [self finishDiagnosticsTestWithSuccess:
+                  noAlert && menuOk && hasBundles && noReveal];
+        _diagnosticsTestPhase = 1U;
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeRecoveryAbsentRoot: {
+      if (_diagnosticsTestPhase == 0U) {
+        if (!_incompleteDiagnosticsDetectFinished) {
+          if (phaseElapsed >= 8.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        const BOOL noBundles =
+            _incompleteDiagnosticsBundleURLs.count == 0U;
+        const BOOL noAlert =
+            _incompleteEvidenceAlert == nil &&
+            !_incompleteDiagnosticsAlertPresented;
+        [self finishDiagnosticsTestWithSuccess:noBundles && noAlert];
+        _diagnosticsTestPhase = 1U;
         return;
       }
       return;
@@ -10149,7 +10597,8 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
                                LFHostTestDMGBatteryStage *testDMGBatteryStage,
                                 NSString **testBatterySaveRootPath,
                                 LFHostTestDiagnosticsMode *testDiagnosticsMode,
-                                NSString **testDiagnosticsRootPath
+                                NSString **testDiagnosticsRootPath,
+                                NSString **testDefaultsSuiteName
 #if defined(LF_HOST_EXPERIMENTAL_NES)
                                 , NSString **testNESReplayPath
 #endif
@@ -10168,6 +10617,7 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   BOOL foundNESInteraction = NO;
   BOOL foundDiagnosticsMode = NO;
   BOOL foundDiagnosticsRoot = NO;
+  BOOL foundDefaultsSuite = NO;
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   BOOL foundNESReplay = NO;
 #endif
@@ -10413,10 +10863,28 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testDiagnosticsMode = LFHostTestDiagnosticsModeFailureProfileRejection;
       } else if (strcmp(mode, "failure-session-create") == 0) {
         *testDiagnosticsMode = LFHostTestDiagnosticsModeFailureSessionCreate;
+      } else if (strcmp(mode, "recovery") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeRecovery;
+      } else if (strcmp(mode, "recovery-repeat") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeRecoveryRepeat;
+      } else if (strcmp(mode, "recovery-absent-root") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeRecoveryAbsentRoot;
       } else {
         return NO;
       }
       foundDiagnosticsMode = YES;
+    } else if (strcmp(argv[index], "--test-defaults-suite") == 0 &&
+               index + 1 < argc) {
+      if (foundDefaultsSuite) {
+        return NO;
+      }
+      *testDefaultsSuiteName =
+          [NSString stringWithUTF8String:argv[++index]];
+      if (*testDefaultsSuiteName == nil ||
+          (*testDefaultsSuiteName).length == 0U) {
+        return NO;
+      }
+      foundDefaultsSuite = YES;
     } else if (strcmp(argv[index], "--test-diagnostics-root") == 0 &&
                index + 1 < argc) {
       if (foundDiagnosticsRoot || !foundDiagnosticsMode) {
@@ -10525,7 +10993,14 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
     return NO;
   }
   if (*testDiagnosticsMode != LFHostTestDiagnosticsModeNone) {
-    if (!foundContent || !foundResultPath || *testPanelFlow ||
+    /* Recovery offers run through the no-content picker path so the deferred
+       initial picker can be observed; the interrupt seed and the absent-root
+       probe still require --content. */
+    const BOOL diagnosticsRequiresContent =
+        *testDiagnosticsMode != LFHostTestDiagnosticsModeRecovery &&
+        *testDiagnosticsMode != LFHostTestDiagnosticsModeRecoveryRepeat;
+    if ((diagnosticsRequiresContent && !foundContent) ||
+        !foundResultPath || *testPanelFlow ||
         *testCliRetry || *testSchedulerRetry || *testSteadyFailure ||
         *testProfilePlayer || *testPlayerFullScreen || foundDrainMode ||
         *testProductionView ||
@@ -10790,6 +11265,12 @@ static NSString *lf_diagnostics_test_mode_name(LFHostTestDiagnosticsMode mode) {
       return @"failure-profile-rejection";
     case LFHostTestDiagnosticsModeFailureSessionCreate:
       return @"failure-session-create";
+    case LFHostTestDiagnosticsModeRecovery:
+      return @"recovery";
+    case LFHostTestDiagnosticsModeRecoveryRepeat:
+      return @"recovery-repeat";
+    case LFHostTestDiagnosticsModeRecoveryAbsentRoot:
+      return @"recovery-absent-root";
     case LFHostTestDiagnosticsModeNone:
       return @"none";
   }
@@ -10907,6 +11388,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
     LFHostTestDiagnosticsMode testDiagnosticsMode =
         LFHostTestDiagnosticsModeNone;
     NSString *testDiagnosticsRootPath = nil;
+    NSString *testDefaultsSuiteName = nil;
 #if defined(LF_HOST_EXPERIMENTAL_NES)
     NSString *testNESReplayPath = nil;
 #endif
@@ -10922,7 +11404,8 @@ int LFHostTestMain(int argc, const char *argv[]) {
                             &testProductionView, &testDMGBatteryStage,
                              &testBatterySaveRootPath,
                              &testDiagnosticsMode,
-                             &testDiagnosticsRootPath
+                             &testDiagnosticsRootPath,
+                             &testDefaultsSuiteName
 #if defined(LF_HOST_EXPERIMENTAL_NES)
                              , &testNESReplayPath
 #endif
@@ -10930,7 +11413,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
       lf_append_test_progress([NSString
           stringWithFormat:@"app-start: arguments=rejected argc=%d\n", argc]);
       (void)fprintf(stderr,
-                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path] [--content path --test-diagnostics success|limit|write-failure|interrupt|start-failure|quit-finalize|open-while-recording|close-finalize|reveal-failure [--test-diagnostics-root path] --test-result-file path]\n");
+                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path] [--content path --test-diagnostics success|limit|write-failure|interrupt|start-failure|quit-finalize|open-while-recording|close-finalize|reveal-failure|recovery|recovery-repeat|recovery-absent-root [--test-diagnostics-root path] [--test-defaults-suite name] --test-result-file path]\n");
       return EXIT_FAILURE;
     }
     lf_test_result_path = testResultPath;
@@ -11030,6 +11513,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
     delegate.closeAfterPresentations = closeAfterPresentations;
     delegate.testDiagnosticsMode = testDiagnosticsMode;
     delegate.testDiagnosticsRootPath = testDiagnosticsRootPath;
+    delegate.testDefaultsSuiteName = testDefaultsSuiteName;
 #if defined(LF_MACOS_HOST_TESTING)
     [delegate configureTestPanelResponseQueue];
 #endif

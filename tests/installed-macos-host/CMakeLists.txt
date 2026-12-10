@@ -1046,8 +1046,8 @@ if(BUILD_TESTING)
         )
         set_tests_properties(native_diagnostics PROPERTIES
           PASS_REGULAR_EXPRESSION "native_diagnostics: result=pass"
-          # twelve journeys (success, limit, write-failure, interrupt, start-failure, quit-finalize, close-finalize, open-while-recording, reveal-failure, failure-content-read, failure-profile-rejection, failure-session-create); measured wall time 14.2 s locally; each journey allows up to 30 s for a result plus termination/cleanup, so TIMEOUT 480 covers the 12-journey worst case.
-          TIMEOUT 480
+          # fifteen journeys (the twelve above plus recovery, recovery-repeat, recovery-absent-root); measured wall time for fifteen journeys: 18.1 s locally; each journey allows up to 30 s for a result plus termination/cleanup, so TIMEOUT 600 covers the 15-journey worst case.
+          TIMEOUT 600
           RESOURCE_LOCK native_app
         )
         add_test(NAME native_full_screen_nes
