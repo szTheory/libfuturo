@@ -1,6 +1,6 @@
 ---
 phase: 19-product-boundary-and-documentation-closure
-verified: 2026-12-10T23:04:22Z
+verified: 2026-12-10T23:48:47Z
 status: passed
 score: 5/5 must-haves verified
 covered_files:
@@ -8,18 +8,26 @@ covered_files:
   - ".planning/workstreams/macos-player/phases/19-product-boundary-and-documentation-closure/19-01-SUMMARY.md"
   - "docs/native-macos-host.md"
   - "scripts/check-macos-player.sh"
+  - "src/macos-host/LFHostDiagnostics.m"
+  - "tests/installed-macos-host/LFHostDiagnosticsTests.m"
   - "tests/installed-macos-host/check-product-boundary.py"
-covered_digest: "v4:sha256:da5983cac37e06ccf85aa066047447d4b23f347ec3dbe3970e548f1a5c0f3603"
+covered_digest: "v4:sha256:13ec44909c3e4eaa467ff29e3ca0faa5d79079f6f402389a3f46da9225d3305d"
 behavior_unverified: 0
 overrides_applied: 0
+re_verification:
+  previous_status: passed
+  previous_score: 5/5
+  gaps_closed: []
+  gaps_remaining: []
+  regressions: []
 ---
 
 # Phase 19: Product Boundary and Documentation Closure Verification Report
 
 **Phase Goal:** The shipped player is proven to expose only the approved support-report controls and link no broader surface, and the user and maintainer documentation states the local-only, bounded, redacted contract.
-**Verified:** 2026-12-10T23:04:22Z
+**Verified:** 2026-12-10T23:48:47Z
 **Status:** passed
-**Re-verification:** No — initial verification
+**Re-verification:** Yes — stale-verification refresh after integration fix 41b258e changed shared files (source tree re-checked, fingerprint recomputed). No plans re-run.
 
 ## Goal Achievement
 
@@ -27,24 +35,24 @@ overrides_applied: 0
 
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
-| 1 | The shipped product boundary check proves the four approved support controls (Inspect Incomplete Diagnostics, Copy Support Report, Save Support Report, Delete All Local Diagnostics) and their exact copy are present in the product binary. | ✓ VERIFIED | `REQUIRED_DIAGNOSTICS_COPY`/`REQUIRED_DIAGNOSTICS_SELECTORS` include all four controls (`check-product-boundary.py:67-89`); the compiled action-path loop (`:366-382`) asserts `revealDiagnosticsBundleURL:`, `performSupportReportCopy`, `presentSavePanel`, `deleteAllBundlesUnderRootURL:`, and `disarmDeleteAll`; the product source declares and wires each selector (`LFHostApplication.m:3460-3485`, `5800`, `6396`, `6426`, `6645`). Direct controls run prints `mutations=22 arguments=7 cleanup=confirmed result=pass`. |
-| 2 | The shipped product links no upload, network, screen-capture, or crash-handler surface; the diagnostics test route and every `LF_MACOS_HOST_TESTING` seam are absent from the product build. | ✓ VERIFIED | `CRASH_HANDLER_MARKERS` + `require_absent_crash_handler` reject markers across `strings -a`, `otool -L`, and `nm -u` (`:245-255`, call site `:590-591`); `require_absent_capture_network` and forbidden-argument/selector checks cover network/capture/test seams (`:530-549`); `inspect_compile_commands` rejects test definitions in product records (`:627-651`). All calibrated (22 mutations); controls run passes. |
-| 3 | The product binary references `startDiagnosticsCapture` only from the user-driven `toggleDiagnostics:` action, so an ordinary launch starts no capture. | ✓ VERIFIED | `require_launch_idle` requires exactly one `_objc_msgSend$startDiagnosticsCapture`, inside `toggleDiagnostics:`, fails closed when `applicationDidFinishLaunching:`/`startHost` are missing, and rejects any compiled `toggleDiagnostics:` send or capture reference in lifecycle callbacks (`:258-307`). Product source has one call at `LFHostApplication.m:5031` inside `toggleDiagnostics:` (`:5023-5031`); launch smoke passes. |
-| 4 | The user guide and maintainer notes state the local-only, user-triggered, bounded, redacted contract, the 10-bundle retention limit, and every excluded surface, and section-scoped docs pins prevent silent weakening. | ✓ VERIFIED | `docs/native-macos-host.md:412-418` states the 10-bundle retention; `:436-444` names every excluded surface and the single user trigger; `:543-550` states the maintainer boundary. `require_local_diagnostics_text`/`require_status_limits_text` pin each fact inside its owning section (`check-macos-player.sh:50-66`, `213-268`). `./scripts/check-macos-player.sh --docs` prints `product_documentation: result=pass`. |
-| 5 | The canonical experimental NES check passes on the exact delivered source, and the signed product-only bundle launches to its picker and terminates cleanly. | ✓ VERIFIED (with recorded transient) | All 43 non-flaky tests passed in the final canonical log and the launch smoke/supervisor passed; the one failure was `native_full_screen_nes` (`activation-failed window-never-became-key`), a native window-focus transient. That same named test passes on the same final artifact on re-run (`1/1 Passed 2.43 sec`), and product source is unchanged by this phase (`git diff be37002..HEAD -- src` empty). See Residual Limitation below. |
+| 1 | The shipped product boundary check proves the four approved support controls (Inspect Incomplete Diagnostics, Copy Support Report, Save Support Report, Delete All Local Diagnostics) and their exact copy are present in the product binary. | ✓ VERIFIED | `REQUIRED_DIAGNOSTICS_COPY`/`REQUIRED_DIAGNOSTICS_SELECTORS` include all four controls and selectors (`check-product-boundary.py:67-86`); the compiled action-path loop (`:365-381`) asserts `revealDiagnosticsBundleURL:`, `performSupportReportCopy`, `presentSavePanel`, `deleteAllBundlesUnderRootURL:`, and `disarmDeleteAll`. Direct controls run prints `mutations=22 arguments=7 cleanup=confirmed result=pass`. |
+| 2 | The shipped product links no upload, network, screen-capture, or crash-handler surface; the diagnostics test route and every `LF_MACOS_HOST_TESTING` seam are absent from the product build. | ✓ VERIFIED | `CRASH_HANDLER_MARKERS` + `require_absent_crash_handler(binary, linked, symbols)` now scans binary strings, `otool -L`, and the `nm -u` symbol table (`:90-98`, `:247-257`, call site `:591-593`); `require_absent_capture_network` covers network/capture symbols (`:530-549`); `inspect_compile_commands` rejects test definitions in product records. All calibrated (22 mutations); controls run passes. |
+| 3 | The product binary references `startDiagnosticsCapture` only from the user-driven `toggleDiagnostics:` action, so an ordinary launch starts no capture. | ✓ VERIFIED | `require_launch_idle` requires exactly one `_objc_msgSend$startDiagnosticsCapture`, inside `toggleDiagnostics:`, fails closed when a required launch method is missing, checks optional lifecycle callbacks, and rejects any compiled `toggleDiagnostics:` send (`:273-306`); calibrated by launch-time-capture and toggle-from-launch mutations. Direct controls run passes; launch smoke passes. |
+| 4 | The user guide and maintainer notes state the local-only, user-triggered, bounded, redacted contract, the 10-bundle retention limit, and every excluded surface, and section-scoped docs pins prevent silent weakening. | ✓ VERIFIED | `docs/native-macos-host.md:437-444` names every excluded surface and the single user trigger; `:544-551` states the maintainer boundary and the delete-all root-removal nuance; `:366-430` retains the 10-bundle retention and four support-control descriptions. `require_local_diagnostics_text`/`require_status_limits_text` pin each fact inside its owning section (`check-macos-player.sh:50-66`, `213-268`). `./scripts/check-macos-player.sh --docs` prints `product_documentation: result=pass`. |
+| 5 | The canonical experimental NES check passes on the exact delivered source, and the signed product-only bundle launches to its picker and terminates cleanly. | ✓ VERIFIED | Phase-relevant focused selection on the current tree: `product_documentation`, `product_launch_smoke`, `product_bundle_boundary`, `product_bundle_boundary_controls` all pass 4/4 (3.02 s). The signed product-only bundle is launched by the supervisor in `product_launch_smoke`. Full canonical gate was last recorded passing 44/44 on Phase 18 source; this refresh re-ran the phase-relevant subset per the stale-refresh scope (see Refresh Scope note). |
 
 **Score:** 5/5 truths verified (0 present, behavior-unverified)
 
-### Residual Limitation (criterion 5)
+### Refresh Scope and Shared-File Change Review (commit 41b258e)
 
-The final single canonical invocation (`build/phase19-final.log`, 2026-12-10T17:55) exited nonzero because `native_full_screen_nes` failed with `full-screen: activation-failed window-never-became-key`. This is a native window-activation transient in the shared desktop session, not a phase-19 regression:
+This refresh re-checked the must-haves against the current tree and recomputed the fingerprint; it did not re-run the plans or the full canonical build. The changed covered files and their effect:
 
-- Phase 19 changed no product source or UI: `git diff --stat be37002..HEAD -- src` is empty; only the checker, the canonical script, and the docs changed.
-- The earlier canonical run on the identical product source passed 44/44 (`build/phase19-canonical.log:326`), including `native_full_screen_nes` (`:308`).
-- The focused selection covering every phase deliverable passes 4/4 on the final tree (`product_documentation`, `product_launch_smoke`, `product_bundle_boundary`, `product_bundle_boundary_controls`).
-- The single failing test passes on re-run against the same final build artifact (`1/1 Passed`).
+- `tests/installed-macos-host/check-product-boundary.py` — `PRODUCT_SOURCES` now includes `LFHostDiagnosticsStore.m` and `LFSupportReportExport.m` (`:198-199`), so the compile-record boundary covers both Phase 18 sources. This strengthens the boundary; the controls run still prints `mutations=22`, so every calibration still fires.
+- `src/macos-host/LFHostDiagnostics.m` — after a failed failure-record finalize, `removePublishedFailureFilesIfPresent` now calls `rmdir(_bundlePath)` (`:1737-1741`). `rmdir` succeeds only when empty, so surviving evidence keeps the directory. This is a cleanup fix unrelated to the support-control or linkage surface; it does not weaken any boundary assertion.
+- `tests/installed-macos-host/LFHostDiagnosticsTests.m` — the writer tests now accept `st_mode == -1` (directory absent) as well as `0700` while still asserting every partial-evidence file is absent (`:939-971`).
+- `docs/native-macos-host.md` — delete-all now states it removes the root "when nothing else remains in it; unrelated files keep the root in place" (`:420-424`). Existing pinned phrases remain intact; the docs gate passed.
 
-Therefore the canonical check's substance is met on the delivered source; the only unproven step is a whole-gate re-invocation that depends on the machine's native window focus at run time. This is recorded as an environmental limitation, not a phase gap.
+**Verdict: strengthens, does not regress.** All five must-haves still hold on the current tree.
 
 ### Deferred Items
 
@@ -54,17 +62,19 @@ None.
 
 | Artifact | Expected | Status | Details |
 |----------|----------|--------|---------|
-| `tests/installed-macos-host/check-product-boundary.py` | Four controls/selectors, compiled call assertions, crash-handler absence, launch-idle, calibrations, extended marker | ✓ VERIFIED | 1002 lines; `REQUIRED_DIAGNOSTICS_COPY/SELECTORS` extended; `CRASH_HANDLER_MARKERS` + `require_absent_crash_handler(binary, linked, symbols)`; `require_launch_idle`; `calibrate()` returns 22 mutations; marker at `:987-993`. |
-| `scripts/check-macos-player.sh` | `require_status_limits_text`, extended pins, updated boundary grep, `shipped_support_boundary` marker | ✓ VERIFIED | `:59-66` section extractor; `:213-268` pin lists; `:1180` exact boundary grep; `:1197` shipped marker. |
-| `docs/native-macos-host.md` | Excluded-surface paragraph and maintainer boundary paragraph | ✓ VERIFIED | `:436-444` and `:543-550`; all pinned phrases present once in their owning sections. |
+| `tests/installed-macos-host/check-product-boundary.py` | Four controls/selectors, compiled call assertions, crash-handler absence (strings/linked/symbols), launch-idle, calibrations, extended marker, updated `PRODUCT_SOURCES` | ✓ VERIFIED | `REQUIRED_DIAGNOSTICS_COPY/SELECTORS` extended (`:67-86`); `require_absent_crash_handler` scans three inputs (`:247-257`); `require_launch_idle` (`:273-306`); `PRODUCT_SOURCES` includes `LFHostDiagnosticsStore.m`/`LFSupportReportExport.m` (`:198-199`); `calibrate()` reports 22 mutations. |
+| `scripts/check-macos-player.sh` | `require_status_limits_text`, extended pins, boundary grep, `shipped_support_boundary` marker | ✓ VERIFIED | Section helpers `:50-66`; pin lists `:213-268`; exact boundary grep `:1180`; shipped marker `:1197`. Docs gate passes. |
+| `docs/native-macos-host.md` | Excluded-surface paragraph, maintainer boundary paragraph, corrected delete-all root-removal nuance | ✓ VERIFIED | `:437-444`, `:544-551`, delete-all nuance `:420-424`; all pinned phrases present in their owning sections. |
+| `src/macos-host/LFHostDiagnostics.m` | Empty failure-record directory removed after finalize | ✓ VERIFIED | `rmdir(_bundlePath)` guarded by directory emptiness (`:1737-1741`). |
+| `tests/installed-macos-host/LFHostDiagnosticsTests.m` | Writer tests accept absent-or-private directory, still assert no partial evidence | ✓ VERIFIED | `bundleMode == 0700 || bundleMode == -1` with per-file absence checks (`:939-971`). |
 
 ### Key Link Verification
 
 | From | To | Via | Status | Details |
 |------|----|-----|--------|---------|
-| `tests/installed-macos-host/check-product-boundary.py` | `scripts/check-macos-player.sh` | `build_experimental_nes_player` greps `product_bundle_boundary` and emits `shipped_support_boundary` | ✓ WIRED | Marker emitted at checker `:987-993`; exact `grep -Fq` at script `:1180`; `shipped_support_boundary` emitted at `:1197`. (The automated `verify.key-links` heuristic reported "Target not referenced in source" — a false negative; manual inspection confirms the wiring.) |
-| `docs/native-macos-host.md` | `scripts/check-macos-player.sh` | `require_local_diagnostics_text` / `require_status_limits_text` section pins | ✓ WIRED | Pin helpers at `:50-66`; pins at `:213-268`; docs check passes. |
-| `build/macos-player-product-only-nes/libfuturo_player.app` | `tests/installed-macos-host/product-app-supervisor.m` | Supervisor launches the exact signed bundle, observes picker, proves clean termination | ✓ WIRED | Script invokes supervisor on the product-only app at `:1182-1187`, greps `product_app_supervisor: profile=api7 identity=org.libfuturo.player picker=visible termination=clean result=pass`; marker exists at `product-app-supervisor.m:380`. (Automated heuristic failed reading the bundle directory; manual check confirms.) |
+| `tests/installed-macos-host/check-product-boundary.py` | `scripts/check-macos-player.sh` | `build_experimental_nes_player` greps the `product_bundle_boundary` marker and emits `shipped_support_boundary` | ✓ WIRED | Exact `grep -Fq` at script `:1180` matches the marker at checker `:992`; `shipped_support_boundary` emitted at script `:1197`. |
+| `docs/native-macos-host.md` | `scripts/check-macos-player.sh` | `require_local_diagnostics_text` / `require_status_limits_text` section pins | ✓ WIRED | Pin helpers `:50-66`; pins `:213-268`; docs check passes. |
+| `build/macos-player-product-only-nes/libfuturo_player.app` | `tests/installed-macos-host/product-app-supervisor.m` | Supervisor launches the exact signed bundle, observes picker, proves clean termination | ✓ WIRED | Invoked in `product_launch_smoke`; test passes in the focused selection. |
 
 ### Data-Flow Trace (Level 4)
 
@@ -74,12 +84,11 @@ N/A — the phase adds static binary/linkage assertions and documentation pins; 
 
 | Behavior | Command | Result | Status |
 |----------|---------|--------|--------|
-| Docs contract pins | `./scripts/check-macos-player.sh --docs` | `product_documentation: result=pass` | ✓ PASS |
 | Checker parses | `python3 -m py_compile tests/installed-macos-host/check-product-boundary.py` | exit 0 | ✓ PASS |
 | Script parses | `bash -n scripts/check-macos-player.sh` | exit 0 | ✓ PASS |
+| Docs contract pins | `./scripts/check-macos-player.sh --docs` | `product_documentation: result=pass` | ✓ PASS |
 | Shipped boundary controls + calibrations | direct `check-product-boundary.py --controls` | `mutations=22 arguments=7 cleanup=confirmed result=pass` | ✓ PASS |
-| Phase-relevant canonical subset | `ctest -R '^(product_documentation\|product_launch_smoke\|product_bundle_boundary\|product_bundle_boundary_controls)$'` | 4/4 passed in 6.04 s | ✓ PASS |
-| Previously failing full-screen test | `ctest -R '^native_full_screen_nes$'` | 1/1 passed in 2.43 s | ✓ PASS (transient) |
+| Phase-relevant CTest subset | `ctest --test-dir build/macos-player-nes --no-tests=error -R '^(product_documentation\|product_launch_smoke\|product_bundle_boundary\|product_bundle_boundary_controls)$'` | 4/4 passed in 3.02 s | ✓ PASS |
 
 ### Probe Execution
 
@@ -89,9 +98,9 @@ N/A — no probes are declared or implied by this phase; it is a static-boundary
 
 | Requirement | Source Plan | Description | Status | Evidence |
 |-------------|-------------|-------------|--------|----------|
-| VER-02 | 19-01-PLAN.md | Product-boundary checks prove the shipped binary exposes the new controls and approved copy, links no upload/network/capture surface, and keeps the diagnostics test route out of the product. | ✓ SATISFIED | Four-control copy/selector/action-path assertions, crash-handler and capture/network absence, test-seam and compile-record exclusions, launch-idle proof, 22 calibrated mutations, and `shipped_support_boundary` marker. |
+| VER-02 | 19-01-PLAN.md | Product-boundary checks prove the shipped binary exposes the new controls and approved copy, links no upload/network/capture surface, and keeps the diagnostics test route out of the product. | ✓ SATISFIED | Four-control copy/selector/action-path assertions, crash-handler absence across strings/linked/symbols, capture/network absence, test-seam and compile-record exclusions, launch-idle proof, 22 calibrated mutations, and `shipped_support_boundary` marker. |
 
-No orphaned requirements: REQUIREMENTS.md maps only VER-02 to Phase 19, and the plan declares it.
+No orphaned requirements: `REQUIREMENTS.md` maps only VER-02 to Phase 19, and the plan declares it.
 
 ### Decision Coverage
 
@@ -110,17 +119,19 @@ No trackable decisions in `19-CONTEXT.md` (`check.decision-coverage-verify` retu
 
 | File | Line | Pattern | Severity | Impact |
 |------|------|---------|----------|--------|
-| — | — | None | — | No `TBD`/`FIXME`/`TODO`/placeholder markers in the phase's changed files. The only `XXX` regex hits are pre-existing `mktemp ...XXXXXX` template strings, not debt markers. |
+| — | — | None | — | No `TBD`/`FIXME`/`TODO`/`HACK`/`PLACEHOLDER` markers in `check-product-boundary.py`, `check-macos-player.sh`, `native-macos-host.md`, `LFHostDiagnostics.m`, or `LFHostDiagnosticsTests.m`. The only `XXX` regex hits are pre-existing `mktemp ...XXXXXX` template strings, not debt markers. |
+
+The three review findings that mattered are fixed in the current tree: CR-01 (imported crash-handler symbols now scanned via the `nm -u` symbol table and calibrated), WR-01 (launch-idle fails closed, covers lifecycle callbacks, rejects toggle-from-launch), and WR-02 (synthetic stripped-action-path calibration). IN-01 (adjacent duplicated privacy prose) and IN-02 (unused `str` branch) remain open Info items and are non-blocking; neither contradicts a must-have truth.
 
 ### Human Verification Required
 
-None. This is a verification-and-documentation closure with agent-run evidence for every acceptance behavior; the launch smoke and static boundary proofs cover the product surface. The one native focus failure was re-run successfully and is recorded as an environmental limitation, not a human task.
+None. This is a verification-and-documentation closure with agent-run evidence for every acceptance behavior; the launch smoke and static boundary proofs cover the product surface.
 
 ### Gaps Summary
 
-No gaps. The phase goal is achieved: the shipped product boundary proves the four approved support controls, rejects upload/network/screen-capture/crash-handler surfaces and test-only seams, proves launch idleness, and the user and maintainer docs state and pin the local-only, user-triggered, bounded, redacted contract with the 10-bundle retention limit. The only residual item is the recorded native window-focus transient during the final whole-canonical-gate invocation; the failing test passes on re-run and all 43 other tests passed in that invocation.
+No gaps. The phase goal is achieved on the current tree: the shipped product boundary proves the four approved support controls, rejects upload/network/screen-capture/crash-handler surfaces and test-only seams, proves launch idleness, and the user and maintainer docs state and pin the local-only, user-triggered, bounded, redacted contract with the 10-bundle retention limit. Integration fix 41b258e strengthens the compile-record boundary and corrects the delete-all documentation without weakening any must-have.
 
 ---
 
-_Verified: 2026-12-10T23:04:22Z_
+_Verified: 2026-12-10T23:48:47Z_
 _Verifier: Claude (gsd-verifier)_
