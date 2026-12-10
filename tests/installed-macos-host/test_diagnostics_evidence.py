@@ -994,6 +994,80 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
         files["failure.json"] = json.dumps(document).encode("utf-8")
         self.assert_rejected(files, "failure-content")
 
+    # Test 10: report backward compatibility, privacy, and size bounds.
+    def test_legacy_failure_without_report_passes(self):
+        result = self.verify(legacy_failure_bundle())
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["kind"], "failure")
+
+    def test_failure_report_one_sided_rejected(self):
+        files = failure_bundle()
+        del files["report.txt"]
+        self.assert_rejected(files, "bundle-entry-allowlist")
+
+    def test_failure_reports_without_schema_rejected(self):
+        files = failure_bundle()
+        value = json.loads(files["manifest.json"])
+        value.pop("report_schema")
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        self.assert_rejected(files, "bundle-entry-allowlist")
+
+    def test_report_text_filename_sentinel_rejected(self):
+        files = complete_with_frames()
+        files["report.txt"] = files["report.txt"] + b"mario.nes\n"
+        self.assert_rejected(files, "privacy-content-sentinel",
+                             content_sentinel="mario.nes")
+
+    def test_report_text_raw_content_sentinel_rejected(self):
+        files = complete_with_frames()
+        files["report.txt"] = files["report.txt"] + b"NES\x1a\n"
+        self.assert_rejected(files, "privacy-raw-content")
+
+    def test_report_json_raw_content_sentinel_rejected(self):
+        files = complete_with_frames()
+        files["report.json"] = files["report.json"].replace(
+            b'"input-received"', b'"NES\x1a"')
+        self.assert_rejected(files, "privacy-raw-content")
+
+    def test_report_home_path_rejected(self):
+        files = complete_with_frames()
+        document = json.loads(files["report.json"])
+        document["profile"] = "~/secret"
+        files["report.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "privacy-home-path")
+
+    def test_report_credential_token_rejected(self):
+        files = complete_with_frames()
+        document = json.loads(files["report.json"])
+        document["events"][0]["event_type"] = "api_key"
+        files["report.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "privacy-credential")
+
+    def test_report_machine_identifier_rejected(self):
+        files = complete_with_frames()
+        document = json.loads(files["report.json"])
+        document["profile"] = "session123456789012"
+        files["report.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "privacy-machine-identifier")
+
+    def test_report_json_byte_bound(self):
+        files = complete_with_frames()
+        files["report.json"] = b"x" * (de.MAX_REPORT_BYTES + 1)
+        self.assert_rejected(files, "report-file")
+
+    def test_report_text_byte_bound(self):
+        files = complete_with_frames()
+        files["report.txt"] = b"x" * (de.MAX_REPORT_BYTES + 1)
+        self.assert_rejected(files, "report-file")
+
+    def test_report_bytes_push_bundle_over_bound(self):
+        original = de.MAX_BUNDLE_BYTES
+        de.MAX_BUNDLE_BYTES = 64
+        try:
+            self.assert_rejected(complete_with_frames(), "bundle-too-large")
+        finally:
+            de.MAX_BUNDLE_BYTES = original
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
