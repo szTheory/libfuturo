@@ -74,6 +74,10 @@ REQUIRED_DIAGNOSTICS_COPY = (
 REQUIRED_DIAGNOSTICS_SELECTORS = (
     "toggleDiagnostics:",
     "setDiagnosticsObserver:",
+    # The shipped product must reference the real Finder reveal API, not only
+    # the test-mode recorder. Test mode suppresses the call, so the positive
+    # binary/disassembly assertion is the static evidence for the product path.
+    "activateFileViewerSelectingURLs:",
 )
 CAPTURE_FRAMEWORK_MARKERS = (
     "ScreenCaptureKit",
@@ -260,6 +264,12 @@ def inspect_product_behavior(executable: Path, binary_strings: bytes,
             in stop,
             "binary-diagnostics-method",
             "stopDiagnosticsByUser does not finalize and reveal the bundle")
+    reveal = method_disassembly(disassembly, "revealDiagnosticsBundleURL:")
+    require(reveal is not None, "binary-diagnostics-method",
+            "revealDiagnosticsBundleURL: has no compiled implementation")
+    require_call(reveal, "activateFileViewerSelectingURLs:",
+                 "binary-diagnostics-method",
+                 "revealDiagnosticsBundleURL: does not call the Finder reveal API")
     menu = method_disassembly(disassembly, "validateMenuItem:")
     require_call(menu, "canStopDiagnostics", "binary-diagnostics-method",
                  "validateMenuItem: does not validate the Stop Diagnostics item")
@@ -703,6 +713,12 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
         expect_mutation(bundle, profile, "stripped diagnostics selector",
                         "binary-diagnostics-selector",
                         product_binary.replace(b"toggleDiagnostics:", b""))
+        mutation_count += 1
+
+        expect_mutation(bundle, profile, "stripped Finder reveal selector",
+                        "binary-diagnostics-selector",
+                        product_binary.replace(
+                            b"activateFileViewerSelectingURLs:", b""))
         mutation_count += 1
 
         require(compile_commands.is_file(), "calibration",
