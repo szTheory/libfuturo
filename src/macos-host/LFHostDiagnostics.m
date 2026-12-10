@@ -1734,6 +1734,11 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
       fileSystemRepresentation]);
   (void)unlink([[_bundlePath stringByAppendingPathComponent:@"manifest.json"]
       fileSystemRepresentation]);
+  /* A failed failure-record finalize must not leave an empty bundle directory
+     behind: it has no manifest, so retention and delete-all cannot see it and
+     it would block root removal. rmdir only succeeds when the directory is
+     empty, so any remaining evidence keeps the directory in place. */
+  (void)rmdir([_bundlePath fileSystemRepresentation]);
 }
 
 - (NSDictionary<NSString *, id> *)failureDocumentWithEvents:

@@ -939,8 +939,9 @@ static BOOL lf_test_report_write_failure_failure(NSString *root) {
   LF_CHECK(![writer finalizeFailureWithEvents:events error:&error],
            "report-write-failure: finalize fails");
   NSString *bundle = writer.bundleURL.path;
-  LF_CHECK(lf_test_mode(bundle) == 0700,
-           "report-write-failure: directory stays private");
+  const NSInteger bundleMode = lf_test_mode(bundle);
+  LF_CHECK(bundleMode == 0700 || bundleMode == -1,
+           "report-write-failure: directory absent or private");
   for (NSString *name in @[
          @"failure.json", @"summary.txt", @"manifest.json", @"report.json",
          @"report.txt"
@@ -965,8 +966,9 @@ static BOOL lf_test_report_write_failure_failure_midpair(NSString *root) {
   LF_CHECK(![writer finalizeFailureWithEvents:events error:&error],
            "report-write-failure-mid: finalize fails");
   NSString *bundle = writer.bundleURL.path;
-  LF_CHECK(lf_test_mode(bundle) == 0700,
-           "report-write-failure-mid: directory stays private");
+  const NSInteger bundleMode = lf_test_mode(bundle);
+  LF_CHECK(bundleMode == 0700 || bundleMode == -1,
+           "report-write-failure-mid: directory absent or private");
   for (NSString *name in @[
          @"failure.json", @"summary.txt", @"manifest.json", @"report.json",
          @"report.txt"

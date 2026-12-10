@@ -420,7 +420,8 @@ text.
 **Game > Delete All Local Diagnostics…** requires a second confirmation step:
 the first invocation changes the menu title to `(Confirm)` and announces the
 confirmation prompt, and the second invocation deletes every bundle under the
-diagnostics root and then the root itself. The result announcement reports the
+diagnostics root and then removes the root itself when nothing else remains in
+it; unrelated files keep the root in place. The result announcement reports the
 bundle count, the total bytes removed, and whether incomplete evidence was
 included. A per-bundle failure does not abort the rest and is reported for
 retry. Delete-all does not reveal anything in Finder, and the next Start
