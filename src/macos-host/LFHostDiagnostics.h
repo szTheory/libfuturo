@@ -12,6 +12,12 @@ NS_ASSUME_NONNULL_BEGIN
 
 FOUNDATION_EXPORT NSString *const LFHostDiagnosticsErrorDomain;
 
+/* Stable lowercase failure-stage tokens. These become part of the versioned
+   failure-bundle contract; the verifier accepts exactly this set. */
+FOUNDATION_EXPORT NSString *const LFHostDiagnosticsFailureStageContentRead;
+FOUNDATION_EXPORT NSString *const LFHostDiagnosticsFailureStageProfileRejection;
+FOUNDATION_EXPORT NSString *const LFHostDiagnosticsFailureStageSessionCreate;
+
 /* Why a bounded capture stopped. LFHostDiagnosticsStopUser means the user or
    the app stopped a capture that had not reached a limit. Every other value is
    a local bound that ended the capture. */
@@ -59,6 +65,36 @@ typedef NS_ENUM(NSInteger, LFHostDiagnosticsErrorCode) {
 
 - (BOOL)appendEvent:(NSDictionary<NSString *, id> *)event
               error:(NSError *_Nullable *_Nullable)error;
+
+/* Creates a session-independent failure bundle beneath rootURL. The record
+   always carries player/build identity, the attempted profile, a stable stage
+   token, and the raw session error code; underlying and core-status codes are
+   optional positive values. contentKind is required and is written only when
+   contentDigest/contentByteLength are supplied as a matched pair. No path or
+   filename is ever accepted or recorded. The bundle starts unprepared for
+   capture: no sidecar, no INCOMPLETE marker, and no frames. */
+- (nullable instancetype)initWithFailureRootURL:(NSURL *)rootURL
+                                     appVersion:(NSString *)appVersion
+                                       buildRev:(NSString *)buildRev
+                              attemptedProfile:(NSString *)attemptedProfile
+                                          stage:(NSString *)stage
+                               sessionErrorCode:(NSInteger)sessionErrorCode
+                           underlyingErrorCode:(NSInteger)underlyingErrorCode
+                                      coreStatus:(NSInteger)coreStatus
+                                    contentKind:(NSString *)contentKind
+                                  contentDigest:(nullable NSString *)contentDigest
+                             contentByteLength:(NSUInteger)contentByteLength
+                               stageDescription:(NSString *)stageDescription
+                                     coreMessage:(nullable NSString *)coreMessage
+                                          error:(NSError *_Nullable *_Nullable)error;
+
+/* Publishes failure.json, summary.txt, and manifest.json atomically with status
+   complete, kind failure, frames 0, and the last N supplied events. A path-like
+   or otherwise ambiguous core message is omitted fail-closed; the codes and
+   stage remain. Returns NO on any validation or write failure. */
+- (BOOL)finalizeFailureWithEvents:
+            (nullable NSArray<NSDictionary<NSString *, id> *> *)events
+                            error:(NSError *_Nullable *_Nullable)error;
 
 - (BOOL)writeFrameForBoundary:(NSString *)boundary
                    checkpoint:(NSUInteger)checkpoint

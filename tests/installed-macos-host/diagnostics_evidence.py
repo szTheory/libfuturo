@@ -81,7 +81,10 @@ FRAME_SELECTION_RULE = (
 
 MANIFEST_FILES = {"manifest.json", "summary.txt", "events.json"}
 INTERRUPTED_FILES = {"manifest.json", "INCOMPLETE", "events.jsonl"}
-UNIVERSAL_FILES = MANIFEST_FILES | INTERRUPTED_FILES | {"frames"}
+FAILURE_FILES = {"manifest.json", "failure.json", "summary.txt"}
+UNIVERSAL_FILES = (
+    MANIFEST_FILES | INTERRUPTED_FILES | {"frames", "failure.json"}
+)
 EVENT_TYPES = {
     "input-received", "input-sampled", "advance-started",
     "core-advance-started", "audio-output", "audio-submitted",
@@ -101,6 +104,29 @@ CONTENT_KEYS = {"kind", "sha256", "byte_length"}
 APP_KEYS = {"version", "build_revision"}
 FRAME_SELECTION_KEYS = {"rule", "elapsed_seconds"}
 EVENTS_DOCUMENT_KEYS = {"schema_version", "events", "frames", "capture_status"}
+
+# Failure-bundle contract (manifest kind "failure"). The record is bounded and
+# path-free; content identity is optional and digest-only.
+MANIFEST_KINDS = {"capture", "failure"}
+FAILURE_STAGES = {"content-read", "profile-rejection", "session-create"}
+FAILURE_EVENT_TYPES = {
+    "open-requested", "instance-created", "load-started", "load-finished",
+    "load-accepted", "content-released", "open-failed",
+}
+FAILURE_EVENT_KEYS = {"event_seq", "event_type", "monotonic_ns"}
+FAILURE_ERROR_KEYS = {"code", "underlying_code", "core_status"}
+FAILURE_KEYS_REQUIRED = {
+    "schema_version", "kind", "stage", "stage_description", "error", "profile",
+    "app", "events",
+}
+FAILURE_KEYS_OPTIONAL = {"content", "core_message"}
+FAILURE_SUMMARY_HEADER = "LibFuturo Diagnostics — Failure"
+FAILURE_SUMMARY_STATUS = "Status: Complete"
+FAILURE_SUMMARY_NOTICE = (
+    "This is in-app failure evidence; it is not a crash report."
+)
+MAX_FAILURE_EVENT_COUNT = 32
+MAX_FAILURE_MESSAGE_BYTES = 512
 
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 # A bare lowercase 64-hex token in free text is a SHA-256 digest (the content
@@ -135,6 +161,7 @@ _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _TRUSTED_SUMMARY_LINES = frozenset(
     {SUMMARY_PRIVACY, SUMMARY_SHARE, SUMMARY_NO_EVENTS, SUMMARY_NO_FRAMES}
 )
+_TRUSTED_FAILURE_LINES = frozenset({SUMMARY_PRIVACY, FAILURE_SUMMARY_NOTICE})
 
 
 def _is_int(value: Any) -> bool:
@@ -305,18 +332,29 @@ def _root_entries(root: Path) -> dict[str, os.stat_result]:
 def _validate_manifest_base(manifest: Any) -> dict[str, Any]:
     if not isinstance(manifest, dict):
         raise ValueError("manifest-fields")
+    if "kind" not in manifest:
+        raise ValueError("manifest-kind")
     allowed = {
-        "schema_version", "status", "started", "ended", "duration", "app",
-        "profile", "content", "events", "frames", "limit", "frame_selection",
+        "schema_version", "kind", "status", "started", "ended", "duration",
+        "app", "profile", "content", "events", "frames", "limit",
+        "frame_selection",
     }
-    required = allowed - {"limit", "frame_selection"}
+    required = allowed - {"limit", "frame_selection", "content"}
     if not required <= set(manifest) or set(manifest) - allowed:
         raise ValueError("manifest-fields")
+    kind = manifest["kind"]
+    if kind not in MANIFEST_KINDS:
+        raise ValueError("manifest-kind")
+    if kind == "capture" and "content" not in manifest:
+        raise ValueError("manifest-content")
     if (not _is_int(manifest["schema_version"])
             or manifest["schema_version"] != MANIFEST_SCHEMA_VERSION):
         raise ValueError("manifest-version")
     status = manifest["status"]
-    if status not in COMPLETE_STATUSES | INTERRUPTED_STATUSES:
+    if kind == "failure":
+        if status != "complete":
+            raise ValueError("manifest-status")
+    elif status not in COMPLETE_STATUSES | INTERRUPTED_STATUSES:
         raise ValueError("manifest-status")
     if not isinstance(manifest["started"], str) or not _ISO8601.match(
             manifest["started"]):
@@ -338,23 +376,28 @@ def _validate_manifest_base(manifest: Any) -> dict[str, Any]:
         raise ValueError("manifest-app")
     if not _bounded_identity(manifest["profile"], 256):
         raise ValueError("manifest-profile")
-    content = manifest["content"]
-    if (not isinstance(content, dict) or set(content) != CONTENT_KEYS
-            or not _bounded_identity(content["kind"], 64)
-            or not _sha256(content["sha256"])
-            or not _is_int(content["byte_length"])
-            or not 0 < content["byte_length"] <= 64 * 1024 * 1024):
-        raise ValueError("manifest-content")
+    if "content" in manifest:
+        content = manifest["content"]
+        if (not isinstance(content, dict) or set(content) != CONTENT_KEYS
+                or not _bounded_identity(content["kind"], 64)
+                or not _sha256(content["sha256"])
+                or not _is_int(content["byte_length"])
+                or not 0 < content["byte_length"] <= 64 * 1024 * 1024):
+            raise ValueError("manifest-content")
     for name in ("events", "frames"):
         if not _is_int(manifest[name]) or manifest[name] < 0:
             raise ValueError("manifest-counts")
-    if "limit" in manifest:
-        if status != "stopped-at-limit" or manifest["limit"] not in LIMIT_NAMES:
-            raise ValueError("manifest-limit")
-    elif status == "stopped-at-limit":
-        raise ValueError("manifest-limit-missing")
-    if status in INTERRUPTED_STATUSES and "frame_selection" in manifest:
-        raise ValueError("manifest-frame-selection-unexpected")
+    if kind == "failure":
+        if "limit" in manifest or "frame_selection" in manifest:
+            raise ValueError("manifest-fields")
+    else:
+        if "limit" in manifest:
+            if status != "stopped-at-limit" or manifest["limit"] not in LIMIT_NAMES:
+                raise ValueError("manifest-limit")
+        elif status == "stopped-at-limit":
+            raise ValueError("manifest-limit-missing")
+        if status in INTERRUPTED_STATUSES and "frame_selection" in manifest:
+            raise ValueError("manifest-frame-selection-unexpected")
     return manifest
 
 
@@ -648,6 +691,163 @@ def _scan_raw(name: str, data: bytes, sentinels: set[str],
             raise ValueError("privacy-binary-content") from error
 
 
+def _validate_failure_event_records(events: Any) -> None:
+    if not isinstance(events, list) or len(events) > MAX_FAILURE_EVENT_COUNT:
+        raise ValueError("failure-event-count")
+    previous_sequence = 0
+    previous_time = 0
+    for event in events:
+        if not isinstance(event, dict) or set(event) != FAILURE_EVENT_KEYS:
+            raise ValueError("failure-event-fields")
+        if (not _is_int(event["event_seq"]) or event["event_seq"] <= 0
+                or not _is_int(event["monotonic_ns"])
+                or event["monotonic_ns"] <= 0
+                or event["event_type"] not in FAILURE_EVENT_TYPES):
+            raise ValueError("failure-event-record")
+        if event["event_seq"] <= previous_sequence:
+            raise ValueError("failure-event-sequence")
+        if event["monotonic_ns"] < previous_time:
+            raise ValueError("failure-event-time-order")
+        previous_sequence = event["event_seq"]
+        previous_time = event["monotonic_ns"]
+
+
+def _validate_failure_document(failure: Any) -> dict[str, Any]:
+    if not isinstance(failure, dict):
+        raise ValueError("failure-fields")
+    # Name the missing contract field explicitly so a caller sees whether the
+    # stage or the error chain is absent.
+    if "stage" not in failure:
+        raise ValueError("failure-stage")
+    if "error" not in failure or not isinstance(failure["error"], dict):
+        raise ValueError("failure-error")
+    allowed = FAILURE_KEYS_REQUIRED | FAILURE_KEYS_OPTIONAL
+    if not FAILURE_KEYS_REQUIRED <= set(failure) or set(failure) - allowed:
+        raise ValueError("failure-fields")
+    if (not _is_int(failure["schema_version"])
+            or failure["schema_version"] != MANIFEST_SCHEMA_VERSION):
+        raise ValueError("failure-version")
+    if failure["kind"] != "failure":
+        raise ValueError("failure-kind")
+    if failure["stage"] not in FAILURE_STAGES:
+        raise ValueError("failure-stage")
+    if not _bounded_identity(failure["stage_description"], 256):
+        raise ValueError("failure-stage-description")
+    error = failure["error"]
+    if not set(error) <= FAILURE_ERROR_KEYS or "code" not in error:
+        raise ValueError("failure-error")
+    if not _is_int(error["code"]) or error["code"] <= 0:
+        raise ValueError("failure-error")
+    for key in ("underlying_code", "core_status"):
+        if key in error and (not _is_int(error[key]) or error[key] <= 0):
+            raise ValueError("failure-error")
+    if not _bounded_identity(failure["profile"], 256):
+        raise ValueError("failure-profile")
+    app = failure["app"]
+    if (not isinstance(app, dict) or set(app) != APP_KEYS
+            or not _bounded_identity(app["version"], 128)
+            or not _bounded_identity(app["build_revision"], 128)):
+        raise ValueError("failure-app")
+    if "content" in failure:
+        content = failure["content"]
+        if (not isinstance(content, dict) or set(content) != CONTENT_KEYS
+                or not _bounded_identity(content["kind"], 64)
+                or not _sha256(content["sha256"])
+                or not _is_int(content["byte_length"])
+                or not 0 < content["byte_length"] <= 64 * 1024 * 1024):
+            raise ValueError("failure-content")
+    if "core_message" in failure:
+        message = failure["core_message"]
+        if (not isinstance(message, str) or not message
+                or len(message.encode("utf-8")) > MAX_FAILURE_MESSAGE_BYTES):
+            raise ValueError("failure-message")
+    _validate_failure_event_records(failure["events"])
+    return failure
+
+
+def _validate_failure_summary(text: str, manifest: dict[str, Any],
+                              failure: dict[str, Any]) -> None:
+    lines = text.splitlines()
+    index = 0
+
+    def take(expected: str, reason: str) -> None:
+        nonlocal index
+        physical = _wrap_line(expected)
+        if lines[index:index + len(physical)] != physical:
+            raise ValueError(reason)
+        index += len(physical)
+
+    take(FAILURE_SUMMARY_HEADER, "failure-summary-header")
+    take(FAILURE_SUMMARY_STATUS, "failure-summary-status")
+    take(f"Started: {manifest['started']}", "failure-summary-started")
+    take(f"Ended: {manifest['ended']}", "failure-summary-ended")
+    take(f"Duration: {int(manifest['duration'])}s", "failure-summary-duration")
+    app = manifest["app"]
+    take(f"App: LibFuturo {app['version']} ({app['build_revision']})",
+         "failure-summary-app")
+    take(f"Profile: {failure['profile']}", "failure-summary-profile")
+    if "content" in failure:
+        take(f"Content: user-selected file · SHA-256 "
+             f"{failure['content']['sha256']}", "failure-summary-content")
+    take(f"Stage: {failure['stage']}", "failure-summary-stage")
+    error = failure["error"]
+    error_line = f"Error: session code {error['code']}"
+    if "underlying_code" in error:
+        error_line += f" (underlying {error['underlying_code']})"
+    if "core_status" in error:
+        error_line += f" (core status {error['core_status']})"
+    take(error_line, "failure-summary-error")
+    count = len(failure["events"])
+    take(f"Events: {count} (last {count} before the failure)",
+         "failure-summary-events")
+    if "core_message" in failure:
+        take(f"Message: {failure['core_message']}", "failure-summary-message")
+    take(SUMMARY_PRIVACY, "failure-summary-privacy")
+    take(FAILURE_SUMMARY_NOTICE, "failure-summary-notice")
+    if index != len(lines):
+        raise ValueError("failure-summary-unexpected-line")
+
+
+def _verify_failure_bundle(root: Path, entries: dict[str, os.stat_result],
+                           manifest: dict[str, Any], sentinels: set[str],
+                           total: int) -> dict[str, Any]:
+    if set(entries) != FAILURE_FILES:
+        raise ValueError("bundle-entry-allowlist")
+    failure_text = _read_private_regular_file(
+        root / "failure.json", MAX_EVENTS_BYTES, "failure-file"
+    ).decode("utf-8")
+    _scan_text(failure_text, sentinels)
+    _scan_raw("failure.json", failure_text.encode("utf-8"), sentinels, False)
+    failure = _load_json(failure_text.encode("utf-8"), "failure-json")
+    _validate_failure_document(failure)
+    manifest_content = manifest.get("content")
+    failure_content = failure.get("content")
+    if (manifest_content is None) != (failure_content is None):
+        raise ValueError("failure-content")
+    if manifest_content is not None and manifest_content != failure_content:
+        raise ValueError("failure-content")
+    if (manifest["events"] != len(failure["events"])
+            or manifest["frames"] != 0):
+        raise ValueError("manifest-counts-mismatch")
+    summary_text = _read_private_regular_file(
+        root / "summary.txt", MAX_EVENTS_BYTES, "summary-file"
+    ).decode("utf-8")
+    _scan_raw("summary.txt", summary_text.encode("utf-8"), sentinels, False)
+    _scan_text(summary_text, sentinels, _TRUSTED_FAILURE_LINES)
+    _validate_failure_summary(summary_text, manifest, failure)
+    total += len(failure_text.encode("utf-8")) + len(
+        summary_text.encode("utf-8"))
+    if total > MAX_BUNDLE_BYTES:
+        raise ValueError("bundle-too-large")
+    return {
+        "status": manifest["status"],
+        "complete": True,
+        "events": len(failure["events"]),
+        "frames": 0,
+        "kind": "failure",
+    }
+
+
 def verify_bundle(root: str | os.PathLike[str], *,
                   content_sentinel: str | None = None) -> dict[str, Any]:
     """Validate one diagnostics bundle and return its bounded summary facts."""
@@ -668,6 +868,10 @@ def verify_bundle(root: str | os.PathLike[str], *,
     _scan_raw("manifest.json", manifest_text.encode("utf-8"), sentinels, False)
 
     total = len(manifest_text.encode("utf-8"))
+
+    if manifest["kind"] == "failure":
+        return _verify_failure_bundle(bundle, entries, manifest, sentinels,
+                                      total)
 
     if status in COMPLETE_STATUSES:
         expected = set(MANIFEST_FILES)

@@ -78,6 +78,7 @@ def manifest(status="complete", events=2, frames=2,
              limit=None, frame_selection=True):
     value = {
         "schema_version": 1,
+        "kind": "capture",
         "status": status,
         "started": STARTED,
         "ended": "unknown" if status == "recording" else ENDED,
@@ -194,6 +195,102 @@ def interrupted(partial_tail=False):
         "manifest.json": json.dumps(value).encode("utf-8"),
         "INCOMPLETE": b"incomplete\n",
         "events.jsonl": text.encode("utf-8"),
+    }
+
+
+def failure_event(seq, event_type, monotonic_ns=None):
+    return {
+        "event_seq": seq,
+        "event_type": event_type,
+        "monotonic_ns": seq * 1000 if monotonic_ns is None else monotonic_ns,
+    }
+
+
+def failure_manifest(events=2, content=None):
+    value = {
+        "schema_version": 1,
+        "kind": "failure",
+        "status": "complete",
+        "started": STARTED,
+        "ended": ENDED,
+        "duration": 0.0,
+        "app": {"version": "1.0", "build_revision": "abc1234"},
+        "profile": "auto",
+        "events": events,
+        "frames": 0,
+    }
+    if content is not None:
+        value["content"] = content
+    return value
+
+
+def failure_document(stage="content-read", events=None, content=None,
+                     message=None, code=3, underlying=1, core_status=None):
+    if events is None:
+        events = [failure_event(1, "open-requested"),
+                  failure_event(2, "open-failed")]
+    error = {"code": code}
+    if underlying is not None:
+        error["underlying_code"] = underlying
+    if core_status is not None:
+        error["core_status"] = core_status
+    value = {
+        "schema_version": 1,
+        "kind": "failure",
+        "stage": stage,
+        "stage_description": "Content read failed.",
+        "error": error,
+        "profile": "auto",
+        "app": {"version": "1.0", "build_revision": "abc1234"},
+        "events": events,
+    }
+    if content is not None:
+        value["content"] = content
+    if message is not None:
+        value["core_message"] = message
+    return value
+
+
+def failure_summary(manifest_value, document_value):
+    lines = [
+        de.FAILURE_SUMMARY_HEADER,
+        de.FAILURE_SUMMARY_STATUS,
+        "Started: %s" % manifest_value["started"],
+        "Ended: %s" % manifest_value["ended"],
+        "Duration: %ds" % int(manifest_value["duration"]),
+        "App: LibFuturo %s (%s)" % (manifest_value["app"]["version"],
+                                    manifest_value["app"]["build_revision"]),
+        "Profile: %s" % document_value["profile"],
+    ]
+    if "content" in document_value:
+        lines.append("Content: user-selected file · SHA-256 %s"
+                     % document_value["content"]["sha256"])
+    lines.append("Stage: %s" % document_value["stage"])
+    error = document_value["error"]
+    error_line = "Error: session code %d" % error["code"]
+    if "underlying_code" in error:
+        error_line += " (underlying %d)" % error["underlying_code"]
+    if "core_status" in error:
+        error_line += " (core status %d)" % error["core_status"]
+    lines.append(error_line)
+    count = len(document_value["events"])
+    lines.append("Events: %d (last %d before the failure)" % (count, count))
+    if "core_message" in document_value:
+        lines.append("Message: %s" % document_value["core_message"])
+    lines.extend((de.SUMMARY_PRIVACY, de.FAILURE_SUMMARY_NOTICE))
+    physical = []
+    for line in lines:
+        physical.extend(de._wrap_line(line))
+    return "\n".join(physical) + "\n"
+
+
+def failure_bundle(content=None, **document_kwargs):
+    document = failure_document(content=content, **document_kwargs)
+    value = failure_manifest(events=len(document["events"]), content=content)
+    return {
+        "manifest.json": json.dumps(value).encode("utf-8"),
+        "failure.json": json.dumps(document).encode("utf-8"),
+        "summary.txt": failure_summary(value, document).encode("utf-8"),
     }
 
 
@@ -642,6 +739,42 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
         files["manifest.json"] = json.dumps(value).encode("utf-8")
         files["summary.txt"] = summary(value, 4, 2).encode("utf-8")
         self.assertTrue(self.verify(files)["complete"])
+
+
+    # Test 8: session-independent failure bundles.
+    def test_failure_bundle_passes(self):
+        result = self.verify(failure_bundle())
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["events"], 2)
+        self.assertEqual(result["frames"], 0)
+        self.assertEqual(result["kind"], "failure")
+
+    def test_failure_bundle_with_digest_passes(self):
+        content = {"kind": "user-selected", "sha256": CONTENT_SHA,
+                   "byte_length": 4096}
+        result = self.verify(failure_bundle(content=content))
+        self.assertTrue(result["complete"])
+
+    def test_failure_missing_stage_rejected(self):
+        files = failure_bundle()
+        document = json.loads(files["failure.json"])
+        del document["stage"]
+        files["failure.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "failure-stage")
+
+    def test_failure_missing_error_code_rejected(self):
+        files = failure_bundle()
+        document = json.loads(files["failure.json"])
+        document["error"] = {}
+        files["failure.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "failure-error")
+
+    def test_capture_manifest_without_kind_rejected(self):
+        files = complete_with_frames()
+        value = json.loads(files["manifest.json"])
+        del value["kind"]
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        self.assert_rejected(files, "manifest-kind")
 
 
 if __name__ == "__main__":
