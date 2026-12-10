@@ -271,7 +271,7 @@ def failure_event(seq, event_type, monotonic_ns=None):
     }
 
 
-def failure_manifest(events=2, content=None):
+def failure_manifest(events=2, content=None, report_schema=True):
     value = {
         "schema_version": 1,
         "kind": "failure",
@@ -284,6 +284,8 @@ def failure_manifest(events=2, content=None):
         "events": events,
         "frames": 0,
     }
+    if report_schema:
+        value["report_schema"] = 1
     if content is not None:
         value["content"] = content
     return value
@@ -349,14 +351,39 @@ def failure_summary(manifest_value, document_value):
     return "\n".join(physical) + "\n"
 
 
+def failure_report_fragment(document_value):
+    fragment = {
+        "stage": document_value["stage"],
+        "stage_description": document_value["stage_description"],
+        "error": document_value["error"],
+    }
+    if "core_message" in document_value:
+        fragment["core_message"] = document_value["core_message"]
+    return fragment
+
+
 def failure_bundle(content=None, **document_kwargs):
     document = failure_document(content=content, **document_kwargs)
     value = failure_manifest(events=len(document["events"]), content=content)
-    return {
+    files = {
         "manifest.json": json.dumps(value).encode("utf-8"),
         "failure.json": json.dumps(document).encode("utf-8"),
         "summary.txt": failure_summary(value, document).encode("utf-8"),
     }
+    apply_report(files, value, document["events"], kind="failure",
+                 failure=failure_report_fragment(document))
+    return files
+
+
+def legacy_failure_bundle(content=None):
+    """A Phase 16 failure bundle: manifest kind but no report_schema/reports."""
+    files = failure_bundle(content=content)
+    value = json.loads(files["manifest.json"])
+    value.pop("report_schema", None)
+    files["manifest.json"] = json.dumps(value).encode("utf-8")
+    files.pop("report.json")
+    files.pop("report.txt")
+    return files
 
 
 def write_bundle(root, files):
@@ -847,6 +874,55 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
         del files["report.json"]
         del files["report.txt"]
         self.assert_rejected(files, "bundle-entry-allowlist")
+
+    def _rewrite_report(self, files, mutate):
+        document = json.loads(files["report.json"])
+        mutate(document)
+        files["report.json"] = json.dumps(document).encode("utf-8")
+        files["report.txt"] = de._expected_report_text(document).encode("utf-8")
+
+    def test_wrong_report_schema_rejected(self):
+        files = complete_with_frames()
+
+        def mutate(document):
+            document["report_schema"] = 2
+
+        self._rewrite_report(files, mutate)
+        self.assert_rejected(files, "report-schema")
+
+    def test_report_timing_mismatch_rejected(self):
+        files = complete_with_frames()
+
+        def mutate(document):
+            metric = document["timing"]["render_latency"]
+            metric["mean_ms"] = "0.002"
+
+        self._rewrite_report(files, mutate)
+        self.assert_rejected(files, "report-timing-mismatch")
+
+    def test_report_non_tail_events_rejected(self):
+        files = complete_with_frames()
+
+        def mutate(document):
+            document["events"] = document["events"][:-1]
+
+        self._rewrite_report(files, mutate)
+        self.assert_rejected(files, "report-events")
+
+    def test_metric_value_must_be_three_decimal_string(self):
+        de._validate_metric({"mean_ms": "1.234", "p95_ms": "1.234",
+                             "max_ms": "1.234", "sample_count": 1})
+        for bad in ("1.2345", "1.234e3", 1.234, "-1.234", "1.23"):
+            with self.assertRaisesRegex(ValueError, "report-metric-value"):
+                de._validate_metric({"mean_ms": bad, "p95_ms": "1.234",
+                                     "max_ms": "1.234", "sample_count": 1})
+
+    def test_null_metric_value_only_when_no_samples(self):
+        de._validate_metric({"mean_ms": None, "p95_ms": None, "max_ms": None,
+                             "sample_count": 0})
+        with self.assertRaisesRegex(ValueError, "report-metric-value"):
+            de._validate_metric({"mean_ms": None, "p95_ms": "1.000",
+                                 "max_ms": "1.000", "sample_count": 1})
 
     # Test 8: session-independent failure bundles.
     def test_failure_bundle_passes(self):

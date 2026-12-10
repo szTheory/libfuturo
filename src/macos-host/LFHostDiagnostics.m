@@ -1876,6 +1876,40 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
       return NO;
     }
 
+    NSDictionary<NSString *, id> *reportDocument =
+        [self reportDocumentWithStatus:@"complete"
+                                 ended:ended
+                              duration:durationSeconds
+                                events:retained];
+    NSData *reportJSON = [NSJSONSerialization
+        dataWithJSONObject:reportDocument
+                   options:NSJSONWritingSortedKeys
+                     error:nil];
+    NSString *reportText = [self reportTextWithDocument:reportDocument];
+    NSData *reportTextData = [reportText dataUsingEncoding:NSUTF8StringEncoding];
+    if (reportJSON == nil || reportTextData == nil ||
+        reportJSON.length > kLFDiagMaxReportBytes ||
+        reportTextData.length > kLFDiagMaxReportBytes ||
+        failureData.length + summaryData.length + reportJSON.length +
+                reportTextData.length >
+            kLFDiagMaxBundleBytes) {
+      [self removePublishedFailureFilesIfPresent];
+      if (error != NULL) {
+        *error = lf_diag_error(LFHostDiagnosticsErrorWriteFailure,
+                               @"The failure report could not be written.");
+      }
+      return NO;
+    }
+    if (!lf_diag_write_atomic(_bundlePath, @"report.json", reportJSON) ||
+        !lf_diag_write_atomic(_bundlePath, @"report.txt", reportTextData)) {
+      [self removePublishedFailureFilesIfPresent];
+      if (error != NULL) {
+        *error = lf_diag_error(LFHostDiagnosticsErrorWriteFailure,
+                               @"The failure report could not be written.");
+      }
+      return NO;
+    }
+
     NSDictionary<NSString *, id> *manifest = [self manifestWithStatus:@"complete"
                                                                 ended:ended
                                                              duration:

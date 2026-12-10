@@ -1129,9 +1129,9 @@ def _validate_failure_summary(text: str, manifest: dict[str, Any],
         raise ValueError("failure-summary-unexpected-line")
 
 
-def _verify_capture_report(root: Path, manifest: dict[str, Any],
-                           events: list[dict[str, Any]],
-                           sentinels: set[str]) -> int:
+def _verify_report(root: Path, manifest: dict[str, Any],
+                   events: list[dict[str, Any]], sentinels: set[str],
+                   failure: dict[str, Any] | None = None) -> int:
     report_json = _read_private_regular_file(
         root / "report.json", MAX_REPORT_BYTES, "report-file")
     report_text_bytes = _read_private_regular_file(
@@ -1148,7 +1148,7 @@ def _verify_capture_report(root: Path, manifest: dict[str, Any],
     _scan_text(report_json_text, sentinels, _TRUSTED_REPORT_LINES)
     _scan_text(report_text, sentinels, _TRUSTED_REPORT_LINES)
     report = _load_json(report_json, "report-json")
-    _validate_report_document(report, manifest, events)
+    _validate_report_document(report, manifest, events, failure)
     _validate_report_text(report_text, report)
     return len(report_json) + len(report_text_bytes)
 
@@ -1156,7 +1156,11 @@ def _verify_capture_report(root: Path, manifest: dict[str, Any],
 def _verify_failure_bundle(root: Path, entries: dict[str, os.stat_result],
                            manifest: dict[str, Any], sentinels: set[str],
                            total: int) -> dict[str, Any]:
-    if set(entries) != FAILURE_FILES:
+    has_report = "report_schema" in manifest
+    expected = set(FAILURE_FILES)
+    if has_report:
+        expected |= {"report.json", "report.txt"}
+    if set(entries) != expected:
         raise ValueError("bundle-entry-allowlist")
     failure_text = _read_private_regular_file(
         root / "failure.json", MAX_EVENTS_BYTES, "failure-file"
@@ -1182,6 +1186,9 @@ def _verify_failure_bundle(root: Path, entries: dict[str, os.stat_result],
     _validate_failure_summary(summary_text, manifest, failure)
     total += len(failure_text.encode("utf-8")) + len(
         summary_text.encode("utf-8"))
+    if has_report:
+        total += _verify_report(root, manifest, failure["events"], sentinels,
+                                failure=failure)
     if total > MAX_BUNDLE_BYTES:
         raise ValueError("bundle-too-large")
     return {
@@ -1261,8 +1268,8 @@ def verify_bundle(root: str | os.PathLike[str], *,
         total += len(events_text.encode("utf-8")) + len(
             summary_text.encode("utf-8"))
         if has_report:
-            total += _verify_capture_report(bundle, manifest, document["events"],
-                                            sentinels)
+            total += _verify_report(bundle, manifest, document["events"],
+                                    sentinels)
         if total > MAX_BUNDLE_BYTES:
             raise ValueError("bundle-too-large")
         return {
