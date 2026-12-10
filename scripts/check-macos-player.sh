@@ -47,6 +47,15 @@ require_dmg_save_text() {
     fail "selected DMG save paragraph is missing a required instruction: $text"
 }
 
+require_local_diagnostics_text() {
+  local text="$1"
+  local section
+  section="$(awk '/^## Local diagnostics$/{f=1;next} f&&/^## /{exit} f' \
+    "$DOC_PATH")"
+  grep -Fq -- "$text" <<< "$section" ||
+    fail "Local diagnostics section is missing a required fact: $text"
+}
+
 check_docs() {
   [[ -f "$DOC_PATH" ]] || fail "product documentation is missing"
   require_doc_text './scripts/check-macos-player.sh --build'
@@ -188,6 +197,24 @@ check_docs() {
   require_doc_text 'no background capture'
   require_doc_text 'INCOMPLETE'
   require_doc_text 'best effort'
+  # Support report and copy contract. These pins are scoped to the Local
+  # diagnostics section: some words (for example "no upload" and
+  # "input-to-photon") also appear elsewhere in the file, so a whole-file grep
+  # would pass without the new paragraphs.
+  local_diagnostics_pins=(
+    'report.json'
+    'report.txt'
+    'report_schema'
+    'Copy Support Report'
+    'host monotonic timestamps'
+    'input-to-photon'
+    'last 20 events'
+    'input-to-sample'
+    'no upload or network'
+  )
+  for local_pin in "${local_diagnostics_pins[@]}"; do
+    require_local_diagnostics_text "$local_pin"
+  done
   # Failure-record and abnormal-exit recovery surfaces.
   require_doc_text 'content-read'
   require_doc_text 'profile-rejection'
