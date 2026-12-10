@@ -250,6 +250,7 @@ static BOOL lf_test_complete_with_frames(NSString *root) {
   NSDictionary *manifest =
       lf_test_json([bundle stringByAppendingPathComponent:@"manifest.json"]);
   LF_CHECK(manifest != nil, "complete: manifest parses");
+  LF_CHECK([manifest[@"kind"] isEqual:@"capture"], "complete: manifest kind");
   LF_CHECK([manifest[@"status"] isEqual:@"complete"],
            "complete: manifest status");
   NSDictionary *selection = manifest[@"frame_selection"];
@@ -298,6 +299,7 @@ static BOOL lf_test_zero_frames(NSString *root) {
            "zero: finalize");
   NSDictionary *manifest =
       lf_test_json([bundle stringByAppendingPathComponent:@"manifest.json"]);
+  LF_CHECK([manifest[@"kind"] isEqual:@"capture"], "zero: manifest kind");
   LF_CHECK(manifest[@"frame_selection"] == nil, "zero: no frame selection");
   LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"frames"]),
            "zero: no frames directory");
@@ -342,6 +344,8 @@ static BOOL lf_test_interrupted(NSString *root) {
       lf_test_json([bundle stringByAppendingPathComponent:@"manifest.json"]);
   LF_CHECK([manifest[@"status"] isEqual:@"recording"],
            "interrupted: manifest recording");
+  LF_CHECK([manifest[@"kind"] isEqual:@"capture"],
+           "interrupted: manifest kind");
   LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"summary.txt"]),
            "interrupted: no summary");
   LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"events.json"]),
@@ -373,6 +377,8 @@ static BOOL lf_test_duration_bound(NSString *root) {
            "duration: manifest status");
   LF_CHECK([manifest[@"limit"] isEqual:@"duration"],
            "duration: manifest limit");
+  LF_CHECK([manifest[@"kind"] isEqual:@"capture"],
+           "duration: manifest kind");
   LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"INCOMPLETE"]),
            "duration: no incomplete marker");
   LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"events.jsonl"]),
@@ -400,6 +406,8 @@ static BOOL lf_test_write_failure(NSString *root) {
       lf_test_json([bundle stringByAppendingPathComponent:@"manifest.json"]);
   LF_CHECK([manifest[@"status"] isEqual:@"recording"],
            "write-failure: manifest recording");
+  LF_CHECK([manifest[@"kind"] isEqual:@"capture"],
+           "write-failure: manifest kind");
   return YES;
 }
 
