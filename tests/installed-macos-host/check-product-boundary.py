@@ -255,23 +255,56 @@ def require_absent_crash_handler(binary_strings: bytes | str,
                 f"product contains a crash-handler marker: {marker}")
 
 
+# Methods the product must implement that run during an ordinary launch. A
+# missing method (for example, a renamed `startHost`) must fail closed rather
+# than silently removing half of the launch-idle proof.
+LAUNCH_REQUIRED_METHODS = ("applicationDidFinishLaunching:", "startHost")
+# Further lifecycle entry points that may fire during a launch. The product
+# does not currently implement them, but if a future build adds one it must
+# stay idle too: a capture started from any of these is a launch-time capture.
+LAUNCH_OPTIONAL_METHODS = (
+    "applicationWillFinishLaunching:",
+    "applicationDidBecomeActive:",
+)
+
+
 def require_launch_idle(disassembly: str) -> None:
     capture_symbol = "_objc_msgSend$startDiagnosticsCapture"
-    for method in ("applicationDidFinishLaunching:", "startHost"):
-        body = method_disassembly(disassembly, method) or ""
-        for forbidden in (
-            capture_symbol,
-            "_objc_msgSend$toggleDiagnostics:",
-            "_objc_msgSend$diagnosticsRootURLCreatingIfNeeded:",
-        ):
+    toggle_symbol = "_objc_msgSend$toggleDiagnostics:"
+    forbidden_symbols = (
+        capture_symbol,
+        toggle_symbol,
+        "_objc_msgSend$diagnosticsRootURLCreatingIfNeeded:",
+    )
+    for method in LAUNCH_REQUIRED_METHODS:
+        body = method_disassembly(disassembly, method)
+        require(body is not None, "binary-launch-capture",
+                f"{method} has no compiled implementation")
+        for forbidden in forbidden_symbols:
+            require(forbidden not in body, "binary-launch-capture",
+                    f"{method} references {forbidden} at launch")
+    for method in LAUNCH_OPTIONAL_METHODS:
+        body = method_disassembly(disassembly, method)
+        if body is None:
+            continue
+        for forbidden in forbidden_symbols:
             require(forbidden not in body, "binary-launch-capture",
                     f"{method} references {forbidden} at launch")
     total = disassembly.count(capture_symbol)
-    toggle = method_disassembly(disassembly, "toggleDiagnostics:") or ""
+    toggle = method_disassembly(disassembly, "toggleDiagnostics:")
+    require(toggle is not None, "binary-launch-capture",
+            "toggleDiagnostics: has no compiled implementation")
     require(total == 1, "binary-launch-capture",
             f"expected exactly one {capture_symbol} reference, found {total}")
     require(toggle.count(capture_symbol) == 1, "binary-launch-capture",
             f"{capture_symbol} is not referenced only from toggleDiagnostics:")
+    # The product reaches the action through the menu item's selector, not a
+    # message send, so any compiled `toggleDiagnostics:` send is an unexpected
+    # (launch-time or callback) capture start.
+    toggle_calls = disassembly.count(toggle_symbol)
+    require(toggle_calls == 0, "binary-launch-capture",
+            f"unexpected {toggle_symbol} reference outside menu setup, found "
+            f"{toggle_calls}")
 
 
 def inspect_product_behavior(executable: Path, binary_strings: bytes,
@@ -818,9 +851,31 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
                 b"", "", "_NSSetUncaughtExceptionHandler\n"))
         mutation_count += 1
 
+        # A compiled send to toggleDiagnostics: from a lifecycle callback starts
+        # a capture at launch while leaving the single capture reference inside
+        # toggleDiagnostics:. Both required launch methods are present so the
+        # failure is specifically the toggle, not a missing method.
+        toggle_launch_disassembly = (
+            "-[LFHostApplicationDelegate applicationDidFinishLaunching:]:\n"
+            "0000000000000000\t_objc_msgSend$startHost\n"
+            "-[LFHostApplicationDelegate startHost]:\n"
+            "0000000000000000\tnop\n"
+            "-[LFHostApplicationDelegate applicationDidBecomeActive:]:\n"
+            "0000000000000000\t_objc_msgSend$toggleDiagnostics:\n"
+            "-[LFHostApplicationDelegate toggleDiagnostics:]:\n"
+            "0000000000000000\t_objc_msgSend$startDiagnosticsCapture\n"
+        )
+        expect_check_failure(
+            "toggle from launch callback",
+            "binary-launch-capture",
+            lambda: require_launch_idle(toggle_launch_disassembly))
+        mutation_count += 1
+
         launch_capture_disassembly = (
             "-[LFHostApplicationDelegate applicationDidFinishLaunching:]:\n"
             "0000000000000000\t_objc_msgSend$startDiagnosticsCapture\n"
+            "-[LFHostApplicationDelegate startHost]:\n"
+            "0000000000000000\tnop\n"
             "-[LFHostApplicationDelegate toggleDiagnostics:]:\n"
             "0000000000000000\t_objc_msgSend$disarmDeleteAll\n"
         )
