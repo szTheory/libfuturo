@@ -326,6 +326,7 @@ assert_complete_bundle() {
   [ ! -e "$BUNDLE/events.jsonl" ] || fail_mode 'complete bundle retains events.jsonl'
   [ -f "$BUNDLE/summary.txt" ] || fail_mode 'complete bundle is missing summary.txt'
   [ -f "$BUNDLE/events.json" ] || fail_mode 'complete bundle is missing events.json'
+  assert_report_pair "$BUNDLE"
   FRAME_COUNT=$(manifest_field "$BUNDLE" frames || true)
   [ "${FRAME_COUNT:-0}" -gt 0 ] || fail_mode 'complete bundle captured no frames'
   PNG_COUNT=$(/usr/bin/find "$BUNDLE/frames" -maxdepth 1 -name '*.png' -type f | /usr/bin/grep -c . || true)
@@ -336,6 +337,16 @@ assert_complete_bundle() {
   [ "$SIZE_BEFORE" = "$SIZE_AFTER" ] || fail_mode 'events.json changed after finalize'
 }
 
+assert_report_pair() {
+  BUNDLE=$1
+  [ -f "$BUNDLE/report.json" ] || fail_mode 'bundle is missing report.json'
+  [ -f "$BUNDLE/report.txt" ] || fail_mode 'bundle is missing report.txt'
+  [ "$(manifest_field "$BUNDLE" report_schema || true)" = "1" ] ||
+    fail_mode 'manifest report_schema is not 1'
+  /usr/bin/grep -Fqx 'LibFuturo Support Report' "$BUNDLE/report.txt" ||
+    fail_mode 'report.txt is missing the human report header'
+}
+
 assert_interrupted_bundle() {
   BUNDLE=$1
   STATUS_VALUE=$(manifest_field "$BUNDLE" status || true)
@@ -344,6 +355,8 @@ assert_interrupted_bundle() {
   [ -f "$BUNDLE/events.jsonl" ] || fail_mode 'interrupted bundle is missing events.jsonl'
   [ ! -e "$BUNDLE/summary.txt" ] || fail_mode 'interrupted bundle unexpectedly has summary.txt'
   [ ! -e "$BUNDLE/events.json" ] || fail_mode 'interrupted bundle unexpectedly has events.json'
+  [ ! -e "$BUNDLE/report.json" ] || fail_mode 'interrupted bundle unexpectedly has report.json'
+  [ ! -e "$BUNDLE/report.txt" ] || fail_mode 'interrupted bundle unexpectedly has report.txt'
   SIDECAR_LINES=$(/usr/bin/grep -c '^' "$BUNDLE/events.jsonl" || true)
   [ "$SIDECAR_LINES" -gt 0 ] || fail_mode 'interrupted sidecar has no events'
   verify_bundle "$BUNDLE"
@@ -401,6 +414,7 @@ assert_failure_bundle() {
   [ ! -e "$BUNDLE/INCOMPLETE" ] || fail_mode 'failure bundle retains INCOMPLETE'
   [ ! -e "$BUNDLE/events.jsonl" ] || fail_mode 'failure bundle retains events.jsonl'
   [ ! -e "$BUNDLE/events.json" ] || fail_mode 'failure bundle retains events.json'
+  assert_report_pair "$BUNDLE"
   verify_bundle "$BUNDLE" "$SENTINEL"
 }
 
