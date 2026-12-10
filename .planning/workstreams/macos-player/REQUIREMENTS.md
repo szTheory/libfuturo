@@ -22,7 +22,7 @@ Requirements for Shareable Player Support Reports. Each maps to a roadmap phase.
 ### Sharing
 
 - [x] **SHR-01**: A user can copy the redacted support summary to the clipboard from the player menu, receives confirmation feedback, and no data leaves the machine.
-- [ ] **SHR-02**: A user can save the text and JSON report pair to a chosen location through a save panel, with exact confirmation of what was written; cancellation leaves no partial artifacts.
+- [x] **SHR-02**: A user can save the text and JSON report pair to a chosen location through a save panel, with exact confirmation of what was written; cancellation leaves no partial artifacts.
 
 ### Retention
 
@@ -66,7 +66,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | RPT-02 | Phase 17 | Complete |
 | RPT-03 | Phase 17 | Complete |
 | SHR-01 | Phase 17 | Complete |
-| SHR-02 | Phase 18 | Pending |
+| SHR-02 | Phase 18 | Complete |
 | RET-01 | Phase 18 | Pending |
 | RET-02 | Phase 18 | Pending |
 | PRIV-03 | Phase 17 | Complete |

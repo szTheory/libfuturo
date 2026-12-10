@@ -4,18 +4,18 @@ milestone: v1.6
 milestone_name: Shareable Player Support Reports
 current_phase: 18
 current_phase_name: Save, Retention, and Verification
-current_plan: 3
-status: planned
-stopped_at: Phase 18 plans created (3 plans)
-last_updated: "2026-12-10T18:48:45.000Z"
+current_plan: 2
+status: executing
+stopped_at: Completed 18-01-PLAN.md
+last_updated: "2026-12-10T19:50:51.495Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 18 plans created, ready to execute
-state_head: 7d74cf0244d96e8c7d20a0577b3b5dac388e83c7
+last_activity_desc: Phase 18 execution started
+state_head: 09ee6f0338a769f8afdebaa73c8342fd8ce1a0cd
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 9
-  completed_plans: 6
+  completed_plans: 7
   percent: 50
 ---
 
@@ -26,16 +26,16 @@ progress:
 See the [v1.6 roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [accepted diagnostics due diligence](research/v1.5-player-repro-diagnostics/DUE-DILIGENCE.md). The [project context](../../PROJECT.md) and [v1.5 milestone audit](milestones/v1.5-MILESTONE-AUDIT.md) preserve the existing project direction and installed Experimental NES baseline.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 17 — Support Report Generation and Copy
+**Current focus:** Phase 18 — Save, Retention, and Verification
 
 Keep AWS identifiers, account details, credentials, raw output, and certificate fingerprints out of this repository. See [08-TARGET-ACQUISITION.md](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-TARGET-ACQUISITION.md) and [AMI bootstrap research](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-AMI-BOOTSTRAP-RESEARCH.md).
 
 ## Current Position
 
-Phase: 18 — Save, Retention, and Verification
-Plan: 3 plans created
+Phase: 18 (Save, Retention, and Verification) — EXECUTING
+Plan: 2 of 3
 Status: Ready to execute
-Last activity: 2026-12-10 — Phase 18 plans created
+Last activity: 2026-12-10 — Phase 18 execution started
 
 
 ## Progress
@@ -43,7 +43,7 @@ Last activity: 2026-12-10 — Phase 18 plans created
 **Progress:** [█████░░░░░] 50%
 **Phases Complete:** 0 of 4
 **Plans Complete:** 6 of 9 total v1.6 plans.
-**Current Plan:** 3
+**Current Plan:** 2
 
 ## Performance Metrics
 
@@ -70,12 +70,13 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 | Phase 15 P03 | not-measured | 2 tasks | 3 files |
 | Phase 15 P02 | not-measured | 2 tasks | 3 files |
 | Phase 17 P03 | not-measured | 3 tasks | 9 files |
+| Phase 18 P01 | not-measured | 3 tasks | 9 files |
 
 ## Session Continuity
 
-**Last session:** 2026-12-10T18:48:45.000Z
-**Stopped At:** Phase 18 plans created
-**Resume File:** .planning/workstreams/macos-player/phases/18-save-retention-and-verification/18-03-PLAN.md
+**Last session:** 2026-12-10T19:50:51.325Z
+**Stopped At:** Completed 18-01-PLAN.md
+**Resume File:** None
 **Next actor:** Executor for Phase 18
 **Next command:** $gsd-execute-phase 18 --ws macos-player
 
@@ -144,6 +145,7 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - [Phase 17]: A report-write failure never publishes a partial report: a capture stays an interrupted bundle with no report pair and a failure record publishes nothing; the mid-pair stage writes report.json first then removes it.
 - [Phase 17]: Verifier bounds are mechanically tied to the compiled writer by a restricted integer-product parser that fails by constant name on drift.
 - [Phase 18 planning]: Use three sequential tracer-led plans — save pair and `verify-save`; retention store and prune; delete-all and canonical route. Keep the save publication and diagnostics store Foundation-only so they are unit-testable in `host_diagnostics`, preserve the three-plan cap, and keep every existing journey unchanged.
+- [Phase 18]: Save publishes the report pair with one exclusive directory rename for a new folder and staged backups with rollback for an existing folder; the save panel result is treated as the destination folder path.
 
 ## Verified Evidence and Remaining Gates
 
