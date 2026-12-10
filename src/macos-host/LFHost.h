@@ -95,11 +95,24 @@ typedef NS_ENUM(NSInteger, LFHostSessionErrorCode) {
 FOUNDATION_EXPORT NSString *_Nullable LFHostContentOpenAlertMessage(
     NSError *error, BOOL experimentalNES);
 
+#if defined(LF_HOST_DIAGNOSTICS)
+/* Maps a session open error to the stable failure-stage token the failure
+   record carries: content-read, profile-rejection, or session-create. Returns
+   nil for playback failures (Advance, Scheduler, PlaybackStopped), invalid
+   requests, non-session domains, and unknown codes so a session-independent
+   record is never written for them. */
+FOUNDATION_EXPORT NSString *_Nullable LFHostFailureStageForOpenError(
+    NSError *error);
+#endif
+
 /* Private installed-host contract. Frames are immutable owned snapshots.
    frame handlers and completions run on the configured callback queue. */
 @interface LFHostSession : NSObject
 @property(nonatomic, copy) LFHostFrameHandler frameHandler;
 @property(nonatomic, readonly) LFHostProfileKind selectedProfileKind;
+/* YES only after a content open has fully succeeded and produced an opened
+   playback session. A failed open leaves this NO in every stage. */
+@property(nonatomic, readonly) BOOL isOpened;
 - (instancetype)initWithFrameHandler:(LFHostFrameHandler)frameHandler;
 - (instancetype)initWithFrameHandler:(LFHostFrameHandler)frameHandler
                        callbackQueue:(dispatch_queue_t)callbackQueue
@@ -150,6 +163,10 @@ FOUNDATION_EXPORT NSString *_Nullable LFHostContentOpenAlertMessage(
    formatted from the lf_profile this session opened. Nil until an open
    succeeds or when the profile exposes no identity fields. */
 @property(nonatomic, readonly, copy, nullable) NSString *diagnosticsProfileIdentity;
+/* The profile identity the open attempt aimed at, for a failure record. Uses
+   the real lf_profile identity when its fields exist, else the selected-kind
+   token, else "auto". Never contains a path and never exceeds 256 bytes. */
+@property(nonatomic, readonly, copy, nullable) NSString *attemptedProfileIdentity;
 #endif
 @end
 
