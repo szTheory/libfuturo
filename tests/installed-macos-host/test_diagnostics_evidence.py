@@ -776,6 +776,41 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
         files["manifest.json"] = json.dumps(value).encode("utf-8")
         self.assert_rejected(files, "manifest-kind")
 
+    def test_unknown_manifest_kind_rejected(self):
+        files = complete_with_frames()
+        value = json.loads(files["manifest.json"])
+        value["kind"] = "bogus"
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        self.assert_rejected(files, "manifest-kind")
+
+    def test_failure_event_count_bound(self):
+        events = [failure_event(index, "load-started")
+                  for index in range(1, de.MAX_FAILURE_EVENT_COUNT + 2)]
+        self.assert_rejected(failure_bundle(events=events),
+                             "failure-event-count")
+
+    def test_failure_document_byte_bound(self):
+        files = failure_bundle()
+        files["failure.json"] = b"x" * (de.MAX_EVENTS_BYTES + 1)
+        self.assert_rejected(files, "failure-file")
+
+    def test_failure_bundle_total_byte_bound(self):
+        original = de.MAX_BUNDLE_BYTES
+        de.MAX_BUNDLE_BYTES = 64
+        try:
+            self.assert_rejected(failure_bundle(), "bundle-too-large")
+        finally:
+            de.MAX_BUNDLE_BYTES = original
+
+    def test_failure_one_sided_content_rejected(self):
+        content = {"kind": "user-selected", "sha256": CONTENT_SHA,
+                   "byte_length": 4096}
+        files = failure_bundle(content=content)
+        document = json.loads(files["failure.json"])
+        del document["content"]
+        files["failure.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "failure-content")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

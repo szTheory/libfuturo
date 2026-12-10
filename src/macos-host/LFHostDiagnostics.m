@@ -38,6 +38,8 @@ static const NSUInteger kLFDiagMaxImageBytes = 2U * 1024U * 1024U;
 static const NSUInteger kLFDiagMaxEventsDocBytes = 512U * 1024U;
 static const NSUInteger kLFDiagMaxBundleBytes = 16U * 1024U * 1024U;
 static const NSUInteger kLFDiagMaxContentBytes = 64U * 1024U * 1024U;
+static const NSUInteger kLFDiagFailureMaxEvents = 32U;
+static const NSUInteger kLFDiagFailureMaxMessageBytes = 512U;
 
 static const char *const kLFDiagFrameSelectionRule =
     "first pair immediately, then the first pair at or after ~5 s and ~10 s "
@@ -213,6 +215,58 @@ static BOOL lf_diag_valid_failure_event(NSDictionary<NSString *, id> *event) {
   return [monotonic isKindOfClass:[NSNumber class]] &&
          !CFNumberIsFloatType((__bridge CFNumberRef)monotonic) &&
          [monotonic unsignedLongLongValue] != 0ULL;
+}
+
+static BOOL lf_diag_message_is_path_free(NSString *message) {
+  if (![message isKindOfClass:[NSString class]] || message.length == 0U) {
+    return NO;
+  }
+  const NSUInteger bytes =
+      [message lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+  if (bytes == 0U || bytes > kLFDiagFailureMaxMessageBytes) {
+    return NO;
+  }
+  if ([message containsString:@"/"] || [message containsString:@"\\"] ||
+      [message containsString:@"~"] || [message containsString:@"://"]) {
+    return NO;
+  }
+  NSString *lower = [message lowercaseString];
+  if ([lower containsString:@"%2f"] || [lower containsString:@"%5c"]) {
+    return NO;
+  }
+  if ([message containsString:@".."]) {
+    return NO;
+  }
+  static NSRegularExpression *filenamePattern = nil;
+  static dispatch_once_t filenameOnce;
+  dispatch_once(&filenameOnce, ^{
+    filenamePattern = [NSRegularExpression
+        regularExpressionWithPattern:
+            @"(?i)\\b[A-Za-z0-9_\\-]+\\.[A-Za-z0-9]{1,8}\\b"
+                             options:0
+                               error:nil];
+  });
+  static NSRegularExpression *extensionPattern = nil;
+  static dispatch_once_t extensionOnce;
+  dispatch_once(&extensionOnce, ^{
+    extensionPattern = [NSRegularExpression
+        regularExpressionWithPattern:
+            @"(?i)\\.(nes|a78|gb|gbc|rom|bin|zip|sav)\\b"
+                             options:0
+                               error:nil];
+  });
+  const NSRange full = NSMakeRange(0U, message.length);
+  if ((filenamePattern != nil &&
+       [filenamePattern numberOfMatchesInString:message
+                                        options:0
+                                          range:full] > 0U) ||
+      (extensionPattern != nil &&
+       [extensionPattern numberOfMatchesInString:message
+                                         options:0
+                                           range:full] > 0U)) {
+    return NO;
+  }
+  return YES;
 }
 
 static BOOL lf_diag_valid_event(NSDictionary<NSString *, id> *event) {
@@ -704,7 +758,11 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
           ? (lf_diag_is_sha256(contentDigest) && contentByteLength > 0U &&
              contentByteLength <= kLFDiagMaxContentBytes)
           : contentByteLength == 0U;
-  if (!identityValid || !codesValid || !contentValid) {
+  const BOOL messageValid =
+      coreMessage == nil ||
+      [coreMessage lengthOfBytesUsingEncoding:NSUTF8StringEncoding] <=
+          kLFDiagFailureMaxMessageBytes;
+  if (!identityValid || !codesValid || !contentValid || !messageValid) {
     if (error != NULL) {
       *error = lf_diag_error(LFHostDiagnosticsErrorInvalidRequest,
                              @"The failure diagnostics request is invalid.");
@@ -1256,7 +1314,8 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
       @"byte_length" : @(_contentByteLength),
     };
   }
-  if (_failureCoreMessage != nil) {
+  if (_failureCoreMessage != nil &&
+      lf_diag_message_is_path_free(_failureCoreMessage)) {
     document[@"core_message"] = _failureCoreMessage;
   }
   document[@"events"] = events;
@@ -1359,8 +1418,17 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
       previousMonotonic = monotonic;
     }
 
-    _eventCount = ordered.count;
     _frameCount = 0U;
+    // The failure record keeps the last N events nearest the fault; the v1.5
+    // capture writer keeps its first-N behavior unchanged.
+    NSArray<NSDictionary<NSString *, id> *> *retained = ordered;
+    if (ordered.count > kLFDiagFailureMaxEvents) {
+      retained = [ordered
+          subarrayWithRange:NSMakeRange(ordered.count -
+                                            kLFDiagFailureMaxEvents,
+                                        kLFDiagFailureMaxEvents)];
+    }
+    _eventCount = retained.count;
     const uint64_t now = lf_diag_monotonic_nanoseconds();
     double elapsedSeconds = 0.0;
     if (now != 0U && now >= _startedMonotonicNS) {
@@ -1374,10 +1442,12 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
         (unsigned long long)elapsedSeconds;
     NSString *ended = lf_diag_iso8601([NSDate date]);
     const BOOL contentIncluded = _contentDigest != nil;
-    const BOOL messageIncluded = _failureCoreMessage != nil;
+    const BOOL messageIncluded =
+        _failureCoreMessage != nil &&
+        lf_diag_message_is_path_free(_failureCoreMessage);
 
     NSDictionary<NSString *, id> *failure =
-        [self failureDocumentWithEvents:ordered];
+        [self failureDocumentWithEvents:retained];
     NSData *failureData = [NSJSONSerialization
         dataWithJSONObject:failure
                    options:NSJSONWritingSortedKeys
