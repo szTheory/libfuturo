@@ -1,6 +1,6 @@
 ---
 phase: 18-save-retention-and-verification
-reviewed: 2026-12-10T20:00:00Z
+reviewed: 2026-12-10T21:16:34Z
 depth: standard
 files_reviewed: 13
 files_reviewed_list:
@@ -19,130 +19,223 @@ files_reviewed_list:
   - tests/installed-macos-host/test_diagnostics_evidence.py
 findings:
   critical: 0
-  warning: 8
-  info: 8
-  total: 16
+  warning: 3
+  info: 10
+  total: 13
   necessity: 0
 status: issues_found
 ---
 
-# Phase 18: Code Review Report
+# Phase 18: Code Review Report (Iteration 2)
 
-**Reviewed:** 2026-12-10T20:00:00Z
+**Reviewed:** 2026-12-10T21:16:34Z
 **Depth:** standard
 **Files Reviewed:** 13
 **Status:** issues_found
 
 ## Summary
 
-Reviewed the Phase 18 change set at standard depth: the Foundation-only `LFSupportReportExport` report-pair publisher, the `LFHostDiagnosticsStore` retention/quarantine store, the AppKit Save/Delete-All menu actions and their test seam, the `verify-save` verifier extension, the 27-journey diagnostics runner, CMake wiring, and docs.
+Re-reviewed the Phase 18 change set after the eight warning fixes (WR-01..WR-08). Of those,
+seven are fully resolved: WR-01 (delete-all cache refresh), WR-02 (accessibility-label
+disarm), WR-03 (`stage_description` required), WR-05 (prune moved after writer creation),
+WR-06 (unbounded enumeration), WR-07 (partial-delete quarantine), and WR-08 (atomicity
+docs). WR-04 is only partially resolved: the truncated-tail timing path now rejects some
+tampered summaries but still accepts metric-value and metric-count corruption, and its new
+comment claims an upper bound the code does not enforce.
 
-The overall design is sound: symlink-refusing POSIX I/O with `O_NOFOLLOW`, private modes, a quarantine-then-remove deletion pattern, inspect-protection, and explicit failure handling are consistently applied. No BLOCKER-level correctness or security defect was found. Eight warnings remain, mostly around state that is cleared or announced after a partial/all-failed delete, verifier soundness for standalone saved pairs, and doc claims that overstate what the two-file publication can guarantee. Eight info items cover dead/duplicated literals, incomplete CLI usage text, naming/sorting edge cases, and comment accuracy.
+The four specific regression areas called out in the assignment were checked against the
+current code:
 
-Local checks that were run for this review: `./scripts/check-macos-player.sh --docs` → `product_documentation: result=pass`; `python3 -B tests/installed-macos-host/test_diagnostics_evidence.py` → 124 tests, OK. The native build, installed-player journeys, and `host_diagnostics` binary were not run during review. Two verifier behaviors cited below were reproduced directly against `diagnostics_evidence.py`.
+- **Delete-all cache re-derivation**: caches are now cleared only when the path no longer
+  exists, and incomplete list/offer queue are re-derived. Correct; no regression found.
+- **Prune-after-init ordering**: prune now runs after the writer's bundle (manifest +
+  `INCOMPLETE`) is on disk, with the new and inspected bundles protected and the cap
+  including the new bundle. Correct.
+- **Quarantine rollback**: a no-op failure restores the real name; a partial failure stays
+  hidden. Correct, but it exposes an unaddressed cleanup/retry gap (WR-03 below).
+- **Verify-save timing**: bounds/tail arithmetic is correct and cannot false-reject writer
+  output, but the tamper check is incomplete (WR-01 below).
+
+One new documentation regression was introduced by the WR-05 fix: `docs/native-macos-host.md`
+still states pruning happens *before* a new bundle is created, and the docs pin set does not
+cover the ordering phrase, so `check-macos-player.sh --docs` passes against a false statement.
+
+Checks run during this review (all pass): `cmake --build ... installed_macos_host`,
+`ctest -R '^host_diagnostics$'` (store unit matrix incl. new 105-bundle and
+partial-quarantine cases), `ctest -R '^native_diagnostics$'` (all 27 journeys, 35.3 s),
+`python3 -B tests/installed-macos-host/test_diagnostics_evidence.py` (128 tests, OK), and
+`./scripts/check-macos-player.sh --docs`. Two verifier behaviors were reproduced directly
+(WR-01). The Info findings carried from iteration 1 (IN-02..IN-09 below) were re-confirmed
+present; they were out of fix scope.
 
 ## Warnings
 
-### WR-01: Delete-all clears report and incomplete-evidence state even when bundles remain
+### WR-01: Truncated-tail timing check is still bypassable; the comment overstates what it enforces (residual of prior WR-04)
 
-**File:** `src/macos-host/LFHostApplication.m:6673-6686`
-**Issue:** `deleteAllLocalDiagnostics:` clears `_lastSupportReportBundleURL`, `_lastOpenFailureBundleURL`, `_diagnosticsLastBundleURL`, `_incompleteDiagnosticsBundleURLs`, `_incompleteDiagnosticsOfferQueue`, and `_inspectedDiagnosticsBundleURL` unconditionally after calling `deleteAllBundlesUnderRootURL:`. The result can report `failed > 0` (partial failure, or all bundles failed — the case the recent fix commit added copy for), yet the caches are still wiped. Consequences: Copy/Save become disabled though the report pair still exists; `Inspect Incomplete Diagnostics` is disabled by `refreshIncompleteDiagnosticsMenu` (line 5701-5708) even though a failed-to-delete incomplete bundle remains; the inspected bundle loses prune protection. This is user-visible functional regression after a failed delete and is untested — `LFHostTestDiagnosticsModeDeleteAllPartial` never re-checks Copy/Save/Inspect after the partial delete.
-**Fix:** Only clear cached sources for bundles actually removed. For example, gate the clearing on `removed > 0`, and after the store call re-derive `_incompleteDiagnosticsBundleURLs` from the remaining `bundleURLsUnderRootURL:` rather than assigning `@[]`. Preserve `_inspectedDiagnosticsBundleURL` unless that exact bundle was removed.
+**File:** `tests/installed-macos-host/diagnostics_evidence.py:1139-1165`
+**Issue:** For reports with more than `MAX_REPORT_EVENTS` recorded events, the verifier now
+checks `frame_total` only against `[tail_frame_total, events_recorded]` and checks each metric
+`sample_count` only for a *lower* bound. The inline comment says "the summary counts can only
+be larger than the tail's, the frame total cannot exceed the number of recorded events, and
+the dropped-audio count cannot exceed the recorded events", implying upper bounds on counts,
+but no metric `sample_count` upper bound and no checks on `mean_ms`/`p95_ms`/`max_ms` exist.
+The standalone verifier therefore still cannot detect a corrupted timing summary in the
+truncated case — the condition the original finding was about.
 
-### WR-02: Disabled delete-all branch resets the title but not the accessibility label
+Reproduced against a valid 21-recorded/20-included pair (all four variants were **accepted**):
 
-**File:** `src/macos-host/LFHostApplication.m:4262-4272`
-**Issue:** When `available` is false, `validateMenuItem:` sets `_deleteAllArmed = NO` and rewrites `menuItem.title`, but never rewrites `accessibilityLabel`. If the item was armed (label `"Delete All Local Diagnostics (Confirm)"`) and the root later becomes empty/invalid before the next menu open, the title reverts to `"Delete All Local Diagnostics…"` while the accessibility label stays `"(Confirm)"`. This is the same label/title desynchronization that commit 83c9da5 fixed for the arm/disarm paths, left in the validation path.
-**Fix:** Call `[self disarmDeleteAll]` in the `!available` branch instead of assigning `_deleteAllArmed = NO` directly, so both title and accessibility label are reset together.
+```
+baseline ACCEPTED
+frame_total=recorded ACCEPTED
+frame_total=tail(0) but dropped_audio=max ACCEPTED
+inflated render_latency sample_count=100000 + mean/p95/max=999.000 ACCEPTED
+```
 
-### WR-03: `verify_save` raises an uncaught `KeyError` for a failure report missing `stage_description`
+`frame_total` can be moved anywhere in `[tail, events_recorded]`, `dropped_audio_intervals`
+can be set to the maximum, and `render_latency` (and the other metrics) can be replaced with
+arbitrary values and counts. The added `report-bounds` consistency check is sound and does
+close the "zero events masquerading as a tail" hole, but the timing hardening is incomplete.
+**Fix:** Add the upper bounds the comment claims, e.g.:
 
-**File:** `tests/installed-macos-host/diagnostics_evidence.py:1025-1035`
-**Issue:** `_validate_standalone_failure` checks `set(failure) <= SAVED_FAILURE_KEYS` but then indexes `failure["stage_description"]` unconditionally. A failure object without that key raises `KeyError`, which is not caught by `main` (`except (OSError, ValueError, UnicodeError)`, lines 1601-1608). Reproduced: deleting `failure["stage_description"]` yields `KeyError: 'stage_description'` and a traceback instead of `diagnostics_evidence: status=fail stage=...`. The shell wrapper still fails the journey on the nonzero exit, so this is error-clarity/robustness rather than a false pass, but the verifier's malformed-input contract is broken.
-**Fix:** Require the field, e.g. `if not {"stage", "stage_description", "error"} <= set(failure): raise ValueError("failure-fields")`, or read it with `.get` and reject when absent; also widen the CLI catch to `Exception`-safe categories if tracebacks must never escape.
+```python
+for _, key in REPORT_METRIC_FIELDS:
+    tail_count = tail_timing[key]["sample_count"]
+    if not tail_count <= timing[key]["sample_count"] <= bounds["events_recorded"]:
+        raise ValueError("report-timing-mismatch")
+```
 
-### WR-04: `verify_save` never validates timing for truncated-tail reports, and its fallback check is dead
+and either (a) document plainly that truncated metric values are not verifiable from the pair
+alone, plus validate internal consistency (`max_ms >= p95_ms >= mean_ms` when `sample_count > 0`),
+or (b) have `verify-save` accept the source bundle (`--source-bundle`) and compare the full
+timing against `compute_timing` over the complete event set. At minimum, remove the
+unsupported upper-bound claim from the comment so the remaining gap is not mistaken for a check.
 
-**File:** `tests/installed-macos-host/diagnostics_evidence.py:1135-1141`
-**Issue:** Timing is recomputed only when `bounds["events_recorded"] == bounds["events_included"]`. Any capture with more than `MAX_REPORT_EVENTS` (20) recorded events is saved as a tail, so `verify-save` skips timing validation entirely; the `elif timing["frame_total"] < 0` branch is unreachable because `frame_total >= 0` was already enforced at line 1118. Reproduced: a zero-event pair with `events_recorded` bumped to 5 and `timing.frame_total` tampered to 999 is accepted. In practice nearly every real capture report hits this branch, so the standalone verifier cannot detect a corrupted timing summary.
-**Fix:** Fail closed when the timing block cannot be recomputed, or make the verifier accept the source bundle and cross-check against it (the journeys already `cmp` bytes, so the bundle is available). At minimum remove the dead `elif` so the skip is not mistaken for a check, and document the limitation in the docstring.
+### WR-02: Docs still state pruning runs before bundle creation (regression from the WR-05 fix)
 
-### WR-05: Pruning runs before the replacement bundle is known to be creatable
+**File:** `docs/native-macos-host.md:414-418`, `scripts/check-macos-player.sh:215-223`
+**Issue:** The user guide says "At most 10 diagnostics bundles are retained. Pruning runs
+before a new bundle is created: oldest finalized bundles are pruned first...". After the
+WR-05 fix, both prune call sites (`LFHostApplication.m:5872`, `:6228`) run *after* the
+replacement bundle exists, and the cap now counts the new bundle. The pinned facts include
+`'At most 10 diagnostics bundles are retained'` and `'oldest finalized bundles are pruned
+first'`, but neither the ordering phrase nor the "cap includes the replacement" behavior, so
+the docs check passes while the statement is false.
+**Fix:** Reword to "A new bundle is created first, then pruning removes older bundles down to
+the cap (including the new bundle); the inspected bundle is never pruned." Add a pinned fact
+for the corrected ordering (for example `'pruned after the replacement bundle is created'`)
+so future reordering is caught by `check-macos-player.sh --docs`.
 
-**File:** `src/macos-host/LFHostApplication.m:5834-5838`, `src/macos-host/LFHostApplication.m:6154-6158`
-**Issue:** Both bundle-creation paths call `pruneRootURL:leavingAtMost:9U` before `LFHostDiagnostics initWithRootURL:` / `initWithFailureRootURL:` is attempted, and `startDiagnosticsCapture` also prunes before validating `profileIdentity` (lines 5857-5861). If bundle creation then fails (disk full, root privacy failure, exhaustion of the name-collision loop), up to `count - 9` older bundles are already deleted with nothing replacing them. The comment justifies pruning first so the new bundle cannot be selected, but the failure path silently destroys retained evidence.
-**Fix:** Create the new writer/bundle first (or at least confirm it initializes), then prune with the new bundle in the protected set. That preserves the "never select the bundle being created" invariant without losing old evidence on failure.
+### WR-03: A partial delete leaves evidence that no later operation can clean, and the "retry" guidance cannot succeed (gap exposed by the WR-07 fix)
 
-### WR-06: Delete-all silently stops at 100 directory entries
+**File:** `src/macos-host/LFHostDiagnosticsStore.m:151-176`, `src/macos-host/LFHostDiagnosticsStore.m:338-395`, `src/macos-host/LFHostApplication.m:6613-6630`, `src/macos-host/LFHostDiagnosticsStore.h:48-54`
+**Issue:** With WR-07, a deletion that removes some files and then fails leaves the remnant
+under the hidden quarantine name (correctly never under the real name). But every consumer
+skips dot entries: `bundleURLsUnderRootURL:` ignores the quarantine, `deleteAllBundlesUnderRootURL:`
+cannot re-enumerate it, and `pruneRootURL:` will never select it. Consequences:
 
-**File:** `src/macos-host/LFHostDiagnosticsStore.m:17`, `src/macos-host/LFHostDiagnosticsStore.m:203-205`, `src/macos-host/LFHostDiagnosticsStore.m:346-407`
-**Issue:** `bundleURLsUnderRootURL:` reads at most `kLFStoreScanMaxEntries` (100) `readdir` entries, and `seen` increments for `.`, `..`, and non-bundle entries too. `deleteAllBundlesUnderRootURL:` is built on that enumeration, so with more than ~98 stray entries or bundle directories in the root it deletes only the bundles found in the first 100 entries and leaves the rest. The root then cannot be removed (it is non-empty), and the announcement reports the partial count with `failed == 0`, contradicting the doc contract "deletes every bundle under the diagnostics root" (`docs/native-macos-host.md:415-422`). A large out-of-band copy into the diagnostics folder or accumulated leftovers makes this reachable; the retention cap (10) makes it unlikely under pure app operation.
-**Fix:** Do not cap delete-all enumeration (or loop until exhaustion), and count only non-dot entries when bounding. If a cap is required, report the truncation in the delete result instead of silently stopping.
+- The delete-all result counts `failed = 1` and the announcement says "choose Delete All
+  Local Diagnostics again to retry", but a retry sees an empty root and reports "No local
+  diagnostics are available to delete." The guidance is guaranteed futile for exactly this
+  failure mode.
+- The partially deleted, user-requested-to-delete evidence stays on disk indefinitely (privacy
+  and storage retention), and the root can never be removed.
 
-### WR-07: Failed tree removal restores a half-deleted bundle under its real name
-
-**File:** `src/macos-host/LFHostDiagnosticsStore.m:68-105`, `src/macos-host/LFHostDiagnosticsStore.m:133-153`
-**Issue:** `lf_store_remove_tree` unlinks files while it walks and returns `-1` only after partial work has already happened (an unlink/rmdir error). `lf_store_remove_bundle` then renames the quarantine back to the original name, so a failed deletion can leave a partially deleted directory under its real name. If `manifest.json` was among the removed files, the remnant is no longer enumerable as a bundle, is not deletable by a later delete-all, and keeps the root in place. This contradicts the security contract's claim "never leave a half-deleted bundle under its real name" (`18-SECURITY.md:39`, T-18-09); the header comment's "restores the original directory name when possible" is the actual behavior.
-**Fix:** Keep the partially removed tree under the hidden quarantine name (and report/preserve it) rather than restoring it, or restore only when nothing was removed. Update T-18-09 to describe the real rollback semantics.
-
-### WR-08: Docs claim atomic pair replacement that the existing-folder path cannot provide
-
-**File:** `docs/native-macos-host.md:401-407`, `src/macos-host/LFSupportReportExport.m:220-314`
-**Issue:** The user guide says "the two files are staged and published atomically, and an existing pair is replaced as a unit." Only the new-folder path is atomic (one `renamex_np` of the staging directory). The existing-folder path backs up the prior pair and performs two independent `rename` calls (lines 276-285); between them a reader sees new `report.txt` with old/missing `report.json`, and a crash after the backups removes both final names while leaving hidden `.bak`/`.tmp` entries. That is not atomic replacement, and a crash is not covered by the "no partial pair" claim.
-**Fix:** Either implement a single-directory swap (stage a sibling directory and swap the folder) or narrow the documentation to "handled failures roll back to the prior pair; the two files are not crash-atomic."
+The store header's contract is also now inaccurate: `failed — bundles that could not be
+removed and remain in place` (`LFHostDiagnosticsStore.h:49-50`) is false for a partial
+failure, which is no longer "in place" and is no longer enumerable.
+**Fix:** Give partial-delete remnants a recovery path — e.g., enumerate and size-bound hidden
+`.name.prune.*` entries in delete-all so a later invocation attempts their removal, and only
+announce "retry" when a retry could help. Alternatively, surface them as "some files could
+not be deleted" without the retry instruction. Update the `failed` key documentation to state
+that a partial failure remains under a hidden quarantine name.
 
 ## Info
 
-### IN-01: All-zero delete result announces "Deleted 0 diagnostics bundles" as success
+### IN-01: Host incomplete-evidence scan still stops at 100 entries after the store cap removal
 
-**File:** `src/macos-host/LFHostApplication.m:6593-6626`
-**Issue:** The new all-failed branch covers `removed == 0 && failed > 0`, but a race where bundles disappear between the pre-check enumeration and the store's own enumeration yields `removed == 0 && failed == 0`, which falls through to "Deleted 0 diagnostics bundles (0 bytes)." This reads as success. The window requires external deletion between two adjacent enumerations, so impact is small.
-**Fix:** Add a `removed == 0 && failed == 0` branch such as "No diagnostics bundles were deleted." and consider re-scanning before announcing.
+**File:** `src/macos-host/LFHostApplication.m:5601-5615`
+**Issue:** `incompleteDiagnosticsBundlesAtRoot:` still bounds the readdir loop with
+`kLFIncompleteScanMaxEntries` (100) and increments `seen` for `.`/`..`/non-bundle entries.
+WR-06 removed the equivalent cap from `LFHostDiagnosticsStore` but not from this recovery
+scan, so on a cluttered root an incomplete bundle can be missed at launch and after delete-all
+re-derivation. Under normal operation the retention cap (10) makes this unlikely.
+**Fix:** Enumerate without the cap (as the store now does) or count only non-dot entries and
+document the residual bound.
 
-### IN-02: `verify_save` rejects common unrelated entries in a user-chosen folder
+### IN-02: All-zero delete result still announces "Deleted 0 diagnostics bundles" (carried from prior IN-01)
 
-**File:** `tests/installed-macos-host/diagnostics_evidence.py:1151-1161`
-**Issue:** Besides bundle artifacts and hidden staging entries, the loop rejects any non-hidden name starting with `report` (so an unrelated `reports.txt` fails as `saved-extra-report-artifact`) and any hidden entry (so a Finder-created `.DS_Store` fails as `saved-hidden-entry`). The docstring says unrelated files are allowed, but a real user-selected folder commonly contains `.DS_Store`. Reproduced for both names. This is test tooling only, but it makes `verify-save` unsuitable for real saved folders.
-**Fix:** Reject only the specific staging/backup name patterns the publisher can create (e.g. `.report.txt.*.tmp`, `.report.json.*.bak`) and the exact bundle artifact allowlist, and allow unrelated hidden files such as `.DS_Store`.
+**File:** `src/macos-host/LFHostApplication.m:6613-6630`
+**Issue:** A race where bundles vanish between the pre-check and the store enumeration yields
+`removed == 0 && failed == 0`, which falls through to a success-sounding "Deleted 0
+diagnostics bundles (0 bytes)."
+**Fix:** Add a `removed == 0 && failed == 0` branch such as "No diagnostics bundles were deleted."
 
-### IN-03: Retention cap duplicated as a magic literal in two call sites
+### IN-03: `verify_save` rejects common unrelated entries in a user folder (carried from prior IN-02)
 
-**File:** `src/macos-host/LFHostApplication.m:5837`, `src/macos-host/LFHostApplication.m:6157`
-**Issue:** Both prune call sites hard-code `leavingAtMost:9U` to produce a documented cap of 10. The relationship to the documented cap is implicit and duplicated; changing one call site would silently diverge from `docs/native-macos-host.md:409` and from the other.
-**Fix:** Define one constant (e.g. `kLFDiagnosticsRetainedBundles = 10U`) and pass `kLFDiagnosticsRetainedBundles - 1U`, or have the store take the absolute cap and prune after the new bundle exists.
+**File:** `tests/installed-macos-host/diagnostics_evidence.py:1173-1182`
+**Issue:** Any hidden entry (including `.DS_Store`) and any non-hidden name starting with
+`report` is rejected (`saved-hidden-entry` / `saved-extra-report-artifact`), despite the
+docstring saying unrelated files are allowed. Makes `verify-save` unsuitable for a real
+user-selected folder.
+**Fix:** Reject only the exact staging/backup name patterns the publisher can create and the
+bundle-artifact allowlist; allow unrelated hidden files.
 
-### IN-04: Prune docs say incomplete bundles are pruned only after every finalized bundle is gone
+### IN-04: Retention cap remains a duplicated magic literal (carried from prior IN-03)
 
-**File:** `docs/native-macos-host.md:409-413`, `src/macos-host/LFHostDiagnosticsStore.m:304-327`
-**Issue:** The implementation prunes finalized candidates first and then incomplete ones, but a *protected* finalized bundle is skipped; if excess remains after all unprotected finalized bundles are exhausted, an incomplete bundle is pruned while the protected finalized one still exists. The sentence "incomplete bundles only after every finalized bundle is gone" is therefore not literally true.
-**Fix:** Reword to "incomplete bundles only after all prune-eligible finalized bundles are gone," or state the protected-bundle exception.
+**File:** `src/macos-host/LFHostApplication.m:5871-5873`, `:6227-6229`
+**Issue:** Both prune call sites hard-code `leavingAtMost:10U`; the documented cap is implicit
+and duplicated, and would silently diverge from `docs/native-macos-host.md` if one changed.
+**Fix:** Define `kLFDiagnosticsRetainedBundles = 10U` and pass it at both call sites.
 
-### IN-05: Test-usage string omits new modes and flags
+### IN-05: Prune docs overstate ordering for protected finalized bundles (carried from prior IN-04)
 
-**File:** `src/macos-host/LFHostApplication.m:13468`
-**Issue:** The rejected-arguments usage message lists `save-report-*`, `retention-prune*`, but omits `delete-all`, `delete-all-partial`, `save-failure-record`, and the `--test-delete-failure` flag that the new journeys require. The message is the only usage aid for these modes.
-**Fix:** Add the missing mode names and `--test-delete-failure path` to the usage string.
+**File:** `docs/native-macos-host.md:415-418`, `src/macos-host/LFHostDiagnosticsStore.m:337-360`
+**Issue:** "incomplete bundles only after every finalized bundle is gone" is not literally
+true: a protected finalized bundle is skipped, and an incomplete bundle can be pruned while
+that protected finalized bundle still exists.
+**Fix:** Say "after all prune-eligible finalized bundles are gone" or note the protected exception.
 
-### IN-06: CMake test comment misstates the prior journey count and the additions
+### IN-06: Test-usage string omits new modes and flags (carried from prior IN-05)
+
+**File:** `src/macos-host/LFHostApplication.m:13541`
+**Issue:** The rejected-arguments usage message does not list `delete-all`,
+`delete-all-partial`, `save-failure-record`, or `--test-delete-failure` (nor the partial
+fixture's `--test-inspected-bundle` in that mode).
+**Fix:** Add the missing mode names and flags to the usage string.
+
+### IN-07: CMake test comment misstates the prior journey count (carried from prior IN-06)
 
 **File:** `tests/installed-macos-host/CMakeLists.txt:1051`
-**Issue:** The comment says "the prior twenty-four plus save-failure-record, delete-all, and delete-all-partial." The pre-Phase-18 file said eighteen journeys, and this change adds nine (the three named plus save-report-new/existing/cancel/failure, retention-prune, retention-prune-failure), giving 27, which the script enforces. The comment's "prior twenty-four" and its enumeration of additions are both inaccurate.
-**Fix:** Say "the prior eighteen plus nine new save/retention/delete journeys."
+**Issue:** The comment says "the prior twenty-four plus save-failure-record, delete-all, and
+delete-all-partial"; the prior total was eighteen and this phase adds nine journeys (27).
+**Fix:** Say "the prior eighteen plus nine save/retention/delete journeys."
 
-### IN-07: Bundle names use local wall-clock time, so lexical "oldest first" is not strictly chronological
+### IN-08: Bundle names use local wall-clock time, so lexical "oldest first" is not strictly chronological (carried from prior IN-07)
 
-**File:** `src/macos-host/LFHostDiagnostics.m:839-851`, `src/macos-host/LFHostDiagnosticsStore.m:227-231`
-**Issue:** Bundle directory names are formatted with `NSDateFormatter` in the local time zone (`yyyy-MM-dd'T'HH-mm-ss`) and the store sorts them with a lexical compare. Across a DST fall-back (or a manual clock change) wall-clock time repeats or jumps, so a newer bundle can sort before an older one and be pruned first. The store header states "sorted by bundle name (lexical ascending, so oldest first)," which is only true for monotonic local time.
-**Fix:** Include a UTC timestamp or a monotonic/sequence component in the bundle name, or sort by the manifest `started` timestamp instead of the directory name.
+**File:** `src/macos-host/LFHostDiagnostics.m:839-851`, `src/macos-host/LFHostDiagnosticsStore.m:254-259`
+**Issue:** Names are formatted in the local time zone and sorted lexically; across a DST
+fall-back or manual clock change, a newer bundle can sort before an older one and be pruned
+first.
+**Fix:** Include a UTC or monotonic component in the name, or sort by the manifest start time.
 
-### IN-08: Save-folder announcement strips C0/DEL but not Unicode line separators or bidi controls
+### IN-09: Save-folder announcement strips C0/DEL but not Unicode separators or bidi controls (carried from prior IN-08)
 
-**File:** `src/macos-host/LFHostApplication.m:6456-6472`
-**Issue:** `saveFolderDisplayName:` strips characters `< 32` and `127`, but not U+2028/U+2029 or bidirectional control characters. The result is inserted into an accessibility announcement. Phase 17 deliberately rejected Unicode line separators in diagnostics core messages; this path leaves the same class of text-shaping character in user-facing output. The input is a user-chosen folder name, so the risk is limited to the user's own announcement.
-**Fix:** Reject or strip Unicode line/paragraph separators and bidi-format characters in addition to C0 controls.
+**File:** `src/macos-host/LFHostApplication.m:6482-6491`
+**Issue:** `saveFolderDisplayName:` filters characters `< 32` and `127` only, leaving
+U+2028/U+2029 and bidi-format characters in an accessibility announcement.
+**Fix:** Also reject/strip Unicode line/paragraph separators and bidi controls.
+
+### IN-10: Partial-failure test seam says names are "consumed" but they are not
+
+**File:** `src/macos-host/LFHostDiagnosticsStore.h:65-69`, `src/macos-host/LFHostDiagnosticsStore.m:159-170`
+**Issue:** The header says the partial-failure names are "consumed only by delete-all", but
+`gLFStorePartialFailureBundleNames` is never cleared (unlike the forced-failure name, which
+`lf_store_consume_forced_failure` consumes). A repeated delete-all on the same name keeps
+simulating a partial failure. Test-only seam, but the contract comment is wrong.
+**Fix:** Consume/remove the name on first use, or correct the comment.
 
 ---
 
-_Reviewed: 2026-12-10T20:00:00Z_
+_Reviewed: 2026-12-10T21:16:34Z_
 _Reviewer: Claude (gsd-code-reviewer)_
 _Depth: standard_
