@@ -56,8 +56,13 @@ See the [approved requirements](REQUIREMENTS.md), the [v1.5 due diligence](resea
 **Plans:** 3 plans
 
 Plans:
+**Wave 1**
 - [ ] 16-01-PLAN.md — Failure bundle contract: manifest kind, fixed-schema failure.json, last-N ring, fail-closed redaction, verifier coverage.
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 16-02-PLAN.md — Real open-failure capture for content-read, profile-rejection, and session-create, plus alert inspect/reveal.
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 16-03-PLAN.md — Next-launch incomplete-evidence recovery, one-offer preference, menu item, docs contract.
 
 **UI hint**: yes
