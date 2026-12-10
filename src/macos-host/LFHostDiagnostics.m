@@ -342,6 +342,17 @@ static BOOL lf_diag_message_is_path_free(NSString *message) {
       [message containsString:@"~"] || [message containsString:@"://"]) {
     return NO;
   }
+  /* The summary and human report render each message as one physical line and
+     the verifier requires an exact one-line `Message:` field. Reject control
+     characters (newline, CR, tab, NUL, DEL, ...) the same way the neighboring
+     bounded-identity fields do so the writer cannot publish a bundle its own
+     verifier rejects. */
+  for (NSUInteger index = 0U; index < message.length; ++index) {
+    const unichar character = [message characterAtIndex:index];
+    if (character < 0x20U || character == 0x7FU) {
+      return NO;
+    }
+  }
   NSString *lower = [message lowercaseString];
   if ([lower containsString:@"%2f"] || [lower containsString:@"%5c"]) {
     return NO;
