@@ -239,9 +239,14 @@ static BOOL lf_test_complete_with_frames(NSString *root) {
            "complete: summary header");
   LF_CHECK([summary containsString:@"\nStatus: Complete\n"],
            "complete: summary status");
-  LF_CHECK([summary containsString:@"SHA-256 "], "complete: summary digest");
+  LF_CHECK([summary containsString:@"SHA-256"], "complete: summary digest");
+  LF_CHECK([summary containsString:lf_test_digest()],
+           "complete: summary digest value");
   LF_CHECK([summary containsString:@"Frames: 2 (core-output, app-rendered)"],
            "complete: summary frames");
+  for (NSString *line in [summary componentsSeparatedByString:@"\n"]) {
+    LF_CHECK(line.length <= 80U, "complete: summary wrapped at 80 columns");
+  }
   NSDictionary *events =
       lf_test_json([bundle stringByAppendingPathComponent:@"events.json"]);
   LF_CHECK([events[@"events"] count] == 2U, "complete: events document");

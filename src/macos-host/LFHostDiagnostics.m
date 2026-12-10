@@ -38,6 +38,34 @@ static const char *const kLFDiagFrameSelectionRule =
     "first pair immediately, then the first pair at or after ~5 s and ~10 s "
     "elapsed, capped at three pairs";
 
+/* Wrap one logical summary line at a column boundary, breaking at the last
+   space at or before the column and hard-breaking a word longer than it. The
+   verifier reproduces this exact algorithm. */
+static NSArray<NSString *> *lf_diag_wrap_line(NSString *line,
+                                              NSUInteger width) {
+  if (line.length <= width) {
+    return @[ line ];
+  }
+  NSMutableArray<NSString *> *wrapped = [NSMutableArray array];
+  NSString *rest = line;
+  while (rest.length > width) {
+    const NSRange space = [rest rangeOfString:@" "
+                                      options:NSBackwardsSearch
+                                        range:NSMakeRange(0U, width + 1U)];
+    if (space.location == NSNotFound || space.location == 0U) {
+      [wrapped addObject:[rest substringToIndex:width]];
+      rest = [rest substringFromIndex:width];
+    } else {
+      [wrapped addObject:[rest substringToIndex:space.location]];
+      rest = [rest substringFromIndex:space.location + 1U];
+    }
+  }
+  if (rest.length > 0U) {
+    [wrapped addObject:rest];
+  }
+  return wrapped;
+}
+
 #if defined(LF_MACOS_HOST_TESTING)
 static NSURL *gLFDiagRootOverride = nil;
 #endif
@@ -1017,7 +1045,11 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
       @"paths, credentials, or unrelated machine identifiers. It stays on "
       @"this Mac until you choose to share it."];
   [lines addObject:@"To share, attach this folder to your report."];
-  return [[lines componentsJoinedByString:@"\n"]
+  NSMutableArray<NSString *> *physical = [NSMutableArray array];
+  for (NSString *line in lines) {
+    [physical addObjectsFromArray:lf_diag_wrap_line(line, 80U)];
+  }
+  return [[physical componentsJoinedByString:@"\n"]
       stringByAppendingString:@"\n"];
 }
 
