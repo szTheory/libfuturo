@@ -637,6 +637,10 @@ static BOOL lf_test_failure_message_redaction(NSString *root) {
   NSArray<NSString *> *pathMessages = @[
     @"/tmp/game.nes",
     @"game.nes",
+    @"unsupported mapper\nStatus: Complete",
+    @"unsupported mapper\rStatus: Complete",
+    [NSString stringWithFormat:@"unsupported mapper%CStatus: Complete",
+                               (unichar)0x0001],
   ];
   for (NSString *message in pathMessages) {
     NSError *error = nil;
@@ -647,13 +651,24 @@ static BOOL lf_test_failure_message_redaction(NSString *root) {
     NSArray *events = @[ lf_test_failure_event(1U, @"open-failed") ];
     LF_CHECK([writer finalizeFailureWithEvents:events error:&error],
              "failure-message: finalize");
+    NSString *bundle = writer.bundleURL.path;
     NSDictionary *failure =
-        lf_test_json([writer.bundleURL.path
-            stringByAppendingPathComponent:@"failure.json"]);
+        lf_test_json([bundle stringByAppendingPathComponent:@"failure.json"]);
     LF_CHECK(failure[@"core_message"] == nil,
-             "failure-message: path-bearing message omitted");
+             "failure-message: path/control-bearing message omitted");
     LF_CHECK([failure[@"error"][@"code"] isEqual:@3],
              "failure-message: codes retained");
+    NSDictionary *report =
+        lf_test_json([bundle stringByAppendingPathComponent:@"report.json"]);
+    LF_CHECK(report[@"failure"][@"core_message"] == nil,
+             "failure-message: report omits the message");
+    NSString *summary =
+        [NSString stringWithContentsOfFile:
+                      [bundle stringByAppendingPathComponent:@"summary.txt"]
+                                  encoding:NSUTF8StringEncoding
+                                     error:NULL];
+    LF_CHECK(summary != nil && ![summary containsString:@"Message:"],
+             "failure-message: summary has no injected message line");
   }
   NSError *error = nil;
   LFHostDiagnostics *writer = lf_test_failure_writer(
