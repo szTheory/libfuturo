@@ -1283,6 +1283,38 @@ static BOOL lf_test_store_deletion_failure(NSString *parent) {
   return YES;
 }
 
+static BOOL lf_test_store_partial_delete_quarantine(NSString *parent) {
+  /* A deletion that removed some files before failing must leave the remnant
+     under its hidden quarantine name, never under the real bundle name. */
+  NSString *root = lf_test_store_root(parent, @"store-partial-quarantine");
+  LF_CHECK(root != nil, "store-partial-quarantine: root");
+  NSString *bundle =
+      lf_test_store_bundle(root, @"partial-bundle",
+                           @"{\"status\":\"complete\"}", NO);
+  LF_CHECK(bundle != nil, "store-partial-quarantine: bundle");
+  [LFHostDiagnosticsStore
+      setPartialDeletionFailureBundleNamesForTesting:
+          [NSSet setWithObject:@"partial-bundle"]];
+  NSDictionary<NSString *, id> *result = [LFHostDiagnosticsStore
+      deleteAllBundlesUnderRootURL:[NSURL fileURLWithPath:root
+                                               isDirectory:YES]];
+  [LFHostDiagnosticsStore setPartialDeletionFailureBundleNamesForTesting:nil];
+  LF_CHECK([result[@"removed"] unsignedIntegerValue] == 0U,
+           "store-partial-quarantine: not counted as removed");
+  LF_CHECK([result[@"failed"] unsignedIntegerValue] == 1U,
+           "store-partial-quarantine: counted as failed");
+  LF_CHECK(!lf_test_exists(bundle),
+           "store-partial-quarantine: no half-deleted tree under real name");
+  NSArray<NSString *> *entries = lf_test_dir_entries(root);
+  LF_CHECK(entries.count == 1U,
+           "store-partial-quarantine: only the hidden remnant remains");
+  LF_CHECK([entries.firstObject hasPrefix:@".partial-bundle.prune."],
+           "store-partial-quarantine: remnant stays quarantined");
+  LF_CHECK(lf_test_exists(root),
+           "store-partial-quarantine: root kept by the hidden entry");
+  return YES;
+}
+
 static BOOL lf_test_store_absent_and_empty(NSString *parent) {
   NSString *absent = [parent stringByAppendingPathComponent:@"store-absent"];
   const NSUInteger removed = [LFHostDiagnosticsStore
@@ -1596,6 +1628,7 @@ static BOOL lf_test_store_matrix(NSString *root) {
          lf_test_store_incomplete_after_finalized(root) &&
          lf_test_store_protection(root) &&
          lf_test_store_deletion_failure(root) &&
+         lf_test_store_partial_delete_quarantine(root) &&
          lf_test_store_absent_and_empty(root) &&
          lf_test_store_malformed_manifest(root) &&
          lf_test_store_non_bundle_preservation(root) &&
