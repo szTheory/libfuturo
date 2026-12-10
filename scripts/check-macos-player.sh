@@ -1140,7 +1140,7 @@ b[0x14D]=c; pathlib.Path(sys.argv[2]).write_bytes(b)' "$dmg_fixture" "$cgb_fixtu
       /bin/cat "$boundary_log" >&2
       fail "the product-only experimental bundle failed its boundary review"
     }
-  grep -Fq 'product_bundle_boundary: profile=nes-experimental identity=org.libfuturo.player notices=complete test-surface=absent compile-boundary=pass result=pass' \
+  grep -Fq 'product_bundle_boundary: profile=nes-experimental identity=org.libfuturo.player notices=complete test-surface=absent controls=copy,save,delete,inspect exclusions=upload,network,capture,crash-handler launch-capture=idle compile-boundary=pass result=pass' \
     "$boundary_log" || fail "the product-only boundary success marker is missing"
   "$NES_HOST_BUILD/product_app_supervisor" "$product_only_app" \
     > "$NES_PACKAGE_SCRATCH_DIR/product-only-launch.log" 2>&1 ||
