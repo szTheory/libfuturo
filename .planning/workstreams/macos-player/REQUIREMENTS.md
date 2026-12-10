@@ -16,12 +16,12 @@ Requirements for Shareable Player Support Reports. Each maps to a roadmap phase.
 ### Support Report
 
 - [x] **RPT-01**: A user can generate one human-readable support report containing player/build identity, core and profile identity, content digest and bounded byte length, failure stage and error chain, and a bounded recent-event summary.
-- [ ] **RPT-02**: The human report includes a bounded frame-pacing and input-to-present timing summary derived from recorded events, with explicit units and a stated measurement boundary that excludes physical-display and input-to-photon claims.
+- [x] **RPT-02**: The human report includes a bounded frame-pacing and input-to-present timing summary derived from recorded events, with explicit units and a stated measurement boundary that excludes physical-display and input-to-photon claims.
 - [x] **RPT-03**: A versioned machine-readable report is produced alongside the human summary with the same identities, stage, and bounds, so a maintainer or AI assistant can parse it without reading the human text.
 
 ### Sharing
 
-- [ ] **SHR-01**: A user can copy the redacted support summary to the clipboard from the player menu, receives confirmation feedback, and no data leaves the machine.
+- [x] **SHR-01**: A user can copy the redacted support summary to the clipboard from the player menu, receives confirmation feedback, and no data leaves the machine.
 - [ ] **SHR-02**: A user can save the text and JSON report pair to a chosen location through a save panel, with exact confirmation of what was written; cancellation leaves no partial artifacts.
 
 ### Retention
@@ -31,7 +31,7 @@ Requirements for Shareable Player Support Reports. Each maps to a roadmap phase.
 
 ### Privacy and Checks
 
-- [ ] **PRIV-03**: Support reports and failure records exclude ROM/save bytes, raw content paths or filenames, credentials, and unrelated machine identifiers; content is identified only by digest and bounded length, and no upload, network, or screen-capture surface is linked.
+- [x] **PRIV-03**: Support reports and failure records exclude ROM/save bytes, raw content paths or filenames, credentials, and unrelated machine identifiers; content is identified only by digest and bounded length, and no upload, network, or screen-capture surface is linked.
 - [ ] **VER-01**: The canonical installed-player route proves report generation, failure-path capture, clipboard and save output, pruning, and delete-all through injectable seams, with a contract verifier that accepts the new record shapes and rejects malformed, over-limit, or foreign variants.
 - [ ] **VER-02**: Product-boundary checks prove the shipped binary exposes the new controls and approved copy, links no upload/network/capture surface, and keeps the diagnostics test route out of the product.
 
@@ -63,13 +63,13 @@ Which phases cover which requirements. Filled during roadmap creation.
 | FAIL-01 | Phase 16 | Complete |
 | FAIL-02 | Phase 16 | Complete |
 | RPT-01 | Phase 17 | Complete |
-| RPT-02 | Phase 17 | Pending |
+| RPT-02 | Phase 17 | Complete |
 | RPT-03 | Phase 17 | Complete |
-| SHR-01 | Phase 17 | Pending |
+| SHR-01 | Phase 17 | Complete |
 | SHR-02 | Phase 18 | Pending |
 | RET-01 | Phase 18 | Pending |
 | RET-02 | Phase 18 | Pending |
-| PRIV-03 | Phase 17 | Pending |
+| PRIV-03 | Phase 17 | Complete |
 | VER-01 | Phase 18 | Pending |
 | VER-02 | Phase 19 | Pending |
 

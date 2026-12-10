@@ -5,17 +5,17 @@ milestone_name: Shareable Player Support Reports
 current_phase: 17
 current_phase_name: Support Report Generation and Copy
 current_plan: 3
-status: Stopped — provider rate limit before wave 3
-stopped_at: Phase 17 waves 1-2 complete; wave 3 stopped on provider 429
-last_updated: "2026-12-10T16:49:45.206Z"
+status: verifying
+stopped_at: Completed 17-03-PLAN.md
+last_updated: "2026-12-10T17:32:47.648Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 17 execution stopped on provider rate limit before wave 3
-state_head: 4ab28f52c51b9f9880e7dcff647a1714de2eb4be
+last_activity_desc: Phase 17 execution started
+state_head: 77e8c3e10242ce2047baacc6d886547233f13dba
 progress:
   total_phases: 4
   completed_phases: 1
   total_plans: 6
-  completed_plans: 3
+  completed_plans: 6
   percent: 25
 ---
 
@@ -33,9 +33,9 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 ## Current Position
 
 Phase: 17 (Support Report Generation and Copy) — EXECUTING
-Plan: 1 of 3
-Status: Stopped — provider rate limit before wave 3
-Last activity: 2026-12-10 — Phase 17 execution resumed (wave continue)
+Plan: 3 of 3
+Status: Phase complete — ready for verification
+Last activity: 2026-12-10 — Phase 17 execution started
 
 
 ## Progress
@@ -69,11 +69,12 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 | Phase 15 P01 | not-measured | 2 tasks | 7 files |
 | Phase 15 P03 | not-measured | 2 tasks | 3 files |
 | Phase 15 P02 | not-measured | 2 tasks | 3 files |
+| Phase 17 P03 | not-measured | 3 tasks | 9 files |
 
 ## Session Continuity
 
-**Last session:** 2026-12-10 (Phase 17 planning)
-**Stopped At:** Phase 17 waves 1-2 complete; wave 3 stopped on provider 429
+**Last session:** 2026-12-10T17:32:47.558Z
+**Stopped At:** Completed 17-03-PLAN.md
 **Resume File:** None
 **Next actor:** Executor for Phase 17
 **Next command:** $gsd-execute-phase 17 --ws macos-player
@@ -140,6 +141,8 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - [Phase 15]: Branch the diagnostics bundle shape on manifest status plus INCOMPLETE/events.jsonl cross-checks so inconsistent marker/status combinations fail both ways.
 - [Phase 15]: Mirror the writer's exact event-record contract without replay lifecycle ordering because an arbitrary user session has no fixed scenario.
 - [Phase 15]: Verifier is self-contained stdlib-only and reuses only the PNG-reopen approach, not the schema-2 replay report validator.
+- [Phase 17]: A report-write failure never publishes a partial report: a capture stays an interrupted bundle with no report pair and a failure record publishes nothing; the mid-pair stage writes report.json first then removes it.
+- [Phase 17]: Verifier bounds are mechanically tied to the compiled writer by a restricted integer-product parser that fails by constant name on drift.
 
 ## Verified Evidence and Remaining Gates
 
