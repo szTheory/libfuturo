@@ -1,21 +1,16 @@
 ---
 gsd_state_version: "1.0"
-milestone: v1.5
-milestone_name: Player Repro and Diagnostics
-current_plan: 4
-status: Awaiting next milestone
-stopped_at: Phase 15 complete — all phases complete
-last_updated: "2026-12-10T01:57:20.120Z"
+milestone: v1.6
+milestone_name: Shareable Player Support Reports
+status: planning
+last_updated: "2026-12-10T02:26:32.691Z"
 last_activity: 2026-12-09
-last_activity_desc: Milestone v1.5 completed and archived
-state_head: 273885d75e67b1543e05aef16a4bb7aa182c9d67
 progress:
-  total_phases: 3
-  completed_phases: 3
-  total_plans: 8
-  completed_plans: 8
-  percent: 100
-current_phase: 15
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -31,10 +26,11 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 
 ## Current Position
 
-Phase: Milestone v1.5 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-12-09 — Milestone v1.5 completed and archived
+Status: Defining requirements
+Last activity: 2026-12-09 — Milestone v1.6 started
+
 
 ## Progress
 
