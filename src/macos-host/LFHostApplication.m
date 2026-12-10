@@ -2690,7 +2690,15 @@ cleanup:
   if (!recording) {
     return base;
   }
-  return [base stringByAppendingString:@"   ● Diagnostics: Recording"];
+  /* Keep the existing Audio: On|Muted suffix after the diagnostics segment. */
+  const NSRange audio = [base rangeOfString:@"Audio: "
+                                    options:NSBackwardsSearch];
+  if (audio.location == NSNotFound) {
+    return [base stringByAppendingString:@"   ● Diagnostics: Recording"];
+  }
+  return [NSString stringWithFormat:@"%@● Diagnostics: Recording   %@",
+                                    [base substringToIndex:audio.location],
+                                    [base substringFromIndex:audio.location]];
 }
 - (void)applyPresentationForSession:(LFHostSession *)session {
 #if !defined(LF_HOST_PROFILE_PAL)
@@ -2814,8 +2822,15 @@ cleanup:
                          : [self audioFooterTextForMutedState:_audioMuted
                                                    recording:NO];
     if (_diagnosticsRecording) {
-      NSString *plain =
-          [base stringByAppendingString:@"   ● Diagnostics: Recording"];
+      NSString *plain;
+      if (_batterySaveWarningText != nil) {
+        /* The battery warning has no Audio suffix, so append the segment. */
+        plain =
+            [base stringByAppendingString:@"   ● Diagnostics: Recording"];
+      } else {
+        /* Insert the segment before the trailing Audio: On|Muted suffix. */
+        plain = [self audioFooterTextForMutedState:_audioMuted recording:YES];
+      }
       _statusLabel.stringValue = plain;
       NSMutableAttributedString *attributed = [[NSMutableAttributedString alloc]
           initWithString:plain
@@ -2829,7 +2844,7 @@ cleanup:
       }
       _statusLabel.attributedStringValue = attributed;
       _statusLabel.accessibilityLabel =
-          [base stringByAppendingString:@"   Diagnostics: Recording"];
+          [plain stringByReplacingOccurrencesOfString:@"● " withString:@""];
     } else {
       _statusLabel.stringValue = base;
       _statusLabel.accessibilityLabel = base;
@@ -5505,12 +5520,18 @@ cleanup:
         }
         _diagnosticsTestFooterWidthBefore = [self maximumAudioFooterWidth];
         [self toggleDiagnostics:nil];
+        NSString *footer = [self diagnosticsFooterAccessibilityLabelForTest];
+        const NSRange footerDiagnostics =
+            [footer rangeOfString:@"Diagnostics: Recording"];
+        const NSRange footerAudio = [footer rangeOfString:@"Audio:"];
         if (!_diagnosticsActive ||
             ![[self diagnosticsMenuTitleForTest]
                 isEqualToString:@"Stop Diagnostics"] ||
             ![self diagnosticsMenuValidatedForTest] ||
-            ![[self diagnosticsFooterAccessibilityLabelForTest]
-                containsString:@"Diagnostics: Recording"] ||
+            footerDiagnostics.location == NSNotFound ||
+            footerAudio.location == NSNotFound ||
+            /* Audio: On|Muted must stay after the diagnostics segment. */
+            footerDiagnostics.location > footerAudio.location ||
             fabs([self maximumAudioFooterWidth] -
                  _diagnosticsTestFooterWidthBefore) > 0.5) {
           [self finishDiagnosticsTestWithSuccess:NO];
