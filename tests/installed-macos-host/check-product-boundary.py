@@ -70,14 +70,30 @@ REQUIRED_DIAGNOSTICS_COPY = (
     "Diagnostics: Recording",
     "libfuturo/diagnostics",
     "Dismiss Error",
+    "Inspect Incomplete Diagnostics",
+    "Copy Support Report",
+    "Save Support Report",
+    "Delete All Local Diagnostics",
 )
 REQUIRED_DIAGNOSTICS_SELECTORS = (
     "toggleDiagnostics:",
     "setDiagnosticsObserver:",
+    "inspectIncompleteDiagnostics:",
+    "copySupportReport:",
+    "saveSupportReport:",
+    "deleteAllLocalDiagnostics:",
     # The shipped product must reference the real Finder reveal API, not only
     # the test-mode recorder. Test mode suppresses the call, so the positive
     # binary/disassembly assertion is the static evidence for the product path.
     "activateFileViewerSelectingURLs:",
+)
+CRASH_HANDLER_MARKERS = (
+    "Crashpad",
+    "Breakpad",
+    "PLCrashReporter",
+    "Sentry",
+    "NSExceptionHandler",
+    "NSSetUncaughtExceptionHandler",
 )
 CAPTURE_FRAMEWORK_MARKERS = (
     "ScreenCaptureKit",
@@ -226,6 +242,36 @@ def require_absent_capture_network(linked_text: str,
                 "product references a network or socket listener symbol")
 
 
+def require_absent_crash_handler(binary_strings: bytes | str,
+                                 linked_text: str) -> None:
+    strings = (binary_strings.decode("utf-8", errors="replace")
+               if isinstance(binary_strings, (bytes, bytearray))
+               else binary_strings)
+    for marker in CRASH_HANDLER_MARKERS:
+        require(marker not in strings and marker not in linked_text,
+                "binary-crash-handler",
+                f"product contains a crash-handler marker: {marker}")
+
+
+def require_launch_idle(disassembly: str) -> None:
+    capture_symbol = "_objc_msgSend$startDiagnosticsCapture"
+    for method in ("applicationDidFinishLaunching:", "startHost"):
+        body = method_disassembly(disassembly, method) or ""
+        for forbidden in (
+            capture_symbol,
+            "_objc_msgSend$toggleDiagnostics:",
+            "_objc_msgSend$diagnosticsRootURLCreatingIfNeeded:",
+        ):
+            require(forbidden not in body, "binary-launch-capture",
+                    f"{method} references {forbidden} at launch")
+    total = disassembly.count(capture_symbol)
+    toggle = method_disassembly(disassembly, "toggleDiagnostics:") or ""
+    require(total == 1, "binary-launch-capture",
+            f"expected exactly one {capture_symbol} reference, found {total}")
+    require(toggle.count(capture_symbol) == 1, "binary-launch-capture",
+            f"{capture_symbol} is not referenced only from toggleDiagnostics:")
+
+
 def inspect_product_behavior(executable: Path, binary_strings: bytes,
                              dual_profile: bool,
                              experimental_nes: bool,
@@ -281,6 +327,27 @@ def inspect_product_behavior(executable: Path, binary_strings: bytes,
     require("_objc_msgSend$setDiagnosticsObserver:" in disassembly,
             "binary-diagnostics-method",
             "the diagnostics observer seam is not reachable from the product")
+
+    support_controls = (
+        ("inspectIncompleteDiagnostics:", "revealDiagnosticsBundleURL:",
+         "Inspect Incomplete Diagnostics does not reveal the bundle"),
+        ("copySupportReport:", "performSupportReportCopy",
+         "Copy Support Report does not copy the report pair"),
+        ("saveSupportReport:", "presentSavePanel",
+         "Save Support Report does not present the save panel"),
+        ("deleteAllLocalDiagnostics:", "deleteAllBundlesUnderRootURL:",
+         "Delete All Local Diagnostics does not delete the bundles"),
+    )
+    for selector, call, detail in support_controls:
+        body = method_disassembly(disassembly, selector)
+        require(body is not None, "binary-diagnostics-method",
+                f"{selector} has no compiled implementation")
+        require_call(body, call, "binary-diagnostics-method", detail)
+        require_call(body, "disarmDeleteAll", "binary-diagnostics-method",
+                     f"{selector} does not disarm the pending delete")
+
+    require_launch_idle(disassembly)
+
     require("initWithFrameHandler:callbackQueue:clock:observer:outputAllocator:audioOutput:"
             not in disassembly, "binary-test-selector",
             "product disassembly references the forbidden test initializer")
@@ -485,6 +552,7 @@ def inspect_bundle(bundle: Path, profile: str = "api7",
             "binary-inspection",
             "could not inspect product imported symbols")
     require_absent_capture_network(linked.stdout, symbols_result.stdout)
+    require_absent_crash_handler(binary_strings, linked.stdout)
 
 
 def compile_command_text(entry: dict[str, object]) -> str:
@@ -721,6 +789,34 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
                             b"activateFileViewerSelectingURLs:", b""))
         mutation_count += 1
 
+        expect_mutation(bundle, profile, "missing support-report copy",
+                        "binary-diagnostics-copy",
+                        product_binary.replace(b"Copy Support Report", b""))
+        mutation_count += 1
+
+        expect_mutation(bundle, profile, "stripped support-report selector",
+                        "binary-diagnostics-selector",
+                        product_binary.replace(b"copySupportReport:", b""))
+        mutation_count += 1
+
+        expect_check_failure(
+            "reintroduced crash handler",
+            "binary-crash-handler",
+            lambda: require_absent_crash_handler(b"Crashpad", ""))
+        mutation_count += 1
+
+        launch_capture_disassembly = (
+            "-[LFHostApplicationDelegate applicationDidFinishLaunching:]:\n"
+            "0000000000000000\t_objc_msgSend$startDiagnosticsCapture\n"
+            "-[LFHostApplicationDelegate toggleDiagnostics:]:\n"
+            "0000000000000000\t_objc_msgSend$disarmDeleteAll\n"
+        )
+        expect_check_failure(
+            "launch-time capture",
+            "binary-launch-capture",
+            lambda: require_launch_idle(launch_capture_disassembly))
+        mutation_count += 1
+
         require(compile_commands.is_file(), "calibration",
                 "compile_commands.json is unavailable for calibration")
         entries = json.loads(compile_commands.read_text(encoding="utf-8"))
@@ -806,7 +902,9 @@ def main() -> int:
             print(
                 f"product_bundle_boundary: profile={args.profile} "
                 f"identity={expected['bundle_identifier']} notices=complete "
-                "test-surface=absent compile-boundary=pass result=pass"
+                "test-surface=absent controls=copy,save,delete,inspect "
+                "exclusions=upload,network,capture,crash-handler "
+                "launch-capture=idle compile-boundary=pass result=pass"
             )
     except BoundaryFailure as error:
         print(f"product_bundle_boundary: {error.category}: {error}", file=sys.stderr)
