@@ -1046,7 +1046,7 @@ if(BUILD_TESTING)
         )
         set_tests_properties(native_diagnostics PROPERTIES
           PASS_REGULAR_EXPRESSION "native_diagnostics: result=pass"
-          # seventeen journeys (the fifteen Phase 16 journeys plus copy-report and copy-report-failure); measured wall time for seventeen journeys: 27.3 s locally; each journey allows up to 30 s for a result plus termination/cleanup, so TIMEOUT 900 leaves wide headroom for slow hosts and teardown.
+          # eighteen journeys (the prior seventeen plus report-write-failure); measured wall time for eighteen journeys: 23.5 s locally; each journey allows up to 30 s for a result plus termination/cleanup, so TIMEOUT 900 leaves wide headroom for slow hosts and teardown.
           TIMEOUT 900
           RESOURCE_LOCK native_app
         )

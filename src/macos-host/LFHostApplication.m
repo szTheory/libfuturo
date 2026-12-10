@@ -163,6 +163,7 @@ typedef NS_ENUM(NSUInteger, LFHostTestDiagnosticsMode) {
   LFHostTestDiagnosticsModeRecoveryAbsentRoot = 15,
   LFHostTestDiagnosticsModeCopyReport = 16,
   LFHostTestDiagnosticsModeCopyReportFailure = 17,
+  LFHostTestDiagnosticsModeReportWriteFailure = 18,
 };
 #endif
 
@@ -5841,6 +5842,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   _errorAlert = alert;
 #if defined(LF_MACOS_HOST_TESTING)
   if (self.testDiagnosticsMode == LFHostTestDiagnosticsModeWriteFailure ||
+      self.testDiagnosticsMode ==
+          LFHostTestDiagnosticsModeReportWriteFailure ||
       self.testDiagnosticsMode == LFHostTestDiagnosticsModeStartFailure ||
       self.testDiagnosticsMode == LFHostTestDiagnosticsModeRevealFailure) {
     _diagnosticsTestSawAlert = YES;
@@ -6732,6 +6735,76 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         } else if (phaseElapsed >= 5.0) {
           [self finishDiagnosticsTestWithSuccess:NO];
         }
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeReportWriteFailure: {
+      if (_diagnosticsTestPhase == 0U) {
+        if (![self canStartDiagnostics]) {
+          if (phaseElapsed >= 12.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        [self toggleDiagnostics:nil];
+        if (!_diagnosticsActive || _diagnostics == nil) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        /* Wait for at least one recorded event (or a short first-checkpoint
+           grace) so the interrupted bundle has a readable sidecar. */
+        NSUInteger recordedEvents = 0U;
+        @synchronized(self) {
+          recordedEvents = _diagnosticsEventSequence;
+        }
+        if (recordedEvents == 0U && phaseElapsed < 0.5) {
+          return;
+        }
+        if (!_diagnosticsActive || _diagnostics == nil) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        /* Inject a report-write failure immediately before stopping: the
+           finalize must abandon the capture as interrupted evidence. */
+        [_diagnostics setReportWriteFailureForTesting:YES];
+        [self toggleDiagnostics:nil];
+        _diagnosticsTestPhase = 2U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 2U) {
+        if (_diagnosticsActive || _diagnostics != nil) {
+          if (phaseElapsed >= 5.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        NSURL *bundleURL = _diagnosticsLastBundleURL;
+        NSFileManager *manager = [NSFileManager defaultManager];
+        const BOOL reportPairAbsent =
+            bundleURL != nil &&
+            ![manager
+                fileExistsAtPath:[bundleURL.path
+                                     stringByAppendingPathComponent:
+                                         @"report.json"]] &&
+            ![manager
+                fileExistsAtPath:[bundleURL.path
+                                     stringByAppendingPathComponent:
+                                         @"report.txt"]];
+        const BOOL passed =
+            !_diagnosticsLastFinalizeSucceeded && _diagnosticsTestSawAlert &&
+            _errorAlert != nil &&
+            [_errorAlert.messageText isEqualToString:@"Diagnostics stopped"] &&
+            [self diagnosticsBundleIsInterruptedAtURL:bundleURL] &&
+            reportPairAbsent;
+        [self finishDiagnosticsTestWithSuccess:passed];
+        _diagnosticsTestPhase = 3U;
         return;
       }
       return;
@@ -11287,6 +11360,8 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testDiagnosticsMode = LFHostTestDiagnosticsModeCopyReport;
       } else if (strcmp(mode, "copy-report-failure") == 0) {
         *testDiagnosticsMode = LFHostTestDiagnosticsModeCopyReportFailure;
+      } else if (strcmp(mode, "report-write-failure") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeReportWriteFailure;
       } else {
         return NO;
       }
@@ -11725,6 +11800,8 @@ static NSString *lf_diagnostics_test_mode_name(LFHostTestDiagnosticsMode mode) {
       return @"copy-report";
     case LFHostTestDiagnosticsModeCopyReportFailure:
       return @"copy-report-failure";
+    case LFHostTestDiagnosticsModeReportWriteFailure:
+      return @"report-write-failure";
     case LFHostTestDiagnosticsModeNone:
       return @"none";
   }
