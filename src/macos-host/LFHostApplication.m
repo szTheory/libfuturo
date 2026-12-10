@@ -1849,6 +1849,11 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   void (^_diagnosticsRevealRecorder)(NSString *path);
   BOOL _hasPendingDiagnosticsAlert;
   LFDiagnosticsAlertKind _pendingDiagnosticsAlertKind;
+#if defined(LF_MACOS_HOST_TESTING)
+  /* Suppress alert presentation during a deliberately failed start so the
+     journey can keep driving the app without a modal sheet. */
+  BOOL _testSuppressDiagnosticsAlerts;
+#endif
   /* Session-independent open-failure witness: a bounded last-N event ring per
      open attempt and the bundle the last failed open produced. */
   NSMutableArray<NSDictionary<NSString *, id> *> *_failureEventRing;
@@ -5864,7 +5869,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       [self diagnosticsFooterAccessibilityLabelForTest];
 #endif
   (void)[LFHostDiagnosticsStore pruneRootURL:rootURL
-                                leavingAtMost:9U
+                                leavingAtMost:10U
                                   protecting:protecting];
 #if defined(LF_MACOS_HOST_TESTING)
   _testPruneAnnouncementDelta =
@@ -5942,6 +5947,11 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 }
 
 - (void)presentDiagnosticsAlert:(LFDiagnosticsAlertKind)kind {
+#if defined(LF_MACOS_HOST_TESTING)
+  if (_testSuppressDiagnosticsAlerts) {
+    return;
+  }
+#endif
   if (_window == nil) {
     return;
   }
@@ -6193,40 +6203,41 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                     coreMessage:error.localizedDescription
                          error:&initError];
     if (writer != nil) {
-      /* Prune only after the replacement failure bundle exists, so a failed
-         init never deletes older evidence without a replacement. The new and
-         inspected bundles are protected. */
-      NSMutableArray<NSURL *> *protecting = [NSMutableArray array];
-      if (_inspectedDiagnosticsBundleURL != nil) {
-        [protecting addObject:_inspectedDiagnosticsBundleURL];
-      }
-      [protecting addObject:writer.bundleURL];
-#if defined(LF_MACOS_HOST_TESTING)
-      const NSUInteger pruneAnnouncementsBefore =
-          [self accessibilityAnnouncementCountForTest];
-      NSString *pruneFooterBefore =
-          [self diagnosticsFooterAccessibilityLabelForTest];
-#endif
-      (void)[LFHostDiagnosticsStore pruneRootURL:rootURL
-                                    leavingAtMost:9U
-                                      protecting:protecting];
-#if defined(LF_MACOS_HOST_TESTING)
-      _testPruneAnnouncementDelta =
-          [self accessibilityAnnouncementCountForTest] -
-          pruneAnnouncementsBefore;
-      NSString *pruneFooterAfter =
-          [self diagnosticsFooterAccessibilityLabelForTest];
-      _testPruneFooterChanged = !(pruneFooterBefore == pruneFooterAfter ||
-                                  [pruneFooterBefore
-                                      isEqualToString:pruneFooterAfter]);
-      _testPruneRecorded = YES;
-#endif
       NSError *finalizeError = nil;
       if ([writer finalizeFailureWithEvents:events error:&finalizeError]) {
         @synchronized(self) {
           _lastOpenFailureBundleURL = writer.bundleURL;
           _lastSupportReportBundleURL = writer.bundleURL;
         }
+        /* Prune only after the replacement failure bundle is finalized and
+           enumerable, so a failed init or finalize never deletes older
+           evidence without a replacement. The new and inspected bundles are
+           protected, and the cap includes the new bundle. */
+        NSMutableArray<NSURL *> *protecting = [NSMutableArray array];
+        if (_inspectedDiagnosticsBundleURL != nil) {
+          [protecting addObject:_inspectedDiagnosticsBundleURL];
+        }
+        [protecting addObject:writer.bundleURL];
+#if defined(LF_MACOS_HOST_TESTING)
+        const NSUInteger pruneAnnouncementsBefore =
+            [self accessibilityAnnouncementCountForTest];
+        NSString *pruneFooterBefore =
+            [self diagnosticsFooterAccessibilityLabelForTest];
+#endif
+        (void)[LFHostDiagnosticsStore pruneRootURL:rootURL
+                                      leavingAtMost:10U
+                                        protecting:protecting];
+#if defined(LF_MACOS_HOST_TESTING)
+        _testPruneAnnouncementDelta =
+            [self accessibilityAnnouncementCountForTest] -
+            pruneAnnouncementsBefore;
+        NSString *pruneFooterAfter =
+            [self diagnosticsFooterAccessibilityLabelForTest];
+        _testPruneFooterChanged = !(pruneFooterBefore == pruneFooterAfter ||
+                                    [pruneFooterBefore
+                                        isEqualToString:pruneFooterAfter]);
+        _testPruneRecorded = YES;
+#endif
       }
     }
   }
@@ -8458,16 +8469,23 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         /* Negative path: when the replacement writer cannot initialize, older
            evidence must not be pruned. Force the init failure through the
            diagnostics root override; the app-visible root is untouched. */
+        const NSUInteger countBeforeFailedStart =
+            [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL].count;
         [LFHostDiagnostics
             setDiagnosticsRootURLForTesting:
                 [NSURL fileURLWithPath:
                            @"/dev/null/libfuturo-diagnostics-invalid"]];
+        _testSuppressDiagnosticsAlerts = YES;
         [self toggleDiagnostics:nil];
         const BOOL failedStart = !_diagnosticsActive && _diagnostics == nil;
-        [LFHostDiagnostics setDiagnosticsRootURLForTesting:nil];
+        _testSuppressDiagnosticsAlerts = NO;
+        [LFHostDiagnostics
+            setDiagnosticsRootURLForTesting:
+                [NSURL fileURLWithPath:self.testDiagnosticsRootPath
+                           isDirectory:YES]];
         const NSUInteger countAfterFailedStart =
             [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL].count;
-        if (!failedStart || countAfterFailedStart != 10U) {
+        if (!failedStart || countAfterFailedStart != countBeforeFailedStart) {
           [self finishDiagnosticsTestWithSuccess:NO];
           return;
         }
