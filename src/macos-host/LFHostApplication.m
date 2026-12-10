@@ -153,6 +153,7 @@ typedef NS_ENUM(NSUInteger, LFHostTestDiagnosticsMode) {
   LFHostTestDiagnosticsModeQuitFinalize = 6,
   LFHostTestDiagnosticsModeOpenWhileRecording = 7,
   LFHostTestDiagnosticsModeCloseFinalize = 8,
+  LFHostTestDiagnosticsModeRevealFailure = 9,
 };
 #endif
 
@@ -1714,6 +1715,8 @@ cleanup:
   NSString *_diagnosticsTestRevealedPath;
   NSURL *_diagnosticsTestFirstBundleURL;
   CGFloat _diagnosticsTestFooterWidthBefore;
+  CGFloat _diagnosticsTestMinimumWidthBefore;
+  BOOL _diagnosticsRevealFailureForTesting;
   BOOL _testCancelWasIdle;
   BOOL _testFlowFailed;
   BOOL _productionViewCheckFinished;
@@ -5291,7 +5294,12 @@ cleanup:
 #if defined(LF_MACOS_HOST_TESTING)
   /* A supervised test journey must never open a real Finder window on its
      temp bundle. The injected recorder stands in for the reveal and the
-     journey asserts it fired; treat the reveal as successful. */
+     journey asserts it fired; treat the reveal as successful unless the
+     journey explicitly forces the reveal-failure branch. */
+  if (_diagnosticsRevealFailureForTesting) {
+    [self presentDiagnosticsAlert:LFDiagnosticsAlertRevealFailure];
+    return NO;
+  }
   return YES;
 #else
   NSFileManager *manager = [NSFileManager defaultManager];
@@ -5348,7 +5356,8 @@ cleanup:
   _errorAlert = alert;
 #if defined(LF_MACOS_HOST_TESTING)
   if (self.testDiagnosticsMode == LFHostTestDiagnosticsModeWriteFailure ||
-      self.testDiagnosticsMode == LFHostTestDiagnosticsModeStartFailure) {
+      self.testDiagnosticsMode == LFHostTestDiagnosticsModeStartFailure ||
+      self.testDiagnosticsMode == LFHostTestDiagnosticsModeRevealFailure) {
     _diagnosticsTestSawAlert = YES;
   }
 #endif
@@ -5391,9 +5400,73 @@ cleanup:
   return _statusLabel.accessibilityLabel;
 }
 
+/* Geometry-level no-clip assertion: the footer's rendered content must fit the
+   label frame without wrapping or truncation. Pixel rendering is intentionally
+   not sampled here; the frame width is derived from maximumAudioFooterWidth so
+   the geometry assertion covers the minimum-window-width case. */
+- (BOOL)diagnosticsFooterLabelFitsForTest {
+  if (_statusLabel == nil || _statusLabel.frame.size.width <= 0.0) {
+    return NO;
+  }
+  const CGFloat frameWidth = _statusLabel.frame.size.width;
+  const CGFloat frameHeight = _statusLabel.frame.size.height;
+  const CGSize fitting = _statusLabel.fittingSize;
+  const NSAttributedString *attributed = _statusLabel.attributedStringValue;
+  NSRect attributedBounds = NSZeroRect;
+  if (attributed.length > 0U) {
+    attributedBounds = [attributed
+        boundingRectWithSize:NSMakeSize(1.0e7, 1.0e7)
+                     options:(NSStringDrawingUsesLineFragmentOrigin |
+                              NSStringDrawingUsesFontLeading)];
+  }
+  const CGFloat attributedWidth =
+      attributed.length > 0U ? NSWidth(attributedBounds) : fitting.width;
+  const CGFloat attributedHeight =
+      attributed.length > 0U ? NSHeight(attributedBounds) : fitting.height;
+  const CGFloat epsilon = 1.0;
+  return fitting.width <= frameWidth + epsilon &&
+         attributedWidth <= frameWidth + epsilon &&
+         fitting.height <= frameHeight + epsilon &&
+         attributedHeight <= frameHeight + epsilon;
+}
+
 - (void)setDiagnosticsRevealRecorderForTesting:
     (void (^)(NSString *))recorder {
   _diagnosticsRevealRecorder = [recorder copy];
+}
+
+- (void)setDiagnosticsRevealFailureForTesting:(BOOL)fail {
+  _diagnosticsRevealFailureForTesting = fail;
+}
+
+- (BOOL)diagnosticsErrorAlertIsPresentedForTest {
+  return _errorAlert != nil;
+}
+
+- (NSString *)diagnosticsErrorAlertTitleForTest {
+  return _errorAlert.messageText;
+}
+
+- (NSUInteger)diagnosticsErrorAlertButtonCountForTest {
+  return _errorAlert.buttons.count;
+}
+
+- (NSString *)diagnosticsErrorAlertButtonTitleForTest {
+  return _errorAlert.buttons.count > 0U
+             ? _errorAlert.buttons.firstObject.title
+             : nil;
+}
+
+- (BOOL)hasPendingDiagnosticsAlertForTest {
+  return _hasPendingDiagnosticsAlert;
+}
+
+/* Mirror the Dismiss Error button so a journey can drive the queued-alert
+   presentation order without synthesizing a click event. */
+- (void)dismissDiagnosticsErrorAlertForTesting {
+  if (_errorAlert != nil && _errorAlert.buttons.count > 0U) {
+    [_errorAlert.buttons.firstObject performClick:nil];
+  }
 }
 
 - (NSString *)lastAccessibilityAnnouncementForTest {
@@ -5535,11 +5608,30 @@ cleanup:
           return;
         }
         _diagnosticsTestFooterWidthBefore = [self maximumAudioFooterWidth];
+        _diagnosticsTestMinimumWidthBefore = _window.contentMinSize.width;
         [self toggleDiagnostics:nil];
         NSString *footer = [self diagnosticsFooterAccessibilityLabelForTest];
         const NSRange footerDiagnostics =
             [footer rangeOfString:@"Diagnostics: Recording"];
         const NSRange footerAudio = [footer rangeOfString:@"Audio:"];
+        const BOOL recordingFooterFits = [self diagnosticsFooterLabelFitsForTest];
+        /* Mute through the same action the player uses; while recording the
+           footer must keep the recording segment before the Audio: suffix and
+           stay inside its frame without clipping or wrapping. */
+        [self toggleAudioMute:nil];
+        NSString *mutedFooter = [self diagnosticsFooterAccessibilityLabelForTest];
+        const NSRange mutedDiagnostics =
+            [mutedFooter rangeOfString:@"Diagnostics: Recording"];
+        const NSRange mutedAudio = [mutedFooter rangeOfString:@"Audio: Muted"];
+        const BOOL mutedFooterFits = [self diagnosticsFooterLabelFitsForTest];
+        const BOOL mutedWidthUnchanged =
+            fabs([self maximumAudioFooterWidth] -
+                 _diagnosticsTestFooterWidthBefore) <= 0.5;
+        const BOOL minimumWidthUnchanged =
+            fabs(_window.contentMinSize.width -
+                 _diagnosticsTestMinimumWidthBefore) <= 0.5;
+        [self toggleAudioMute:nil];
+        const BOOL unmutedFooterFits = [self diagnosticsFooterLabelFitsForTest];
         if (!_diagnosticsActive ||
             ![[self diagnosticsMenuTitleForTest]
                 isEqualToString:@"Stop Diagnostics"] ||
@@ -5548,8 +5640,15 @@ cleanup:
             footerAudio.location == NSNotFound ||
             /* Audio: On|Muted must stay after the diagnostics segment. */
             footerDiagnostics.location > footerAudio.location ||
-            fabs([self maximumAudioFooterWidth] -
-                 _diagnosticsTestFooterWidthBefore) > 0.5) {
+            !recordingFooterFits ||
+            mutedDiagnostics.location == NSNotFound ||
+            mutedAudio.location == NSNotFound ||
+            /* The muted footer keeps the diagnostics segment before Audio: Muted. */
+            mutedDiagnostics.location > mutedAudio.location ||
+            !mutedFooterFits ||
+            !unmutedFooterFits ||
+            !mutedWidthUnchanged ||
+            !minimumWidthUnchanged) {
           [self finishDiagnosticsTestWithSuccess:NO];
           return;
         }
@@ -5880,6 +5979,150 @@ cleanup:
              NSApp terminate:) so applicationShouldTerminate: runs with
              _closeReady already set and must still finalize the capture. */
           [_window performClose:nil];
+        }
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeRevealFailure: {
+      if (_diagnosticsTestPhase == 0U) {
+        if (![self canStartDiagnostics]) {
+          return;
+        }
+        [self setDiagnosticsRevealFailureForTesting:YES];
+        [self toggleDiagnostics:nil];
+        if (!_diagnosticsActive) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        NSUInteger events = 0U;
+        @synchronized(self) {
+          events = _diagnosticsEventSequence;
+        }
+        if (events >= 5U || phaseElapsed >= 1.0) {
+          /* User stop finalizes a complete bundle and then forces the reveal
+             failure: the saved-but-not-revealed alert must be presented. */
+          [self toggleDiagnostics:nil];
+          _diagnosticsTestPhase = 2U;
+          _diagnosticsTestPhaseStartNS = now;
+        }
+        return;
+      }
+      if (_diagnosticsTestPhase == 2U) {
+        if ([self diagnosticsErrorAlertIsPresentedForTest]) {
+          const BOOL passed =
+              !_diagnosticsActive && _diagnosticsLastFinalizeSucceeded &&
+              [[self diagnosticsMenuTitleForTest]
+                  isEqualToString:@"Start Diagnostics"] &&
+              ![[self diagnosticsFooterAccessibilityLabelForTest]
+                  containsString:@"Diagnostics: Recording"] &&
+              [self diagnosticsBundleIsCompleteAtURL:_diagnosticsLastBundleURL
+                                      expectedStatus:@"complete"] &&
+              _diagnosticsTestRevealRecorded &&
+              /* The reveal-failure alert is presented, not silently dropped. */
+              [[self diagnosticsErrorAlertTitleForTest]
+                  isEqualToString:@"Diagnostics saved"] &&
+              [self diagnosticsErrorAlertButtonCountForTest] == 1U &&
+              [[self diagnosticsErrorAlertButtonTitleForTest]
+                  isEqualToString:@"Dismiss Error"];
+          if (!passed) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+          _diagnosticsTestFirstBundleURL = _diagnosticsLastBundleURL;
+          [self dismissDiagnosticsErrorAlertForTesting];
+          _diagnosticsTestPhase = 3U;
+          _diagnosticsTestPhaseStartNS = now;
+          return;
+        }
+        if (phaseElapsed >= 5.0) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+        }
+        return;
+      }
+      if (_diagnosticsTestPhase == 3U) {
+        if ([self diagnosticsErrorAlertIsPresentedForTest] ||
+            [self hasPendingDiagnosticsAlertForTest]) {
+          if (phaseElapsed >= 3.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        if (![self canStartDiagnostics]) {
+          if (phaseElapsed >= 3.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        /* Second capture: force a write failure while the reveal also fails so
+           the write-failure alert is presented first and the reveal-failure
+           alert is queued rather than dropped. */
+        [self setDiagnosticsRevealFailureForTesting:YES];
+        [self toggleDiagnostics:nil];
+        if (!_diagnosticsActive) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestPhase = 4U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 4U) {
+        if (_diagnosticsActive && phaseElapsed >= 0.25) {
+          [_diagnostics failNextWriteForTesting];
+          _diagnosticsTestPhase = 5U;
+          _diagnosticsTestPhaseStartNS = now;
+        }
+        return;
+      }
+      if (_diagnosticsTestPhase == 5U) {
+        if ([self diagnosticsErrorAlertIsPresentedForTest]) {
+          const BOOL firstAlertPassed =
+              [[self diagnosticsErrorAlertTitleForTest]
+                  isEqualToString:@"Diagnostics stopped"] &&
+              [self diagnosticsErrorAlertButtonCountForTest] == 1U &&
+              [[self diagnosticsErrorAlertButtonTitleForTest]
+                  isEqualToString:@"Dismiss Error"] &&
+              /* The reveal-failure alert is queued behind the current sheet. */
+              [self hasPendingDiagnosticsAlertForTest];
+          if (!firstAlertPassed) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+          [self dismissDiagnosticsErrorAlertForTesting];
+          _diagnosticsTestPhase = 6U;
+          _diagnosticsTestPhaseStartNS = now;
+          return;
+        }
+        if (!_diagnosticsActive && phaseElapsed >= 5.0) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+        }
+        return;
+      }
+      if (_diagnosticsTestPhase == 6U) {
+        if ([self diagnosticsErrorAlertIsPresentedForTest]) {
+          /* The queued reveal-failure alert is presented after the first sheet
+             dismisses, with the same single Dismiss Error button. */
+          const BOOL passed =
+              [[self diagnosticsErrorAlertTitleForTest]
+                  isEqualToString:@"Diagnostics saved"] &&
+              [self diagnosticsErrorAlertButtonCountForTest] == 1U &&
+              [[self diagnosticsErrorAlertButtonTitleForTest]
+                  isEqualToString:@"Dismiss Error"] &&
+              ![self hasPendingDiagnosticsAlertForTest] &&
+              [self diagnosticsBundleIsInterruptedAtURL:
+                        _diagnosticsLastBundleURL];
+          [self finishDiagnosticsTestWithSuccess:passed];
+          _diagnosticsTestPhase = 7U;
+          return;
+        }
+        if (phaseElapsed >= 5.0) {
+          [self finishDiagnosticsTestWithSuccess:NO];
         }
         return;
       }
@@ -9650,6 +9893,8 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testDiagnosticsMode = LFHostTestDiagnosticsModeOpenWhileRecording;
       } else if (strcmp(mode, "close-finalize") == 0) {
         *testDiagnosticsMode = LFHostTestDiagnosticsModeCloseFinalize;
+      } else if (strcmp(mode, "reveal-failure") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeRevealFailure;
       } else {
         return NO;
       }
@@ -10019,6 +10264,8 @@ static NSString *lf_diagnostics_test_mode_name(LFHostTestDiagnosticsMode mode) {
       return @"open-while-recording";
     case LFHostTestDiagnosticsModeCloseFinalize:
       return @"close-finalize";
+    case LFHostTestDiagnosticsModeRevealFailure:
+      return @"reveal-failure";
     case LFHostTestDiagnosticsModeNone:
       return @"none";
   }
@@ -10159,7 +10406,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
       lf_append_test_progress([NSString
           stringWithFormat:@"app-start: arguments=rejected argc=%d\n", argc]);
       (void)fprintf(stderr,
-                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path] [--content path --test-diagnostics success|limit|write-failure|interrupt|start-failure|quit-finalize|open-while-recording|close-finalize [--test-diagnostics-root path] --test-result-file path]\n");
+                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path] [--content path --test-diagnostics success|limit|write-failure|interrupt|start-failure|quit-finalize|open-while-recording|close-finalize|reveal-failure [--test-diagnostics-root path] --test-result-file path]\n");
       return EXIT_FAILURE;
     }
     lf_test_result_path = testResultPath;
