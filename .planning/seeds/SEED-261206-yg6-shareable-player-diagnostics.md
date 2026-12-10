@@ -6,6 +6,10 @@ planted_during: v1.3 — Linux Profile-Aware Reference Host, milestone closeout
 trigger_when: when selecting a player dogfooding milestone or designing user-facing support for player errors and crashes
 scope: unknown; likely a staged player diagnostics and shareable support-report capability
 provenance: Maintainer direction during LibFuturo player dogfooding on 2026-12-06; captured as future work, not a current milestone change
+audit_acknowledged:
+  milestone: v1.6
+  at: 2026-12-10
+  status: dormant
 ---
 
 # SEED-261206-yg6: Shareable, AI-ready player diagnostics and crash reports
