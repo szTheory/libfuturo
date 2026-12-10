@@ -5610,6 +5610,11 @@ cleanup:
         _diagnosticsTestFooterWidthBefore = [self maximumAudioFooterWidth];
         _diagnosticsTestMinimumWidthBefore = _window.contentMinSize.width;
         [self toggleDiagnostics:nil];
+        /* Shrink to the minimum content size so the no-clip assertion covers
+           the worst-case window width, then force layout for the label frame. */
+        [_window setContentSize:NSMakeSize(_window.contentMinSize.width,
+                                           _window.contentMinSize.height)];
+        [_window.contentView layoutSubtreeIfNeeded];
         NSString *footer = [self diagnosticsFooterAccessibilityLabelForTest];
         const NSRange footerDiagnostics =
             [footer rangeOfString:@"Diagnostics: Recording"];
