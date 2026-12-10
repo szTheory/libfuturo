@@ -4,13 +4,13 @@ milestone: v1.6
 milestone_name: Shareable Player Support Reports
 current_phase: 17
 current_phase_name: Support Report Generation and Copy
-current_plan: 1
-status: executing
-stopped_at: Phase 16 complete, ready to plan Phase 17
-last_updated: "2026-12-10T16:00:05.701Z"
+current_plan: 3
+status: Stopped — provider rate limit before wave 3
+stopped_at: Phase 17 waves 1-2 complete; wave 3 stopped on provider 429
+last_updated: "2026-12-10T16:49:45.206Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 17 execution resumed (wave continue)
-state_head: b26735a55891f33700a12384aded89724ad0eab2
+last_activity_desc: Phase 17 execution stopped on provider rate limit before wave 3
+state_head: 4ab28f52c51b9f9880e7dcff647a1714de2eb4be
 progress:
   total_phases: 4
   completed_phases: 1
@@ -34,7 +34,7 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 
 Phase: 17 (Support Report Generation and Copy) — EXECUTING
 Plan: 1 of 3
-Status: Executing Phase 17
+Status: Stopped — provider rate limit before wave 3
 Last activity: 2026-12-10 — Phase 17 execution resumed (wave continue)
 
 
@@ -43,7 +43,7 @@ Last activity: 2026-12-10 — Phase 17 execution resumed (wave continue)
 **Progress:** [███░░░░░░░] 25%
 **Phases Complete:** 0 of 4
 **Plans Complete:** 0 of 0 total v1.6 plans.
-**Current Plan:** 1
+**Current Plan:** 3
 
 ## Performance Metrics
 
@@ -73,7 +73,7 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 ## Session Continuity
 
 **Last session:** 2026-12-10 (Phase 17 planning)
-**Stopped At:** Phase 17 planned, ready to execute
+**Stopped At:** Phase 17 waves 1-2 complete; wave 3 stopped on provider 429
 **Resume File:** None
 **Next actor:** Executor for Phase 17
 **Next command:** $gsd-execute-phase 17 --ws macos-player
