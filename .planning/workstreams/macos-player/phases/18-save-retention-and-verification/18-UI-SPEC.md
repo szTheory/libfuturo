@@ -1,7 +1,7 @@
 ---
 phase: "18"
 slug: "save-retention-and-verification"
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: "2026-12-10"
@@ -110,14 +110,14 @@ Accent reserved for: **the existing single `●` recording indicator in the foot
 | Save panel default folder name | `support-report-YYYYMMDD-HHMMSS` (local time, hyphens in the date, no colons) |
 | Save success announcement | `Saved report.txt and report.json in <folder name>.` |
 | Save cancel | No announcement, no files, no staged temp files |
-| Save failure announcement | `The support report could not be saved.` |
+| Save failure announcement | `The support report could not be saved. Choose another folder and try again.` |
 | Save unavailable (disabled invocation) | `No support report is available to save.` |
 | Delete menu item, idle | `Delete All Local Diagnostics…` |
 | Delete menu item, armed | `Delete All Local Diagnostics (Confirm)` |
 | Delete arm announcement | `Delete All Local Diagnostics: choose it again to confirm.` |
 | Delete success announcement | `Deleted N diagnostics bundles (B bytes).` |
 | Delete success with incomplete evidence | `Deleted N diagnostics bundles (B bytes), including M incomplete.` |
-| Delete partial failure | `Deleted N diagnostics bundles (B bytes). M bundles could not be deleted.` |
+| Delete partial failure | `Deleted N diagnostics bundles (B bytes). M bundles could not be deleted; choose Delete All Local Diagnostics again to retry.` |
 | Delete race (root emptied before confirmation completes) | `No local diagnostics were found to delete.` |
 | Delete unavailable, empty root | `No local diagnostics are available to delete.` |
 | Delete unavailable, capture active | `Stop diagnostics before deleting local diagnostics.` |
@@ -222,7 +222,7 @@ Applicable state considerations resolved: 8 covered, 0 backstop, 0 unresolved.
 |----------|------------|--------|---------------------|
 | empty | Save item, Delete item | ✅ covered | Save is disabled with no completed pair and announces `No support report is available to save.` if invoked; Delete is disabled with an empty root and announces `No local diagnostics are available to delete.` if invoked. |
 | loading | Save panel / write | ✅ covered | The standard save panel is the only in-flight state; there is no spinner. The panel is a sheet, and a second invocation while it is open is ignored. |
-| error | Save, Delete | ✅ covered | Save failure posts `The support report could not be saved.` with no partial files; partial delete reports `Deleted N … M bundles could not be deleted.` and never claims full removal. |
+| error | Save, Delete | ✅ covered | Save failure posts `The support report could not be saved. Choose another folder and try again.` with no partial files; partial delete reports `Deleted N … M bundles could not be deleted; choose Delete All Local Diagnostics again to retry.` and never claims full removal. Both name the recovery step. |
 | populated | Delete armed state | ✅ covered | Armed title `Delete All Local Diagnostics (Confirm)` plus the arm announcement; enabled state follows the root and capture rules. |
 | partial | Delete result | ✅ covered | Count removed and count not removed are both reported in one announcement; deletion continues past a single failure. |
 | overflow | Announcement text | ✅ covered | Announcements are sentence-bounded and read in full; no truncation. The destination is reduced to the folder display name so a deep path cannot produce an unbounded utterance. |
@@ -249,12 +249,12 @@ Do not add: a custom save window, an export sheet, a bundle browser, a recent-bu
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
-- [ ] Dimension 7 Inventory Provenance: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
+- [x] Dimension 7 Inventory Provenance: PASS
 
-**Approval:** pending
+**Approval:** approved 2026-12-10
