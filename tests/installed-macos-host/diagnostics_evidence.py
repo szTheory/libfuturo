@@ -53,6 +53,26 @@ SUMMARY_PRIVACY = (
     "until you choose to share it."
 )
 SUMMARY_SHARE = "To share, attach this folder to your report."
+SUMMARY_WRAP_COLUMNS = 80
+
+
+def _wrap_line(line: str, width: int = SUMMARY_WRAP_COLUMNS) -> list[str]:
+    """Reproduce LFHostDiagnostics' 80-column summary wrapping exactly."""
+    if len(line) <= width:
+        return [line]
+    wrapped: list[str] = []
+    rest = line
+    while len(rest) > width:
+        space = rest.rfind(" ", 0, width + 1)
+        if space <= 0:
+            wrapped.append(rest[:width])
+            rest = rest[width:]
+        else:
+            wrapped.append(rest[:space])
+            rest = rest[space + 1:]
+    if rest:
+        wrapped.append(rest)
+    return wrapped
 
 FRAME_SELECTION_RULE = (
     "first pair immediately, then the first pair at or after ~5 s and ~10 s "
@@ -480,9 +500,10 @@ def _validate_summary(text: str, manifest: dict[str, Any],
 
     def take(expected: str, reason: str) -> None:
         nonlocal index
-        if index >= len(lines) or lines[index] != expected:
+        physical = _wrap_line(expected)
+        if lines[index:index + len(physical)] != physical:
             raise ValueError(reason)
-        index += 1
+        index += len(physical)
 
     take(SUMMARY_HEADER, "summary-header")
     status = manifest["status"]

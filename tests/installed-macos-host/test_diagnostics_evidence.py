@@ -119,7 +119,10 @@ def summary(manifest_value, events, frames):
     if frames == 0:
         lines.append(de.SUMMARY_NO_FRAMES)
     lines.extend((de.SUMMARY_PRIVACY, de.SUMMARY_SHARE))
-    return "\n".join(lines) + "\n"
+    physical = []
+    for line in lines:
+        physical.extend(de._wrap_line(line))
+    return "\n".join(physical) + "\n"
 
 
 def complete_with_frames():
@@ -345,6 +348,18 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
         lines[2], lines[3] = lines[3], lines[2]
         files["summary.txt"] = ("\n".join(lines) + "\n").encode("utf-8")
         self.assert_rejected(files, "summary-")
+
+    def test_summary_is_wrapped_at_80_columns(self):
+        files = complete_with_frames()
+        lines = files["summary.txt"].decode("utf-8").splitlines()
+        self.assertTrue(all(len(line) <= de.SUMMARY_WRAP_COLUMNS
+                            for line in lines))
+        # The privacy paragraph is longer than one 80-column line.
+        privacy_parts = [line for line in lines
+                         if line.startswith("This bundle contains")]
+        self.assertEqual(len(privacy_parts), 1)
+        self.assertLess(len(privacy_parts[0]), len(de.SUMMARY_PRIVACY))
+        self.assertTrue(self.verify(files)["complete"])
 
     def test_manifest_count_mismatch(self):
         files = complete_with_frames()
