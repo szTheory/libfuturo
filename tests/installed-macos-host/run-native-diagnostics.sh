@@ -51,6 +51,8 @@ CURRENT_MODE=
 # One preference suite per run so the recovery offer marker is isolated from the
 # user's real preferences and removed with the other run-owned state.
 RECOVERY_SUITE=
+# One preference suite per save journey, cleaned up with the scratch root.
+SAVE_DEFAULTS_SUITE=
 
 fail_mode() {
   printf 'native_diagnostics: fail mode=%s detail=%s\n' "$CURRENT_MODE" "$1" >&2
@@ -145,6 +147,9 @@ cleanup() {
     if [ -n "$RECOVERY_SUITE" ]; then
       /usr/bin/defaults delete "$RECOVERY_SUITE" >/dev/null 2>&1 || true
     fi
+    if [ -n "$SAVE_DEFAULTS_SUITE" ]; then
+      /usr/bin/defaults delete "$SAVE_DEFAULTS_SUITE" >/dev/null 2>&1 || true
+    fi
   fi
   exec 3>&- || true
   exit "$STATUS_CODE"
@@ -203,6 +208,12 @@ launch_supervisor() {
       set -- "$@" --test-pasteboard-name \
         "libfuturo.native-diagnostics.$MODE.$$" \
         --test-copy-output "$SCRATCH/copy-output-$MODE.txt"
+      ;;
+    save-report-new)
+      # Inject an OK response naming a destination folder that does not exist
+      # yet; the publication helper must create it.
+      set -- "$@" --test-save-response ok \
+        --test-save-path "$SCRATCH/saved-report-new"
       ;;
   esac
   "$SUPERVISOR" "$STATUS" "$APP_BUNDLE" -- "$@" <&3 &
@@ -561,6 +572,52 @@ run_mode_copy_report_failure() {
   verify_bundle "$BUNDLE" "$MISSING_CONTENT"
 }
 
+run_mode_save_report_new() {
+  MODE=save-report-new
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  SAVED=$SCRATCH/saved-report-new
+  launch_mode "$MODE" "$ROOT" "$RESULT" "$FIXTURE" "$SAVE_DEFAULTS_SUITE"
+  wait_for_result "$RESULT"
+  EXPECTED="installed_macos_host: native-diagnostics mode=$MODE result=pass"
+  if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT"; then
+    [ ! -f "$RESULT.progress" ] || /bin/cat "$RESULT.progress" >&2
+    fail_mode 'app result marker is missing or unexpected'
+  fi
+  BUNDLE=$(single_bundle "$ROOT")
+  [ -f "$BUNDLE/report.json" ] || fail_mode 'save bundle is missing report.json'
+  [ -f "$BUNDLE/report.txt" ] || fail_mode 'save bundle is missing report.txt'
+  # The app asserts the exact success announcement; confirm it in the progress
+  # log as well, naming only the destination folder's last path component.
+  if ! /usr/bin/grep -Fq \
+      "Saved report.txt and report.json in saved-report-new." \
+      "$RESULT.progress" 2>/dev/null; then
+    fail_mode 'save success announcement is missing or unexpected'
+  fi
+  DIGEST_BEFORE=$SCRATCH/save-digest-before.txt
+  MTIME_BEFORE=$SCRATCH/save-mtime-before.txt
+  DIGEST_AFTER=$SCRATCH/save-digest-after.txt
+  MTIME_AFTER=$SCRATCH/save-mtime-after.txt
+  snapshot_report "$BUNDLE" "$DIGEST_BEFORE" "$MTIME_BEFORE"
+  wait_for_termination
+  reap_mode
+  snapshot_report "$BUNDLE" "$DIGEST_AFTER" "$MTIME_AFTER"
+  /usr/bin/diff -u "$DIGEST_BEFORE" "$DIGEST_AFTER" >/dev/null ||
+    fail_mode 'save changed the source report digest'
+  /usr/bin/diff -u "$MTIME_BEFORE" "$MTIME_AFTER" >/dev/null ||
+    fail_mode 'save changed the source report mtime'
+  [ -d "$SAVED" ] || fail_mode 'save did not create the destination folder'
+  ENTRY_COUNT=$(/usr/bin/find "$SAVED" -mindepth 1 -maxdepth 1 | \
+    /usr/bin/grep -c . || true)
+  [ "$ENTRY_COUNT" -eq 2 ] || fail_mode "save destination has $ENTRY_COUNT entries"
+  [ -f "$SAVED/report.txt" ] || fail_mode 'saved folder is missing report.txt'
+  [ -f "$SAVED/report.json" ] || fail_mode 'saved folder is missing report.json'
+  /usr/bin/cmp -s "$SAVED/report.txt" "$BUNDLE/report.txt" ||
+    fail_mode 'saved report.txt is not byte-identical'
+  /usr/bin/cmp -s "$SAVED/report.json" "$BUNDLE/report.json" ||
+    fail_mode 'saved report.json is not byte-identical'
+}
+
 run_mode_recovery_absent_root() {
   SUITE=$1
   MODE=recovery-absent-root
@@ -606,6 +663,8 @@ esac
 
 run_mode_copy_report
 run_mode_copy_report_failure
+SAVE_DEFAULTS_SUITE="libfuturo.diagnostics.save.$$.$(/bin/date +%s)"
+run_mode_save_report_new
 
 run_mode limit
 LIMIT_BUNDLE=$(single_bundle "$SCRATCH/root-limit")
