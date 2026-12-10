@@ -4,18 +4,18 @@ milestone: v1.6
 milestone_name: Shareable Player Support Reports
 current_phase: 18
 current_phase_name: Save, Retention, and Verification
-current_plan: 2
+current_plan: 3
 status: executing
-stopped_at: Completed 18-01-PLAN.md
-last_updated: "2026-12-10T19:50:51.495Z"
+stopped_at: Completed 18-02-PLAN.md
+last_updated: "2026-12-10T20:02:45.064Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 18 execution started
-state_head: 09ee6f0338a769f8afdebaa73c8342fd8ce1a0cd
+state_head: 26ce4f2827dccb0031d478a211b80dc0526cc81f
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 9
-  completed_plans: 7
+  completed_plans: 8
   percent: 50
 ---
 
@@ -33,7 +33,7 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 ## Current Position
 
 Phase: 18 (Save, Retention, and Verification) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-12-10 — Phase 18 execution started
 
@@ -43,7 +43,7 @@ Last activity: 2026-12-10 — Phase 18 execution started
 **Progress:** [█████░░░░░] 50%
 **Phases Complete:** 0 of 4
 **Plans Complete:** 6 of 9 total v1.6 plans.
-**Current Plan:** 2
+**Current Plan:** 3
 
 ## Performance Metrics
 
@@ -71,11 +71,12 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 | Phase 15 P02 | not-measured | 2 tasks | 3 files |
 | Phase 17 P03 | not-measured | 3 tasks | 9 files |
 | Phase 18 P01 | not-measured | 3 tasks | 9 files |
+| Phase 18 P02 | not-measured | 2 tasks | 7 files |
 
 ## Session Continuity
 
-**Last session:** 2026-12-10T19:50:51.325Z
-**Stopped At:** Completed 18-01-PLAN.md
+**Last session:** 2026-12-10T20:02:44.783Z
+**Stopped At:** Completed 18-02-PLAN.md
 **Resume File:** None
 **Next actor:** Executor for Phase 18
 **Next command:** $gsd-execute-phase 18 --ws macos-player
@@ -146,6 +147,8 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - [Phase 17]: Verifier bounds are mechanically tied to the compiled writer by a restricted integer-product parser that fails by constant name on drift.
 - [Phase 18 planning]: Use three sequential tracer-led plans — save pair and `verify-save`; retention store and prune; delete-all and canonical route. Keep the save publication and diagnostics store Foundation-only so they are unit-testable in `host_diagnostics`, preserve the three-plan cap, and keep every existing journey unchanged.
 - [Phase 18]: Save publishes the report pair with one exclusive directory rename for a new folder and staged backups with rollback for an existing folder; the save panel result is treated as the destination folder path.
+- [Phase 18]: Retention prunes to nine existing bundles before both capture start and failure-record creation, so the absolute cap is ten for either path.
+- [Phase 18]: Whole-bundle removal renames to a hidden quarantine, deletes with FTS_PHYSICAL, and restores the original name on failure; non-bundle files and the root are never touched.
 
 ## Verified Evidence and Remaining Gates
 

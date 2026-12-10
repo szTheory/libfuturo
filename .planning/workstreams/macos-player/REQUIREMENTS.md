@@ -26,13 +26,13 @@ Requirements for Shareable Player Support Reports. Each maps to a roadmap phase.
 
 ### Retention
 
-- [ ] **RET-01**: Starting a capture prunes older bundles so at most 10 are retained, never deleting the bundle just created or one the user is inspecting.
+- [x] **RET-01**: Starting a capture prunes older bundles so at most 10 are retained, never deleting the bundle just created or one the user is inspecting.
 - [ ] **RET-02**: A user can delete all local diagnostics from the player menu with confirmation, and the action reports what was removed.
 
 ### Privacy and Checks
 
 - [x] **PRIV-03**: Support reports and failure records exclude ROM/save bytes, raw content paths or filenames, credentials, and unrelated machine identifiers; content is identified only by digest and bounded length, and no upload, network, or screen-capture surface is linked.
-- [ ] **VER-01**: The canonical installed-player route proves report generation, failure-path capture, clipboard and save output, pruning, and delete-all through injectable seams, with a contract verifier that accepts the new record shapes and rejects malformed, over-limit, or foreign variants.
+- [x] **VER-01**: The canonical installed-player route proves report generation, failure-path capture, clipboard and save output, pruning, and delete-all through injectable seams, with a contract verifier that accepts the new record shapes and rejects malformed, over-limit, or foreign variants.
 - [ ] **VER-02**: Product-boundary checks prove the shipped binary exposes the new controls and approved copy, links no upload/network/capture surface, and keeps the diagnostics test route out of the product.
 
 ## Future Requirements
@@ -67,10 +67,10 @@ Which phases cover which requirements. Filled during roadmap creation.
 | RPT-03 | Phase 17 | Complete |
 | SHR-01 | Phase 17 | Complete |
 | SHR-02 | Phase 18 | Complete |
-| RET-01 | Phase 18 | Pending |
+| RET-01 | Phase 18 | Complete |
 | RET-02 | Phase 18 | Pending |
 | PRIV-03 | Phase 17 | Complete |
-| VER-01 | Phase 18 | Pending |
+| VER-01 | Phase 18 | Complete |
 | VER-02 | Phase 19 | Pending |
 
 **Coverage:**
