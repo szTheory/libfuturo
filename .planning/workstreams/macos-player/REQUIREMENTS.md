@@ -65,7 +65,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | RPT-01 | Phase 17 | Pending |
 | RPT-02 | Phase 17 | Pending |
 | RPT-03 | Phase 17 | Pending |
-| SHR-01 | Phase 18 | Pending |
+| SHR-01 | Phase 17 | Pending |
 | SHR-02 | Phase 18 | Pending |
 | RET-01 | Phase 18 | Pending |
 | RET-02 | Phase 18 | Pending |

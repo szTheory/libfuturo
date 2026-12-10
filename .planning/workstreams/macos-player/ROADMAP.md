@@ -16,7 +16,7 @@
 
 Turn the v1.5 opt-in local diagnostics bundle into a support surface a user can actually share. Add session-independent failure-path records, a human-readable plus versioned machine-readable support report with bounded timing evidence, local clipboard and save-panel sharing, and bounded retention controls. Everything stays local and user-triggered.
 
-Failure-path capture is first because the diagnostics writer currently requires session identity at init and a failure record needs a session-independent shape; that is the riskiest contract change. Report generation follows because both failure and session records feed the report pair. Sharing and retention follow because they need the report artifacts. Product-boundary and documentation closure stays last because it proves the complete shipped surface.
+Failure-path capture is first because the diagnostics writer currently requires session identity at init and a failure record needs a session-independent shape; that is the riskiest contract change. Report generation and the clipboard copy follow because both failure and session records feed the report pair, and the copy action gives the owner a usable share result at phase 2 of 4. Save and retention follow because they need the report artifacts. Product-boundary and documentation closure stays last because it proves the complete shipped surface.
 
 See the [approved requirements](REQUIREMENTS.md), the [v1.5 due diligence](research/v1.5-player-repro-diagnostics/DUE-DILIGENCE.md), and [SEED-261206-yg6](../../seeds/SEED-261206-yg6-shareable-player-diagnostics.md).
 
@@ -31,8 +31,8 @@ See the [approved requirements](REQUIREMENTS.md), the [v1.5 due diligence](resea
 ## Phases
 
 - [ ] **Phase 16: Failure-Path Evidence Capture** - Produce and recover bounded support evidence when content fails to open or the player exits abnormally.
-- [ ] **Phase 17: Support Report Generation** - Generate versioned human and machine reports with identities, failure detail, and bounded timing evidence.
-- [ ] **Phase 18: Sharing and Retention** - Copy or save redacted reports locally and manage bounded retained diagnostics.
+- [ ] **Phase 17: Support Report Generation and Copy** - Generate versioned human and machine reports with identities, failure detail, bounded timing evidence, and a clipboard copy action.
+- [ ] **Phase 18: Save, Retention, and Verification** - Save the report pair locally, manage bounded retained diagnostics, and prove the complete route.
 - [ ] **Phase 19: Product Boundary and Documentation Closure** - Prove the shipped player exposes only the approved support surface and document its limits.
 
 ## Phase Details
@@ -57,13 +57,13 @@ See the [approved requirements](REQUIREMENTS.md), the [v1.5 due diligence](resea
 
 **UI hint**: yes
 
-### Phase 17: Support Report Generation
+### Phase 17: Support Report Generation and Copy
 
-**Goal**: A user can generate one complete support report pair — a human-readable summary and a versioned machine-readable document — for a failed open or a captured session, with bounded timing evidence and the settled privacy contract.
+**Goal**: A user can generate one complete support report pair — a human-readable summary and a versioned machine-readable document — for a failed open or a captured session, with bounded timing evidence and the settled privacy contract, and can copy the redacted summary to the clipboard.
 
 **Depends on**: Phase 16
 
-**Requirements**: RPT-01, RPT-02, RPT-03, PRIV-03
+**Requirements**: RPT-01, RPT-02, RPT-03, PRIV-03, SHR-01
 
 **Success Criteria** (what must be TRUE):
 
@@ -71,27 +71,26 @@ See the [approved requirements](REQUIREMENTS.md), the [v1.5 due diligence](resea
 2. The human report includes a bounded frame-pacing and input-to-present timing summary derived from recorded events, with explicit units and a stated measurement boundary that excludes physical-display and input-to-photon latency claims.
 3. A versioned machine-readable JSON report is produced alongside the human summary with the same identities, failure stage, and bounds, and a maintainer or AI assistant can parse it without reading the human text.
 4. Report content excludes ROM/save bytes, raw content paths or filenames, credentials, and unrelated machine identifiers; content is identified only by digest and bounded length, and the report surface links no upload, network, or screen-capture facility.
-5. Automated installed-player checks accept the versioned report shapes for both failure and session records and reject malformed, over-limit, foreign, or privacy-leaking variants.
+5. From the player menu, the user can copy the redacted support summary to the clipboard, receives confirmation feedback, and the action performs no network or upload; automated installed-player checks accept the versioned report shapes for failure and session records, reject malformed, over-limit, foreign, or privacy-leaking variants, and prove the copy path.
 
 **Plans**: TBD
 
 **UI hint**: yes
 
-### Phase 18: Sharing and Retention
+### Phase 18: Save, Retention, and Verification
 
-**Goal**: A user can share the redacted support report locally and manage retained diagnostics, and the canonical installed-player route proves the complete support-report behavior.
+**Goal**: A user can save the redacted support report pair locally and manage retained diagnostics, and the canonical installed-player route proves the complete support-report behavior.
 
 **Depends on**: Phase 17
 
-**Requirements**: SHR-01, SHR-02, RET-01, RET-02, VER-01
+**Requirements**: SHR-02, RET-01, RET-02, VER-01
 
 **Success Criteria** (what must be TRUE):
 
-1. From the player menu, the user can copy the redacted support summary to the clipboard, receives confirmation feedback, and the action performs no network or upload.
-2. From a save panel, the user can save the text and JSON report pair to a chosen location; the player confirms exactly what was written, and cancelling leaves no partial artifacts.
-3. Starting a capture prunes older bundles so at most 10 remain, never deleting the bundle just created or one the user is inspecting.
-4. After confirmation, the player deletes all local diagnostics from the menu and reports what was removed.
-5. The canonical installed-player route proves report generation, failure-path capture, clipboard and save output, pruning, and delete-all through injectable seams; its contract verifier accepts the new record shapes and rejects malformed, over-limit, foreign, or privacy-leaking variants.
+1. From a save panel, the user can save the text and JSON report pair to a chosen location; the player confirms exactly what was written, and cancelling leaves no partial artifacts.
+2. Starting a capture prunes older bundles so at most 10 remain, never deleting the bundle just created or one the user is inspecting.
+3. After confirmation, the player deletes all local diagnostics from the menu and reports what was removed.
+4. The canonical installed-player route proves report generation, failure-path capture, clipboard and save output, pruning, and delete-all through injectable seams; its contract verifier accepts the new record shapes and rejects malformed, over-limit, foreign, or privacy-leaking variants.
 
 **Plans**: TBD
 
@@ -121,6 +120,6 @@ See the [approved requirements](REQUIREMENTS.md), the [v1.5 due diligence](resea
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 16. Failure-Path Evidence Capture | 0/TBD | Not started | - |
-| 17. Support Report Generation | 0/TBD | Not started | - |
-| 18. Sharing and Retention | 0/TBD | Not started | - |
+| 17. Support Report Generation and Copy | 0/TBD | Not started | - |
+| 18. Save, Retention, and Verification | 0/TBD | Not started | - |
 | 19. Product Boundary and Documentation Closure | 0/TBD | Not started | - |

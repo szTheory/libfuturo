@@ -38,6 +38,12 @@ Playback failures (`Advance`, `Scheduler`, `PlaybackStopped`) already have a liv
 - [Recovery offer] Q: "How often an incomplete bundle prompts" → Selected: "Once per bundle, tracked in app preferences" — local preference reset.
 - [Event retention] Q: "Which events a failure record keeps" → Selected: "The last N events before the failure, not the first N" — a bounded ring, so the evidence nearest the fault survives.
 
+### Process constraints (imported 2026-12-09)
+- Cap this phase at three plans; if it needs more, split the phase rather than adding prerequisite plans.
+- Extend existing installed-host checks before adding any new test infrastructure; add no dependency.
+- Verification `covered_files` lists behavior-bearing source and test files, not planning prose. Generated evidence that is the actual proof stays covered.
+- Record the measured number beside any timeout or performance claim.
+
 ### Claude's Discretion
 - Exact failure-alert wording and the menu item label are delegated to the Phase 16 UI-SPEC.
 - The exact event cap and byte cap for a failure record may reuse the v1.5 constants or a smaller dedicated bound; the planner chooses, provided it stays bounded and documented.
