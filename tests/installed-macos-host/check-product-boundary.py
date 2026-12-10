@@ -243,12 +243,14 @@ def require_absent_capture_network(linked_text: str,
 
 
 def require_absent_crash_handler(binary_strings: bytes | str,
-                                 linked_text: str) -> None:
+                                 linked_text: str,
+                                 symbols_text: str = "") -> None:
     strings = (binary_strings.decode("utf-8", errors="replace")
                if isinstance(binary_strings, (bytes, bytearray))
                else binary_strings)
     for marker in CRASH_HANDLER_MARKERS:
-        require(marker not in strings and marker not in linked_text,
+        require(marker not in strings and marker not in linked_text
+                and marker not in symbols_text,
                 "binary-crash-handler",
                 f"product contains a crash-handler marker: {marker}")
 
@@ -552,7 +554,8 @@ def inspect_bundle(bundle: Path, profile: str = "api7",
             "binary-inspection",
             "could not inspect product imported symbols")
     require_absent_capture_network(linked.stdout, symbols_result.stdout)
-    require_absent_crash_handler(binary_strings, linked.stdout)
+    require_absent_crash_handler(binary_strings, linked.stdout,
+                                 symbols_result.stdout)
 
 
 def compile_command_text(entry: dict[str, object]) -> str:
@@ -803,6 +806,16 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
             "reintroduced crash handler",
             "binary-crash-handler",
             lambda: require_absent_crash_handler(b"Crashpad", ""))
+        mutation_count += 1
+
+        # The imported-symbol table is the only place an imported C function
+        # such as NSSetUncaughtExceptionHandler appears; strings(1) does not
+        # read __LINKEDIT. `nm` prefixes the symbol with an underscore.
+        expect_check_failure(
+            "imported crash-handler symbol",
+            "binary-crash-handler",
+            lambda: require_absent_crash_handler(
+                b"", "", "_NSSetUncaughtExceptionHandler\n"))
         mutation_count += 1
 
         launch_capture_disassembly = (
