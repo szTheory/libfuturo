@@ -53,7 +53,7 @@ See the [approved requirements](REQUIREMENTS.md), the [v1.5 due diligence](resea
 4. Automated installed-player checks inject each named failure stage and an abnormal-exit recovery, accept the new session-independent record shape, and reject records that omit the stage/error or exceed the bundle bounds.
 5. The existing v1.5 opt-in capture, bundle, and finalize contract continues to pass unchanged; extending the writer for failure records does not regress the diagnostics route.
 
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans executed
 
 Plans:
 **Wave 1**
@@ -63,7 +63,7 @@ Plans:
 - [x] 16-02-PLAN.md — Real open-failure capture for content-read, profile-rejection, and session-create, plus alert inspect/reveal.
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 16-03-PLAN.md — Next-launch incomplete-evidence recovery, one-offer preference, menu item, docs contract.
+- [x] 16-03-PLAN.md — Next-launch incomplete-evidence recovery, one-offer preference, menu item, docs contract.
 
 **UI hint**: yes
 
@@ -129,7 +129,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 16. Failure-Path Evidence Capture | 2/3 | In Progress | - |
+| 16. Failure-Path Evidence Capture | 3/3 | In Progress | - |
 | 17. Support Report Generation and Copy | 0/TBD | Not started | - |
 | 18. Save, Retention, and Verification | 0/TBD | Not started | - |
 | 19. Product Boundary and Documentation Closure | 0/TBD | Not started | - |
