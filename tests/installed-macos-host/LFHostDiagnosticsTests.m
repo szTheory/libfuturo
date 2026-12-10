@@ -1563,6 +1563,34 @@ static BOOL lf_test_store_delete_all(NSString *parent) {
   return YES;
 }
 
+static BOOL lf_test_store_delete_all_many_entries(NSString *parent) {
+  /* Delete-all must enumerate and remove every bundle, not stop at the old
+     100-entry readdir cap. */
+  NSString *root = lf_test_store_root(parent, @"store-delete-many");
+  LF_CHECK(root != nil, "store-delete-many: root");
+  const NSUInteger count = 105U;
+  for (NSUInteger index = 0U; index < count; ++index) {
+    NSString *name = [NSString
+        stringWithFormat:@"2026-01-01T00-%02lu-00", (unsigned long)index];
+    LF_CHECK(lf_test_store_bundle(root, name, @"{\"status\":\"complete\"}",
+                                  NO) != nil,
+             "store-delete-many: bundle");
+  }
+  NSArray<NSURL *> *enumerated = [LFHostDiagnosticsStore
+      bundleURLsUnderRootURL:[NSURL fileURLWithPath:root isDirectory:YES]];
+  LF_CHECK(enumerated.count == count,
+           "store-delete-many: enumeration is not capped");
+  NSDictionary<NSString *, id> *result = [LFHostDiagnosticsStore
+      deleteAllBundlesUnderRootURL:[NSURL fileURLWithPath:root
+                                               isDirectory:YES]];
+  LF_CHECK([result[@"removed"] unsignedIntegerValue] == count,
+           "store-delete-many: removed every bundle");
+  LF_CHECK([result[@"failed"] unsignedIntegerValue] == 0U,
+           "store-delete-many: no failures");
+  LF_CHECK(!lf_test_exists(root), "store-delete-many: empty root removed");
+  return YES;
+}
+
 static BOOL lf_test_store_matrix(NSString *root) {
   return lf_test_store_finalized_before_incomplete(root) &&
          lf_test_store_incomplete_after_finalized(root) &&
@@ -1572,7 +1600,8 @@ static BOOL lf_test_store_matrix(NSString *root) {
          lf_test_store_malformed_manifest(root) &&
          lf_test_store_non_bundle_preservation(root) &&
          lf_test_store_classification(root) &&
-         lf_test_store_delete_all(root);
+         lf_test_store_delete_all(root) &&
+         lf_test_store_delete_all_many_entries(root);
 }
 
 static BOOL lf_test_export_new_folder(NSString *root) {
