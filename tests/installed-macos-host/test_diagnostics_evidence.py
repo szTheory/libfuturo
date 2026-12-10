@@ -1235,5 +1235,202 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
             2 * 1024 * 1024)
 
 
+class SavedPairContractTests(unittest.TestCase):
+    def setUp(self):
+        self._temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self._temporary.name) / "saved"
+        self.root.mkdir()
+
+    def tearDown(self):
+        self._temporary.cleanup()
+
+    def pair(self, files=None):
+        source = complete_zero_frames() if files is None else files
+        return {
+            "report.json": source["report.json"],
+            "report.txt": source["report.txt"],
+        }
+
+    def verify(self, files, **kwargs):
+        for item in self.root.iterdir():
+            if item.is_dir():
+                shutil.rmtree(item)
+            else:
+                item.unlink()
+        write_bundle(self.root, files)
+        return de.verify_saved_pair(self.root, **kwargs)
+
+    def assert_rejected(self, files, *needles, **kwargs):
+        with self.assertRaises((ValueError, OSError)) as caught:
+            self.verify(files, **kwargs)
+        message = str(caught.exception)
+        for needle in needles:
+            self.assertIn(needle, message)
+
+    def _rewrite(self, files, mutate):
+        document = json.loads(files["report.json"])
+        mutate(document)
+        files["report.json"] = json.dumps(document).encode("utf-8")
+        try:
+            files["report.txt"] = de._expected_report_text(document).encode(
+                "utf-8")
+        except (KeyError, TypeError):
+            # A mutation that removes a required field can no longer render the
+            # human report; the document reject fires before the text check.
+            pass
+        return files
+
+    # Accept cases.
+    def test_zero_event_pair_accepted(self):
+        result = self.verify(self.pair())
+        self.assertEqual(result["kind"], "capture")
+        self.assertEqual(result["events"], 0)
+
+    def test_fully_included_events_pair_accepted(self):
+        result = self.verify(self.pair(complete_with_frames()))
+        self.assertEqual(result["events"], 4)
+
+    def test_unrelated_user_file_allowed(self):
+        files = self.pair()
+        files["notes.txt"] = b"my own notes\n"
+        self.assertEqual(self.verify(files)["kind"], "capture")
+
+    # Entry-set and permission rejects.
+    def test_missing_report_txt_rejected(self):
+        files = self.pair()
+        del files["report.txt"]
+        self.assert_rejected(files, "saved-missing-report")
+
+    def test_missing_report_json_rejected(self):
+        files = self.pair()
+        del files["report.json"]
+        self.assert_rejected(files, "saved-missing-report")
+
+    def test_extra_bundle_artifact_rejected(self):
+        files = self.pair()
+        files["manifest.json"] = b"{}"
+        self.assert_rejected(files, "saved-extra-report-artifact")
+
+    def test_hidden_staging_entry_rejected(self):
+        files = self.pair()
+        files[".report.txt.123.tmp"] = b"x"
+        self.assert_rejected(files, "saved-hidden-entry")
+
+    def test_extra_report_like_name_rejected(self):
+        files = self.pair()
+        files["report.csv"] = b"x"
+        self.assert_rejected(files, "saved-extra-report-artifact")
+
+    def test_symlinked_report_rejected(self):
+        files = self.pair()
+        write_bundle(self.root, files)
+        target = self.root / "report.json"
+        target.unlink()
+        outside = Path(self._temporary.name) / "outside.json"
+        outside.write_bytes(files["report.json"])
+        os.chmod(outside, 0o600)
+        os.symlink(outside, target)
+        with self.assertRaises(OSError):
+            de.verify_saved_pair(self.root)
+
+    def test_group_readable_report_rejected(self):
+        files = self.pair()
+        write_bundle(self.root, files)
+        os.chmod(self.root / "report.txt", 0o644)
+        with self.assertRaisesRegex(ValueError, "report-file"):
+            de.verify_saved_pair(self.root)
+
+    def test_over_limit_report_rejected(self):
+        files = self.pair()
+        files["report.json"] = b"x" * (de.MAX_REPORT_BYTES + 1)
+        self.assert_rejected(files, "report-file")
+
+    # JSON and schema rejects.
+    def test_duplicate_key_rejected(self):
+        files = self.pair()
+        files["report.json"] = b'{"kind":"capture","kind":"capture"}'
+        self.assert_rejected(files, "duplicate-json-key")
+
+    def test_nan_rejected(self):
+        files = self.pair()
+        files["report.json"] = files["report.json"].replace(
+            b'"frame_total": 0', b'"frame_total": NaN')
+        self.assert_rejected(files, "non-finite-number")
+
+    def test_wrong_schema_rejected(self):
+        self.assert_rejected(
+            self._rewrite(self.pair(), lambda d: d.update(report_schema=2)),
+            "report-schema")
+
+    def test_unknown_key_rejected(self):
+        self.assert_rejected(
+            self._rewrite(self.pair(), lambda d: d.update(extra=1)),
+            "report-fields")
+
+    def test_missing_key_rejected(self):
+        self.assert_rejected(
+            self._rewrite(self.pair(), lambda d: d.pop("timing")),
+            "report-fields")
+
+    def test_foreign_kind_rejected(self):
+        self.assert_rejected(
+            self._rewrite(self.pair(), lambda d: d.update(kind="bogus")),
+            "report-kind")
+
+    def test_malformed_bounds_rejected(self):
+        self.assert_rejected(
+            self._rewrite(
+                self.pair(),
+                lambda d: d["bounds"].update(max_frames=99)),
+            "report-bounds")
+
+    def test_events_bounds_mismatch_rejected(self):
+        def mutate(document):
+            document["bounds"]["events_recorded"] = 1
+            document["bounds"]["events_included"] = 1
+        self.assert_rejected(
+            self._rewrite(self.pair(), mutate),
+            "report-events")
+
+    def test_timing_mismatch_when_all_included_rejected(self):
+        def mutate(document):
+            document["timing"]["frame_total"] = 5
+        self.assert_rejected(
+            self._rewrite(self.pair(complete_with_frames()), mutate),
+            "report-timing-mismatch")
+
+    def test_report_text_mismatch_rejected(self):
+        files = self.pair()
+        files["report.txt"] = files["report.txt"] + b"extra line\n"
+        self.assert_rejected(files, "report-text")
+
+    # Privacy rejects.
+    def test_content_sentinel_rejected(self):
+        files = self.pair()
+        files["report.txt"] = files["report.txt"] + b"mario.nes\n"
+        self.assert_rejected(files, "privacy-content-sentinel",
+                             content_sentinel="mario.nes")
+
+    def test_home_path_rejected(self):
+        self.assert_rejected(
+            self._rewrite(self.pair(), lambda d: d.update(profile="~/secret")),
+            "privacy-home-path")
+
+    def test_credential_token_rejected(self):
+        self.assert_rejected(
+            self._rewrite(self.pair(), lambda d: d.update(profile="api_key")),
+            "privacy-credential")
+
+    def test_ansi_rejected(self):
+        files = self.pair()
+        files["report.txt"] = files["report.txt"] + b"\x1b[31mred\x1b[0m\n"
+        self.assert_rejected(files, "privacy-ansi")
+
+    def test_control_character_rejected(self):
+        files = self.pair()
+        files["report.txt"] = files["report.txt"] + b"bad\x00byte\n"
+        self.assert_rejected(files, "privacy-control-character")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

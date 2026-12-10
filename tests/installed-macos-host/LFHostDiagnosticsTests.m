@@ -1361,6 +1361,44 @@ static BOOL lf_test_export_forced_failure(NSString *root) {
   return YES;
 }
 
+static BOOL lf_test_export_pair_readability(NSString *root) {
+  NSData *text = lf_test_data(@"text\n");
+  NSData *json = lf_test_data(@"{}\n");
+  NSString *bundle = lf_test_export_bundle(root, @"export-bundle-readable",
+                                           text, json);
+  LF_CHECK(bundle != nil, "export: readable bundle fixture");
+  NSURL *bundleURL = [NSURL fileURLWithPath:bundle isDirectory:YES];
+  LF_CHECK([LFSupportReportExport reportPairIsReadableInBundleURL:bundleURL],
+           "export: both readable files accepted");
+  LF_CHECK([LFSupportReportExport reportPairURLsInBundleURL:bundleURL].count ==
+               2U,
+           "export: readable pair returns two URLs");
+  LF_CHECK(![LFSupportReportExport reportPairIsReadableInBundleURL:nil],
+           "export: nil bundle is not readable");
+  NSString *textPath = [bundle stringByAppendingPathComponent:@"report.txt"];
+  NSString *jsonPath = [bundle stringByAppendingPathComponent:@"report.json"];
+  LF_CHECK(unlink(jsonPath.fileSystemRepresentation) == 0,
+           "export: remove report.json");
+  LF_CHECK(![LFSupportReportExport reportPairIsReadableInBundleURL:bundleURL],
+           "export: one missing file disables the pair");
+  LF_CHECK([LFSupportReportExport reportPairURLsInBundleURL:bundleURL] == nil,
+           "export: one missing file returns nil URLs");
+  LF_CHECK(lf_test_write_private_file(jsonPath, json), "export: restore json");
+  LF_CHECK(unlink(textPath.fileSystemRepresentation) == 0,
+           "export: remove report.txt");
+  LF_CHECK(![LFSupportReportExport reportPairIsReadableInBundleURL:bundleURL],
+           "export: missing report.txt disables the pair");
+  LF_CHECK(lf_test_write_private_file(textPath, text), "export: restore text");
+  LF_CHECK(chmod(jsonPath.fileSystemRepresentation, 0644) == 0,
+           "export: make report.json group-readable");
+  LF_CHECK(![LFSupportReportExport reportPairIsReadableInBundleURL:bundleURL],
+           "export: group-readable file disables the pair");
+  (void)chmod(jsonPath.fileSystemRepresentation, 0600);
+  LF_CHECK([LFSupportReportExport reportPairIsReadableInBundleURL:bundleURL],
+           "export: restored private pair is readable");
+  return YES;
+}
+
 static BOOL lf_run_all(void) {
   NSString *root = lf_test_create_root();
   LF_CHECK(root != nil, "root: create");
@@ -1389,6 +1427,7 @@ static BOOL lf_run_all(void) {
             lf_test_export_regular_file_destination(root) &&
             lf_test_export_symlinked_final_file(root) &&
             lf_test_export_forced_failure(root) &&
+            lf_test_export_pair_readability(root) &&
             lf_test_profile_identity_derivation();
   [[NSFileManager defaultManager] removeItemAtPath:root error:nil];
   return ok;

@@ -348,6 +348,16 @@ verify_bundle() {
   fi
 }
 
+verify_saved_pair() {
+  SAVED_DIR=$1
+  SENTINEL_PATH=${2:-$FIXTURE}
+  if ! /usr/bin/python3 -B "$SCRIPT_DIR/diagnostics_evidence.py" \
+      verify-save "$SAVED_DIR" \
+      --content-sentinel "$(basename "$SENTINEL_PATH")"; then
+    fail_mode "verifier rejected saved pair $(basename "$SAVED_DIR")"
+  fi
+}
+
 manifest_field() {
   BUNDLE=$1
   FIELD=$2
@@ -617,7 +627,9 @@ run_mode_save_report_new() {
     [ ! -f "$RESULT.progress" ] || /bin/cat "$RESULT.progress" >&2
     fail_mode 'app result marker is missing or unexpected'
   fi
-  BUNDLE=$(single_bundle "$ROOT")
+  BUNDLE=$(/usr/bin/sed -n 's/^save-source: path=//p' "$RESULT.progress" | \
+    /usr/bin/tail -n 1)
+  [ -n "$BUNDLE" ] || fail_mode 'app did not record the save source bundle'
   [ -f "$BUNDLE/report.json" ] || fail_mode 'save bundle is missing report.json'
   [ -f "$BUNDLE/report.txt" ] || fail_mode 'save bundle is missing report.txt'
   # The app asserts the exact success announcement; confirm it in the progress
@@ -649,6 +661,7 @@ run_mode_save_report_new() {
     fail_mode 'saved report.txt is not byte-identical'
   /usr/bin/cmp -s "$SAVED/report.json" "$BUNDLE/report.json" ||
     fail_mode 'saved report.json is not byte-identical'
+  verify_saved_pair "$SAVED"
 }
 
 assert_save_result_marker() {
@@ -674,9 +687,21 @@ run_mode_save_report_existing() {
       "$RESULT.progress" 2>/dev/null; then
     fail_mode 'save-existing announcement is missing or unexpected'
   fi
+  BUNDLE=$(/usr/bin/sed -n 's/^save-source: path=//p' "$RESULT.progress" | \
+    /usr/bin/tail -n 1)
+  [ -n "$BUNDLE" ] || fail_mode 'app did not record the save source bundle'
+  DIGEST_BEFORE=$SCRATCH/save-existing-digest-before.txt
+  MTIME_BEFORE=$SCRATCH/save-existing-mtime-before.txt
+  DIGEST_AFTER=$SCRATCH/save-existing-digest-after.txt
+  MTIME_AFTER=$SCRATCH/save-existing-mtime-after.txt
+  snapshot_report "$BUNDLE" "$DIGEST_BEFORE" "$MTIME_BEFORE"
   wait_for_termination
   reap_mode
-  BUNDLE=$(single_bundle "$ROOT")
+  snapshot_report "$BUNDLE" "$DIGEST_AFTER" "$MTIME_AFTER"
+  /usr/bin/diff -u "$DIGEST_BEFORE" "$DIGEST_AFTER" >/dev/null ||
+    fail_mode 'save-existing changed the source report digest'
+  /usr/bin/diff -u "$MTIME_BEFORE" "$MTIME_AFTER" >/dev/null ||
+    fail_mode 'save-existing changed the source report mtime'
   ENTRY_COUNT=$(/usr/bin/find "$DEST" -mindepth 1 -maxdepth 1 | \
     /usr/bin/grep -c . || true)
   [ "$ENTRY_COUNT" -eq 3 ] ||
@@ -688,6 +713,7 @@ run_mode_save_report_existing() {
     fail_mode 'save-existing did not replace report.txt byte-for-byte'
   /usr/bin/cmp -s "$DEST/report.json" "$BUNDLE/report.json" ||
     fail_mode 'save-existing did not replace report.json byte-for-byte'
+  verify_saved_pair "$DEST"
 }
 
 run_mode_save_cancel() {
