@@ -196,6 +196,15 @@ launch_supervisor() {
   if [ -n "$DEFAULTS_SUITE" ]; then
     set -- "$@" --test-defaults-suite "$DEFAULTS_SUITE"
   fi
+  case "$MODE" in
+    copy-report|copy-report-failure)
+      # A named pasteboard keeps the user's general pasteboard untouched; the
+      # copy output lets this script compare the copied bytes independently.
+      set -- "$@" --test-pasteboard-name \
+        "libfuturo.native-diagnostics.$MODE.$$" \
+        --test-copy-output "$SCRATCH/copy-output-$MODE.txt"
+      ;;
+  esac
   "$SUPERVISOR" "$STATUS" "$APP_BUNDLE" -- "$@" <&3 &
   SUPERVISOR_PID=$!
 }
@@ -317,6 +326,7 @@ assert_complete_bundle() {
   [ ! -e "$BUNDLE/events.jsonl" ] || fail_mode 'complete bundle retains events.jsonl'
   [ -f "$BUNDLE/summary.txt" ] || fail_mode 'complete bundle is missing summary.txt'
   [ -f "$BUNDLE/events.json" ] || fail_mode 'complete bundle is missing events.json'
+  assert_report_pair "$BUNDLE"
   FRAME_COUNT=$(manifest_field "$BUNDLE" frames || true)
   [ "${FRAME_COUNT:-0}" -gt 0 ] || fail_mode 'complete bundle captured no frames'
   PNG_COUNT=$(/usr/bin/find "$BUNDLE/frames" -maxdepth 1 -name '*.png' -type f | /usr/bin/grep -c . || true)
@@ -327,6 +337,16 @@ assert_complete_bundle() {
   [ "$SIZE_BEFORE" = "$SIZE_AFTER" ] || fail_mode 'events.json changed after finalize'
 }
 
+assert_report_pair() {
+  BUNDLE=$1
+  [ -f "$BUNDLE/report.json" ] || fail_mode 'bundle is missing report.json'
+  [ -f "$BUNDLE/report.txt" ] || fail_mode 'bundle is missing report.txt'
+  [ "$(manifest_field "$BUNDLE" report_schema || true)" = "1" ] ||
+    fail_mode 'manifest report_schema is not 1'
+  /usr/bin/grep -Fqx 'LibFuturo Support Report' "$BUNDLE/report.txt" ||
+    fail_mode 'report.txt is missing the human report header'
+}
+
 assert_interrupted_bundle() {
   BUNDLE=$1
   STATUS_VALUE=$(manifest_field "$BUNDLE" status || true)
@@ -335,6 +355,8 @@ assert_interrupted_bundle() {
   [ -f "$BUNDLE/events.jsonl" ] || fail_mode 'interrupted bundle is missing events.jsonl'
   [ ! -e "$BUNDLE/summary.txt" ] || fail_mode 'interrupted bundle unexpectedly has summary.txt'
   [ ! -e "$BUNDLE/events.json" ] || fail_mode 'interrupted bundle unexpectedly has events.json'
+  [ ! -e "$BUNDLE/report.json" ] || fail_mode 'interrupted bundle unexpectedly has report.json'
+  [ ! -e "$BUNDLE/report.txt" ] || fail_mode 'interrupted bundle unexpectedly has report.txt'
   SIDECAR_LINES=$(/usr/bin/grep -c '^' "$BUNDLE/events.jsonl" || true)
   [ "$SIDECAR_LINES" -gt 0 ] || fail_mode 'interrupted sidecar has no events'
   verify_bundle "$BUNDLE"
@@ -392,6 +414,7 @@ assert_failure_bundle() {
   [ ! -e "$BUNDLE/INCOMPLETE" ] || fail_mode 'failure bundle retains INCOMPLETE'
   [ ! -e "$BUNDLE/events.jsonl" ] || fail_mode 'failure bundle retains events.jsonl'
   [ ! -e "$BUNDLE/events.json" ] || fail_mode 'failure bundle retains events.json'
+  assert_report_pair "$BUNDLE"
   verify_bundle "$BUNDLE" "$SENTINEL"
 }
 
@@ -454,6 +477,90 @@ run_mode_recovery() {
   reap_mode
 }
 
+snapshot_report() {
+  BUNDLE=$1
+  DIGESTS=$2
+  MTIMES=$3
+  /usr/bin/shasum -a 256 "$BUNDLE/report.txt" |
+    /usr/bin/sed "s#${BUNDLE}/##" > "$DIGESTS"
+  /usr/bin/stat -f '%N %m' "$BUNDLE/report.txt" |
+    /usr/bin/sed "s#${BUNDLE}/##" > "$MTIMES"
+}
+
+run_mode_copy_report() {
+  MODE=copy-report
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  launch_mode "$MODE" "$ROOT" "$RESULT" "$FIXTURE"
+  wait_for_result "$RESULT"
+  EXPECTED="installed_macos_host: native-diagnostics mode=$MODE result=pass"
+  if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT"; then
+    [ ! -f "$RESULT.progress" ] || /bin/cat "$RESULT.progress" >&2
+    fail_mode 'app result marker is missing or unexpected'
+  fi
+  BUNDLE=$(single_bundle "$ROOT")
+  [ -f "$BUNDLE/report.json" ] || fail_mode 'copy-report bundle is missing report.json'
+  [ -f "$BUNDLE/report.txt" ] || fail_mode 'copy-report bundle is missing report.txt'
+  [ "$(manifest_field "$BUNDLE" report_schema || true)" = "1" ] ||
+    fail_mode 'copy-report manifest report_schema is not 1'
+  DIGEST_BEFORE=$SCRATCH/copy-report-digest-before.txt
+  MTIME_BEFORE=$SCRATCH/copy-report-mtime-before.txt
+  DIGEST_AFTER=$SCRATCH/copy-report-digest-after.txt
+  MTIME_AFTER=$SCRATCH/copy-report-mtime-after.txt
+  # The bundle is final once the app writes its result marker; snapshot it while
+  # the app is still draining, then again after exact termination.
+  snapshot_report "$BUNDLE" "$DIGEST_BEFORE" "$MTIME_BEFORE"
+  wait_for_termination
+  reap_mode
+  snapshot_report "$BUNDLE" "$DIGEST_AFTER" "$MTIME_AFTER"
+  /usr/bin/diff -u "$DIGEST_BEFORE" "$DIGEST_AFTER" >/dev/null ||
+    fail_mode 'copy changed the report digest'
+  /usr/bin/diff -u "$MTIME_BEFORE" "$MTIME_AFTER" >/dev/null ||
+    fail_mode 'copy changed the report mtime'
+  COPY_OUTPUT="$SCRATCH/copy-output-$MODE.txt"
+  [ -f "$COPY_OUTPUT" ] || fail_mode 'copy-report wrote no copy output'
+  /usr/bin/cmp -s "$COPY_OUTPUT" "$BUNDLE/report.txt" ||
+    fail_mode 'copied bytes do not match report.txt'
+  verify_bundle "$BUNDLE"
+}
+
+run_mode_copy_report_failure() {
+  MODE=copy-report-failure
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  launch_mode "$MODE" "$ROOT" "$RESULT" "$MISSING_CONTENT"
+  wait_for_result "$RESULT"
+  EXPECTED="installed_macos_host: native-diagnostics mode=$MODE result=pass"
+  if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT"; then
+    [ ! -f "$RESULT.progress" ] || /bin/cat "$RESULT.progress" >&2
+    fail_mode 'app result marker is missing or unexpected'
+  fi
+  BUNDLE=$(single_bundle "$ROOT")
+  [ -f "$BUNDLE/report.json" ] || fail_mode 'failure copy bundle is missing report.json'
+  [ -f "$BUNDLE/report.txt" ] || fail_mode 'failure copy bundle is missing report.txt'
+  [ "$(manifest_field "$BUNDLE" report_schema || true)" = "1" ] ||
+    fail_mode 'failure copy manifest report_schema is not 1'
+  assert_failure_json "$BUNDLE" content-read 3 no no ||
+    fail_mode 'failure copy bundle shape mismatch'
+  DIGEST_BEFORE=$SCRATCH/copy-report-failure-digest-before.txt
+  MTIME_BEFORE=$SCRATCH/copy-report-failure-mtime-before.txt
+  DIGEST_AFTER=$SCRATCH/copy-report-failure-digest-after.txt
+  MTIME_AFTER=$SCRATCH/copy-report-failure-mtime-after.txt
+  snapshot_report "$BUNDLE" "$DIGEST_BEFORE" "$MTIME_BEFORE"
+  wait_for_termination
+  reap_mode
+  snapshot_report "$BUNDLE" "$DIGEST_AFTER" "$MTIME_AFTER"
+  /usr/bin/diff -u "$DIGEST_BEFORE" "$DIGEST_AFTER" >/dev/null ||
+    fail_mode 'failure copy changed the report digest'
+  /usr/bin/diff -u "$MTIME_BEFORE" "$MTIME_AFTER" >/dev/null ||
+    fail_mode 'failure copy changed the report mtime'
+  COPY_OUTPUT="$SCRATCH/copy-output-$MODE.txt"
+  [ -f "$COPY_OUTPUT" ] || fail_mode 'copy-report-failure wrote no copy output'
+  /usr/bin/cmp -s "$COPY_OUTPUT" "$BUNDLE/report.txt" ||
+    fail_mode 'copied failure bytes do not match report.txt'
+  verify_bundle "$BUNDLE" "$MISSING_CONTENT"
+}
+
 run_mode_recovery_absent_root() {
   SUITE=$1
   MODE=recovery-absent-root
@@ -496,6 +603,9 @@ case "$SUCCESS_PROFILE" in
     fail_mode 'success manifest profile does not name the session profile'
     ;;
 esac
+
+run_mode_copy_report
+run_mode_copy_report_failure
 
 run_mode limit
 LIMIT_BUNDLE=$(single_bundle "$SCRATCH/root-limit")
