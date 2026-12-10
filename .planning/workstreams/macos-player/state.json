@@ -6,7 +6,7 @@
     {
       "number": "16",
       "name": "Failure-Path Evidence Capture",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "17",
@@ -26,8 +26,8 @@
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 1 of 4 · 0% · executing"
+    "label": "Advance to the next step (plan phase 17)",
+    "reason": "Phase 2 of 4 — needs a plan"
   },
-  "updated_at": "2026-12-10T04:47:58.900Z"
+  "updated_at": "2026-12-10T05:39:00.085Z"
 }

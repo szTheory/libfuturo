@@ -30,7 +30,7 @@ See the [approved requirements](REQUIREMENTS.md), the [v1.5 due diligence](resea
 
 ## Phases
 
-- [ ] **Phase 16: Failure-Path Evidence Capture** - Produce and recover bounded support evidence when content fails to open or the player exits abnormally.
+- [x] **Phase 16: Failure-Path Evidence Capture** - Produce and recover bounded support evidence when content fails to open or the player exits abnormally. (completed 2026-12-10)
 - [ ] **Phase 17: Support Report Generation and Copy** - Generate versioned human and machine reports with identities, failure detail, bounded timing evidence, and a clipboard copy action.
 - [ ] **Phase 18: Save, Retention, and Verification** - Save the report pair locally, manage bounded retained diagnostics, and prove the complete route.
 - [ ] **Phase 19: Product Boundary and Documentation Closure** - Prove the shipped player exposes only the approved support surface and document its limits.
@@ -53,7 +53,7 @@ See the [approved requirements](REQUIREMENTS.md), the [v1.5 due diligence](resea
 4. Automated installed-player checks inject each named failure stage and an abnormal-exit recovery, accept the new session-independent record shape, and reject records that omit the stage/error or exceed the bundle bounds.
 5. The existing v1.5 opt-in capture, bundle, and finalize contract continues to pass unchanged; extending the writer for failure records does not regress the diagnostics route.
 
-**Plans:** 3/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 **Wave 1**
@@ -129,7 +129,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 16. Failure-Path Evidence Capture | 3/3 | In Progress | - |
+| 16. Failure-Path Evidence Capture | 3/3 | Complete    | 2026-12-10 |
 | 17. Support Report Generation and Copy | 0/TBD | Not started | - |
 | 18. Save, Retention, and Verification | 0/TBD | Not started | - |
 | 19. Product Boundary and Documentation Closure | 0/TBD | Not started | - |

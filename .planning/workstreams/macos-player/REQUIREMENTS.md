@@ -10,8 +10,8 @@ Requirements for Shareable Player Support Reports. Each maps to a roadmap phase.
 
 ### Failure Evidence
 
-- [ ] **FAIL-01**: A user can produce a bounded support record when content fails to open, naming the failure stage (content read, profile/identity rejection, or core/session creation) and the specific error, without creating a playback session.
-- [ ] **FAIL-02**: On launch after an abnormal exit during an active capture, the player detects the incomplete session and offers to inspect or export that evidence, and never claims an in-app logger captured the crash itself.
+- [x] **FAIL-01**: A user can produce a bounded support record when content fails to open, naming the failure stage (content read, profile/identity rejection, or core/session creation) and the specific error, without creating a playback session.
+- [x] **FAIL-02**: On launch after an abnormal exit during an active capture, the player detects the incomplete session and offers to inspect or export that evidence, and never claims an in-app logger captured the crash itself.
 
 ### Support Report
 
@@ -60,8 +60,8 @@ Which phases cover which requirements. Filled during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| FAIL-01 | Phase 16 | Pending |
-| FAIL-02 | Phase 16 | Pending |
+| FAIL-01 | Phase 16 | Complete |
+| FAIL-02 | Phase 16 | Complete |
 | RPT-01 | Phase 17 | Pending |
 | RPT-02 | Phase 17 | Pending |
 | RPT-03 | Phase 17 | Pending |
