@@ -377,6 +377,27 @@ events, three image pairs, 1,024 pixels per dimension, 2 MiB per PNG, 512 KiB
 per report, and 16 MiB in total. Capture stops automatically at any limit, and
 the summary and manifest name the limit that ended it.
 
+Every finalized capture and a completed failure record now carries a versioned
+support-report pair beside those files: a machine `report.json` with
+`report_schema` 1 and a one-page human `report.txt`. The human report names
+player/build identity, core and profile identity, the content SHA-256 digest
+and bounded byte length, the failure stage and error chain when applicable, a
+timing summary, and the last 20 events. A zero-event report is still a valid,
+complete report.
+
+The timing summary reports frame interval, advance duration, render latency,
+and input-to-sample delay with mean, p95, and max in milliseconds, plus
+dropped-audio intervals and the frame total. All values are measured from
+host monotonic timestamps and exclude physical-display and input-to-photon
+latency. The input-to-sample delay is the interval from input receipt to the
+next host sample, not to display.
+
+**Game > Copy Support Report** copies `report.txt` verbatim to the clipboard
+and confirms with a non-modal status or VoiceOver announcement. It is
+disabled only when no completed report exists; an incomplete bundle stays
+reveal-only and has no report pair to copy. A zero-event report remains a
+valid copy source. The action performs no upload or network action.
+
 User-selected content is identified only by a SHA-256 digest; the bundle
 contains no filename or path for that content. The bundle contains no ROM or save bytes,
 content filenames or paths, credentials, or unrelated machine identifiers.
