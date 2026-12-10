@@ -211,6 +211,40 @@ def complete_with_frames():
     return files
 
 
+def complete_with_twelve_digit_monotonic():
+    """A valid complete bundle whose absolute monotonic timestamps are twelve
+    digits, as on a host that has been up for 100-1000 s."""
+    base = 300_000_000_000
+    core_png = png_image()
+    app_png = png_image()
+    events = [
+        event(1, "input-received", monotonic_ns=base + 1000),
+        event(2, "frame-output", monotonic_ns=base + 2000),
+        event(3, "render-started", callback=7, monotonic_ns=base + 3000),
+        event(4, "render-completed", callback=7, monotonic_ns=base + 4000),
+    ]
+    records = [
+        frame_record("core", 1, core_png, monotonic_ns=base + 1000),
+        frame_record("app", 1, app_png, callback=7, monotonic_ns=base + 4000),
+    ]
+    value = manifest(events=4)
+    document = {
+        "schema_version": 1,
+        "events": events,
+        "frames": records,
+        "capture_status": "complete",
+    }
+    files = {
+        "manifest.json": json.dumps(value).encode("utf-8"),
+        "summary.txt": summary(value, 4, 2).encode("utf-8"),
+        "events.json": json.dumps(document).encode("utf-8"),
+        "frames/core-frame-01.png": core_png,
+        "frames/app-frame-01.png": app_png,
+    }
+    apply_report(files, value, events)
+    return files
+
+
 def png_with_digit_run():
     """Return a valid PNG whose SHA-256 contains a maximal 12-digit run."""
     for seed in range(1, 5001):
@@ -695,6 +729,29 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
         result = self.verify(files)
         self.assertTrue(result["complete"])
         self.assertEqual(result["frames"], 2)
+
+    def test_monotonic_ns_digit_run_is_not_a_machine_identifier(self):
+        # Absolute CLOCK_MONOTONIC nanoseconds reach twelve digits after about
+        # 100 s of host uptime. That timestamp is data, not an identifier, and
+        # must not be rejected in events.json or report.json.
+        files = complete_with_twelve_digit_monotonic()
+        self.assertIsNotNone(DIGIT_RUN.search(str(300_000_001_000)))
+        result = self.verify(files)
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["events"], 4)
+        self.assertEqual(result["frames"], 2)
+
+    def test_failure_monotonic_ns_digit_run_is_not_a_machine_identifier(self):
+        # The same twelve-digit timestamp appears in the failure bundle's
+        # failure.json and report.json.
+        base = 300_000_000_000
+        events = [
+            failure_event(1, "open-requested", monotonic_ns=base + 1000),
+            failure_event(2, "open-failed", monotonic_ns=base + 2000),
+        ]
+        result = self.verify(failure_bundle(events=events))
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["kind"], "failure")
 
     def test_absolute_path_scanner(self):
         with self.assertRaisesRegex(ValueError, "privacy-absolute-path"):
