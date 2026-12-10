@@ -195,6 +195,8 @@ PRODUCT_SOURCES = (
     "LFContentReader.m",
     "LFAudioOutput.m",
     "LFHostDiagnostics.m",
+    "LFHostDiagnosticsStore.m",
+    "LFSupportReportExport.m",
 )
 
 
