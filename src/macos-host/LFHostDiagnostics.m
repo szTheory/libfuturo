@@ -24,6 +24,11 @@
 NSString *const LFHostDiagnosticsErrorDomain =
     @"org.libfuturo.installed-host.diagnostics";
 
+NSString *const LFHostDiagnosticsFailureStageContentRead = @"content-read";
+NSString *const LFHostDiagnosticsFailureStageProfileRejection =
+    @"profile-rejection";
+NSString *const LFHostDiagnosticsFailureStageSessionCreate = @"session-create";
+
 static const uint64_t kLFDiagMaxDurationNS = UINT64_C(15000000000);
 static const NSUInteger kLFDiagMaxEvents = 2048U;
 static const NSUInteger kLFDiagMaxFrames = 6U;
@@ -33,6 +38,8 @@ static const NSUInteger kLFDiagMaxImageBytes = 2U * 1024U * 1024U;
 static const NSUInteger kLFDiagMaxEventsDocBytes = 512U * 1024U;
 static const NSUInteger kLFDiagMaxBundleBytes = 16U * 1024U * 1024U;
 static const NSUInteger kLFDiagMaxContentBytes = 64U * 1024U * 1024U;
+static const NSUInteger kLFDiagFailureMaxEvents = 32U;
+static const NSUInteger kLFDiagFailureMaxMessageBytes = 512U;
 
 static const char *const kLFDiagFrameSelectionRule =
     "first pair immediately, then the first pair at or after ~5 s and ~10 s "
@@ -157,6 +164,109 @@ static NSSet<NSString *> *lf_diag_allowed_event_types(void) {
     ]];
   });
   return types;
+}
+
+static BOOL lf_diag_valid_stage(NSString *stage) {
+  return [stage isKindOfClass:[NSString class]] &&
+         ([stage isEqualToString:LFHostDiagnosticsFailureStageContentRead] ||
+          [stage isEqualToString:
+                     LFHostDiagnosticsFailureStageProfileRejection] ||
+          [stage isEqualToString:LFHostDiagnosticsFailureStageSessionCreate]);
+}
+
+static NSSet<NSString *> *lf_diag_failure_event_types(void) {
+  static NSSet<NSString *> *types = nil;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    types = [NSSet setWithArray:@[
+      @"open-requested", @"instance-created", @"load-started", @"load-finished",
+      @"load-accepted", @"content-released", @"open-failed"
+    ]];
+  });
+  return types;
+}
+
+static BOOL lf_diag_valid_failure_event(NSDictionary<NSString *, id> *event) {
+  if (![event isKindOfClass:[NSDictionary class]]) {
+    return NO;
+  }
+  static NSSet<NSString *> *keys = nil;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    keys = [NSSet setWithArray:@[
+      @"event_seq", @"event_type", @"monotonic_ns"
+    ]];
+  });
+  if (![[NSSet setWithArray:event.allKeys] isEqualToSet:keys]) {
+    return NO;
+  }
+  id sequence = event[@"event_seq"];
+  if (![sequence isKindOfClass:[NSNumber class]] ||
+      CFNumberIsFloatType((__bridge CFNumberRef)sequence) ||
+      [sequence unsignedLongLongValue] == 0ULL) {
+    return NO;
+  }
+  id type = event[@"event_type"];
+  if (![type isKindOfClass:[NSString class]] ||
+      ![lf_diag_failure_event_types() containsObject:type]) {
+    return NO;
+  }
+  id monotonic = event[@"monotonic_ns"];
+  return [monotonic isKindOfClass:[NSNumber class]] &&
+         !CFNumberIsFloatType((__bridge CFNumberRef)monotonic) &&
+         [monotonic unsignedLongLongValue] != 0ULL;
+}
+
+static BOOL lf_diag_message_is_path_free(NSString *message) {
+  if (![message isKindOfClass:[NSString class]] || message.length == 0U) {
+    return NO;
+  }
+  const NSUInteger bytes =
+      [message lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+  if (bytes == 0U || bytes > kLFDiagFailureMaxMessageBytes) {
+    return NO;
+  }
+  if ([message containsString:@"/"] || [message containsString:@"\\"] ||
+      [message containsString:@"~"] || [message containsString:@"://"]) {
+    return NO;
+  }
+  NSString *lower = [message lowercaseString];
+  if ([lower containsString:@"%2f"] || [lower containsString:@"%5c"]) {
+    return NO;
+  }
+  if ([message containsString:@".."]) {
+    return NO;
+  }
+  static NSRegularExpression *filenamePattern = nil;
+  static dispatch_once_t filenameOnce;
+  dispatch_once(&filenameOnce, ^{
+    filenamePattern = [NSRegularExpression
+        regularExpressionWithPattern:
+            @"(?i)\\b[A-Za-z0-9_\\-]+\\.[A-Za-z0-9]{1,8}\\b"
+                             options:0
+                               error:nil];
+  });
+  static NSRegularExpression *extensionPattern = nil;
+  static dispatch_once_t extensionOnce;
+  dispatch_once(&extensionOnce, ^{
+    extensionPattern = [NSRegularExpression
+        regularExpressionWithPattern:
+            @"(?i)\\.(nes|a78|gb|gbc|rom|bin|zip|sav)\\b"
+                             options:0
+                               error:nil];
+  });
+  const NSRange full = NSMakeRange(0U, message.length);
+  if ((filenamePattern != nil &&
+       [filenamePattern numberOfMatchesInString:message
+                                        options:0
+                                          range:full] > 0U) ||
+      (extensionPattern != nil &&
+       [extensionPattern numberOfMatchesInString:message
+                                         options:0
+                                           range:full] > 0U)) {
+    return NO;
+  }
+  return YES;
 }
 
 static BOOL lf_diag_valid_event(NSDictionary<NSString *, id> *event) {
@@ -424,6 +534,15 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
   NSString *_contentKind;
   NSString *_contentDigest;
   NSUInteger _contentByteLength;
+  NSString *_bundleKind;
+  NSString *_failureStage;
+  NSString *_failureStageDescription;
+  NSInteger _failureSessionErrorCode;
+  NSInteger _failureUnderlyingErrorCode;
+  NSInteger _failureCoreStatus;
+  NSString *_failureCoreMessage;
+  BOOL _failurePrepared;
+  BOOL _failureFinalized;
   BOOL _active;
   int _eventsDescriptor;
   NSUInteger _eventCount;
@@ -441,6 +560,15 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
 }
 - (BOOL)prepareFailure:(NSError *_Nullable *_Nullable)error
            description:(NSString *)description;
+- (BOOL)prepareBundleDirectoryUnderRoot:(NSURL *)rootURL
+                                  error:(NSError *_Nullable *_Nullable)error;
+- (NSString *)failureSummaryTextWithEnded:(NSString *)ended
+                                 duration:(unsigned long long)duration
+                          contentIncluded:(BOOL)contentIncluded
+                          messageIncluded:(BOOL)messageIncluded;
+- (NSDictionary<NSString *, id> *)failureDocumentWithEvents:
+    (NSArray<NSDictionary<NSString *, id> *> *)events;
+- (void)removePublishedFailureFilesIfPresent;
 - (BOOL)takeInjectedWriteFailure;
 - (BOOL)recordStopReason:(LFHostDiagnosticsStopReason)reason
                    error:(NSError *_Nullable *_Nullable)error
@@ -493,6 +621,62 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
     }
     return nil;
   }
+  self = [super init];
+  if (self == nil) {
+    return nil;
+  }
+  if (![self prepareBundleDirectoryUnderRoot:rootURL error:error]) {
+    return nil;
+  }
+  _bundleKind = @"capture";
+  _appVersion = [appVersion copy];
+  _buildRev = [buildRev copy];
+  _profileIdentity = [profileIdentity copy];
+  _contentKind = [contentKind copy];
+  _contentDigest = [contentDigest copy];
+  _contentByteLength = contentByteLength;
+  _events = [NSMutableArray array];
+  _frames = [NSMutableArray array];
+  _frameElapsed = [NSMutableDictionary dictionary];
+  _startedDate = [NSDate date];
+  _startedMonotonicNS = lf_diag_monotonic_nanoseconds();
+  if (_startedMonotonicNS == 0U) {
+    _startedMonotonicNS = 1U;
+  }
+  _durationLimitNS = kLFDiagMaxDurationNS;
+  _eventsDescriptor = -1;
+  _active = YES;
+
+  NSString *sidecarPath =
+      [_bundlePath stringByAppendingPathComponent:@"events.jsonl"];
+  _eventsDescriptor = open(sidecarPath.fileSystemRepresentation,
+                           O_WRONLY | O_CREAT | O_APPEND | O_EXCL | O_CLOEXEC |
+                               O_NOFOLLOW,
+                           0600);
+  if (_eventsDescriptor < 0) {
+    (void)[self prepareFailure:error description:@"The diagnostics sidecar could not be created."];
+    return nil;
+  }
+
+  NSDictionary *manifest = [self manifestWithStatus:@"recording"
+                                               ended:@"unknown"
+                                            duration:0.0
+                                              limit:nil
+                                   includeSelection:NO];
+  NSData *manifestData = [NSJSONSerialization
+      dataWithJSONObject:manifest options:NSJSONWritingSortedKeys error:nil];
+  NSData *markerData = [@"incomplete\n" dataUsingEncoding:NSUTF8StringEncoding];
+  if (manifestData == nil ||
+      !lf_diag_write_atomic(_bundlePath, @"manifest.json", manifestData) ||
+      !lf_diag_write_new_file(_bundlePath, @"INCOMPLETE", markerData)) {
+    (void)[self prepareFailure:error description:@"The diagnostics manifest could not be created."];
+    return nil;
+  }
+  return self;
+}
+
+- (BOOL)prepareBundleDirectoryUnderRoot:(NSURL *)rootURL
+                                  error:(NSError *_Nullable *_Nullable)error {
   NSURL *effectiveRoot = rootURL;
 #if defined(LF_MACOS_HOST_TESTING)
   @synchronized([LFHostDiagnostics class]) {
@@ -506,7 +690,7 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
       *error = lf_diag_error(LFHostDiagnosticsErrorInvalidRequest,
                              @"The diagnostics root is not private.");
     }
-    return nil;
+    return NO;
   }
 
   NSDateFormatter *nameFormatter = [[NSDateFormatter alloc] init];
@@ -538,6 +722,51 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
       *error = lf_diag_error(LFHostDiagnosticsErrorWriteFailure,
                              @"The diagnostics bundle could not be created.");
     }
+    return NO;
+  }
+  _bundlePath = [bundlePath copy];
+  _bundleURL = [NSURL fileURLWithPath:bundlePath isDirectory:YES];
+  return YES;
+}
+
+- (nullable instancetype)initWithFailureRootURL:(NSURL *)rootURL
+                                     appVersion:(NSString *)appVersion
+                                       buildRev:(NSString *)buildRev
+                              attemptedProfile:(NSString *)attemptedProfile
+                                          stage:(NSString *)stage
+                               sessionErrorCode:(NSInteger)sessionErrorCode
+                           underlyingErrorCode:(NSInteger)underlyingErrorCode
+                                      coreStatus:(NSInteger)coreStatus
+                                    contentKind:(NSString *)contentKind
+                                  contentDigest:(nullable NSString *)contentDigest
+                             contentByteLength:(NSUInteger)contentByteLength
+                               stageDescription:(NSString *)stageDescription
+                                     coreMessage:(nullable NSString *)coreMessage
+                                          error:(NSError *_Nullable *_Nullable)error {
+  const BOOL digestPresent = contentDigest != nil;
+  const BOOL identityValid =
+      lf_diag_bounded_identity(appVersion, 128U) &&
+      lf_diag_bounded_identity(buildRev, 128U) &&
+      lf_diag_bounded_identity(attemptedProfile, 256U) &&
+      lf_diag_valid_stage(stage) &&
+      lf_diag_bounded_identity(contentKind, 64U) &&
+      lf_diag_bounded_identity(stageDescription, 256U);
+  const BOOL codesValid =
+      sessionErrorCode > 0 && underlyingErrorCode >= 0 && coreStatus >= 0;
+  const BOOL contentValid =
+      digestPresent
+          ? (lf_diag_is_sha256(contentDigest) && contentByteLength > 0U &&
+             contentByteLength <= kLFDiagMaxContentBytes)
+          : contentByteLength == 0U;
+  const BOOL messageValid =
+      coreMessage == nil ||
+      [coreMessage lengthOfBytesUsingEncoding:NSUTF8StringEncoding] <=
+          kLFDiagFailureMaxMessageBytes;
+  if (!identityValid || !codesValid || !contentValid || !messageValid) {
+    if (error != NULL) {
+      *error = lf_diag_error(LFHostDiagnosticsErrorInvalidRequest,
+                             @"The failure diagnostics request is invalid.");
+    }
     return nil;
   }
 
@@ -545,14 +774,22 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
   if (self == nil) {
     return nil;
   }
-  _bundlePath = [bundlePath copy];
-  _bundleURL = [NSURL fileURLWithPath:bundlePath isDirectory:YES];
+  if (![self prepareBundleDirectoryUnderRoot:rootURL error:error]) {
+    return nil;
+  }
+  _bundleKind = @"failure";
   _appVersion = [appVersion copy];
   _buildRev = [buildRev copy];
-  _profileIdentity = [profileIdentity copy];
+  _profileIdentity = [attemptedProfile copy];
   _contentKind = [contentKind copy];
   _contentDigest = [contentDigest copy];
   _contentByteLength = contentByteLength;
+  _failureStage = [stage copy];
+  _failureStageDescription = [stageDescription copy];
+  _failureSessionErrorCode = sessionErrorCode;
+  _failureUnderlyingErrorCode = underlyingErrorCode;
+  _failureCoreStatus = coreStatus;
+  _failureCoreMessage = [coreMessage copy];
   _events = [NSMutableArray array];
   _frames = [NSMutableArray array];
   _frameElapsed = [NSMutableDictionary dictionary];
@@ -563,33 +800,8 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
   }
   _durationLimitNS = kLFDiagMaxDurationNS;
   _eventsDescriptor = -1;
-  _active = YES;
-
-  NSString *sidecarPath =
-      [bundlePath stringByAppendingPathComponent:@"events.jsonl"];
-  _eventsDescriptor = open(sidecarPath.fileSystemRepresentation,
-                           O_WRONLY | O_CREAT | O_APPEND | O_EXCL | O_CLOEXEC |
-                               O_NOFOLLOW,
-                           0600);
-  if (_eventsDescriptor < 0) {
-    (void)[self prepareFailure:error description:@"The diagnostics sidecar could not be created."];
-    return nil;
-  }
-
-  NSDictionary *manifest = [self manifestWithStatus:@"recording"
-                                               ended:@"unknown"
-                                            duration:0.0
-                                              limit:nil
-                                   includeSelection:NO];
-  NSData *manifestData = [NSJSONSerialization
-      dataWithJSONObject:manifest options:NSJSONWritingSortedKeys error:nil];
-  NSData *markerData = [@"incomplete\n" dataUsingEncoding:NSUTF8StringEncoding];
-  if (manifestData == nil ||
-      !lf_diag_write_atomic(bundlePath, @"manifest.json", manifestData) ||
-      !lf_diag_write_new_file(bundlePath, @"INCOMPLETE", markerData)) {
-    (void)[self prepareFailure:error description:@"The diagnostics manifest could not be created."];
-    return nil;
-  }
+  _failurePrepared = YES;
+  _active = NO;
   return self;
 }
 
@@ -694,6 +906,7 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
   NSMutableDictionary<NSString *, id> *manifest =
       [NSMutableDictionary dictionary];
   manifest[@"schema_version"] = @1;
+  manifest[@"kind"] = _bundleKind != nil ? _bundleKind : @"capture";
   manifest[@"status"] = status;
   manifest[@"started"] = lf_diag_iso8601(_startedDate);
   manifest[@"ended"] = ended;
@@ -703,11 +916,13 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
     @"build_revision" : _buildRev,
   };
   manifest[@"profile"] = _profileIdentity;
-  manifest[@"content"] = @{
-    @"kind" : _contentKind,
-    @"sha256" : _contentDigest,
-    @"byte_length" : @(_contentByteLength),
-  };
+  if (![_bundleKind isEqualToString:@"failure"] || _contentDigest != nil) {
+    manifest[@"content"] = @{
+      @"kind" : _contentKind,
+      @"sha256" : _contentDigest,
+      @"byte_length" : @(_contentByteLength),
+    };
+  }
   manifest[@"events"] = @(_eventCount);
   manifest[@"frames"] = @(_frameCount);
   if (limit != nil) {
@@ -1058,6 +1273,239 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
       fileSystemRepresentation]);
   (void)unlink([[_bundlePath stringByAppendingPathComponent:@"summary.txt"]
       fileSystemRepresentation]);
+}
+
+- (void)removePublishedFailureFilesIfPresent {
+  (void)unlink([[_bundlePath stringByAppendingPathComponent:@"failure.json"]
+      fileSystemRepresentation]);
+  (void)unlink([[_bundlePath stringByAppendingPathComponent:@"summary.txt"]
+      fileSystemRepresentation]);
+  (void)unlink([[_bundlePath stringByAppendingPathComponent:@"manifest.json"]
+      fileSystemRepresentation]);
+}
+
+- (NSDictionary<NSString *, id> *)failureDocumentWithEvents:
+    (NSArray<NSDictionary<NSString *, id> *> *)events {
+  NSMutableDictionary<NSString *, id> *error =
+      [NSMutableDictionary dictionary];
+  error[@"code"] = @(_failureSessionErrorCode);
+  if (_failureUnderlyingErrorCode > 0) {
+    error[@"underlying_code"] = @(_failureUnderlyingErrorCode);
+  }
+  if (_failureCoreStatus > 0) {
+    error[@"core_status"] = @(_failureCoreStatus);
+  }
+  NSMutableDictionary<NSString *, id> *document =
+      [NSMutableDictionary dictionary];
+  document[@"schema_version"] = @1;
+  document[@"kind"] = @"failure";
+  document[@"stage"] = _failureStage;
+  document[@"stage_description"] = _failureStageDescription;
+  document[@"error"] = error;
+  document[@"profile"] = _profileIdentity;
+  document[@"app"] = @{
+    @"version" : _appVersion,
+    @"build_revision" : _buildRev,
+  };
+  if (_contentDigest != nil) {
+    document[@"content"] = @{
+      @"kind" : _contentKind,
+      @"sha256" : _contentDigest,
+      @"byte_length" : @(_contentByteLength),
+    };
+  }
+  if (_failureCoreMessage != nil &&
+      lf_diag_message_is_path_free(_failureCoreMessage)) {
+    document[@"core_message"] = _failureCoreMessage;
+  }
+  document[@"events"] = events;
+  return document;
+}
+
+- (NSString *)failureSummaryTextWithEnded:(NSString *)ended
+                                 duration:(unsigned long long)duration
+                          contentIncluded:(BOOL)contentIncluded
+                          messageIncluded:(BOOL)messageIncluded {
+  NSMutableArray<NSString *> *lines = [NSMutableArray array];
+  [lines addObject:@"LibFuturo Diagnostics — Failure"];
+  [lines addObject:@"Status: Complete"];
+  [lines addObject:[NSString stringWithFormat:@"Started: %@",
+                                              lf_diag_iso8601(_startedDate)]];
+  [lines addObject:[NSString stringWithFormat:@"Ended: %@", ended]];
+  [lines addObject:[NSString stringWithFormat:@"Duration: %llus", duration]];
+  [lines addObject:[NSString stringWithFormat:@"App: LibFuturo %@ (%@)",
+                                              _appVersion, _buildRev]];
+  [lines addObject:[NSString stringWithFormat:@"Profile: %@",
+                                              _profileIdentity]];
+  if (contentIncluded) {
+    [lines addObject:[NSString stringWithFormat:
+                          @"Content: user-selected file · SHA-256 %@",
+                          _contentDigest]];
+  }
+  [lines addObject:[NSString stringWithFormat:@"Stage: %@", _failureStage]];
+  NSMutableString *errorLine = [NSMutableString
+      stringWithFormat:@"Error: session code %ld",
+                       (long)_failureSessionErrorCode];
+  if (_failureUnderlyingErrorCode > 0) {
+    [errorLine appendFormat:@" (underlying %ld)",
+                            (long)_failureUnderlyingErrorCode];
+  }
+  if (_failureCoreStatus > 0) {
+    [errorLine appendFormat:@" (core status %ld)", (long)_failureCoreStatus];
+  }
+  [lines addObject:errorLine];
+  const unsigned long count = (unsigned long)_eventCount;
+  [lines addObject:[NSString stringWithFormat:
+                        @"Events: %lu (last %lu before the failure)", count,
+                        count]];
+  if (messageIncluded) {
+    [lines addObject:[NSString stringWithFormat:@"Message: %@",
+                                                _failureCoreMessage]];
+  }
+  [lines addObject:
+      @"This bundle contains no ROM or save bytes, content filenames or "
+      @"paths, credentials, or unrelated machine identifiers. It stays on "
+      @"this Mac until you choose to share it."];
+  [lines addObject:
+      @"This is in-app failure evidence; it is not a crash report."];
+  NSMutableArray<NSString *> *physical = [NSMutableArray array];
+  for (NSString *line in lines) {
+    [physical addObjectsFromArray:lf_diag_wrap_line(line, 80U)];
+  }
+  return [[physical componentsJoinedByString:@"\n"]
+      stringByAppendingString:@"\n"];
+}
+
+- (BOOL)finalizeFailureWithEvents:
+            (nullable NSArray<NSDictionary<NSString *, id> *> *)events
+                            error:(NSError *_Nullable *_Nullable)error {
+  @synchronized(self) {
+    if (!_failurePrepared || _failureFinalized ||
+        ![_bundleKind isEqualToString:@"failure"]) {
+      if (error != NULL) {
+        *error = lf_diag_error(LFHostDiagnosticsErrorNotActive,
+                               @"The failure diagnostics bundle is not active.");
+      }
+      return NO;
+    }
+    NSArray<NSDictionary<NSString *, id> *> *ordered =
+        events != nil ? events : @[];
+    for (id event in ordered) {
+      if (!lf_diag_valid_failure_event(event)) {
+        if (error != NULL) {
+          *error = lf_diag_error(LFHostDiagnosticsErrorInvalidRequest,
+                                 @"The failure diagnostics event is invalid.");
+        }
+        return NO;
+      }
+    }
+    unsigned long long previousSequence = 0ULL;
+    unsigned long long previousMonotonic = 0ULL;
+    for (NSDictionary<NSString *, id> *event in ordered) {
+      const unsigned long long sequence =
+          [event[@"event_seq"] unsignedLongLongValue];
+      const unsigned long long monotonic =
+          [event[@"monotonic_ns"] unsignedLongLongValue];
+      if (sequence <= previousSequence || monotonic < previousMonotonic) {
+        if (error != NULL) {
+          *error = lf_diag_error(
+              LFHostDiagnosticsErrorInvalidRequest,
+              @"The failure diagnostics event order is invalid.");
+        }
+        return NO;
+      }
+      previousSequence = sequence;
+      previousMonotonic = monotonic;
+    }
+
+    _frameCount = 0U;
+    // The failure record keeps the last N events nearest the fault; the v1.5
+    // capture writer keeps its first-N behavior unchanged.
+    NSArray<NSDictionary<NSString *, id> *> *retained = ordered;
+    if (ordered.count > kLFDiagFailureMaxEvents) {
+      retained = [ordered
+          subarrayWithRange:NSMakeRange(ordered.count -
+                                            kLFDiagFailureMaxEvents,
+                                        kLFDiagFailureMaxEvents)];
+    }
+    _eventCount = retained.count;
+    const uint64_t now = lf_diag_monotonic_nanoseconds();
+    double elapsedSeconds = 0.0;
+    if (now != 0U && now >= _startedMonotonicNS) {
+      elapsedSeconds =
+          (double)(now - _startedMonotonicNS) / (double)UINT64_C(1000000000);
+    }
+    if (elapsedSeconds > 15.0) {
+      elapsedSeconds = 15.0;
+    }
+    const unsigned long long durationSeconds =
+        (unsigned long long)elapsedSeconds;
+    NSString *ended = lf_diag_iso8601([NSDate date]);
+    const BOOL contentIncluded = _contentDigest != nil;
+    const BOOL messageIncluded =
+        _failureCoreMessage != nil &&
+        lf_diag_message_is_path_free(_failureCoreMessage);
+
+    NSDictionary<NSString *, id> *failure =
+        [self failureDocumentWithEvents:retained];
+    NSData *failureData = [NSJSONSerialization
+        dataWithJSONObject:failure
+                   options:NSJSONWritingSortedKeys
+                     error:nil];
+    if (failureData == nil || failureData.length > kLFDiagMaxEventsDocBytes ||
+        !lf_diag_write_atomic(_bundlePath, @"failure.json", failureData)) {
+      [self removePublishedFailureFilesIfPresent];
+      if (error != NULL) {
+        *error = lf_diag_error(LFHostDiagnosticsErrorWriteFailure,
+                               @"The failure evidence could not be written.");
+      }
+      return NO;
+    }
+
+    NSString *summary = [self failureSummaryTextWithEnded:ended
+                                                 duration:durationSeconds
+                                          contentIncluded:contentIncluded
+                                          messageIncluded:messageIncluded];
+    NSData *summaryData = [summary dataUsingEncoding:NSUTF8StringEncoding];
+    if (summaryData == nil ||
+        !lf_diag_write_atomic(_bundlePath, @"summary.txt", summaryData)) {
+      [self removePublishedFailureFilesIfPresent];
+      if (error != NULL) {
+        *error = lf_diag_error(LFHostDiagnosticsErrorWriteFailure,
+                               @"The failure summary could not be written.");
+      }
+      return NO;
+    }
+
+    NSDictionary<NSString *, id> *manifest = [self manifestWithStatus:@"complete"
+                                                                ended:ended
+                                                             duration:
+                                                                 (double)durationSeconds
+                                                                limit:nil
+                                                     includeSelection:NO];
+    NSData *manifestData = [NSJSONSerialization
+        dataWithJSONObject:manifest options:NSJSONWritingSortedKeys error:nil];
+    if (manifestData == nil ||
+        !lf_diag_write_atomic(_bundlePath, @"manifest.json", manifestData)) {
+      [self removePublishedFailureFilesIfPresent];
+      if (error != NULL) {
+        *error = lf_diag_error(LFHostDiagnosticsErrorWriteFailure,
+                               @"The failure manifest could not be written.");
+      }
+      return NO;
+    }
+
+    int directoryDescriptor =
+        open(_bundlePath.fileSystemRepresentation,
+             O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+    if (directoryDescriptor >= 0) {
+      (void)fsync(directoryDescriptor);
+      (void)close(directoryDescriptor);
+    }
+    _failureFinalized = YES;
+    _active = NO;
+    return YES;
+  }
 }
 
 - (BOOL)finalizeWithReason:(LFHostDiagnosticsStopReason)reason
