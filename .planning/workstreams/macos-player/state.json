@@ -11,7 +11,7 @@
     {
       "number": "17",
       "name": "Support Report Generation and Copy",
-      "status": "in_progress"
+      "status": "complete"
     },
     {
       "number": "18",
@@ -26,8 +26,8 @@
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step (verify)",
-    "reason": "Phase 2 of 4 · 25% · ready to verify"
+    "label": "Advance to the next step (plan phase 18)",
+    "reason": "Phase 3 of 4 — needs a plan"
   },
-  "updated_at": "2026-12-10T17:32:37.468Z"
+  "updated_at": "2026-12-10T18:02:59.567Z"
 }
