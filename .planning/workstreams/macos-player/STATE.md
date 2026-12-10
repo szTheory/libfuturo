@@ -5,12 +5,12 @@ milestone_name: Shareable Player Support Reports
 current_phase: 17
 current_phase_name: Support Report Generation and Copy
 current_plan: 1
-status: planning
+status: executing
 stopped_at: Phase 16 complete, ready to plan Phase 17
-last_updated: "2026-12-10T15:36:57.882Z"
+last_updated: "2026-12-10T15:36:58.340Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 16 complete, transitioned to Phase 17
-state_head: e18726e0f9e8bd323a4f496246ee6d24e2051869
+last_activity_desc: Phase 17 execution started
+state_head: bb4e1431391482efb4bb012cf9980015b6da3a4c
 progress:
   total_phases: 4
   completed_phases: 1
@@ -26,16 +26,16 @@ progress:
 See the [v1.6 roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [accepted diagnostics due diligence](research/v1.5-player-repro-diagnostics/DUE-DILIGENCE.md). The [project context](../../PROJECT.md) and [v1.5 milestone audit](milestones/v1.5-MILESTONE-AUDIT.md) preserve the existing project direction and installed Experimental NES baseline.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 16 — Failure-Path Evidence Capture
+**Current focus:** Phase 17 — Support Report Generation and Copy
 
 Keep AWS identifiers, account details, credentials, raw output, and certificate fingerprints out of this repository. See [08-TARGET-ACQUISITION.md](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-TARGET-ACQUISITION.md) and [AMI bootstrap research](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-AMI-BOOTSTRAP-RESEARCH.md).
 
 ## Current Position
 
-Phase: 17 (Support Report Generation and Copy) — READY TO EXECUTE
-Plan: 1 of 3 ready
-Status: Ready to execute
-Last activity: 2026-12-10 — Phase 17 planned as three waves
+Phase: 17 (Support Report Generation and Copy) — EXECUTING
+Plan: 1 of 3
+Status: Executing Phase 17
+Last activity: 2026-12-10 — Phase 17 execution started
 
 
 ## Progress
