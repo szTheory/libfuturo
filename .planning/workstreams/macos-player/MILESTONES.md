@@ -1,5 +1,23 @@
 # Native macOS player milestones
 
+## v1.6 Shareable Player Support Reports (Shipped: 2026-12-10)
+
+**Phases completed:** 4 phases, 10 plans, 29 tasks
+
+**Key accomplishments:**
+- Session-independent failure bundles through the existing diagnostics writer: manifest kind, fixed-schema failure.json, last-32 event ring, fail-closed message redaction, and a kind-branched verifier.
+- Real content-read, profile-rejection, and session-create open failures each write a verifier-accepted, session-independent failure bundle before the alert, with a bounded last-32 event witness, an attempted profile, digest-only content, and a Show Diagnostics reveal action.
+- Abnormal-exit recovery that detects an INCOMPLETE bundle on the next launch, labels it incomplete in-app evidence, offers Show in Finder exactly once per bundle, keeps a menu item enabled while evidence exists, and leaves the bundle byte-for-byte unchanged.
+- Versioned report.json/report.txt pair generated at capture and failure finalize, with a deterministic timing summary and an independent stdlib verifier that recomputes every reported fact.
+- A Game menu action copies the redacted report.txt to the clipboard verbatim with a non-modal announcement, backed by bounded private-file reads and native journeys that prove byte equality, zero-event validity, failure-record copying, and unchanged evidence.
+- A report-write failure can no longer publish a partial report: the capture keeps an accepted interrupted shape, the failure record publishes nothing, verifier bounds are mechanically tied to the writer, and the shipped report/copy/privacy facts are documented and pinned.
+- A user can save the finalized report.txt/report.json pair into a chosen folder with exact confirmation, atomic replacement, and no partial artifacts on cancel or failure — proven end-to-end by the installed player and a standalone saved-pair verifier.
+- Starting a capture or recording an open failure now prunes older diagnostics bundles to a 10-bundle cap — oldest finalized first, incomplete only after, and never the bundle the user is inspecting.
+- Delete All Local Diagnostics now requires a second confirmation, deletes every bundle and the root with exact count/bytes/incomplete reporting, and the canonical installed-player route proves all 27 journeys including a saved failure pair.
+- The shipped saved-build boundary now proves the four support-report controls, rejects crash-handler and launch-time capture surfaces, and the user and maintainer docs state and pin the local-only contract on the exact delivered source.
+
+---
+
 ## v1.5 Player Repro and Diagnostics (Shipped: 2026-12-09)
 
 **Phases completed:** 3 phases, 8 plans, 17 tasks

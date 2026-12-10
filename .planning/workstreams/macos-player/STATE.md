@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v1.6
 milestone_name: Shareable Player Support Reports
-current_phase: 19
 current_plan: 1
-status: completed
+status: Awaiting next milestone
 stopped_at: Phase 19 complete — all phases complete
-last_updated: "2026-12-10T23:06:06.756Z"
+last_updated: "2026-12-10T23:51:28.795Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 19 complete
-state_head: 7e8e0625e1caf308f89f552b36777fa63deae9d6
+last_activity_desc: Milestone v1.6 completed and archived
+state_head: 4e5369e1a7a1c8e27499d16361d4621d08945e56
 progress:
   total_phases: 4
   completed_phases: 4
   total_plans: 10
   completed_plans: 10
   percent: 100
+current_phase: 19
 ---
 
 # Project State
@@ -31,11 +31,10 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 
 ## Current Position
 
-Phase: 19
-Plan: Not started
-Status: All phases complete
-Last activity: 2026-12-10 — Phase 19 complete
-
+Phase: Milestone v1.6 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-10 — Milestone v1.6 completed and archived
 
 ## Progress
 
@@ -194,8 +193,8 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 ## Operator Next Steps
 
 
-- Execute Phase 18 with `$gsd-execute-phase 18 --ws macos-player`; it will run the three planned waves (save pair and verify-save, retention pruning, delete-all and canonical route) with the installed-player checks.
-- Then continue through Phase 19 under the standing rolling-progress authorization.
+
+- Start the next milestone with /gsd-new-milestone
 
 
 ## Deferred Items
