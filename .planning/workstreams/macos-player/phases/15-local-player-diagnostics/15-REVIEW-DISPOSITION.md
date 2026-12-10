@@ -38,5 +38,18 @@ Every fix was committed atomically. Verification ran in the main checkout
 ## Remaining limitations
 
 - No finding was left unfixed.
-- CR-02's close path is covered by the new `close-finalize` journey; the reveal-failure *failure* branch (reveal fails) is code-reviewed but not driven by a native journey because test mode always reports reveal success by design.
+- CR-02's close path is covered by the new `close-finalize` journey. The
+  reveal-failure *failure* branch is now driven by the `reveal-failure` native
+  journey: test mode forces the failure through a test-only injector, asserts
+  the single-button `Diagnostics saved` alert is presented and not silently
+  dropped, and exercises the queued-after-write-failure ordering by dismissing
+  the first sheet and asserting the queued alert presents. Test mode still
+  suppresses the real `activateFileViewerSelectingURLs:` call, so the shipped
+  product path is proven statically by `check-product-boundary.py` (positive
+  selector + reveal-method disassembly assertion), not by launching Finder.
+- The footer no-clip item is now a geometry assertion
+  (`diagnosticsFooterLabelFitsForTest`) in the `success` journey, including the
+  muted-while-recording state and an unchanged minimum content width. Rendered
+  pixel appearance and an actual Finder window opening remain genuinely human
+  checks.
 - WR-06's symlink rejection applies only to the app-owned Application Support subtree; test-override roots intentionally bypass it so runs under `/var` (a symlink on macOS) still work.
