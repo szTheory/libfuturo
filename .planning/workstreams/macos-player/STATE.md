@@ -33,9 +33,9 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 ## Current Position
 
 Phase: 17 — Support Report Generation and Copy
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-10 — Phase 16 complete, transitioned to Phase 17
+Plan: 1 of 3 ready
+Status: Ready to execute
+Last activity: 2026-12-10 — Phase 17 planned as three waves
 
 
 ## Progress
@@ -72,11 +72,11 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Session Continuity
 
-**Last session:** 2026-12-09 (roadmap creation)
-**Stopped At:** Phase 16 complete, ready to plan Phase 17
+**Last session:** 2026-12-10 (Phase 17 planning)
+**Stopped At:** Phase 17 planned, ready to execute
 **Resume File:** None
-**Next actor:** Planner for Phase 16
-**Next command:** $gsd-plan-phase 16 --ws macos-player
+**Next actor:** Executor for Phase 17
+**Next command:** $gsd-execute-phase 17 --ws macos-player
 
 ## Decisions
 
@@ -179,8 +179,8 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 ## Operator Next Steps
 
 
-- Plan Phase 16 with `$gsd-plan-phase 16 --ws macos-player`; it will decompose failure-path evidence capture into executable plans.
-- Then execute that plan and continue through Phases 17–19 under the standing rolling-progress authorization.
+- Execute Phase 17 with `$gsd-execute-phase 17 --ws macos-player`; it will run the three planned waves (report pair and timing, copy action, hardening and docs) with the installed-player checks.
+- Then continue through Phases 18–19 under the standing rolling-progress authorization.
 
 
 ## Deferred Items
