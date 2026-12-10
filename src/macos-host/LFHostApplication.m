@@ -4263,8 +4263,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     const BOOL available = [self hasAnyDiagnosticsBundle] && !_diagnosticsActive;
     if (!available) {
       /* A disarmed title must never go stale: drop the arm when the root is
-         empty or a capture is active. */
-      _deleteAllArmed = NO;
+         empty or a capture is active. Reset the title and accessibility label
+         together so they can never desynchronize. */
+      [self disarmDeleteAll];
     }
     menuItem.title = _deleteAllArmed
                          ? @"Delete All Local Diagnostics (Confirm)"
