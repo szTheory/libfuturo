@@ -21,7 +21,7 @@ Use structured events and bounded core-output and app-render frame sequences fir
 
 - [x] **Phase 13: Deterministic NES Replay** - Run a repeatable generated input scenario at the relocated public consumer and installed player boundaries. (completed 2026-12-08)
 - [x] **Phase 14: Correlated Replay and CI Evidence** - Trace input, advance, audio, and rendering with selected frames and retain useful evidence on CI failure. (completed 2026-12-08)
-- [ ] **Phase 15: Local Player Diagnostics** - Start and stop an opt-in capture in the installed app, inspect a private local report, and recover partial evidence after an abnormal exit.
+- [x] **Phase 15: Local Player Diagnostics** - Start and stop an opt-in capture in the installed app, inspect a private local report, and recover partial evidence after an abnormal exit. (completed 2026-12-09)
 
 ## Phase Details
 
@@ -84,7 +84,7 @@ Plans:
 4. Automated controls exercise a user-selected test file and inspect successful, failed, and interrupted output. Summaries, logs, sidecars, and artifact metadata omit raw ROM and save bytes, content filenames and paths, content-derived identifiers, credentials, and unrelated machine identifiers. User-selected content is identified generically.
 5. The installed-player check confirms explicit opt-in, local output, and cleanup. Diagnostics do not prompt for system screen recording, upload automatically, start a network listener, or continue recording in the background after the session ends.
 
-**Plans**: 4/4 plans executed
+**Plans**: 4/4 plans complete
 
 Plans:
 **Wave 1**
@@ -107,4 +107,4 @@ Plans:
 |-------|----------------|--------|-----------|
 | 13. Deterministic NES Replay | 2/2 | Complete    | 2026-12-08 |
 | 14. Correlated Replay and CI Evidence | 2/2 | Complete    | 2026-12-08 |
-| 15. Local Player Diagnostics | 4/4 | In Progress | - |
+| 15. Local Player Diagnostics | 4/4 | Complete    | 2026-12-09 |
