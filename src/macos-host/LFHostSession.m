@@ -7,6 +7,7 @@
 #import "LFHostSessionTesting.h"
 #endif
 #if defined(LF_HOST_DIAGNOSTICS)
+#import "LFHostDiagnostics.h"
 #import <CommonCrypto/CommonDigest.h>
 #endif
 
@@ -86,6 +87,40 @@ NSString *LFHostContentOpenAlertMessage(NSError *error, BOOL experimentalNES) {
   }
   return nil;
 }
+
+#if defined(LF_HOST_DIAGNOSTICS)
+NSString *LFHostFailureStageForOpenError(NSError *error) {
+  if (![error.domain isEqualToString:LFHostSessionErrorDomain]) {
+    return nil;
+  }
+  const BOOL hasCoreStatus =
+      [error.userInfo[LFHostSessionCoreStatusKey] isKindOfClass:NSNumber.class];
+  switch (error.code) {
+    case LFHostSessionErrorReader:
+    case LFHostSessionErrorContentTooLarge:
+    case LFHostSessionErrorContentExtent:
+    case LFHostSessionErrorContentChanged:
+    case LFHostSessionErrorContentAllocation:
+      return LFHostDiagnosticsFailureStageContentRead;
+    case LFHostSessionErrorProfile:
+    case LFHostSessionErrorUnsupportedCGB:
+      return LFHostDiagnosticsFailureStageProfileRejection;
+    case LFHostSessionErrorLoad:
+      /* A load failure that reached a core instance carries a core status and
+         is a session-create failure; one rejected before creation (malformed or
+         unmatched content) is a profile rejection. */
+      return hasCoreStatus ? LFHostDiagnosticsFailureStageSessionCreate
+                           : LFHostDiagnosticsFailureStageProfileRejection;
+    case LFHostSessionErrorCreate:
+    case LFHostSessionErrorOutputAllocation:
+      return LFHostDiagnosticsFailureStageSessionCreate;
+    default:
+      /* Advance, Scheduler, PlaybackStopped, InvalidRequest, and unknown codes
+         stay off the session-independent record (D-08). */
+      return nil;
+  }
+}
+#endif
 
 static NSError *lf_session_error(LFHostSessionErrorCode code,
                                  NSString *description,
@@ -503,6 +538,31 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
   return lf_host_diagnostics_profile_identity(&profile);
 }
 
+- (NSString *)attemptedProfileIdentity {
+  lf_profile profile = {0};
+  LFHostProfileKind kind = LFHostProfileKindUnknown;
+  @synchronized(self) {
+    profile = _profile;
+    kind = _selectedProfileKind;
+  }
+  NSString *identity = lf_host_diagnostics_profile_identity(&profile);
+  if (identity.length > 0U) {
+    return identity;
+  }
+  switch (kind) {
+    case LFHostProfileKindNES:
+      return @"nesturbator-ntsc-v1";
+    case LFHostProfileKindDMG:
+      return @"gabbaboy-dmg-v1";
+    case LFHostProfileKindPAL:
+      return @"muhtari-pal-v1";
+    case LFHostProfileKindA78:
+      return @"muhtari-ntsc-v1";
+    default:
+      return @"auto";
+  }
+}
+
 #if defined(LF_HOST_SESSION_TESTING)
 - (NSString *)diagnosticsProfileIdentityForProfileForTesting:
     (const lf_profile *)profile {
@@ -653,6 +713,12 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
 - (LFHostProfileKind)selectedProfileKind {
   @synchronized(self) {
     return _selectedProfileKind;
+  }
+}
+
+- (BOOL)isOpened {
+  @synchronized(self) {
+    return _opened;
   }
 }
 
@@ -1767,6 +1833,20 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
         }];
         return;
       }
+#if defined(LF_HOST_DIAGNOSTICS)
+      {
+        /* Retain a one-time digest of the already-read bounded bytes as soon as
+           the read succeeds, before any profile-kind or match rejection, so a
+           profile rejection can still carry the content fact it actually
+           reached. A read failure leaves the digest nil. */
+        NSString *digest = lf_session_sha256(contentBytes);
+        const NSUInteger byteLength = contentBytes.length;
+        @synchronized(self) {
+          self->_retainedContentDigest = digest;
+          self->_retainedContentByteLength = digest != nil ? byteLength : 0U;
+        }
+      }
+#endif
       BOOL cgbOnly = NO;
       const LFHostProfileKind kind =
           lf_profile_kind_for_content(contentBytes, path, &cgbOnly);
@@ -1937,6 +2017,19 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
       }];
       return;
     }
+#if defined(LF_HOST_DIAGNOSTICS)
+    {
+      /* Retain the one-time digest immediately after this successful read, so
+         an explicit-profile match rejection below still records the content
+         facts it reached. A read failure above leaves the digest nil. */
+      NSString *digest = lf_session_sha256(contentBytes);
+      const NSUInteger byteLength = contentBytes.length;
+      @synchronized(self) {
+        self->_retainedContentDigest = digest;
+        self->_retainedContentByteLength = digest != nil ? byteLength : 0U;
+      }
+    }
+#endif
     /* Reject content that cannot match the selected profile before any core
        instance exists. The explicit-profile route has no prior detection step,
        so without this a malformed or unsupported file still allocates a core
@@ -1961,19 +2054,6 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
       }];
       return;
     }
-#if defined(LF_HOST_DIAGNOSTICS)
-    {
-      /* Retain a one-time digest of the already-read bounded bytes whether or
-         not diagnostics is active, so a later Start can identify the content
-         without re-reading it or recording a path. */
-      NSString *digest = lf_session_sha256(contentBytes);
-      const NSUInteger byteLength = contentBytes.length;
-      @synchronized(self) {
-        self->_retainedContentDigest = digest;
-        self->_retainedContentByteLength = digest != nil ? byteLength : 0U;
-      }
-    }
-#endif
     if (![self reserveCoreCall]) {
       contentBytes = nil;
       [self stopWithCompletion:^{

@@ -154,6 +154,9 @@ typedef NS_ENUM(NSUInteger, LFHostTestDiagnosticsMode) {
   LFHostTestDiagnosticsModeOpenWhileRecording = 7,
   LFHostTestDiagnosticsModeCloseFinalize = 8,
   LFHostTestDiagnosticsModeRevealFailure = 9,
+  LFHostTestDiagnosticsModeFailureContentRead = 10,
+  LFHostTestDiagnosticsModeFailureProfileRejection = 11,
+  LFHostTestDiagnosticsModeFailureSessionCreate = 12,
 };
 #endif
 
@@ -1604,6 +1607,12 @@ cleanup:
 - (void)refreshDiagnosticsFooter;
 - (BOOL)revealDiagnosticsBundleURL:(nullable NSURL *)bundleURL;
 - (void)presentDiagnosticsAlert:(LFDiagnosticsAlertKind)kind;
+- (BOOL)lf_isFailureDiagnosticsMode;
+- (void)lf_resetFailureWitness;
+- (void)lf_appendFailureEventType:(NSString *)type;
+- (void)lf_installFailureWitnessForSession:(LFHostSession *)session;
+- (void)lf_clearFailureWitnessObserver;
+- (void)recordOpenFailure:(NSError *)error;
 #endif
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem;
 - (void)postAccessibilityAnnouncement:(NSString *)announcement
@@ -1684,6 +1693,12 @@ cleanup:
   void (^_diagnosticsRevealRecorder)(NSString *path);
   BOOL _hasPendingDiagnosticsAlert;
   LFDiagnosticsAlertKind _pendingDiagnosticsAlertKind;
+  /* Session-independent open-failure witness: a bounded last-N event ring per
+     open attempt and the bundle the last failed open produced. */
+  NSMutableArray<NSDictionary<NSString *, id> *> *_failureEventRing;
+  NSUInteger _failureEventSequence;
+  NSURL *_lastOpenFailureBundleURL;
+  NSArray<NSString *> *_failureRecordedEventTypes;
 #endif
 #if defined(LF_HOST_PROFILE_PAL)
   NSMenuItem *_palCapabilitiesMenuItem;
@@ -5447,6 +5462,201 @@ cleanup:
                  }
                }];
 }
+
+- (BOOL)lf_isFailureDiagnosticsMode {
+#if defined(LF_MACOS_HOST_TESTING)
+  return self.testDiagnosticsMode ==
+             LFHostTestDiagnosticsModeFailureContentRead ||
+         self.testDiagnosticsMode ==
+             LFHostTestDiagnosticsModeFailureProfileRejection ||
+         self.testDiagnosticsMode ==
+             LFHostTestDiagnosticsModeFailureSessionCreate;
+#else
+  return YES;
+#endif
+}
+
+- (void)lf_resetFailureWitness {
+  @synchronized(self) {
+    _failureEventRing = [NSMutableArray array];
+    _failureEventSequence = 0U;
+    _failureRecordedEventTypes = nil;
+  }
+}
+
+- (void)lf_appendFailureEventType:(NSString *)type {
+  if (type.length == 0U) {
+    return;
+  }
+  uint64_t stamp = lf_nes_replay_monotonic_nanoseconds();
+  if (stamp == 0U) {
+    stamp = 1U;
+  }
+  @synchronized(self) {
+    if (_failureEventRing == nil) {
+      _failureEventRing = [NSMutableArray array];
+    }
+    if (_failureEventRing.count >= 32U) {
+      [_failureEventRing removeObjectAtIndex:0];
+    }
+    [_failureEventRing addObject:@{
+      @"event_seq" : @(++_failureEventSequence),
+      @"event_type" : [type copy],
+      @"monotonic_ns" : @(stamp),
+    }];
+  }
+}
+
+- (void)lf_installFailureWitnessForSession:(LFHostSession *)session {
+  if (session == nil || ![self lf_isFailureDiagnosticsMode]) {
+    return;
+  }
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  LFHostAppDiagnosticsObserver witness = ^(
+      LFHostSessionEvent event, LFHostFrame *frame, NSData *audioSamples,
+      NSUInteger capacity, uint32_t inputButtons) {
+    (void)frame;
+    (void)audioSamples;
+    (void)capacity;
+    (void)inputButtons;
+    NSString *name = nil;
+    switch (event) {
+      case LFHostSessionEventInstanceCreated:
+        name = @"instance-created";
+        break;
+      case LFHostSessionEventLoadStarted:
+        name = @"load-started";
+        break;
+      case LFHostSessionEventLoadFinished:
+        name = @"load-finished";
+        break;
+      case LFHostSessionEventLoadAccepted:
+        name = @"load-accepted";
+        break;
+      case LFHostSessionEventContentReleased:
+        name = @"content-released";
+        break;
+      default:
+        break;
+    }
+    if (name != nil) {
+      [weakSelf lf_appendFailureEventType:name];
+    }
+  };
+  [session setDiagnosticsObserver:witness];
+}
+
+- (void)lf_clearFailureWitnessObserver {
+  LFHostSession *session = nil;
+  BOOL captureActive = NO;
+  @synchronized(self) {
+    session = _session;
+    captureActive = _diagnosticsActive;
+  }
+  if (session != nil && !captureActive) {
+    [session setDiagnosticsObserver:nil];
+  }
+}
+
+- (void)recordOpenFailure:(NSError *)error {
+  @synchronized(self) {
+    _lastOpenFailureBundleURL = nil;
+  }
+  NSString *stage = LFHostFailureStageForOpenError(error);
+  if (stage.length == 0U) {
+    /* D-08: playback failures (Advance/Scheduler), PlaybackStopped, invalid
+       requests, and unknown codes never produce a session-independent record. */
+    [self lf_resetFailureWitness];
+    [self lf_clearFailureWitnessObserver];
+    return;
+  }
+  [self lf_appendFailureEventType:@"open-failed"];
+  LFHostSession *session = _session;
+#if defined(LF_MACOS_HOST_TESTING)
+  if (self.testDiagnosticsRootPath.length == 0U) {
+    /* Unrelated native journeys must never write into the user's Application
+       Support tree; only an explicit test root records. */
+    [self lf_resetFailureWitness];
+    [self lf_clearFailureWitnessObserver];
+    return;
+  }
+#endif
+  NSArray<NSDictionary<NSString *, id> *> *events = nil;
+  NSArray<NSString *> *eventTypes = nil;
+  @synchronized(self) {
+    events = [_failureEventRing copy];
+    NSMutableArray<NSString *> *types =
+        [NSMutableArray arrayWithCapacity:events.count];
+    for (NSDictionary *event in events) {
+      [types addObject:event[@"event_type"]];
+    }
+    eventTypes = types;
+  }
+  NSError *rootError = nil;
+  NSURL *rootURL = [self diagnosticsRootURLCreatingIfNeeded:&rootError];
+  NSString *appVersion =
+      NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"];
+  if (appVersion.length == 0U) {
+    appVersion = @"0.1";
+  }
+  NSString *attemptedProfile = session.attemptedProfileIdentity;
+  if (attemptedProfile.length == 0U) {
+    attemptedProfile = @"auto";
+  }
+  NSString *digest = session.contentDigest;
+  const NSUInteger byteLength = session.contentByteLength;
+  const BOOL hasContent = digest.length == 64U && byteLength > 0U;
+  NSNumber *coreStatusNumber = error.userInfo[LFHostSessionCoreStatusKey];
+  const NSInteger coreStatus =
+      [coreStatusNumber isKindOfClass:NSNumber.class]
+          ? coreStatusNumber.integerValue
+          : 0;
+  NSError *underlying = error.userInfo[NSUnderlyingErrorKey];
+  const NSInteger underlyingCode =
+      [underlying isKindOfClass:NSError.class] ? underlying.code : 0;
+  NSString *stageDescription = nil;
+  if ([stage isEqualToString:LFHostDiagnosticsFailureStageContentRead]) {
+    stageDescription = @"The player could not read the selected content.";
+  } else if ([stage isEqualToString:
+                           LFHostDiagnosticsFailureStageProfileRejection]) {
+    stageDescription =
+        @"The selected content did not match an installed profile.";
+  } else {
+    stageDescription =
+        @"The player could not create a session for the selected content.";
+  }
+  if (rootURL != nil) {
+    NSError *initError = nil;
+    LFHostDiagnostics *writer = [[LFHostDiagnostics alloc]
+        initWithFailureRootURL:rootURL
+                    appVersion:appVersion
+                      buildRev:@LF_HOST_BUILD_REVISION
+             attemptedProfile:attemptedProfile
+                         stage:stage
+              sessionErrorCode:error.code
+          underlyingErrorCode:underlyingCode
+                     coreStatus:coreStatus
+                   contentKind:@"user-selected"
+                 contentDigest:hasContent ? digest : nil
+            contentByteLength:hasContent ? byteLength : 0U
+              stageDescription:stageDescription
+                    coreMessage:error.localizedDescription
+                         error:&initError];
+    if (writer != nil) {
+      NSError *finalizeError = nil;
+      if ([writer finalizeFailureWithEvents:events error:&finalizeError]) {
+        @synchronized(self) {
+          _lastOpenFailureBundleURL = writer.bundleURL;
+        }
+      }
+    }
+  }
+  [self lf_resetFailureWitness];
+  @synchronized(self) {
+    _failureRecordedEventTypes = eventTypes;
+  }
+  [self lf_clearFailureWitnessObserver];
+}
 #endif
 #if defined(LF_MACOS_HOST_TESTING)
 #if defined(LF_HOST_DIAGNOSTICS)
@@ -6278,6 +6488,111 @@ cleanup:
           return;
         }
         if (phaseElapsed >= 5.0) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+        }
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeFailureContentRead:
+    case LFHostTestDiagnosticsModeFailureProfileRejection:
+    case LFHostTestDiagnosticsModeFailureSessionCreate: {
+      if (_diagnosticsTestPhase == 0U) {
+        NSURL *bundleURL = nil;
+        @synchronized(self) {
+          bundleURL = _lastOpenFailureBundleURL;
+        }
+        if (bundleURL == nil) {
+          if (_errorAlert != nil || phaseElapsed >= 12.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        NSString *expectedStage = nil;
+        NSInteger expectedCode = 0;
+        BOOL expectContent = NO;
+        BOOL expectCoreStatus = NO;
+        if (self.testDiagnosticsMode ==
+            LFHostTestDiagnosticsModeFailureContentRead) {
+          expectedStage = @"content-read";
+          expectedCode = LFHostSessionErrorReader;
+        } else if (self.testDiagnosticsMode ==
+                   LFHostTestDiagnosticsModeFailureProfileRejection) {
+          expectedStage = @"profile-rejection";
+          expectedCode = LFHostSessionErrorLoad;
+          expectContent = YES;
+        } else {
+          expectedStage = @"session-create";
+          expectedCode = LFHostSessionErrorLoad;
+          expectContent = YES;
+          expectCoreStatus = YES;
+        }
+        NSDictionary *manifest = [self diagnosticsManifestAtURL:bundleURL];
+        NSData *failureData = [NSData
+            dataWithContentsOfURL:
+                [bundleURL URLByAppendingPathComponent:@"failure.json"]];
+        NSDictionary *failureDoc =
+            failureData != nil
+                ? [NSJSONSerialization JSONObjectWithData:failureData
+                                                  options:0
+                                                    error:NULL]
+                : nil;
+        NSDictionary *failureError =
+            [failureDoc[@"error"] isKindOfClass:NSDictionary.class]
+                ? failureDoc[@"error"]
+                : nil;
+        NSString *stage = failureDoc[@"stage"];
+        const NSInteger code = [failureError[@"code"] integerValue];
+        const BOOL hasContent = failureDoc[@"content"] != nil;
+        const BOOL hasCoreStatus = failureError[@"core_status"] != nil;
+        LFHostSession *session = nil;
+        NSArray<NSString *> *eventTypes = nil;
+        NSUInteger created = 0U;
+        NSUInteger destroyed = 0U;
+        @synchronized(self) {
+          session = _session;
+          eventTypes = _failureRecordedEventTypes;
+          created = _testInstancesCreated - _testOpenCreateCountBefore;
+          destroyed = _testInstancesDestroyed - _testOpenDestroyCountBefore;
+        }
+        const BOOL noInstanceEvent =
+            ![eventTypes containsObject:@"instance-created"];
+        BOOL passed = [manifest[@"kind"] isEqualToString:@"failure"] &&
+                      [stage isEqualToString:expectedStage] &&
+                      code == expectedCode && hasContent == expectContent &&
+                      hasCoreStatus == expectCoreStatus && session != nil &&
+                      !session.isOpened;
+        if (self.testDiagnosticsMode ==
+            LFHostTestDiagnosticsModeFailureSessionCreate) {
+          /* Session-create creates a core and then destroys it; the counters
+             record the observable cleanup (no instance-destroyed ring event). */
+          passed = passed && created == 1U && destroyed == 1U;
+        } else {
+          passed = passed && noInstanceEvent;
+        }
+        if (passed) {
+          passed = _errorAlert != nil && _errorAlert.buttons.count == 2U &&
+                   [_errorAlert.buttons[0].title
+                       isEqualToString:@"Dismiss Error"] &&
+                   [_errorAlert.buttons[1].title
+                       isEqualToString:@"Show Diagnostics"];
+        }
+        if (!passed) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        /* Exercise the real Show Diagnostics action; its sheet completion
+           records the reveal through the injected recorder. */
+        [_errorAlert.buttons[1] performClick:nil];
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        if (_diagnosticsTestRevealRecorded) {
+          [self finishDiagnosticsTestWithSuccess:YES];
+          _diagnosticsTestPhase = 2U;
+        } else if (phaseElapsed >= 5.0) {
           [self finishDiagnosticsTestWithSuccess:NO];
         }
         return;
@@ -7253,6 +7568,12 @@ cleanup:
 #endif
   _opening = YES;
   ++_contentAttempt;
+#if defined(LF_HOST_DIAGNOSTICS)
+  /* Each open attempt carries only its own failure events. Reset immediately
+     before recording the request so a stale ring can never leak into a record. */
+  [self lf_resetFailureWitness];
+  [self lf_appendFailureEventType:@"open-requested"];
+#endif
   const uint64_t openAttempt = _contentAttempt;
   _contentBasename = path.lastPathComponent;
   _readyAttempt = 0U;
@@ -7383,7 +7704,8 @@ cleanup:
         strongSelf.testPlayerFullScreen || strongSelf.testCliRetry ||
         strongSelf.testSchedulerRetry || strongSelf.testSteadyFailure ||
         strongSelf.testDMGBatteryStage != LFHostTestDMGBatteryStageNone ||
-        strongSelf.testDrainMode != LFHostTestDrainModeNone) {
+        strongSelf.testDrainMode != LFHostTestDrainModeNone ||
+        [strongSelf lf_isFailureDiagnosticsMode]) {
       @synchronized(strongSelf) {
         strongSelf->_testOpenCreateCountBefore = strongSelf->_testInstancesCreated;
         strongSelf->_testOpenLoadCountBefore = strongSelf->_testLoadsStarted;
@@ -8281,6 +8603,13 @@ cleanup:
 #endif
     weakSession = session;
     strongSelf->_session = session;
+#if defined(LF_HOST_DIAGNOSTICS)
+    /* Watch this open attempt for failure evidence. Production always installs;
+       the installed test host installs only for the three failure journeys so
+       other journeys keep their own observers. Cleared on open success and after
+       a failure record is written. */
+    [strongSelf lf_installFailureWitnessForSession:session];
+#endif
 #if defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_EXPERIMENTAL_NES)
     if (strongSelf.testNESReplayPath.length > 0U) {
       strongSelf->_testNESReplaySession = session;
@@ -8408,6 +8737,12 @@ cleanup:
           lf_append_test_progress(@"open-result: success\n");
         }
 #endif
+#if defined(LF_HOST_DIAGNOSTICS)
+        /* A successful open starts a real playback session; the failure witness
+           must not survive into it. */
+        [completedSelf lf_resetFailureWitness];
+        [completedSelf lf_clearFailureWitnessObserver];
+#endif
         return;
       }
       if ([error.domain isEqualToString:LFHostSessionErrorDomain] &&
@@ -8457,6 +8792,11 @@ cleanup:
             @"selected DMG fixture failed to open"];
         return;
       }
+#endif
+#if defined(LF_HOST_DIAGNOSTICS)
+      /* Write the bounded, session-independent failure record before the alert
+         appears, so evidence survives even if the alert is dismissed. */
+      [completedSelf recordOpenFailure:error];
 #endif
       [completedSelf showOpenError:error];
     };
@@ -8742,7 +9082,18 @@ cleanup:
     }
   }
 #endif
+  NSURL *failureBundleForAlert = nil;
+#if defined(LF_HOST_DIAGNOSTICS)
+  failureBundleForAlert = _lastOpenFailureBundleURL;
+#endif
   [alert addButtonWithTitle:@"Dismiss Error"];
+#if defined(LF_HOST_DIAGNOSTICS)
+  if (failureBundleForAlert != nil) {
+    /* A recorded failure offers inspect/reveal as a second, dismissible action.
+       Dismiss Error stays first. */
+    [alert addButtonWithTitle:@"Show Diagnostics"];
+  }
+#endif
 #if defined(LF_MACOS_HOST_TESTING)
   if (self.testProfilePlayer) {
 #if defined(LF_HOST_EXPERIMENTAL_NES)
@@ -8927,6 +9278,11 @@ cleanup:
       return;
     }
     strongSelf->_errorAlert = nil;
+#if defined(LF_HOST_DIAGNOSTICS)
+    if (response == NSAlertSecondButtonReturn && failureBundleForAlert != nil) {
+      [strongSelf revealDiagnosticsBundleURL:failureBundleForAlert];
+    }
+#endif
 #if defined(LF_MACOS_HOST_TESTING)
     if (strongSelf.testSteadyFailure) {
       lf_append_test_progress(@"alert-handling: dismissed\n");
@@ -10051,6 +10407,12 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testDiagnosticsMode = LFHostTestDiagnosticsModeCloseFinalize;
       } else if (strcmp(mode, "reveal-failure") == 0) {
         *testDiagnosticsMode = LFHostTestDiagnosticsModeRevealFailure;
+      } else if (strcmp(mode, "failure-content-read") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeFailureContentRead;
+      } else if (strcmp(mode, "failure-profile-rejection") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeFailureProfileRejection;
+      } else if (strcmp(mode, "failure-session-create") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeFailureSessionCreate;
       } else {
         return NO;
       }
@@ -10422,6 +10784,12 @@ static NSString *lf_diagnostics_test_mode_name(LFHostTestDiagnosticsMode mode) {
       return @"close-finalize";
     case LFHostTestDiagnosticsModeRevealFailure:
       return @"reveal-failure";
+    case LFHostTestDiagnosticsModeFailureContentRead:
+      return @"failure-content-read";
+    case LFHostTestDiagnosticsModeFailureProfileRejection:
+      return @"failure-profile-rejection";
+    case LFHostTestDiagnosticsModeFailureSessionCreate:
+      return @"failure-session-create";
     case LFHostTestDiagnosticsModeNone:
       return @"none";
   }
