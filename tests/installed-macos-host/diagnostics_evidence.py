@@ -1123,7 +1123,13 @@ def _validate_standalone_report(report: Any) -> None:
             or timing["dropped_audio_intervals"] < 0):
         raise ValueError("report-timing")
 
-    events = _validate_report_tail_events(report["events"])
+    if kind == "failure":
+        # A failure report carries the bounded failure-event shape (event_seq,
+        # event_type, monotonic_ns), not the full capture-event shape.
+        _validate_failure_event_records(report["events"])
+        events = report["events"]
+    else:
+        events = _validate_report_tail_events(report["events"])
     if len(events) != bounds["events_included"]:
         raise ValueError("report-events")
     # The saved report carries only a tail, so timing can be recomputed only

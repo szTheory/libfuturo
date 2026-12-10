@@ -398,6 +398,29 @@ disabled only when no completed report exists; an incomplete bundle stays
 reveal-only and has no report pair to copy. A zero-event report remains a
 valid copy source. The action performs no upload or network action.
 
+**Game > Save Support Report…** writes `report.txt` and `report.json` into
+the folder you choose and confirms with a non-modal announcement naming the
+folder. Cancelling writes nothing and creates no folder. A failed save leaves
+no partial pair: the two files are staged and published atomically, and an
+existing pair is replaced as a unit. The saved pair carries the same digest and
+bounded byte length as the bundle pair, and the action performs no upload or
+network action.
+
+At most 10 diagnostics bundles are retained. Pruning runs before a new bundle
+is created: oldest finalized bundles are pruned first, and incomplete bundles
+only after every finalized bundle is gone. The inspected bundle is never
+pruned, and pruning is silent: it posts no announcement and changes no footer
+text.
+
+**Game > Delete All Local Diagnostics…** requires a second confirmation step:
+the first invocation changes the menu title to `(Confirm)` and announces the
+confirmation prompt, and the second invocation deletes every bundle under the
+diagnostics root and then the root itself. The result announcement reports the
+bundle count, the total bytes removed, and whether incomplete evidence was
+included. A per-bundle failure does not abort the rest and is reported for
+retry. Delete-all does not reveal anything in Finder, and the next Start
+Diagnostics recreates the root normally.
+
 User-selected content is identified only by a SHA-256 digest; the bundle
 contains no filename or path for that content. The bundle contains no ROM or save bytes,
 content filenames or paths, credentials, or unrelated machine identifiers.

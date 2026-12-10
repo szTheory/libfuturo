@@ -1295,6 +1295,24 @@ class SavedPairContractTests(unittest.TestCase):
         files["notes.txt"] = b"my own notes\n"
         self.assertEqual(self.verify(files)["kind"], "capture")
 
+    def test_failure_pair_accepted(self):
+        result = self.verify(self.pair(failure_bundle()))
+        self.assertEqual(result["kind"], "failure")
+
+    def test_failure_pair_malformed_failure_rejected(self):
+        files = self.pair(failure_bundle())
+
+        def mutate(document):
+            document["failure"].pop("error", None)
+        self.assert_rejected(self._rewrite(files, mutate), "failure-fields")
+
+    def test_failure_pair_missing_failure_rejected(self):
+        files = self.pair(failure_bundle())
+
+        def mutate(document):
+            document.pop("failure", None)
+        self.assert_rejected(self._rewrite(files, mutate), "report-failure")
+
     # Entry-set and permission rejects.
     def test_missing_report_txt_rejected(self):
         files = self.pair()

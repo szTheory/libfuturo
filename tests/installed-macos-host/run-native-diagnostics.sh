@@ -49,6 +49,9 @@ SUPERVISOR_PID=
 SUPERVISOR_SEQUENCE=0
 CURRENT_MODE=
 DELETE_FAILURE_NAME=
+# Count every journey runner invocation exactly once. The recovery-seed setup
+# launch calls launch_mode directly and is intentionally not counted.
+JOURNEYS_RUN=0
 # One preference suite per run so the recovery offer marker is isolated from the
 # user's real preferences and removed with the other run-owned state.
 RECOVERY_SUITE=
@@ -58,6 +61,10 @@ SAVE_DEFAULTS_SUITE=
 fail_mode() {
   printf 'native_diagnostics: fail mode=%s detail=%s\n' "$CURRENT_MODE" "$1" >&2
   exit 1
+}
+
+count_journey() {
+  JOURNEYS_RUN=$((JOURNEYS_RUN + 1))
 }
 
 test_app_is_running() {
@@ -257,6 +264,11 @@ launch_supervisor() {
     delete-all-partial)
       # Force exactly one seeded bundle to fail deletion.
       set -- "$@" --test-delete-failure "$DELETE_FAILURE_NAME"
+      ;;
+    save-failure-record)
+      # Save a completed failure record through the save-panel seam.
+      set -- "$@" --test-save-response ok \
+        --test-save-path "$SCRATCH/saved-failure-record"
       ;;
   esac
   "$SUPERVISOR" "$STATUS" "$APP_BUNDLE" -- "$@" <&3 &
@@ -483,6 +495,7 @@ assert_failure_bundle() {
 }
 
 run_mode() {
+  count_journey
   MODE=$1
   ROOT=$SCRATCH/root-$MODE
   RESULT=$SCRATCH/result-$MODE.txt
@@ -510,6 +523,7 @@ run_mode() {
 }
 
 run_mode_content() {
+  count_journey
   MODE=$1
   CONTENT=$2
   ROOT=$SCRATCH/root-$MODE
@@ -526,6 +540,7 @@ run_mode_content() {
 }
 
 run_mode_recovery() {
+  count_journey
   MODE=$1
   ROOT=$2
   SUITE=$3
@@ -552,6 +567,7 @@ snapshot_report() {
 }
 
 run_mode_copy_report() {
+  count_journey
   MODE=copy-report
   ROOT=$SCRATCH/root-$MODE
   RESULT=$SCRATCH/result-$MODE.txt
@@ -589,6 +605,7 @@ run_mode_copy_report() {
 }
 
 run_mode_copy_report_failure() {
+  count_journey
   MODE=copy-report-failure
   ROOT=$SCRATCH/root-$MODE
   RESULT=$SCRATCH/result-$MODE.txt
@@ -626,6 +643,7 @@ run_mode_copy_report_failure() {
 }
 
 run_mode_save_report_new() {
+  count_journey
   MODE=save-report-new
   ROOT=$SCRATCH/root-$MODE
   RESULT=$SCRATCH/result-$MODE.txt
@@ -685,6 +703,7 @@ assert_save_result_marker() {
 }
 
 run_mode_save_report_existing() {
+  count_journey
   MODE=save-report-existing
   ROOT=$SCRATCH/root-$MODE
   RESULT=$SCRATCH/result-$MODE.txt
@@ -727,6 +746,7 @@ run_mode_save_report_existing() {
 }
 
 run_mode_save_cancel() {
+  count_journey
   MODE=save-cancel
   ROOT=$SCRATCH/root-$MODE
   RESULT=$SCRATCH/result-$MODE.txt
@@ -740,6 +760,7 @@ run_mode_save_cancel() {
 }
 
 run_mode_save_failure() {
+  count_journey
   MODE=save-failure
   ROOT=$SCRATCH/root-$MODE
   RESULT=$SCRATCH/result-$MODE.txt
@@ -841,6 +862,7 @@ assert_retention_seeded_removals() {
 }
 
 run_mode_retention_prune() {
+  count_journey
   MODE=retention-prune
   ROOT=$SCRATCH/root-$MODE
   RESULT=$SCRATCH/result-$MODE.txt
@@ -864,6 +886,7 @@ run_mode_retention_prune() {
 }
 
 run_mode_retention_prune_failure() {
+  count_journey
   MODE=retention-prune-failure
   ROOT=$SCRATCH/root-$MODE
   RESULT=$SCRATCH/result-$MODE.txt
@@ -899,6 +922,7 @@ seed_delete_all_root() {
 }
 
 run_mode_delete_all() {
+  count_journey
   MODE=delete-all
   ROOT=$SCRATCH/root-$MODE
   RESULT=$SCRATCH/result-$MODE.txt
@@ -927,6 +951,7 @@ run_mode_delete_all() {
 }
 
 run_mode_delete_all_partial() {
+  count_journey
   MODE=delete-all-partial
   ROOT=$SCRATCH/root-$MODE
   RESULT=$SCRATCH/result-$MODE.txt
@@ -968,7 +993,40 @@ run_mode_delete_all_partial() {
     fail_mode 'delete-all-partial left the healthy bundle in place'
 }
 
+run_mode_save_failure_record() {
+  count_journey
+  MODE=save-failure-record
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  DEST=$SCRATCH/saved-failure-record
+  launch_mode "$MODE" "$ROOT" "$RESULT" "$MISSING_CONTENT"
+  wait_for_result "$RESULT"
+  assert_save_result_marker "$RESULT" "$MODE"
+  BUNDLE=$(single_bundle "$ROOT")
+  assert_failure_bundle "$BUNDLE" content-read 3 no no "$MISSING_CONTENT"
+  ENTRY_COUNT=$(/usr/bin/find "$DEST" -mindepth 1 -maxdepth 1 | \
+    /usr/bin/grep -c . || true)
+  [ "$ENTRY_COUNT" -eq 2 ] ||
+    fail_mode "save-failure-record destination has $ENTRY_COUNT entries"
+  [ -f "$DEST/report.txt" ] ||
+    fail_mode 'save-failure-record is missing report.txt'
+  [ -f "$DEST/report.json" ] ||
+    fail_mode 'save-failure-record is missing report.json'
+  VERIFY_OUTPUT=$(/usr/bin/python3 -B "$SCRIPT_DIR/diagnostics_evidence.py" \
+    verify-save "$DEST" \
+    --content-sentinel "$(basename "$MISSING_CONTENT")" 2>&1) ||
+    fail_mode 'verifier rejected the saved failure pair'
+  printf '%s\n' "$VERIFY_OUTPUT" | /usr/bin/grep -Fq 'kind=failure' ||
+    fail_mode 'saved failure pair was not reported with kind=failure'
+  wait_for_termination
+  reap_mode
+  # Saving must not mutate the source failure bundle.
+  assert_failure_bundle "$BUNDLE" content-read 3 no no "$MISSING_CONTENT"
+  verify_bundle "$BUNDLE" "$MISSING_CONTENT"
+}
+
 run_mode_recovery_absent_root() {
+  count_journey
   SUITE=$1
   MODE=recovery-absent-root
   ROOT=$SCRATCH/root-recovery-absent
@@ -1022,6 +1080,7 @@ run_mode_retention_prune
 run_mode_retention_prune_failure
 run_mode_delete_all
 run_mode_delete_all_partial
+run_mode_save_failure_record
 
 run_mode limit
 LIMIT_BUNDLE=$(single_bundle "$SCRATCH/root-limit")
@@ -1160,4 +1219,7 @@ assert_interrupted_bundle "$RECOVERY_BUNDLE"
 
 run_mode_recovery_absent_root "$RECOVERY_SUITE"
 
+[ "$JOURNEYS_RUN" -eq 27 ] ||
+  fail_mode "executed $JOURNEYS_RUN journeys, expected 27"
+printf 'native_diagnostics: journeys=%s expected=27\n' "$JOURNEYS_RUN"
 printf 'native_diagnostics: result=pass\n'

@@ -211,6 +211,19 @@ check_docs() {
     'last 20 events'
     'input-to-sample'
     'no upload or network'
+    'Save Support Report'
+    'the folder you choose'
+    'Cancelling writes nothing'
+    'no partial pair'
+    'At most 10 diagnostics bundles are retained'
+    'oldest finalized bundles are pruned first'
+    'only after every finalized bundle is gone'
+    'inspected bundle is never'
+    'pruning is silent'
+    'Delete All Local Diagnostics'
+    'second confirmation step'
+    'the total bytes removed'
+    'does not reveal anything in Finder'
   )
   for local_pin in "${local_diagnostics_pins[@]}"; do
     require_local_diagnostics_text "$local_pin"
