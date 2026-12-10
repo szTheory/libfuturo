@@ -37,6 +37,12 @@ fi
 TEMP_ROOT=${TMPDIR:-/tmp}
 SCRATCH=$(/usr/bin/mktemp -d "$TEMP_ROOT/libfuturo-native-diagnostics.XXXXXX")
 FIXTURE=$SCRATCH/nesturbator-generated-nrom-diagnostics.nes
+# A path that is never created, used to drive a real content-read failure.
+MISSING_CONTENT=$SCRATCH/missing-content.nes
+# Content that fails before a core instance exists (profile rejection) and a
+# valid NES header with an unsupported mapper that fails at load (session create).
+MALFORMED_CONTENT=$SCRATCH/malformed.nes
+UNSUPPORTED_MAPPER_CONTENT=$SCRATCH/unsupported-mapper.nes
 FIFO=$SCRATCH/supervisor-control
 STATUS=$SCRATCH/supervisor-status
 SUPERVISOR_PID=
@@ -147,6 +153,22 @@ if ! "$FIXTURE_EMITTER" --emit-nrom-file "$FIXTURE" >/dev/null; then
   exit 1
 fi
 
+# Malformed-but-.nes content: rejected before a core instance exists.
+/usr/bin/python3 -B - "$MALFORMED_CONTENT" <<'PY'
+import pathlib, sys
+pathlib.Path(sys.argv[1]).write_bytes(b"not an NES image\n")
+PY
+# A valid NES header (16-byte header + 16 KiB PRG + 8 KiB CHR) carrying an
+# unsupported mapper in flags6 bits 4-7, so the core is created then fails load.
+/usr/bin/python3 -B - "$UNSUPPORTED_MAPPER_CONTENT" <<'PY'
+import pathlib, sys
+data = bytearray(16 + 16384 + 8192)
+data[0:4] = b"NES\x1a"
+data[4] = 1
+data[6] = 0x10
+pathlib.Path(sys.argv[1]).write_bytes(bytes(data))
+PY
+
 /usr/bin/mkfifo "$FIFO"
 exec 3<> "$FIFO"
 
@@ -154,12 +176,13 @@ launch_mode() {
   MODE=$1
   ROOT=$2
   RESULT=$3
+  CONTENT=$4
   CURRENT_MODE=$MODE
   /bin/mkdir -p "$ROOT"
   SUPERVISOR_PID=
   : > "$STATUS"
   "$SUPERVISOR" "$STATUS" "$APP_BUNDLE" -- \
-    --content "$FIXTURE" \
+    --content "$CONTENT" \
     --test-diagnostics "$MODE" \
     --test-diagnostics-root "$ROOT" \
     --test-result-file "$RESULT" <&3 &
@@ -233,8 +256,9 @@ single_bundle() {
 
 verify_bundle() {
   BUNDLE=$1
+  SENTINEL_PATH=${2:-$FIXTURE}
   if ! /usr/bin/python3 -B "$SCRIPT_DIR/diagnostics_evidence.py" verify "$BUNDLE" \
-      --content-sentinel "$(basename "$FIXTURE")"; then
+      --content-sentinel "$(basename "$SENTINEL_PATH")"; then
     fail_mode "verifier rejected bundle $(basename "$BUNDLE")"
   fi
 }
@@ -284,11 +308,66 @@ assert_interrupted_bundle() {
   verify_bundle "$BUNDLE"
 }
 
+failure_field() {
+  BUNDLE=$1
+  FIELD=$2
+  /usr/bin/python3 -B - "$BUNDLE/failure.json" "$FIELD" <<'PY'
+import json, sys
+with open(sys.argv[1], "r", encoding="utf-8") as stream:
+    failure = json.load(stream)
+value = failure.get(sys.argv[2])
+if value is None:
+    raise SystemExit(1)
+sys.stdout.write(str(value))
+PY
+}
+
+assert_failure_json() {
+  BUNDLE=$1
+  STAGE=$2
+  CODE=$3
+  CONTENT=$4
+  CORE=$5
+  /usr/bin/python3 -B - "$BUNDLE/failure.json" "$STAGE" "$CODE" "$CONTENT" "$CORE" <<'PY'
+import json, sys
+path, stage, code, content, core = sys.argv[1:6]
+with open(path, "r", encoding="utf-8") as stream:
+    doc = json.load(stream)
+error = doc.get("error") or {}
+ok = (doc.get("kind") == "failure"
+      and doc.get("stage") == stage
+      and error.get("code") == int(code)
+      and (("content" in doc) == (content == "yes"))
+      and (("core_status" in error) == (core == "yes")))
+raise SystemExit(0 if ok else 1)
+PY
+}
+
+assert_failure_bundle() {
+  BUNDLE=$1
+  STAGE=$2
+  CODE=$3
+  CONTENT=$4
+  CORE=$5
+  SENTINEL=$6
+  STATUS_VALUE=$(manifest_field "$BUNDLE" status || true)
+  [ "$STATUS_VALUE" = "complete" ] || fail_mode "failure bundle status is $STATUS_VALUE"
+  KIND_VALUE=$(manifest_field "$BUNDLE" kind || true)
+  [ "$KIND_VALUE" = "failure" ] || fail_mode "failure bundle kind is $KIND_VALUE"
+  assert_failure_json "$BUNDLE" "$STAGE" "$CODE" "$CONTENT" "$CORE" || \
+    fail_mode "failure bundle shape mismatch for $STAGE"
+  [ -f "$BUNDLE/failure.json" ] || fail_mode 'failure bundle is missing failure.json'
+  [ ! -e "$BUNDLE/INCOMPLETE" ] || fail_mode 'failure bundle retains INCOMPLETE'
+  [ ! -e "$BUNDLE/events.jsonl" ] || fail_mode 'failure bundle retains events.jsonl'
+  [ ! -e "$BUNDLE/events.json" ] || fail_mode 'failure bundle retains events.json'
+  verify_bundle "$BUNDLE" "$SENTINEL"
+}
+
 run_mode() {
   MODE=$1
   ROOT=$SCRATCH/root-$MODE
   RESULT=$SCRATCH/result-$MODE.txt
-  launch_mode "$MODE" "$ROOT" "$RESULT"
+  launch_mode "$MODE" "$ROOT" "$RESULT" "$FIXTURE"
 
   case "$MODE" in
     interrupt)
@@ -309,6 +388,22 @@ run_mode() {
       reap_mode
       ;;
   esac
+}
+
+run_mode_content() {
+  MODE=$1
+  CONTENT=$2
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  launch_mode "$MODE" "$ROOT" "$RESULT" "$CONTENT"
+  wait_for_result "$RESULT"
+  EXPECTED="installed_macos_host: native-diagnostics mode=$MODE result=pass"
+  if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT"; then
+    [ ! -f "$RESULT.progress" ] || /bin/cat "$RESULT.progress" >&2
+    fail_mode 'app result marker is missing or unexpected'
+  fi
+  wait_for_termination
+  reap_mode
 }
 
 run_mode success
@@ -398,5 +493,29 @@ for REVEAL_BUNDLE in $(bundles_under "$REVEAL_ROOT"); do
 done
 [ "$REVEAL_COMPLETE" -eq 1 ] || fail_mode "reveal-failure complete bundle count is $REVEAL_COMPLETE"
 [ "$REVEAL_INTERRUPTED" -eq 1 ] || fail_mode "reveal-failure interrupted bundle count is $REVEAL_INTERRUPTED"
+
+# A real open failure writes one session-independent failure bundle before the
+# alert. The content path is never created, so the read stage fails; the bundle
+# must carry stage content-read, the raw reader code, no content object, and no
+# opened session.
+run_mode_content failure-content-read "$MISSING_CONTENT"
+FAILURE_CONTENT_READ_ROOT=$SCRATCH/root-failure-content-read
+FC_BUNDLE=$(single_bundle "$FAILURE_CONTENT_READ_ROOT")
+assert_failure_bundle "$FC_BUNDLE" content-read 3 no no "$MISSING_CONTENT"
+
+# A malformed .nes is rejected before a core instance exists: profile-rejection
+# records the raw session code with no core status and carries the digest-only
+# content object the early read reached.
+run_mode_content failure-profile-rejection "$MALFORMED_CONTENT"
+FAILURE_PROFILE_ROOT=$SCRATCH/root-failure-profile-rejection
+FP_BUNDLE=$(single_bundle "$FAILURE_PROFILE_ROOT")
+assert_failure_bundle "$FP_BUNDLE" profile-rejection 5 yes no "$MALFORMED_CONTENT"
+
+# An unsupported-mapper .nes creates a core and fails at load: session-create
+# records the raw session code with a core status and the digest-only content.
+run_mode_content failure-session-create "$UNSUPPORTED_MAPPER_CONTENT"
+FAILURE_SESSION_ROOT=$SCRATCH/root-failure-session-create
+FS_BUNDLE=$(single_bundle "$FAILURE_SESSION_ROOT")
+assert_failure_bundle "$FS_BUNDLE" session-create 5 yes yes "$UNSUPPORTED_MAPPER_CONTENT"
 
 printf 'native_diagnostics: result=pass\n'
