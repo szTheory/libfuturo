@@ -55,6 +55,48 @@ SUMMARY_PRIVACY = (
 SUMMARY_SHARE = "To share, attach this folder to your report."
 SUMMARY_WRAP_COLUMNS = 80
 
+# Support-report contract (report.json + report.txt) for newly finalized bundles.
+MAX_REPORT_BYTES = 512 * 1024
+REPORT_SCHEMA_VERSION = 1
+MAX_REPORT_EVENTS = 20
+MAX_REPORT_FRAMES = 6
+REPORT_HEADER = "LibFuturo Support Report"
+REPORT_TIMING_HEADER = (
+    "Timing (milliseconds; host monotonic timestamps; excludes "
+    "physical-display and input-to-photon latency):"
+)
+REPORT_BOUNDARY = (
+    "host monotonic timestamps from recorded diagnostics events; excludes "
+    "physical-display and input-to-photon latency"
+)
+REPORT_INPUT_NOTE = (
+    "Input-to-sample delay is input receipt to the next host sample, not to "
+    "display."
+)
+REPORT_PRIVACY = SUMMARY_PRIVACY
+REPORT_SHARE = "To share, choose Game > Copy Support Report."
+REPORT_METRIC_FIELDS = (
+    ("Frame interval", "frame_interval"),
+    ("Advance duration", "advance_duration"),
+    ("Render latency", "render_latency"),
+    ("Input-to-sample delay", "input_to_sample_delay"),
+)
+REPORT_KEYS_REQUIRED = {
+    "report_schema", "kind", "status", "generated", "app", "profile",
+    "bounds", "timing", "events",
+}
+REPORT_KEYS_OPTIONAL = {"content", "failure"}
+REPORT_BOUNDS_KEYS = {
+    "duration_seconds", "max_duration_seconds", "events_recorded",
+    "events_included", "max_events", "frames_recorded", "max_frames",
+}
+REPORT_TIMING_KEYS = {
+    "units", "boundary", "frame_total", "frame_interval", "advance_duration",
+    "render_latency", "input_to_sample_delay", "dropped_audio_intervals",
+}
+REPORT_METRIC_KEYS = {"mean_ms", "p95_ms", "max_ms", "sample_count"}
+_METRIC_STRING = re.compile(r"^\d+\.\d{3}$")
+
 
 def _wrap_line(line: str, width: int = SUMMARY_WRAP_COLUMNS) -> list[str]:
     """Reproduce LFHostDiagnostics' 80-column summary wrapping exactly."""
@@ -83,7 +125,8 @@ MANIFEST_FILES = {"manifest.json", "summary.txt", "events.json"}
 INTERRUPTED_FILES = {"manifest.json", "INCOMPLETE", "events.jsonl"}
 FAILURE_FILES = {"manifest.json", "failure.json", "summary.txt"}
 UNIVERSAL_FILES = (
-    MANIFEST_FILES | INTERRUPTED_FILES | {"frames", "failure.json"}
+    MANIFEST_FILES | INTERRUPTED_FILES
+    | {"frames", "failure.json", "report.json", "report.txt"}
 )
 EVENT_TYPES = {
     "input-received", "input-sampled", "advance-started",
@@ -162,6 +205,7 @@ _TRUSTED_SUMMARY_LINES = frozenset(
     {SUMMARY_PRIVACY, SUMMARY_SHARE, SUMMARY_NO_EVENTS, SUMMARY_NO_FRAMES}
 )
 _TRUSTED_FAILURE_LINES = frozenset({SUMMARY_PRIVACY, FAILURE_SUMMARY_NOTICE})
+_TRUSTED_REPORT_LINES = frozenset({REPORT_PRIVACY, REPORT_SHARE})
 
 
 def _is_int(value: Any) -> bool:
@@ -337,9 +381,10 @@ def _validate_manifest_base(manifest: Any) -> dict[str, Any]:
     allowed = {
         "schema_version", "kind", "status", "started", "ended", "duration",
         "app", "profile", "content", "events", "frames", "limit",
-        "frame_selection",
+        "frame_selection", "report_schema",
     }
-    required = allowed - {"limit", "frame_selection", "content"}
+    required = allowed - {"limit", "frame_selection", "content",
+                          "report_schema"}
     if not required <= set(manifest) or set(manifest) - allowed:
         raise ValueError("manifest-fields")
     kind = manifest["kind"]
@@ -350,6 +395,10 @@ def _validate_manifest_base(manifest: Any) -> dict[str, Any]:
     if (not _is_int(manifest["schema_version"])
             or manifest["schema_version"] != MANIFEST_SCHEMA_VERSION):
         raise ValueError("manifest-version")
+    if "report_schema" in manifest and (
+            not _is_int(manifest["report_schema"])
+            or manifest["report_schema"] != REPORT_SCHEMA_VERSION):
+        raise ValueError("manifest-report-schema")
     status = manifest["status"]
     if kind == "failure":
         if status != "complete":
@@ -632,6 +681,278 @@ def _validate_summary(text: str, manifest: dict[str, Any],
         raise ValueError("summary-unexpected-line")
 
 
+def _format_us(microseconds: int) -> str:
+    return "%d.%03d" % (microseconds // 1000, microseconds % 1000)
+
+
+def _metric_from_samples(samples: list[int]) -> dict[str, Any]:
+    count = len(samples)
+    if count == 0:
+        return {"mean_ms": None, "p95_ms": None, "max_ms": None,
+                "sample_count": 0}
+    ordered = sorted(samples)
+    total = sum(ordered)
+    mean_us = (total + 500 * count) // (1000 * count)
+    max_us = (ordered[-1] + 500) // 1000
+    rank = (95 * count + 99) // 100
+    index = rank - 1 if rank >= 1 else 0
+    if index >= count:
+        index = count - 1
+    p95_us = (ordered[index] + 500) // 1000
+    return {
+        "mean_ms": _format_us(mean_us),
+        "p95_ms": _format_us(p95_us),
+        "max_ms": _format_us(max_us),
+        "sample_count": count,
+    }
+
+
+def compute_timing(events: list[dict[str, Any]]) -> dict[str, Any]:
+    """Recompute the report timing summary from the bundle's own events.
+
+    Mirrors LFHostDiagnostics' pairing rules and integer-microsecond statistics
+    so a writer bug or a tampered report cannot pass.
+    """
+    frame_total = 0
+    frame_intervals: list[int] = []
+    advance_durations: list[int] = []
+    render_latencies: list[int] = []
+    input_delays: list[int] = []
+    last_frame: int | None = None
+    advance_started: dict[int, int] = {}
+    render_started: dict[int, dict[int, int]] = {}
+    pending_input: int | None = None
+    submitted: set[int] = set()
+    output_advances: list[int] = []
+
+    def positive(value: Any) -> int | None:
+        return value if _is_int(value) and value > 0 else None
+
+    for event in events:
+        event_type = event.get("event_type")
+        monotonic = event.get("monotonic_ns")
+        if not _is_int(monotonic):
+            continue
+        advance = positive(event.get("guest_advance_id"))
+        callback = positive(event.get("host_callback_id"))
+        if event_type == "frame-output":
+            frame_total += 1
+            if last_frame is not None and monotonic > last_frame:
+                frame_intervals.append(monotonic - last_frame)
+            last_frame = monotonic
+        elif event_type == "advance-started":
+            if advance is not None:
+                advance_started[advance] = monotonic
+        elif event_type == "advance-completed":
+            start = advance_started.get(advance) if advance is not None else None
+            if start is not None and monotonic >= start:
+                advance_durations.append(monotonic - start)
+        elif event_type == "render-started":
+            if advance is not None and callback is not None:
+                render_started.setdefault(advance, {})[callback] = monotonic
+        elif event_type == "render-completed":
+            if advance is not None and callback is not None:
+                start = render_started.get(advance, {}).get(callback)
+                if start is not None and monotonic >= start:
+                    render_latencies.append(monotonic - start)
+        elif event_type == "input-received":
+            pending_input = monotonic
+        elif event_type == "input-sampled":
+            if pending_input is not None and monotonic >= pending_input:
+                input_delays.append(monotonic - pending_input)
+                pending_input = None
+        elif event_type == "audio-submitted":
+            if advance is not None:
+                submitted.add(advance)
+        elif event_type == "audio-output":
+            if advance is not None:
+                output_advances.append(advance)
+
+    dropped = sum(1 for advance in output_advances if advance not in submitted)
+    return {
+        "units": "milliseconds",
+        "boundary": REPORT_BOUNDARY,
+        "frame_total": frame_total,
+        "frame_interval": _metric_from_samples(frame_intervals),
+        "advance_duration": _metric_from_samples(advance_durations),
+        "render_latency": _metric_from_samples(render_latencies),
+        "input_to_sample_delay": _metric_from_samples(input_delays),
+        "dropped_audio_intervals": dropped,
+    }
+
+
+def _validate_metric(metric: Any) -> None:
+    if not isinstance(metric, dict) or set(metric) != REPORT_METRIC_KEYS:
+        raise ValueError("report-metric-fields")
+    count = metric["sample_count"]
+    if not _is_int(count) or count < 0:
+        raise ValueError("report-metric-count")
+    for field in ("mean_ms", "p95_ms", "max_ms"):
+        value = metric[field]
+        if count == 0:
+            if value is not None:
+                raise ValueError("report-metric-null")
+        else:
+            if not isinstance(value, str) or _METRIC_STRING.fullmatch(
+                    value) is None:
+                raise ValueError("report-metric-value")
+
+
+def _metric_line(prefix: str, metric: dict[str, Any]) -> str:
+    if metric["sample_count"] == 0:
+        return "%s: no samples" % prefix
+    return "%s: mean %s ms · p95 %s ms · max %s ms (%d samples)" % (
+        prefix, metric["mean_ms"], metric["p95_ms"], metric["max_ms"],
+        metric["sample_count"])
+
+
+def _expected_report_text(report: dict[str, Any]) -> str:
+    lines = [REPORT_HEADER]
+    lines.append("Kind: %s" % report["kind"])
+    lines.append("Status: Stopped at limit"
+                 if report["status"] == "stopped-at-limit"
+                 else "Status: Complete")
+    lines.append("Generated: %s" % report["generated"])
+    app = report["app"]
+    lines.append("App: LibFuturo %s (%s)"
+                 % (app["version"], app["build_revision"]))
+    lines.append("Profile: %s" % report["profile"])
+    content = report.get("content")
+    if content is not None:
+        lines.append("Content: %s file · SHA-256 %s · %d bytes"
+                     % (content["kind"], content["sha256"],
+                        content["byte_length"]))
+    failure = report.get("failure")
+    if failure is not None:
+        lines.append("Stage: %s" % failure["stage"])
+        error = failure["error"]
+        error_line = "Error: session code %d" % error["code"]
+        if "underlying_code" in error:
+            error_line += " (underlying %d)" % error["underlying_code"]
+        if "core_status" in error:
+            error_line += " (core status %d)" % error["core_status"]
+        lines.append(error_line)
+        if "core_message" in failure:
+            lines.append("Message: %s" % failure["core_message"])
+    timing = report["timing"]
+    lines.append(REPORT_TIMING_HEADER)
+    lines.append("Frames: %d" % timing["frame_total"])
+    for prefix, key in REPORT_METRIC_FIELDS:
+        lines.append(_metric_line(prefix, timing[key]))
+    lines.append("Dropped audio intervals: %d"
+                 % timing["dropped_audio_intervals"])
+    lines.append(REPORT_INPUT_NOTE)
+    events = report["events"]
+    lines.append("Recent events (last %d):" % len(events))
+    if not events:
+        lines.append("No events were recorded.")
+    else:
+        first_ns = events[0]["monotonic_ns"]
+        for event in events:
+            ns = event["monotonic_ns"]
+            delta_us = (ns - first_ns + 500) // 1000 if ns > first_ns else 0
+            lines.append("#%d %s +%s ms (since the first included event)"
+                         % (event["event_seq"], event["event_type"],
+                            _format_us(delta_us)))
+    lines.append(REPORT_PRIVACY)
+    lines.append(REPORT_SHARE)
+    physical: list[str] = []
+    for line in lines:
+        physical.extend(_wrap_line(line))
+    return "\n".join(physical) + "\n"
+
+
+def _validate_report_document(report: Any, manifest: dict[str, Any],
+                              events: list[dict[str, Any]],
+                              failure: dict[str, Any] | None = None) -> None:
+    if not isinstance(report, dict):
+        raise ValueError("report-fields")
+    allowed = REPORT_KEYS_REQUIRED | REPORT_KEYS_OPTIONAL
+    if not REPORT_KEYS_REQUIRED <= set(report) or set(report) - allowed:
+        raise ValueError("report-fields")
+    if (not _is_int(report["report_schema"])
+            or report["report_schema"] != REPORT_SCHEMA_VERSION):
+        raise ValueError("report-schema")
+    if report["kind"] != manifest["kind"]:
+        raise ValueError("report-kind")
+    if report["status"] != manifest["status"]:
+        raise ValueError("report-status")
+    if report["generated"] != manifest["ended"]:
+        raise ValueError("report-generated")
+    if report["app"] != manifest["app"]:
+        raise ValueError("report-app")
+    if report["profile"] != manifest["profile"]:
+        raise ValueError("report-profile")
+
+    manifest_content = manifest.get("content")
+    report_content = report.get("content")
+    if (manifest_content is None) != (report_content is None):
+        raise ValueError("report-content")
+    if manifest_content is not None and manifest_content != report_content:
+        raise ValueError("report-content")
+
+    if failure is not None:
+        report_failure = report.get("failure")
+        if not isinstance(report_failure, dict):
+            raise ValueError("report-failure")
+        if report_failure.get("stage") != failure.get("stage"):
+            raise ValueError("report-failure")
+        if report_failure.get("stage_description") != failure.get(
+                "stage_description"):
+            raise ValueError("report-failure")
+        if report_failure.get("error") != failure.get("error"):
+            raise ValueError("report-failure")
+        if report_failure.get("core_message") != failure.get("core_message"):
+            raise ValueError("report-failure")
+    elif "failure" in report:
+        raise ValueError("report-failure")
+
+    bounds = report["bounds"]
+    if not isinstance(bounds, dict) or set(bounds) != REPORT_BOUNDS_KEYS:
+        raise ValueError("report-bounds")
+    recorded = manifest["events"]
+    included = min(recorded, MAX_REPORT_EVENTS)
+    expected_bounds = {
+        "duration_seconds": int(manifest["duration"]),
+        "max_duration_seconds": MAX_DURATION_SECONDS,
+        "events_recorded": recorded,
+        "events_included": included,
+        "max_events": MAX_REPORT_EVENTS,
+        "frames_recorded": manifest["frames"],
+        "max_frames": MAX_REPORT_FRAMES,
+    }
+    for key, value in expected_bounds.items():
+        if not _is_int(bounds[key]) or bounds[key] != value:
+            raise ValueError("report-bounds")
+
+    timing = report["timing"]
+    if not isinstance(timing, dict) or set(timing) != REPORT_TIMING_KEYS:
+        raise ValueError("report-timing")
+    if timing["units"] != "milliseconds" or timing["boundary"] != REPORT_BOUNDARY:
+        raise ValueError("report-timing")
+    if not _is_int(timing["frame_total"]) or timing["frame_total"] < 0:
+        raise ValueError("report-timing")
+    for _, key in REPORT_METRIC_FIELDS:
+        _validate_metric(timing[key])
+    if (not _is_int(timing["dropped_audio_intervals"])
+            or timing["dropped_audio_intervals"] < 0):
+        raise ValueError("report-timing")
+
+    expected_timing = compute_timing(events)
+    if timing != expected_timing:
+        raise ValueError("report-timing-mismatch")
+
+    expected_tail = events[-MAX_REPORT_EVENTS:] if len(events) > MAX_REPORT_EVENTS \
+        else list(events)
+    if report["events"] != expected_tail:
+        raise ValueError("report-events")
+
+
+def _validate_report_text(text: str, report: dict[str, Any]) -> None:
+    if text != _expected_report_text(report):
+        raise ValueError("report-text")
+
+
 def _sentinel_tokens(content_sentinel: str | None) -> set[str]:
     if content_sentinel is None:
         return set()
@@ -808,6 +1129,30 @@ def _validate_failure_summary(text: str, manifest: dict[str, Any],
         raise ValueError("failure-summary-unexpected-line")
 
 
+def _verify_capture_report(root: Path, manifest: dict[str, Any],
+                           events: list[dict[str, Any]],
+                           sentinels: set[str]) -> int:
+    report_json = _read_private_regular_file(
+        root / "report.json", MAX_REPORT_BYTES, "report-file")
+    report_text_bytes = _read_private_regular_file(
+        root / "report.txt", MAX_REPORT_BYTES, "report-file")
+    # Scan the raw bytes first so a raw ROM/save sentinel reports
+    # privacy-raw-content rather than a generic control-character rejection.
+    _scan_raw("report.json", report_json, sentinels, False)
+    _scan_raw("report.txt", report_text_bytes, sentinels, False)
+    try:
+        report_json_text = report_json.decode("utf-8")
+        report_text = report_text_bytes.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise ValueError("privacy-binary-content") from error
+    _scan_text(report_json_text, sentinels, _TRUSTED_REPORT_LINES)
+    _scan_text(report_text, sentinels, _TRUSTED_REPORT_LINES)
+    report = _load_json(report_json, "report-json")
+    _validate_report_document(report, manifest, events)
+    _validate_report_text(report_text, report)
+    return len(report_json) + len(report_text_bytes)
+
+
 def _verify_failure_bundle(root: Path, entries: dict[str, os.stat_result],
                            manifest: dict[str, Any], sentinels: set[str],
                            total: int) -> dict[str, Any]:
@@ -879,6 +1224,9 @@ def verify_bundle(root: str | os.PathLike[str], *,
             raise ValueError("bundle-incomplete-marker-on-complete")
         if manifest["frames"] > 0:
             expected.add("frames")
+        has_report = "report_schema" in manifest
+        if has_report:
+            expected |= {"report.json", "report.txt"}
         if set(entries) != expected:
             raise ValueError("bundle-entry-allowlist")
 
@@ -912,6 +1260,9 @@ def verify_bundle(root: str | os.PathLike[str], *,
                           len(records))
         total += len(events_text.encode("utf-8")) + len(
             summary_text.encode("utf-8"))
+        if has_report:
+            total += _verify_capture_report(bundle, manifest, document["events"],
+                                            sentinels)
         if total > MAX_BUNDLE_BYTES:
             raise ValueError("bundle-too-large")
         return {
