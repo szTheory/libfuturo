@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import struct
 import tempfile
 import unittest
@@ -75,7 +76,7 @@ def frame_record(boundary, checkpoint, png, advance=1, callback=None,
 
 
 def manifest(status="complete", events=2, frames=2,
-             limit=None, frame_selection=True):
+             limit=None, frame_selection=True, report_schema=True):
     value = {
         "schema_version": 1,
         "kind": "capture",
@@ -90,6 +91,8 @@ def manifest(status="complete", events=2, frames=2,
         "events": 0 if status == "recording" else events,
         "frames": 0 if status == "recording" else frames,
     }
+    if report_schema:
+        value["report_schema"] = 1
     if limit is not None:
         value["limit"] = limit
     if frame_selection and frames > 0 and status != "recording":
@@ -130,6 +133,53 @@ def summary(manifest_value, events, frames):
     return "\n".join(physical) + "\n"
 
 
+def report_document(manifest_value, events, kind="capture", failure=None):
+    timing = de.compute_timing(events)
+    total = len(events)
+    included = min(total, de.MAX_REPORT_EVENTS)
+    tail = events[total - included:] if included else []
+    document = {
+        "report_schema": de.REPORT_SCHEMA_VERSION,
+        "kind": kind,
+        "status": manifest_value["status"],
+        "generated": manifest_value["ended"],
+        "app": manifest_value["app"],
+        "profile": manifest_value["profile"],
+        "bounds": {
+            "duration_seconds": int(manifest_value["duration"]),
+            "max_duration_seconds": de.MAX_DURATION_SECONDS,
+            "events_recorded": total,
+            "events_included": included,
+            "max_events": de.MAX_REPORT_EVENTS,
+            "frames_recorded": manifest_value["frames"],
+            "max_frames": 6,
+        },
+        "timing": timing,
+        "events": list(tail),
+    }
+    content = manifest_value.get("content")
+    if content is not None:
+        document["content"] = content
+    if failure is not None:
+        document["failure"] = failure
+    return document
+
+
+def report_pair(manifest_value, events, kind="capture", failure=None):
+    document = report_document(manifest_value, events, kind=kind,
+                               failure=failure)
+    return {
+        "report.json": json.dumps(document).encode("utf-8"),
+        "report.txt": de._expected_report_text(document).encode("utf-8"),
+    }
+
+
+def apply_report(files, manifest_value, events, kind="capture",
+                 failure=None):
+    files.update(report_pair(manifest_value, events, kind=kind,
+                             failure=failure))
+
+
 def complete_with_frames():
     core_png = png_image()
     app_png = png_image()
@@ -150,13 +200,15 @@ def complete_with_frames():
         "frames": records,
         "capture_status": "complete",
     }
-    return {
+    files = {
         "manifest.json": json.dumps(value).encode("utf-8"),
         "summary.txt": summary(value, 4, 2).encode("utf-8"),
         "events.json": json.dumps(document).encode("utf-8"),
         "frames/core-frame-01.png": core_png,
         "frames/app-frame-01.png": app_png,
     }
+    apply_report(files, value, events)
+    return files
 
 
 def png_with_digit_run():
@@ -177,11 +229,24 @@ def complete_zero_frames():
         "frames": [],
         "capture_status": "complete",
     }
-    return {
+    files = {
         "manifest.json": json.dumps(value).encode("utf-8"),
         "summary.txt": summary(value, 0, 0).encode("utf-8"),
         "events.json": json.dumps(document).encode("utf-8"),
     }
+    apply_report(files, value, [])
+    return files
+
+
+def legacy_complete_with_frames():
+    """A Phase 16 bundle: manifest kind but no report_schema and no reports."""
+    files = complete_with_frames()
+    value = json.loads(files["manifest.json"])
+    value.pop("report_schema", None)
+    files["manifest.json"] = json.dumps(value).encode("utf-8")
+    files.pop("report.json")
+    files.pop("report.txt")
+    return files
 
 
 def interrupted(partial_tail=False):
@@ -206,7 +271,7 @@ def failure_event(seq, event_type, monotonic_ns=None):
     }
 
 
-def failure_manifest(events=2, content=None):
+def failure_manifest(events=2, content=None, report_schema=True):
     value = {
         "schema_version": 1,
         "kind": "failure",
@@ -219,6 +284,8 @@ def failure_manifest(events=2, content=None):
         "events": events,
         "frames": 0,
     }
+    if report_schema:
+        value["report_schema"] = 1
     if content is not None:
         value["content"] = content
     return value
@@ -284,14 +351,39 @@ def failure_summary(manifest_value, document_value):
     return "\n".join(physical) + "\n"
 
 
+def failure_report_fragment(document_value):
+    fragment = {
+        "stage": document_value["stage"],
+        "stage_description": document_value["stage_description"],
+        "error": document_value["error"],
+    }
+    if "core_message" in document_value:
+        fragment["core_message"] = document_value["core_message"]
+    return fragment
+
+
 def failure_bundle(content=None, **document_kwargs):
     document = failure_document(content=content, **document_kwargs)
     value = failure_manifest(events=len(document["events"]), content=content)
-    return {
+    files = {
         "manifest.json": json.dumps(value).encode("utf-8"),
         "failure.json": json.dumps(document).encode("utf-8"),
         "summary.txt": failure_summary(value, document).encode("utf-8"),
     }
+    apply_report(files, value, document["events"], kind="failure",
+                 failure=failure_report_fragment(document))
+    return files
+
+
+def legacy_failure_bundle(content=None):
+    """A Phase 16 failure bundle: manifest kind but no report_schema/reports."""
+    files = failure_bundle(content=content)
+    value = json.loads(files["manifest.json"])
+    value.pop("report_schema", None)
+    files["manifest.json"] = json.dumps(value).encode("utf-8")
+    files.pop("report.json")
+    files.pop("report.txt")
+    return files
 
 
 def write_bundle(root, files):
@@ -317,6 +409,11 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
         self._temporary.cleanup()
 
     def verify(self, files, **kwargs):
+        for item in self.root.iterdir():
+            if item.is_dir():
+                shutil.rmtree(item)
+            else:
+                item.unlink()
         write_bundle(self.root, files)
         return de.verify_bundle(self.root, **kwargs)
 
@@ -363,6 +460,7 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
         document = json.loads(files["events.json"])
         document["capture_status"] = "stopped-at-limit"
         files["events.json"] = json.dumps(document).encode("utf-8")
+        apply_report(files, value, document["events"])
         self.assertTrue(self.verify(files)["complete"])
 
     # Test 2: every bound is enforced.
@@ -521,6 +619,7 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
         files["summary.txt"] = summary(value, 4, 2).encode("utf-8")
         files["events.json"] = json.dumps(document).encode("utf-8")
         files["frames/core-frame-01.png"] = core_png
+        apply_report(files, value, document["events"])
         result = self.verify(files)
         self.assertTrue(result["complete"])
         self.assertEqual(result["frames"], 2)
@@ -738,8 +837,92 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
         value["profile"] = "Muhtari NTSC · muhtari-ntsc-v1 · Muhtari v0.1"
         files["manifest.json"] = json.dumps(value).encode("utf-8")
         files["summary.txt"] = summary(value, 4, 2).encode("utf-8")
+        apply_report(files, value, json.loads(files["events.json"])["events"])
         self.assertTrue(self.verify(files)["complete"])
 
+
+    # Test 9: the support-report pair (report.json + report.txt).
+    def test_complete_zero_frames_report_pair_passes(self):
+        result = self.verify(complete_zero_frames())
+        self.assertTrue(result["complete"])
+
+    def test_legacy_complete_without_report_passes(self):
+        result = self.verify(legacy_complete_with_frames())
+        self.assertTrue(result["complete"])
+
+    def test_report_files_without_schema_rejected(self):
+        files = complete_with_frames()
+        value = json.loads(files["manifest.json"])
+        value.pop("report_schema")
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        self.assert_rejected(files, "bundle-entry-allowlist")
+
+    def test_one_sided_report_pair_rejected(self):
+        for missing in ("report.json", "report.txt"):
+            files = complete_with_frames()
+            del files[missing]
+            self.assert_rejected(files, "bundle-entry-allowlist")
+
+    def test_interrupted_with_report_file_rejected(self):
+        files = interrupted()
+        files["report.json"] = b"{}"
+        files["report.txt"] = b"report\n"
+        self.assert_rejected(files, "bundle-entry-allowlist")
+
+    def test_report_schema_without_report_files_rejected(self):
+        files = complete_with_frames()
+        del files["report.json"]
+        del files["report.txt"]
+        self.assert_rejected(files, "bundle-entry-allowlist")
+
+    def _rewrite_report(self, files, mutate):
+        document = json.loads(files["report.json"])
+        mutate(document)
+        files["report.json"] = json.dumps(document).encode("utf-8")
+        files["report.txt"] = de._expected_report_text(document).encode("utf-8")
+
+    def test_wrong_report_schema_rejected(self):
+        files = complete_with_frames()
+
+        def mutate(document):
+            document["report_schema"] = 2
+
+        self._rewrite_report(files, mutate)
+        self.assert_rejected(files, "report-schema")
+
+    def test_report_timing_mismatch_rejected(self):
+        files = complete_with_frames()
+
+        def mutate(document):
+            metric = document["timing"]["render_latency"]
+            metric["mean_ms"] = "0.002"
+
+        self._rewrite_report(files, mutate)
+        self.assert_rejected(files, "report-timing-mismatch")
+
+    def test_report_non_tail_events_rejected(self):
+        files = complete_with_frames()
+
+        def mutate(document):
+            document["events"] = document["events"][:-1]
+
+        self._rewrite_report(files, mutate)
+        self.assert_rejected(files, "report-events")
+
+    def test_metric_value_must_be_three_decimal_string(self):
+        de._validate_metric({"mean_ms": "1.234", "p95_ms": "1.234",
+                             "max_ms": "1.234", "sample_count": 1})
+        for bad in ("1.2345", "1.234e3", 1.234, "-1.234", "1.23"):
+            with self.assertRaisesRegex(ValueError, "report-metric-value"):
+                de._validate_metric({"mean_ms": bad, "p95_ms": "1.234",
+                                     "max_ms": "1.234", "sample_count": 1})
+
+    def test_null_metric_value_only_when_no_samples(self):
+        de._validate_metric({"mean_ms": None, "p95_ms": None, "max_ms": None,
+                             "sample_count": 0})
+        with self.assertRaisesRegex(ValueError, "report-metric-value"):
+            de._validate_metric({"mean_ms": None, "p95_ms": "1.000",
+                                 "max_ms": "1.000", "sample_count": 1})
 
     # Test 8: session-independent failure bundles.
     def test_failure_bundle_passes(self):
@@ -810,6 +993,80 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
         del document["content"]
         files["failure.json"] = json.dumps(document).encode("utf-8")
         self.assert_rejected(files, "failure-content")
+
+    # Test 10: report backward compatibility, privacy, and size bounds.
+    def test_legacy_failure_without_report_passes(self):
+        result = self.verify(legacy_failure_bundle())
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["kind"], "failure")
+
+    def test_failure_report_one_sided_rejected(self):
+        files = failure_bundle()
+        del files["report.txt"]
+        self.assert_rejected(files, "bundle-entry-allowlist")
+
+    def test_failure_reports_without_schema_rejected(self):
+        files = failure_bundle()
+        value = json.loads(files["manifest.json"])
+        value.pop("report_schema")
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        self.assert_rejected(files, "bundle-entry-allowlist")
+
+    def test_report_text_filename_sentinel_rejected(self):
+        files = complete_with_frames()
+        files["report.txt"] = files["report.txt"] + b"mario.nes\n"
+        self.assert_rejected(files, "privacy-content-sentinel",
+                             content_sentinel="mario.nes")
+
+    def test_report_text_raw_content_sentinel_rejected(self):
+        files = complete_with_frames()
+        files["report.txt"] = files["report.txt"] + b"NES\x1a\n"
+        self.assert_rejected(files, "privacy-raw-content")
+
+    def test_report_json_raw_content_sentinel_rejected(self):
+        files = complete_with_frames()
+        files["report.json"] = files["report.json"].replace(
+            b'"input-received"', b'"NES\x1a"')
+        self.assert_rejected(files, "privacy-raw-content")
+
+    def test_report_home_path_rejected(self):
+        files = complete_with_frames()
+        document = json.loads(files["report.json"])
+        document["profile"] = "~/secret"
+        files["report.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "privacy-home-path")
+
+    def test_report_credential_token_rejected(self):
+        files = complete_with_frames()
+        document = json.loads(files["report.json"])
+        document["events"][0]["event_type"] = "api_key"
+        files["report.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "privacy-credential")
+
+    def test_report_machine_identifier_rejected(self):
+        files = complete_with_frames()
+        document = json.loads(files["report.json"])
+        document["profile"] = "session123456789012"
+        files["report.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "privacy-machine-identifier")
+
+    def test_report_json_byte_bound(self):
+        files = complete_with_frames()
+        files["report.json"] = b"x" * (de.MAX_REPORT_BYTES + 1)
+        self.assert_rejected(files, "report-file")
+
+    def test_report_text_byte_bound(self):
+        files = complete_with_frames()
+        files["report.txt"] = b"x" * (de.MAX_REPORT_BYTES + 1)
+        self.assert_rejected(files, "report-file")
+
+    def test_report_bytes_push_bundle_over_bound(self):
+        original = de.MAX_BUNDLE_BYTES
+        de.MAX_BUNDLE_BYTES = 64
+        try:
+            self.assert_rejected(complete_with_frames(), "bundle-too-large")
+        finally:
+            de.MAX_BUNDLE_BYTES = original
 
 
 if __name__ == "__main__":
