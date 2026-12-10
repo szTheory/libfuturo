@@ -585,6 +585,44 @@
 - Phase 15 alone involved one code-review fix pass, one automation pass, one integration-fix pass, and three verifier runs; the milestone still closed with 3/3 phases verified and 8/8 requirements satisfied.
 - No dependency, hosted run, software release, tag, publication, or hardware action was added.
 
+## Milestone: v1.6 — Shareable Player Support Reports (macos-player)
+
+**Completed:** 2026-12-10 (OpenGSD milestone; no software release or tag yet)
+**Phases:** 4 | **Plans:** 10 | **Tasks:** 29 | **Sessions:** not tracked
+
+### What Was Built
+- Session-independent failure records for content-read, profile-rejection, and session-create failures, written before the alert with a bounded last-32 event ring and fail-closed redaction.
+- Abnormal-exit recovery that labels an incomplete bundle as in-app evidence and offers it once, without claiming the crash was captured.
+- A versioned `report.json`/`report.txt` pair with a deterministic timing summary and an independent stdlib verifier that recomputes every fact.
+- Clipboard copy, save-panel export of the pair, 10-bundle retention with inspected-bundle protection, and a two-step delete-all.
+- A shipped-binary boundary proof of the four support controls, crash-handler and launch-idle rejection, and a fully documented and pinned local-only contract.
+
+### What Worked
+- Per-phase code review caught real defects before verification in every phase: a privacy-scan false-reject, a writer/verifier control-character mismatch, a `verify-save` KeyError and truncated-tail timing bypass, prune-before-init data loss, an enumeration cap, quarantine rollback, and a crash-handler check that missed imported symbols.
+- The plan checker stopped two false-green gates: a phase gate that built the default host instead of the experimental route, and scoped CTest gates that could pass with zero tests.
+- The UI review found two genuine user-facing defects (stale VoiceOver label on the armed delete item; "Deleted 0 bundles" on an all-failed delete) that were fixed and re-verified.
+- Stale verifications were refreshed on the final tree rather than closing with an override; the integration check confirmed 6/6 seams and 6/6 flows.
+
+### What Was Inefficient
+- A provider 429 interrupted the first phase-17 wave and later one plan-revision agent; both were recovered (the revision was applied inline).
+- Later phases repeatedly staled earlier verifier fingerprints; four refreshes were needed before the audit.
+- The shared desktop session made `native_full_screen_nes` fail once on window focus; it passed on re-run.
+
+### Patterns Established
+- Prove negative properties (no partial report, no crash handler, no launch-time capture) with injection plus calibration mutations that each reject a deliberate recontamination.
+- Single-source bounds: the independent verifier parses the compiled writer constants rather than hand-copying them.
+- Section-scoped docs pins so a whole-file match cannot hide a weakened paragraph.
+
+### Key Lessons
+1. A boundary check that scans only strings can miss imported symbols; scan `nm -u` as well.
+2. Prune only after the replacement bundle is known to exist, or a failed start loses evidence with no replacement.
+3. Keep scoped CTest gates honest with `--no-tests=error` and an explicit journey-count assertion.
+
+### Cost Observations
+- Model mix and sessions: not tracked.
+- The milestone closed with 12/12 requirements, 4/4 phases verified, and tech debt recorded (no blockers).
+- No new dependency, upload/network surface, or hardware action was added.
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
