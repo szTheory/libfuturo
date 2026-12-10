@@ -4162,6 +4162,18 @@ cleanup:
   [_gameView clearFrame];
   if ([error.domain isEqualToString:LFHostSessionErrorDomain] &&
       error.code == LFHostSessionErrorPlaybackStopped) {
+#if defined(LF_HOST_DIAGNOSTICS)
+    if (_diagnosticsActive) {
+      /* The session is going away; finalize (and clear the observer) before
+         releasing it so a session reset never leaves an orphaned capture.
+         This mirrors the open-new-content reset path. */
+      [self finalizeDiagnosticsWithReason:LFHostDiagnosticsStopUser
+                                   status:@"complete"
+                                 announce:NO
+                                   reveal:NO
+                            clearObserver:YES];
+    }
+#endif
     _session = nil;
     (void)[self publishContentFeedback:LFHostContentFeedbackStopped
                             generation:attempt
