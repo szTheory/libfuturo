@@ -15,9 +15,9 @@ Requirements for Shareable Player Support Reports. Each maps to a roadmap phase.
 
 ### Support Report
 
-- [ ] **RPT-01**: A user can generate one human-readable support report containing player/build identity, core and profile identity, content digest and bounded byte length, failure stage and error chain, and a bounded recent-event summary.
+- [x] **RPT-01**: A user can generate one human-readable support report containing player/build identity, core and profile identity, content digest and bounded byte length, failure stage and error chain, and a bounded recent-event summary.
 - [ ] **RPT-02**: The human report includes a bounded frame-pacing and input-to-present timing summary derived from recorded events, with explicit units and a stated measurement boundary that excludes physical-display and input-to-photon claims.
-- [ ] **RPT-03**: A versioned machine-readable report is produced alongside the human summary with the same identities, stage, and bounds, so a maintainer or AI assistant can parse it without reading the human text.
+- [x] **RPT-03**: A versioned machine-readable report is produced alongside the human summary with the same identities, stage, and bounds, so a maintainer or AI assistant can parse it without reading the human text.
 
 ### Sharing
 
@@ -62,9 +62,9 @@ Which phases cover which requirements. Filled during roadmap creation.
 |-------------|-------|--------|
 | FAIL-01 | Phase 16 | Complete |
 | FAIL-02 | Phase 16 | Complete |
-| RPT-01 | Phase 17 | Pending |
+| RPT-01 | Phase 17 | Complete |
 | RPT-02 | Phase 17 | Pending |
-| RPT-03 | Phase 17 | Pending |
+| RPT-03 | Phase 17 | Complete |
 | SHR-01 | Phase 17 | Pending |
 | SHR-02 | Phase 18 | Pending |
 | RET-01 | Phase 18 | Pending |
