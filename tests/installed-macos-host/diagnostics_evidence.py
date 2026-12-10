@@ -1136,13 +1136,32 @@ def _validate_standalone_report(report: Any) -> None:
         events = _validate_report_tail_events(report["events"])
     if len(events) != bounds["events_included"]:
         raise ValueError("report-events")
-    # The saved report carries only a tail, so timing can be recomputed only
-    # when every recorded event is included.
+    # The writer includes min(recorded, MAX_REPORT_EVENTS) events, so a saved
+    # pair must carry exactly that many; an inconsistent pair could otherwise
+    # masquerade as a truncated tail and bypass every event-derived check.
+    if bounds["events_included"] != min(bounds["events_recorded"],
+                                        MAX_REPORT_EVENTS):
+        raise ValueError("report-bounds")
+    # The saved report carries only a tail, so a truncated report's full timing
+    # cannot be recomputed from the pair alone. Recompute over the included
+    # events and require the reported summary to be consistent with that
+    # suffix: the summary counts can only be larger than the tail's, the frame
+    # total cannot exceed the number of recorded events, and the dropped-audio
+    # count cannot exceed the recorded events. A fully-included report is
+    # compared exactly.
     if bounds["events_recorded"] == bounds["events_included"]:
         if timing != compute_timing(events):
             raise ValueError("report-timing-mismatch")
-    elif timing["frame_total"] < 0:
-        raise ValueError("report-timing")
+    else:
+        tail_timing = compute_timing(events)
+        if (timing["frame_total"] < tail_timing["frame_total"]
+                or timing["frame_total"] > bounds["events_recorded"]):
+            raise ValueError("report-timing-mismatch")
+        for _, key in REPORT_METRIC_FIELDS:
+            if timing[key]["sample_count"] < tail_timing[key]["sample_count"]:
+                raise ValueError("report-timing-mismatch")
+        if timing["dropped_audio_intervals"] > bounds["events_recorded"]:
+            raise ValueError("report-timing-mismatch")
 
 
 def verify_saved_pair(directory: str | os.PathLike[str], *,
