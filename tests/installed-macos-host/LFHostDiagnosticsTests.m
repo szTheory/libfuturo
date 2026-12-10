@@ -260,6 +260,20 @@ static BOOL lf_test_complete_with_frames(NSString *root) {
            "complete: summary");
   LF_CHECK(lf_test_exists([bundle stringByAppendingPathComponent:@"events.json"]),
            "complete: events json");
+  NSString *reportJSONPath =
+      [bundle stringByAppendingPathComponent:@"report.json"];
+  NSString *reportTextPath =
+      [bundle stringByAppendingPathComponent:@"report.txt"];
+  LF_CHECK(lf_test_exists(reportJSONPath), "complete: report json");
+  LF_CHECK(lf_test_exists(reportTextPath), "complete: report text");
+  LF_CHECK(lf_test_mode(reportJSONPath) == 0600,
+           "complete: report json mode");
+  LF_CHECK(lf_test_mode(reportTextPath) == 0600,
+           "complete: report text mode");
+  NSDictionary *report = lf_test_json(reportJSONPath);
+  LF_CHECK([report[@"kind"] isEqual:@"capture"], "complete: report kind");
+  LF_CHECK([report[@"report_schema"] isEqual:@1],
+           "complete: report schema");
   NSDictionary *manifest =
       lf_test_json([bundle stringByAppendingPathComponent:@"manifest.json"]);
   LF_CHECK(manifest != nil, "complete: manifest parses");
@@ -408,6 +422,10 @@ static BOOL lf_test_interrupted(NSString *root) {
            "interrupted: no summary");
   LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"events.json"]),
            "interrupted: no events json");
+  LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"report.json"]),
+           "interrupted: no report json");
+  LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"report.txt"]),
+           "interrupted: no report text");
   return YES;
 }
 
@@ -460,6 +478,10 @@ static BOOL lf_test_write_failure(NSString *root) {
   LF_CHECK(!writer.isActive, "write-failure: inactive");
   LF_CHECK(lf_test_exists([bundle stringByAppendingPathComponent:@"INCOMPLETE"]),
            "write-failure: incomplete marker");
+  LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"report.json"]),
+           "write-failure: no report json");
+  LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"report.txt"]),
+           "write-failure: no report text");
   NSDictionary *manifest =
       lf_test_json([bundle stringByAppendingPathComponent:@"manifest.json"]);
   LF_CHECK([manifest[@"status"] isEqual:@"recording"],
@@ -566,6 +588,12 @@ static BOOL lf_test_failure_basic(NSString *root) {
            "failure-basic: report json");
   LF_CHECK(lf_test_exists([bundle stringByAppendingPathComponent:@"report.txt"]),
            "failure-basic: report text");
+  LF_CHECK(lf_test_mode([bundle stringByAppendingPathComponent:@"report.json"])
+               == 0600,
+           "failure-basic: report json mode");
+  LF_CHECK(lf_test_mode([bundle stringByAppendingPathComponent:@"report.txt"])
+               == 0600,
+           "failure-basic: report text mode");
   NSDictionary *report =
       lf_test_json([bundle stringByAppendingPathComponent:@"report.json"]);
   LF_CHECK([report[@"kind"] isEqual:@"failure"], "failure-basic: report kind");
