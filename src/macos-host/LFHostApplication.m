@@ -5077,6 +5077,7 @@ cleanup:
 
 - (NSURL *)diagnosticsRootURLCreatingIfNeeded:(NSError **)error {
   NSString *path = nil;
+  NSString *appOwnedRoot = nil;
 #if defined(LF_MACOS_HOST_TESTING)
   if (self.testDiagnosticsRootPath.length > 0U) {
     path = self.testDiagnosticsRootPath;
@@ -5097,8 +5098,9 @@ cleanup:
       }
       return nil;
     }
-    path = [[paths.firstObject stringByAppendingPathComponent:@"libfuturo"]
-        stringByAppendingPathComponent:@"diagnostics"];
+    appOwnedRoot =
+        [paths.firstObject stringByAppendingPathComponent:@"libfuturo"];
+    path = [appOwnedRoot stringByAppendingPathComponent:@"diagnostics"];
   }
   NSMutableString *current = [NSMutableString string];
   for (NSString *component in path.pathComponents) {
@@ -5111,21 +5113,36 @@ cleanup:
     }
     [current appendString:component];
     struct stat info = {0};
+    BOOL reject = NO;
     if (lstat(current.fileSystemRepresentation, &info) != 0) {
       if (errno != ENOENT ||
           (mkdir(current.fileSystemRepresentation, 0700) != 0 &&
            errno != EEXIST)) {
-        if (error != NULL) {
-          *error = [NSError
-              errorWithDomain:LFHostDiagnosticsErrorDomain
-                         code:LFHostDiagnosticsErrorWriteFailure
-                     userInfo:@{
-                       NSLocalizedDescriptionKey :
-                           @"The diagnostics folder could not be created."
-                     }];
-        }
-        return nil;
+        reject = YES;
       }
+    } else if (appOwnedRoot != nil) {
+      /* The app-owned root must be a real directory tree. A symlinked or
+         non-directory intermediate (for example a planted
+         ~/Library/Application Support/libfuturo) would make mkdir follow the
+         link and write the bundle outside the app-owned root. */
+      const BOOL appOwned =
+          [current isEqualToString:appOwnedRoot] ||
+          [current hasPrefix:[appOwnedRoot stringByAppendingString:@"/"]];
+      if (appOwned && (S_ISLNK(info.st_mode) || !S_ISDIR(info.st_mode))) {
+        reject = YES;
+      }
+    }
+    if (reject) {
+      if (error != NULL) {
+        *error = [NSError
+            errorWithDomain:LFHostDiagnosticsErrorDomain
+                       code:LFHostDiagnosticsErrorWriteFailure
+                   userInfo:@{
+                     NSLocalizedDescriptionKey :
+                         @"The diagnostics folder could not be created."
+                   }];
+      }
+      return nil;
     }
   }
   if (chmod(path.fileSystemRepresentation, 0700) != 0) {
