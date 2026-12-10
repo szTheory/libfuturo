@@ -877,6 +877,50 @@ run_mode_retention_prune_failure() {
   assert_failure_bundle "$FAIL_BUNDLE" content-read 3 no no "$MISSING_CONTENT"
 }
 
+root_regular_file_bytes() {
+  ROOT=$1
+  /usr/bin/find "$ROOT" -type f -print0 |
+    /usr/bin/xargs -0 /usr/bin/stat -f '%z' 2>/dev/null |
+    /usr/bin/awk 'BEGIN { total = 0 } { total += $1 } END { printf "%s\n", total }'
+}
+
+seed_delete_all_root() {
+  ROOT=$1
+  /bin/mkdir -p "$ROOT"
+  /bin/chmod 700 "$ROOT"
+  seed_retention_bundle "$ROOT" "2026-01-01T00-00-01" complete no
+  seed_retention_bundle "$ROOT" "2026-01-01T00-00-02" complete no
+  seed_retention_bundle "$ROOT" "2026-01-01T00-00-03" recording yes
+}
+
+run_mode_delete_all() {
+  MODE=delete-all
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  seed_delete_all_root "$ROOT"
+  DELETE_ALL_BYTES=$(root_regular_file_bytes "$ROOT")
+  launch_mode "$MODE" "$ROOT" "$RESULT" "$FIXTURE"
+  wait_for_result "$RESULT"
+  assert_save_result_marker "$RESULT" "$MODE"
+  if ! /usr/bin/grep -Fqx \
+      "installed_macos_host: native-diagnostics mode=delete-all reveal-delta=0" \
+      "$RESULT"; then
+    fail_mode 'delete-all reveal-delta line is missing or nonzero'
+  fi
+  if ! /usr/bin/grep -Fq \
+      "Deleted 3 diagnostics bundles ($DELETE_ALL_BYTES bytes), including 1 incomplete." \
+      "$RESULT.progress" 2>/dev/null; then
+    fail_mode 'delete-all result announcement is missing or unexpected'
+  fi
+  wait_for_termination
+  reap_mode
+  COUNT=$(bundle_count "$ROOT")
+  [ "$COUNT" -eq 1 ] ||
+    fail_mode "delete-all recreated $COUNT bundles, expected 1"
+  NEW_BUNDLE=$(single_bundle "$ROOT")
+  verify_bundle "$NEW_BUNDLE"
+}
+
 run_mode_recovery_absent_root() {
   SUITE=$1
   MODE=recovery-absent-root
@@ -929,6 +973,7 @@ run_mode_save_cancel
 run_mode_save_failure
 run_mode_retention_prune
 run_mode_retention_prune_failure
+run_mode_delete_all
 
 run_mode limit
 LIMIT_BUNDLE=$(single_bundle "$SCRATCH/root-limit")

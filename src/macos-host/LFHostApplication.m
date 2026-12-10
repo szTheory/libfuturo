@@ -172,6 +172,9 @@ typedef NS_ENUM(NSUInteger, LFHostTestDiagnosticsMode) {
   LFHostTestDiagnosticsModeSaveFailure = 22,
   LFHostTestDiagnosticsModeRetentionPrune = 23,
   LFHostTestDiagnosticsModeRetentionPruneFailure = 24,
+  LFHostTestDiagnosticsModeDeleteAll = 25,
+  LFHostTestDiagnosticsModeDeleteAllPartial = 26,
+  LFHostTestDiagnosticsModeSaveFailureRecord = 27,
 };
 #endif
 
@@ -185,6 +188,9 @@ static void lf_append_test_progress(NSString *line);
 static const char *lf_test_result_marker(void);
 static NSString *lf_diagnostics_test_mode_name(LFHostTestDiagnosticsMode mode);
 static BOOL lf_write_diagnostics_test_result(NSString *path, NSString *mode);
+static BOOL lf_write_diagnostics_test_result_extra(NSString *path,
+                                                   NSString *mode,
+                                                   NSString *extraLine);
 #else
 #define lf_append_test_progress(...) ((void)0)
 #endif
@@ -1527,6 +1533,7 @@ cleanup:
 @property(nonatomic, copy) NSString *testSavePath;
 @property(nonatomic) BOOL testSaveFailure;
 @property(nonatomic, copy) NSString *testInspectedBundlePath;
+@property(nonatomic, copy) NSString *testDeleteFailureBundleName;
 @property(nonatomic) NSUInteger closeAfterPresentations;
 @property(nonatomic) int exitCode;
 @property(nonatomic, readonly) BOOL testCloseCompleted;
@@ -1656,6 +1663,11 @@ cleanup:
 - (void)copySupportReport:(nullable id)sender;
 - (BOOL)supportReportPairIsReadable;
 - (void)saveSupportReport:(nullable id)sender;
+- (void)deleteAllLocalDiagnostics:(nullable id)sender;
+- (void)disarmDeleteAll;
+- (BOOL)hasAnyDiagnosticsBundle;
+- (NSString *)deleteResultAnnouncementForResult:
+    (NSDictionary<NSString *, id> *)result;
 - (void)presentSavePanel;
 - (void)completeSavePanel:(NSSavePanel *)panel
                  response:(NSModalResponse)response
@@ -1858,6 +1870,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   NSMenuItem *_incompleteDiagnosticsMenuItem;
   NSMenuItem *_copyMenuItem;
   NSMenuItem *_saveMenuItem;
+  NSMenuItem *_deleteAllMenuItem;
+  BOOL _deleteAllArmed;
   NSSavePanel *_savePanel;
   NSURL *_saveSourceBundleURL;
   NSAlert *_incompleteEvidenceAlert;
@@ -1874,6 +1888,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   BOOL _testPruneRecorded;
   NSUInteger _testPruneAnnouncementDelta;
   BOOL _testPruneFooterChanged;
+  NSUInteger _testRevealRecorderCount;
+  NSUInteger _testDeleteRevealDelta;
 #endif
 #endif
 #if defined(LF_HOST_PROFILE_PAL)
@@ -3455,6 +3471,14 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   _saveMenuItem.target = self;
   _saveMenuItem.accessibilityLabel = @"Save Support Report";
   [_gameMenu addItem:_saveMenuItem];
+  [_gameMenu addItem:[NSMenuItem separatorItem]];
+  _deleteAllMenuItem = [[NSMenuItem alloc]
+      initWithTitle:@"Delete All Local Diagnostics…"
+             action:@selector(deleteAllLocalDiagnostics:)
+      keyEquivalent:@""];
+  _deleteAllMenuItem.target = self;
+  _deleteAllMenuItem.accessibilityLabel = @"Delete All Local Diagnostics";
+  [_gameMenu addItem:_deleteAllMenuItem];
 #endif
   gameItem.submenu = _gameMenu;
   [mainMenu addItem:gameItem];
@@ -4235,6 +4259,18 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   if (menuItem.action == @selector(saveSupportReport:)) {
     return [self supportReportPairIsReadable];
   }
+  if (menuItem.action == @selector(deleteAllLocalDiagnostics:)) {
+    const BOOL available = [self hasAnyDiagnosticsBundle] && !_diagnosticsActive;
+    if (!available) {
+      /* A disarmed title must never go stale: drop the arm when the root is
+         empty or a capture is active. */
+      _deleteAllArmed = NO;
+    }
+    menuItem.title = _deleteAllArmed
+                         ? @"Delete All Local Diagnostics (Confirm)"
+                         : @"Delete All Local Diagnostics…";
+    return available;
+  }
 #endif
   return YES;
 }
@@ -4978,6 +5014,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #if defined(LF_HOST_DIAGNOSTICS)
 - (void)toggleDiagnostics:(id)sender {
   (void)sender;
+  [self disarmDeleteAll];
   if (_diagnosticsActive) {
     [self stopDiagnosticsByUser];
     return;
@@ -5756,6 +5793,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 
 - (void)inspectIncompleteDiagnostics:(id)sender {
   (void)sender;
+  [self disarmDeleteAll];
   if (_incompleteDiagnosticsBundleURLs.count == 0U) {
     return;
   }
@@ -5766,6 +5804,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 }
 
 - (void)startDiagnosticsCapture {
+  [self disarmDeleteAll];
   if (_session == nil) {
     [self presentDiagnosticsAlert:LFDiagnosticsAlertStartFailure];
     return;
@@ -5975,7 +6014,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
          self.testDiagnosticsMode ==
              LFHostTestDiagnosticsModeFailureProfileRejection ||
          self.testDiagnosticsMode ==
-             LFHostTestDiagnosticsModeFailureSessionCreate;
+             LFHostTestDiagnosticsModeFailureSessionCreate ||
+         self.testDiagnosticsMode ==
+             LFHostTestDiagnosticsModeSaveFailureRecord;
 #else
   return YES;
 #endif
@@ -6338,6 +6379,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 
 - (void)copySupportReport:(id)sender {
   (void)sender;
+  [self disarmDeleteAll];
   if ([self supportReportTextURL] == nil) {
     /* The disabled state is explicit and non-modal: say so, and never touch
        the pasteboard when there is nothing to copy. */
@@ -6367,6 +6409,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 
 - (void)saveSupportReport:(id)sender {
   (void)sender;
+  [self disarmDeleteAll];
   NSURL *bundleURL = nil;
   @synchronized(self) {
     bundleURL = _lastSupportReportBundleURL;
@@ -6528,6 +6571,107 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
             [NSString stringWithFormat:
                           @"Saved report.txt and report.json in %@.",
                           [self saveFolderDisplayName:folderURL]]
+                             priority:NSAccessibilityPriorityMedium];
+}
+
+- (BOOL)hasAnyDiagnosticsBundle {
+  NSURL *rootURL = [self diagnosticsRootURLForScanning];
+  if (rootURL == nil) {
+    return NO;
+  }
+  return [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL].count > 0U;
+}
+
+- (void)disarmDeleteAll {
+  _deleteAllArmed = NO;
+  if (_deleteAllMenuItem != nil) {
+    _deleteAllMenuItem.title = @"Delete All Local Diagnostics…";
+  }
+}
+
+- (NSString *)deleteResultAnnouncementForResult:
+    (NSDictionary<NSString *, id> *)result {
+  const NSUInteger removed = [result[@"removed"] unsignedIntegerValue];
+  const NSUInteger failed = [result[@"failed"] unsignedIntegerValue];
+  const NSUInteger incompleteRemoved =
+      [result[@"incomplete_removed"] unsignedIntegerValue];
+  const unsigned long long bytes =
+      [result[@"bytes"] unsignedLongLongValue];
+  NSString *bundleNoun = removed == 1U ? @"bundle" : @"bundles";
+  NSMutableString *text = [NSMutableString
+      stringWithFormat:@"Deleted %lu diagnostics %@ (%llu bytes)",
+                       (unsigned long)removed, bundleNoun, bytes];
+  if (removed > 0U && incompleteRemoved > 0U) {
+    [text appendFormat:@", including %lu incomplete",
+                      (unsigned long)incompleteRemoved];
+  }
+  [text appendString:@"."];
+  if (failed > 0U) {
+    NSString *failedNoun = failed == 1U ? @"bundle" : @"bundles";
+    [text appendFormat:@" %lu %@ could not be deleted; choose Delete All "
+                      @"Local Diagnostics again to retry.",
+                      (unsigned long)failed, failedNoun];
+  }
+  return text;
+}
+
+- (void)deleteAllLocalDiagnostics:(id)sender {
+  (void)sender;
+  if (_diagnosticsActive) {
+    [self postAccessibilityAnnouncement:
+              @"Stop diagnostics before deleting local diagnostics."
+                             priority:NSAccessibilityPriorityMedium];
+    return;
+  }
+  NSURL *rootURL = [self diagnosticsRootURLForScanning];
+  NSArray<NSURL *> *bundles =
+      rootURL != nil
+          ? [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL]
+          : @[];
+  if (!_deleteAllArmed) {
+    if (bundles.count == 0U) {
+      [self postAccessibilityAnnouncement:
+                @"No local diagnostics are available to delete."
+                             priority:NSAccessibilityPriorityMedium];
+      return;
+    }
+    /* First invocation only arms; it never touches the filesystem. */
+    _deleteAllArmed = YES;
+    if (_deleteAllMenuItem != nil) {
+      _deleteAllMenuItem.title = @"Delete All Local Diagnostics (Confirm)";
+    }
+    [self postAccessibilityAnnouncement:
+              @"Delete All Local Diagnostics: choose it again to confirm."
+                             priority:NSAccessibilityPriorityMedium];
+    return;
+  }
+  if (bundles.count == 0U) {
+    /* The root was emptied between the arm step and this confirmation. */
+    _deleteAllArmed = NO;
+    if (_deleteAllMenuItem != nil) {
+      _deleteAllMenuItem.title = @"Delete All Local Diagnostics…";
+    }
+    [self postAccessibilityAnnouncement:
+              @"No local diagnostics were found to delete."
+                             priority:NSAccessibilityPriorityMedium];
+    return;
+  }
+  NSDictionary<NSString *, id> *result =
+      [LFHostDiagnosticsStore deleteAllBundlesUnderRootURL:rootURL];
+  [self disarmDeleteAll];
+  /* Clear every cached source so Copy, Save, and Inspect immediately reflect
+     the deletion. */
+  @synchronized(self) {
+    _lastSupportReportBundleURL = nil;
+    _lastOpenFailureBundleURL = nil;
+    _diagnosticsLastBundleURL = nil;
+  }
+  _incompleteDiagnosticsBundleURLs = @[];
+  [_incompleteDiagnosticsOfferQueue removeAllObjects];
+  _inspectedDiagnosticsBundleURL = nil;
+  [self refreshIncompleteDiagnosticsMenu];
+  [self postAccessibilityAnnouncement:
+            [self deleteResultAnnouncementForResult:result]
                              priority:NSAccessibilityPriorityMedium];
 }
 
@@ -6817,6 +6961,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     }
     strongSelf->_diagnosticsTestRevealRecorded = YES;
     strongSelf->_diagnosticsTestRevealedPath = [path copy];
+    ++strongSelf->_testRevealRecorderCount;
   }];
   NSTimer *timer = [NSTimer timerWithTimeInterval:0.1
                                            target:self
@@ -6841,8 +6986,19 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     if (_errorAlert != nil && _errorAlert.buttons.count > 0U) {
       [_errorAlert.buttons.firstObject performClick:nil];
     }
-    (void)lf_write_diagnostics_test_result(lf_test_result_path,
-                                           _diagnosticsTestModeName);
+    NSString *extraLine = nil;
+#if defined(LF_MACOS_HOST_TESTING)
+    if (self.testDiagnosticsMode == LFHostTestDiagnosticsModeDeleteAll) {
+      extraLine = [NSString
+          stringWithFormat:
+              @"installed_macos_host: native-diagnostics mode=delete-all "
+              @"reveal-delta=%lu\n",
+              (unsigned long)_testDeleteRevealDelta];
+    }
+#endif
+    (void)lf_write_diagnostics_test_result_extra(lf_test_result_path,
+                                                 _diagnosticsTestModeName,
+                                                 extraLine);
     lf_append_test_progress([NSString
         stringWithFormat:@"diagnostics-test: mode=%@ result=pass\n",
                          _diagnosticsTestModeName]);
@@ -8308,6 +8464,420 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
             bundleCount == 10U;
         [self finishDiagnosticsTestWithSuccess:passed];
         _diagnosticsTestPhase = 1U;
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeDeleteAll: {
+      if (_diagnosticsTestPhase == 0U) {
+        if (![self canStartDiagnostics]) {
+          if (phaseElapsed >= 12.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        NSURL *rootURL = [self diagnosticsRootURLForScanning];
+        NSArray<NSURL *> *bundles =
+            rootURL != nil
+                ? [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL]
+                : @[];
+        if (bundles.count == 0U) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        if (![_deleteAllMenuItem.title
+                isEqualToString:@"Delete All Local Diagnostics…"] ||
+            ![self validateMenuItem:_deleteAllMenuItem]) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        NSUInteger incomplete = 0U;
+        unsigned long long bytes = 0U;
+        for (NSURL *bundleURL in bundles) {
+          bytes += [LFHostDiagnosticsStore
+              regularFileByteTotalUnderBundleURLForTesting:bundleURL];
+          if (![LFHostDiagnosticsStore bundleURLIsFinalized:bundleURL]) {
+            ++incomplete;
+          }
+        }
+        NSDictionary<NSString *, id> *expectedResult = @{
+          @"removed" : @(bundles.count),
+          @"failed" : @0,
+          @"bytes" : @(bytes),
+          @"incomplete_removed" : @(incomplete),
+        };
+        NSString *expectedAnnouncement =
+            [self deleteResultAnnouncementForResult:expectedResult];
+        const NSUInteger revealBefore = _testRevealRecorderCount;
+        [self deleteAllLocalDiagnostics:nil];
+        const BOOL armed =
+            _deleteAllArmed &&
+            [_deleteAllMenuItem.title
+                isEqualToString:@"Delete All Local Diagnostics (Confirm)"] &&
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:
+                    @"Delete All Local Diagnostics: choose it again to "
+                    @"confirm."] &&
+            [self lastAccessibilityAnnouncementPriorityForTest] ==
+                NSAccessibilityPriorityMedium &&
+            [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL].count ==
+                bundles.count;
+        if (!armed) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        [self deleteAllLocalDiagnostics:nil];
+        const BOOL rootGone = ![[NSFileManager defaultManager]
+            fileExistsAtPath:rootURL.path];
+        const BOOL announced =
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:expectedAnnouncement] &&
+            [self lastAccessibilityAnnouncementPriorityForTest] ==
+                NSAccessibilityPriorityMedium;
+        const BOOL disabled = ![self validateMenuItem:_deleteAllMenuItem];
+        const BOOL cleared =
+            _lastSupportReportBundleURL == nil &&
+            _lastOpenFailureBundleURL == nil &&
+            _diagnosticsLastBundleURL == nil &&
+            _incompleteDiagnosticsBundleURLs.count == 0U &&
+            _incompleteDiagnosticsOfferQueue.count == 0U &&
+            _inspectedDiagnosticsBundleURL == nil;
+        _testDeleteRevealDelta = _testRevealRecorderCount - revealBefore;
+        if (!rootGone || !announced || !disabled || !cleared ||
+            _testDeleteRevealDelta != 0U) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        /* The next capture must recreate the root normally. */
+        [self toggleDiagnostics:nil];
+        if (!_diagnosticsActive) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        if (_diagnosticsActive) {
+          [self toggleDiagnostics:nil];
+          if (_diagnosticsActive) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+          _diagnosticsTestPhase = 2U;
+          _diagnosticsTestPhaseStartNS = now;
+          return;
+        }
+        if (phaseElapsed >= 5.0) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+        }
+        return;
+      }
+      if (_diagnosticsTestPhase == 2U) {
+        NSURL *rootURL = [self diagnosticsRootURLForScanning];
+        const NSUInteger bundleCount =
+            rootURL != nil
+                ? [[LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL]
+                      count]
+                : 0U;
+        if (!_diagnosticsActive && _diagnosticsLastFinalizeSucceeded &&
+            bundleCount == 1U) {
+          [self finishDiagnosticsTestWithSuccess:YES];
+          _diagnosticsTestPhase = 3U;
+          return;
+        }
+        if (phaseElapsed >= 8.0) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+        }
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeDeleteAllPartial: {
+      if (_diagnosticsTestPhase == 0U) {
+        [LFHostDiagnosticsStore
+            setDeleteFailureBundleNamesForTesting:
+                self.testDeleteFailureBundleName.length > 0U
+                    ? [NSSet setWithObject:self.testDeleteFailureBundleName]
+                    : nil];
+        if (![self canStartDiagnostics]) {
+          if (phaseElapsed >= 12.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        NSURL *rootURL = [self diagnosticsRootURLForScanning];
+        NSArray<NSURL *> *bundles =
+            rootURL != nil
+                ? [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL]
+                : @[];
+        if (bundles.count < 2U || self.testDeleteFailureBundleName.length == 0U) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        /* The arm survives a menu reopen but drops on Copy, Save, and Inspect
+           invocation; re-arm before each check. */
+        [self deleteAllLocalDiagnostics:nil];
+        const BOOL armedForCopy = _deleteAllArmed;
+        [self copySupportReport:nil];
+        const BOOL droppedByCopy = !_deleteAllArmed;
+        [self deleteAllLocalDiagnostics:nil];
+        const BOOL armedForSave = _deleteAllArmed;
+        [self saveSupportReport:nil];
+        const BOOL droppedBySave = !_deleteAllArmed;
+        [self deleteAllLocalDiagnostics:nil];
+        const BOOL armedForInspect = _deleteAllArmed;
+        [self inspectIncompleteDiagnostics:nil];
+        const BOOL droppedByInspect = !_deleteAllArmed;
+        if (!armedForCopy || !droppedByCopy || !armedForSave ||
+            !droppedBySave || !armedForInspect || !droppedByInspect) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        unsigned long long removedBytes = 0U;
+        for (NSURL *bundleURL in bundles) {
+          if (![bundleURL.lastPathComponent
+                  isEqualToString:self.testDeleteFailureBundleName]) {
+            removedBytes += [LFHostDiagnosticsStore
+                regularFileByteTotalUnderBundleURLForTesting:bundleURL];
+          }
+        }
+        NSDictionary<NSString *, id> *expectedPartial = @{
+          @"removed" : @1,
+          @"failed" : @1,
+          @"bytes" : @(removedBytes),
+          @"incomplete_removed" : @0,
+        };
+        NSString *expectedAnnouncement =
+            [self deleteResultAnnouncementForResult:expectedPartial];
+        [self deleteAllLocalDiagnostics:nil];
+        [self deleteAllLocalDiagnostics:nil];
+        const BOOL partialAnnounced =
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:expectedAnnouncement] &&
+            [self lastAccessibilityAnnouncementPriorityForTest] ==
+                NSAccessibilityPriorityMedium;
+        NSString *failedPath = [rootURL.path
+            stringByAppendingPathComponent:self.testDeleteFailureBundleName];
+        NSFileManager *manager = [NSFileManager defaultManager];
+        const BOOL failedExists = [manager fileExistsAtPath:failedPath];
+        const BOOL rootExists = [manager fileExistsAtPath:rootURL.path];
+        const BOOL idleAndEnabled =
+            !_deleteAllArmed &&
+            [_deleteAllMenuItem.title
+                isEqualToString:@"Delete All Local Diagnostics…"] &&
+            [self validateMenuItem:_deleteAllMenuItem];
+        if (!partialAnnounced || !failedExists || !rootExists ||
+            !idleAndEnabled) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        /* Active capture: the copy is exact and nothing is deleted. */
+        [self toggleDiagnostics:nil];
+        if (!_diagnosticsActive) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        const NSUInteger countDuringCapture =
+            [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL].count;
+        [self deleteAllLocalDiagnostics:nil];
+        const BOOL activeCopy =
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:
+                    @"Stop diagnostics before deleting local diagnostics."] &&
+            [self lastAccessibilityAnnouncementPriorityForTest] ==
+                NSAccessibilityPriorityMedium;
+        const BOOL countUnchanged =
+            [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL].count ==
+            countDuringCapture;
+        [self toggleDiagnostics:nil];
+        if (!activeCopy || !countUnchanged || _diagnosticsActive) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        NSURL *rootURL = [self diagnosticsRootURLForScanning];
+        NSArray<NSURL *> *remaining =
+            rootURL != nil
+                ? [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL]
+                : @[];
+        if (remaining.count == 0U) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        /* Arm, then empty the root between the arm and confirm so the race copy
+           is exercised. The bundles are stashed outside the root and restored
+           afterward so the journey still observes the failed bundle. */
+        [self deleteAllLocalDiagnostics:nil];
+        if (!_deleteAllArmed) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        NSFileManager *manager = [NSFileManager defaultManager];
+        NSString *stash = [NSTemporaryDirectory()
+            stringByAppendingPathComponent:
+                [NSString stringWithFormat:@"lf-delete-stash-%@",
+                                           NSUUID.UUID.UUIDString]];
+        if (![manager createDirectoryAtPath:stash
+                withIntermediateDirectories:YES
+                                 attributes:@{
+                                   NSFilePosixPermissions : @0700
+                                 }
+                                      error:NULL]) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        NSMutableArray<NSString *> *movedNames = [NSMutableArray array];
+        for (NSURL *bundleURL in remaining) {
+          NSString *destination = [stash
+              stringByAppendingPathComponent:bundleURL.lastPathComponent];
+          if (![manager moveItemAtPath:bundleURL.path
+                                toPath:destination
+                                 error:NULL]) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+          [movedNames addObject:bundleURL.lastPathComponent];
+        }
+        if ([LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL].count !=
+            0U) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        [self deleteAllLocalDiagnostics:nil];
+        const BOOL raceCopy =
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:
+                    @"No local diagnostics were found to delete."] &&
+            [self lastAccessibilityAnnouncementPriorityForTest] ==
+                NSAccessibilityPriorityMedium &&
+            !_deleteAllArmed;
+        if (!raceCopy) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        /* The root still exists but is empty: the idle invocation copy. */
+        [self deleteAllLocalDiagnostics:nil];
+        const BOOL idleCopy =
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:
+                    @"No local diagnostics are available to delete."] &&
+            [self lastAccessibilityAnnouncementPriorityForTest] ==
+                NSAccessibilityPriorityMedium;
+        if (!idleCopy) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        for (NSString *name in movedNames) {
+          NSString *source = [stash stringByAppendingPathComponent:name];
+          NSString *destination =
+              [rootURL.path stringByAppendingPathComponent:name];
+          if (![manager moveItemAtPath:source
+                                toPath:destination
+                                 error:NULL]) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+        }
+        (void)[manager removeItemAtPath:stash error:NULL];
+        NSString *failedPath = [rootURL.path
+            stringByAppendingPathComponent:self.testDeleteFailureBundleName];
+        if (![manager fileExistsAtPath:failedPath]) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        [LFHostDiagnosticsStore setDeleteFailureBundleNamesForTesting:nil];
+        [self finishDiagnosticsTestWithSuccess:YES];
+        _diagnosticsTestPhase = 2U;
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeSaveFailureRecord: {
+      if (_diagnosticsTestPhase == 0U) {
+        NSURL *failureBundleURL = nil;
+        @synchronized(self) {
+          failureBundleURL = _lastOpenFailureBundleURL;
+        }
+        if (failureBundleURL == nil || _errorAlert == nil) {
+          if (phaseElapsed >= 12.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        if (![LFSupportReportExport
+                reportPairIsReadableInBundleURL:failureBundleURL]) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        /* Dismiss the failure sheet before presenting the save panel; AppKit
+           will not attach a second sheet while the error sheet is up. */
+        [self dismissDiagnosticsErrorAlertForTesting];
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        if (_errorAlert != nil) {
+          if (phaseElapsed >= 5.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        NSURL *failureBundleURL = nil;
+        @synchronized(self) {
+          failureBundleURL = _lastOpenFailureBundleURL;
+        }
+        if (failureBundleURL == nil) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestAnnouncementBaseline =
+            [self accessibilityAnnouncementCountForTest];
+        [self saveSupportReport:nil];
+        if (_savePanel == nil) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestPhase = 2U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 2U) {
+        if (_savePanel != nil) {
+          if (phaseElapsed >= 12.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        NSURL *failureBundleURL = nil;
+        NSURL *sourceURL = nil;
+        @synchronized(self) {
+          failureBundleURL = _lastOpenFailureBundleURL;
+          sourceURL = _lastSupportReportBundleURL;
+        }
+        NSString *folderName =
+            [[NSURL fileURLWithPath:self.testSavePath isDirectory:YES]
+                lastPathComponent];
+        NSString *expectedAnnouncement = [NSString
+            stringWithFormat:@"Saved report.txt and report.json in %@.",
+                             folderName];
+        const BOOL passed =
+            [self accessibilityAnnouncementCountForTest] ==
+                _diagnosticsTestAnnouncementBaseline + 1U &&
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:expectedAnnouncement] &&
+            [self lastAccessibilityAnnouncementPriorityForTest] ==
+                NSAccessibilityPriorityMedium &&
+            sourceURL != nil && failureBundleURL != nil &&
+            [sourceURL.path isEqualToString:failureBundleURL.path];
+        [self finishDiagnosticsTestWithSuccess:passed];
+        _diagnosticsTestPhase = 3U;
         return;
       }
       return;
@@ -11869,7 +12439,8 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
                                 NSString **testSaveResponse,
                                 NSString **testSavePath,
                                 BOOL *testSaveFailure,
-                                NSString **testInspectedBundlePath
+                                NSString **testInspectedBundlePath,
+                                NSString **testDeleteFailureBundleName
 #if defined(LF_HOST_EXPERIMENTAL_NES)
                                 , NSString **testNESReplayPath
 #endif
@@ -11895,6 +12466,7 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   BOOL foundSavePath = NO;
   BOOL foundSaveFailure = NO;
   BOOL foundInspectedBundle = NO;
+  BOOL foundDeleteFailure = NO;
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   BOOL foundNESReplay = NO;
 #endif
@@ -12164,6 +12736,12 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testDiagnosticsMode = LFHostTestDiagnosticsModeRetentionPrune;
       } else if (strcmp(mode, "retention-prune-failure") == 0) {
         *testDiagnosticsMode = LFHostTestDiagnosticsModeRetentionPruneFailure;
+      } else if (strcmp(mode, "delete-all") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeDeleteAll;
+      } else if (strcmp(mode, "delete-all-partial") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeDeleteAllPartial;
+      } else if (strcmp(mode, "save-failure-record") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeSaveFailureRecord;
       } else {
         return NO;
       }
@@ -12258,6 +12836,18 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         return NO;
       }
       foundInspectedBundle = YES;
+    } else if (strcmp(argv[index], "--test-delete-failure") == 0 &&
+               index + 1 < argc) {
+      if (foundDeleteFailure || !foundDiagnosticsMode) {
+        return NO;
+      }
+      *testDeleteFailureBundleName =
+          [NSString stringWithUTF8String:argv[++index]];
+      if (*testDeleteFailureBundleName == nil ||
+          (*testDeleteFailureBundleName).length == 0U) {
+        return NO;
+      }
+      foundDeleteFailure = YES;
     } else {
       return NO;
     }
@@ -12379,6 +12969,19 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
     if (*testDiagnosticsMode == LFHostTestDiagnosticsModeSaveFailure &&
         (!foundSaveResponse || !foundSavePath || !foundSaveFailure ||
          ![*testSaveResponse isEqualToString:@"ok"])) {
+      return NO;
+    }
+    if (*testDiagnosticsMode == LFHostTestDiagnosticsModeSaveFailureRecord &&
+        (!foundSaveResponse || !foundSavePath ||
+         ![*testSaveResponse isEqualToString:@"ok"])) {
+      return NO;
+    }
+    if (*testDiagnosticsMode == LFHostTestDiagnosticsModeDeleteAllPartial &&
+        !foundDeleteFailure) {
+      return NO;
+    }
+    if (foundDeleteFailure &&
+        *testDiagnosticsMode != LFHostTestDiagnosticsModeDeleteAllPartial) {
       return NO;
     }
     /* Recovery offers run through the no-content picker path so the deferred
@@ -12677,20 +13280,31 @@ static NSString *lf_diagnostics_test_mode_name(LFHostTestDiagnosticsMode mode) {
       return @"retention-prune";
     case LFHostTestDiagnosticsModeRetentionPruneFailure:
       return @"retention-prune-failure";
+    case LFHostTestDiagnosticsModeDeleteAll:
+      return @"delete-all";
+    case LFHostTestDiagnosticsModeDeleteAllPartial:
+      return @"delete-all-partial";
+    case LFHostTestDiagnosticsModeSaveFailureRecord:
+      return @"save-failure-record";
     case LFHostTestDiagnosticsModeNone:
       return @"none";
   }
   return @"none";
 }
 
-static BOOL lf_write_diagnostics_test_result(NSString *path, NSString *mode) {
+static BOOL lf_write_diagnostics_test_result_extra(NSString *path,
+                                                   NSString *mode,
+                                                   NSString *extraLine) {
   if (path == nil || path.length == 0U || mode == nil) {
     return NO;
   }
-  NSString *line = [NSString
+  NSMutableString *line = [NSMutableString
       stringWithFormat:
           @"installed_macos_host: native-diagnostics mode=%@ result=pass\n",
           mode];
+  if (extraLine.length > 0U) {
+    [line appendString:extraLine];
+  }
   NSData *bytes = [line dataUsingEncoding:NSUTF8StringEncoding];
   if (bytes == nil) {
     return NO;
@@ -12719,6 +13333,10 @@ static BOOL lf_write_diagnostics_test_result(NSString *path, NSString *mode) {
     written = NO;
   }
   return written;
+}
+
+static BOOL lf_write_diagnostics_test_result(NSString *path, NSString *mode) {
+  return lf_write_diagnostics_test_result_extra(path, mode, nil);
 }
 
 static void lf_configure_early_test_progress(int argc,
@@ -12801,6 +13419,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
     NSString *testSavePath = nil;
     BOOL testSaveFailure = NO;
     NSString *testInspectedBundlePath = nil;
+    NSString *testDeleteFailureBundleName = nil;
 #if defined(LF_HOST_EXPERIMENTAL_NES)
     NSString *testNESReplayPath = nil;
 #endif
@@ -12823,7 +13442,8 @@ int LFHostTestMain(int argc, const char *argv[]) {
                              &testSaveResponse,
                              &testSavePath,
                              &testSaveFailure,
-                             &testInspectedBundlePath
+                             &testInspectedBundlePath,
+                             &testDeleteFailureBundleName
 #if defined(LF_HOST_EXPERIMENTAL_NES)
                              , &testNESReplayPath
 #endif
@@ -12938,6 +13558,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
     delegate.testSavePath = testSavePath;
     delegate.testSaveFailure = testSaveFailure;
     delegate.testInspectedBundlePath = testInspectedBundlePath;
+    delegate.testDeleteFailureBundleName = testDeleteFailureBundleName;
 #if defined(LF_MACOS_HOST_TESTING)
     [delegate configureTestPanelResponseQueue];
 #endif
