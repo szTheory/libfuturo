@@ -89,9 +89,10 @@ typedef NS_ENUM(NSInteger, LFHostDiagnosticsErrorCode) {
                                           error:(NSError *_Nullable *_Nullable)error;
 
 /* Publishes failure.json, summary.txt, and manifest.json atomically with status
-   complete, kind failure, frames 0, and the last N supplied events. A path-like
-   or otherwise ambiguous core message is omitted fail-closed; the codes and
-   stage remain. Returns NO on any validation or write failure. */
+   complete, kind failure, frames 0, and the last N supplied events (a
+   failure-only ring; the v1.5 capture writer keeps its first-N behavior). A
+   path-like or otherwise ambiguous core message is omitted fail-closed; the
+   codes and stage remain. Returns NO on any validation or write failure. */
 - (BOOL)finalizeFailureWithEvents:
             (nullable NSArray<NSDictionary<NSString *, id> *> *)events
                             error:(NSError *_Nullable *_Nullable)error;

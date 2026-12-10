@@ -89,6 +89,36 @@ static NSDictionary<NSString *, id> *lf_test_event(NSUInteger sequence,
   };
 }
 
+static NSDictionary<NSString *, id> *lf_test_failure_event(NSUInteger sequence,
+                                                           NSString *type) {
+  return @{
+    @"event_seq" : @(sequence),
+    @"event_type" : type,
+    @"monotonic_ns" : @(sequence * 1000U),
+  };
+}
+
+static LFHostDiagnostics *lf_test_failure_writer(
+    NSString *root, NSString *stage, NSInteger sessionCode,
+    NSInteger underlyingErrorCode, NSInteger coreStatus, NSString *digest,
+    NSUInteger byteLength, NSString *message, NSError **error) {
+  return [[LFHostDiagnostics alloc]
+      initWithFailureRootURL:[NSURL fileURLWithPath:root isDirectory:YES]
+                  appVersion:@"0.1.0"
+                    buildRev:@"abcdef0"
+           attemptedProfile:@"auto"
+                       stage:stage
+            sessionErrorCode:sessionCode
+        underlyingErrorCode:underlyingErrorCode
+                   coreStatus:coreStatus
+                 contentKind:@"user-selected"
+               contentDigest:digest
+          contentByteLength:byteLength
+            stageDescription:@"Content read failed."
+                  coreMessage:message
+                       error:error];
+}
+
 static NSData *lf_test_rgba(void) {
   /* 2x2 opaque RGBA. */
   const uint8_t pixels[16] = {
@@ -404,6 +434,165 @@ static BOOL lf_test_frame_write_failure(NSString *root) {
   return YES;
 }
 
+static BOOL lf_test_failure_basic(NSString *root) {
+  NSError *error = nil;
+  LFHostDiagnostics *writer =
+      lf_test_failure_writer(root, LFHostDiagnosticsFailureStageContentRead, 3,
+                             1, 0, nil, 0U, nil, &error);
+  LF_CHECK(writer != nil, "failure-basic: init");
+  LF_CHECK(!writer.isActive, "failure-basic: inactive before finalize");
+  NSString *bundle = writer.bundleURL.path;
+  LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"events.jsonl"]),
+           "failure-basic: no sidecar");
+  LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"INCOMPLETE"]),
+           "failure-basic: no incomplete marker");
+  NSArray<NSDictionary<NSString *, id> *> *events = @[
+    lf_test_failure_event(1U, @"open-requested"),
+    lf_test_failure_event(2U, @"open-failed"),
+  ];
+  LF_CHECK([writer finalizeFailureWithEvents:events error:&error],
+           "failure-basic: finalize");
+  LF_CHECK(!writer.isActive, "failure-basic: inactive after finalize");
+  NSDictionary *failure =
+      lf_test_json([bundle stringByAppendingPathComponent:@"failure.json"]);
+  LF_CHECK(failure != nil, "failure-basic: failure.json parses");
+  LF_CHECK([failure[@"kind"] isEqual:@"failure"], "failure-basic: kind");
+  LF_CHECK([failure[@"stage"] isEqual:@"content-read"],
+           "failure-basic: stage");
+  LF_CHECK([failure[@"error"][@"code"] isEqual:@3], "failure-basic: code");
+  LF_CHECK([failure[@"error"][@"underlying_code"] isEqual:@1],
+           "failure-basic: underlying code");
+  LF_CHECK(failure[@"content"] == nil, "failure-basic: no content");
+  LF_CHECK(failure[@"core_message"] == nil, "failure-basic: no message");
+  LF_CHECK([failure[@"events"] count] == 2U, "failure-basic: events");
+  NSDictionary *manifest =
+      lf_test_json([bundle stringByAppendingPathComponent:@"manifest.json"]);
+  LF_CHECK(manifest != nil, "failure-basic: manifest parses");
+  LF_CHECK([manifest[@"kind"] isEqual:@"failure"], "failure-basic: manifest kind");
+  LF_CHECK([manifest[@"status"] isEqual:@"complete"],
+           "failure-basic: manifest status");
+  LF_CHECK([manifest[@"events"] isEqual:@2], "failure-basic: manifest events");
+  LF_CHECK([manifest[@"frames"] isEqual:@0], "failure-basic: manifest frames");
+  LF_CHECK(manifest[@"content"] == nil, "failure-basic: manifest no content");
+  NSString *summary =
+      [NSString stringWithContentsOfFile:[bundle stringByAppendingPathComponent:
+                                                   @"summary.txt"]
+                               encoding:NSUTF8StringEncoding
+                                  error:NULL];
+  LF_CHECK([summary hasPrefix:@"LibFuturo Diagnostics — Failure\n"],
+           "failure-basic: summary header");
+  LF_CHECK([summary containsString:@"\nStage: content-read\n"],
+           "failure-basic: summary stage");
+  LF_CHECK([summary containsString:@"\nError: session code 3 (underlying 1)\n"],
+           "failure-basic: summary error");
+  LF_CHECK([summary containsString:
+                        @"\nEvents: 2 (last 2 before the failure)\n"],
+           "failure-basic: summary events");
+  LF_CHECK([summary containsString:
+                        @"This is in-app failure evidence; it is not a crash "
+                        @"report."],
+           "failure-basic: summary crash notice");
+  LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"events.json"]),
+           "failure-basic: no events json");
+  LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"frames"]),
+           "failure-basic: no frames");
+  return YES;
+}
+
+static BOOL lf_test_failure_ring(NSString *root) {
+  NSError *error = nil;
+  LFHostDiagnostics *writer =
+      lf_test_failure_writer(root, LFHostDiagnosticsFailureStageContentRead, 3,
+                             1, 0, nil, 0U, nil, &error);
+  LF_CHECK(writer != nil, "failure-ring: init");
+  NSMutableArray<NSDictionary<NSString *, id> *> *events =
+      [NSMutableArray array];
+  for (NSUInteger index = 1U; index <= 40U; ++index) {
+    [events addObject:lf_test_failure_event(index, @"load-started")];
+  }
+  LF_CHECK([writer finalizeFailureWithEvents:events error:&error],
+           "failure-ring: finalize");
+  NSString *bundle = writer.bundleURL.path;
+  NSDictionary *failure =
+      lf_test_json([bundle stringByAppendingPathComponent:@"failure.json"]);
+  NSArray *written = failure[@"events"];
+  LF_CHECK([written count] == 32U, "failure-ring: keeps last 32");
+  LF_CHECK([written.firstObject[@"event_seq"] isEqual:@9],
+           "failure-ring: drops oldest");
+  LF_CHECK([written.lastObject[@"event_seq"] isEqual:@40],
+           "failure-ring: keeps newest");
+  NSDictionary *manifest =
+      lf_test_json([bundle stringByAppendingPathComponent:@"manifest.json"]);
+  LF_CHECK([manifest[@"events"] isEqual:@32],
+           "failure-ring: manifest count");
+  return YES;
+}
+
+static BOOL lf_test_failure_message_redaction(NSString *root) {
+  NSArray<NSString *> *pathMessages = @[
+    @"/tmp/game.nes",
+    @"game.nes",
+  ];
+  for (NSString *message in pathMessages) {
+    NSError *error = nil;
+    LFHostDiagnostics *writer = lf_test_failure_writer(
+        root, LFHostDiagnosticsFailureStageContentRead, 3, 1, 0, nil, 0U,
+        message, &error);
+    LF_CHECK(writer != nil, "failure-message: init");
+    NSArray *events = @[ lf_test_failure_event(1U, @"open-failed") ];
+    LF_CHECK([writer finalizeFailureWithEvents:events error:&error],
+             "failure-message: finalize");
+    NSDictionary *failure =
+        lf_test_json([writer.bundleURL.path
+            stringByAppendingPathComponent:@"failure.json"]);
+    LF_CHECK(failure[@"core_message"] == nil,
+             "failure-message: path-bearing message omitted");
+    LF_CHECK([failure[@"error"][@"code"] isEqual:@3],
+             "failure-message: codes retained");
+  }
+  NSError *error = nil;
+  LFHostDiagnostics *writer = lf_test_failure_writer(
+      root, LFHostDiagnosticsFailureStageContentRead, 3, 1, 0, nil, 0U,
+      @"unsupported mapper 1", &error);
+  LF_CHECK(writer != nil, "failure-message: plain init");
+  NSArray *events = @[ lf_test_failure_event(1U, @"open-failed") ];
+  LF_CHECK([writer finalizeFailureWithEvents:events error:&error],
+           "failure-message: plain finalize");
+  NSDictionary *failure =
+      lf_test_json([writer.bundleURL.path
+          stringByAppendingPathComponent:@"failure.json"]);
+  LF_CHECK([failure[@"core_message"] isEqual:@"unsupported mapper 1"],
+           "failure-message: plain message retained");
+  return YES;
+}
+
+static BOOL lf_test_failure_rejects(NSString *root) {
+  NSError *error = nil;
+  LFHostDiagnostics *unknownStage =
+      lf_test_failure_writer(root, @"unknown-stage", 3, 1, 0, nil, 0U, nil,
+                             &error);
+  LF_CHECK(unknownStage == nil, "failure-reject: unknown stage");
+  LF_CHECK(error.code == LFHostDiagnosticsErrorInvalidRequest,
+           "failure-reject: unknown stage code");
+  error = nil;
+  LFHostDiagnostics *zeroCode = lf_test_failure_writer(
+      root, LFHostDiagnosticsFailureStageContentRead, 0, 1, 0, nil, 0U, nil,
+      &error);
+  LF_CHECK(zeroCode == nil, "failure-reject: zero session code");
+  LF_CHECK(error.code == LFHostDiagnosticsErrorInvalidRequest,
+           "failure-reject: zero code error");
+  NSString *longMessage =
+      [@"" stringByPaddingToLength:513U withString:@"a" startingAtIndex:0U];
+  error = nil;
+  LFHostDiagnostics *longMessageWriter = lf_test_failure_writer(
+      root, LFHostDiagnosticsFailureStageContentRead, 3, 1, 0, nil, 0U,
+      longMessage, &error);
+  LF_CHECK(longMessageWriter == nil, "failure-reject: over-limit message");
+  LF_CHECK(error.code == LFHostDiagnosticsErrorInvalidRequest,
+           "failure-reject: over-limit message error");
+  return YES;
+}
+
 static BOOL lf_test_root_override(NSString *root) {
   NSString *filePath =
       [root stringByAppendingPathComponent:@"not-a-directory"];
@@ -508,6 +697,10 @@ static BOOL lf_run_all(void) {
             lf_test_duration_bound(root) &&
             lf_test_write_failure(root) &&
             lf_test_frame_write_failure(root) &&
+            lf_test_failure_basic(root) &&
+            lf_test_failure_ring(root) &&
+            lf_test_failure_message_redaction(root) &&
+            lf_test_failure_rejects(root) &&
             lf_test_root_override(root) &&
             lf_test_observer_idle() &&
             lf_test_profile_identity_derivation();
