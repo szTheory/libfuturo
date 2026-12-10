@@ -5,16 +5,16 @@ milestone_name: Shareable Player Support Reports
 current_phase: 18
 current_phase_name: Save, Retention, and Verification
 current_plan: 3
-status: planning
-stopped_at: Phase 17 complete, ready to plan Phase 18
-last_updated: "2026-12-10T18:02:59.557Z"
+status: planned
+stopped_at: Phase 18 plans created (3 plans)
+last_updated: "2026-12-10T18:48:45.000Z"
 last_activity: 2026-12-10
-last_activity_desc: Phase 17 complete, transitioned to Phase 18
-state_head: 9b44882afae60e89cfb968ec70b9251b1f3a86db
+last_activity_desc: Phase 18 plans created, ready to execute
+state_head: 7d74cf0244d96e8c7d20a0577b3b5dac388e83c7
 progress:
   total_phases: 4
   completed_phases: 2
-  total_plans: 6
+  total_plans: 9
   completed_plans: 6
   percent: 50
 ---
@@ -33,16 +33,16 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 ## Current Position
 
 Phase: 18 — Save, Retention, and Verification
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-12-10 — Phase 17 complete, transitioned to Phase 18
+Plan: 3 plans created
+Status: Ready to execute
+Last activity: 2026-12-10 — Phase 18 plans created
 
 
 ## Progress
 
 **Progress:** [█████░░░░░] 50%
 **Phases Complete:** 0 of 4
-**Plans Complete:** 0 of 0 total v1.6 plans.
+**Plans Complete:** 6 of 9 total v1.6 plans.
 **Current Plan:** 3
 
 ## Performance Metrics
@@ -73,11 +73,11 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Session Continuity
 
-**Last session:** 2026-12-10T17:32:47.558Z
-**Stopped At:** Phase 17 complete, ready to plan Phase 18
-**Resume File:** None
-**Next actor:** Executor for Phase 17
-**Next command:** $gsd-execute-phase 17 --ws macos-player
+**Last session:** 2026-12-10T18:48:45.000Z
+**Stopped At:** Phase 18 plans created
+**Resume File:** .planning/workstreams/macos-player/phases/18-save-retention-and-verification/18-03-PLAN.md
+**Next actor:** Executor for Phase 18
+**Next command:** $gsd-execute-phase 18 --ws macos-player
 
 ## Decisions
 
@@ -143,6 +143,7 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - [Phase 15]: Verifier is self-contained stdlib-only and reuses only the PNG-reopen approach, not the schema-2 replay report validator.
 - [Phase 17]: A report-write failure never publishes a partial report: a capture stays an interrupted bundle with no report pair and a failure record publishes nothing; the mid-pair stage writes report.json first then removes it.
 - [Phase 17]: Verifier bounds are mechanically tied to the compiled writer by a restricted integer-product parser that fails by constant name on drift.
+- [Phase 18 planning]: Use three sequential tracer-led plans — save pair and `verify-save`; retention store and prune; delete-all and canonical route. Keep the save publication and diagnostics store Foundation-only so they are unit-testable in `host_diagnostics`, preserve the three-plan cap, and keep every existing journey unchanged.
 
 ## Verified Evidence and Remaining Gates
 
@@ -182,8 +183,8 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 ## Operator Next Steps
 
 
-- Execute Phase 17 with `$gsd-execute-phase 17 --ws macos-player`; it will run the three planned waves (report pair and timing, copy action, hardening and docs) with the installed-player checks.
-- Then continue through Phases 18–19 under the standing rolling-progress authorization.
+- Execute Phase 18 with `$gsd-execute-phase 18 --ws macos-player`; it will run the three planned waves (save pair and verify-save, retention pruning, delete-all and canonical route) with the installed-player checks.
+- Then continue through Phase 19 under the standing rolling-progress authorization.
 
 
 ## Deferred Items
@@ -199,4 +200,4 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ### Blockers
 
-No active product blockers. v1.5 shipped and is archived; the v1.6 roadmap is defined and Phase 16 is ready to plan. Phase 15's rate-limit interruption is resolved historical context.
+No active product blockers. v1.5 shipped and is archived; the v1.6 roadmap is defined and Phases 16–17 are complete. Phase 18 is planned and ready to execute.
