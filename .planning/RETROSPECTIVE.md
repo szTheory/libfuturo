@@ -547,6 +547,44 @@
 - Plan task/operation-step count: 40 from accepted phase plans; the runtime summary scan counted five summary markers.
 - File/LOC and commit-range statistics: not measured because unrelated tracked and untracked work remained in the shared checkout.
 
+## Milestone: v1.5 — Player Repro and Diagnostics (macos-player)
+
+**Completed:** 2026-12-09 (OpenGSD milestone; no software release or tag)
+**Phases:** 3 | **Plans:** 8 | **Tasks:** 17 | **Sessions:** not tracked
+
+### What Was Built
+- A deterministic generated-NROM replay route through the installed NES player and the relocated public consumer, with one versioned evidence format.
+- Bounded correlated replay evidence (monotonic timestamps, selected core-output and app-rendered frames) and CI failure-bundle retention.
+- An opt-in, off-by-default local diagnostics capture in the installed player: Game-menu toggle, footer indicator, exact alerts/announcements, private bounded bundle, incremental sidecar with INCOMPLETE recovery, and Finder reveal.
+- A stdlib-only verifier for the three diagnostics bundle shapes and an extended product-boundary checker proving the shipped binary exposes the controls, rejects the test route, and links no capture/network surface.
+
+### What Worked
+- A prior dirty-tree reconciliation restored a clean baseline before Phase 15, so later phases built on known-good state.
+- Per-phase code review found two real defects (verifier false-rejecting valid SHA-256 digests; window-close skipping finalize) that were fixed before verification.
+- The integration audit caught four cross-phase contract drifts (render callback identity, hard-coded NES profile identity, duplicate frame-output, non-monotonic ordering) that per-phase tests missed; fixing them tightened the verifier additively.
+- Human verification was driven to zero: footer no-clip, reveal-failure alert (including queued-after-another-alert), and the real Finder call are now automated or statically proven.
+- Verification automation, CI-efficiency, and Docker ownership defaults were recorded in `.planning/WORKFLOW.md` so future phases apply them without restating boilerplate.
+
+### What Was Inefficient
+- A provider HTTP 429 rate limit interrupted the first 15-02 executor; work was preserved in a WIP commit and resumed successfully on retry.
+- The diagnostics native journeys opened real Finder windows on temp bundles, which annoyed the maintainer; reveal is now suppressed under the test macro and stray windows were cleaned up.
+- Phase 13 and 14 verifications went stale when Phase 15 touched shared host files, requiring two re-verification passes before the milestone could close without an override.
+
+### Patterns Established
+- Suppress real OS side effects (Finder reveal) in the test binary while asserting the intent through an injectable recorder, and prove the shipped path statically over the product binary.
+- Enforce cross-phase evidence contracts in the downstream verifier, not only in the producer, so drift fails closed.
+- Re-verify stale phases after shared-source changes instead of accepting a closeout override when the change is behavior-neutral and cheap to confirm.
+
+### Key Lessons
+1. A passing per-phase verifier does not prove cross-phase contract fidelity; run the integration check before closing a milestone.
+2. Automate every judgeable human-verification item at the cheapest seam; leave only subjective appearance, hardware, identity-bound access, or an OS side effect that automation would make worse.
+3. Shared-file changes after verification invalidate fingerprints; refresh upstream verifications before milestone close rather than overriding readiness.
+
+### Cost Observations
+- Model mix and sessions: not tracked.
+- Phase 15 alone involved one code-review fix pass, one automation pass, one integration-fix pass, and three verifier runs; the milestone still closed with 3/3 phases verified and 8/8 requirements satisfied.
+- No dependency, hosted run, software release, tag, publication, or hardware action was added.
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -568,6 +606,7 @@
 | v2.3 (browser-host) | Not tracked | 4 | Added the local API 7 Mac player and its relocated package proof; retained the separate API 8 regression and localized responsive-picker qualification. |
 | v2.4 (browser-host) | Not tracked | 1 | Closed run-owned cleanup paths and tightened Docker process-exit evidence while carrying the fail-closed OS-retirement limit. |
 | v1.3 (macos-player) | Not tracked | 4 | Added the qualified Ubuntu profile-aware player, native desktop route, DMG save recovery, and separately bound hosted acceptance. |
+| v1.5 (macos-player) | Not tracked | 3 | Added deterministic installed NES replay, correlated replay/CI evidence, and opt-in local diagnostics with a private bounded bundle; drove human UAT to zero and closed four cross-phase contract drifts. |
 
 ### Cumulative Quality
 
