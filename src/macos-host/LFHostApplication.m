@@ -4982,8 +4982,10 @@ cleanup:
       return;
     }
     if (reason == LFHostDiagnosticsStopWriteFailure) {
+      /* The status is unused here: finalizeDiagnosticsWithReason: abandons an
+         interrupted write-failure capture instead of publishing a bundle. */
       [self finalizeDiagnosticsWithReason:reason
-                                   status:@"recording"
+                                   status:@"complete"
                                  announce:NO
                                    reveal:YES
                             clearObserver:YES];
@@ -5017,9 +5019,16 @@ cleanup:
   NSError *error = nil;
   BOOL finalized = NO;
   if (_diagnostics.isActive) {
-    finalized = [_diagnostics finalizeWithReason:reason
-                                          status:status
-                                           error:&error];
+    if (reason == LFHostDiagnosticsStopWriteFailure) {
+      /* A frame/event write failure is an interrupted capture. Abandon it so
+         the manifest stays recording with INCOMPLETE and the sidecar remains
+         readable; never ask finalizeWithReason: for an invalid status. */
+      [_diagnostics abandon];
+    } else {
+      finalized = [_diagnostics finalizeWithReason:reason
+                                            status:status
+                                             error:&error];
+    }
   }
   NSURL *bundleURL = _diagnostics.bundleURL;
   _diagnosticsLastBundleURL = bundleURL;

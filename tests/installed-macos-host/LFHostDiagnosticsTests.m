@@ -368,6 +368,37 @@ static BOOL lf_test_write_failure(NSString *root) {
   return YES;
 }
 
+static BOOL lf_test_frame_write_failure(NSString *root) {
+  NSError *error = nil;
+  LFHostDiagnostics *writer = lf_test_writer(root, &error);
+  LF_CHECK(writer != nil, "frame-write: init");
+  LF_CHECK([writer appendEvent:lf_test_event(1U, @"advance-started")
+                         error:&error],
+           "frame-write: event");
+  [writer failNextWriteForTesting];
+  LF_CHECK(![writer writeFrameForBoundary:@"core"
+                               checkpoint:1U
+                                     rgba:lf_test_rgba()
+                                    width:2U
+                                   height:2U
+                              monotonicNS:1U
+                           guestAdvanceID:1U
+                           hostCallbackID:nil
+                                    error:&error],
+           "frame-write: write fails");
+  LF_CHECK(error.code == LFHostDiagnosticsErrorWriteFailure,
+           "frame-write: write-failure error");
+  LF_CHECK(!writer.isActive, "frame-write: inactive");
+  NSString *bundle = writer.bundleURL.path;
+  LF_CHECK(lf_test_exists([bundle stringByAppendingPathComponent:@"INCOMPLETE"]),
+           "frame-write: incomplete marker");
+  NSDictionary *manifest =
+      lf_test_json([bundle stringByAppendingPathComponent:@"manifest.json"]);
+  LF_CHECK([manifest[@"status"] isEqual:@"recording"],
+           "frame-write: manifest recording");
+  return YES;
+}
+
 static BOOL lf_test_root_override(NSString *root) {
   NSString *filePath =
       [root stringByAppendingPathComponent:@"not-a-directory"];
@@ -428,6 +459,7 @@ static BOOL lf_run_all(void) {
             lf_test_interrupted(root) &&
             lf_test_duration_bound(root) &&
             lf_test_write_failure(root) &&
+            lf_test_frame_write_failure(root) &&
             lf_test_root_override(root) &&
             lf_test_observer_idle();
   [[NSFileManager defaultManager] removeItemAtPath:root error:nil];
@@ -443,8 +475,8 @@ int main(void) {
     }
     (void)fprintf(stdout,
                   "host_diagnostics: writer=complete,interrupted,bounds "
-                  "injectors=duration,write-failure,root observer=idle "
-                  "result=pass\n");
+                  "injectors=duration,write-failure,frame-write,root "
+                  "observer=idle result=pass\n");
   }
   return 0;
 }

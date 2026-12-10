@@ -845,6 +845,10 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
                        error:error
                  description:@"The diagnostics frame write failed."];
       _active = NO;
+      if (_eventsDescriptor >= 0) {
+        (void)close(_eventsDescriptor);
+        _eventsDescriptor = -1;
+      }
       return NO;
     }
     if ([self elapsedDurationReachedLimit]) {
@@ -908,6 +912,11 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
       [self recordStopReason:LFHostDiagnosticsStopWriteFailure
                        error:error
                  description:@"The diagnostics frame could not be created."];
+      _active = NO;
+      if (_eventsDescriptor >= 0) {
+        (void)close(_eventsDescriptor);
+        _eventsDescriptor = -1;
+      }
       return NO;
     }
     BOOL written = lf_diag_write_all(descriptor, png);
@@ -922,6 +931,11 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
       [self recordStopReason:LFHostDiagnosticsStopWriteFailure
                        error:error
                  description:@"The diagnostics frame write failed."];
+      _active = NO;
+      if (_eventsDescriptor >= 0) {
+        (void)close(_eventsDescriptor);
+        _eventsDescriptor = -1;
+      }
       return NO;
     }
     NSString *digest = lf_diag_sha256(png);
