@@ -1345,6 +1345,64 @@ class SavedPairContractTests(unittest.TestCase):
         self.assert_rejected(
             self._rewrite(files, mutate), "report-timing-mismatch")
 
+    def test_truncated_tail_frame_total_range_tamper_rejected(self):
+        # 21 recorded, 20 included: the true frame total is 0 and the excluded
+        # prefix can add at most one frame-output, so setting it to the recorded
+        # event count is a tamper the truncated check must catch.
+        files = self._truncated_tail_pair()
+
+        def mutate(document):
+            document["timing"]["frame_total"] = document["bounds"][
+                "events_recorded"]
+        self.assert_rejected(
+            self._rewrite(files, mutate), "report-timing-mismatch")
+
+    def test_truncated_tail_dropped_audio_tamper_rejected(self):
+        files = self._truncated_tail_pair()
+
+        def mutate(document):
+            document["timing"]["frame_total"] = 0
+            document["timing"]["dropped_audio_intervals"] = document["bounds"][
+                "events_recorded"]
+        self.assert_rejected(
+            self._rewrite(files, mutate), "report-timing-mismatch")
+
+    def test_truncated_tail_inflated_metric_tamper_rejected(self):
+        files = self._truncated_tail_pair()
+
+        def mutate(document):
+            metric = document["timing"]["render_latency"]
+            metric["sample_count"] = 100000
+            metric["mean_ms"] = "999.000"
+            metric["p95_ms"] = "999.000"
+            metric["max_ms"] = "999.000"
+        self.assert_rejected(
+            self._rewrite(files, mutate), "report-timing-mismatch")
+
+    def _truncated_frame_tail_pair(self):
+        """A truncated capture whose included suffix carries frame samples."""
+        events = [event(seq, "frame-output") for seq in range(1, 22)]
+        value = manifest(events=21, frames=0, frame_selection=False)
+        document = report_document(value, events)
+        return {
+            "report.json": json.dumps(document).encode("utf-8"),
+            "report.txt": de._expected_report_text(document).encode("utf-8"),
+        }
+
+    def test_truncated_tail_metric_below_suffix_max_rejected(self):
+        # The full sample set is a superset of the included suffix's, so the
+        # reported max cannot be below the suffix's max for the same metric.
+        files = self._truncated_frame_tail_pair()
+        document = json.loads(files["report.json"])
+        tail_timing = de.compute_timing(document["events"])
+        self.assertGreater(tail_timing["frame_interval"]["sample_count"], 0)
+        self.assertNotEqual(tail_timing["frame_interval"]["max_ms"], "0.000")
+
+        def mutate(document):
+            document["timing"]["frame_interval"]["max_ms"] = "0.000"
+        self.assert_rejected(
+            self._rewrite(files, mutate), "report-timing-mismatch")
+
     def test_failure_pair_missing_failure_rejected(self):
         files = self.pair(failure_bundle())
 
