@@ -161,6 +161,8 @@ typedef NS_ENUM(NSUInteger, LFHostTestDiagnosticsMode) {
   LFHostTestDiagnosticsModeRecovery = 13,
   LFHostTestDiagnosticsModeRecoveryRepeat = 14,
   LFHostTestDiagnosticsModeRecoveryAbsentRoot = 15,
+  LFHostTestDiagnosticsModeCopyReport = 16,
+  LFHostTestDiagnosticsModeCopyReportFailure = 17,
 };
 #endif
 
@@ -1510,6 +1512,8 @@ cleanup:
 @property(nonatomic) LFHostTestDiagnosticsMode testDiagnosticsMode;
 @property(nonatomic, copy) NSString *testDiagnosticsRootPath;
 @property(nonatomic, copy) NSString *testDefaultsSuiteName;
+@property(nonatomic, copy) NSString *testPasteboardName;
+@property(nonatomic, copy) NSString *testCopyOutputPath;
 @property(nonatomic) NSUInteger closeAfterPresentations;
 @property(nonatomic) int exitCode;
 @property(nonatomic, readonly) BOOL testCloseCompleted;
@@ -1632,6 +1636,9 @@ cleanup:
 - (void)lf_installFailureWitnessForSession:(LFHostSession *)session;
 - (void)lf_clearFailureWitnessObserver;
 - (void)recordOpenFailure:(NSError *)error;
+- (nullable NSURL *)supportReportTextURL;
+- (BOOL)performSupportReportCopy;
+- (void)copySupportReport:(nullable id)sender;
 #endif
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem;
 - (void)postAccessibilityAnnouncement:(NSString *)announcement
@@ -1728,6 +1735,48 @@ static NSData *lf_incomplete_read_bounded_manifest(NSString *path) {
 }
 #endif
 
+#if defined(LF_HOST_DIAGNOSTICS)
+/* Support-report copy source checks (T-17-05): open report.txt without
+   following a symlink, then require a regular current-user file with no group
+   or other permission bits within the 512 KiB report bound. Returns an open
+   read-only descriptor, or -1. The caller closes it. */
+static const off_t kLFSupportReportMaxBytes = (off_t)(512 * 1024);
+
+static int lf_support_report_open_private(const char *path,
+                                          struct stat *info) {
+  int descriptor = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+  if (descriptor < 0) {
+    return -1;
+  }
+  struct stat local = {0};
+  if (fstat(descriptor, &local) != 0 || !S_ISREG(local.st_mode) ||
+      local.st_uid != getuid() || (local.st_mode & (mode_t)077) != 0 ||
+      local.st_size < 0 || local.st_size > kLFSupportReportMaxBytes) {
+    (void)close(descriptor);
+    return -1;
+  }
+  if (info != NULL) {
+    *info = local;
+  }
+  return descriptor;
+}
+#endif
+
+#if defined(LF_HOST_DIAGNOSTICS) && defined(LF_MACOS_HOST_TESTING)
+static NSString *lf_support_report_sha256(NSData *bytes) {
+  unsigned char digest[CC_SHA256_DIGEST_LENGTH] = {0};
+  if (bytes == nil ||
+      CC_SHA256(bytes.bytes, (CC_LONG)bytes.length, digest) == NULL) {
+    return nil;
+  }
+  NSMutableString *hex = [NSMutableString stringWithCapacity:64U];
+  for (NSUInteger index = 0U; index < sizeof(digest); ++index) {
+    [hex appendFormat:@"%02x", digest[index]];
+  }
+  return [hex copy];
+}
+#endif
+
 @implementation LFHostApplicationDelegate {
   NSWindow *_window;
   LFHostView *_gameView;
@@ -1766,6 +1815,10 @@ static NSData *lf_incomplete_read_bounded_manifest(NSString *path) {
   NSMutableArray<NSDictionary<NSString *, id> *> *_failureEventRing;
   NSUInteger _failureEventSequence;
   NSURL *_lastOpenFailureBundleURL;
+  /* The support report copy source: the bundle of the last successful
+     finalize in this process (capture or failure). Nil until then, which is
+     what disables the Copy Support Report menu item. */
+  NSURL *_lastSupportReportBundleURL;
   NSArray<NSString *> *_failureRecordedEventTypes;
   /* Abnormal-exit recovery: a read-only scan of the diagnostics root, a
      preference-backed one-offer-per-bundle queue, and a menu item that stays
@@ -1773,6 +1826,7 @@ static NSData *lf_incomplete_read_bounded_manifest(NSString *path) {
   NSArray<NSURL *> *_incompleteDiagnosticsBundleURLs;
   NSMutableArray<NSURL *> *_incompleteDiagnosticsOfferQueue;
   NSMenuItem *_incompleteDiagnosticsMenuItem;
+  NSMenuItem *_copyMenuItem;
   NSAlert *_incompleteEvidenceAlert;
   NSUserDefaults *_diagnosticsOfferDefaults;
   BOOL _incompleteDiagnosticsDetectFinished;
@@ -3333,6 +3387,13 @@ static NSData *lf_incomplete_read_bounded_manifest(NSString *path) {
       keyEquivalent:@""];
   _incompleteDiagnosticsMenuItem.target = self;
   [_gameMenu addItem:_incompleteDiagnosticsMenuItem];
+  _copyMenuItem = [[NSMenuItem alloc]
+      initWithTitle:@"Copy Support Report"
+             action:@selector(copySupportReport:)
+      keyEquivalent:@""];
+  _copyMenuItem.target = self;
+  _copyMenuItem.accessibilityLabel = @"Copy Support Report";
+  [_gameMenu addItem:_copyMenuItem];
 #endif
   gameItem.submenu = _gameMenu;
   [mainMenu addItem:gameItem];
@@ -4105,6 +4166,9 @@ static NSData *lf_incomplete_read_bounded_manifest(NSString *path) {
   }
   if (menuItem.action == @selector(inspectIncompleteDiagnostics:)) {
     return _incompleteDiagnosticsBundleURLs.count > 0U;
+  }
+  if (menuItem.action == @selector(copySupportReport:)) {
+    return [self supportReportTextURL] != nil;
   }
 #endif
   return YES;
@@ -5263,6 +5327,11 @@ static NSData *lf_incomplete_read_bounded_manifest(NSString *path) {
   }
   [self refreshDiagnosticsFooter];
   if (finalized) {
+    /* Only a successful finalize publishes a report pair; that bundle becomes
+       the copy source. A failed finalize leaves any earlier source intact. */
+    @synchronized(self) {
+      _lastSupportReportBundleURL = bundleURL;
+    }
     /* Reveal first, then announce only if the reveal succeeded; a failed reveal
        presents the reveal-failure alert, which is the feedback. */
     const BOOL revealed =
@@ -5986,6 +6055,7 @@ static NSData *lf_incomplete_read_bounded_manifest(NSString *path) {
       if ([writer finalizeFailureWithEvents:events error:&finalizeError]) {
         @synchronized(self) {
           _lastOpenFailureBundleURL = writer.bundleURL;
+          _lastSupportReportBundleURL = writer.bundleURL;
         }
       }
     }
@@ -5995,6 +6065,172 @@ static NSData *lf_incomplete_read_bounded_manifest(NSString *path) {
     _failureRecordedEventTypes = eventTypes;
   }
   [self lf_clearFailureWitnessObserver];
+}
+
+- (NSURL *)supportReportTextURL {
+  NSURL *bundleURL = nil;
+  @synchronized(self) {
+    bundleURL = _lastSupportReportBundleURL;
+  }
+  if (bundleURL == nil) {
+    return nil;
+  }
+  NSURL *reportURL = [bundleURL URLByAppendingPathComponent:@"report.txt"];
+  struct stat info = {0};
+  const int descriptor = lf_support_report_open_private(
+      reportURL.path.fileSystemRepresentation, &info);
+  if (descriptor < 0) {
+    return nil;
+  }
+  (void)close(descriptor);
+  return reportURL;
+}
+
+- (BOOL)performSupportReportCopy {
+  NSURL *reportURL = [self supportReportTextURL];
+  if (reportURL == nil) {
+    return NO;
+  }
+  struct stat info = {0};
+  const int descriptor = lf_support_report_open_private(
+      reportURL.path.fileSystemRepresentation, &info);
+  if (descriptor < 0) {
+    return NO;
+  }
+  NSMutableData *bytes =
+      [NSMutableData dataWithLength:(NSUInteger)info.st_size];
+  NSUInteger offset = 0U;
+  BOOL readSucceeded = YES;
+  while (offset < bytes.length) {
+    const ssize_t count =
+        read(descriptor, (uint8_t *)bytes.mutableBytes + offset,
+             bytes.length - offset);
+    if (count < 0 && errno == EINTR) {
+      continue;
+    }
+    if (count <= 0) {
+      readSucceeded = NO;
+      break;
+    }
+    offset += (NSUInteger)count;
+  }
+  (void)close(descriptor);
+  if (!readSucceeded) {
+    return NO;
+  }
+  NSString *text = [[NSString alloc] initWithData:bytes
+                                         encoding:NSUTF8StringEncoding];
+  if (text == nil) {
+    return NO;
+  }
+  NSPasteboard *pasteboard = nil;
+#if defined(LF_MACOS_HOST_TESTING)
+  if (self.testPasteboardName.length > 0U) {
+    pasteboard = [NSPasteboard pasteboardWithName:self.testPasteboardName];
+  }
+#endif
+  if (pasteboard == nil) {
+    pasteboard = [NSPasteboard generalPasteboard];
+  }
+  [pasteboard clearContents];
+  if (![pasteboard setString:text forType:NSPasteboardTypeString]) {
+    return NO;
+  }
+  NSString *readBack = [pasteboard stringForType:NSPasteboardTypeString];
+  if (![readBack isEqualToString:text]) {
+    return NO;
+  }
+#if defined(LF_MACOS_HOST_TESTING)
+  if (self.testCopyOutputPath.length > 0U) {
+    NSData *outputBytes = [readBack dataUsingEncoding:NSUTF8StringEncoding];
+    if (outputBytes == nil) {
+      return NO;
+    }
+    const int outputDescriptor =
+        open(self.testCopyOutputPath.fileSystemRepresentation,
+             O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, S_IRUSR | S_IWUSR);
+    if (outputDescriptor < 0) {
+      return NO;
+    }
+    BOOL wrote = YES;
+    size_t written = 0U;
+    while (written < outputBytes.length) {
+      const ssize_t count =
+          write(outputDescriptor,
+                (const uint8_t *)outputBytes.bytes + written,
+                outputBytes.length - written);
+      if (count < 0 && errno == EINTR) {
+        continue;
+      }
+      if (count <= 0) {
+        wrote = NO;
+        break;
+      }
+      written += (size_t)count;
+    }
+    if (close(outputDescriptor) != 0) {
+      wrote = NO;
+    }
+    if (!wrote) {
+      return NO;
+    }
+  }
+  /* Prove the copy did not mutate the evidence: re-read the report file after
+     the pasteboard round-trip and compare its SHA-256 to the bytes copied. */
+  struct stat afterInfo = {0};
+  const int afterDescriptor = lf_support_report_open_private(
+      reportURL.path.fileSystemRepresentation, &afterInfo);
+  if (afterDescriptor < 0) {
+    return NO;
+  }
+  NSMutableData *afterBytes =
+      [NSMutableData dataWithLength:(NSUInteger)afterInfo.st_size];
+  NSUInteger afterOffset = 0U;
+  BOOL afterReadSucceeded = YES;
+  while (afterOffset < afterBytes.length) {
+    const ssize_t count =
+        read(afterDescriptor, (uint8_t *)afterBytes.mutableBytes + afterOffset,
+             afterBytes.length - afterOffset);
+    if (count < 0 && errno == EINTR) {
+      continue;
+    }
+    if (count <= 0) {
+      afterReadSucceeded = NO;
+      break;
+    }
+    afterOffset += (NSUInteger)count;
+  }
+  (void)close(afterDescriptor);
+  if (!afterReadSucceeded) {
+    return NO;
+  }
+  if (![lf_support_report_sha256(bytes)
+          isEqualToString:lf_support_report_sha256(afterBytes)]) {
+    return NO;
+  }
+#endif
+  return YES;
+}
+
+- (void)copySupportReport:(id)sender {
+  (void)sender;
+  if ([self supportReportTextURL] == nil) {
+    /* The disabled state is explicit and non-modal: say so, and never touch
+       the pasteboard when there is nothing to copy. */
+    [self postAccessibilityAnnouncement:
+              @"No support report is available to copy."
+                             priority:NSAccessibilityPriorityMedium];
+    return;
+  }
+  if (![self performSupportReportCopy]) {
+    [self postAccessibilityAnnouncement:
+              @"The support report could not be copied."
+                             priority:NSAccessibilityPriorityMedium];
+    return;
+  }
+  [self postAccessibilityAnnouncement:
+            @"Support report copied to the clipboard."
+                             priority:NSAccessibilityPriorityMedium];
 }
 #endif
 #if defined(LF_MACOS_HOST_TESTING)
@@ -7042,6 +7278,180 @@ static NSData *lf_incomplete_read_bounded_manifest(NSString *path) {
             _incompleteEvidenceAlert == nil &&
             !_incompleteDiagnosticsAlertPresented;
         [self finishDiagnosticsTestWithSuccess:noBundles && noAlert];
+        _diagnosticsTestPhase = 1U;
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeCopyReport: {
+      if (_diagnosticsTestPhase == 0U) {
+        /* The copy action is disabled until a completed report exists. */
+        if (_copyMenuItem == nil ||
+            ![_copyMenuItem.title isEqualToString:@"Copy Support Report"] ||
+            [self validateMenuItem:_copyMenuItem]) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        /* Invoking the disabled action is explicit and non-modal: it says there
+           is nothing to copy and leaves the named pasteboard untouched. */
+        NSPasteboard *probePasteboard =
+            [NSPasteboard pasteboardWithName:self.testPasteboardName];
+        NSString *pasteboardBefore =
+            [probePasteboard stringForType:NSPasteboardTypeString];
+        [self copySupportReport:nil];
+        const BOOL noReportAnnounced =
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:
+                    @"No support report is available to copy."];
+        NSString *pasteboardAfter =
+            [probePasteboard stringForType:NSPasteboardTypeString];
+        const BOOL pasteboardUntouched =
+            (pasteboardBefore == nil && pasteboardAfter == nil) ||
+            [pasteboardBefore isEqualToString:pasteboardAfter];
+        const BOOL noCopyOutput =
+            self.testCopyOutputPath.length == 0U ||
+            ![NSFileManager.defaultManager
+                fileExistsAtPath:self.testCopyOutputPath];
+        if (!noReportAnnounced || !pasteboardUntouched || !noCopyOutput) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        if (![self canStartDiagnostics]) {
+          if (phaseElapsed >= 12.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        [self toggleDiagnostics:nil];
+        if (!_diagnosticsActive) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        /* Stop in the same tick, before any playback observer callback, so the
+           completed capture records zero events. */
+        [self toggleDiagnostics:nil];
+        if (_diagnosticsActive) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        NSURL *bundleURL = nil;
+        @synchronized(self) {
+          bundleURL = _lastSupportReportBundleURL;
+        }
+        NSURL *reportJSONURL =
+            [bundleURL URLByAppendingPathComponent:@"report.json"];
+        NSURL *reportTextURL =
+            [bundleURL URLByAppendingPathComponent:@"report.txt"];
+        NSFileManager *manager = [NSFileManager defaultManager];
+        BOOL passed =
+            bundleURL != nil && _diagnosticsLastFinalizeSucceeded &&
+            [manager fileExistsAtPath:reportJSONURL.path] &&
+            [manager fileExistsAtPath:reportTextURL.path];
+        NSData *reportData =
+            passed ? [NSData dataWithContentsOfURL:reportJSONURL] : nil;
+        NSDictionary *report =
+            reportData != nil
+                ? [NSJSONSerialization JSONObjectWithData:reportData
+                                                  options:0
+                                                    error:NULL]
+                : nil;
+        NSArray *events =
+            [report[@"events"] isKindOfClass:NSArray.class]
+                ? report[@"events"]
+                : nil;
+        NSDictionary *timing =
+            [report[@"timing"] isKindOfClass:NSDictionary.class]
+                ? report[@"timing"]
+                : nil;
+        passed = passed && events != nil && events.count == 0U;
+        for (NSString *metricKey in
+             @[ @"frame_interval", @"advance_duration",
+                @"render_latency", @"input_to_sample_delay" ]) {
+          NSDictionary *metric =
+              [timing[metricKey] isKindOfClass:NSDictionary.class]
+                  ? timing[metricKey]
+                  : nil;
+          passed = passed && metric != nil &&
+                   [metric[@"sample_count"] integerValue] == 0;
+        }
+        passed = passed && [self validateMenuItem:_copyMenuItem];
+        /* The copy confirmation has not been posted before the action runs. */
+        passed = passed &&
+                 ![[self lastAccessibilityAnnouncementForTest]
+                     isEqualToString:
+                         @"Support report copied to the clipboard."];
+        if (!passed) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        [self copySupportReport:nil];
+        const BOOL announcementMatches =
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:
+                    @"Support report copied to the clipboard."];
+        const BOOL outputWritten =
+            self.testCopyOutputPath.length > 0U &&
+            [manager fileExistsAtPath:self.testCopyOutputPath];
+        [self finishDiagnosticsTestWithSuccess:announcementMatches &&
+                                               outputWritten];
+        _diagnosticsTestPhase = 2U;
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeCopyReportFailure: {
+      if (_diagnosticsTestPhase == 0U) {
+        NSURL *failureBundleURL = nil;
+        @synchronized(self) {
+          failureBundleURL = _lastOpenFailureBundleURL;
+        }
+        if (failureBundleURL == nil || _errorAlert == nil) {
+          if (phaseElapsed >= 12.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        /* The failure alert is unchanged and gains no copy control. */
+        const BOOL alertShapeUnchanged =
+            _errorAlert.buttons.count == 2U &&
+            ![_errorAlert.buttons[0].title
+                isEqualToString:@"Copy Support Report"] &&
+            ![_errorAlert.buttons[1].title
+                isEqualToString:@"Copy Support Report"];
+        NSURL *copySourceURL = nil;
+        @synchronized(self) {
+          copySourceURL = _lastSupportReportBundleURL;
+        }
+        NSURL *reportJSONURL =
+            [failureBundleURL URLByAppendingPathComponent:@"report.json"];
+        NSURL *reportTextURL =
+            [failureBundleURL URLByAppendingPathComponent:@"report.txt"];
+        NSFileManager *manager = [NSFileManager defaultManager];
+        const BOOL passed =
+            alertShapeUnchanged && copySourceURL != nil &&
+            [copySourceURL.path isEqualToString:failureBundleURL.path] &&
+            [manager fileExistsAtPath:reportJSONURL.path] &&
+            [manager fileExistsAtPath:reportTextURL.path] &&
+            [self validateMenuItem:_copyMenuItem];
+        if (!passed) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        [self copySupportReport:nil];
+        const BOOL announcementMatches =
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:
+                    @"Support report copied to the clipboard."];
+        const BOOL outputWritten =
+            self.testCopyOutputPath.length > 0U &&
+            [manager fileExistsAtPath:self.testCopyOutputPath];
+        [self finishDiagnosticsTestWithSuccess:announcementMatches &&
+                                               outputWritten];
         _diagnosticsTestPhase = 1U;
         return;
       }
@@ -10598,7 +11008,9 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
                                 NSString **testBatterySaveRootPath,
                                 LFHostTestDiagnosticsMode *testDiagnosticsMode,
                                 NSString **testDiagnosticsRootPath,
-                                NSString **testDefaultsSuiteName
+                                NSString **testDefaultsSuiteName,
+                                NSString **testPasteboardName,
+                                NSString **testCopyOutputPath
 #if defined(LF_HOST_EXPERIMENTAL_NES)
                                 , NSString **testNESReplayPath
 #endif
@@ -10618,6 +11030,8 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   BOOL foundDiagnosticsMode = NO;
   BOOL foundDiagnosticsRoot = NO;
   BOOL foundDefaultsSuite = NO;
+  BOOL foundPasteboardName = NO;
+  BOOL foundCopyOutput = NO;
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   BOOL foundNESReplay = NO;
 #endif
@@ -10869,6 +11283,10 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testDiagnosticsMode = LFHostTestDiagnosticsModeRecoveryRepeat;
       } else if (strcmp(mode, "recovery-absent-root") == 0) {
         *testDiagnosticsMode = LFHostTestDiagnosticsModeRecoveryAbsentRoot;
+      } else if (strcmp(mode, "copy-report") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeCopyReport;
+      } else if (strcmp(mode, "copy-report-failure") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeCopyReportFailure;
       } else {
         return NO;
       }
@@ -10897,6 +11315,30 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         return NO;
       }
       foundDiagnosticsRoot = YES;
+    } else if (strcmp(argv[index], "--test-pasteboard-name") == 0 &&
+               index + 1 < argc) {
+      if (foundPasteboardName || !foundDiagnosticsMode) {
+        return NO;
+      }
+      *testPasteboardName =
+          [NSString stringWithUTF8String:argv[++index]];
+      if (*testPasteboardName == nil ||
+          (*testPasteboardName).length == 0U) {
+        return NO;
+      }
+      foundPasteboardName = YES;
+    } else if (strcmp(argv[index], "--test-copy-output") == 0 &&
+               index + 1 < argc) {
+      if (foundCopyOutput || !foundDiagnosticsMode) {
+        return NO;
+      }
+      *testCopyOutputPath =
+          [NSString stringWithUTF8String:argv[++index]];
+      if (*testCopyOutputPath == nil ||
+          (*testCopyOutputPath).length == 0U) {
+        return NO;
+      }
+      foundCopyOutput = YES;
     } else {
       return NO;
     }
@@ -10993,6 +11435,14 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
     return NO;
   }
   if (*testDiagnosticsMode != LFHostTestDiagnosticsModeNone) {
+    /* The copy journey must use a named pasteboard and a fresh output file so
+       it never reads or writes the user's general pasteboard. */
+    if ((*testDiagnosticsMode == LFHostTestDiagnosticsModeCopyReport ||
+         *testDiagnosticsMode ==
+             LFHostTestDiagnosticsModeCopyReportFailure) &&
+        (!foundPasteboardName || !foundCopyOutput)) {
+      return NO;
+    }
     /* Recovery offers run through the no-content picker path so the deferred
        initial picker can be observed; the interrupt seed and the absent-root
        probe still require --content. */
@@ -11271,6 +11721,10 @@ static NSString *lf_diagnostics_test_mode_name(LFHostTestDiagnosticsMode mode) {
       return @"recovery-repeat";
     case LFHostTestDiagnosticsModeRecoveryAbsentRoot:
       return @"recovery-absent-root";
+    case LFHostTestDiagnosticsModeCopyReport:
+      return @"copy-report";
+    case LFHostTestDiagnosticsModeCopyReportFailure:
+      return @"copy-report-failure";
     case LFHostTestDiagnosticsModeNone:
       return @"none";
   }
@@ -11389,6 +11843,8 @@ int LFHostTestMain(int argc, const char *argv[]) {
         LFHostTestDiagnosticsModeNone;
     NSString *testDiagnosticsRootPath = nil;
     NSString *testDefaultsSuiteName = nil;
+    NSString *testPasteboardName = nil;
+    NSString *testCopyOutputPath = nil;
 #if defined(LF_HOST_EXPERIMENTAL_NES)
     NSString *testNESReplayPath = nil;
 #endif
@@ -11405,7 +11861,9 @@ int LFHostTestMain(int argc, const char *argv[]) {
                              &testBatterySaveRootPath,
                              &testDiagnosticsMode,
                              &testDiagnosticsRootPath,
-                             &testDefaultsSuiteName
+                             &testDefaultsSuiteName,
+                             &testPasteboardName,
+                             &testCopyOutputPath
 #if defined(LF_HOST_EXPERIMENTAL_NES)
                              , &testNESReplayPath
 #endif
@@ -11413,7 +11871,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
       lf_append_test_progress([NSString
           stringWithFormat:@"app-start: arguments=rejected argc=%d\n", argc]);
       (void)fprintf(stderr,
-                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path] [--content path --test-diagnostics success|limit|write-failure|interrupt|start-failure|quit-finalize|open-while-recording|close-finalize|reveal-failure|recovery|recovery-repeat|recovery-absent-root [--test-diagnostics-root path] [--test-defaults-suite name] --test-result-file path]\n");
+                    "usage: installed_macos_host [--content <file>] [--test-close-after-presentations count --test-result-file path [--test-production-view|--test-player-full-screen]] [--test-profile-player dmg-fixture cgb-fixture a78-fixture --test-close-after-presentations count --test-result-file path] [--test-panel-flow --test-panel-failure path... --test-retry path] [--content invalid --test-cli-retry path] [--content path --test-scheduler-retry path --test-close-after-presentations count --test-result-file path] [--content path --test-steady-failure --test-close-after-presentations count --test-result-file path] [--test-drain-close|--test-drain-quit|--test-drain-close-error --content path --test-result-file path] [--content path --test-diagnostics success|limit|write-failure|interrupt|start-failure|quit-finalize|open-while-recording|close-finalize|reveal-failure|recovery|recovery-repeat|recovery-absent-root|copy-report|copy-report-failure [--test-diagnostics-root path] [--test-defaults-suite name] [--test-pasteboard-name name --test-copy-output path] --test-result-file path]\n");
       return EXIT_FAILURE;
     }
     lf_test_result_path = testResultPath;
@@ -11514,6 +11972,8 @@ int LFHostTestMain(int argc, const char *argv[]) {
     delegate.testDiagnosticsMode = testDiagnosticsMode;
     delegate.testDiagnosticsRootPath = testDiagnosticsRootPath;
     delegate.testDefaultsSuiteName = testDefaultsSuiteName;
+    delegate.testPasteboardName = testPasteboardName;
+    delegate.testCopyOutputPath = testCopyOutputPath;
 #if defined(LF_MACOS_HOST_TESTING)
     [delegate configureTestPanelResponseQueue];
 #endif

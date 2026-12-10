@@ -1046,8 +1046,8 @@ if(BUILD_TESTING)
         )
         set_tests_properties(native_diagnostics PROPERTIES
           PASS_REGULAR_EXPRESSION "native_diagnostics: result=pass"
-          # fifteen journeys (the twelve above plus recovery, recovery-repeat, recovery-absent-root); measured wall time for fifteen journeys: 18.1 s locally; each journey allows up to 30 s for a result plus termination/cleanup, so TIMEOUT 600 covers the 15-journey worst case.
-          TIMEOUT 600
+          # seventeen journeys (the fifteen Phase 16 journeys plus copy-report and copy-report-failure); measured wall time for seventeen journeys: 27.3 s locally; each journey allows up to 30 s for a result plus termination/cleanup, so TIMEOUT 900 leaves wide headroom for slow hosts and teardown.
+          TIMEOUT 900
           RESOURCE_LOCK native_app
         )
         add_test(NAME native_full_screen_nes
