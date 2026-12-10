@@ -14,9 +14,10 @@ NS_ASSUME_NONNULL_BEGIN
    Every check fails closed. A directory entry that is a symlink, a foreign
    file, or not private is skipped. A bundle is only removed after it has been
    renamed to a hidden quarantine and the quarantine has been deleted with a
-   physical (symlink-following-free) walk. A failed quarantine deletion restores
-   the original directory name when possible. Non-bundle files and the root are
-   never deleted. */
+   physical (symlink-following-free) walk. A failed quarantine deletion that
+   removed nothing restores the original directory name; a partial delete stays
+   under the hidden quarantine name. Non-bundle files and the root are never
+   deleted. */
 @interface LFHostDiagnosticsStore : NSObject
 
 /* Real bundle directories directly beneath rootURL, sorted by bundle name
@@ -59,6 +60,12 @@ NS_ASSUME_NONNULL_BEGIN
 /* Forces the named bundles to fail deletion without being removed, exercising
    partial-failure reporting. Names are consumed only by delete-all, not prune. */
 + (void)setDeleteFailureBundleNamesForTesting:
+    (nullable NSSet<NSString *> *)names;
+
+/* Forces the named bundles to delete one file and then fail, leaving the
+   half-deleted tree under its hidden quarantine name. Names are consumed only
+   by delete-all. */
++ (void)setPartialDeletionFailureBundleNamesForTesting:
     (nullable NSSet<NSString *> *)names;
 
 /* The same regular-file byte total the delete-all result reports for one

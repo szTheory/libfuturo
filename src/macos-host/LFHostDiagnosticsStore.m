@@ -19,6 +19,7 @@ static const off_t kLFStoreManifestMaxBytes = 512 * 1024;
 #if defined(LF_MACOS_HOST_TESTING)
 static NSString *gLFStoreForcedFailureBundleName = nil;
 static NSSet<NSString *> *gLFStoreDeleteFailureBundleNames = nil;
+static NSSet<NSString *> *gLFStorePartialFailureBundleNames = nil;
 #endif
 
 static BOOL lf_store_private_entry(NSString *path, BOOL requireDirectory) {
@@ -63,14 +64,20 @@ static NSData *lf_store_read_bounded_manifest(NSString *path) {
 }
 
 /* Physically deletes a directory tree without ever following a symlink. FTS_
-   PHYSICAL reports symlinks as leaf entries, which are unlinked as links. */
-static int lf_store_remove_tree(const char *path) {
+   PHYSICAL reports symlinks as leaf entries, which are unlinked as links.
+   Reports through removedAny whether any entry was actually unlinked before a
+   failure so the caller can tell a no-op failure from a partial one. */
+static int lf_store_remove_tree(const char *path, BOOL *removedAny) {
   char *paths[2] = {(char *)path, NULL};
   FTS *stream = fts_open(paths, FTS_PHYSICAL | FTS_NOCHDIR, NULL);
   if (stream == NULL) {
+    if (removedAny != NULL) {
+      *removedAny = NO;
+    }
     return -1;
   }
   int result = 0;
+  BOOL anyRemoved = NO;
   FTSENT *entry = NULL;
   while ((entry = fts_read(stream)) != NULL) {
     switch (entry->fts_info) {
@@ -79,6 +86,8 @@ static int lf_store_remove_tree(const char *path) {
       case FTS_DP:
         if (rmdir(entry->fts_accpath) != 0) {
           result = -1;
+        } else {
+          anyRemoved = YES;
         }
         break;
       case FTS_F:
@@ -86,6 +95,8 @@ static int lf_store_remove_tree(const char *path) {
       case FTS_SLNONE:
         if (unlink(entry->fts_accpath) != 0) {
           result = -1;
+        } else {
+          anyRemoved = YES;
         }
         break;
       case FTS_DNR:
@@ -99,6 +110,9 @@ static int lf_store_remove_tree(const char *path) {
   }
   if (fts_close(stream) != 0) {
     result = -1;
+  }
+  if (removedAny != NULL) {
+    *removedAny = anyRemoved;
   }
   return result;
 }
@@ -126,9 +140,10 @@ static BOOL lf_store_consume_forced_failure(NSString *bundleName) {
 }
 #endif
 
-/* Renames the bundle to a hidden quarantine, then deletes it physically. On a
-   failed deletion the original name is restored when possible, so a partial
-   delete never remains under the bundle's real name. */
+/* Renames the bundle to a hidden quarantine, then deletes it physically. A
+   failure that removed nothing restores the original name; a partial delete
+   stays under the hidden quarantine name so a half-deleted tree never becomes
+   an unenumerable, undeletable remnant under the bundle's real name. */
 static BOOL lf_store_remove_bundle(NSString *bundlePath) {
   NSString *quarantine = lf_store_quarantine_path(bundlePath);
   if (rename(bundlePath.fileSystemRepresentation,
@@ -136,16 +151,32 @@ static BOOL lf_store_remove_bundle(NSString *bundlePath) {
     return NO;
   }
   BOOL forcedFailure = NO;
+  BOOL partialFailure = NO;
 #if defined(LF_MACOS_HOST_TESTING)
   forcedFailure = lf_store_consume_forced_failure(bundlePath.lastPathComponent);
+  partialFailure =
+      gLFStorePartialFailureBundleNames != nil &&
+      [gLFStorePartialFailureBundleNames
+          containsObject:bundlePath.lastPathComponent];
+  if (partialFailure) {
+    /* Simulate a tree removal that deleted some files before failing. */
+    (void)unlink([[quarantine stringByAppendingPathComponent:@"manifest.json"]
+                     fileSystemRepresentation]);
+  }
 #endif
   BOOL removed = NO;
-  if (!forcedFailure) {
-    removed = lf_store_remove_tree(quarantine.fileSystemRepresentation) == 0;
+  BOOL removedAny = partialFailure;
+  if (!forcedFailure && !partialFailure) {
+    removed = lf_store_remove_tree(quarantine.fileSystemRepresentation,
+                                   &removedAny) == 0;
   }
   if (!removed) {
-    (void)rename(quarantine.fileSystemRepresentation,
-                 bundlePath.fileSystemRepresentation);
+    if (!removedAny) {
+      /* Nothing was deleted; restore the original name so the intact bundle
+         remains enumerable and deletable. */
+      (void)rename(quarantine.fileSystemRepresentation,
+                   bundlePath.fileSystemRepresentation);
+    }
     return NO;
   }
   return YES;
@@ -328,6 +359,11 @@ static unsigned long long lf_store_measure_tree(const char *path) {
 + (void)setDeleteFailureBundleNamesForTesting:
     (NSSet<NSString *> *)names {
   gLFStoreDeleteFailureBundleNames = [names copy];
+}
+
++ (void)setPartialDeletionFailureBundleNamesForTesting:
+    (NSSet<NSString *> *)names {
+  gLFStorePartialFailureBundleNames = [names copy];
 }
 
 + (unsigned long long)regularFileByteTotalUnderBundleURLForTesting:
