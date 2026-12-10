@@ -98,6 +98,19 @@ static NSDictionary<NSString *, id> *lf_test_failure_event(NSUInteger sequence,
   };
 }
 
+static NSDictionary<NSString *, id> *lf_test_timed_event(
+    NSUInteger sequence, NSString *type, unsigned long long monotonicNS,
+    NSInteger advance, NSInteger callback) {
+  return @{
+    @"event_seq" : @(sequence),
+    @"event_type" : type,
+    @"monotonic_ns" : @(monotonicNS),
+    @"guest_advance_id" : advance > 0 ? (id)@(advance) : (id)[NSNull null],
+    @"guest_frame_sequence" : advance > 0 ? (id)@(advance) : (id)[NSNull null],
+    @"host_callback_id" : callback > 0 ? (id)@(callback) : (id)[NSNull null],
+  };
+}
+
 static LFHostDiagnostics *lf_test_failure_writer(
     NSString *root, NSString *stage, NSInteger sessionCode,
     NSInteger underlyingErrorCode, NSInteger coreStatus, NSString *digest,
@@ -549,6 +562,17 @@ static BOOL lf_test_failure_basic(NSString *root) {
            "failure-basic: no events json");
   LF_CHECK(!lf_test_exists([bundle stringByAppendingPathComponent:@"frames"]),
            "failure-basic: no frames");
+  LF_CHECK(lf_test_exists([bundle stringByAppendingPathComponent:@"report.json"]),
+           "failure-basic: report json");
+  LF_CHECK(lf_test_exists([bundle stringByAppendingPathComponent:@"report.txt"]),
+           "failure-basic: report text");
+  NSDictionary *report =
+      lf_test_json([bundle stringByAppendingPathComponent:@"report.json"]);
+  LF_CHECK([report[@"kind"] isEqual:@"failure"], "failure-basic: report kind");
+  LF_CHECK([report[@"failure"][@"stage"] isEqual:@"content-read"],
+           "failure-basic: report stage");
+  LF_CHECK([manifest[@"report_schema"] isEqual:@1],
+           "failure-basic: manifest report schema");
   return YES;
 }
 
@@ -643,6 +667,146 @@ static BOOL lf_test_failure_rejects(NSString *root) {
   LF_CHECK(longMessageWriter == nil, "failure-reject: over-limit message");
   LF_CHECK(error.code == LFHostDiagnosticsErrorInvalidRequest,
            "failure-reject: over-limit message error");
+  return YES;
+}
+
+static BOOL lf_test_report_timing(NSString *root) {
+  NSError *error = nil;
+  LFHostDiagnostics *writer = lf_test_writer(root, &error);
+  LF_CHECK(writer != nil, "report-timing: init");
+  NSArray<NSDictionary<NSString *, id> *> *events = @[
+    lf_test_timed_event(1U, @"input-received", 1000000ULL, 1, 0),
+    lf_test_timed_event(2U, @"input-sampled", 3500000ULL, 1, 0),
+    lf_test_timed_event(3U, @"advance-started", 4000000ULL, 1, 0),
+    lf_test_timed_event(4U, @"advance-completed", 20000000ULL, 1, 0),
+    lf_test_timed_event(5U, @"frame-output", 30000000ULL, 1, 0),
+    lf_test_timed_event(6U, @"frame-output", 46666667ULL, 2, 0),
+    lf_test_timed_event(7U, @"render-started", 50000000ULL, 2, 7),
+    lf_test_timed_event(8U, @"render-completed", 53000000ULL, 2, 7),
+    lf_test_timed_event(9U, @"audio-output", 60000000ULL, 3, 0),
+    lf_test_timed_event(10U, @"audio-submitted", 61000000ULL, 4, 5),
+    lf_test_timed_event(11U, @"audio-output", 62000000ULL, 4, 0),
+    lf_test_timed_event(12U, @"input-received", 70000000ULL, 5, 0),
+    lf_test_timed_event(13U, @"advance-completed", 80000000ULL, 9, 0),
+  ];
+  for (NSDictionary<NSString *, id> *event in events) {
+    LF_CHECK([writer appendEvent:event error:&error],
+             "report-timing: append");
+  }
+  LF_CHECK([writer finalizeWithReason:LFHostDiagnosticsStopUser
+                               status:@"complete"
+                                error:&error],
+           "report-timing: finalize");
+  NSDictionary *report =
+      lf_test_json([writer.bundleURL.path
+          stringByAppendingPathComponent:@"report.json"]);
+  LF_CHECK(report != nil, "report-timing: report parses");
+  LF_CHECK([report[@"events"] count] == 13U, "report-timing: all events");
+  NSDictionary *timing = report[@"timing"];
+  LF_CHECK([timing[@"frame_total"] isEqual:@2],
+           "report-timing: frame total");
+  struct {
+    NSString *key;
+    NSString *value;
+  } metrics[] = {
+    {@"frame_interval", @"16.667"},
+    {@"advance_duration", @"16.000"},
+    {@"render_latency", @"3.000"},
+    {@"input_to_sample_delay", @"2.500"},
+  };
+  for (NSUInteger index = 0U;
+       index < sizeof(metrics) / sizeof(metrics[0]); ++index) {
+    NSDictionary *metric = timing[metrics[index].key];
+    LF_CHECK([metric[@"sample_count"] isEqual:@1],
+             "report-timing: one sample");
+    LF_CHECK([metric[@"mean_ms"] isEqual:metrics[index].value],
+             "report-timing: mean value");
+    LF_CHECK([metric[@"mean_ms"] isEqual:metric[@"p95_ms"]] &&
+                 [metric[@"mean_ms"] isEqual:metric[@"max_ms"]],
+             "report-timing: one-sample equality");
+  }
+  LF_CHECK([timing[@"dropped_audio_intervals"] isEqual:@1],
+           "report-timing: dropped audio");
+  NSString *reportText =
+      [NSString stringWithContentsOfFile:[writer.bundleURL.path
+                                            stringByAppendingPathComponent:
+                                                @"report.txt"]
+                               encoding:NSUTF8StringEncoding
+                                  error:NULL];
+  LF_CHECK([reportText containsString:
+                        @"Frame interval: mean 16.667 ms · p95 16.667 ms · "
+                        @"max 16.667 ms (1 samples)"],
+           "report-timing: metric line");
+  return YES;
+}
+
+static BOOL lf_test_report_tail(NSString *root) {
+  NSError *error = nil;
+  LFHostDiagnostics *writer = lf_test_writer(root, &error);
+  LF_CHECK(writer != nil, "report-tail: init");
+  for (NSUInteger index = 1U; index <= 25U; ++index) {
+    LF_CHECK([writer appendEvent:lf_test_event(index, @"input-received")
+                           error:&error],
+             "report-tail: append");
+  }
+  LF_CHECK([writer finalizeWithReason:LFHostDiagnosticsStopUser
+                               status:@"complete"
+                                error:&error],
+           "report-tail: finalize");
+  NSDictionary *report =
+      lf_test_json([writer.bundleURL.path
+          stringByAppendingPathComponent:@"report.json"]);
+  NSArray *events = report[@"events"];
+  LF_CHECK([events count] == 20U, "report-tail: keeps last 20");
+  LF_CHECK([events.firstObject[@"event_seq"] isEqual:@6],
+           "report-tail: drops oldest");
+  LF_CHECK([events.lastObject[@"event_seq"] isEqual:@25],
+           "report-tail: keeps newest");
+  NSDictionary *bounds = report[@"bounds"];
+  LF_CHECK([bounds[@"events_recorded"] isEqual:@25],
+           "report-tail: recorded count");
+  LF_CHECK([bounds[@"events_included"] isEqual:@20],
+           "report-tail: included count");
+  return YES;
+}
+
+static BOOL lf_test_failure_empty_report(NSString *root) {
+  NSError *error = nil;
+  LFHostDiagnostics *writer =
+      lf_test_failure_writer(root, LFHostDiagnosticsFailureStageContentRead, 3,
+                             1, 0, nil, 0U, nil, &error);
+  LF_CHECK(writer != nil, "failure-empty: init");
+  LF_CHECK([writer finalizeFailureWithEvents:@[] error:&error],
+           "failure-empty: finalize");
+  NSString *bundle = writer.bundleURL.path;
+  NSDictionary *report =
+      lf_test_json([bundle stringByAppendingPathComponent:@"report.json"]);
+  LF_CHECK(report != nil, "failure-empty: report parses");
+  LF_CHECK([report[@"kind"] isEqual:@"failure"], "failure-empty: kind");
+  NSDictionary *failure = report[@"failure"];
+  LF_CHECK([failure[@"stage"] isEqual:@"content-read"],
+           "failure-empty: stage");
+  LF_CHECK([failure[@"error"][@"code"] isEqual:@3],
+           "failure-empty: error code");
+  NSDictionary *timing = report[@"timing"];
+  for (NSString *key in @[ @"frame_interval", @"advance_duration",
+                           @"render_latency", @"input_to_sample_delay" ]) {
+    NSDictionary *metric = timing[key];
+    LF_CHECK([metric[@"sample_count"] isEqual:@0],
+             "failure-empty: metric sample count");
+    LF_CHECK(metric[@"mean_ms"] == [NSNull null] &&
+                 metric[@"p95_ms"] == [NSNull null] &&
+                 metric[@"max_ms"] == [NSNull null],
+             "failure-empty: metric null");
+  }
+  NSString *reportText =
+      [NSString stringWithContentsOfFile:[bundle
+                                            stringByAppendingPathComponent:
+                                                @"report.txt"]
+                               encoding:NSUTF8StringEncoding
+                                  error:NULL];
+  LF_CHECK([reportText containsString:@"No events were recorded."],
+           "failure-empty: no events line");
   return YES;
 }
 
@@ -754,6 +918,9 @@ static BOOL lf_run_all(void) {
             lf_test_failure_ring(root) &&
             lf_test_failure_message_redaction(root) &&
             lf_test_failure_rejects(root) &&
+            lf_test_report_timing(root) &&
+            lf_test_report_tail(root) &&
+            lf_test_failure_empty_report(root) &&
             lf_test_root_override(root) &&
             lf_test_observer_idle() &&
             lf_test_profile_identity_derivation();
