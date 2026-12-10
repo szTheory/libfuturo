@@ -14,7 +14,7 @@ Let a user save the redacted support report pair to a chosen location, bound loc
 ## Implementation Decisions
 
 ### Save surface
-- Save both files as a pair into a user-chosen folder: an `NSSavePanel` in directory mode with `canCreateDirectories`, writing `report.txt` and `report.json` into the chosen folder. The two files stay directly readable, which matches the phase-17 bundle-internal pair. — **Claude's Discretion** (the maintainer delegated the save shape).
+- Save both files as a pair into a user-chosen folder: an `NSSavePanel` whose returned URL names the destination folder (the name field defaults to `support-report-YYYYMMDD-HHMMSS`, `directoryURL` to the last-used or diagnostics-root parent, `canCreateDirectories = YES`). `NSSavePanel` returns a file URL — directory selection is `NSOpenPanel.canChooseDirectories` — so the plan treats the returned path as a folder, creates it when absent, and reuses it when it is an existing real directory. The two files stay directly readable, which matches the phase-17 bundle-internal pair. — **Claude's Discretion** (the maintainer delegated the save shape).
 - Write atomically: stage both files in the destination and publish only when both succeed; a cancelled or failed save leaves no partial artifacts. Confirmation states exactly what was written (both filenames and the destination).
 
 ### Delete surface
@@ -25,6 +25,10 @@ Let a user save the redacted support report pair to a chosen location, bound loc
 - Prune at capture start so at most 10 bundles remain. Prune oldest finalized bundles first; prune incomplete/recovery bundles only after every finalized bundle is gone and the cap is still exceeded, oldest first. Never delete the bundle just created or the bundle the user is currently inspecting. — **Reversibility:** costly — the retention policy is user-visible data deletion; changing it later needs a migration note and re-verification, though the code change itself is small.
 
 ### Decided autonomously
+- [Save] Q: "How NSSavePanel provides the destination folder" → Selected: "Treat the panel's returned file URL as the destination folder path; create it when absent, reuse an existing real directory" — reversible: a call-site interpretation of a standard API, and the UI-SPEC copy is unchanged.
+- [Save] Q: "How the pair is published atomically" → Selected: "Stage both files in a sibling hidden directory and publish with one exclusive directory rename for a new folder; stage, back up, rename both, and roll back for an existing folder" — reversible: an internal write pattern.
+- [Retention] Q: "When pruning runs" → Selected: "Before capture start (RET-01) and before failure-record creation, so the absolute 10-bundle cap holds for both paths" — reversible: one call site each.
+- [Verification] Q: "How the inspected bundle is protected deterministically" → Selected: "A test-only protected-path injection plus one real action-state assertion" — reversible: test-only seam.
 - [Save] Q: "Default save location and name" → Selected: "Last-used directory when available, otherwise the diagnostics root's parent; folder name `support-report-YYYYMMDD-HHMMSS`" — reversible: a default value, not a stored contract.
 - [Save] Q: "How the pair is written" → Selected: "Write both to temp files in the destination, then rename into place; remove staged files on failure" — reversible: an internal write pattern.
 - [Delete] Q: "What delete-all removes" → Selected: "Every bundle under the diagnostics root, finalized and incomplete, then the root itself" — reversible: scope of one action, re-created on next capture.
