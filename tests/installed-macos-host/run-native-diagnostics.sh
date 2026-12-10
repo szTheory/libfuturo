@@ -48,6 +48,9 @@ STATUS=$SCRATCH/supervisor-status
 SUPERVISOR_PID=
 SUPERVISOR_SEQUENCE=0
 CURRENT_MODE=
+# One preference suite per run so the recovery offer marker is isolated from the
+# user's real preferences and removed with the other run-owned state.
+RECOVERY_SUITE=
 
 fail_mode() {
   printf 'native_diagnostics: fail mode=%s detail=%s\n' "$CURRENT_MODE" "$1" >&2
@@ -139,6 +142,9 @@ cleanup() {
         exit 1
         ;;
     esac
+    if [ -n "$RECOVERY_SUITE" ]; then
+      /usr/bin/defaults delete "$RECOVERY_SUITE" >/dev/null 2>&1 || true
+    fi
   fi
   exec 3>&- || true
   exit "$STATUS_CODE"
@@ -172,21 +178,47 @@ PY
 /usr/bin/mkfifo "$FIFO"
 exec 3<> "$FIFO"
 
+launch_supervisor() {
+  MODE=$1
+  ROOT=$2
+  RESULT=$3
+  CONTENT=$4
+  DEFAULTS_SUITE=$5
+  CURRENT_MODE=$MODE
+  SUPERVISOR_PID=
+  : > "$STATUS"
+  set -- --test-diagnostics "$MODE" \
+    --test-diagnostics-root "$ROOT" \
+    --test-result-file "$RESULT"
+  if [ -n "$CONTENT" ]; then
+    set -- --content "$CONTENT" "$@"
+  fi
+  if [ -n "$DEFAULTS_SUITE" ]; then
+    set -- "$@" --test-defaults-suite "$DEFAULTS_SUITE"
+  fi
+  "$SUPERVISOR" "$STATUS" "$APP_BUNDLE" -- "$@" <&3 &
+  SUPERVISOR_PID=$!
+}
+
 launch_mode() {
   MODE=$1
   ROOT=$2
   RESULT=$3
   CONTENT=$4
-  CURRENT_MODE=$MODE
+  DEFAULTS_SUITE=${5:-}
   /bin/mkdir -p "$ROOT"
-  SUPERVISOR_PID=
-  : > "$STATUS"
-  "$SUPERVISOR" "$STATUS" "$APP_BUNDLE" -- \
-    --content "$CONTENT" \
-    --test-diagnostics "$MODE" \
-    --test-diagnostics-root "$ROOT" \
-    --test-result-file "$RESULT" <&3 &
-  SUPERVISOR_PID=$!
+  launch_supervisor "$MODE" "$ROOT" "$RESULT" "$CONTENT" "$DEFAULTS_SUITE"
+}
+
+# Mirrors launch_mode but never creates the root, so the app's read-only scan
+# can be shown to leave a nonexistent diagnostics root absent.
+launch_mode_no_root() {
+  MODE=$1
+  ROOT=$2
+  RESULT=$3
+  CONTENT=$4
+  DEFAULTS_SUITE=${5:-}
+  launch_supervisor "$MODE" "$ROOT" "$RESULT" "$CONTENT" "$DEFAULTS_SUITE"
 }
 
 wait_for_result() {
@@ -406,6 +438,51 @@ run_mode_content() {
   reap_mode
 }
 
+run_mode_recovery() {
+  MODE=$1
+  ROOT=$2
+  SUITE=$3
+  RESULT=$SCRATCH/result-$MODE.txt
+  launch_mode "$MODE" "$ROOT" "$RESULT" "" "$SUITE"
+  wait_for_result "$RESULT"
+  EXPECTED="installed_macos_host: native-diagnostics mode=$MODE result=pass"
+  if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT"; then
+    [ ! -f "$RESULT.progress" ] || /bin/cat "$RESULT.progress" >&2
+    fail_mode 'app result marker is missing or unexpected'
+  fi
+  wait_for_termination
+  reap_mode
+}
+
+run_mode_recovery_absent_root() {
+  SUITE=$1
+  MODE=recovery-absent-root
+  ROOT=$SCRATCH/root-recovery-absent
+  RESULT=$SCRATCH/result-$MODE.txt
+  launch_mode_no_root "$MODE" "$ROOT" "$RESULT" "$FIXTURE" "$SUITE"
+  wait_for_result "$RESULT"
+  EXPECTED="installed_macos_host: native-diagnostics mode=$MODE result=pass"
+  if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT"; then
+    [ ! -f "$RESULT.progress" ] || /bin/cat "$RESULT.progress" >&2
+    fail_mode 'app result marker is missing or unexpected'
+  fi
+  wait_for_termination
+  reap_mode
+  [ ! -e "$ROOT" ] || fail_mode 'scan created the nonexistent diagnostics root'
+}
+
+record_recovery_evidence() {
+  BUNDLE=$1
+  DIGESTS=$2
+  MTIMES=$3
+  /usr/bin/shasum -a 256 \
+    "$BUNDLE/manifest.json" "$BUNDLE/INCOMPLETE" "$BUNDLE/events.jsonl" |
+    /usr/bin/sed "s#${BUNDLE}/##" > "$DIGESTS"
+  /usr/bin/stat -f '%N %m' \
+    "$BUNDLE/manifest.json" "$BUNDLE/INCOMPLETE" "$BUNDLE/events.jsonl" |
+    /usr/bin/sed "s#${BUNDLE}/##" > "$MTIMES"
+}
+
 run_mode success
 SUCCESS_BUNDLE=$(single_bundle "$SCRATCH/root-success")
 assert_complete_bundle "$SUCCESS_BUNDLE"
@@ -517,5 +594,38 @@ run_mode_content failure-session-create "$UNSUPPORTED_MAPPER_CONTENT"
 FAILURE_SESSION_ROOT=$SCRATCH/root-failure-session-create
 FS_BUNDLE=$(single_bundle "$FAILURE_SESSION_ROOT")
 assert_failure_bundle "$FS_BUNDLE" session-create 5 yes yes "$UNSUPPORTED_MAPPER_CONTENT"
+
+# Abnormal-exit recovery. Seed an interrupted bundle, then run the first-launch
+# offer and the repeat launch against the same root and one isolated preference
+# suite. Recovery only reads the evidence, so the digests and mtimes must be
+# identical before and after both launches; the non-existent-root probe proves
+# the scan never creates the diagnostics root.
+RECOVERY_SUITE="libfuturo.diagnostics.recovery.$$.$(/bin/date +%s)"
+RECOVERY_ROOT=$SCRATCH/root-recovery
+RECOVERY_SEED_RESULT=$SCRATCH/result-recovery-seed.txt
+launch_mode interrupt "$RECOVERY_ROOT" "$RECOVERY_SEED_RESULT" "$FIXTURE"
+wait_for_termination
+reap_mode
+RECOVERY_BUNDLE=$(single_bundle "$RECOVERY_ROOT")
+assert_interrupted_bundle "$RECOVERY_BUNDLE"
+RECOVERY_DIGESTS_BEFORE=$SCRATCH/recovery-digests-before.txt
+RECOVERY_MTIMES_BEFORE=$SCRATCH/recovery-mtimes-before.txt
+record_recovery_evidence "$RECOVERY_BUNDLE" \
+  "$RECOVERY_DIGESTS_BEFORE" "$RECOVERY_MTIMES_BEFORE"
+
+run_mode_recovery recovery "$RECOVERY_ROOT" "$RECOVERY_SUITE"
+run_mode_recovery recovery-repeat "$RECOVERY_ROOT" "$RECOVERY_SUITE"
+
+RECOVERY_DIGESTS_AFTER=$SCRATCH/recovery-digests-after.txt
+RECOVERY_MTIMES_AFTER=$SCRATCH/recovery-mtimes-after.txt
+record_recovery_evidence "$RECOVERY_BUNDLE" \
+  "$RECOVERY_DIGESTS_AFTER" "$RECOVERY_MTIMES_AFTER"
+/usr/bin/diff -u "$RECOVERY_DIGESTS_BEFORE" "$RECOVERY_DIGESTS_AFTER" >/dev/null ||
+  fail_mode 'recovery changed an incomplete-evidence digest'
+/usr/bin/diff -u "$RECOVERY_MTIMES_BEFORE" "$RECOVERY_MTIMES_AFTER" >/dev/null ||
+  fail_mode 'recovery changed an incomplete-evidence mtime'
+assert_interrupted_bundle "$RECOVERY_BUNDLE"
+
+run_mode_recovery_absent_root "$RECOVERY_SUITE"
 
 printf 'native_diagnostics: result=pass\n'
