@@ -6,7 +6,7 @@ status: planning
 last_updated: "2026-12-10T02:26:32.691Z"
 last_activity: 2026-12-09
 progress:
-  total_phases: 0
+  total_phases: 4
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -17,26 +17,26 @@ progress:
 
 ## Project Reference
 
-See the [v1.5 roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [accepted due diligence](research/v1.5-player-repro-diagnostics/DUE-DILIGENCE.md). The [project context](../../PROJECT.md) and [v1.4 milestone audit](milestones/v1.4-MILESTONE-AUDIT.md) preserve the existing project direction and installed Experimental NES baseline.
+See the [v1.6 roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [accepted diagnostics due diligence](research/v1.5-player-repro-diagnostics/DUE-DILIGENCE.md). The [project context](../../PROJECT.md) and [v1.5 milestone audit](milestones/v1.5-MILESTONE-AUDIT.md) preserve the existing project direction and installed Experimental NES baseline.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
-**Current focus:** Phase 15 — Local Player Diagnostics
+**Current focus:** Phase 16 — Failure-Path Evidence Capture
 
 Keep AWS identifiers, account details, credentials, raw output, and certificate fingerprints out of this repository. See [08-TARGET-ACQUISITION.md](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-TARGET-ACQUISITION.md) and [AMI bootstrap research](milestones/v1.3-phases/08-ubuntu-window-picker-audio-feasibility/08-AMI-BOOTSTRAP-RESEARCH.md).
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 16 — Failure-Path Evidence Capture (not started)
 Plan: —
-Status: Defining requirements
-Last activity: 2026-12-09 — Milestone v1.6 started
+Status: Roadmap created; ready to plan
+Last activity: 2026-12-09 — v1.6 roadmap created (Phases 16–19)
 
 
 ## Progress
 
-**Progress:** [██████████] 100%
-**Phases Complete:** 3 of 3
-**Plans Complete:** 8 of 8 total v1.5 plans.
+**Progress:** [░░░░░░░░░░] 0%
+**Phases Complete:** 0 of 4
+**Plans Complete:** 0 of 0 total v1.6 plans.
 **Current Plan:** —
 
 ## Performance Metrics
@@ -66,14 +66,17 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Session Continuity
 
-**Last session:** 2026-12-09T23:08:37Z
-**Stopped At:** Phase 15 complete — all phases complete
+**Last session:** 2026-12-09 (roadmap creation)
+**Stopped At:** v1.6 roadmap created; Phase 16 not started
 **Resume File:** None
-**Next actor:** Planner/executor for Phase 15 Plan 04 (product boundary and docs).
-**Next command:** $gsd-execute-phase 15 --ws macos-player
+**Next actor:** Planner for Phase 16
+**Next command:** $gsd-plan-phase 16 --ws macos-player
 
 ## Decisions
 
+- [v1.6 roadmap]: Use four phases — 16 failure-path evidence, 17 support report generation, 18 sharing and retention, 19 product boundary and docs. Failure-path capture is first because the diagnostics writer currently requires session identity at init and a failure record needs a session-independent shape; that is the riskiest contract change.
+- [v1.6 roadmap]: Attach privacy and verification to the surface they prove. PRIV-03 closes with the full report surface in Phase 17; failure-record privacy is a Phase 16 success criterion. VER-01 closes in Phase 18 once clipboard, save, pruning, and delete-all exist; VER-02 and documentation close in Phase 19.
+- [v1.6 roadmap]: Keep support reports local-only and user-triggered; no upload, network, crash handler, or screen capture. Content is identified only by SHA-256 digest and bounded byte length. The existing Experimental NES route, core, profile, and platform stay unchanged, with no new dependency and no public release or tag.
 - [2026-12-09, reconciliation]: Committed the in-progress working tree in three recovery commits (ignore rules, planning archive/state, source/build/tests checkpoint) before resuming phase work. The tree is clean and the canonical check passes 103/103.
 - [Phase 13]: Refresh verification on the reconciled tree. Fixed the open/load path to reject content that cannot match the selected profile before creating a core, restoring the panel oracle's no-core-on-detection-error invariant.
 - [Phase 13]: Non-3-step replay scenarios are now refused before launch (`replay_scenario: status=refused`) instead of crashing the report path after guest work. The definition schema keeps 1–16 for forward compatibility; the command layer enforces the installed app's exact-3 checkpoint contract.
@@ -169,7 +172,8 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 ## Operator Next Steps
 
 
-- Start the next milestone with /gsd-new-milestone
+- Plan Phase 16 with `$gsd-plan-phase 16 --ws macos-player`; it will decompose failure-path evidence capture into executable plans.
+- Then execute that plan and continue through Phases 17–19 under the standing rolling-progress authorization.
 
 
 ## Deferred Items
@@ -185,6 +189,4 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ### Blockers
 
-No active product blockers. Phases 13 and 14 are verified and complete.
-
-**Phase 15 execution paused on a provider rate limit (2026-12-09):** plans 15-01 and 15-03 are complete and committed; 15-02 was interrupted by repeated HTTP 429 rate-limit errors before it could commit or verify, and its partial work is preserved in the WIP commit `d508a81` (no 15-02-SUMMARY.md). Plan 15-04 is not started. Resume with the executor, which must inspect and finish the WIP: `/gsd-execute-phase 15 --ws macos-player` (or `/gsd-autonomous --ws macos-player --from 15`).
+No active product blockers. v1.5 shipped and is archived; the v1.6 roadmap is defined and Phase 16 is ready to plan. Phase 15's rate-limit interruption is resolved historical context.
