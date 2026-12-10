@@ -360,6 +360,7 @@ target_compile_options(host_tracer PRIVATE
 add_executable(host_diagnostics
   LFHostDiagnosticsTests.m
   "${LF_MACOS_HOST_DIAGNOSTICS_SOURCE}"
+  "${LF_MACOS_HOST_SUPPORT_REPORT_EXPORT_SOURCE}"
   "${LF_MACOS_HOST_SESSION_SOURCE}"
   "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
@@ -1046,7 +1047,7 @@ if(BUILD_TESTING)
         )
         set_tests_properties(native_diagnostics PROPERTIES
           PASS_REGULAR_EXPRESSION "native_diagnostics: result=pass"
-          # eighteen journeys (the prior seventeen plus report-write-failure); measured wall time for eighteen journeys: 23.5 s locally; each journey allows up to 30 s for a result plus termination/cleanup, so TIMEOUT 900 leaves wide headroom for slow hosts and teardown.
+          # twenty-two journeys (the prior eighteen plus four save journeys); measured wall time for eighteen journeys: 23.5 s locally; each journey allows up to 30 s for a result plus termination/cleanup, so TIMEOUT 900 leaves wide headroom for slow hosts and teardown.
           TIMEOUT 900
           RESOURCE_LOCK native_app
         )

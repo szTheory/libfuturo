@@ -215,6 +215,39 @@ launch_supervisor() {
       set -- "$@" --test-save-response ok \
         --test-save-path "$SCRATCH/saved-report-new"
       ;;
+    save-report-existing)
+      # Pre-create the destination with a stale pair and an unrelated file.
+      SAVE_EXISTING=$SCRATCH/saved-report-existing
+      /bin/mkdir -p "$SAVE_EXISTING"
+      printf 'stale text\n' > "$SAVE_EXISTING/report.txt"
+      printf 'stale json\n' > "$SAVE_EXISTING/report.json"
+      printf 'unrelated\n' > "$SAVE_EXISTING/keep.txt"
+      printf 'unrelated\n' > "$SCRATCH/save-existing-keep.expected"
+      /bin/chmod 700 "$SAVE_EXISTING"
+      /bin/chmod 600 "$SAVE_EXISTING/report.txt" "$SAVE_EXISTING/report.json" \
+        "$SAVE_EXISTING/keep.txt"
+      set -- "$@" --test-save-response ok --test-save-path "$SAVE_EXISTING"
+      ;;
+    save-cancel)
+      set -- "$@" --test-save-response cancel \
+        --test-save-path "$SCRATCH/saved-report-cancel"
+      ;;
+    save-failure)
+      # Pre-create the destination with a prior pair and an unrelated file,
+      # then force a publication failure after the first staged file.
+      SAVE_FAILURE=$SCRATCH/saved-report-failure
+      /bin/mkdir -p "$SAVE_FAILURE"
+      printf 'prior text\n' > "$SAVE_FAILURE/report.txt"
+      printf 'prior json\n' > "$SAVE_FAILURE/report.json"
+      printf 'unrelated\n' > "$SAVE_FAILURE/keep.txt"
+      printf 'prior text\n' > "$SCRATCH/save-failure-text.expected"
+      printf 'prior json\n' > "$SCRATCH/save-failure-json.expected"
+      /bin/chmod 700 "$SAVE_FAILURE"
+      /bin/chmod 600 "$SAVE_FAILURE/report.txt" "$SAVE_FAILURE/report.json" \
+        "$SAVE_FAILURE/keep.txt"
+      set -- "$@" --test-save-response ok --test-save-path "$SAVE_FAILURE" \
+        --test-save-failure
+      ;;
   esac
   "$SUPERVISOR" "$STATUS" "$APP_BUNDLE" -- "$@" <&3 &
   SUPERVISOR_PID=$!
@@ -618,6 +651,79 @@ run_mode_save_report_new() {
     fail_mode 'saved report.json is not byte-identical'
 }
 
+assert_save_result_marker() {
+  RESULT=$1
+  SAVE_MODE=$2
+  EXPECTED="installed_macos_host: native-diagnostics mode=$SAVE_MODE result=pass"
+  if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT"; then
+    [ ! -f "$RESULT.progress" ] || /bin/cat "$RESULT.progress" >&2
+    fail_mode 'app result marker is missing or unexpected'
+  fi
+}
+
+run_mode_save_report_existing() {
+  MODE=save-report-existing
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  DEST=$SCRATCH/saved-report-existing
+  launch_mode "$MODE" "$ROOT" "$RESULT" "$FIXTURE" "$SAVE_DEFAULTS_SUITE"
+  wait_for_result "$RESULT"
+  assert_save_result_marker "$RESULT" "$MODE"
+  if ! /usr/bin/grep -Fq \
+      "Saved report.txt and report.json in saved-report-existing." \
+      "$RESULT.progress" 2>/dev/null; then
+    fail_mode 'save-existing announcement is missing or unexpected'
+  fi
+  wait_for_termination
+  reap_mode
+  BUNDLE=$(single_bundle "$ROOT")
+  ENTRY_COUNT=$(/usr/bin/find "$DEST" -mindepth 1 -maxdepth 1 | \
+    /usr/bin/grep -c . || true)
+  [ "$ENTRY_COUNT" -eq 3 ] ||
+    fail_mode "save-existing destination has $ENTRY_COUNT entries"
+  [ -f "$DEST/keep.txt" ] || fail_mode 'save-existing removed keep.txt'
+  /usr/bin/cmp -s "$DEST/keep.txt" "$SCRATCH/save-existing-keep.expected" ||
+    fail_mode 'save-existing modified the unrelated file'
+  /usr/bin/cmp -s "$DEST/report.txt" "$BUNDLE/report.txt" ||
+    fail_mode 'save-existing did not replace report.txt byte-for-byte'
+  /usr/bin/cmp -s "$DEST/report.json" "$BUNDLE/report.json" ||
+    fail_mode 'save-existing did not replace report.json byte-for-byte'
+}
+
+run_mode_save_cancel() {
+  MODE=save-cancel
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  DEST=$SCRATCH/saved-report-cancel
+  launch_mode "$MODE" "$ROOT" "$RESULT" "$FIXTURE" "$SAVE_DEFAULTS_SUITE"
+  wait_for_result "$RESULT"
+  assert_save_result_marker "$RESULT" "$MODE"
+  wait_for_termination
+  reap_mode
+  [ ! -e "$DEST" ] || fail_mode 'save-cancel created the destination folder'
+}
+
+run_mode_save_failure() {
+  MODE=save-failure
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  DEST=$SCRATCH/saved-report-failure
+  launch_mode "$MODE" "$ROOT" "$RESULT" "$FIXTURE" "$SAVE_DEFAULTS_SUITE"
+  wait_for_result "$RESULT"
+  assert_save_result_marker "$RESULT" "$MODE"
+  wait_for_termination
+  reap_mode
+  ENTRY_COUNT=$(/usr/bin/find "$DEST" -mindepth 1 -maxdepth 1 | \
+    /usr/bin/grep -c . || true)
+  [ "$ENTRY_COUNT" -eq 3 ] ||
+    fail_mode "save-failure destination has $ENTRY_COUNT entries (staged or backup file survives)"
+  /usr/bin/cmp -s "$DEST/report.txt" "$SCRATCH/save-failure-text.expected" ||
+    fail_mode 'save-failure changed the prior report.txt'
+  /usr/bin/cmp -s "$DEST/report.json" "$SCRATCH/save-failure-json.expected" ||
+    fail_mode 'save-failure changed the prior report.json'
+  [ -f "$DEST/keep.txt" ] || fail_mode 'save-failure removed keep.txt'
+}
+
 run_mode_recovery_absent_root() {
   SUITE=$1
   MODE=recovery-absent-root
@@ -665,6 +771,9 @@ run_mode_copy_report
 run_mode_copy_report_failure
 SAVE_DEFAULTS_SUITE="libfuturo.diagnostics.save.$$.$(/bin/date +%s)"
 run_mode_save_report_new
+run_mode_save_report_existing
+run_mode_save_cancel
+run_mode_save_failure
 
 run_mode limit
 LIMIT_BUNDLE=$(single_bundle "$SCRATCH/root-limit")

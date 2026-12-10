@@ -166,6 +166,9 @@ typedef NS_ENUM(NSUInteger, LFHostTestDiagnosticsMode) {
   LFHostTestDiagnosticsModeCopyReportFailure = 17,
   LFHostTestDiagnosticsModeReportWriteFailure = 18,
   LFHostTestDiagnosticsModeSaveReportNew = 19,
+  LFHostTestDiagnosticsModeSaveReportExisting = 20,
+  LFHostTestDiagnosticsModeSaveCancel = 21,
+  LFHostTestDiagnosticsModeSaveFailure = 22,
 };
 #endif
 
@@ -7858,6 +7861,206 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       }
       return;
     }
+    case LFHostTestDiagnosticsModeSaveReportExisting: {
+      if (_diagnosticsTestPhase == 0U) {
+        NSURL *bundleURL = nil;
+        @synchronized(self) {
+          bundleURL = _lastSupportReportBundleURL;
+        }
+        if (bundleURL == nil) {
+          if (![self canStartDiagnostics]) {
+            if (phaseElapsed >= 12.0) {
+              [self finishDiagnosticsTestWithSuccess:NO];
+            }
+            return;
+          }
+          [self toggleDiagnostics:nil];
+          if (!_diagnosticsActive) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+          [self toggleDiagnostics:nil];
+          if (_diagnosticsActive) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+        }
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        if (![self supportReportPairIsReadable] ||
+            ![self validateMenuItem:_saveMenuItem]) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestAnnouncementBaseline =
+            [self accessibilityAnnouncementCountForTest];
+        [self saveSupportReport:nil];
+        if (_savePanel == nil) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestPhase = 2U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 2U) {
+        if (_savePanel != nil) {
+          if (phaseElapsed >= 12.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        NSString *expectedName =
+            [[NSURL fileURLWithPath:self.testSavePath isDirectory:YES]
+                lastPathComponent];
+        NSString *expectedAnnouncement = [NSString
+            stringWithFormat:@"Saved report.txt and report.json in %@.",
+                             expectedName];
+        const BOOL passed =
+            [self accessibilityAnnouncementCountForTest] ==
+                _diagnosticsTestAnnouncementBaseline + 1U &&
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:expectedAnnouncement] &&
+            _errorAlert == nil;
+        [self finishDiagnosticsTestWithSuccess:passed];
+        _diagnosticsTestPhase = 3U;
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeSaveCancel: {
+      if (_diagnosticsTestPhase == 0U) {
+        NSURL *bundleURL = nil;
+        @synchronized(self) {
+          bundleURL = _lastSupportReportBundleURL;
+        }
+        if (bundleURL == nil) {
+          if (![self canStartDiagnostics]) {
+            if (phaseElapsed >= 12.0) {
+              [self finishDiagnosticsTestWithSuccess:NO];
+            }
+            return;
+          }
+          [self toggleDiagnostics:nil];
+          if (!_diagnosticsActive) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+          [self toggleDiagnostics:nil];
+          if (_diagnosticsActive) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+        }
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        if (![self supportReportPairIsReadable]) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestAnnouncementBaseline =
+            [self accessibilityAnnouncementCountForTest];
+        [self saveSupportReport:nil];
+        if (_savePanel == nil) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestPhase = 2U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 2U) {
+        if (_savePanel != nil) {
+          if (phaseElapsed >= 12.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        /* Cancel writes nothing, creates no destination, and posts no
+           announcement. */
+        const BOOL passed =
+            [self accessibilityAnnouncementCountForTest] ==
+                _diagnosticsTestAnnouncementBaseline &&
+            _errorAlert == nil &&
+            (self.testSavePath.length == 0U ||
+             ![[NSFileManager defaultManager]
+                 fileExistsAtPath:self.testSavePath]);
+        [self finishDiagnosticsTestWithSuccess:passed];
+        _diagnosticsTestPhase = 3U;
+        return;
+      }
+      return;
+    }
+    case LFHostTestDiagnosticsModeSaveFailure: {
+      if (_diagnosticsTestPhase == 0U) {
+        NSURL *bundleURL = nil;
+        @synchronized(self) {
+          bundleURL = _lastSupportReportBundleURL;
+        }
+        if (bundleURL == nil) {
+          if (![self canStartDiagnostics]) {
+            if (phaseElapsed >= 12.0) {
+              [self finishDiagnosticsTestWithSuccess:NO];
+            }
+            return;
+          }
+          [self toggleDiagnostics:nil];
+          if (!_diagnosticsActive) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+          [self toggleDiagnostics:nil];
+          if (_diagnosticsActive) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+            return;
+          }
+        }
+        _diagnosticsTestPhase = 1U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 1U) {
+        if (![self supportReportPairIsReadable]) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestAnnouncementBaseline =
+            [self accessibilityAnnouncementCountForTest];
+        [self saveSupportReport:nil];
+        if (_savePanel == nil) {
+          [self finishDiagnosticsTestWithSuccess:NO];
+          return;
+        }
+        _diagnosticsTestPhase = 2U;
+        _diagnosticsTestPhaseStartNS = now;
+        return;
+      }
+      if (_diagnosticsTestPhase == 2U) {
+        if (_savePanel != nil) {
+          if (phaseElapsed >= 12.0) {
+            [self finishDiagnosticsTestWithSuccess:NO];
+          }
+          return;
+        }
+        const BOOL passed =
+            [self accessibilityAnnouncementCountForTest] ==
+                _diagnosticsTestAnnouncementBaseline + 1U &&
+            [[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:@"The support report could not be saved. "
+                                @"Choose another folder and try again."] &&
+            _errorAlert == nil;
+        [self finishDiagnosticsTestWithSuccess:passed];
+        _diagnosticsTestPhase = 3U;
+        return;
+      }
+      return;
+    }
     case LFHostTestDiagnosticsModeNone:
       return;
   }
@@ -11698,6 +11901,12 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testDiagnosticsMode = LFHostTestDiagnosticsModeReportWriteFailure;
       } else if (strcmp(mode, "save-report-new") == 0) {
         *testDiagnosticsMode = LFHostTestDiagnosticsModeSaveReportNew;
+      } else if (strcmp(mode, "save-report-existing") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeSaveReportExisting;
+      } else if (strcmp(mode, "save-cancel") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeSaveCancel;
+      } else if (strcmp(mode, "save-failure") == 0) {
+        *testDiagnosticsMode = LFHostTestDiagnosticsModeSaveFailure;
       } else {
         return NO;
       }
@@ -11884,10 +12093,22 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         (!foundPasteboardName || !foundCopyOutput)) {
       return NO;
     }
-    /* The new-folder save journey needs an injected OK response and a
-       destination path. */
-    if (*testDiagnosticsMode == LFHostTestDiagnosticsModeSaveReportNew &&
-        (!foundSaveResponse || !foundSavePath ||
+    /* The save journeys need an injected response; OK journeys also need a
+       destination path, and the failure journey needs the forced failure. */
+    if (*testDiagnosticsMode == LFHostTestDiagnosticsModeSaveReportNew ||
+        *testDiagnosticsMode == LFHostTestDiagnosticsModeSaveReportExisting) {
+      if (!foundSaveResponse || !foundSavePath ||
+          ![*testSaveResponse isEqualToString:@"ok"]) {
+        return NO;
+      }
+    }
+    if (*testDiagnosticsMode == LFHostTestDiagnosticsModeSaveCancel &&
+        (!foundSaveResponse ||
+         ![*testSaveResponse isEqualToString:@"cancel"])) {
+      return NO;
+    }
+    if (*testDiagnosticsMode == LFHostTestDiagnosticsModeSaveFailure &&
+        (!foundSaveResponse || !foundSavePath || !foundSaveFailure ||
          ![*testSaveResponse isEqualToString:@"ok"])) {
       return NO;
     }
@@ -12177,6 +12398,12 @@ static NSString *lf_diagnostics_test_mode_name(LFHostTestDiagnosticsMode mode) {
       return @"report-write-failure";
     case LFHostTestDiagnosticsModeSaveReportNew:
       return @"save-report-new";
+    case LFHostTestDiagnosticsModeSaveReportExisting:
+      return @"save-report-existing";
+    case LFHostTestDiagnosticsModeSaveCancel:
+      return @"save-cancel";
+    case LFHostTestDiagnosticsModeSaveFailure:
+      return @"save-failure";
     case LFHostTestDiagnosticsModeNone:
       return @"none";
   }
