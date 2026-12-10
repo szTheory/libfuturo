@@ -158,6 +158,7 @@ status: complete
 
 - Two unit assertions tripped the `LF_CHECK` macro because array literals contain top-level commas; wrapped the conditions in parentheses.
 - The saved-pair symlink test initially left a `report-real.json` entry that the entry allowlist rejected before the symlink read; switched the symlink target outside the folder so the symlink-rejection path is exercised.
+- One combined `ctest` invocation showed a transient failure in the unchanged `copy-report-failure` journey (`app terminated before writing its result`, in-app assertion at phase 0). It passed on 5 of 6 isolated and combined runs; the failing assertion is in pre-existing open-failure alert code untouched by this plan. Recorded as an intermittent native-journey flake, not a save regression; not reproduced on three subsequent isolated runs.
 
 ## User Setup Required
 
