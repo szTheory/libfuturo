@@ -6595,7 +6595,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   if (rootURL == nil) {
     return NO;
   }
-  return [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL].count > 0U;
+  return [LFHostDiagnosticsStore hasDeletableDiagnosticsUnderRootURL:rootURL];
 }
 
 - (void)disarmDeleteAll {
@@ -6651,12 +6651,13 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     return;
   }
   NSURL *rootURL = [self diagnosticsRootURLForScanning];
-  NSArray<NSURL *> *bundles =
-      rootURL != nil
-          ? [LFHostDiagnosticsStore bundleURLsUnderRootURL:rootURL]
-          : @[];
+  /* A retry must be able to reach the store when only a partial delete's hidden
+     quarantine remnant remains, so gate on deletable entries, not just bundles. */
+  const BOOL hasDeletableEntries =
+      rootURL != nil &&
+      [LFHostDiagnosticsStore hasDeletableDiagnosticsUnderRootURL:rootURL];
   if (!_deleteAllArmed) {
-    if (bundles.count == 0U) {
+    if (!hasDeletableEntries) {
       [self postAccessibilityAnnouncement:
                 @"No local diagnostics are available to delete."
                              priority:NSAccessibilityPriorityMedium];
@@ -6674,7 +6675,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                              priority:NSAccessibilityPriorityMedium];
     return;
   }
-  if (bundles.count == 0U) {
+  if (!hasDeletableEntries) {
     /* The root was emptied between the arm step and this confirmation. */
     _deleteAllArmed = NO;
     if (_deleteAllMenuItem != nil) {
