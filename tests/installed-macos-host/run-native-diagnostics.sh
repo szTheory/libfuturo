@@ -196,6 +196,15 @@ launch_supervisor() {
   if [ -n "$DEFAULTS_SUITE" ]; then
     set -- "$@" --test-defaults-suite "$DEFAULTS_SUITE"
   fi
+  case "$MODE" in
+    copy-report)
+      # A named pasteboard keeps the user's general pasteboard untouched; the
+      # copy output lets this script compare the copied bytes independently.
+      set -- "$@" --test-pasteboard-name \
+        "libfuturo.native-diagnostics.$MODE.$$" \
+        --test-copy-output "$SCRATCH/copy-output-$MODE.txt"
+      ;;
+  esac
   "$SUPERVISOR" "$STATUS" "$APP_BUNDLE" -- "$@" <&3 &
   SUPERVISOR_PID=$!
 }
@@ -454,8 +463,54 @@ run_mode_recovery() {
   reap_mode
 }
 
-run_mode_recovery_absent_root() {
-  SUITE=$1
+snapshot_report() {
+  BUNDLE=$1
+  DIGESTS=$2
+  MTIMES=$3
+  /usr/bin/shasum -a 256 "$BUNDLE/report.txt" |
+    /usr/bin/sed "s#${BUNDLE}/##" > "$DIGESTS"
+  /usr/bin/stat -f '%N %m' "$BUNDLE/report.txt" |
+    /usr/bin/sed "s#${BUNDLE}/##" > "$MTIMES"
+}
+
+run_mode_copy_report() {
+  MODE=copy-report
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  launch_mode "$MODE" "$ROOT" "$RESULT" "$FIXTURE"
+  wait_for_result "$RESULT"
+  EXPECTED="installed_macos_host: native-diagnostics mode=$MODE result=pass"
+  if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT"; then
+    [ ! -f "$RESULT.progress" ] || /bin/cat "$RESULT.progress" >&2
+    fail_mode 'app result marker is missing or unexpected'
+  fi
+  BUNDLE=$(single_bundle "$ROOT")
+  [ -f "$BUNDLE/report.json" ] || fail_mode 'copy-report bundle is missing report.json'
+  [ -f "$BUNDLE/report.txt" ] || fail_mode 'copy-report bundle is missing report.txt'
+  [ "$(manifest_field "$BUNDLE" report_schema || true)" = "1" ] ||
+    fail_mode 'copy-report manifest report_schema is not 1'
+  DIGEST_BEFORE=$SCRATCH/copy-report-digest-before.txt
+  MTIME_BEFORE=$SCRATCH/copy-report-mtime-before.txt
+  DIGEST_AFTER=$SCRATCH/copy-report-digest-after.txt
+  MTIME_AFTER=$SCRATCH/copy-report-mtime-after.txt
+  # The bundle is final once the app writes its result marker; snapshot it while
+  # the app is still draining, then again after exact termination.
+  snapshot_report "$BUNDLE" "$DIGEST_BEFORE" "$MTIME_BEFORE"
+  wait_for_termination
+  reap_mode
+  snapshot_report "$BUNDLE" "$DIGEST_AFTER" "$MTIME_AFTER"
+  /usr/bin/diff -u "$DIGEST_BEFORE" "$DIGEST_AFTER" >/dev/null ||
+    fail_mode 'copy changed the report digest'
+  /usr/bin/diff -u "$MTIME_BEFORE" "$MTIME_AFTER" >/dev/null ||
+    fail_mode 'copy changed the report mtime'
+  COPY_OUTPUT="$SCRATCH/copy-output-$MODE.txt"
+  [ -f "$COPY_OUTPUT" ] || fail_mode 'copy-report wrote no copy output'
+  /usr/bin/cmp -s "$COPY_OUTPUT" "$BUNDLE/report.txt" ||
+    fail_mode 'copied bytes do not match report.txt'
+  verify_bundle "$BUNDLE"
+}
+
+run_mode_recovery_absent_root() {  SUITE=$1
   MODE=recovery-absent-root
   ROOT=$SCRATCH/root-recovery-absent
   RESULT=$SCRATCH/result-$MODE.txt
@@ -496,6 +551,8 @@ case "$SUCCESS_PROFILE" in
     fail_mode 'success manifest profile does not name the session profile'
     ;;
 esac
+
+run_mode_copy_report
 
 run_mode limit
 LIMIT_BUNDLE=$(single_bundle "$SCRATCH/root-limit")
