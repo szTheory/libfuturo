@@ -197,7 +197,7 @@ launch_supervisor() {
     set -- "$@" --test-defaults-suite "$DEFAULTS_SUITE"
   fi
   case "$MODE" in
-    copy-report)
+    copy-report|copy-report-failure)
       # A named pasteboard keeps the user's general pasteboard untouched; the
       # copy output lets this script compare the copied bytes independently.
       set -- "$@" --test-pasteboard-name \
@@ -510,7 +510,45 @@ run_mode_copy_report() {
   verify_bundle "$BUNDLE"
 }
 
-run_mode_recovery_absent_root() {  SUITE=$1
+run_mode_copy_report_failure() {
+  MODE=copy-report-failure
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  launch_mode "$MODE" "$ROOT" "$RESULT" "$MISSING_CONTENT"
+  wait_for_result "$RESULT"
+  EXPECTED="installed_macos_host: native-diagnostics mode=$MODE result=pass"
+  if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT"; then
+    [ ! -f "$RESULT.progress" ] || /bin/cat "$RESULT.progress" >&2
+    fail_mode 'app result marker is missing or unexpected'
+  fi
+  BUNDLE=$(single_bundle "$ROOT")
+  [ -f "$BUNDLE/report.json" ] || fail_mode 'failure copy bundle is missing report.json'
+  [ -f "$BUNDLE/report.txt" ] || fail_mode 'failure copy bundle is missing report.txt'
+  [ "$(manifest_field "$BUNDLE" report_schema || true)" = "1" ] ||
+    fail_mode 'failure copy manifest report_schema is not 1'
+  assert_failure_json "$BUNDLE" content-read 3 no no ||
+    fail_mode 'failure copy bundle shape mismatch'
+  DIGEST_BEFORE=$SCRATCH/copy-report-failure-digest-before.txt
+  MTIME_BEFORE=$SCRATCH/copy-report-failure-mtime-before.txt
+  DIGEST_AFTER=$SCRATCH/copy-report-failure-digest-after.txt
+  MTIME_AFTER=$SCRATCH/copy-report-failure-mtime-after.txt
+  snapshot_report "$BUNDLE" "$DIGEST_BEFORE" "$MTIME_BEFORE"
+  wait_for_termination
+  reap_mode
+  snapshot_report "$BUNDLE" "$DIGEST_AFTER" "$MTIME_AFTER"
+  /usr/bin/diff -u "$DIGEST_BEFORE" "$DIGEST_AFTER" >/dev/null ||
+    fail_mode 'failure copy changed the report digest'
+  /usr/bin/diff -u "$MTIME_BEFORE" "$MTIME_AFTER" >/dev/null ||
+    fail_mode 'failure copy changed the report mtime'
+  COPY_OUTPUT="$SCRATCH/copy-output-$MODE.txt"
+  [ -f "$COPY_OUTPUT" ] || fail_mode 'copy-report-failure wrote no copy output'
+  /usr/bin/cmp -s "$COPY_OUTPUT" "$BUNDLE/report.txt" ||
+    fail_mode 'copied failure bytes do not match report.txt'
+  verify_bundle "$BUNDLE" "$MISSING_CONTENT"
+}
+
+run_mode_recovery_absent_root() {
+  SUITE=$1
   MODE=recovery-absent-root
   ROOT=$SCRATCH/root-recovery-absent
   RESULT=$SCRATCH/result-$MODE.txt
@@ -553,6 +591,7 @@ case "$SUCCESS_PROFILE" in
 esac
 
 run_mode_copy_report
+run_mode_copy_report_failure
 
 run_mode limit
 LIMIT_BUNDLE=$(single_bundle "$SCRATCH/root-limit")
