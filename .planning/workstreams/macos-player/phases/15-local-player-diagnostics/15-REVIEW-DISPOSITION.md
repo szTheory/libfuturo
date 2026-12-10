@@ -1,0 +1,42 @@
+# Phase 15: Code Review Disposition
+
+**Disposed:** 2026-12-09
+**Source review:** `15-REVIEW.md` (status: issues_found)
+**Additional source:** `15-UI-REVIEW.md` (UI contract deviations UI-1..UI-3)
+**Result:** 18 of 18 findings fixed, 0 not fixed.
+
+Every fix was committed atomically. Verification ran in the main checkout
+(`build/macos-player-nes`) after the final change.
+
+| Finding | Severity | Outcome | Commit | Notes |
+|---------|----------|---------|--------|-------|
+| CR-01 | Critical | fixed | `9741e71` | Mask 64-hex digests before the machine-identifier/mac/ipv4 scan; contract test uses content and frame digests carrying a 12-digit run. |
+| CR-02 | Critical | fixed | `31028e5` | Finalize above the `_closeReady` early return; new `close-finalize` native journey closes the window (not `NSApp terminate:`) and asserts a complete bundle with no INCOMPLETE. |
+| WR-01 | Warning | fixed | `92859a2` | Adapter mirrors the Phase 14 replay mapping (audio frame == advance id, host callback ids, invalidation uses frame.sequence, advance-completed keeps the ordinal, per-frame frame-output). Verifier asserts the audio/callback invariants. |
+| WR-02 | Warning | fixed | `a046425` | `maximumAudioFooterWidth` now measures muted+recording. |
+| WR-03 | Warning | fixed | `36e305b` | Finalize and clear the observer before `_session = nil` on `PlaybackStopped`. |
+| WR-04 | Warning | fixed | `e3db16d` | Dispatched stop finalize is bound to the captured writer instance and skips if the current writer differs. |
+| WR-05 | Warning | fixed | `c7d724d` | Real frame open/write failures set `_active = NO` and close the events descriptor; the app abandons an interrupted write failure instead of passing the invalid `recording` status. Unit case fails a frame write through the injector and asserts inactivity. |
+| WR-06 | Warning | fixed | `e3a5dff` | Existing components at or under the app-owned root must be real directories; symlinks are rejected. Test-override roots are unaffected. |
+| WR-07 | Warning | fixed | `f37edef` | Writer state is read/cleared under `@synchronized` and retained locally across appends/captures; `LFHost.h` documents that input-received may arrive on the caller's thread. Deviation: chose the synchronized-access alternative; documented the actual delivery contract rather than claiming all callbacks are on the owner queue. |
+| IN-01 | Info | fixed | `e7c1385` | Removed `_diagnosticsLastStatus`, `_diagnosticsTestBundleVerified`, `_diagnosticsTestEventsBefore`, and `LFHostDiagnostics._finalized`. |
+| IN-02 | Info | fixed | `f593a4c` | Every `verify_bundle` invocation passes `--content-sentinel "$(basename "$FIXTURE")"`. |
+| UI-1 | Warning (UI) | fixed | `dbcc3f3` | `summary.txt` wraps logical lines at 80 columns; verifier reproduces the algorithm; Python and native tests assert no physical line exceeds 80. |
+| UI-2 | Warning (UI) | fixed | `0dbd655` | `● Diagnostics: Recording` is inserted before the trailing `Audio: On\|Muted`; battery-warning (no Audio suffix) still appends. Native journey asserts the segment precedes Audio. |
+| UI-3 | Warning (UI) | fixed | `e5308da` | Reveal precedes the clean/limit announcement, which posts only on reveal success; a second failure alert is queued and presented after the current sheet dismisses. |
+| EXTRA-01 (coordinator) | User-reported | fixed | `0f27d03` | Under `LF_MACOS_HOST_TESTING`, reveal invokes the recorder and returns success without calling `activateFileViewerSelectingURLs:`; product behavior unchanged. Success journey asserts a reveal was recorded. `run-native-diagnostics.sh` removes only its run-owned scratch root on success. |
+
+## Verification
+
+- `python3 -B tests/installed-macos-host/test_diagnostics_evidence.py` — 50 tests OK.
+- `cmake --build build/macos-player-nes --target installed_macos_host libfuturo_player native_smoke_supervisor --parallel 2` — clean.
+- `cmake --build build/macos-player-nes --target sign_libfuturo_player --parallel 2` — required to refresh the product bundle signature after the relink (stale-signature failures were packaging, not source).
+- `ctest --test-dir build/macos-player-nes -R '^(native_diagnostics|product_bundle_boundary|product_bundle_boundary_controls)$'` — 3/3 passed.
+- `./scripts/check-macos-player.sh --docs` — `product_documentation: result=pass`.
+- `host_diagnostics` — passed (included in local verification of WR-05/UI-1).
+
+## Remaining limitations
+
+- No finding was left unfixed.
+- CR-02's close path is covered by the new `close-finalize` journey; the reveal-failure *failure* branch (reveal fails) is code-reviewed but not driven by a native journey because test mode always reports reveal success by design.
+- WR-06's symlink rejection applies only to the app-owned Application Support subtree; test-override roots intentionally bypass it so runs under `/var` (a symlink on macOS) still work.
