@@ -1194,6 +1194,7 @@ b[0x14D]=c; pathlib.Path(sys.argv[2]).write_bytes(b)' "$dmg_fixture" "$cgb_fixtu
       /bin/cat "$NES_PACKAGE_SCRATCH_DIR/product-only-controls.log" >&2
       fail "the product-only argument and contamination controls failed"
     }
+  printf '%s\n' 'shipped_support_boundary: controls=copy,save,delete,inspect exclusions=upload,network,capture,crash-handler launch=idle product-only=pass result=pass'
 
   ctest --test-dir "$NES_HOST_BUILD" --no-tests=error --output-on-failure
   verify_experimental_installer_staging "$product_only_app"
