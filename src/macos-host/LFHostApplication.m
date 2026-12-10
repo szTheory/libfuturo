@@ -1596,7 +1596,7 @@ cleanup:
 - (nullable NSURL *)diagnosticsRootURLCreatingIfNeeded:
     (NSError *_Nullable *_Nullable)error;
 - (void)refreshDiagnosticsFooter;
-- (void)revealDiagnosticsBundleURL:(nullable NSURL *)bundleURL;
+- (BOOL)revealDiagnosticsBundleURL:(nullable NSURL *)bundleURL;
 - (void)presentDiagnosticsAlert:(LFDiagnosticsAlertKind)kind;
 #endif
 - (BOOL)validateMenuItem:(NSMenuItem *)menuItem;
@@ -1709,6 +1709,8 @@ cleanup:
   uint64_t _diagnosticsTestPhaseStartNS;
   BOOL _diagnosticsTestFinished;
   BOOL _diagnosticsTestSawAlert;
+  BOOL _diagnosticsTestRevealRecorded;
+  NSString *_diagnosticsTestRevealedPath;
   BOOL _diagnosticsTestBundleVerified;
   NSURL *_diagnosticsTestFirstBundleURL;
   CGFloat _diagnosticsTestFooterWidthBefore;
@@ -5240,10 +5242,19 @@ cleanup:
                              priority:NSAccessibilityPriorityMedium];
 }
 
-- (void)revealDiagnosticsBundleURL:(NSURL *)bundleURL {
+- (BOOL)revealDiagnosticsBundleURL:(NSURL *)bundleURL {
   if (bundleURL == nil) {
-    return;
+    return NO;
   }
+  if (_diagnosticsRevealRecorder != nil) {
+    _diagnosticsRevealRecorder(bundleURL.path);
+  }
+#if defined(LF_MACOS_HOST_TESTING)
+  /* A supervised test journey must never open a real Finder window on its
+     temp bundle. The injected recorder stands in for the reveal and the
+     journey asserts it fired; treat the reveal as successful. */
+  return YES;
+#else
   NSFileManager *manager = [NSFileManager defaultManager];
   BOOL isDirectory = NO;
   const BOOL exists =
@@ -5251,14 +5262,13 @@ cleanup:
   const BOOL finderRunning = [NSRunningApplication
       runningApplicationsWithBundleIdentifier:@"com.apple.finder"]
       .count > 0U;
-  if (_diagnosticsRevealRecorder != nil) {
-    _diagnosticsRevealRecorder(bundleURL.path);
-  }
   if (exists && isDirectory && finderRunning) {
     [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ bundleURL ]];
-    return;
+    return YES;
   }
   [self presentDiagnosticsAlert:LFDiagnosticsAlertRevealFailure];
+  return NO;
+#endif
 }
 
 - (void)presentDiagnosticsAlert:(LFDiagnosticsAlertKind)kind {
@@ -5400,6 +5410,15 @@ cleanup:
       lf_diagnostics_test_mode_name(self.testDiagnosticsMode);
   _diagnosticsTestPhase = 0U;
   _diagnosticsTestPhaseStartNS = lf_nes_replay_monotonic_nanoseconds();
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  [self setDiagnosticsRevealRecorderForTesting:^(NSString *path) {
+    LFHostApplicationDelegate *strongSelf = weakSelf;
+    if (strongSelf == nil) {
+      return;
+    }
+    strongSelf->_diagnosticsTestRevealRecorded = YES;
+    strongSelf->_diagnosticsTestRevealedPath = [path copy];
+  }];
   NSTimer *timer = [NSTimer timerWithTimeInterval:0.1
                                            target:self
                                          selector:@selector(diagnosticsTestTick:)
@@ -5506,7 +5525,9 @@ cleanup:
                     @"Diagnostics saved. Showing the bundle in Finder."] &&
             [self diagnosticsBundleIsCompleteAtURL:_diagnosticsLastBundleURL
                                     expectedStatus:@"complete"] &&
-            [manifest[@"frames"] unsignedIntegerValue] > 0U;
+            [manifest[@"frames"] unsignedIntegerValue] > 0U &&
+            _diagnosticsTestRevealRecorded &&
+            _diagnosticsTestRevealedPath.length > 0U;
         [self finishDiagnosticsTestWithSuccess:passed];
         _diagnosticsTestPhase = 3U;
         return;

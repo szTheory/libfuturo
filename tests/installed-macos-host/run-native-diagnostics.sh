@@ -122,7 +122,17 @@ cleanup() {
       echo "native diagnostics: preserving scratch after cleanup uncertainty: $SCRATCH" >&2
       exit 1
     fi
-    /bin/rm -rf "$SCRATCH"
+    # Remove only the run-owned scratch root created above; never enumerate or
+    # delete anything else.
+    case "$SCRATCH" in
+      */libfuturo-native-diagnostics.*)
+        /bin/rm -rf "$SCRATCH"
+        ;;
+      *)
+        echo "native diagnostics: refusing to remove unexpected scratch path: $SCRATCH" >&2
+        exit 1
+        ;;
+    esac
   fi
   exec 3>&- || true
   exit "$STATUS_CODE"
