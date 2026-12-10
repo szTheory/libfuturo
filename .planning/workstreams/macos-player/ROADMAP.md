@@ -32,7 +32,7 @@ See the [approved requirements](REQUIREMENTS.md), the [v1.5 due diligence](resea
 
 - [x] **Phase 16: Failure-Path Evidence Capture** - Produce and recover bounded support evidence when content fails to open or the player exits abnormally. (completed 2026-12-10)
 - [x] **Phase 17: Support Report Generation and Copy** - Generate versioned human and machine reports with identities, failure detail, bounded timing evidence, and a clipboard copy action. (completed 2026-12-10)
-- [ ] **Phase 18: Save, Retention, and Verification** - Save the report pair locally, manage bounded retained diagnostics, and prove the complete route.
+- [x] **Phase 18: Save, Retention, and Verification** - Save the report pair locally, manage bounded retained diagnostics, and prove the complete route. (completed 2026-12-10)
 - [ ] **Phase 19: Product Boundary and Documentation Closure** - Prove the shipped player exposes only the approved support surface and document its limits.
 
 ## Phase Details
@@ -112,7 +112,7 @@ Plans:
 3. After confirmation, the player deletes all local diagnostics from the menu and reports what was removed.
 4. The canonical installed-player route proves report generation, failure-path capture, clipboard and save output, pruning, and delete-all through injectable seams; its contract verifier accepts the new record shapes and rejects malformed, over-limit, foreign, or privacy-leaking variants.
 
-**Plans:** 3/3 plans executed
+**Plans:** 3/3 plans complete
 
 Plans:
 **Wave 1**
@@ -151,5 +151,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 16. Failure-Path Evidence Capture | 3/3 | Complete    | 2026-12-10 |
 | 17. Support Report Generation and Copy | 3/3 | Complete    | 2026-12-10 |
-| 18. Save, Retention, and Verification | 3/3 | In Progress | - |
+| 18. Save, Retention, and Verification | 3/3 | Complete    | 2026-12-10 |
 | 19. Product Boundary and Documentation Closure | 0/TBD | Not started | - |
