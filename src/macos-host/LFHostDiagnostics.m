@@ -397,7 +397,6 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
   NSString *_contentDigest;
   NSUInteger _contentByteLength;
   BOOL _active;
-  BOOL _finalized;
   int _eventsDescriptor;
   NSUInteger _eventCount;
   NSUInteger _frameCount;
@@ -1119,7 +1118,6 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
       (void)close(directoryDescriptor);
     }
     _active = NO;
-    _finalized = YES;
     return YES;
   }
 }

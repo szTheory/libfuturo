@@ -1674,7 +1674,6 @@ cleanup:
   NSUInteger _diagnosticsEventSequence;
   NSURL *_diagnosticsLastBundleURL;
   BOOL _diagnosticsLastFinalizeSucceeded;
-  NSString *_diagnosticsLastStatus;
   void (^_diagnosticsRevealRecorder)(NSString *path);
 #endif
 #if defined(LF_HOST_PROFILE_PAL)
@@ -1711,10 +1710,8 @@ cleanup:
   BOOL _diagnosticsTestSawAlert;
   BOOL _diagnosticsTestRevealRecorded;
   NSString *_diagnosticsTestRevealedPath;
-  BOOL _diagnosticsTestBundleVerified;
   NSURL *_diagnosticsTestFirstBundleURL;
   CGFloat _diagnosticsTestFooterWidthBefore;
-  NSUInteger _diagnosticsTestEventsBefore;
   BOOL _testCancelWasIdle;
   BOOL _testFlowFailed;
   BOOL _productionViewCheckFinished;
@@ -5056,7 +5053,6 @@ cleanup:
   NSURL *bundleURL = writer.bundleURL;
   _diagnosticsLastBundleURL = bundleURL;
   _diagnosticsLastFinalizeSucceeded = finalized;
-  _diagnosticsLastStatus = finalized ? status : @"recording";
   @synchronized(self) {
     _diagnosticsActive = NO;
     _diagnosticsRecording = NO;
