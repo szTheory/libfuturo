@@ -620,6 +620,12 @@ run_mode write-failure
 WRITE_BUNDLE=$(single_bundle "$SCRATCH/root-write-failure")
 assert_interrupted_bundle "$WRITE_BUNDLE"
 
+# A report-write failure during finalize must leave the same interrupted shape
+# (no report pair) rather than a partial report.
+run_mode report-write-failure
+REPORT_WRITE_BUNDLE=$(single_bundle "$SCRATCH/root-report-write-failure")
+assert_interrupted_bundle "$REPORT_WRITE_BUNDLE"
+
 run_mode interrupt
 INTERRUPT_BUNDLE=$(single_bundle "$SCRATCH/root-interrupt")
 assert_interrupted_bundle "$INTERRUPT_BUNDLE"

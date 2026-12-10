@@ -130,8 +130,21 @@ typedef NS_ENUM(NSInteger, LFHostDiagnosticsErrorCode) {
 - (void)abandon;
 
 #if defined(LF_MACOS_HOST_TESTING)
+typedef NS_ENUM(NSInteger, LFHostDiagnosticsReportWriteFailureStage) {
+  LFHostDiagnosticsReportWriteFailureNone = 0,
+  LFHostDiagnosticsReportWriteFailureBeforeReport = 1,
+  LFHostDiagnosticsReportWriteFailureBetweenReportWrites = 2,
+};
+
 - (void)setWriteFailureForTesting:(BOOL)failNextWrite;
 - (void)failNextWriteForTesting;
+/* Report-write-failure injection. The stage is consumed once by the next
+   report write. YES selects the before-report stage (no report file is
+   written); NO selects none. The explicit stage setter selects the mid-pair
+   stage where report.json is written before report.txt fails. */
+- (void)setReportWriteFailureForTesting:(BOOL)failNextReportWrite;
+- (void)setReportWriteFailureStageForTesting:
+    (LFHostDiagnosticsReportWriteFailureStage)stage;
 - (void)setDurationLimitNanosecondsForTesting:(uint64_t)limitNS;
 + (void)setDiagnosticsRootURLForTesting:(nullable NSURL *)rootURL;
 #endif

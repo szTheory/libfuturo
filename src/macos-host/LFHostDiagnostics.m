@@ -32,6 +32,17 @@ NSString *const LFHostDiagnosticsFailureStageSessionCreate = @"session-create";
 NSInteger const LFHostDiagnosticsReportSchemaVersion = 1;
 NSUInteger const LFHostDiagnosticsReportMaxEvents = 20U;
 
+#if !defined(LF_MACOS_HOST_TESTING)
+/* The test seam enum is declared in the public header only for the testing
+   build; mirror it privately so the production writer can consult the (never
+   set) stage without exposing a public API. */
+typedef NS_ENUM(NSInteger, LFHostDiagnosticsReportWriteFailureStage) {
+  LFHostDiagnosticsReportWriteFailureNone = 0,
+  LFHostDiagnosticsReportWriteFailureBeforeReport = 1,
+  LFHostDiagnosticsReportWriteFailureBetweenReportWrites = 2,
+};
+#endif
+
 static const uint64_t kLFDiagMaxDurationNS = UINT64_C(15000000000);
 static const NSUInteger kLFDiagMaxEvents = 2048U;
 static const NSUInteger kLFDiagMaxFrames = 6U;
@@ -658,6 +669,7 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
   BOOL _hasReachedStopReason;
   LFHostDiagnosticsStopReason _reachedStopReason;
   BOOL _failNextWrite;
+  LFHostDiagnosticsReportWriteFailureStage _reportWriteFailureStage;
 }
 - (BOOL)prepareFailure:(NSError *_Nullable *_Nullable)error
            description:(NSString *)description;
@@ -671,6 +683,7 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
     (NSArray<NSDictionary<NSString *, id> *> *)events;
 - (void)removePublishedFailureFilesIfPresent;
 - (BOOL)takeInjectedWriteFailure;
+- (LFHostDiagnosticsReportWriteFailureStage)takeInjectedReportWriteFailure;
 - (BOOL)recordStopReason:(LFHostDiagnosticsStopReason)reason
                    error:(NSError *_Nullable *_Nullable)error
              description:(NSString *)description;
@@ -975,6 +988,21 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
   [self setWriteFailureForTesting:YES];
 }
 
+- (void)setReportWriteFailureForTesting:(BOOL)failNextReportWrite {
+  @synchronized(self) {
+    _reportWriteFailureStage = failNextReportWrite
+        ? LFHostDiagnosticsReportWriteFailureBeforeReport
+        : LFHostDiagnosticsReportWriteFailureNone;
+  }
+}
+
+- (void)setReportWriteFailureStageForTesting:
+    (LFHostDiagnosticsReportWriteFailureStage)stage {
+  @synchronized(self) {
+    _reportWriteFailureStage = stage;
+  }
+}
+
 - (void)setDurationLimitNanosecondsForTesting:(uint64_t)limitNS {
   @synchronized(self) {
     _durationLimitNS = limitNS;
@@ -988,6 +1016,12 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
   }
   _failNextWrite = NO;
   return YES;
+}
+
+- (LFHostDiagnosticsReportWriteFailureStage)takeInjectedReportWriteFailure {
+  const LFHostDiagnosticsReportWriteFailureStage stage = _reportWriteFailureStage;
+  _reportWriteFailureStage = LFHostDiagnosticsReportWriteFailureNone;
+  return stage;
 }
 
 - (BOOL)recordStopReason:(LFHostDiagnosticsStopReason)reason
@@ -1900,6 +1934,24 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
       }
       return NO;
     }
+    const LFHostDiagnosticsReportWriteFailureStage reportStage =
+        [self takeInjectedReportWriteFailure];
+    if (reportStage == LFHostDiagnosticsReportWriteFailureBeforeReport ||
+        reportStage ==
+            LFHostDiagnosticsReportWriteFailureBetweenReportWrites) {
+      if (reportStage ==
+          LFHostDiagnosticsReportWriteFailureBetweenReportWrites) {
+        /* Publish report.json first, then fail report.txt; remove it so the
+           failed failure record publishes no partial evidence. */
+        (void)lf_diag_write_atomic(_bundlePath, @"report.json", reportJSON);
+      }
+      [self removePublishedFailureFilesIfPresent];
+      if (error != NULL) {
+        *error = lf_diag_error(LFHostDiagnosticsErrorWriteFailure,
+                               @"The failure report could not be written.");
+      }
+      return NO;
+    }
     if (!lf_diag_write_atomic(_bundlePath, @"report.json", reportJSON) ||
         !lf_diag_write_atomic(_bundlePath, @"report.txt", reportTextData)) {
       [self removePublishedFailureFilesIfPresent];
@@ -1964,6 +2016,13 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
     if ([self takeInjectedWriteFailure]) {
       return [self finalizeFailure:error];
     }
+    const LFHostDiagnosticsReportWriteFailureStage reportStage =
+        [self takeInjectedReportWriteFailure];
+    if (reportStage == LFHostDiagnosticsReportWriteFailureBeforeReport) {
+      /* Before any report file exists: keep the interrupted capture shape
+         (manifest recording, INCOMPLETE, sidecar) and publish nothing. */
+      return [self finalizeFailure:error];
+    }
     if (_eventsDescriptor >= 0) {
       (void)close(_eventsDescriptor);
       _eventsDescriptor = -1;
@@ -2024,6 +2083,13 @@ static BOOL lf_diag_write_new_file(NSString *directory, NSString *name,
         eventsData.length + summaryData.length + reportJSON.length +
                 reportTextData.length >
             kLFDiagMaxBundleBytes) {
+      return [self finalizeFailure:error];
+    }
+    if (reportStage ==
+        LFHostDiagnosticsReportWriteFailureBetweenReportWrites) {
+      /* Publish report.json first, then fail report.txt: the just-written
+         report is removed so no partial pair survives. */
+      (void)lf_diag_write_atomic(_bundlePath, @"report.json", reportJSON);
       return [self finalizeFailure:error];
     }
     if (!lf_diag_write_atomic(_bundlePath, @"report.json", reportJSON) ||
