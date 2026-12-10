@@ -233,7 +233,8 @@ single_bundle() {
 
 verify_bundle() {
   BUNDLE=$1
-  if ! /usr/bin/python3 -B "$SCRIPT_DIR/diagnostics_evidence.py" verify "$BUNDLE"; then
+  if ! /usr/bin/python3 -B "$SCRIPT_DIR/diagnostics_evidence.py" verify "$BUNDLE" \
+      --content-sentinel "$(basename "$FIXTURE")"; then
     fail_mode "verifier rejected bundle $(basename "$BUNDLE")"
   fi
 }
