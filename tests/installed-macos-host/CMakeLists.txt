@@ -1046,9 +1046,9 @@ if(BUILD_TESTING)
         )
         set_tests_properties(native_diagnostics PROPERTIES
           PASS_REGULAR_EXPRESSION "native_diagnostics: result=pass"
-          # Eight serial supervised journeys (success, limit, write-failure,
+          # Nine serial supervised journeys (success, limit, write-failure,
           # interrupt, start-failure, quit-finalize, close-finalize,
-          # open-while-recording) each
+          # open-while-recording, reveal-failure) each
           # allow up to 30 s for a result plus termination/cleanup.
           TIMEOUT 360
           RESOURCE_LOCK native_app

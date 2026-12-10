@@ -360,4 +360,34 @@ assert_complete_bundle "$SECOND_BUNDLE"
 verify_bundle "$FIRST_BUNDLE"
 verify_bundle "$SECOND_BUNDLE"
 
+# The reveal-failure journey drives two captures in one process: a user stop
+# whose saved bundle cannot be revealed, then a write failure whose stopped
+# alert is presented first and whose queued reveal-failure alert is presented
+# after the first sheet dismisses. Assert both bundles and their distinct shapes.
+run_mode reveal-failure
+REVEAL_ROOT=$SCRATCH/root-reveal-failure
+REVEAL_COUNT=$(bundle_count "$REVEAL_ROOT")
+[ "$REVEAL_COUNT" -eq 2 ] || fail_mode "reveal-failure produced $REVEAL_COUNT bundles"
+REVEAL_COMPLETE=0
+REVEAL_INTERRUPTED=0
+for REVEAL_BUNDLE in $(bundles_under "$REVEAL_ROOT"); do
+  REVEAL_STATUS=$(manifest_field "$REVEAL_BUNDLE" status || true)
+  case "$REVEAL_STATUS" in
+    complete)
+      REVEAL_COMPLETE=$((REVEAL_COMPLETE + 1))
+      assert_complete_bundle "$REVEAL_BUNDLE"
+      verify_bundle "$REVEAL_BUNDLE"
+      ;;
+    recording)
+      REVEAL_INTERRUPTED=$((REVEAL_INTERRUPTED + 1))
+      assert_interrupted_bundle "$REVEAL_BUNDLE"
+      ;;
+    *)
+      fail_mode "reveal-failure bundle has unexpected status '$REVEAL_STATUS'"
+      ;;
+  esac
+done
+[ "$REVEAL_COMPLETE" -eq 1 ] || fail_mode "reveal-failure complete bundle count is $REVEAL_COMPLETE"
+[ "$REVEAL_INTERRUPTED" -eq 1 ] || fail_mode "reveal-failure interrupted bundle count is $REVEAL_INTERRUPTED"
+
 printf 'native_diagnostics: result=pass\n'
