@@ -805,6 +805,23 @@ def _validate_metric(metric: Any) -> None:
                 raise ValueError("report-metric-value")
 
 
+def _validate_metric_ordering(metric: dict[str, Any]) -> None:
+    """Check the statistic invariants the writer guarantees.
+
+    ``max_ms`` is the largest sample rounded to milliseconds, so it is never
+    below ``mean_ms`` or ``p95_ms``. ``mean_ms`` may exceed ``p95_ms`` for a
+    distribution whose top 5 percent is far above the rest (nearest-rank p95),
+    so that ordering is not required.
+    """
+    if metric["sample_count"] == 0:
+        return
+    mean = float(metric["mean_ms"])
+    p95 = float(metric["p95_ms"])
+    maximum = float(metric["max_ms"])
+    if maximum < p95 or maximum < mean:
+        raise ValueError("report-timing-mismatch")
+
+
 def _metric_line(prefix: str, metric: dict[str, Any]) -> str:
     if metric["sample_count"] == 0:
         return "%s: no samples" % prefix
@@ -1142,26 +1159,46 @@ def _validate_standalone_report(report: Any) -> None:
     if bounds["events_included"] != min(bounds["events_recorded"],
                                         MAX_REPORT_EVENTS):
         raise ValueError("report-bounds")
-    # The saved report carries only a tail, so a truncated report's full timing
-    # cannot be recomputed from the pair alone. Recompute over the included
-    # events and require the reported summary to be consistent with that
-    # suffix: the summary counts can only be larger than the tail's, the frame
-    # total cannot exceed the number of recorded events, and the dropped-audio
-    # count cannot exceed the recorded events. A fully-included report is
-    # compared exactly.
     if bounds["events_recorded"] == bounds["events_included"]:
+        # Every recorded event is present, so the summary is reproducible
+        # exactly.
         if timing != compute_timing(events):
             raise ValueError("report-timing-mismatch")
     else:
+        # The writer summarises every recorded event, but a saved pair keeps
+        # only the trailing MAX_REPORT_EVENTS events, so the excluded prefix is
+        # not recoverable from the pair. Recompute over the included suffix and
+        # bound the excluded prefix's contribution: each excluded event can add
+        # at most one frame total, one sample per metric, or one dropped-audio
+        # interval, and can remove at most one dropped-audio interval by
+        # carrying the matching audio-submitted event before a retained
+        # audio-output. The reported figure must lie in that sound interval;
+        # anything outside is a tamper. Metric values are additionally checked
+        # against the suffix: the full max cannot be below the suffix max, and
+        # max_ms is the largest of the three reported values. The exact mean and
+        # p95 of a truncated metric are inherently unverifiable from the pair
+        # alone, because the excluded samples are not saved.
         tail_timing = compute_timing(events)
-        if (timing["frame_total"] < tail_timing["frame_total"]
-                or timing["frame_total"] > bounds["events_recorded"]):
+        excluded = bounds["events_recorded"] - bounds["events_included"]
+        if not (tail_timing["frame_total"] <= timing["frame_total"]
+                <= tail_timing["frame_total"] + excluded):
+            raise ValueError("report-timing-mismatch")
+        if not (max(0, tail_timing["dropped_audio_intervals"] - excluded)
+                <= timing["dropped_audio_intervals"]
+                <= tail_timing["dropped_audio_intervals"] + excluded):
             raise ValueError("report-timing-mismatch")
         for _, key in REPORT_METRIC_FIELDS:
-            if timing[key]["sample_count"] < tail_timing[key]["sample_count"]:
+            tail_metric = tail_timing[key]
+            metric = timing[key]
+            if not (tail_metric["sample_count"]
+                    <= metric["sample_count"]
+                    <= tail_metric["sample_count"] + excluded):
                 raise ValueError("report-timing-mismatch")
-        if timing["dropped_audio_intervals"] > bounds["events_recorded"]:
-            raise ValueError("report-timing-mismatch")
+            _validate_metric_ordering(metric)
+            if (tail_metric["sample_count"] > 0
+                    and float(metric["max_ms"])
+                    < float(tail_metric["max_ms"])):
+                raise ValueError("report-timing-mismatch")
 
 
 def verify_saved_pair(directory: str | os.PathLike[str], *,
