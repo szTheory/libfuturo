@@ -133,7 +133,11 @@ FOUNDATION_EXPORT NSString *_Nullable LFHostContentOpenAlertMessage(
 - (void)stopWithCompletion:(nullable LFHostStopCompletion)completion;
 #if defined(LF_HOST_DIAGNOSTICS) && !defined(LF_HOST_SESSION_TESTING)
 /* Install the off-by-default production diagnostics observer. Safe to call at
-   any time; the slot change is serialized against the owner queue. */
+   any time; the slot change is serialized against the owner queue.
+   Delivery: advance, audio, and frame-invalidation callbacks are invoked on
+   the session owner queue. InputReceived may be delivered synchronously on the
+   caller's thread of setInputButtons:, so an observer must synchronize any
+   shared state it reads or writes. */
 - (void)setDiagnosticsObserver:
     (nullable LFHostDiagnosticsObserver)observer;
 #endif
