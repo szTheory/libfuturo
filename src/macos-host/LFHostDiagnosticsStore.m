@@ -11,10 +11,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-/* Mirrors the host's read-only incomplete scan: a fail-closed private-entry
-   check and a bounded manifest read. Provenance: the same rules are used in
-   src/macos-host/LFHostApplication.m for the recovery scan. */
-static const NSUInteger kLFStoreScanMaxEntries = 100U;
+/* The store enumerates every entry so delete-all and prune never stop early
+   on a large or cluttered root; only a fail-closed private-entry check and a
+   bounded manifest read gate which entries count as bundles. */
 static const off_t kLFStoreManifestMaxBytes = 512 * 1024;
 
 #if defined(LF_MACOS_HOST_TESTING)
@@ -198,11 +197,8 @@ static unsigned long long lf_store_measure_tree(const char *path) {
     return @[];
   }
   NSMutableArray<NSURL *> *matches = [NSMutableArray array];
-  NSUInteger seen = 0U;
   struct dirent *entry = NULL;
-  while ((entry = readdir(directory)) != NULL &&
-         seen < kLFStoreScanMaxEntries) {
-    ++seen;
+  while ((entry = readdir(directory)) != NULL) {
     const char *name = entry->d_name;
     if (name[0] == '.' || name[0] == '\0') {
       continue;
