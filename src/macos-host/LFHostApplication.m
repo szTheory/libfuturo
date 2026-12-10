@@ -1675,6 +1675,8 @@ cleanup:
   NSURL *_diagnosticsLastBundleURL;
   BOOL _diagnosticsLastFinalizeSucceeded;
   void (^_diagnosticsRevealRecorder)(NSString *path);
+  BOOL _hasPendingDiagnosticsAlert;
+  LFDiagnosticsAlertKind _pendingDiagnosticsAlertKind;
 #endif
 #if defined(LF_HOST_PROFILE_PAL)
   NSMenuItem *_palCapabilitiesMenuItem;
@@ -5081,16 +5083,17 @@ cleanup:
   }
   [self refreshDiagnosticsFooter];
   if (finalized) {
-    if (announce) {
+    /* Reveal first, then announce only if the reveal succeeded; a failed reveal
+       presents the reveal-failure alert, which is the feedback. */
+    const BOOL revealed =
+        reveal ? [self revealDiagnosticsBundleURL:bundleURL] : NO;
+    if (announce && revealed) {
       NSString *text = (reason == LFHostDiagnosticsStopUser ||
                         reason == LFHostDiagnosticsStopQuit)
                            ? @"Diagnostics saved. Showing the bundle in Finder."
                            : @"Diagnostics stopped at the capture limit. Saved and shown in Finder.";
       [self postAccessibilityAnnouncement:text
                                  priority:NSAccessibilityPriorityMedium];
-    }
-    if (reveal) {
-      [self revealDiagnosticsBundleURL:bundleURL];
     }
   } else {
     [self presentDiagnosticsAlert:LFDiagnosticsAlertWriteFailure];
@@ -5308,7 +5311,14 @@ cleanup:
 }
 
 - (void)presentDiagnosticsAlert:(LFDiagnosticsAlertKind)kind {
-  if (_window == nil || _errorAlert != nil) {
+  if (_window == nil) {
+    return;
+  }
+  if (_errorAlert != nil) {
+    /* Queue the newest failure kind instead of silently dropping it; it is
+       presented after the current sheet dismisses. */
+    _pendingDiagnosticsAlertKind = kind;
+    _hasPendingDiagnosticsAlert = YES;
     return;
   }
   NSAlert *alert = [[NSAlert alloc] init];
@@ -5358,6 +5368,12 @@ cleanup:
                  }
                  [strongSelf updateOpenAction];
                  [strongSelf restoreGameViewFocus];
+                 if (strongSelf->_hasPendingDiagnosticsAlert) {
+                   const LFDiagnosticsAlertKind pending =
+                       strongSelf->_pendingDiagnosticsAlertKind;
+                   strongSelf->_hasPendingDiagnosticsAlert = NO;
+                   [strongSelf presentDiagnosticsAlert:pending];
+                 }
                }];
 }
 #endif
