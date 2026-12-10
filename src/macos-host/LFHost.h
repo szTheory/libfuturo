@@ -146,6 +146,10 @@ FOUNDATION_EXPORT NSString *_Nullable LFHostContentOpenAlertMessage(
    diagnostics was inactive, plus that bounded byte count. Never a path. */
 @property(nonatomic, readonly, copy, nullable) NSString *contentDigest;
 @property(nonatomic, readonly) NSUInteger contentByteLength;
+/* The active profile's real identity (profile_id · core_id · build_id),
+   formatted from the lf_profile this session opened. Nil until an open
+   succeeds or when the profile exposes no identity fields. */
+@property(nonatomic, readonly, copy, nullable) NSString *diagnosticsProfileIdentity;
 #endif
 @end
 

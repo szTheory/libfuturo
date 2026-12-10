@@ -98,6 +98,13 @@ typedef void (^LFHostSessionResultMutation)(lf_run_result *result);
 - (BOOL)setBatterySaveRootURLForTesting:(NSURL *)rootURL;
 - (void)copyBatteryMediaForTestingWithCompletion:
     (LFHostSessionBatteryMediaCompletion)completion;
+#if defined(LF_HOST_DIAGNOSTICS)
+/* Exercises the exact formatter the production diagnostics start path uses,
+   against a caller-supplied profile record, so a non-launchable profile route
+   can still prove identity derivation from real profile fields. */
+- (nullable NSString *)diagnosticsProfileIdentityForProfileForTesting:
+    (const lf_profile *)profile;
+#endif
 @end
 
 NS_ASSUME_NONNULL_END

@@ -289,6 +289,33 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
 }
 
 
+#if defined(LF_HOST_DIAGNOSTICS)
+/* Formats the session's opened profile identity from its real fields. Nil
+   components are omitted so a profile with a partial identity still yields a
+   bounded string instead of a placeholder. Never invents core or version
+   values: every component comes from the lf_profile the core reported. */
+static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile) {
+  if (profile == NULL) {
+    return nil;
+  }
+  NSMutableArray<NSString *> *parts = [NSMutableArray arrayWithCapacity:3U];
+  const char *fields[3] = {profile->profile_id, profile->core_id,
+                           profile->build_id};
+  for (NSUInteger index = 0U; index < 3U; ++index) {
+    if (fields[index] == NULL) {
+      continue;
+    }
+    NSString *value = [NSString stringWithUTF8String:fields[index]];
+    if (value.length > 0U) {
+      [parts addObject:value];
+    }
+  }
+  return parts.count > 0U
+             ? [parts componentsJoinedByString:@" · "]
+             : nil;
+}
+#endif
+
 @implementation LFHostSession {
   dispatch_queue_t _queue;
   dispatch_queue_t _callbackQueue;
@@ -467,6 +494,21 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
     return _retainedContentByteLength;
   }
 }
+
+- (NSString *)diagnosticsProfileIdentity {
+  lf_profile profile = {0};
+  @synchronized(self) {
+    profile = _profile;
+  }
+  return lf_host_diagnostics_profile_identity(&profile);
+}
+
+#if defined(LF_HOST_SESSION_TESTING)
+- (NSString *)diagnosticsProfileIdentityForProfileForTesting:
+    (const lf_profile *)profile {
+  return lf_host_diagnostics_profile_identity(profile);
+}
+#endif
 
 - (void)setDiagnosticsObserver:
 #if defined(LF_HOST_SESSION_TESTING)

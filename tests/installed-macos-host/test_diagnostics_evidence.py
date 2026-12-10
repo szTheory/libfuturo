@@ -42,23 +42,27 @@ def png_image(width=WIDTH, height=HEIGHT, seed=0):
         chunk(b"IEND", b"")))
 
 
-def event(seq, event_type, advance=1, frame=1, callback=None):
+def event(seq, event_type, advance=1, frame=1, callback=None,
+          monotonic_ns=None):
     return {
         "event_seq": seq,
         "event_type": event_type,
-        "monotonic_ns": seq * 1000,
+        "monotonic_ns": seq * 1000 if monotonic_ns is None else monotonic_ns,
         "guest_advance_id": advance,
         "guest_frame_sequence": frame,
         "host_callback_id": callback,
     }
 
 
-def frame_record(boundary, checkpoint, png, advance=1, callback=None):
+def frame_record(boundary, checkpoint, png, advance=1, callback=None,
+                 monotonic_ns=None):
+    if monotonic_ns is None:
+        monotonic_ns = 1000 if boundary == "core" else 2000
     return {
         "artifact_id": "%s-%02d" % (boundary, checkpoint),
         "file": "frames/%s-frame-%02d.png" % (boundary, checkpoint),
         "boundary": boundary,
-        "monotonic_ns": 1000 if boundary == "core" else 2000,
+        "monotonic_ns": monotonic_ns,
         "guest_advance_id": advance,
         "guest_frame_sequence": advance,
         "host_callback_id": callback,
@@ -128,12 +132,17 @@ def summary(manifest_value, events, frames):
 def complete_with_frames():
     core_png = png_image()
     app_png = png_image()
-    events = [event(1, "input-received"), event(2, "frame-output")]
+    events = [
+        event(1, "input-received"),
+        event(2, "frame-output"),
+        event(3, "render-started", callback=7),
+        event(4, "render-completed", callback=7, monotonic_ns=4000),
+    ]
     records = [
         frame_record("core", 1, core_png),
-        frame_record("app", 1, app_png, callback=7),
+        frame_record("app", 1, app_png, callback=7, monotonic_ns=4000),
     ]
-    value = manifest()
+    value = manifest(events=4)
     document = {
         "schema_version": 1,
         "events": events,
@@ -142,7 +151,7 @@ def complete_with_frames():
     }
     return {
         "manifest.json": json.dumps(value).encode("utf-8"),
-        "summary.txt": summary(value, 2, 2).encode("utf-8"),
+        "summary.txt": summary(value, 4, 2).encode("utf-8"),
         "events.json": json.dumps(document).encode("utf-8"),
         "frames/core-frame-01.png": core_png,
         "frames/app-frame-01.png": app_png,
@@ -225,7 +234,7 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
     def test_complete_with_frames_passes(self):
         result = self.verify(complete_with_frames())
         self.assertTrue(result["complete"])
-        self.assertEqual(result["events"], 2)
+        self.assertEqual(result["events"], 4)
         self.assertEqual(result["frames"], 2)
 
     def test_complete_zero_frames_passes(self):
@@ -251,9 +260,9 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
 
     def test_stopped_at_limit_summary_passes(self):
         files = complete_with_frames()
-        value = manifest(status="stopped-at-limit", limit="duration")
+        value = manifest(status="stopped-at-limit", limit="duration", events=4)
         files["manifest.json"] = json.dumps(value).encode("utf-8")
-        files["summary.txt"] = summary(value, 2, 2).encode("utf-8")
+        files["summary.txt"] = summary(value, 4, 2).encode("utf-8")
         document = json.loads(files["events.json"])
         document["capture_status"] = "stopped-at-limit"
         files["events.json"] = json.dumps(document).encode("utf-8")
@@ -412,7 +421,7 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
         value["content"]["sha256"] = "a" * 52 + "123456789012"
         self.assertIsNotNone(DIGIT_RUN.search(value["content"]["sha256"]))
         files["manifest.json"] = json.dumps(value).encode("utf-8")
-        files["summary.txt"] = summary(value, 2, 2).encode("utf-8")
+        files["summary.txt"] = summary(value, 4, 2).encode("utf-8")
         files["events.json"] = json.dumps(document).encode("utf-8")
         files["frames/core-frame-01.png"] = core_png
         result = self.verify(files)
@@ -578,6 +587,61 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
         record["extra"] = 1
         with self.assertRaisesRegex(ValueError, "event-fields"):
             de._validate_event_records([record])
+
+    def test_render_events_require_host_callback(self):
+        for event_type in ("render-started", "render-completed"):
+            with self.assertRaisesRegex(ValueError, "event-render-identity"):
+                de._validate_event_records(
+                    [event(1, event_type, callback=None)])
+            de._validate_event_records(
+                [event(1, event_type, callback=3)])
+
+    def test_render_events_require_guest_identity(self):
+        with self.assertRaisesRegex(ValueError, "event-render-identity"):
+            de._validate_event_records(
+                [event(1, "render-started", advance=1, frame=2, callback=3)])
+
+    def test_duplicate_frame_output_for_one_advance_rejected(self):
+        events = [event(1, "frame-output"), event(2, "frame-output")]
+        with self.assertRaisesRegex(ValueError, "event-lifecycle-duplicate"):
+            de._validate_event_records(events)
+
+    def test_duplicate_lifecycle_event_rejected(self):
+        events = [event(1, "advance-started"), event(2, "advance-started")]
+        with self.assertRaisesRegex(ValueError, "event-lifecycle-duplicate"):
+            de._validate_event_records(events)
+
+    def test_out_of_order_monotonic_ns_rejected(self):
+        events = [
+            event(1, "advance-started", monotonic_ns=5000),
+            event(2, "input-received", monotonic_ns=4000),
+        ]
+        with self.assertRaisesRegex(ValueError, "event-time-order"):
+            de._validate_event_records(events)
+
+    def test_app_frame_requires_positive_callback(self):
+        with self.assertRaisesRegex(ValueError, "frame-app-callback"):
+            de._validate_frame_record_shapes(
+                [frame_record("app", 1, png_image(), callback=None)])
+
+    def test_app_frame_must_match_render_completed(self):
+        files = complete_with_frames()
+        document = json.loads(files["events.json"])
+        for item in document["events"]:
+            if item["event_type"] == "render-completed":
+                item["monotonic_ns"] = 9999
+        files["events.json"] = json.dumps(document).encode("utf-8")
+        self.assert_rejected(files, "frame-event-link")
+
+    def test_manifest_with_different_profile_accepted(self):
+        # The verifier must not pin the experimental NES identity: another
+        # product's real profile string is a valid bounded manifest identity.
+        files = complete_with_frames()
+        value = json.loads(files["manifest.json"])
+        value["profile"] = "Muhtari NTSC · muhtari-ntsc-v1 · Muhtari v0.1"
+        files["manifest.json"] = json.dumps(value).encode("utf-8")
+        files["summary.txt"] = summary(value, 4, 2).encode("utf-8")
+        self.assertTrue(self.verify(files)["complete"])
 
 
 if __name__ == "__main__":
