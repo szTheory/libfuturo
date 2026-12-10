@@ -409,8 +409,10 @@ crash between the renames can briefly leave a mixed pair or hidden
 staging/backup files. The saved pair carries the same digest and bounded byte
 length as the bundle pair, and the action performs no upload or network action.
 
-At most 10 diagnostics bundles are retained. Pruning runs before a new bundle
-is created: oldest finalized bundles are pruned first, and incomplete bundles
+At most 10 diagnostics bundles are retained. Pruning runs after the new bundle
+is created and its writer is known to have initialized, so a failed start never
+removes older evidence without a replacement.
+Oldest finalized bundles are pruned first, and incomplete bundles are pruned
 only after every finalized bundle is gone. The inspected bundle is never
 pruned, and pruning is silent: it posts no announcement and changes no footer
 text.
