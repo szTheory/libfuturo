@@ -6673,16 +6673,44 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   NSDictionary<NSString *, id> *result =
       [LFHostDiagnosticsStore deleteAllBundlesUnderRootURL:rootURL];
   [self disarmDeleteAll];
-  /* Clear every cached source so Copy, Save, and Inspect immediately reflect
-     the deletion. */
-  @synchronized(self) {
-    _lastSupportReportBundleURL = nil;
-    _lastOpenFailureBundleURL = nil;
-    _diagnosticsLastBundleURL = nil;
+  /* A partial or all-failed delete leaves bundles behind. Refresh the cached
+     sources from the surviving state instead of clearing them, so Copy, Save,
+     and Inspect remain usable while evidence remains and the inspected bundle
+     keeps its prune protection. */
+  NSArray<NSURL *> *remainingIncomplete =
+      rootURL != nil ? [self incompleteDiagnosticsBundlesAtRoot:rootURL] : @[];
+  _incompleteDiagnosticsBundleURLs = remainingIncomplete;
+  NSMutableArray<NSURL *> *remainingOffers = [NSMutableArray array];
+  for (NSURL *queuedURL in _incompleteDiagnosticsOfferQueue) {
+    NSString *queuedPath = [queuedURL.path stringByStandardizingPath];
+    for (NSURL *survivingURL in remainingIncomplete) {
+      if ([queuedPath
+              isEqualToString:[survivingURL.path stringByStandardizingPath]]) {
+        [remainingOffers addObject:queuedURL];
+        break;
+      }
+    }
   }
-  _incompleteDiagnosticsBundleURLs = @[];
-  [_incompleteDiagnosticsOfferQueue removeAllObjects];
-  _inspectedDiagnosticsBundleURL = nil;
+  _incompleteDiagnosticsOfferQueue = remainingOffers;
+  NSFileManager *fileManager = NSFileManager.defaultManager;
+  @synchronized(self) {
+    if (_lastSupportReportBundleURL != nil &&
+        ![fileManager fileExistsAtPath:_lastSupportReportBundleURL.path]) {
+      _lastSupportReportBundleURL = nil;
+    }
+    if (_lastOpenFailureBundleURL != nil &&
+        ![fileManager fileExistsAtPath:_lastOpenFailureBundleURL.path]) {
+      _lastOpenFailureBundleURL = nil;
+    }
+    if (_diagnosticsLastBundleURL != nil &&
+        ![fileManager fileExistsAtPath:_diagnosticsLastBundleURL.path]) {
+      _diagnosticsLastBundleURL = nil;
+    }
+    if (_inspectedDiagnosticsBundleURL != nil &&
+        ![fileManager fileExistsAtPath:_inspectedDiagnosticsBundleURL.path]) {
+      _inspectedDiagnosticsBundleURL = nil;
+    }
+  }
   [self refreshIncompleteDiagnosticsMenu];
   [self postAccessibilityAnnouncement:
             [self deleteResultAnnouncementForResult:result]
@@ -8677,13 +8705,19 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         NSFileManager *manager = [NSFileManager defaultManager];
         const BOOL failedExists = [manager fileExistsAtPath:failedPath];
         const BOOL rootExists = [manager fileExistsAtPath:rootURL.path];
+        /* A partial delete must not clear the inspected bundle protection while
+           the surviving bundle remains on disk. */
+        const BOOL inspectedPreserved =
+            _inspectedDiagnosticsBundleURL != nil &&
+            [[_inspectedDiagnosticsBundleURL.path stringByStandardizingPath]
+                isEqualToString:[failedPath stringByStandardizingPath]];
         const BOOL idleAndEnabled =
             !_deleteAllArmed &&
             [_deleteAllMenuItem.title
                 isEqualToString:@"Delete All Local Diagnostics…"] &&
             [self validateMenuItem:_deleteAllMenuItem];
         if (!partialAnnounced || !failedExists || !rootExists ||
-            !idleAndEnabled) {
+            !inspectedPreserved || !idleAndEnabled) {
           [self finishDiagnosticsTestWithSuccess:NO];
           return;
         }
