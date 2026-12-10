@@ -1,5 +1,21 @@
 # Native macOS player milestones
 
+## v1.5 Player Repro and Diagnostics (Shipped: 2026-12-09)
+
+**Phases completed:** 3 phases, 8 plans, 17 tasks
+
+**Key accomplishments:**
+- The installed NES test app now emits an attributable three-checkpoint replay report beside an independent relocated-package result.
+- The relocated public consumer and installed test app now replay the same supplied NES scenario and compare independently attributed guest observations.
+- Installed NES replay now produces bounded, correlated event and frame evidence while preserving independent correctness checks.
+- Failed NES replays now preserve compact local diagnostics, and native CI uploads the same validated bundle for three days.
+- Always-compiled, off-by-default diagnostics writer and LFHostSession observer seam that turn Phase 14's test-only evidence mechanics into a production capture path, with a private bundle, JSONL sidecar, atomic finalize, and at-open content digest.
+- Opt-in Game-menu diagnostics with a footer recording indicator, exact approved alerts and announcements, finalize-on-open/quit, deterministic core/app frame pairs, and a seven-journey supervised native CTest that the Phase 15 verifier accepts.
+- A stdlib-only Python oracle that accepts exactly the three diagnostics bundle shapes `LFHostDiagnostics` can emit and rejects every malformed, over-limit, non-private, foreign, or privacy-leaking variant, wired into the installed-host CTest suite as `diagnostics_evidence_contract`.
+- The product-boundary checker now proves the shipped player exposes the diagnostics controls and approved copy, rejects the diagnostics test route, compiles LFHostDiagnostics.m with LF_HOST_DIAGNOSTICS only, and links no screen-capture or network surface; the maintainer guide states the local, bounded, redacted contract and the docs gate pins each fact.
+
+---
+
 ## v1.4 Experimental Nesturbator Support in the macOS Player (Complete: 2026-12-07)
 
 **Phases completed:** 2 phases, 6 plans, 11 tasks

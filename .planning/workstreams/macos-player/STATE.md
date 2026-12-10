@@ -2,20 +2,20 @@
 gsd_state_version: "1.0"
 milestone: v1.5
 milestone_name: Player Repro and Diagnostics
-current_phase: 15
 current_plan: 4
-status: completed
+status: Awaiting next milestone
 stopped_at: Phase 15 complete — all phases complete
-last_updated: "2026-12-10T01:00:18.310Z"
+last_updated: "2026-12-10T01:57:20.120Z"
 last_activity: 2026-12-09
-last_activity_desc: Phase 15 complete
-state_head: ae78e53fa9176617bfe9132d4b877afccb9a27f4
+last_activity_desc: Milestone v1.5 completed and archived
+state_head: 273885d75e67b1543e05aef16a4bb7aa182c9d67
 progress:
   total_phases: 3
   completed_phases: 3
   total_plans: 8
   completed_plans: 8
   percent: 100
+current_phase: 15
 ---
 
 # Project State
@@ -31,18 +31,17 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 
 ## Current Position
 
-Phase: 15
-Plan: Not started
-Status: All phases complete
-Last activity: 2026-12-09 — Phase 15 complete
-
+Phase: Milestone v1.5 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-12-09 — Milestone v1.5 completed and archived
 
 ## Progress
 
 **Progress:** [██████████] 100%
-**Phases Complete:** 2 of 3
-**Plans Complete:** 7 of 8 total v1.5 plans; Phases 13 and 14 complete.
-**Current Plan:** 4
+**Phases Complete:** 3 of 3
+**Plans Complete:** 8 of 8 total v1.5 plans.
+**Current Plan:** —
 
 ## Performance Metrics
 
@@ -173,7 +172,8 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 
 ## Operator Next Steps
 
-After the maintainer approves the roadmap, run `$gsd-autonomous --ws macos-player` to plan and execute the v1.5 phases, starting with Phase 13.
+
+- Start the next milestone with /gsd-new-milestone
 
 
 ## Deferred Items
