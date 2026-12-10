@@ -39,6 +39,35 @@ NS_ASSUME_NONNULL_BEGIN
               leavingAtMost:(NSUInteger)maximum
                 protecting:(nullable NSArray<NSURL *> *)protectedURLs;
 
+/* Deletes every real bundle directory directly beneath rootURL, finalized and
+   incomplete, then removes the root only when it holds no non-dot entries.
+   Each bundle is removed whole (rename to a hidden quarantine, physical walk),
+   never following a symlink. A per-bundle failure does not abort the rest.
+
+   Returns a dictionary with the unsigned-integer keys:
+     removed           - bundles fully removed
+     failed            - bundles that could not be removed and remain in place
+     bytes             - summed logical st_size of regular files, counted only
+                         for fully removed bundles
+     incomplete_removed - removed bundles that were not finalized
+   An absent root is a no-op. Non-bundle files, private non-bundle directories,
+   and the root itself are never removed recursively. */
++ (NSDictionary<NSString *, id> *)deleteAllBundlesUnderRootURL:
+    (nullable NSURL *)rootURL;
+
+#if defined(LF_MACOS_HOST_TESTING)
+/* Forces the named bundles to fail deletion without being removed, exercising
+   partial-failure reporting. Names are consumed only by delete-all, not prune. */
++ (void)setDeleteFailureBundleNamesForTesting:
+    (nullable NSSet<NSString *> *)names;
+
+/* The same regular-file byte total the delete-all result reports for one
+   bundle, so a journey can assert an exact announcement without re-deriving the
+   walk. Returns 0 for a missing or unreadable bundle. */
++ (unsigned long long)regularFileByteTotalUnderBundleURLForTesting:
+    (nullable NSURL *)bundleURL;
+#endif
+
 #if defined(LF_MACOS_HOST_TESTING)
 /* Forces the next prune to fail the physical deletion of the quarantine for the
    bundle with this last-path-component name, exercising the restore-on-failure

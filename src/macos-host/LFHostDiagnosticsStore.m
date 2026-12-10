@@ -19,6 +19,7 @@ static const off_t kLFStoreManifestMaxBytes = 512 * 1024;
 
 #if defined(LF_MACOS_HOST_TESTING)
 static NSString *gLFStoreForcedFailureBundleName = nil;
+static NSSet<NSString *> *gLFStoreDeleteFailureBundleNames = nil;
 #endif
 
 static BOOL lf_store_private_entry(NSString *path, BOOL requireDirectory) {
@@ -149,6 +150,34 @@ static BOOL lf_store_remove_bundle(NSString *bundlePath) {
     return NO;
   }
   return YES;
+}
+
+#if defined(LF_MACOS_HOST_TESTING)
+static BOOL lf_store_delete_should_fail(NSString *bundleName) {
+  return gLFStoreDeleteFailureBundleNames != nil &&
+         [gLFStoreDeleteFailureBundleNames containsObject:bundleName];
+}
+#endif
+
+/* Sums the logical st_size of every regular file in a bundle without following
+   symlinks. Physical symlink entries are reported as leaves and contribute no
+   regular-file bytes. */
+static unsigned long long lf_store_measure_tree(const char *path) {
+  char *paths[2] = {(char *)path, NULL};
+  FTS *stream = fts_open(paths, FTS_PHYSICAL | FTS_NOCHDIR, NULL);
+  if (stream == NULL) {
+    return 0U;
+  }
+  unsigned long long total = 0U;
+  FTSENT *entry = NULL;
+  while ((entry = fts_read(stream)) != NULL) {
+    if (entry->fts_info == FTS_F && entry->fts_statp != NULL &&
+        entry->fts_statp->st_size > 0) {
+      total += (unsigned long long)entry->fts_statp->st_size;
+    }
+  }
+  (void)fts_close(stream);
+  return total;
 }
 
 @implementation LFHostDiagnosticsStore
@@ -297,6 +326,84 @@ static BOOL lf_store_remove_bundle(NSString *bundlePath) {
     }
   }
   return removed;
+}
+
+#if defined(LF_MACOS_HOST_TESTING)
++ (void)setDeleteFailureBundleNamesForTesting:
+    (NSSet<NSString *> *)names {
+  gLFStoreDeleteFailureBundleNames = [names copy];
+}
+
++ (unsigned long long)regularFileByteTotalUnderBundleURLForTesting:
+    (NSURL *)bundleURL {
+  if (bundleURL == nil) {
+    return 0U;
+  }
+  return lf_store_measure_tree(bundleURL.path.fileSystemRepresentation);
+}
+#endif
+
++ (NSDictionary<NSString *, id> *)deleteAllBundlesUnderRootURL:
+    (NSURL *)rootURL {
+  NSUInteger removed = 0U;
+  NSUInteger failed = 0U;
+  NSUInteger incompleteRemoved = 0U;
+  unsigned long long bytes = 0U;
+  if (rootURL != nil) {
+    NSArray<NSURL *> *bundles = [self bundleURLsUnderRootURL:rootURL];
+    for (NSURL *bundleURL in bundles) {
+      NSString *name = bundleURL.lastPathComponent;
+      const unsigned long long bundleBytes =
+          lf_store_measure_tree(bundleURL.path.fileSystemRepresentation);
+      const BOOL finalized = [self bundleURLIsFinalized:bundleURL];
+      BOOL deleted = NO;
+#if defined(LF_MACOS_HOST_TESTING)
+      if (lf_store_delete_should_fail(name)) {
+        deleted = NO;
+      } else
+#endif
+      {
+        deleted = lf_store_remove_bundle(bundleURL.path);
+      }
+      if (deleted) {
+        ++removed;
+        bytes += bundleBytes;
+        if (!finalized) {
+          ++incompleteRemoved;
+        }
+      } else {
+        ++failed;
+      }
+    }
+    /* Remove the root only when it holds no non-dot entries. Never recurse
+       into it: unknown files and directories keep it in place. */
+    DIR *directory = opendir(rootURL.path.fileSystemRepresentation);
+    if (directory != NULL) {
+      BOOL empty = YES;
+      struct dirent *entry = NULL;
+      while ((entry = readdir(directory)) != NULL) {
+        const char *entryName = entry->d_name;
+        if (entryName[0] == '\0' ||
+            (entryName[0] == '.' && entryName[1] == '\0') ||
+            (entryName[0] == '.' && entryName[1] == '.' &&
+             entryName[2] == '\0')) {
+          continue;
+        }
+        empty = NO;
+        break;
+      }
+      (void)closedir(directory);
+      if (empty) {
+        (void)rmdir(rootURL.path.fileSystemRepresentation);
+      }
+    }
+  }
+  return @{
+    @"removed" : @(removed),
+    @"failed" : @(failed),
+    @"bytes" : @(bytes),
+    @"incomplete_removed" : @(incompleteRemoved),
+  };
 }
 
 @end
