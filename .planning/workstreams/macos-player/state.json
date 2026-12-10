@@ -1,28 +1,33 @@
 {
   "contract": "1.0.0",
   "flavor": "core",
-  "milestone": "v1.6",
+  "milestone": "v1.6 — Shareable Player Support Reports",
   "phases": [
     {
-      "number": "13",
-      "name": "Deterministic NES Replay",
-      "status": "complete"
+      "number": "16",
+      "name": "Failure-Path Evidence Capture",
+      "status": "pending"
     },
     {
-      "number": "14",
-      "name": "Correlated Replay and CI Evidence",
-      "status": "complete"
+      "number": "17",
+      "name": "Support Report Generation and Copy",
+      "status": "pending"
     },
     {
-      "number": "15",
-      "name": "Local Player Diagnostics",
-      "status": "complete"
+      "number": "18",
+      "name": "Save, Retention, and Verification",
+      "status": "pending"
+    },
+    {
+      "number": "19",
+      "name": "Product Boundary and Documentation Closure",
+      "status": "pending"
     }
   ],
   "next": {
-    "command": "/gsd-discuss-phase",
-    "label": "Discuss the first phase",
-    "reason": "Project initialized — plan your first phase"
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step",
+    "reason": "Phase 1 of 4 · 0% · executing"
   },
-  "updated_at": "2026-12-10T02:26:32.694Z"
+  "updated_at": "2026-12-10T04:47:58.900Z"
 }
