@@ -188,6 +188,14 @@ check_docs() {
   require_doc_text 'no background capture'
   require_doc_text 'INCOMPLETE'
   require_doc_text 'best effort'
+  # Failure-record and abnormal-exit recovery surfaces.
+  require_doc_text 'content-read'
+  require_doc_text 'profile-rejection'
+  require_doc_text 'session-create'
+  require_doc_text 'incomplete in-app evidence'
+  require_doc_text 'not a crash report'
+  require_doc_text 'one offer per bundle'
+  require_doc_text 'Inspect Incomplete Diagnostics'
   if grep -Eq '^open .*--args.*--content|--args[[:space:]]+--content' \
       "$DOC_PATH"; then
     fail "product documentation contains a content-argument launch recipe"
