@@ -112,7 +112,7 @@ Plans:
 3. After confirmation, the player deletes all local diagnostics from the menu and reports what was removed.
 4. The canonical installed-player route proves report generation, failure-path capture, clipboard and save output, pruning, and delete-all through injectable seams; its contract verifier accepts the new record shapes and rejects malformed, over-limit, foreign, or privacy-leaking variants.
 
-**Plans:** 2/3 plans executed
+**Plans:** 3/3 plans executed
 
 Plans:
 **Wave 1**
@@ -122,7 +122,7 @@ Plans:
 - [x] 18-02-PLAN.md — Retention store and prune before capture start and failure-record creation, protecting the inspected bundle.
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 18-03-PLAN.md — Two-step delete-all with partial-failure reporting, canonical route closure, verifier reject matrix, and in-phase docs pins.
+- [x] 18-03-PLAN.md — Two-step delete-all with partial-failure reporting, canonical route closure, verifier reject matrix, and in-phase docs pins.
 
 **UI hint**: yes
 
@@ -151,5 +151,5 @@ Plans:
 |-------|----------------|--------|-----------|
 | 16. Failure-Path Evidence Capture | 3/3 | Complete    | 2026-12-10 |
 | 17. Support Report Generation and Copy | 3/3 | Complete    | 2026-12-10 |
-| 18. Save, Retention, and Verification | 2/3 | In Progress | - |
+| 18. Save, Retention, and Verification | 3/3 | In Progress | - |
 | 19. Product Boundary and Documentation Closure | 0/TBD | Not started | - |

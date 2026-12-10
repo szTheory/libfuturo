@@ -5,17 +5,17 @@ milestone_name: Shareable Player Support Reports
 current_phase: 18
 current_phase_name: Save, Retention, and Verification
 current_plan: 3
-status: executing
-stopped_at: Completed 18-02-PLAN.md
-last_updated: "2026-12-10T20:02:45.064Z"
+status: verifying
+stopped_at: Completed 18-03-PLAN.md
+last_updated: "2026-12-10T20:23:08.084Z"
 last_activity: 2026-12-10
 last_activity_desc: Phase 18 execution started
-state_head: 26ce4f2827dccb0031d478a211b80dc0526cc81f
+state_head: c7cf3718afea75fac1c85628a65a36a0d4a418ce
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 9
-  completed_plans: 8
+  completed_plans: 9
   percent: 50
 ---
 
@@ -34,7 +34,7 @@ Keep AWS identifiers, account details, credentials, raw output, and certificate 
 
 Phase: 18 (Save, Retention, and Verification) — EXECUTING
 Plan: 3 of 3
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-12-10 — Phase 18 execution started
 
 
@@ -72,11 +72,12 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 | Phase 17 P03 | not-measured | 3 tasks | 9 files |
 | Phase 18 P01 | not-measured | 3 tasks | 9 files |
 | Phase 18 P02 | not-measured | 2 tasks | 7 files |
+| Phase 18 P03 | not-measured | 3 tasks | 10 files |
 
 ## Session Continuity
 
-**Last session:** 2026-12-10T20:02:44.783Z
-**Stopped At:** Completed 18-02-PLAN.md
+**Last session:** 2026-12-10T20:22:59.513Z
+**Stopped At:** Completed 18-03-PLAN.md
 **Resume File:** None
 **Next actor:** Executor for Phase 18
 **Next command:** $gsd-execute-phase 18 --ws macos-player
@@ -149,6 +150,8 @@ The Phase 5 Plan 05-01 run took 46 minutes (2 tasks, 8 files). The [v1.1 phase v
 - [Phase 18]: Save publishes the report pair with one exclusive directory rename for a new folder and staged backups with rollback for an existing folder; the save panel result is treated as the destination folder path.
 - [Phase 18]: Retention prunes to nine existing bundles before both capture start and failure-record creation, so the absolute cap is ten for either path.
 - [Phase 18]: Whole-bundle removal renames to a hidden quarantine, deletes with FTS_PHYSICAL, and restores the original name on failure; non-bundle files and the root are never touched.
+- [Phase 18]: Delete-all removes enumerated real bundles only, sums regular-file bytes for fully removed bundles, and rmdir's the root only when empty.
+- [Phase 18]: Arm state is in-process and disarms on Start/Stop, Inspect, Copy, Save, and capture start; verify-save validates failure reports with the failure-event shape.
 
 ## Verified Evidence and Remaining Gates
 

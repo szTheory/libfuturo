@@ -27,7 +27,7 @@ Requirements for Shareable Player Support Reports. Each maps to a roadmap phase.
 ### Retention
 
 - [x] **RET-01**: Starting a capture prunes older bundles so at most 10 are retained, never deleting the bundle just created or one the user is inspecting.
-- [ ] **RET-02**: A user can delete all local diagnostics from the player menu with confirmation, and the action reports what was removed.
+- [x] **RET-02**: A user can delete all local diagnostics from the player menu with confirmation, and the action reports what was removed.
 
 ### Privacy and Checks
 
@@ -68,7 +68,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | SHR-01 | Phase 17 | Complete |
 | SHR-02 | Phase 18 | Complete |
 | RET-01 | Phase 18 | Complete |
-| RET-02 | Phase 18 | Pending |
+| RET-02 | Phase 18 | Complete |
 | PRIV-03 | Phase 17 | Complete |
 | VER-01 | Phase 18 | Complete |
 | VER-02 | Phase 19 | Pending |
