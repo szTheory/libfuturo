@@ -39,10 +39,10 @@ key-files:
 key-decisions:
   - "Pin the excluded-surface facts with unique phrases (for example 'no screen capture, no system screen-recording permission') so a pre-existing line cannot satisfy a new pin"
   - "Prove launch idleness by requiring exactly one _objc_msgSend$startDiagnosticsCapture reference, inside toggleDiagnostics:, and none in applicationDidFinishLaunching: or startHost"
-  - "Add exactly four calibration mutations (missing support copy, stripped support selector, reintroduced crash handler, launch-time capture) for 19 total"
+  - "Add exactly four calibration mutations (missing support copy, stripped support selector, reintroduced crash handler, launch-time capture) for 19 total; the code-review fix adds a symbol-table, a toggle-from-launch, and a stripped-action calibration for 22"
 
 patterns-established:
-  - "A crash-handler marker is rejected in either linked framework text or binary strings"
+  - "A crash-handler marker is rejected in linked framework text, binary strings, and the imported-symbol table"
   - "The non-controls boundary marker names controls, exclusions, and launch-capture fields the canonical script greps exactly"
 
 requirements-completed: [VER-02]
@@ -64,7 +64,7 @@ coverage:
     requirement: VER-02
     verification:
       - kind: integration
-        ref: "check-product-boundary.py --controls (mutations=19 arguments=7 cleanup=confirmed result=pass)"
+        ref: "check-product-boundary.py --controls (mutations=22 arguments=7 cleanup=confirmed result=pass)"
         status: pass
     human_judgment: false
   - id: D3
@@ -103,9 +103,9 @@ status: complete
 ## Accomplishments
 
 - `check-product-boundary.py` now requires `Inspect Incomplete Diagnostics`, `Copy Support Report`, `Save Support Report`, and `Delete All Local Diagnostics` and their selectors, and asserts each compiled body calls its real path (`revealDiagnosticsBundleURL:`, `performSupportReportCopy`, `presentSavePanel`, `deleteAllBundlesUnderRootURL:`) plus `disarmDeleteAll`.
-- `CRASH_HANDLER_MARKERS` plus `require_absent_crash_handler` reject Crashpad, Breakpad, PLCrashReporter, Sentry, NSExceptionHandler, and NSSetUncaughtExceptionHandler in linked text or binary strings.
-- `require_launch_idle` requires exactly one `_objc_msgSend$startDiagnosticsCapture` reference, inside `toggleDiagnostics:`, and none in `applicationDidFinishLaunching:` or `startHost`.
-- Four new calibration mutations (missing support copy, stripped support selector, reintroduced crash handler, launch-time capture) raise the controls run to 19 mutations; the non-controls marker now reports `controls=copy,save,delete,inspect exclusions=upload,network,capture,crash-handler launch-capture=idle`.
+- `CRASH_HANDLER_MARKERS` plus `require_absent_crash_handler` reject Crashpad, Breakpad, PLCrashReporter, Sentry, NSExceptionHandler, and NSSetUncaughtExceptionHandler in linked text, binary strings, or the imported-symbol table.
+- `require_launch_idle` requires exactly one `_objc_msgSend$startDiagnosticsCapture` reference, inside `toggleDiagnostics:`, none in `applicationDidFinishLaunching:` or `startHost` (both must exist), and none in any implemented lifecycle callback; every compiled `toggleDiagnostics:` send is rejected.
+- Four new calibration mutations (missing support copy, stripped support selector, reintroduced crash handler, launch-time capture) raise the controls run to 19 mutations; the code-review fix adds three (imported crash-handler symbol, toggle-from-launch, stripped action path) for 22; the non-controls marker now reports `controls=copy,save,delete,inspect exclusions=upload,network,capture,crash-handler launch-capture=idle`.
 - `docs/native-macos-host.md` gains an explicit excluded-surface paragraph in Local diagnostics and a static shipped-boundary paragraph in Development status and limits, pinned by `require_local_diagnostics_text` and the new `require_status_limits_text`.
 - The canonical `build_experimental_nes_player` emits `shipped_support_boundary: ... result=pass` after the product-only controls and before CTest.
 
@@ -153,7 +153,7 @@ None. The focused CTest selection passed 4/4 and the canonical build passed 44/4
 ## Canonical verification
 
 - `python3 -m py_compile tests/installed-macos-host/check-product-boundary.py` — pass.
-- Direct controls run — `product_bundle_boundary_controls: profile=nes-experimental identity=org.libfuturo.player mutations=19 arguments=7 cleanup=confirmed result=pass`.
+- Direct controls run — `product_bundle_boundary_controls: profile=nes-experimental identity=org.libfuturo.player mutations=22 arguments=7 cleanup=confirmed result=pass`.
 - Non-controls marker — `product_bundle_boundary: ... controls=copy,save,delete,inspect exclusions=upload,network,capture,crash-handler launch-capture=idle compile-boundary=pass result=pass`.
 - `./scripts/check-macos-player.sh --docs` — `product_documentation: result=pass`.
 - `ctest --test-dir build/macos-player-nes --no-tests=error -R '^(product_documentation|product_launch_smoke|product_bundle_boundary|product_bundle_boundary_controls)$'` — 4/4 passed.

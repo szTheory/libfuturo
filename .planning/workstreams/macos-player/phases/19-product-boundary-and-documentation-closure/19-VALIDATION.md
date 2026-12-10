@@ -38,7 +38,7 @@ created: "2026-12-10"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 19-01-T1 | 01 | 1 | VER-02 | T-19-01..T-19-03 | Four controls + real action paths; crash-handler absence; launch-idle; 4 calibration mutations | boundary checker | controls run requires `mutations=19 arguments=7 cleanup=confirmed result=pass` | ✅ | ✅ green |
+| 19-01-T1 | 01 | 1 | VER-02 | T-19-01..T-19-03 | Four controls + real action paths; crash-handler absence (strings, linked text, and imported symbols); launch-idle including lifecycle callbacks; 7 calibration mutations | boundary checker | controls run requires `mutations=22 arguments=7 cleanup=confirmed result=pass` | ✅ | ✅ green |
 | 19-01-T2 | 01 | 1 | VER-02 | T-19-04 | Every excluded surface documented and section-pinned | docs gate | `./scripts/check-macos-player.sh --docs` | ✅ | ✅ green |
 | 19-01-T3 | 01 | 1 | VER-02 | T-19-05 | Canonical gate on delivered source; tracked paths; signed launch smoke | canonical build | `LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 ... --build` exit 0 with markers | ✅ | ✅ green |
 

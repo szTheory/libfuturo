@@ -28,7 +28,7 @@ created: "2026-12-10"
 
 | Threat ID | Category | Component | Severity | Disposition | Mitigation | Status |
 |-----------|----------|-----------|----------|-------------|------------|--------|
-| T-19-01 | Tampering | `check-product-boundary.py` | high | mitigate | Requires the four support controls and action paths, adds four calibration mutations (19 total), and fails the canonical gate on any accepted recontamination. | closed |
+| T-19-01 | Tampering | `check-product-boundary.py` | high | mitigate | Requires the four support controls and action paths, adds calibration mutations (22 total after the code-review fix), and fails the canonical gate on any accepted recontamination. | closed |
 | T-19-02 | Information Disclosure | shipped product linkage | high | mitigate | Requires absence of upload, network, screen-capture, and crash-handler markers in linked text, binary strings, and undefined symbols; calibrated with a synthetic Crashpad marker. | closed |
 | T-19-03 | Elevation of Privilege | product launch path | high | mitigate | Requires exactly one `startDiagnosticsCapture` reference inside `toggleDiagnostics:` and none (including `toggleDiagnostics:`) in `applicationDidFinishLaunching:` or `startHost`; calibrated with a synthetic launch-time reference. | closed |
 | T-19-04 | Repudiation | docs and docs gate | medium | mitigate | Section-scoped pins require every contract and excluded-surface fact; the final gate runs only after a source rebuild with tracked paths confirmed. | closed |
