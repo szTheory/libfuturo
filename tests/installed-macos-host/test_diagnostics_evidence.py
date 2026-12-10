@@ -1313,6 +1313,38 @@ class SavedPairContractTests(unittest.TestCase):
             document["failure"].pop("stage_description", None)
         self.assert_rejected(self._rewrite(files, mutate), "failure-fields")
 
+    def _truncated_tail_pair(self):
+        """A capture with more recorded events than the report tail holds."""
+        events = [event(seq, "input-received", advance=1, frame=1)
+                  for seq in range(1, 22)]
+        value = manifest(events=21, frames=0, frame_selection=False)
+        document = report_document(value, events)
+        return {
+            "report.json": json.dumps(document).encode("utf-8"),
+            "report.txt": de._expected_report_text(document).encode("utf-8"),
+        }
+
+    def test_truncated_tail_pair_accepted(self):
+        result = self.verify(self._truncated_tail_pair())
+        self.assertEqual(result["events"], 20)
+
+    def test_inconsistent_included_bounds_rejected(self):
+        files = self.pair()
+
+        def mutate(document):
+            document["bounds"]["events_recorded"] = 5
+            document["bounds"]["events_included"] = 0
+            document["timing"]["frame_total"] = 999
+        self.assert_rejected(self._rewrite(files, mutate), "report-bounds")
+
+    def test_truncated_tail_timing_tamper_rejected(self):
+        files = self._truncated_tail_pair()
+
+        def mutate(document):
+            document["timing"]["frame_total"] = 999
+        self.assert_rejected(
+            self._rewrite(files, mutate), "report-timing-mismatch")
+
     def test_failure_pair_missing_failure_rejected(self):
         files = self.pair(failure_bundle())
 
