@@ -7,8 +7,8 @@ status: Awaiting next milestone
 stopped_at: Phase 19 complete — all phases complete
 last_updated: "2026-12-10T23:51:28.795Z"
 last_activity: 2026-12-10
-last_activity_desc: Milestone v1.6 completed and archived
-state_head: 4e5369e1a7a1c8e27499d16361d4621d08945e56
+last_activity_desc: Milestone v1.6 completed, archived, and released as v0.1.0
+state_head: 784e629
 progress:
   total_phases: 4
   completed_phases: 4
@@ -22,7 +22,7 @@ current_phase: 19
 
 ## Project Reference
 
-See the [v1.6 roadmap](ROADMAP.md), [requirements](REQUIREMENTS.md), and [accepted diagnostics due diligence](research/v1.5-player-repro-diagnostics/DUE-DILIGENCE.md). The [project context](../../PROJECT.md) and [v1.5 milestone audit](milestones/v1.5-MILESTONE-AUDIT.md) preserve the existing project direction and installed Experimental NES baseline.
+See the [v1.6 roadmap](ROADMAP.md), [archived v1.6 requirements](milestones/v1.6-REQUIREMENTS.md), and [accepted diagnostics due diligence](research/v1.5-player-repro-diagnostics/DUE-DILIGENCE.md). The [project context](../../PROJECT.md) and [v1.5 milestone audit](milestones/v1.5-MILESTONE-AUDIT.md) preserve the existing project direction and installed Experimental NES baseline.
 
 **Core value:** A core and host can integrate correctly from explicit, testable rules, with predictable ownership, timing and failure behavior.
 **Current focus:** Phase 19 — Product Boundary and Documentation Closure
