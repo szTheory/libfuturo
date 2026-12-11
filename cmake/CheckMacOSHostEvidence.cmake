@@ -795,13 +795,14 @@ function(macos_host_control_report root output_report)
   set(_inventory_tests "")
   set(_junit_cases "")
   set(_log "")
+  list(LENGTH _names _names_count)
   foreach(_name IN LISTS _names)
     string(APPEND _inventory_tests "{\"name\":\"${_name}\",\"properties\":[]},")
     string(APPEND _junit_cases "<testcase name=\"${_name}\" status=\"run\" time=\"0.1\"/>\n")
   endforeach()
   string(REGEX REPLACE ",$" "" _inventory_tests "${_inventory_tests}")
   set(_inventory "{\"kind\":\"ctestInfo\",\"tests\":[${_inventory_tests}]}\n")
-  set(_junit "<testsuites><testsuite tests=\"18\" failures=\"0\" disabled=\"0\" skipped=\"0\">\n${_junit_cases}</testsuite></testsuites>\n")
+  set(_junit "<testsuites><testsuite tests=\"${_names_count}\" failures=\"0\" disabled=\"0\" skipped=\"0\">\n${_junit_cases}</testsuite></testsuites>\n")
   set(_process "format=libfuturo-host-ctest-process-v2\nisolated_ctest_pid=1234\nisolated_exit_status=0\nisolated_signal=none\nisolated_timed_out=no\nisolated_elapsed_seconds=45\nlaunchservices_ctest_pid=1235\nlaunchservices_exit_status=0\nlaunchservices_signal=none\nlaunchservices_timed_out=no\nlaunchservices_elapsed_seconds=36\n")
   set(_resolution "format=libfuturo-host-package-resolution-v1\nlibfuturo=lib/cmake/libfuturo\nnesturbator=lib/cmake/nesturbator\nmuhtari=lib/cmake/muhtari\n")
   set(_markers
@@ -967,8 +968,8 @@ function(macos_host_run_controls)
     "${_artifact_root}" host-ctest-inventory-required-set-mismatch reject)
   reset_valid_host_control()
   string(REPLACE
-    "macos-host-ctest-test=host_tracer|passed\nmacos-host-ctest-test=host_dmg_battery_save|passed\n"
-    "macos-host-ctest-test=host_dmg_battery_save|passed\nmacos-host-ctest-test=host_tracer|passed\n"
+    "macos-host-ctest-test=host_tracer|passed\nmacos-host-ctest-test=host_diagnostics|passed\n"
+    "macos-host-ctest-test=host_diagnostics|passed\nmacos-host-ctest-test=host_tracer|passed\n"
     _report_reordered_tests "${_valid_report}")
   macos_host_assert_control("reordered-report-test-rows"
     "${_report_reordered_tests}" "${_artifact_root}"
@@ -977,8 +978,8 @@ function(macos_host_run_controls)
   file(READ "${_root}/relocation-reports/host-artifacts/control/ctest-inventory.json"
     _inventory)
   string(REPLACE
-    "{\"name\":\"host_tracer\",\"properties\":[]},{\"name\":\"host_dmg_battery_save\",\"properties\":[]}"
-    "{\"name\":\"host_dmg_battery_save\",\"properties\":[]},{\"name\":\"host_tracer\",\"properties\":[]}"
+    "{\"name\":\"host_tracer\",\"properties\":[]},{\"name\":\"host_diagnostics\",\"properties\":[]}"
+    "{\"name\":\"host_diagnostics\",\"properties\":[]},{\"name\":\"host_tracer\",\"properties\":[]}"
     _inventory_reordered_tests "${_inventory}")
   macos_host_replace_control_artifact("${_root}" "${_valid_report}"
     ctest_inventory "${_inventory_reordered_tests}" _inventory_reordered_report)
@@ -989,8 +990,8 @@ function(macos_host_run_controls)
   file(READ "${_root}/relocation-reports/host-artifacts/control/ctest-junit.xml"
     _junit)
   string(REPLACE
-    "<testcase name=\"host_tracer\" status=\"run\" time=\"0.1\"/>\n<testcase name=\"host_dmg_battery_save\" status=\"run\" time=\"0.1\"/>\n"
-    "<testcase name=\"host_dmg_battery_save\" status=\"run\" time=\"0.1\"/>\n<testcase name=\"host_tracer\" status=\"run\" time=\"0.1\"/>\n"
+    "<testcase name=\"host_tracer\" status=\"run\" time=\"0.1\"/>\n<testcase name=\"host_diagnostics\" status=\"run\" time=\"0.1\"/>\n"
+    "<testcase name=\"host_diagnostics\" status=\"run\" time=\"0.1\"/>\n<testcase name=\"host_tracer\" status=\"run\" time=\"0.1\"/>\n"
     _junit_reordered_tests "${_junit}")
   macos_host_replace_control_artifact("${_root}" "${_valid_report}"
     ctest_junit "${_junit_reordered_tests}" _junit_reordered_report)
