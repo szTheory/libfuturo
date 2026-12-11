@@ -499,8 +499,18 @@ def parse_writer_expression(expression, name):
 
 
 def load_writer_constants():
-    source = (Path(__file__).resolve().parents[2]
-              / "src/macos-host/LFHostDiagnostics.m").read_text(encoding="utf-8")
+    # The canonical suite reads the checkout layout, while the relocated host
+    # harness copies this test beside a private src/macos-host tree. Search
+    # upward from this file so both layouts resolve the same writer source.
+    base = Path(__file__).resolve().parent
+    for root in (base, *base.parents):
+        candidate = root / "src/macos-host/LFHostDiagnostics.m"
+        if candidate.is_file():
+            source = candidate.read_text(encoding="utf-8")
+            break
+    else:
+        raise FileNotFoundError(
+            "LFHostDiagnostics.m is not reachable from %s" % base)
     return {match.group(1): match.group(2)
             for match in WRITER_CONSTANT_RE.finditer(source)}
 
@@ -755,7 +765,7 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
 
     def test_absolute_path_scanner(self):
         with self.assertRaisesRegex(ValueError, "privacy-absolute-path"):
-            de._scan_text("see $HOME/secret.nes now", set())
+            de._scan_text("see /opt/example/secret.nes now", set())
 
     def test_home_path_scanner(self):
         with self.assertRaisesRegex(ValueError, "privacy-home-path"):
