@@ -905,7 +905,8 @@ if [ "$HOST_MODE" -eq 1 ]; then
   for host_test in macos_host_experimental_nes_requires_dual_profile \
       product_documentation product_launch_smoke \
       product_bundle_boundary product_bundle_boundary_controls \
-      host_tracer host_dmg_battery_save host_content host_input \
+      diagnostics_evidence_contract host_tracer host_diagnostics \
+      host_dmg_battery_save host_content host_input \
       host_input_session host_timing host_display host_audio \
       native_window_smoke native_smoke_cleanup_controls \
       native_smoke_protocol_controls native_open_retry native_lifecycle; do
@@ -1038,7 +1039,8 @@ if [ "$HOST_MODE" -eq 1 ]; then
   for host_test in macos_host_experimental_nes_requires_dual_profile \
       product_documentation product_launch_smoke \
       product_bundle_boundary product_bundle_boundary_controls \
-      host_tracer host_dmg_battery_save host_content host_input \
+      diagnostics_evidence_contract host_tracer host_diagnostics \
+      host_dmg_battery_save host_content host_input \
       host_input_session host_timing host_display host_audio \
       native_window_smoke native_smoke_cleanup_controls \
       native_smoke_protocol_controls native_open_retry native_lifecycle; do

@@ -155,7 +155,8 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
   set(_expected_tests macos_host_experimental_nes_requires_dual_profile
     product_documentation product_launch_smoke
     product_bundle_boundary product_bundle_boundary_controls
-    host_tracer host_dmg_battery_save host_content host_input
+    diagnostics_evidence_contract host_tracer host_diagnostics
+    host_dmg_battery_save host_content host_input
     host_input_session host_timing host_display
     host_audio native_window_smoke native_smoke_cleanup_controls
     native_smoke_protocol_controls native_open_retry native_lifecycle)
@@ -786,7 +787,8 @@ function(macos_host_control_report root output_report)
   file(MAKE_DIRECTORY "${root}")
   set(_names macos_host_experimental_nes_requires_dual_profile
     product_documentation product_launch_smoke product_bundle_boundary
-    product_bundle_boundary_controls host_tracer host_dmg_battery_save host_content host_input
+    product_bundle_boundary_controls diagnostics_evidence_contract
+    host_tracer host_diagnostics host_dmg_battery_save host_content host_input
     host_input_session host_timing host_display host_audio native_window_smoke
     native_smoke_cleanup_controls native_smoke_protocol_controls native_open_retry
     native_lifecycle)
