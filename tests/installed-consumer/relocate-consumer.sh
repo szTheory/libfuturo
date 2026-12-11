@@ -759,9 +759,9 @@ if [ "$HOST_MODE" -eq 1 ]; then
       "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
       --build "$HOST_CONSUMER_BUILD" --target installed_macos_host \
       libfuturo_player sign_libfuturo_player product_app_supervisor \
-      host_tracer host_content host_input host_input_session host_timing \
-      host_display host_audio host_dmg_battery_save native_smoke_supervisor \
-      native_smoke_protocol_controls \
+      host_tracer host_diagnostics host_content host_input host_input_session \
+      host_timing host_display host_audio host_dmg_battery_save \
+      native_smoke_supervisor native_smoke_protocol_controls \
       --parallel 2; then
     :
   else

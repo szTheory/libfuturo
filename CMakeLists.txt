@@ -1675,7 +1675,9 @@ if(LIBFUTURO_ENABLE_GABBABOY)
     LABELS "gabbaboy-evidence"
     PASS_REGULAR_EXPRESSION
       "gabbaboy_result_controls: valid and reindexed pairs accepted; unrelated full-suite test failure isolated; inconsistent, malformed, missing, failed and substituted evidence rejected result=pass"
-    TIMEOUT 90)
+    # The full control matrix fits 90 seconds locally but exceeded it on a
+    # loaded CI runner while still making progress.
+    TIMEOUT 180)
 
   add_test(NAME verification_identity_fields
     COMMAND /bin/bash
@@ -2368,8 +2370,8 @@ set_tests_properties(instrumentation_scope PROPERTIES
   PASS_REGULAR_EXPRESSION
     "instrumentation_scope: controls=10 actual_units=${_instrumentation_expected_units} normal_archives=clean assertion-complete=true result=pass"
   # Ten isolated CMake negative-control runs plus archive inspection measured
-  # 19.87 seconds locally; retain headroom for slower CI runners.
-  TIMEOUT 30
+  # 19.87 seconds locally but exceeded 30 seconds on a loaded CI runner.
+  TIMEOUT 90
 )
 add_test(
   NAME nesturbator_save_restart
