@@ -13,15 +13,19 @@ option(LIBFUTURO_ENABLE_MUHTARI
   "Build and install the optional Muhtari profile" OFF)
 option(LIBFUTURO_ENABLE_GABBABOY
   "Build and install the optional GabbaBoy DMG profile" OFF)
-option(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE
-  "Use the exact Nesturbator v0.1.20 macOS arm64 release package experimentally" OFF)
-set(LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE "" CACHE FILEPATH
-  "Exact Nesturbator v0.1.20 macOS arm64 release ZIP")
-# FILEPATH cache conversion can open a FIFO before the bounded receipt reader.
-set(LIBFUTURO_NESTURBATOR_PACKAGE_RECEIPT "" CACHE STRING
-  "Paired immutable Nesturbator v0.1.20 provider release receipt")
 option(LIBFUTURO_BUILD_WEB
   "Build the opt-in Emscripten package for the exact selected Muhtari API profiles" OFF)
+# Keep native-only options out of the browser configure graph: the product
+# boundary check requires the browser cache to carry no Nesturbator reference.
+if(NOT LIBFUTURO_BUILD_WEB)
+  option(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE
+    "Use the exact Nesturbator v0.1.20 macOS arm64 release package experimentally" OFF)
+  set(LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE "" CACHE FILEPATH
+    "Exact Nesturbator v0.1.20 macOS arm64 release ZIP")
+  # FILEPATH cache conversion can open a FIFO before the bounded receipt reader.
+  set(LIBFUTURO_NESTURBATOR_PACKAGE_RECEIPT "" CACHE STRING
+    "Paired immutable Nesturbator v0.1.20 provider release receipt")
+endif()
 set(LIBFUTURO_WEB_SDK_IMAGE "" CACHE STRING
   "Pinned SDK image identity included in the browser package fingerprint")
 set(LIBFUTURO_WEB_SDK_PLATFORM "" CACHE STRING
