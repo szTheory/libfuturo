@@ -944,6 +944,22 @@ if(BUILD_TESTING)
     TIMEOUT 20
   )
 
+  # Supervised screenshot journeys: disabled-before-frame, save through the
+  # Command-Shift-S key equivalent and the menu action, paused save, clipboard
+  # copy with no file write, and an unwritable destination. Each journey
+  # launches the installed bundle through the exact LaunchServices supervisor.
+  add_test(NAME native_screenshot
+    COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-screenshot.sh"
+      "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+      "${MUHTARI_FIXTURE_PATH}"
+      "$<TARGET_FILE:native_smoke_supervisor>"
+  )
+  set_tests_properties(native_screenshot PROPERTIES
+    PASS_REGULAR_EXPRESSION "native_screenshot: result=pass"
+    TIMEOUT 240
+    RESOURCE_LOCK native_app
+  )
+
   add_test(NAME host_display
     COMMAND "$<TARGET_FILE:host_display>" "${MUHTARI_FIXTURE_PATH}"
   )

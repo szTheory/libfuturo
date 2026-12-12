@@ -177,6 +177,17 @@ typedef NS_ENUM(NSUInteger, LFHostTestDiagnosticsMode) {
   LFHostTestDiagnosticsModeDeleteAllPartial = 26,
   LFHostTestDiagnosticsModeSaveFailureRecord = 27,
 };
+
+/* Native screenshot journeys. Every value except None runs inside the
+   installed test host and drives the same product actions a player uses. */
+typedef NS_ENUM(NSUInteger, LFHostTestScreenshotMode) {
+  LFHostTestScreenshotModeNone = 0,
+  LFHostTestScreenshotModeDisabled = 1,
+  LFHostTestScreenshotModeSave = 2,
+  LFHostTestScreenshotModePaused = 3,
+  LFHostTestScreenshotModeCopy = 4,
+  LFHostTestScreenshotModeUnwritable = 5,
+};
 #endif
 
 #if defined(LF_MACOS_HOST_TESTING)
@@ -192,6 +203,8 @@ static BOOL lf_write_diagnostics_test_result(NSString *path, NSString *mode);
 static BOOL lf_write_diagnostics_test_result_extra(NSString *path,
                                                    NSString *mode,
                                                    NSString *extraLine);
+static NSString *lf_screenshot_test_mode_name(LFHostTestScreenshotMode mode);
+static BOOL lf_write_screenshot_test_result(NSString *path, NSString *mode);
 #else
 #define lf_append_test_progress(...) ((void)0)
 #endif
@@ -1526,6 +1539,8 @@ cleanup:
 @property(nonatomic, copy) NSString *testBatterySaveRootPath;
 @property(nonatomic) LFHostTestDrainMode testDrainMode;
 @property(nonatomic) LFHostTestDiagnosticsMode testDiagnosticsMode;
+@property(nonatomic) LFHostTestScreenshotMode testScreenshotMode;
+@property(nonatomic, copy) NSString *testScreenshotRootPath;
 @property(nonatomic, copy) NSString *testDiagnosticsRootPath;
 @property(nonatomic, copy) NSString *testDefaultsSuiteName;
 @property(nonatomic, copy) NSString *testPasteboardName;
@@ -1545,6 +1560,11 @@ cleanup:
 - (void)selectGame:(nullable id)sender;
 - (void)toggleGamePause:(nullable id)sender;
 - (void)takeScreenshot:(nullable id)sender;
+- (void)copyScreenshot:(nullable id)sender;
+- (void)revealLastScreenshot:(nullable id)sender;
+- (nullable NSURL *)screenshotDestinationDirectoryURL;
+- (void)presentScreenshotFailure:(nullable NSError *)error;
+- (void)publishScreenshotSavedStatusForFileURL:(NSURL *)fileURL;
 #if defined(LF_HOST_DIAGNOSTICS)
 - (void)toggleDiagnostics:(nullable id)sender;
 #endif
@@ -1572,6 +1592,11 @@ cleanup:
 - (BOOL)verifyGameResetMenuForTest;
 - (BOOL)verifyGamePauseMenuForTest;
 - (BOOL)verifyGameSelectMenuForTest;
+- (void)startScreenshotTestDriver;
+- (void)screenshotTestTick:(NSTimer *)timer;
+- (void)finishScreenshotTestWithSuccess:(BOOL)success;
+- (void)setScreenshotRevealRecorderForTesting:
+    (nullable void (^)(NSString *path))recorder;
 #if defined(LF_HOST_DIAGNOSTICS)
 - (void)startDiagnosticsTestDriver;
 - (void)diagnosticsTestTick:(NSTimer *)timer;
@@ -1702,6 +1727,7 @@ cleanup:
 - (NSString *)audioFooterTextForMutedState:(BOOL)muted;
 - (CGFloat)maximumAudioFooterWidth;
 - (CGFloat)minimumMuteButtonWidth;
+- (CGFloat)minimumScreenshotRevealButtonWidth;
 - (void)updateMinimumWindowWidthForCurrentPresentation;
 - (void)updateAudioMuteControl;
 - (void)toggleAudioMute:(nullable id)sender;
@@ -1922,6 +1948,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   LFHostCapture *_capture;
   LFHostFrame *_latestPresentedFrame;
   NSString *_screenshotStatusText;
+  NSUInteger _screenshotStatusGeneration;
+  NSURL *_lastScreenshotFileURL;
+  NSButton *_screenshotRevealButton;
   LFHostContentFeedbackState _contentFeedbackState;
   uint64_t _contentAttempt;
   uint64_t _readyAttempt;
@@ -1943,6 +1972,21 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   CGFloat _diagnosticsTestFooterWidthBefore;
   CGFloat _diagnosticsTestMinimumWidthBefore;
   BOOL _diagnosticsRevealFailureForTesting;
+  NSString *_screenshotTestModeName;
+  NSTimer *_screenshotTestTimer;
+  NSUInteger _screenshotTestPhase;
+  uint64_t _screenshotTestPhaseStartNS;
+  BOOL _screenshotTestFinished;
+  BOOL _screenshotTestFlowFailed;
+  BOOL _screenshotTestRevealRecorded;
+  NSString *_screenshotTestRevealedPath;
+  BOOL _screenshotTestDisabledPassed;
+  NSUInteger _screenshotTestAnnouncementBaseline;
+  NSUInteger _screenshotTestFileCountBefore;
+  uint64_t _screenshotTestSequenceBefore;
+  LFDisplaySurface *_screenshotTestExpectedSurface;
+  void (^_screenshotRevealRecorder)(NSString *path);
+  NSTimeInterval _screenshotStatusClearDuration;
   BOOL _testCancelWasIdle;
   BOOL _testFlowFailed;
   BOOL _productionViewCheckFinished;
@@ -3005,7 +3049,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   const CGFloat mutedRecordingWidth = ceil(_statusLabel.fittingSize.width);
   NSString *savedScreenshot = _screenshotStatusText;
   _screenshotStatusText =
-      @"Screenshot saved: LibFuturo-muhtari-ntsc-v1-20261212-153045.png";
+      @"Screenshot saved as LibFuturo-muhtari-ntsc-v1-20261212-153045.png";
   _statusLabel.stringValue = _screenshotStatusText;
   const CGFloat screenshotWidth = ceil(_statusLabel.fittingSize.width);
   _screenshotStatusText = savedScreenshot;
@@ -3025,6 +3069,16 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   _muteButton.title = savedTitle;
   return MAX(88.0, MAX(muteTitleWidth, unmuteTitleWidth) + 16.0);
 }
+- (CGFloat)minimumScreenshotRevealButtonWidth {
+  if (_screenshotRevealButton == nil) {
+    return 88.0;
+  }
+  NSString *savedTitle = _screenshotRevealButton.title;
+  _screenshotRevealButton.title = @"Reveal";
+  const CGFloat titleWidth = ceil(_screenshotRevealButton.fittingSize.width);
+  _screenshotRevealButton.title = savedTitle;
+  return MAX(88.0, titleWidth + 16.0);
+}
 - (void)updateMinimumWindowWidthForCurrentPresentation {
   if (_window == nil || _window.contentView == nil || _statusLabel == nil ||
       _muteButton == nil) {
@@ -3032,8 +3086,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
   const CGFloat minimumWidth =
       MAX(320.0 + 24.0,
-          [self maximumAudioFooterWidth] + 140.0 +
-              [self minimumMuteButtonWidth]);
+          [self maximumAudioFooterWidth] + 148.0 +
+              [self minimumMuteButtonWidth] +
+              [self minimumScreenshotRevealButtonWidth]);
   const CGFloat minimumHeight =
       MAX(_window.contentMinSize.height,
           (CGFloat)LFDisplayProfileHeight + 60.0);
@@ -3222,6 +3277,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   _presentationProfileKind = LFHostProfileKindA78;
   _capture = [[LFHostCapture alloc] init];
 #if defined(LF_MACOS_HOST_TESTING)
+  _screenshotStatusClearDuration = 5.0;
+#endif
+#if defined(LF_MACOS_HOST_TESTING)
   if (self.testProductionView) {
     lf_append_test_progress(@"app-start: host-initialization=begin\n");
   }
@@ -3323,6 +3381,14 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                                   target:self
                                   action:@selector(toggleAudioMute:)];
   _muteButton.autoresizingMask = NSViewMinXMargin | NSViewMaxYMargin;
+  _screenshotRevealButton = [NSButton buttonWithTitle:@"Reveal"
+                                               target:self
+                                               action:@selector(revealLastScreenshot:)];
+  _screenshotRevealButton.autoresizingMask =
+      NSViewMinXMargin | NSViewMaxYMargin;
+  _screenshotRevealButton.accessibilityLabel =
+      @"Reveal screenshot in Finder";
+  _screenshotRevealButton.hidden = YES;
   _openButton = [NSButton buttonWithTitle:@"Open…"
                                    target:self
                                    action:@selector(openContent:)];
@@ -3331,8 +3397,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   [self updateAudioMuteControl];
   const CGFloat footerWidth = [self maximumAudioFooterWidth];
   const CGFloat muteButtonWidth = [self minimumMuteButtonWidth];
+  const CGFloat revealButtonWidth = [self minimumScreenshotRevealButtonWidth];
   const CGFloat minimumContentWidth =
-      MAX(320.0 + 24.0, footerWidth + 140.0 + muteButtonWidth);
+      MAX(320.0 + 24.0, footerWidth + 148.0 + muteButtonWidth +
+                            revealButtonWidth);
   const CGFloat initialContentWidth =
       MAX(container.bounds.size.width, minimumContentWidth);
   if (initialContentWidth > container.bounds.size.width) {
@@ -3343,12 +3411,18 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
   _statusLabel.frame = NSMakeRect(
       16.0, 12.0,
-      MAX(container.bounds.size.width - 140.0 - muteButtonWidth, 1.0), 20.0);
+      MAX(container.bounds.size.width - 148.0 - muteButtonWidth -
+              revealButtonWidth,
+          1.0),
+      20.0);
   _openButton.frame = NSMakeRect(container.bounds.size.width - 104.0,
                                  8.0, 88.0, 28.0);
   _muteButton.frame = NSMakeRect(NSMinX(_openButton.frame) - 8.0 -
                                       muteButtonWidth,
                                   8.0, muteButtonWidth, 28.0);
+  _screenshotRevealButton.frame =
+      NSMakeRect(NSMinX(_muteButton.frame) - 8.0 - revealButtonWidth, 8.0,
+                 revealButtonWidth, 28.0);
   _gameView = [[LFHostView alloc]
       initWithFrame:NSMakeRect(12.0, 40.0,
                               MAX(container.bounds.size.width - 24.0, 1.0),
@@ -3367,6 +3441,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   [container addSubview:_gameView];
   [container addSubview:_statusLabel];
   [container addSubview:_muteButton];
+  [container addSubview:_screenshotRevealButton];
   [container addSubview:_openButton];
   _window.contentView = container;
   _window.contentMinSize = NSMakeSize(minimumContentWidth,
@@ -4108,6 +4183,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     [self startDiagnosticsTestDriver];
   }
 #endif
+  if (self.testScreenshotMode != LFHostTestScreenshotModeNone) {
+    [self startScreenshotTestDriver];
+  }
 #else
 #if defined(LF_HOST_DIAGNOSTICS)
   if (_incompleteDiagnosticsOfferQueue.count > 0U) {
@@ -4132,7 +4210,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   if (self.testPanelFlow || self.testProfilePlayer || self.testPlayerFullScreen ||
       self.testNESPlayback || self.testNESInteraction || self.testCliRetry ||
       self.testSchedulerRetry || self.testSteadyFailure ||
-      self.testDiagnosticsMode != LFHostTestDiagnosticsModeNone) {
+      self.testDiagnosticsMode != LFHostTestDiagnosticsModeNone ||
+      self.testScreenshotMode != LFHostTestScreenshotModeNone) {
     ++_testAccessibilityAnnouncements;
     _testLastAccessibilityAnnouncement = [announcement copy];
     _testLastAccessibilityAnnouncementPriority = priority;
@@ -4227,6 +4306,85 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 - (BOOL)canTakeScreenshot {
   return [self canOperateGame] && _latestPresentedFrame != nil;
 }
+- (NSURL *)screenshotDestinationDirectoryURL {
+#if defined(LF_MACOS_HOST_TESTING)
+  if (self.testScreenshotRootPath.length > 0U) {
+    return [NSURL fileURLWithPath:self.testScreenshotRootPath
+                      isDirectory:YES];
+  }
+#endif
+  return [LFHostCapture defaultDestinationDirectoryURL];
+}
+/* Schedules the footer status to clear back to the base text unless a newer
+   save or failure has already superseded this generation. */
+- (void)scheduleScreenshotStatusClear {
+  const NSUInteger generation = ++_screenshotStatusGeneration;
+#if defined(LF_MACOS_HOST_TESTING)
+  const NSTimeInterval delay = _screenshotStatusClearDuration;
+#else
+  const NSTimeInterval delay = 5.0;
+#endif
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  dispatch_after(
+      dispatch_time(DISPATCH_TIME_NOW,
+                    (int64_t)(delay * (double)NSEC_PER_SEC)),
+      dispatch_get_main_queue(), ^{
+        LFHostApplicationDelegate *strongSelf = weakSelf;
+        if (strongSelf == nil ||
+            strongSelf->_screenshotStatusGeneration != generation) {
+          return;
+        }
+        strongSelf->_screenshotStatusText = nil;
+        strongSelf->_screenshotRevealButton.hidden = YES;
+        [strongSelf updateAudioMuteControl];
+#if defined(LF_MACOS_HOST_TESTING)
+        lf_append_test_progress(
+            @"screenshot-test: status=cleared-to-base\n");
+#endif
+      });
+}
+- (void)publishScreenshotSavedStatusForFileURL:(NSURL *)fileURL {
+  if (fileURL.lastPathComponent.length == 0U) {
+    return;
+  }
+  _lastScreenshotFileURL = fileURL;
+  _screenshotStatusText =
+      [NSString stringWithFormat:@"Screenshot saved as %@",
+                                 fileURL.lastPathComponent];
+  _screenshotRevealButton.hidden = NO;
+  [self updateAudioMuteControl];
+  [self postAccessibilityAnnouncement:_screenshotStatusText
+                              priority:NSAccessibilityPriorityMedium];
+  [self scheduleScreenshotStatusClear];
+}
+- (void)presentScreenshotFailure:(NSError *)error {
+  NSString *text = @"Screenshot could not be saved";
+  if ([error.domain isEqualToString:LFHostCaptureErrorDomain]) {
+    switch ((LFHostCaptureErrorCode)error.code) {
+      case LFHostCaptureErrorDestinationInvalid:
+        text = @"Screenshot unavailable: folder could not be written";
+        break;
+      case LFHostCaptureErrorEncodeFailure:
+        text = @"Screenshot could not be encoded";
+        break;
+      case LFHostCaptureErrorWriteFailure:
+        text = @"Screenshot could not be saved";
+        break;
+      case LFHostCaptureErrorNotEnoughSpace:
+        text = @"Screenshot could not be saved: not enough space";
+        break;
+      case LFHostCaptureErrorSurfaceInvalid:
+        text = @"Screenshot could not be saved";
+        break;
+    }
+  }
+  _screenshotStatusText = text;
+  _screenshotRevealButton.hidden = YES;
+  [self updateAudioMuteControl];
+  [self postAccessibilityAnnouncement:text
+                              priority:NSAccessibilityPriorityHigh];
+  [self scheduleScreenshotStatusClear];
+}
 - (void)takeScreenshot:(id)sender {
   (void)sender;
   if (![self canTakeScreenshot] || _capture == nil) {
@@ -4240,25 +4398,89 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     profileToken =
         LFHostCaptureTokenForProfileKind(_presentationProfileKind);
   }
-  NSURL *directoryURL = [LFHostCapture defaultDestinationDirectoryURL];
+  NSURL *directoryURL = [self screenshotDestinationDirectoryURL];
   __weak LFHostApplicationDelegate *weakSelf = self;
   [capture saveScreenshotForSurface:frame.displaySurface
                        profileToken:profileToken
                        directoryURL:directoryURL
                          completion:^(BOOL success, NSURL *fileURL,
                                       NSError *error) {
-    (void)error;
     LFHostApplicationDelegate *strongSelf = weakSelf;
     if (strongSelf == nil) {
       return;
     }
-    strongSelf->_screenshotStatusText =
-        success && fileURL.lastPathComponent.length > 0U
-            ? [NSString stringWithFormat:@"Screenshot saved: %@",
-                                         fileURL.lastPathComponent]
-            : @"Screenshot could not be saved.";
-    [strongSelf updateAudioMuteControl];
+    if (success && fileURL.lastPathComponent.length > 0U) {
+      [strongSelf publishScreenshotSavedStatusForFileURL:fileURL];
+    } else {
+      [strongSelf presentScreenshotFailure:error];
+    }
   }];
+}
+- (void)copyScreenshot:(id)sender {
+  (void)sender;
+  if (![self canTakeScreenshot] || _capture == nil) {
+    return;
+  }
+  LFHostFrame *frame = _latestPresentedFrame;
+  LFHostCapture *capture = _capture;
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  [capture copyScreenshotForSurface:frame.displaySurface
+                         completion:^(BOOL success, NSData *pngData,
+                                      NSError *error) {
+    LFHostApplicationDelegate *strongSelf = weakSelf;
+    if (strongSelf == nil) {
+      return;
+    }
+    if (!success || pngData.length == 0U) {
+      [strongSelf presentScreenshotFailure:error];
+      return;
+    }
+    NSPasteboard *pasteboard = nil;
+#if defined(LF_MACOS_HOST_TESTING)
+    if (strongSelf.testPasteboardName.length > 0U) {
+      pasteboard =
+          [NSPasteboard pasteboardWithName:strongSelf.testPasteboardName];
+    }
+#endif
+    if (pasteboard == nil) {
+      pasteboard = [NSPasteboard generalPasteboard];
+    }
+    [pasteboard clearContents];
+    if (![pasteboard setData:pngData forType:NSPasteboardTypePNG]) {
+      NSError *pasteboardError = [NSError
+          errorWithDomain:LFHostCaptureErrorDomain
+                     code:LFHostCaptureErrorWriteFailure
+                 userInfo:nil];
+      [strongSelf presentScreenshotFailure:pasteboardError];
+      return;
+    }
+    NSData *readBack = [pasteboard dataForType:NSPasteboardTypePNG];
+    if (readBack.length != pngData.length ||
+        ![readBack isEqualToData:pngData]) {
+      NSError *pasteboardError = [NSError
+          errorWithDomain:LFHostCaptureErrorDomain
+                     code:LFHostCaptureErrorWriteFailure
+                 userInfo:nil];
+      [strongSelf presentScreenshotFailure:pasteboardError];
+      return;
+    }
+    [strongSelf postAccessibilityAnnouncement:@"Screenshot copied."
+                                      priority:NSAccessibilityPriorityMedium];
+  }];
+}
+- (void)revealLastScreenshot:(id)sender {
+  (void)sender;
+  if (_lastScreenshotFileURL == nil) {
+    return;
+  }
+#if defined(LF_MACOS_HOST_TESTING)
+  if (_screenshotRevealRecorder != nil) {
+    _screenshotRevealRecorder(_lastScreenshotFileURL.path);
+    return;
+  }
+#endif
+  [[NSWorkspace sharedWorkspace]
+      activateFileViewerSelectingURLs:@[ _lastScreenshotFileURL ]];
 }
 - (BOOL)canResetGame {
 #if defined(LF_HOST_PROFILE_PAL)
@@ -7139,6 +7361,523 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   [self requestDrainWithCompletion:^{
     [self->_window performClose:nil];
   }];
+}
+
+/* --- Native screenshot journeys ----------------------------------------- */
+
+- (NSMenuItem *)screenshotMenuItemForAction:(SEL)action {
+  for (NSMenuItem *item in _gameMenu.itemArray) {
+    if (item.action == action) {
+      return item;
+    }
+  }
+  return nil;
+}
+
+- (NSArray<NSString *> *)screenshotPNGNamesInRoot {
+  NSURL *root = [self screenshotDestinationDirectoryURL];
+  NSArray<NSString *> *entries = [[NSFileManager defaultManager]
+      contentsOfDirectoryAtPath:root.path
+                          error:nil];
+  NSMutableArray<NSString *> *pngs = [NSMutableArray array];
+  for (NSString *name in entries) {
+    if ([name.pathExtension.lowercaseString isEqualToString:@"png"]) {
+      [pngs addObject:name];
+    }
+  }
+  [pngs sortUsingSelector:@selector(compare:)];
+  return [pngs copy];
+}
+
+- (NSUInteger)screenshotRootEntryCount {
+  NSURL *root = [self screenshotDestinationDirectoryURL];
+  NSArray<NSString *> *entries = [[NSFileManager defaultManager]
+      contentsOfDirectoryAtPath:root.path
+                          error:nil];
+  return entries.count;
+}
+
+- (BOOL)screenshotRootHasPartialFile {
+  NSURL *root = [self screenshotDestinationDirectoryURL];
+  NSArray<NSString *> *entries = [[NSFileManager defaultManager]
+      contentsOfDirectoryAtPath:root.path
+                          error:nil];
+  for (NSString *name in entries) {
+    if ([name hasSuffix:@".partial"]) {
+      return YES;
+    }
+  }
+  return NO;
+}
+
+- (void)setScreenshotRevealRecorderForTesting:
+    (void (^)(NSString *))recorder {
+  _screenshotRevealRecorder = [recorder copy];
+}
+
+- (void)failScreenshotTestAtPhase:(NSUInteger)phase
+                           detail:(NSString *)detail {
+  lf_append_test_progress([NSString
+      stringWithFormat:
+          @"test-assertion-failed: screenshot mode=%@ phase=%lu detail=%@\n",
+          _screenshotTestModeName, (unsigned long)phase, detail]);
+  [self finishScreenshotTestWithSuccess:NO];
+}
+
+- (void)startScreenshotTestDriver {
+  if (_screenshotTestTimer != nil || _screenshotTestFinished) {
+    return;
+  }
+  _screenshotTestModeName =
+      lf_screenshot_test_mode_name(self.testScreenshotMode);
+  _screenshotTestPhase = 0U;
+  _screenshotTestPhaseStartNS = lf_nes_replay_monotonic_nanoseconds();
+  _screenshotStatusClearDuration = 0.2;
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  [self setScreenshotRevealRecorderForTesting:^(NSString *path) {
+    LFHostApplicationDelegate *strongSelf = weakSelf;
+    if (strongSelf == nil) {
+      return;
+    }
+    strongSelf->_screenshotTestRevealRecorded = YES;
+    strongSelf->_screenshotTestRevealedPath = [path copy];
+    lf_append_test_progress([NSString
+        stringWithFormat:@"screenshot-test: reveal=recorded\n"]);
+  }];
+  if (self.testScreenshotMode == LFHostTestScreenshotModeDisabled) {
+    /* Capture the pre-frame state synchronously, before the asynchronous
+       content open can deliver a first frame. */
+    NSMenuItem *take = [self screenshotMenuItemForAction:
+        @selector(takeScreenshot:)];
+    const BOOL takeDisabled =
+        take != nil && ![self validateMenuItem:take];
+    const NSUInteger entriesBefore = [self screenshotRootEntryCount];
+    [self takeScreenshot:nil];
+    [self copyScreenshot:nil];
+    const BOOL noFiles = [self screenshotRootEntryCount] == entriesBefore;
+    _screenshotTestDisabledPassed = takeDisabled && noFiles;
+  }
+  NSTimer *timer = [NSTimer timerWithTimeInterval:0.1
+                                           target:self
+                                         selector:@selector(screenshotTestTick:)
+                                         userInfo:nil
+                                          repeats:YES];
+  [[NSRunLoop mainRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
+  _screenshotTestTimer = timer;
+  lf_append_test_progress([NSString
+      stringWithFormat:@"screenshot-test: mode=%@ phase=start\n",
+                       _screenshotTestModeName]);
+}
+
+- (void)finishScreenshotTestWithSuccess:(BOOL)success {
+  if (_screenshotTestFinished) {
+    return;
+  }
+  _screenshotTestFinished = YES;
+  [_screenshotTestTimer invalidate];
+  _screenshotTestTimer = nil;
+  if (success) {
+    (void)lf_write_screenshot_test_result(lf_test_result_path,
+                                          _screenshotTestModeName);
+    lf_append_test_progress([NSString
+        stringWithFormat:@"screenshot-test: mode=%@ result=pass\n",
+                         _screenshotTestModeName]);
+  } else {
+    self.exitCode = EXIT_FAILURE;
+  }
+  [self requestDrainWithCompletion:^{
+    [self->_window performClose:nil];
+  }];
+}
+
+- (BOOL)screenshotFileNameIsNeutral:(NSString *)name {
+  static NSRegularExpression *pattern = nil;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    pattern = [NSRegularExpression
+        regularExpressionWithPattern:
+            @"^LibFuturo-[A-Za-z0-9._-]+-[0-9]{8}-[0-9]{6}(-[0-9]+)?\\.png$"
+                             options:0
+                               error:nil];
+  });
+  if (name.length == 0U || pattern == nil) {
+    return NO;
+  }
+  return [pattern numberOfMatchesInString:name
+                                  options:0
+                                    range:NSMakeRange(0U, name.length)] == 1U;
+}
+
+- (BOOL)screenshotFileHasPrivateModes:(NSString *)name directory:(BOOL)directory {
+  NSURL *root = [self screenshotDestinationDirectoryURL];
+  NSString *path = directory ? root.path
+                             : [root.path stringByAppendingPathComponent:name];
+  NSDictionary *attributes = [[NSFileManager defaultManager]
+      attributesOfItemAtPath:path
+                       error:nil];
+  if (attributes == nil) {
+    return NO;
+  }
+  const NSUInteger expected = directory ? 0700U : 0600U;
+  return [attributes[NSFilePosixPermissions] unsignedIntegerValue] == expected;
+}
+
+- (BOOL)screenshotFileMatchesRetainedSurface:(NSString *)name {
+  if (_screenshotTestExpectedSurface == nil) {
+    return NO;
+  }
+  NSURL *root = [self screenshotDestinationDirectoryURL];
+  NSData *data = [NSData
+      dataWithContentsOfFile:[root.path stringByAppendingPathComponent:name]];
+  if (data == nil) {
+    return NO;
+  }
+  NSError *error = nil;
+  return [LFHostCapture pngData:data
+                 matchesSurface:_screenshotTestExpectedSurface
+                          error:&error];
+}
+
+- (void)screenshotTestTick:(NSTimer *)timer {
+  (void)timer;
+  if (_screenshotTestFinished) {
+    [_screenshotTestTimer invalidate];
+    _screenshotTestTimer = nil;
+    return;
+  }
+  if (_closeRequested) {
+    return;
+  }
+  const uint64_t now = lf_nes_replay_monotonic_nanoseconds();
+  const double phaseElapsed =
+      now > _screenshotTestPhaseStartNS
+          ? (double)(now - _screenshotTestPhaseStartNS) /
+                (double)UINT64_C(1000000000)
+          : 0.0;
+  if (phaseElapsed >= 15.0) {
+    [self failScreenshotTestAtPhase:_screenshotTestPhase
+                             detail:@"phase-timeout"];
+    return;
+  }
+  switch (self.testScreenshotMode) {
+    case LFHostTestScreenshotModeDisabled: {
+      if (!_screenshotTestDisabledPassed) {
+        [self failScreenshotTestAtPhase:0U detail:@"items-not-disabled"];
+        return;
+      }
+      lf_append_test_progress(
+          @"screenshot-test: disabled take=disabled copy=noop files=0\n");
+      [self finishScreenshotTestWithSuccess:YES];
+      return;
+    }
+    case LFHostTestScreenshotModeSave: {
+      if (_screenshotTestPhase == 0U) {
+        if (![self canTakeScreenshot] || _latestPresentedFrame == nil) {
+          return;
+        }
+        NSMenuItem *take = [self screenshotMenuItemForAction:
+            @selector(takeScreenshot:)];
+        if (take == nil || ![self validateMenuItem:take]) {
+          [self failScreenshotTestAtPhase:0U detail:@"take-disabled"];
+          return;
+        }
+#if defined(LF_HOST_DIAGNOSTICS)
+        const BOOL priorDiagnosticsActive = _diagnosticsActive;
+        _diagnosticsActive = YES;
+        const BOOL enabledWhileDiagnostics = [self validateMenuItem:take];
+        _diagnosticsActive = priorDiagnosticsActive;
+        if (!enabledWhileDiagnostics) {
+          [self failScreenshotTestAtPhase:0U
+                                   detail:@"disabled-during-diagnostics"];
+          return;
+        }
+#endif
+        _screenshotTestSequenceBefore = _latestPresentedFrame.sequence;
+        _screenshotTestAnnouncementBaseline =
+            [self accessibilityAnnouncementCountForTest];
+        _screenshotTestFileCountBefore = [self screenshotPNGNamesInRoot].count;
+        _screenshotTestExpectedSurface = _latestPresentedFrame.displaySurface;
+        [_gameMenu update];
+        NSEvent *event = [NSEvent
+            keyEventWithType:NSEventTypeKeyDown
+                   location:NSZeroPoint
+              modifierFlags:NSEventModifierFlagCommand |
+                            NSEventModifierFlagShift
+                  timestamp:NSProcessInfo.processInfo.systemUptime
+               windowNumber:_window.windowNumber
+                    context:nil
+                 characters:@"S"
+    charactersIgnoringModifiers:@"s"
+                   isARepeat:NO
+                     keyCode:1];
+        const BOOL handled = [_gameMenu performKeyEquivalent:event];
+        if (!handled) {
+          [self failScreenshotTestAtPhase:0U detail:@"key-equivalent"];
+          return;
+        }
+        lf_append_test_progress(
+            @"screenshot-test: save key-equivalent=handled\n");
+        _screenshotTestPhase = 1U;
+        _screenshotTestPhaseStartNS = now;
+        return;
+      }
+      if (_screenshotTestPhase == 1U) {
+        NSArray<NSString *> *pngs = [self screenshotPNGNamesInRoot];
+        if (pngs.count < _screenshotTestFileCountBefore + 1U ||
+            _screenshotStatusText == nil) {
+          return;
+        }
+        NSString *name = pngs.lastObject;
+        if (![self screenshotFileNameIsNeutral:name] ||
+            ![self screenshotFileHasPrivateModes:name directory:NO] ||
+            ![self screenshotFileHasPrivateModes:nil directory:YES] ||
+            ![self screenshotFileMatchesRetainedSurface:name]) {
+          [self failScreenshotTestAtPhase:1U detail:@"first-file"];
+          return;
+        }
+        if (_screenshotRevealButton.hidden) {
+          [self failScreenshotTestAtPhase:1U detail:@"reveal-hidden"];
+          return;
+        }
+        [_screenshotRevealButton performClick:nil];
+        if (!_screenshotTestRevealRecorded ||
+            ![_screenshotTestRevealedPath.lastPathComponent
+                isEqualToString:name]) {
+          [self failScreenshotTestAtPhase:1U detail:@"reveal-recorder"];
+          return;
+        }
+        if (![[self lastAccessibilityAnnouncementForTest]
+                hasSuffix:name] ||
+            [self lastAccessibilityAnnouncementPriorityForTest] !=
+                NSAccessibilityPriorityMedium ||
+            [self accessibilityAnnouncementCountForTest] <=
+                _screenshotTestAnnouncementBaseline) {
+          [self failScreenshotTestAtPhase:1U detail:@"announcement"];
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"screenshot-test: save name=%@ bytes=match "
+                             @"mode=0600 dir=0700 reveal=recorded\n",
+                             name]);
+        _screenshotTestPhase = 2U;
+        _screenshotTestPhaseStartNS = now;
+        return;
+      }
+      if (_screenshotTestPhase == 2U) {
+        NSMenuItem *take = [self screenshotMenuItemForAction:
+            @selector(takeScreenshot:)];
+        if (take == nil) {
+          [self failScreenshotTestAtPhase:2U detail:@"menu-action-missing"];
+          return;
+        }
+        [NSApp sendAction:take.action to:take.target from:take];
+        _screenshotTestPhase = 3U;
+        _screenshotTestPhaseStartNS = now;
+        return;
+      }
+      if (_screenshotTestPhase == 3U) {
+        NSArray<NSString *> *pngs = [self screenshotPNGNamesInRoot];
+        if (pngs.count < _screenshotTestFileCountBefore + 2U ||
+            _screenshotStatusText == nil) {
+          return;
+        }
+        NSString *name = pngs.lastObject;
+        if (![self screenshotFileNameIsNeutral:name] ||
+            ![self screenshotFileMatchesRetainedSurface:name]) {
+          [self failScreenshotTestAtPhase:3U detail:@"second-file"];
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"screenshot-test: save menu-action=ok files=%lu\n",
+                             (unsigned long)pngs.count]);
+        _screenshotTestPhase = 4U;
+        _screenshotTestPhaseStartNS = now;
+        return;
+      }
+      if (_screenshotTestPhase == 4U) {
+        if (_screenshotStatusText != nil) {
+          return;
+        }
+        const BOOL baseFooter = [_statusLabel.stringValue
+            isEqualToString:[self audioFooterTextForMutedState:_audioMuted]];
+        const uint64_t finalSequence =
+            _latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U;
+        if (!baseFooter || _screenshotRevealButton.hidden == NO ||
+            finalSequence < _screenshotTestSequenceBefore + 2U) {
+          [self failScreenshotTestAtPhase:4U detail:@"status-or-frames"];
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"screenshot-test: save status-cleared "
+                             @"frames-advanced=%llu\n",
+                             (unsigned long long)(finalSequence -
+                                                  _screenshotTestSequenceBefore)]);
+        [self finishScreenshotTestWithSuccess:YES];
+        return;
+      }
+      return;
+    }
+    case LFHostTestScreenshotModePaused: {
+      if (_screenshotTestPhase == 0U) {
+        if (![self canPauseGame] || _latestPresentedFrame == nil) {
+          return;
+        }
+        [self toggleGamePause:nil];
+        _screenshotTestPhase = 1U;
+        _screenshotTestPhaseStartNS = now;
+        return;
+      }
+      if (_screenshotTestPhase == 1U) {
+        if (!_sessionPaused) {
+          return;
+        }
+        NSMenuItem *take = [self screenshotMenuItemForAction:
+            @selector(takeScreenshot:)];
+        if (take == nil || ![self validateMenuItem:take] ||
+            _latestPresentedFrame == nil) {
+          [self failScreenshotTestAtPhase:1U detail:@"paused-disabled"];
+          return;
+        }
+        _screenshotTestAnnouncementBaseline =
+            [self accessibilityAnnouncementCountForTest];
+        _screenshotTestFileCountBefore = [self screenshotPNGNamesInRoot].count;
+        _screenshotTestExpectedSurface = _latestPresentedFrame.displaySurface;
+        [NSApp sendAction:take.action to:take.target from:take];
+        _screenshotTestPhase = 2U;
+        _screenshotTestPhaseStartNS = now;
+        return;
+      }
+      if (_screenshotTestPhase == 2U) {
+        NSArray<NSString *> *pngs = [self screenshotPNGNamesInRoot];
+        if (pngs.count < _screenshotTestFileCountBefore + 1U ||
+            _screenshotStatusText == nil) {
+          return;
+        }
+        NSString *name = pngs.lastObject;
+        if (![self screenshotFileNameIsNeutral:name] ||
+            ![self screenshotFileMatchesRetainedSurface:name] ||
+            [self accessibilityAnnouncementCountForTest] <=
+                _screenshotTestAnnouncementBaseline) {
+          [self failScreenshotTestAtPhase:2U detail:@"paused-file"];
+          return;
+        }
+        lf_append_test_progress(
+            @"screenshot-test: paused save=file bytes=match enabled=yes\n");
+        [self finishScreenshotTestWithSuccess:YES];
+        return;
+      }
+      return;
+    }
+    case LFHostTestScreenshotModeCopy: {
+      if (_screenshotTestPhase == 0U) {
+        if (![self canTakeScreenshot] || _latestPresentedFrame == nil ||
+            self.testPasteboardName.length == 0U) {
+          return;
+        }
+        NSMenuItem *copy = [self screenshotMenuItemForAction:
+            @selector(copyScreenshot:)];
+        if (copy == nil || ![self validateMenuItem:copy]) {
+          [self failScreenshotTestAtPhase:0U detail:@"copy-disabled"];
+          return;
+        }
+        _screenshotTestSequenceBefore = _latestPresentedFrame.sequence;
+        _screenshotTestAnnouncementBaseline =
+            [self accessibilityAnnouncementCountForTest];
+        _screenshotTestFileCountBefore = [self screenshotRootEntryCount];
+        _screenshotTestExpectedSurface = _latestPresentedFrame.displaySurface;
+        [NSApp sendAction:copy.action to:copy.target from:copy];
+        _screenshotTestPhase = 1U;
+        _screenshotTestPhaseStartNS = now;
+        return;
+      }
+      if (_screenshotTestPhase == 1U) {
+        if ([self accessibilityAnnouncementCountForTest] <=
+                _screenshotTestAnnouncementBaseline) {
+          return;
+        }
+        NSPasteboard *pasteboard =
+            [NSPasteboard pasteboardWithName:self.testPasteboardName];
+        NSData *data = [pasteboard dataForType:NSPasteboardTypePNG];
+        static const uint8_t signature[8] = {0x89, 'P', 'N', 'G',
+                                             0x0D, 0x0A, 0x1A, 0x0A};
+        const BOOL signatureMatches =
+            data.length >= sizeof(signature) &&
+            memcmp(data.bytes, signature, sizeof(signature)) == 0;
+        const BOOL surfaceMatches =
+            data.length > 0U &&
+            [LFHostCapture pngData:data
+                    matchesSurface:_screenshotTestExpectedSurface
+                             error:nil];
+        const uint64_t finalSequence =
+            _latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U;
+        if (!signatureMatches || !surfaceMatches ||
+            [self screenshotRootEntryCount] != _screenshotTestFileCountBefore ||
+            _screenshotStatusText != nil ||
+            finalSequence < _screenshotTestSequenceBefore + 2U) {
+          [self failScreenshotTestAtPhase:1U detail:@"copy-evidence"];
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"screenshot-test: copy pasteboard=private "
+                             @"bytes=%lu root-files=0 announcement=medium "
+                             @"frames-advanced=%llu\n",
+                             (unsigned long)data.length,
+                             (unsigned long long)(finalSequence -
+                                                  _screenshotTestSequenceBefore)]);
+        [self finishScreenshotTestWithSuccess:YES];
+        return;
+      }
+      return;
+    }
+    case LFHostTestScreenshotModeUnwritable: {
+      if (_screenshotTestPhase == 0U) {
+        if (![self canTakeScreenshot] || _latestPresentedFrame == nil) {
+          return;
+        }
+        _screenshotTestSequenceBefore = _latestPresentedFrame.sequence;
+        _screenshotTestAnnouncementBaseline =
+            [self accessibilityAnnouncementCountForTest];
+        [self takeScreenshot:nil];
+        _screenshotTestPhase = 1U;
+        _screenshotTestPhaseStartNS = now;
+        return;
+      }
+      if (_screenshotTestPhase == 1U) {
+        if ([self accessibilityAnnouncementCountForTest] <=
+                _screenshotTestAnnouncementBaseline ||
+            _screenshotStatusText == nil) {
+          return;
+        }
+        const uint64_t finalSequence =
+            _latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U;
+        if (![_screenshotStatusText
+                isEqualToString:
+                    @"Screenshot unavailable: folder could not be written"] ||
+            [self lastAccessibilityAnnouncementPriorityForTest] !=
+                NSAccessibilityPriorityHigh ||
+            !_screenshotRevealButton.hidden ||
+            [self screenshotPNGNamesInRoot].count != 0U ||
+            [self screenshotRootHasPartialFile] ||
+            finalSequence < _screenshotTestSequenceBefore + 2U ||
+            ![self canOperateGame]) {
+          [self failScreenshotTestAtPhase:1U detail:@"failure-evidence"];
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"screenshot-test: unwritable announcement=high "
+                             @"reveal=hidden partial=none frames-advanced=%llu "
+                             @"operable=yes\n",
+                             (unsigned long long)(finalSequence -
+                                                  _screenshotTestSequenceBefore)]);
+        [self finishScreenshotTestWithSuccess:YES];
+        return;
+      }
+      return;
+    }
+    case LFHostTestScreenshotModeNone:
+      [self finishScreenshotTestWithSuccess:NO];
+      return;
+  }
 }
 
 - (void)diagnosticsTestTick:(NSTimer *)timer {
@@ -12589,6 +13328,8 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
                                LFHostTestDMGBatteryStage *testDMGBatteryStage,
                                 NSString **testBatterySaveRootPath,
                                 LFHostTestDiagnosticsMode *testDiagnosticsMode,
+                                LFHostTestScreenshotMode *testScreenshotMode,
+                                NSString **testScreenshotRootPath,
                                 NSString **testDiagnosticsRootPath,
                                 NSString **testDefaultsSuiteName,
                                 NSString **testPasteboardName,
@@ -12615,6 +13356,8 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   BOOL foundNESPlayback = NO;
   BOOL foundNESInteraction = NO;
   BOOL foundDiagnosticsMode = NO;
+  BOOL foundScreenshotMode = NO;
+  BOOL foundScreenshotRoot = NO;
   BOOL foundDiagnosticsRoot = NO;
   BOOL foundDefaultsSuite = NO;
   BOOL foundPasteboardName = NO;
@@ -12903,6 +13646,38 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         return NO;
       }
       foundDiagnosticsMode = YES;
+    } else if (strcmp(argv[index], "--test-screenshot") == 0 &&
+               index + 1 < argc) {
+      if (foundScreenshotMode) {
+        return NO;
+      }
+      const char *mode = argv[++index];
+      if (strcmp(mode, "disabled") == 0) {
+        *testScreenshotMode = LFHostTestScreenshotModeDisabled;
+      } else if (strcmp(mode, "save") == 0) {
+        *testScreenshotMode = LFHostTestScreenshotModeSave;
+      } else if (strcmp(mode, "paused") == 0) {
+        *testScreenshotMode = LFHostTestScreenshotModePaused;
+      } else if (strcmp(mode, "copy") == 0) {
+        *testScreenshotMode = LFHostTestScreenshotModeCopy;
+      } else if (strcmp(mode, "unwritable") == 0) {
+        *testScreenshotMode = LFHostTestScreenshotModeUnwritable;
+      } else {
+        return NO;
+      }
+      foundScreenshotMode = YES;
+    } else if (strcmp(argv[index], "--test-screenshot-root") == 0 &&
+               index + 1 < argc) {
+      if (foundScreenshotRoot || !foundScreenshotMode) {
+        return NO;
+      }
+      *testScreenshotRootPath =
+          [NSString stringWithUTF8String:argv[++index]];
+      if (*testScreenshotRootPath == nil ||
+          (*testScreenshotRootPath).length == 0U) {
+        return NO;
+      }
+      foundScreenshotRoot = YES;
     } else if (strcmp(argv[index], "--test-defaults-suite") == 0 &&
                index + 1 < argc) {
       if (foundDefaultsSuite) {
@@ -12929,7 +13704,7 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
       foundDiagnosticsRoot = YES;
     } else if (strcmp(argv[index], "--test-pasteboard-name") == 0 &&
                index + 1 < argc) {
-      if (foundPasteboardName || !foundDiagnosticsMode) {
+      if (foundPasteboardName) {
         return NO;
       }
       *testPasteboardName =
@@ -13160,11 +13935,35 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   } else if (foundDiagnosticsRoot) {
     return NO;
   }
+  if (*testScreenshotMode != LFHostTestScreenshotModeNone) {
+    if (!foundContent || !foundResultPath || !foundScreenshotRoot ||
+        foundDiagnosticsMode || *testPanelFlow || *testCliRetry ||
+        *testSchedulerRetry || *testSteadyFailure || *testProfilePlayer ||
+        *testPlayerFullScreen || foundDrainMode || *testProductionView ||
+        *testDMGBatteryStage != LFHostTestDMGBatteryStageNone ||
+        foundBatterySaveRoot || foundCGBOnlyPath || foundDMGPath ||
+        failurePaths.count != 0U || foundRetryPath || nesMode ||
+        foundDiagnosticsRoot ||
+        (foundPasteboardName && *testScreenshotMode !=
+                                    LFHostTestScreenshotModeCopy) ||
+        foundCopyOutput || foundSaveResponse || foundSavePath ||
+        foundSaveFailure || foundInspectedBundle || foundDeleteFailure ||
+        foundDefaultsSuite) {
+      return NO;
+    }
+  } else if (foundScreenshotRoot) {
+    return NO;
+  }
+  if (foundPasteboardName && !foundDiagnosticsMode &&
+      !foundScreenshotMode) {
+    return NO;
+  }
   *testFailurePaths = [failurePaths copy];
   *closeAfterPresentations = closeCount;
   if ((foundResultPath && closeCount == 0U && !foundDrainMode &&
        *testDMGBatteryStage == LFHostTestDMGBatteryStageNone &&
-       *testDiagnosticsMode == LFHostTestDiagnosticsModeNone) ||
+       *testDiagnosticsMode == LFHostTestDiagnosticsModeNone &&
+       *testScreenshotMode == LFHostTestScreenshotModeNone) ||
       ((*testPanelFlow || *testCliRetry || *testProfilePlayer ||
         *testPlayerFullScreen || *testSteadyFailure || nesMode) &&
        (!foundResultPath || closeCount == 0U)) ||
@@ -13496,6 +14295,64 @@ static BOOL lf_write_diagnostics_test_result(NSString *path, NSString *mode) {
   return lf_write_diagnostics_test_result_extra(path, mode, nil);
 }
 
+static NSString *lf_screenshot_test_mode_name(LFHostTestScreenshotMode mode) {
+  switch (mode) {
+    case LFHostTestScreenshotModeDisabled:
+      return @"disabled";
+    case LFHostTestScreenshotModeSave:
+      return @"save";
+    case LFHostTestScreenshotModePaused:
+      return @"paused";
+    case LFHostTestScreenshotModeCopy:
+      return @"copy";
+    case LFHostTestScreenshotModeUnwritable:
+      return @"unwritable";
+    case LFHostTestScreenshotModeNone:
+      return @"none";
+  }
+  return @"none";
+}
+
+static BOOL lf_write_screenshot_test_result(NSString *path, NSString *mode) {
+  if (path == nil || path.length == 0U || mode == nil) {
+    return NO;
+  }
+  NSString *line =
+      [NSString stringWithFormat:
+                    @"installed_macos_host: native-screenshot mode=%@ "
+                    @"result=pass\n",
+                    mode];
+  NSData *bytes = [line dataUsingEncoding:NSUTF8StringEncoding];
+  if (bytes == nil) {
+    return NO;
+  }
+  int descriptor = open(path.fileSystemRepresentation,
+                        O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC,
+                        S_IRUSR | S_IWUSR);
+  if (descriptor < 0) {
+    return NO;
+  }
+  size_t offset = 0U;
+  BOOL written = YES;
+  while (offset < bytes.length) {
+    const ssize_t count =
+        write(descriptor, (const uint8_t *)bytes.bytes + offset,
+              bytes.length - offset);
+    if (count < 0 && errno == EINTR) {
+      continue;
+    }
+    if (count <= 0) {
+      written = NO;
+      break;
+    }
+    offset += (size_t)count;
+  }
+  if (close(descriptor) != 0) {
+    written = NO;
+  }
+  return written;
+}
+
 static void lf_configure_early_test_progress(int argc,
                                              const char *argv[]) {
   BOOL isProductionViewSmoke = NO;
@@ -13508,7 +14365,8 @@ static void lf_configure_early_test_progress(int argc,
         strcmp(argv[index], "--test-dmg-save-restart") == 0 ||
         strcmp(argv[index], "--test-nes-playback") == 0 ||
         strcmp(argv[index], "--test-nes-interaction") == 0 ||
-        strcmp(argv[index], "--test-diagnostics") == 0) {
+        strcmp(argv[index], "--test-diagnostics") == 0 ||
+        strcmp(argv[index], "--test-screenshot") == 0) {
       isProductionViewSmoke = YES;
       break;
     }
@@ -13568,6 +14426,9 @@ int LFHostTestMain(int argc, const char *argv[]) {
     NSUInteger closeAfterPresentations = 0U;
     LFHostTestDiagnosticsMode testDiagnosticsMode =
         LFHostTestDiagnosticsModeNone;
+    LFHostTestScreenshotMode testScreenshotMode =
+        LFHostTestScreenshotModeNone;
+    NSString *testScreenshotRootPath = nil;
     NSString *testDiagnosticsRootPath = nil;
     NSString *testDefaultsSuiteName = nil;
     NSString *testPasteboardName = nil;
@@ -13592,6 +14453,8 @@ int LFHostTestMain(int argc, const char *argv[]) {
                             &testProductionView, &testDMGBatteryStage,
                              &testBatterySaveRootPath,
                              &testDiagnosticsMode,
+                             &testScreenshotMode,
+                             &testScreenshotRootPath,
                              &testDiagnosticsRootPath,
                              &testDefaultsSuiteName,
                              &testPasteboardName,
@@ -13628,7 +14491,8 @@ int LFHostTestMain(int argc, const char *argv[]) {
          lf_test_nes_playback || lf_test_nes_interaction ||
          testDMGBatteryStage != LFHostTestDMGBatteryStageNone ||
          testDrainMode != LFHostTestDrainModeNone ||
-         testDiagnosticsMode != LFHostTestDiagnosticsModeNone) &&
+         testDiagnosticsMode != LFHostTestDiagnosticsModeNone ||
+         testScreenshotMode != LFHostTestScreenshotModeNone) &&
         testResultPath != nil) {
       lf_test_progress_path =
           [testResultPath stringByAppendingString:@".progress"];
@@ -13707,6 +14571,8 @@ int LFHostTestMain(int argc, const char *argv[]) {
     delegate.testDrainMode = testDrainMode;
     delegate.closeAfterPresentations = closeAfterPresentations;
     delegate.testDiagnosticsMode = testDiagnosticsMode;
+    delegate.testScreenshotMode = testScreenshotMode;
+    delegate.testScreenshotRootPath = testScreenshotRootPath;
     delegate.testDiagnosticsRootPath = testDiagnosticsRootPath;
     delegate.testDefaultsSuiteName = testDefaultsSuiteName;
     delegate.testPasteboardName = testPasteboardName;
