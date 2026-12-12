@@ -160,10 +160,128 @@ static BOOL lf_test_round_trip(NSString *root) {
   return YES;
 }
 
+static NSDate *lf_test_fixed_date(void) {
+  NSDateComponents *components = [[NSDateComponents alloc] init];
+  components.year = 2026;
+  components.month = 12;
+  components.day = 12;
+  components.hour = 15;
+  components.minute = 30;
+  components.second = 45;
+  NSCalendar *calendar = [NSCalendar
+      calendarWithIdentifier:NSCalendarIdentifierGregorian];
+  calendar.timeZone = [NSTimeZone localTimeZone];
+  return [calendar dateFromComponents:components];
+}
+
+static BOOL lf_test_naming(void) {
+  NSDate *date = lf_test_fixed_date();
+  NSString *first = [LFHostCapture screenshotBasenameForProfileToken:
+                                        @"muhtari-ntsc-v1"
+                                                              date:date
+                                                            suffix:1U];
+  LF_CHECK([first isEqualToString:
+                       @"LibFuturo-muhtari-ntsc-v1-20261212-153045.png"],
+           "naming: exact neutral basename");
+  NSString *second = [LFHostCapture screenshotBasenameForProfileToken:
+                                         @"muhtari-ntsc-v1"
+                                                               date:date
+                                                             suffix:2U];
+  LF_CHECK([second hasSuffix:@"-2.png"], "naming: collision suffix");
+  LF_CHECK(![second isEqualToString:first], "naming: distinct collision name");
+
+  NSRegularExpression *pattern = [NSRegularExpression
+      regularExpressionWithPattern:
+          @"^LibFuturo-[A-Za-z0-9._-]+-[0-9]{8}-[0-9]{6}(-[0-9]+)?\\.png$"
+                           options:0
+                             error:nil];
+  LF_CHECK(pattern != nil, "naming: pattern compiles");
+  for (NSString *name in @[ first, second ]) {
+    const NSUInteger matches =
+        [pattern numberOfMatchesInString:name
+                                 options:0
+                                   range:NSMakeRange(0U, name.length)];
+    LF_CHECK(matches == 1U, "naming: allowed bytes only");
+  }
+
+  NSString *sanitized = [LFHostCapture screenshotBasenameForProfileToken:
+                                             @"a b/c"
+                                                                   date:date
+                                                                 suffix:1U];
+  LF_CHECK([sanitized containsString:@"a-b-c"], "naming: sanitizes space/slash");
+  NSString *allowedCharacters =
+      @"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+      @"0123456789._-";
+  NSCharacterSet *disallowed = [[NSCharacterSet
+      characterSetWithCharactersInString:allowedCharacters] invertedSet];
+  const NSRange disallowedRange =
+      [sanitized rangeOfCharacterFromSet:disallowed];
+  LF_CHECK(disallowedRange.location == NSNotFound,
+           "naming: only allowed bytes after sanitize");
+
+  LF_CHECK([LFHostCaptureTokenForProfileKind(LFHostProfileKindA78)
+                isEqualToString:@"a78"],
+           "naming: a78 fallback token");
+  LF_CHECK([LFHostCaptureTokenForProfileKind(LFHostProfileKindNES)
+                isEqualToString:@"nes"],
+           "naming: nes fallback token");
+  LF_CHECK([LFHostCaptureTokenForProfileKind(LFHostProfileKindDMG)
+                isEqualToString:@"dmg"],
+           "naming: dmg fallback token");
+  LF_CHECK([LFHostCaptureTokenForProfileKind(LFHostProfileKindPAL)
+                isEqualToString:@"pal"],
+           "naming: pal fallback token");
+  return YES;
+}
+
+static BOOL lf_test_collision(NSString *root) {
+  LFDisplaySurface *surface = lf_test_surface();
+  LF_CHECK(surface != nil, "collision: surface");
+  NSError *error = nil;
+  NSData *png = [LFHostCapture pngDataForSurface:surface error:&error];
+  LF_CHECK(png != nil, "collision: encode");
+  NSString *shots = [root stringByAppendingPathComponent:@"collision"];
+  [[NSFileManager defaultManager] createDirectoryAtPath:shots
+                           withIntermediateDirectories:YES
+                                            attributes:nil
+                                                 error:nil];
+  (void)chmod(shots.fileSystemRepresentation, 0700);
+  [LFHostCapture setCaptureDateForTesting:lf_test_fixed_date()];
+  NSURL *firstURL = nil;
+  NSURL *secondURL = nil;
+  const BOOL firstPublished = [LFHostCapture publishPNGData:png
+                                             toDirectoryURL:
+                                                 [NSURL fileURLWithPath:shots
+                                                             isDirectory:YES]
+                                               profileToken:@"muhtari-ntsc-v1"
+                                                    fileURL:&firstURL
+                                                      error:&error];
+  LF_CHECK(firstPublished && firstURL != nil, "collision: first publish");
+  NSData *firstBytes = [NSData dataWithContentsOfURL:firstURL];
+  const BOOL secondPublished = [LFHostCapture publishPNGData:png
+                                              toDirectoryURL:
+                                                  [NSURL fileURLWithPath:shots
+                                                              isDirectory:YES]
+                                                profileToken:@"muhtari-ntsc-v1"
+                                                     fileURL:&secondURL
+                                                       error:&error];
+  [LFHostCapture setCaptureDateForTesting:nil];
+  LF_CHECK(secondPublished && secondURL != nil, "collision: second publish");
+  LF_CHECK(![firstURL.path isEqualToString:secondURL.path],
+           "collision: distinct files");
+  LF_CHECK([secondURL.lastPathComponent hasSuffix:@"-2.png"],
+           "collision: -2 suffix");
+  NSData *firstAfter = [NSData dataWithContentsOfURL:firstURL];
+  LF_CHECK(firstAfter != nil && [firstAfter isEqualToData:firstBytes],
+           "collision: first file unchanged");
+  return YES;
+}
+
 static BOOL lf_run_all(void) {
   NSString *root = lf_test_create_root();
   LF_CHECK(root != nil, "root: create");
-  const BOOL ok = lf_test_round_trip(root);
+  const BOOL ok = lf_test_naming() && lf_test_round_trip(root) &&
+                  lf_test_collision(root);
   [[NSFileManager defaultManager] removeItemAtPath:root error:nil];
   return ok;
 }

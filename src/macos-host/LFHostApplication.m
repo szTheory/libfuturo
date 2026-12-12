@@ -4234,8 +4234,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
   LFHostFrame *frame = _latestPresentedFrame;
   LFHostCapture *capture = _capture;
-  NSString *profileToken =
-      LFHostCaptureTokenForProfileKind(_presentationProfileKind);
+  LFHostSession *session = _session;
+  NSString *profileToken = session.captureProfileToken;
+  if (profileToken.length == 0U) {
+    profileToken =
+        LFHostCaptureTokenForProfileKind(_presentationProfileKind);
+  }
   NSURL *directoryURL = [LFHostCapture defaultDestinationDirectoryURL];
   __weak LFHostApplicationDelegate *weakSelf = self;
   [capture saveScreenshotForSurface:frame.displaySurface

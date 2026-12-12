@@ -110,6 +110,11 @@ FOUNDATION_EXPORT NSString *_Nullable LFHostFailureStageForOpenError(
 @interface LFHostSession : NSObject
 @property(nonatomic, copy) LFHostFrameHandler frameHandler;
 @property(nonatomic, readonly) LFHostProfileKind selectedProfileKind;
+/* Neutral filename token for screenshot capture. Uses the sanitized real
+   profile id when the opened profile exposes one, otherwise the selected-kind
+   fallback (a78, dmg, pal, nes). Never a path, content name, or the combined
+   profile/core/build identity. */
+@property(nonatomic, readonly, copy, nullable) NSString *captureProfileToken;
 /* YES only after a content open has fully succeeded and produced an opened
    playback session. A failed open leaves this NO in every stage. */
 @property(nonatomic, readonly) BOOL isOpened;

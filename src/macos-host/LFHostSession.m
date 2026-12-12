@@ -3,6 +3,7 @@
 #import "LFContentReader.h"
 #import "LFAudioOutput.h"
 #import "LFHostBatterySave.h"
+#import "LFHostCapture.h"
 #if defined(LF_HOST_SESSION_TESTING)
 #import "LFHostSessionTesting.h"
 #endif
@@ -516,6 +517,23 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
   return self;
 }
 #endif
+
+- (NSString *)captureProfileToken {
+  lf_profile profile = {0};
+  LFHostProfileKind kind = LFHostProfileKindUnknown;
+  @synchronized(self) {
+    profile = _profile;
+    kind = _selectedProfileKind;
+  }
+  NSString *profileID = nil;
+  if (profile.profile_id != NULL) {
+    profileID = [NSString stringWithUTF8String:profile.profile_id];
+  }
+  if (profileID.length > 0U) {
+    return LFHostCaptureSanitizedProfileToken(profileID);
+  }
+  return LFHostCaptureTokenForProfileKind(kind);
+}
 
 #if defined(LF_HOST_DIAGNOSTICS)
 - (NSString *)contentDigest {
