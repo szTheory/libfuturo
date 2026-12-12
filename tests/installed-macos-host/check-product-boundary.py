@@ -45,6 +45,8 @@ FORBIDDEN_ARGUMENTS = (
     "--test-validate-nes-replay-context",
     "--test-nes-interaction",
     "--test-diagnostics",
+    "--test-screenshot",
+    "--test-screenshot-root",
 )
 FORBIDDEN_SELECTORS = (
     "initWithManualRendering:requirePlaybackEvidence:lockFreeCheckOverride:",
@@ -74,6 +76,9 @@ REQUIRED_DIAGNOSTICS_COPY = (
     "Copy Support Report",
     "Save Support Report",
     "Delete All Local Diagnostics",
+    "Take Screenshot",
+    "Copy Screenshot",
+    "Screenshot saved as",
 )
 REQUIRED_DIAGNOSTICS_SELECTORS = (
     "toggleDiagnostics:",
@@ -82,6 +87,9 @@ REQUIRED_DIAGNOSTICS_SELECTORS = (
     "copySupportReport:",
     "saveSupportReport:",
     "deleteAllLocalDiagnostics:",
+    "takeScreenshot:",
+    "copyScreenshot:",
+    "revealLastScreenshot:",
     # The shipped product must reference the real Finder reveal API, not only
     # the test-mode recorder. Test mode suppresses the call, so the positive
     # binary/disassembly assertion is the static evidence for the product path.
@@ -150,6 +158,8 @@ FORBIDDEN_TEST_PROGRESS_MARKERS = (
     "replacement-",
     "profile-replacement-",
     "installed_macos_host: ",
+    "screenshot-test: ",
+    "native-screenshot",
 )
 REQUIRED_NOTICES = (
     "Resources/Notices/LibFuturo/LICENSE",
@@ -197,6 +207,7 @@ PRODUCT_SOURCES = (
     "LFHostDiagnostics.m",
     "LFHostDiagnosticsStore.m",
     "LFSupportReportExport.m",
+    "LFHostCapture.m",
 )
 
 
@@ -229,6 +240,14 @@ def binary_contains(binary: bytes, text: str) -> bool:
     return (text.encode("utf-8") in binary or
             text.encode("utf-16-le") in binary or
             text.encode("utf-16-be") in binary)
+
+
+def strip_binary_literal(binary: bytes, text: str) -> bytes:
+    """Remove every encoding of a literal, matching binary_contains."""
+    for encoded in (text.encode("utf-8"), text.encode("utf-16-le"),
+                    text.encode("utf-16-be")):
+        binary = binary.replace(encoded, b"")
+    return binary
 
 
 def require_absent_capture_network(linked_text: str,
@@ -277,6 +296,9 @@ def require_launch_idle(disassembly: str) -> None:
         capture_symbol,
         toggle_symbol,
         "_objc_msgSend$diagnosticsRootURLCreatingIfNeeded:",
+        "_objc_msgSend$takeScreenshot:",
+        "_objc_msgSend$copyScreenshot:",
+        "_objc_msgSend$saveScreenshotForSurface:profileToken:directoryURL:completion:",
     )
     for method in LAUNCH_REQUIRED_METHODS:
         body = method_disassembly(disassembly, method)
@@ -837,6 +859,16 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
                         product_binary.replace(b"copySupportReport:", b""))
         mutation_count += 1
 
+        expect_mutation(bundle, profile, "missing screenshot copy",
+                        "binary-diagnostics-copy",
+                        strip_binary_literal(product_binary, "Take Screenshot"))
+        mutation_count += 1
+
+        expect_mutation(bundle, profile, "stripped screenshot selector",
+                        "binary-diagnostics-selector",
+                        strip_binary_literal(product_binary, "takeScreenshot:"))
+        mutation_count += 1
+
         expect_check_failure(
             "reintroduced crash handler",
             "binary-crash-handler",
@@ -887,6 +919,22 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
             lambda: require_launch_idle(launch_capture_disassembly))
         mutation_count += 1
 
+        # A compiled screenshot send from a launch method must fail closed even
+        # though the diagnostics capture reference itself stays correct.
+        screenshot_launch_disassembly = (
+            "-[LFHostApplicationDelegate applicationDidFinishLaunching:]:\n"
+            "0000000000000000\t_objc_msgSend$takeScreenshot:\n"
+            "-[LFHostApplicationDelegate startHost]:\n"
+            "0000000000000000\tnop\n"
+            "-[LFHostApplicationDelegate toggleDiagnostics:]:\n"
+            "0000000000000000\t_objc_msgSend$startDiagnosticsCapture\n"
+        )
+        expect_check_failure(
+            "launch-time screenshot capture",
+            "binary-launch-capture",
+            lambda: require_launch_idle(screenshot_launch_disassembly))
+        mutation_count += 1
+
         # Prove the compiled action-path assertion itself rejects a support
         # control whose required call was removed, rather than passing
         # vacuously when method slicing or the msgSend token format changes.
@@ -928,6 +976,33 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
             "reintroduced test macro",
             "compile-boundary",
             lambda: inspect_compile_commands(mutated_compile_commands, profile,
+                                             dual_profile, product_only))
+        mutation_count += 1
+
+        # The same test-only macro injected into the screenshot component's
+        # product record must fail the compile-boundary check.
+        capture_entries = copy.deepcopy(entries)
+        capture_injected = False
+        for entry in capture_entries:
+            command = compile_command_text(entry)
+            target_record = str(entry.get("output", "")) or command
+            if (f"CMakeFiles/{expected['target']}.dir" in target_record and
+                    Path(str(entry.get("file", ""))).name == "LFHostCapture.m"):
+                if isinstance(entry.get("command"), str):
+                    entry["command"] = f"{entry['command']} -DLF_MACOS_HOST_TESTING=1"
+                else:
+                    entry.setdefault("arguments", []).append("-DLF_MACOS_HOST_TESTING=1")
+                capture_injected = True
+                break
+        require(capture_injected, "calibration",
+                "could not locate the product LFHostCapture.m compile record")
+        mutated_capture_commands = root / "compile_commands_capture.json"
+        mutated_capture_commands.write_text(json.dumps(capture_entries),
+                                            encoding="utf-8")
+        expect_check_failure(
+            "reintroduced screenshot test macro",
+            "compile-boundary",
+            lambda: inspect_compile_commands(mutated_capture_commands, profile,
                                              dual_profile, product_only))
         mutation_count += 1
 
