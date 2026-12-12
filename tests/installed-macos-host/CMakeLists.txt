@@ -392,6 +392,23 @@ target_compile_options(host_diagnostics PRIVATE
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>
 )
 
+add_executable(host_capture
+  LFHostCaptureTests.m
+  "${LF_MACOS_HOST_CAPTURE_SOURCE}"
+  "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}")
+target_compile_definitions(host_capture PRIVATE LF_MACOS_HOST_TESTING=1)
+target_include_directories(host_capture PRIVATE
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(host_capture PRIVATE
+  "${FOUNDATION_FRAMEWORK}"
+  "${COREGRAPHICS_FRAMEWORK}"
+  "${UNIFORMTYPEIDENTIFIERS_FRAMEWORK}"
+  "${IMAGEIO_FRAMEWORK}")
+target_compile_options(host_capture PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>)
+
 if(LF_HOST_PAL_PROFILE)
   add_executable(host_audio_pal LFHostAudioTests.m
     "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
@@ -757,6 +774,11 @@ if(BUILD_TESTING)
 
   add_test(NAME host_diagnostics COMMAND "$<TARGET_FILE:host_diagnostics>")
   set_tests_properties(host_diagnostics PROPERTIES
+    PASS_REGULAR_EXPRESSION "result=pass"
+    TIMEOUT 30)
+
+  add_test(NAME host_capture COMMAND "$<TARGET_FILE:host_capture>")
+  set_tests_properties(host_capture PROPERTIES
     PASS_REGULAR_EXPRESSION "result=pass"
     TIMEOUT 30)
 

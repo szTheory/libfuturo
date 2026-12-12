@@ -2,6 +2,7 @@
 
 #import "LFHost.h"
 #import "LFHostBatterySave.h"
+#import "LFHostCapture.h"
 #import "LFInputState.h"
 #import "LFAudioOutput.h"
 #if defined(LF_HOST_DIAGNOSTICS)
@@ -1543,6 +1544,7 @@ cleanup:
 - (void)resetGame:(nullable id)sender;
 - (void)selectGame:(nullable id)sender;
 - (void)toggleGamePause:(nullable id)sender;
+- (void)takeScreenshot:(nullable id)sender;
 #if defined(LF_HOST_DIAGNOSTICS)
 - (void)toggleDiagnostics:(nullable id)sender;
 #endif
@@ -1604,6 +1606,7 @@ cleanup:
 #endif
 - (BOOL)canOpenContent;
 - (BOOL)canOperateGame;
+- (BOOL)canTakeScreenshot;
 - (BOOL)canResetGame;
 - (BOOL)canSelectGame;
 - (BOOL)canPauseGame;
@@ -1916,6 +1919,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   BOOL _sessionPaused;
   LFHostProfileKind _presentationProfileKind;
   BOOL _pauseRequestPending;
+  LFHostCapture *_capture;
+  LFHostFrame *_latestPresentedFrame;
+  NSString *_screenshotStatusText;
   LFHostContentFeedbackState _contentFeedbackState;
   uint64_t _contentAttempt;
   uint64_t _readyAttempt;
@@ -2997,8 +3003,15 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   const CGFloat recordingWidth = ceil(_statusLabel.fittingSize.width);
   _statusLabel.stringValue = [self audioFooterTextForMutedState:YES recording:YES];
   const CGFloat mutedRecordingWidth = ceil(_statusLabel.fittingSize.width);
+  NSString *savedScreenshot = _screenshotStatusText;
+  _screenshotStatusText =
+      @"Screenshot saved: LibFuturo-muhtari-ntsc-v1-20261212-153045.png";
+  _statusLabel.stringValue = _screenshotStatusText;
+  const CGFloat screenshotWidth = ceil(_statusLabel.fittingSize.width);
+  _screenshotStatusText = savedScreenshot;
   _statusLabel.stringValue = savedText;
-  return MAX(MAX(MAX(onWidth, mutedWidth), recordingWidth), mutedRecordingWidth);
+  return MAX(MAX(MAX(onWidth, mutedWidth), recordingWidth),
+             MAX(mutedRecordingWidth, screenshotWidth));
 }
 - (CGFloat)minimumMuteButtonWidth {
   if (_muteButton == nil) {
@@ -3043,11 +3056,14 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           ? @"Audio is muted. Click to restore output; gameplay and audio generation continue."
           : @"Audio is on. Click to mute output; gameplay and audio generation continue.";
   if (_statusLabel != nil) {
-    NSString *base = _batterySaveWarningText != nil
-                         ? _batterySaveWarningText
-                         : [self audioFooterTextForMutedState:_audioMuted
-                                                   recording:NO];
-    if (_diagnosticsRecording) {
+    NSString *base =
+        _screenshotStatusText != nil
+            ? _screenshotStatusText
+            : (_batterySaveWarningText != nil
+                   ? _batterySaveWarningText
+                   : [self audioFooterTextForMutedState:_audioMuted
+                                             recording:NO]);
+    if (_diagnosticsRecording && _screenshotStatusText == nil) {
       NSString *plain;
       if (_batterySaveWarningText != nil) {
         /* The battery warning has no Audio suffix, so append the segment. */
@@ -3204,6 +3220,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
 #endif
   _presentationProfileKind = LFHostProfileKindA78;
+  _capture = [[LFHostCapture alloc] init];
 #if defined(LF_MACOS_HOST_TESTING)
   if (self.testProductionView) {
     lf_append_test_progress(@"app-start: host-initialization=begin\n");
@@ -3448,6 +3465,15 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   pauseItem.target = self;
   _pauseMenuItem = pauseItem;
   [_gameMenu addItem:pauseItem];
+  NSMenuItem *screenshotItem = [[NSMenuItem alloc]
+      initWithTitle:@"Take Screenshot…"
+             action:@selector(takeScreenshot:)
+      keyEquivalent:@"s"];
+  screenshotItem.target = self;
+  screenshotItem.keyEquivalentModifierMask =
+      NSEventModifierFlagCommand | NSEventModifierFlagShift;
+  screenshotItem.accessibilityLabel = @"Take Screenshot";
+  [_gameMenu addItem:screenshotItem];
 #if defined(LF_HOST_DIAGNOSTICS)
   [_gameMenu addItem:[NSMenuItem separatorItem]];
   _diagnosticsMenuItem = [[NSMenuItem alloc]
@@ -3665,6 +3691,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                                   attempt:presentedAttempt]) {
       return;
     }
+    strongSelf->_latestPresentedFrame = frame;
 #if defined(LF_HOST_DIAGNOSTICS)
     [strongSelf diagnosticsCaptureAppFrameIfNeeded:frame];
 #endif
@@ -4197,6 +4224,38 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
          _readyAttempt == _contentAttempt && _activeGeneration != 0U &&
          _readyGeneration == _activeGeneration;
 }
+- (BOOL)canTakeScreenshot {
+  return [self canOperateGame] && _latestPresentedFrame != nil;
+}
+- (void)takeScreenshot:(id)sender {
+  (void)sender;
+  if (![self canTakeScreenshot] || _capture == nil) {
+    return;
+  }
+  LFHostFrame *frame = _latestPresentedFrame;
+  LFHostCapture *capture = _capture;
+  NSString *profileToken =
+      LFHostCaptureTokenForProfileKind(_presentationProfileKind);
+  NSURL *directoryURL = [LFHostCapture defaultDestinationDirectoryURL];
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  [capture saveScreenshotForSurface:frame.displaySurface
+                       profileToken:profileToken
+                       directoryURL:directoryURL
+                         completion:^(BOOL success, NSURL *fileURL,
+                                      NSError *error) {
+    (void)error;
+    LFHostApplicationDelegate *strongSelf = weakSelf;
+    if (strongSelf == nil) {
+      return;
+    }
+    strongSelf->_screenshotStatusText =
+        success && fileURL.lastPathComponent.length > 0U
+            ? [NSString stringWithFormat:@"Screenshot saved: %@",
+                                         fileURL.lastPathComponent]
+            : @"Screenshot could not be saved.";
+    [strongSelf updateAudioMuteControl];
+  }];
+}
 - (BOOL)canResetGame {
 #if defined(LF_HOST_PROFILE_PAL)
   return NO;
@@ -4245,6 +4304,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
   if (menuItem.action == @selector(toggleGamePause:)) {
     return [self canPauseGame];
+  }
+  if (menuItem.action == @selector(takeScreenshot:)) {
+    return [self canTakeScreenshot];
   }
 #if defined(LF_HOST_DIAGNOSTICS)
   if (menuItem.action == @selector(toggleDiagnostics:)) {
@@ -4477,6 +4539,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   _activeGeneration = 0U;
   _readyAttempt = 0U;
   _readyGeneration = 0U;
+  _latestPresentedFrame = nil;
   [_gameView clearFrame];
   if ([error.domain isEqualToString:LFHostSessionErrorDomain] &&
       error.code == LFHostSessionErrorPlaybackStopped) {
@@ -9979,6 +10042,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   _productionInputSeedSeen = NO;
   _testLastGuestSequence = 0U;
 #endif
+  _latestPresentedFrame = nil;
   [_gameView clearFrame];
 #if defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_EXPERIMENTAL_NES)
   if (self.testNESInteraction) {
@@ -11860,6 +11924,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       self.testDrainMode != LFHostTestDrainModeNone;
 #endif
   [_inputState stopObserving];
+  _latestPresentedFrame = nil;
   [_gameView clearFrame];
 #if defined(LF_MACOS_HOST_TESTING)
   if (self.testDrainMode != LFHostTestDrainModeNone) {
