@@ -216,6 +216,7 @@ static void lf_capture_fsync_directory(NSString *directory) {
    Never overwrites an existing file and never leaves staging behind. */
 static BOOL lf_capture_publish(NSData *pngData, NSString *directoryPath,
                                NSString *profileToken, BOOL failWithNoSpace,
+                               BOOL failWithWrite,
                                NSURL *_Nullable *_Nullable fileURL,
                                NSError *_Nullable *_Nullable error) {
   if (directoryPath.length == 0U) {
@@ -235,6 +236,15 @@ static BOOL lf_capture_publish(NSData *pngData, NSString *directoryPath,
     return NO;
   }
   lf_capture_sweep_stale_partials(directoryPath);
+
+  if (failWithWrite) {
+    if (error != NULL) {
+      *error = lf_capture_error(LFHostCaptureErrorWriteFailure,
+                                lf_capture_stage_description_for_code(
+                                    LFHostCaptureErrorWriteFailure));
+    }
+    return NO;
+  }
 
   NSDate *captureDate = [NSDate date];
 #if defined(LF_MACOS_HOST_TESTING)
@@ -374,7 +384,7 @@ static BOOL lf_capture_publish(NSData *pngData, NSString *directoryPath,
     }
     return NO;
   }
-  return lf_capture_publish(pngData, directoryURL.path, profileToken, NO,
+  return lf_capture_publish(pngData, directoryURL.path, profileToken, NO, NO,
                             fileURL, error);
 }
 
@@ -409,21 +419,15 @@ static BOOL lf_capture_publish(NSData *pngData, NSString *directoryPath,
       pngData = [LFHostCapture pngDataForSurface:surface error:&error];
     }
     if (pngData != nil) {
-      if (failWrite) {
-        error = lf_capture_error(LFHostCaptureErrorWriteFailure,
-                                 lf_capture_stage_description_for_code(
-                                     LFHostCaptureErrorWriteFailure));
-      } else {
-        NSURL *fileURL = nil;
-        (void)lf_capture_publish(pngData, directoryURL.path, profileToken,
-                                 failNoSpace, &fileURL, &error);
-        dispatch_async(dispatch_get_main_queue(), ^{
-          if (completion != nil) {
-            completion(fileURL != nil, fileURL, error);
-          }
-        });
-        return;
-      }
+      NSURL *fileURL = nil;
+      (void)lf_capture_publish(pngData, directoryURL.path, profileToken,
+                               failNoSpace, failWrite, &fileURL, &error);
+      dispatch_async(dispatch_get_main_queue(), ^{
+        if (completion != nil) {
+          completion(fileURL != nil, fileURL, error);
+        }
+      });
+      return;
     }
     dispatch_async(dispatch_get_main_queue(), ^{
       if (completion != nil) {

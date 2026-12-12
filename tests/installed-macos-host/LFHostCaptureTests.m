@@ -277,11 +277,232 @@ static BOOL lf_test_collision(NSString *root) {
   return YES;
 }
 
+static BOOL lf_wait(dispatch_semaphore_t semaphore, NSTimeInterval seconds) {
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:seconds];
+  while (dispatch_semaphore_wait(semaphore, DISPATCH_TIME_NOW) != 0) {
+    if (deadline.timeIntervalSinceNow <= 0.0) {
+      return NO;
+    }
+    (void)[[NSRunLoop currentRunLoop]
+        runMode:NSDefaultRunLoopMode
+        beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
+  }
+  return YES;
+}
+
+static BOOL lf_test_save_once(LFHostCapture *capture,
+                              LFDisplaySurface *surface,
+                              NSString *directory,
+                              BOOL *outSuccess,
+                              NSURL **outURL,
+                              NSError **outError) {
+  dispatch_semaphore_t semaphore = dispatch_semaphore_create(0);
+  __block BOOL success = NO;
+  __block NSURL *fileURL = nil;
+  __block NSError *error = nil;
+  [capture saveScreenshotForSurface:surface
+                       profileToken:@"muhtari-ntsc-v1"
+                       directoryURL:
+                           [NSURL fileURLWithPath:directory isDirectory:YES]
+                         completion:^(BOOL completed, NSURL *url,
+                                      NSError *saveError) {
+    success = completed;
+    fileURL = url;
+    error = saveError;
+    dispatch_semaphore_signal(semaphore);
+  }];
+  if (!lf_wait(semaphore, 5.0)) {
+    return NO;
+  }
+  if (outSuccess != NULL) {
+    *outSuccess = success;
+  }
+  if (outURL != NULL) {
+    *outURL = fileURL;
+  }
+  if (outError != NULL) {
+    *outError = error;
+  }
+  return YES;
+}
+
+static BOOL lf_test_off_main(NSString *root) {
+  LFDisplaySurface *surface = lf_test_surface();
+  LF_CHECK(surface != nil, "off-main: surface");
+  LFHostCapture *capture = [[LFHostCapture alloc] init];
+  NSString *shots = [root stringByAppendingPathComponent:@"off-main"];
+
+  __block BOOL sawMainThread = YES;
+  [LFHostCapture setWorkThreadObserverForTesting:^(BOOL isMainThread) {
+    sawMainThread = isMainThread;
+  }];
+  BOOL success = NO;
+  NSError *error = nil;
+  LF_CHECK(lf_test_save_once(capture, surface, shots, &success, NULL, &error),
+           "off-main: save completion");
+  LF_CHECK(success, "off-main: save succeeded");
+  LF_CHECK(sawMainThread == NO, "off-main: save work off main");
+
+  sawMainThread = YES;
+  dispatch_semaphore_t semaphore = dispatch_semaphore_create(0);
+  __block BOOL copied = NO;
+  [capture copyScreenshotForSurface:surface
+                         completion:^(BOOL completed, NSData *pngData,
+                                      NSError *copyError) {
+    (void)copyError;
+    copied = completed && pngData.length > 0U;
+    dispatch_semaphore_signal(semaphore);
+  }];
+  LF_CHECK(lf_wait(semaphore, 5.0), "off-main: copy completion");
+  LF_CHECK(copied, "off-main: copy encoded");
+  LF_CHECK(sawMainThread == NO, "off-main: copy work off main");
+  [LFHostCapture setWorkThreadObserverForTesting:nil];
+  return YES;
+}
+
+static BOOL lf_test_injected_failures(NSString *root) {
+  LFDisplaySurface *surface = lf_test_surface();
+  LF_CHECK(surface != nil, "failure: surface");
+  LFHostCapture *capture = [[LFHostCapture alloc] init];
+
+  NSString *encodeDir = [root stringByAppendingPathComponent:@"fail-encode"];
+  [LFHostCapture setEncodeFailureForTesting:YES];
+  BOOL success = YES;
+  NSError *error = nil;
+  LF_CHECK(lf_test_save_once(capture, surface, encodeDir, &success, NULL,
+                             &error),
+           "failure: encode completion");
+  LF_CHECK(!success && error.code == LFHostCaptureErrorEncodeFailure,
+           "failure: encode code");
+  LF_CHECK(!lf_test_exists(encodeDir) || lf_test_no_partial_in(encodeDir),
+           "failure: encode no partial");
+
+  NSString *writeDir = [root stringByAppendingPathComponent:@"fail-write"];
+  [[NSFileManager defaultManager] createDirectoryAtPath:writeDir
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:nil];
+  (void)chmod(writeDir.fileSystemRepresentation, 0700);
+  [LFHostCapture setWriteFailureForTesting:YES];
+  success = YES;
+  error = nil;
+  LF_CHECK(lf_test_save_once(capture, surface, writeDir, &success, NULL,
+                             &error),
+           "failure: write completion");
+  LF_CHECK(!success && error.code == LFHostCaptureErrorWriteFailure,
+           "failure: write code");
+  LF_CHECK(lf_test_no_partial_in(writeDir), "failure: write no partial");
+
+  NSString *spaceDir = [root stringByAppendingPathComponent:@"fail-space"];
+  [[NSFileManager defaultManager] createDirectoryAtPath:spaceDir
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:nil];
+  (void)chmod(spaceDir.fileSystemRepresentation, 0700);
+  [LFHostCapture setNotEnoughSpaceForTesting:YES];
+  success = YES;
+  error = nil;
+  LF_CHECK(lf_test_save_once(capture, surface, spaceDir, &success, NULL,
+                             &error),
+           "failure: space completion");
+  LF_CHECK(!success && error.code == LFHostCaptureErrorNotEnoughSpace,
+           "failure: space code");
+  LF_CHECK(lf_test_no_partial_in(spaceDir), "failure: space no partial");
+  return YES;
+}
+
+static BOOL lf_test_stale_sweep(NSString *root) {
+  LFDisplaySurface *surface = lf_test_surface();
+  LF_CHECK(surface != nil, "sweep: surface");
+  NSString *directory = [root stringByAppendingPathComponent:@"sweep"];
+  [[NSFileManager defaultManager] createDirectoryAtPath:directory
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:nil];
+  (void)chmod(directory.fileSystemRepresentation, 0700);
+  NSString *stale = [directory stringByAppendingPathComponent:
+                                    @".stale.partial"];
+  NSString *keep = [directory stringByAppendingPathComponent:@"keep.txt"];
+  NSString *link = [directory stringByAppendingPathComponent:
+                                   @".link.partial"];
+  const char *keepBytes = "keep";
+  LF_CHECK([[NSData dataWithBytes:keepBytes length:4U]
+               writeToFile:keep
+                atomically:NO],
+           "sweep: seed keep.txt");
+  LF_CHECK([[NSData data] writeToFile:stale atomically:NO],
+           "sweep: seed stale partial");
+  (void)chmod(stale.fileSystemRepresentation, 0600);
+  LF_CHECK(symlink("keep.txt", link.fileSystemRepresentation) == 0,
+           "sweep: seed symlink");
+
+  LFHostCapture *capture = [[LFHostCapture alloc] init];
+  [LFHostCapture setWriteFailureForTesting:YES];
+  BOOL success = YES;
+  NSError *error = nil;
+  LF_CHECK(lf_test_save_once(capture, surface, directory, &success, NULL,
+                             &error),
+           "sweep: save completion");
+  LF_CHECK(!success, "sweep: injected failure");
+  LF_CHECK(!lf_test_exists(stale), "sweep: stale partial removed");
+  LF_CHECK(lf_test_exists(keep), "sweep: unrelated keep.txt preserved");
+  struct stat linkInfo = {0};
+  LF_CHECK(lstat(link.fileSystemRepresentation, &linkInfo) == 0 &&
+               S_ISLNK(linkInfo.st_mode),
+           "sweep: symlink preserved");
+  return YES;
+}
+
+static BOOL lf_test_destination_invalid(NSString *root) {
+  LFDisplaySurface *surface = lf_test_surface();
+  LF_CHECK(surface != nil, "destination: surface");
+  LFHostCapture *capture = [[LFHostCapture alloc] init];
+
+  NSString *regularFile = [root stringByAppendingPathComponent:@"regular"];
+  LF_CHECK([[NSData data] writeToFile:regularFile atomically:NO],
+           "destination: seed regular file");
+  BOOL success = YES;
+  NSError *error = nil;
+  LF_CHECK(lf_test_save_once(capture, surface, regularFile, &success, NULL,
+                             &error),
+           "destination: regular completion");
+  LF_CHECK(!success && error.code == LFHostCaptureErrorDestinationInvalid,
+           "destination: regular file rejected");
+
+  NSString *readOnly = [root stringByAppendingPathComponent:@"readonly"];
+  [[NSFileManager defaultManager] createDirectoryAtPath:readOnly
+                            withIntermediateDirectories:YES
+                                             attributes:nil
+                                                  error:nil];
+  (void)chmod(readOnly.fileSystemRepresentation, 0500);
+  success = YES;
+  error = nil;
+  LF_CHECK(lf_test_save_once(capture, surface, readOnly, &success, NULL,
+                             &error),
+           "destination: readonly completion");
+  (void)chmod(readOnly.fileSystemRepresentation, 0700);
+  LF_CHECK(!success && error.code == LFHostCaptureErrorDestinationInvalid,
+           "destination: 0500 directory rejected");
+
+  LF_CHECK(error.localizedDescription.length > 0U &&
+               [error.localizedDescription rangeOfString:root].location ==
+                   NSNotFound &&
+               [error.localizedDescription rangeOfString:@"/"].location ==
+                   NSNotFound &&
+               [error.localizedDescription rangeOfString:@"~"].location ==
+                   NSNotFound,
+           "destination: stage-only error text");
+  return YES;
+}
+
 static BOOL lf_run_all(void) {
   NSString *root = lf_test_create_root();
   LF_CHECK(root != nil, "root: create");
   const BOOL ok = lf_test_naming() && lf_test_round_trip(root) &&
-                  lf_test_collision(root);
+                  lf_test_collision(root) && lf_test_off_main(root) &&
+                  lf_test_injected_failures(root) &&
+                  lf_test_stale_sweep(root) &&
+                  lf_test_destination_invalid(root);
   [[NSFileManager defaultManager] removeItemAtPath:root error:nil];
   return ok;
 }
