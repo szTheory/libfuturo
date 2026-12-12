@@ -333,16 +333,22 @@ run_mode() {
       assert_file_mode "$ROOT" 500
       /usr/bin/grep -Fq 'unwritable announcement=high' "$PROGRESS" ||
         fail_mode 'unwritable failure evidence is missing'
+      FAILURE_LINE=$(/usr/bin/grep -F 'screenshot-test: unwritable' "$PROGRESS")
+      case "$FAILURE_LINE" in
+        *"/"*|*"~"*) fail_mode 'failure message leaked a path' ;;
+      esac
+      /usr/bin/grep -Eq 'frames-advanced=[2-9]|frames-advanced=[1-9][0-9]' \
+        "$PROGRESS" || fail_mode 'frames did not advance after the failure'
       ;;
   esac
 }
 
-SCREENSHOT_MODES="disabled save paused copy"
+SCREENSHOT_MODES="disabled save paused copy unwritable"
 for SCREENSHOT_MODE in $SCREENSHOT_MODES; do
   run_mode "$SCREENSHOT_MODE"
 done
 
-[ "$JOURNEYS_RUN" -eq 4 ] ||
-  fail_mode "executed $JOURNEYS_RUN journeys, expected 4"
-printf 'native_screenshot: journeys=%s expected=4\n' "$JOURNEYS_RUN"
+[ "$JOURNEYS_RUN" -eq 5 ] ||
+  fail_mode "executed $JOURNEYS_RUN journeys, expected 5"
+printf 'native_screenshot: journeys=%s expected=5\n' "$JOURNEYS_RUN"
 printf 'native_screenshot: result=pass\n'

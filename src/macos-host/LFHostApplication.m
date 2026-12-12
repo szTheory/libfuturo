@@ -7872,6 +7872,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         if (![_screenshotStatusText
                 isEqualToString:
                     @"Screenshot unavailable: folder could not be written"] ||
+            ![[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:_screenshotStatusText] ||
             [self lastAccessibilityAnnouncementPriorityForTest] !=
                 NSAccessibilityPriorityHigh ||
             !_screenshotRevealButton.hidden ||
@@ -7885,9 +7887,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         lf_append_test_progress([NSString
             stringWithFormat:@"screenshot-test: unwritable announcement=high "
                              @"reveal=hidden partial=none frames-advanced=%llu "
-                             @"operable=yes\n",
+                             @"operable=yes message=%@\n",
                              (unsigned long long)(finalSequence -
-                                                  _screenshotTestSequenceBefore)]);
+                                                  _screenshotTestSequenceBefore),
+                             _screenshotStatusText]);
         [self finishScreenshotTestWithSuccess:YES];
         return;
       }
