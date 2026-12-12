@@ -56,6 +56,15 @@ require_local_diagnostics_text() {
     fail "Local diagnostics section is missing a required fact: $text"
 }
 
+require_screenshots_text() {
+  local text="$1"
+  local section
+  section="$(awk '/^## Screenshots$/{f=1;next} f&&/^## /{exit} f' \
+    "$DOC_PATH")"
+  grep -Fq -- "$text" <<< "$section" ||
+    fail "Screenshots section is missing a required fact: $text"
+}
+
 require_status_limits_text() {
   local text="$1"
   local section
@@ -253,6 +262,30 @@ check_docs() {
   )
   for local_pin in "${local_diagnostics_pins[@]}"; do
     require_local_diagnostics_text "$local_pin"
+  done
+  # Screenshots: exact raster, private destination, neutral naming, atomic
+  # staging, non-modal feedback, paused support, and the no-screen-capture
+  # distinction. Scoped to the section so the pins cannot pass on wording that
+  # only appears elsewhere in the file.
+  require_doc_text '## Screenshots'
+  screenshot_pins=(
+    'Game > Take Screenshot…'
+    'Command-Shift-S'
+    'Game > Copy Screenshot'
+    '~/Pictures/LibFuturo'
+    'LibFuturo-<profile>-YYYYMMDD-HHMMSS.png'
+    '0700'
+    '0600'
+    '.partial'
+    'Reveal'
+    'sRGB'
+    'alpha 255'
+    'paused'
+    'non-modal'
+    'no Screen Recording permission'
+  )
+  for screenshot_pin in "${screenshot_pins[@]}"; do
+    require_screenshots_text "$screenshot_pin"
   done
   local status_limits_pins=(
     'checked statically on the signed product-only'

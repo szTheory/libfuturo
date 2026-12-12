@@ -468,6 +468,42 @@ the newest bundle. This is `not a crash report`; it does not capture the crash
 itself. Recovery only reads the bundle, so its bytes and modification times are
 unchanged.
 
+## Screenshots
+
+**Game > Take Screenshot…** (Command-Shift-S) saves the frame currently
+presented by the player as a PNG in `~/Pictures/LibFuturo`, and
+**Game > Copy Screenshot** copies that same frame as PNG pasteboard data and
+writes no file. Both actions stay disabled until a frame has been presented,
+and both work while the guest is paused.
+
+The saved image is the player's own presented profile raster at its native
+dimensions, for example 320 by 242: it is not the scaled or letterboxed window
+and not a Retina-scaled copy. The PNG is sRGB-tagged with no ancillary metadata
+and alpha 255.
+
+The destination folder is created on demand with mode `0700`, and every file is
+written with mode `0600`. Names take the form
+`LibFuturo-<profile>-YYYYMMDD-HHMMSS.png`; a same-second collision adds `-2`,
+`-3`, and later suffixes without overwriting an existing file. A filename
+contains no content name, source path, home path, or account identifier, and
+neither does the PNG. Each save is staged as a private `.<basename>.partial`
+file and published with an exclusive rename, so a failed save leaves no
+partial, zero-byte, or staging file behind.
+
+On success the footer shows a transient `Screenshot saved as <basename>` status
+naming only the saved file, a **Reveal** button that selects the file in
+Finder, and an accessibility announcement; the status clears after about five
+seconds and is never a modal alert. If the folder cannot be written, the PNG
+cannot be encoded, or the disk is full, the failure is reported with a
+non-modal footer message while gameplay continues and no destination file is
+left behind.
+
+Screenshots capture only the player's own presented raster and the pixels the
+emulator generated. They use no screen-recording API, no WindowServer capture,
+no AVFoundation capture, and no Screen Recording permission, and they are
+local-only with no upload or network action. This section covers still-image
+capture only; there is no video recording or system screen recording.
+
 ## PAL companion
 
 The API 8 `muhtari-pal-v1` companion is a separate local development app under
