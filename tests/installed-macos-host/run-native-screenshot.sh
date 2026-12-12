@@ -337,12 +337,12 @@ run_mode() {
   esac
 }
 
-SCREENSHOT_MODES="disabled save paused"
+SCREENSHOT_MODES="disabled save paused copy"
 for SCREENSHOT_MODE in $SCREENSHOT_MODES; do
   run_mode "$SCREENSHOT_MODE"
 done
 
-[ "$JOURNEYS_RUN" -eq 3 ] ||
-  fail_mode "executed $JOURNEYS_RUN journeys, expected 3"
-printf 'native_screenshot: journeys=%s expected=3\n' "$JOURNEYS_RUN"
+[ "$JOURNEYS_RUN" -eq 4 ] ||
+  fail_mode "executed $JOURNEYS_RUN journeys, expected 4"
+printf 'native_screenshot: journeys=%s expected=4\n' "$JOURNEYS_RUN"
 printf 'native_screenshot: result=pass\n'

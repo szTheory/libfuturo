@@ -3549,6 +3549,13 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       NSEventModifierFlagCommand | NSEventModifierFlagShift;
   screenshotItem.accessibilityLabel = @"Take Screenshot";
   [_gameMenu addItem:screenshotItem];
+  NSMenuItem *copyScreenshotItem = [[NSMenuItem alloc]
+      initWithTitle:@"Copy Screenshot"
+             action:@selector(copyScreenshot:)
+      keyEquivalent:@""];
+  copyScreenshotItem.target = self;
+  copyScreenshotItem.accessibilityLabel = @"Copy Screenshot";
+  [_gameMenu addItem:copyScreenshotItem];
 #if defined(LF_HOST_DIAGNOSTICS)
   [_gameMenu addItem:[NSMenuItem separatorItem]];
   _diagnosticsMenuItem = [[NSMenuItem alloc]
@@ -4532,6 +4539,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     return [self canPauseGame];
   }
   if (menuItem.action == @selector(takeScreenshot:)) {
+    return [self canTakeScreenshot];
+  }
+  if (menuItem.action == @selector(copyScreenshot:)) {
     return [self canTakeScreenshot];
   }
 #if defined(LF_HOST_DIAGNOSTICS)
@@ -7449,13 +7459,18 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
        content open can deliver a first frame. */
     NSMenuItem *take = [self screenshotMenuItemForAction:
         @selector(takeScreenshot:)];
+    NSMenuItem *copy = [self screenshotMenuItemForAction:
+        @selector(copyScreenshot:)];
     const BOOL takeDisabled =
         take != nil && ![self validateMenuItem:take];
+    const BOOL copyDisabled =
+        copy != nil && ![self validateMenuItem:copy];
     const NSUInteger entriesBefore = [self screenshotRootEntryCount];
     [self takeScreenshot:nil];
     [self copyScreenshot:nil];
     const BOOL noFiles = [self screenshotRootEntryCount] == entriesBefore;
-    _screenshotTestDisabledPassed = takeDisabled && noFiles;
+    _screenshotTestDisabledPassed =
+        takeDisabled && copyDisabled && noFiles;
   }
   NSTimer *timer = [NSTimer timerWithTimeInterval:0.1
                                            target:self
@@ -7577,14 +7592,18 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         }
         NSMenuItem *take = [self screenshotMenuItemForAction:
             @selector(takeScreenshot:)];
-        if (take == nil || ![self validateMenuItem:take]) {
-          [self failScreenshotTestAtPhase:0U detail:@"take-disabled"];
+        NSMenuItem *copy = [self screenshotMenuItemForAction:
+            @selector(copyScreenshot:)];
+        if (take == nil || copy == nil || ![self validateMenuItem:take] ||
+            ![self validateMenuItem:copy]) {
+          [self failScreenshotTestAtPhase:0U detail:@"items-disabled"];
           return;
         }
 #if defined(LF_HOST_DIAGNOSTICS)
         const BOOL priorDiagnosticsActive = _diagnosticsActive;
         _diagnosticsActive = YES;
-        const BOOL enabledWhileDiagnostics = [self validateMenuItem:take];
+        const BOOL enabledWhileDiagnostics = [self validateMenuItem:take] &&
+                                             [self validateMenuItem:copy];
         _diagnosticsActive = priorDiagnosticsActive;
         if (!enabledWhileDiagnostics) {
           [self failScreenshotTestAtPhase:0U
