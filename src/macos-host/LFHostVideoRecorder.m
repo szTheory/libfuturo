@@ -27,6 +27,10 @@ static const NSUInteger kLFHostVideoRecorderNESOutputFrames = 800U;
 static const NSUInteger kLFHostVideoRecorderMaximumDimension = 1024U;
 static const NSUInteger kLFHostVideoRecorderSizeCheckIntervalFrames = 60U;
 static const NSUInteger kLFHostVideoRecorderMaximumBasenameAttempts = 1000U;
+/* Bounds one append retry to ~0.5 s. The finalize drain bounded by
+   lf_drainRingForFinalize can then never exceed the finalize timeout. */
+static const NSUInteger kLFHostVideoRecorderAppendRetryLimit = 500U;
+static const double kLFHostVideoRecorderFinalizeDrainTimeoutFraction = 0.5;
 
 static NSError *lf_video_recorder_error(LFHostVideoRecorderErrorCode code) {
   NSString *description = nil;
@@ -252,6 +256,11 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
 - (void)dealloc {
   // A writer that never finalized must not outlive the recorder silently.
   [_writer cancelWriting];
+  // A recording abandoned by the app's finalize deadline must not leave a
+  // hidden staging file behind; publishing renames it, so this is ENOENT then.
+  if (_stagingPath.length > 0U) {
+    (void)unlink(_stagingPath.fileSystemRepresentation);
+  }
 }
 
 #pragma mark - Start
@@ -586,7 +595,17 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     [_ring removeAllObjects];
     _drainScheduled = NO;
   }
+  /* Bound the whole drain to a fraction of the finalize timeout. Each append
+     retry is already bounded, so a stalled encoder cannot push the total past
+     the documented silent-finalize budget. */
+  const NSTimeInterval deadline =
+      [NSDate timeIntervalSinceReferenceDate] +
+      _configuration.finalizeTimeoutSeconds *
+          kLFHostVideoRecorderFinalizeDrainTimeoutFraction;
   for (LFHostVideoRecorderRecord *record in batch) {
+    if ([NSDate timeIntervalSinceReferenceDate] >= deadline) {
+      return;
+    }
     (void)[self lf_processRecord:record];
   }
 }
@@ -744,7 +763,8 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
   if (dropped != NULL) {
     *dropped = NO;
   }
-  for (NSUInteger attempt = 0U; attempt < 4000U; ++attempt) {
+  for (NSUInteger attempt = 0U; attempt < kLFHostVideoRecorderAppendRetryLimit;
+       ++attempt) {
     BOOL wasDropped = NO;
     if ([_writer appendSurface:surface
               presentationTime:presentationTime
@@ -769,7 +789,8 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
   if (dropped != NULL) {
     *dropped = NO;
   }
-  for (NSUInteger attempt = 0U; attempt < 4000U; ++attempt) {
+  for (NSUInteger attempt = 0U; attempt < kLFHostVideoRecorderAppendRetryLimit;
+       ++attempt) {
     BOOL wasDropped = NO;
     if ([_writer appendAudioSamples:samples
                          frameCount:frameCount
@@ -901,6 +922,30 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
   }
 #endif
 
+  /* Arm the finish timeout before the drain. The drain is separately bounded,
+     but starting the clock first keeps the overall finalize window honest when
+     the encoder is slow to accept its last records. */
+  BOOL failFinish = NO;
+  BOOL forceTimeout = NO;
+#if defined(LF_MACOS_HOST_TESTING)
+  @synchronized(self) {
+    failFinish = _finishFailure;
+    _finishFailure = NO;
+    forceTimeout = _forceFinalizeTimeout;
+  }
+#endif
+  NSTimeInterval timeout = _configuration.finalizeTimeoutSeconds;
+#if defined(LF_MACOS_HOST_TESTING)
+  if (forceTimeout) {
+    timeout = 0.05;
+  }
+#endif
+  dispatch_after(
+      dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC)),
+      _queue, ^{
+        [self lf_finalizeTimedOut];
+      });
+
   [self lf_drainRingForFinalize];
 
   BOOL noSamples = NO;
@@ -922,32 +967,11 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     return;
   }
 
-  BOOL failFinish = NO;
-  BOOL forceTimeout = NO;
-#if defined(LF_MACOS_HOST_TESTING)
-  @synchronized(self) {
-    failFinish = _finishFailure;
-    _finishFailure = NO;
-    forceTimeout = _forceFinalizeTimeout;
-  }
-#endif
   if (failFinish) {
     [self lf_resolveFailureWithError:
               lf_video_recorder_error(LFHostVideoRecorderErrorWriteFailed)];
     return;
   }
-
-  NSTimeInterval timeout = _configuration.finalizeTimeoutSeconds;
-#if defined(LF_MACOS_HOST_TESTING)
-  if (forceTimeout) {
-    timeout = 0.05;
-  }
-#endif
-  dispatch_after(
-      dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC)),
-      _queue, ^{
-        [self lf_finalizeTimedOut];
-      });
 
   [_writer markInputsFinished];
 

@@ -340,6 +340,19 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
     *dropped = NO;
   }
   if (!_started || _finishing || _writer.status != AVAssetWriterStatusWriting) {
+    /* A dead encoder must report a hard failure, not "busy": dropped=YES makes
+       the caller retry for seconds against a writer that can never recover. */
+    if (_writer.status == AVAssetWriterStatusFailed) {
+      if (_error == nil) {
+        _error = _writer.error != nil
+            ? _writer.error
+            : lf_video_writer_error(
+                  LFHostVideoWriterErrorAppendFailed,
+                  lf_video_writer_description_for_code(
+                      LFHostVideoWriterErrorAppendFailed));
+      }
+      return NO;
+    }
     if (dropped != NULL) {
       *dropped = YES;
     }
@@ -453,6 +466,17 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
   }
   if (!_started || _finishing || _audioInput == nil || _audioFormat == NULL ||
       _writer.status != AVAssetWriterStatusWriting || frameCount == 0U) {
+    if (_writer.status == AVAssetWriterStatusFailed) {
+      if (_error == nil) {
+        _error = _writer.error != nil
+            ? _writer.error
+            : lf_video_writer_error(
+                  LFHostVideoWriterErrorAppendFailed,
+                  lf_video_writer_description_for_code(
+                      LFHostVideoWriterErrorAppendFailed));
+      }
+      return NO;
+    }
     if (dropped != NULL) {
       *dropped = YES;
     }
