@@ -51,6 +51,7 @@ FORBIDDEN_ARGUMENTS = (
     "--test-video-root",
     "--test-video-duration-seconds",
     "--test-video-size-bytes",
+    "--test-video-replacement-content",
 )
 FORBIDDEN_SELECTORS = (
     "initWithManualRendering:requirePlaybackEvidence:lockFreeCheckOverride:",
@@ -409,6 +410,38 @@ def require_launch_idle(disassembly: str) -> None:
             f"{video_start_symbol} is not referenced from toggleVideoRecording:")
 
 
+def require_video_method(disassembly: str) -> None:
+    """The video menu/reveal methods are compiled with the product behaviour."""
+    reveal = method_disassembly(disassembly, "revealLastVideoRecording:")
+    require(reveal is not None, "binary-video-method",
+            "revealLastVideoRecording: has no compiled implementation")
+    require_call(reveal, "activateFileViewerSelectingURLs:",
+                 "binary-video-method",
+                 "revealLastVideoRecording: does not call the Finder reveal API")
+    menu = method_disassembly(disassembly, "validateMenuItem:")
+    require(menu is not None, "binary-video-method",
+            "validateMenuItem: has no compiled implementation")
+    require_call(menu, "canStartVideoRecording", "binary-video-method",
+                 "validateMenuItem: does not validate the Start Video item")
+    require_call(menu, "canStopVideoRecording", "binary-video-method",
+                 "validateMenuItem: does not validate the Stop Video item")
+
+
+def require_video_lifecycle(disassembly: str) -> None:
+    """Open and drain both reach the bounded video finalize."""
+    finalize = (
+        "_objc_msgSend$finalizeVideoRecordingWithReason:deadline:completion:"
+    )
+    require(method_disassembly(disassembly, "requestDrainWithCompletion:")
+            is not None, "binary-video-lifecycle",
+            "requestDrainWithCompletion: has no compiled implementation")
+    require(method_disassembly(disassembly, "beginOpenContentAtPath:")
+            is not None, "binary-video-lifecycle",
+            "beginOpenContentAtPath: has no compiled implementation")
+    require(disassembly.count(finalize) >= 2, "binary-video-lifecycle",
+            "open and drain do not both reference the video finalize")
+
+
 def inspect_product_behavior(executable: Path, binary_strings: bytes,
                              dual_profile: bool,
                              experimental_nes: bool,
@@ -487,6 +520,8 @@ def inspect_product_behavior(executable: Path, binary_strings: bytes,
                      f"{selector} does not disarm the pending delete")
 
     require_launch_idle(disassembly)
+    require_video_method(disassembly)
+    require_video_lifecycle(disassembly)
 
     require("initWithFrameHandler:callbackQueue:clock:observer:outputAllocator:audioOutput:"
             not in disassembly, "binary-test-selector",
@@ -1027,9 +1062,45 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
             lambda: require_launch_idle(screenshot_launch_disassembly))
         mutation_count += 1
 
-        # Prove the compiled action-path assertion itself rejects a support
-        # control whose required call was removed, rather than passing
-        # vacuously when method slicing or the msgSend token format changes.
+        # Video menu/reveal and lifecycle positive contracts plus their
+        # stripped-reference controls.
+        video_method_disassembly = (
+            "-[LFHostApplicationDelegate validateMenuItem:]:\n"
+            "0000000000000000\t_objc_msgSend$canStartVideoRecording\n"
+            "0000000000000000\t_objc_msgSend$canStopVideoRecording\n"
+            "-[LFHostApplicationDelegate revealLastVideoRecording:]:\n"
+            "0000000000000000\t_objc_msgSend$activateFileViewerSelectingURLs:\n"
+        )
+        require_video_method(video_method_disassembly)
+        expect_check_failure(
+            "stripped video reveal method",
+            "binary-video-method",
+            lambda: require_video_method(
+                "-[LFHostApplicationDelegate validateMenuItem:]:\n"
+                "0000000000000000\t_objc_msgSend$canStartVideoRecording\n"
+                "0000000000000000\t_objc_msgSend$canStopVideoRecording\n"
+                "-[LFHostApplicationDelegate revealLastVideoRecording:]:\n"
+                "0000000000000000\tnop\n"))
+        mutation_count += 1
+
+        video_lifecycle_disassembly = (
+            "-[LFHostApplicationDelegate requestDrainWithCompletion:]:\n"
+            "0000000000000000\t"
+            "_objc_msgSend$finalizeVideoRecordingWithReason:deadline:completion:\n"
+            "-[LFHostApplicationDelegate beginOpenContentAtPath:]:\n"
+            "0000000000000000\t"
+            "_objc_msgSend$finalizeVideoRecordingWithReason:deadline:completion:\n"
+        )
+        require_video_lifecycle(video_lifecycle_disassembly)
+        expect_check_failure(
+            "stripped video lifecycle",
+            "binary-video-lifecycle",
+            lambda: require_video_lifecycle(
+                "-[LFHostApplicationDelegate requestDrainWithCompletion:]:\n"
+                "0000000000000000\tnop\n"
+                "-[LFHostApplicationDelegate beginOpenContentAtPath:]:\n"
+                "0000000000000000\tnop\n"))
+        mutation_count += 1
         stripped_action_disassembly = (
             "-[LFHostApplicationDelegate copySupportReport:]:\n"
             "0000000000000000\t_objc_msgSend$disarmDeleteAll\n"

@@ -452,6 +452,101 @@ run_exclusivity() {
   assert_progress 'video-test: exclusivity saved name='
 }
 
+run_quit() {
+  count_journey
+  begin_mode quit
+  launch_mode quit "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT"
+  finish_mode
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 1 ] ||
+    fail_mode "quit wrote $(mp4_count "$ROOT") MP4(s), expected 1"
+  NAME=$(mp4_names "$ROOT")
+  assert_video_name "$(basename "$NAME")"
+  assert_file_mode "$NAME" 600
+  probe_dmg "$NAME"
+  assert_progress 'video-test: quit-footer=none'
+  assert_progress 'video-test: quit-finalized files=1'
+}
+
+run_quit_starting() {
+  count_journey
+  begin_mode quit-starting
+  launch_mode quit-starting "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT"
+  finish_mode
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 0 ] ||
+    fail_mode 'quit-starting published a file'
+  assert_progress 'video-test: quit-starting pending=1'
+  assert_progress 'video-test: quit-starting finalized files=0'
+}
+
+run_replacement() {
+  count_journey
+  begin_mode replacement
+  launch_mode replacement "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT" \
+    --test-video-replacement-content "$A78_FIXTURE"
+  finish_mode
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 1 ] ||
+    fail_mode "replacement wrote $(mp4_count "$ROOT") MP4(s), expected 1"
+  NAME=$(mp4_names "$ROOT")
+  assert_video_name "$(basename "$NAME")"
+  assert_file_mode "$NAME" 600
+  probe_dmg "$NAME"
+  assert_progress 'video-test: replacement-footer=none'
+  assert_progress 'video-test: replacement-menu pending=1 disabled=1'
+  assert_progress 'video-test: replacement ready=1 menu=start saved name='
+}
+
+run_replacement_starting() {
+  count_journey
+  begin_mode replacement-starting
+  launch_mode replacement-starting "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT" \
+    --test-video-replacement-content "$A78_FIXTURE"
+  finish_mode
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 0 ] ||
+    fail_mode 'replacement-starting published a file'
+  assert_progress 'video-test: replacement-starting pending=1'
+  assert_progress 'video-test: replacement-starting complete=1 files=0'
+}
+
+run_replacement_failure() {
+  count_journey
+  begin_mode replacement-failure
+  launch_mode replacement-failure "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT" \
+    --test-video-replacement-content "$A78_FIXTURE"
+  finish_mode
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 0 ] ||
+    fail_mode 'replacement-failure published a file'
+  assert_progress 'video-test: replacement-footer=none'
+  assert_progress \
+    'video-test: replacement-failure presented=high after-opening=1'
+  OPEN_LINE=$(/usr/bin/grep -n 'announcement: .*text=Opening content.' \
+    "$RESULT.progress" | /usr/bin/tail -n 1 | /usr/bin/cut -d: -f1)
+  FAIL_LINE=$(/usr/bin/grep -n 'video-test: replacement-failure presented' \
+    "$RESULT.progress" | /usr/bin/cut -d: -f1)
+  [ -n "$OPEN_LINE" ] && [ -n "$FAIL_LINE" ] && [ "$OPEN_LINE" -lt "$FAIL_LINE" ] ||
+    fail_mode 'replacement failure was presented before the Opening status'
+}
+
+run_replacement_superseded() {
+  count_journey
+  begin_mode replacement-superseded
+  launch_mode replacement-superseded "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT" \
+    --test-video-replacement-content "$A78_FIXTURE"
+  finish_mode
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 0 ] ||
+    fail_mode 'replacement-superseded published a file'
+  assert_progress 'video-test: replacement-superseded newer-status=1'
+  assert_progress 'video-test: replacement-superseded suppressed=1'
+  if /usr/bin/grep -Fq 'replacement-failure presented' "$RESULT.progress"; then
+    fail_mode 'superseded replacement still presented the failure'
+  fi
+}
+
 run_start_stop() {
   count_journey
   MODE=start-stop
@@ -533,6 +628,12 @@ run_failure_mode unwritable
 run_failure_mode disk-full
 run_failure_mode write-failure
 run_exclusivity
+run_quit
+run_quit_starting
+run_replacement
+run_replacement_starting
+run_replacement_failure
+run_replacement_superseded
 
-printf 'native_video: journeys=%s expected=9\n' "$JOURNEYS_RUN"
+printf 'native_video: journeys=%s expected=15\n' "$JOURNEYS_RUN"
 printf 'native_video: result=pass\n'
