@@ -65,6 +65,15 @@ require_screenshots_text() {
     fail "Screenshots section is missing a required fact: $text"
 }
 
+require_video_recording_text() {
+  local text="$1"
+  local section
+  section="$(awk '/^## Video recording$/{f=1;next} f&&/^## /{exit} f' \
+    "$DOC_PATH")"
+  grep -Fq -- "$text" <<< "$section" ||
+    fail "Video recording section is missing a required fact: $text"
+}
+
 require_status_limits_text() {
   local text="$1"
   local section
@@ -288,6 +297,52 @@ check_docs() {
   )
   for screenshot_pin in "${screenshot_pins[@]}"; do
     require_screenshots_text "$screenshot_pin"
+  done
+  # Video recording: toggling menu control, private destination and naming,
+  # injectable bounds, pause semantics, the audio-sample master clock, pre-mute
+  # PCM, the exact feedback and failure strings, exclusive capture slot,
+  # silent lifecycle finalize, and the encoder-versus-capture boundary. Scoped
+  # to the section so a future edit cannot drop or weaken a documented fact.
+  require_doc_text '## Video recording'
+  video_recording_pins=(
+    'Game > Start Video Recording'
+    'Stop Video Recording'
+    'no keyboard shortcut'
+    '~/Movies/LibFuturo'
+    'LibFuturo-<profile>-YYYYMMDD-HHMMSS.mp4'
+    '0700'
+    '0600'
+    '.partial'
+    '10 minutes'
+    '2 GiB'
+    '2,147,483,648'
+    '2 GB'
+    '● Recording MM:SS'
+    '● Recording Paused MM:SS'
+    'Recording saved as'
+    '(10-minute limit reached)'
+    '(2 GB limit reached)'
+    'Saving recording…'
+    'Reveal'
+    'non-modal'
+    'pre-mute'
+    '48 kHz'
+    '800'
+    'AVAssetWriter'
+    'no ScreenCaptureKit'
+    'no system-audio'
+    'no Screen Recording permission'
+    'no screen capture'
+    'no third-party encoder'
+    'no upload'
+    'Recording unavailable: folder could not be written'
+    'Recording could not be saved: not enough space'
+    'Recording could not be saved'
+    'Stop diagnostics before recording video'
+    'Stop video recording before starting diagnostics'
+  )
+  for video_recording_pin in "${video_recording_pins[@]}"; do
+    require_video_recording_text "$video_recording_pin"
   done
   local status_limits_pins=(
     'checked statically on the signed product-only'

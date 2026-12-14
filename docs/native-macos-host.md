@@ -504,6 +504,89 @@ no ScreenCaptureKit, no WindowServer capture, no system-audio loopback, and
 no Screen Recording permission. When active, video recording encodes only those
 same player-owned pixels and samples. This section covers still-image capture.
 
+## Video recording
+
+**Game > Start Video Recording** toggles to **Stop Video Recording** and records
+the presented profile raster with the profile's generated audio into one MP4
+file. The control is menu-only with no keyboard shortcut. Start is disabled
+until content is Ready, at least one frame has been presented, steady updates
+are running, the emulator is not paused, and no diagnostics capture, recording,
+or finalize is in progress; Stop stays enabled while a recording is paused.
+After Stop or a limit the item reverts to Start Video Recording and stays
+disabled until finalization completes, so a second stop cannot finalize twice.
+The item has no checkmark state and opens no dialog, sheet, or alert.
+
+Each recording is written to `~/Movies/LibFuturo` and named
+`LibFuturo-<profile>-YYYYMMDD-HHMMSS.mp4`: unique, neutral, and independent of
+the content. The destination folder is created on demand with mode `0700`, and
+the file is written with mode `0600`. The file is staged as a private
+`.<basename>.partial` file and published with an exclusive rename, so a failed
+or cancelled recording leaves no partial, zero-byte, or destination file
+behind. The name contains no content name, source path, home path, or account
+identifier, and neither does the MP4.
+
+One recording is bounded at 10 minutes of recorded media time or 2 GiB
+(2,147,483,648 bytes, displayed as `2 GB`). When either bound is reached the
+recording stops automatically, finalizes the file, and names the limit in the
+status. Both bounds are injectable in tests, so no test waits in real time, and
+a recording never auto-splits.
+
+An active recording keeps the same file across a Pause: Pause suspends frame
+and audio submission, and Resume continues the same file with no timeline gap.
+While running the footer shows `● Recording MM:SS`; while paused it shows
+`● Recording Paused MM:SS`, frozen at the recorded media time and never the
+wall clock. The elapsed value is derived from recorded media time, so it never
+moves while media time is frozen.
+
+Timing uses the audio sample clock. Audio presentation timestamps are
+cumulative 48 kHz sample frames, and a video frame's timestamp is the cumulative
+sample-frame position at the start of that frame. NES records the post-resample
+800 output frames per video frame, so its video timestamp is n/60. A profile
+that produces no audio records video only from its rational cadence and never
+synthesizes a silent audio track. The recorded audio is the pre-mute generated
+PCM in the profile's mono or stereo layout, so muting the speaker does not
+silence the recording; that is a deliberate divergence from "record what you
+hear".
+
+On Stop or a limit the footer shows `Saving recording…` and claims no success
+until `finishWriting` reports completed with no error. Success then reads
+`Recording saved as <basename>` with a **Reveal** button and a five-second
+non-modal status, and the limit variants append `(10-minute limit reached)` or
+`(2 GB limit reached)`. Failures read exactly
+`Recording unavailable: folder could not be written` for an unwritable
+destination, `Recording could not be saved: not enough space` for a full disk,
+and `Recording could not be saved` for a writer failure or finalize timeout.
+Every outcome is a non-modal footer status with an accessibility announcement;
+there is no modal alert, HUD, notification, or permission, and a Reveal failure
+is not a save failure.
+
+Opening other content, closing the window, and an orderly quit finalize an
+active recording silently within about ten seconds and offer no Reveal; on
+timeout the writer is cancelled, the partial is deleted, and teardown proceeds.
+Reveal is offered only for an interactive Stop or limit.
+
+Video recording and diagnostics capture are mutually exclusive. Each Game menu
+item is dimmed, not hidden, while the other capture is active, with help text
+`Stop diagnostics before recording video` on the disabled video item and
+`Stop video recording before starting diagnostics` on the disabled diagnostics
+item. Neither action stops the other.
+
+The file is local-only. There is no upload, no network listener or server, and
+the file carries no content name, source path, home path, or account
+identifier. Recording uses AVFoundation's offline AVAssetWriter only to encode
+the player's own presented frames and generated PCM: it uses no ScreenCaptureKit,
+no window or display capture, no AVCapture input, no system-audio loopback, no
+WindowServer recording, no Screen Recording permission (and no TCC prompt), and
+no third-party encoder. It is no screen capture and encodes no pixels the
+player did not render. This is the
+encoder-versus-capture boundary: the encoder accepts only app-owned buffers and
+has no capture input.
+
+The remaining limits are deliberate. Control is menu-only with no shortcut, each
+start produces exactly one file, encoding runs in-process so a core failure can
+affect the host, and there is no HUD, no Save Video As…, no integer upscale, no
+replay buffer, and no lossless engineering export.
+
 ## PAL companion
 
 The API 8 `muhtari-pal-v1` companion is a separate local development app under
