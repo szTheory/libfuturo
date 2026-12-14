@@ -517,6 +517,26 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
   return LFHostCaptureTokenForProfileKind(kind);
 }
 
+- (uint32_t)presentationRateNumerator {
+  lf_profile profile = {0};
+  LFHostProfileKind kind = LFHostProfileKindUnknown;
+  @synchronized(self) {
+    profile = _profile;
+    kind = _selectedProfileKind;
+  }
+  return lf_host_rate_numerator(kind, &profile);
+}
+
+- (uint32_t)presentationRateDenominator {
+  lf_profile profile = {0};
+  LFHostProfileKind kind = LFHostProfileKindUnknown;
+  @synchronized(self) {
+    profile = _profile;
+    kind = _selectedProfileKind;
+  }
+  return lf_host_rate_denominator(kind, &profile);
+}
+
 #if defined(LF_HOST_DIAGNOSTICS)
 - (NSString *)contentDigest {
   @synchronized(self) {

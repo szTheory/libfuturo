@@ -115,6 +115,11 @@ FOUNDATION_EXPORT NSString *_Nullable LFHostFailureStageForOpenError(
    fallback (a78, dmg, pal, nes). Never a path, content name, or the combined
    profile/core/build identity. */
 @property(nonatomic, readonly, copy, nullable) NSString *captureProfileToken;
+/* Host-private rational presentation cadence for the active profile. Used only
+   as the no-audio fallback clock; the audio-sample clock remains authoritative
+   when the profile produces audio. No public lf_* declaration is added. */
+@property(nonatomic, readonly) uint32_t presentationRateNumerator;
+@property(nonatomic, readonly) uint32_t presentationRateDenominator;
 /* YES only after a content open has fully succeeded and produced an opened
    playback session. A failed open leaves this NO in every stage. */
 @property(nonatomic, readonly) BOOL isOpened;
