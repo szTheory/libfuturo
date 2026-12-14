@@ -2749,6 +2749,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 - (void)requestDrainWithCompletion:(dispatch_block_t)completion {
   NSAssert([NSThread isMainThread], @"session drain requests must run on AppKit");
   _closeRequested = YES;
+  [self lf_clearRecordingOpenPending];
   [self updateOpenAction];
 #if defined(LF_MACOS_HOST_TESTING)
   if (self.testDrainMode != LFHostTestDrainModeNone) {
@@ -4732,6 +4733,15 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   _videoMenuItem.accessibilityLabel = title;
   [_gameMenu update];
   [self updateOpenAction];
+}
+- (void)lf_clearRecordingOpenPending {
+  /* The flag marks a replacement finalize whose new open has not reached
+     Ready. Any open attempt that terminates without Ready, and final teardown,
+     must reset it so the Start action reflects an idle recorder again. */
+  if (_recordingOpenPending) {
+    _recordingOpenPending = NO;
+    [self refreshVideoRecordingMenuState];
+  }
 }
 - (void)videoElapsedTick:(NSTimer *)timer {
   (void)timer;
@@ -13632,6 +13642,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         return;
       }
       completedSelf->_opening = NO;
+      if (!success) {
+        [completedSelf lf_clearRecordingOpenPending];
+      }
       [completedSelf updateOpenAction];
       if (success) {
 #if defined(LF_MACOS_HOST_TESTING)
@@ -13765,6 +13778,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
 }
 - (void)showOpenError:(NSError *)error {
+  [self lf_clearRecordingOpenPending];
   if (_closeRequested || _errorAlert != nil) {
 #if defined(LF_MACOS_HOST_TESTING)
     if (self.testDrainMode == LFHostTestDrainModeLoadErrorClose) {
