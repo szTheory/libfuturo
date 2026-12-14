@@ -466,6 +466,25 @@ target_compile_options(host_video_recorder PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>)
 
+add_executable(video_media_probe
+  video_media_probe.m
+  "${LF_MACOS_HOST_VIDEO_WRITER_SOURCE}"
+  "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}")
+target_compile_definitions(video_media_probe PRIVATE LF_MACOS_HOST_TESTING=1)
+target_include_directories(video_media_probe PRIVATE
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(video_media_probe PRIVATE
+  "${FOUNDATION_FRAMEWORK}"
+  "${COREGRAPHICS_FRAMEWORK}"
+  "${AVFOUNDATION_FRAMEWORK}"
+  "${COREMEDIA_FRAMEWORK}"
+  "${COREVIDEO_FRAMEWORK}"
+  "${AUDIOTOOLBOX_FRAMEWORK}")
+target_compile_options(video_media_probe PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>)
+
 if(LF_HOST_PAL_PROFILE)
   add_executable(host_audio_pal LFHostAudioTests.m
     "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
@@ -855,6 +874,12 @@ if(BUILD_TESTING)
   set_tests_properties(host_video_recorder PROPERTIES
     PASS_REGULAR_EXPRESSION "result=pass"
     TIMEOUT 300)
+
+  add_test(NAME video_media_probe
+    COMMAND "$<TARGET_FILE:video_media_probe>" --self-test)
+  set_tests_properties(video_media_probe PROPERTIES
+    PASS_REGULAR_EXPRESSION "video_media_probe: self-test result=pass"
+    TIMEOUT 60)
 
   add_test(NAME host_dmg_battery_save
     COMMAND "$<TARGET_FILE:host_dmg_battery_save>")
