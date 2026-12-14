@@ -5021,8 +5021,15 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
 #endif
   _videoObserverBlock = nil;
-  const BOOL silent = (reason == LFHostVideoRecordingStopReasonQuit ||
-                       reason == LFHostVideoRecordingStopReasonReplacement);
+  /* The recorder reports the first-claimed stop reason, which can be a user
+     stop or limit even when this finalize was requested by a silent
+     replacement/quit. Consult the finalize-silent marker so a recording that
+     was already finalizing never publishes a saved status or Reveal. */
+  const BOOL silent =
+      _videoFinalizeSilent ||
+      reason == LFHostVideoRecordingStopReasonQuit ||
+      reason == LFHostVideoRecordingStopReasonReplacement;
+  _videoFinalizeSilent = NO;
   [self refreshVideoRecordingMenuState];
   if (silent) {
     /* Quit and replacement are always silent: no footer status, announcement,
