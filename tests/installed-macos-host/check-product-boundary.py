@@ -105,12 +105,30 @@ CRASH_HANDLER_MARKERS = (
 )
 CAPTURE_FRAMEWORK_MARKERS = (
     "ScreenCaptureKit",
-    "AVFoundation.framework",
 )
 CAPTURE_SYMBOL_MARKERS = (
     "ScreenCaptureKit",
     "CGDisplayStream",
+    "CGWindowListCreateImage",
     "AVCaptureScreenInput",
+    "AVCaptureMovieFileOutput",
+    "AVCaptureSession",
+    "AVCaptureVideoDataOutput",
+    "AVCaptureAudioDataOutput",
+)
+# The product may encode its own frames with AVFoundation's offline
+# AVAssetWriter, but must never gain a capture input. These imports and
+# selectors are the positive proof that the offline encoder is present.
+REQUIRED_VIDEO_ENCODER_CLASSES = (
+    "_OBJC_CLASS_$_AVAssetWriter",
+    "_OBJC_CLASS_$_AVAssetWriterInput",
+    "_OBJC_CLASS_$_AVAssetWriterInputPixelBufferAdaptor",
+)
+REQUIRED_VIDEO_ENCODER_SELECTORS = (
+    "appendSampleBuffer:",
+    "appendPixelBuffer:withPresentationTime:",
+    "markAsFinished",
+    "finishWritingWithCompletionHandler:",
 )
 NETWORK_SYMBOL_MARKERS = (
     "nw_listener",
@@ -208,6 +226,8 @@ PRODUCT_SOURCES = (
     "LFHostDiagnosticsStore.m",
     "LFSupportReportExport.m",
     "LFHostCapture.m",
+    "LFHostCaptureFiles.m",
+    "LFHostVideoWriter.m",
 )
 
 
@@ -261,6 +281,21 @@ def require_absent_capture_network(linked_text: str,
     for marker in NETWORK_SYMBOL_MARKERS:
         require(marker not in symbols_text, "binary-capture-network",
                 "product references a network or socket listener symbol")
+
+
+def require_video_encoder(symbols_text: str, literal_bytes: bytes) -> None:
+    """Prove the offline AVAssetWriter encoder is linked into the product.
+
+    Permitting AVFoundation is only safe if the product imports the offline
+    writer classes and references the append/finish selectors; otherwise the
+    removed framework marker could hide a capture-only AVFoundation build.
+    """
+    for klass in REQUIRED_VIDEO_ENCODER_CLASSES:
+        require(klass in symbols_text, "binary-video-encoder",
+                f"product does not import the offline encoder class: {klass}")
+    for selector in REQUIRED_VIDEO_ENCODER_SELECTORS:
+        require(binary_contains(literal_bytes, selector), "binary-video-encoder",
+                f"product binary lacks the offline encoder selector: {selector}")
 
 
 def require_absent_crash_handler(binary_strings: bytes | str,
@@ -334,7 +369,8 @@ def require_launch_idle(disassembly: str) -> None:
 def inspect_product_behavior(executable: Path, binary_strings: bytes,
                              dual_profile: bool,
                              experimental_nes: bool,
-                             literal_bytes: bytes | None = None) -> None:
+                             literal_bytes: bytes | None = None,
+                             symbols_text: str = "") -> None:
     disassembly_result = subprocess.run(
         ["/usr/bin/otool", "-tvV", str(executable)],
         capture_output=True,
@@ -355,6 +391,8 @@ def inspect_product_behavior(executable: Path, binary_strings: bytes,
         require(binary_contains(literal_bytes, selector),
                 "binary-diagnostics-selector",
                 f"required diagnostics selector is missing: {selector}")
+
+    require_video_encoder(symbols_text, literal_bytes)
 
     toggle = method_disassembly(disassembly, "toggleDiagnostics:")
     require(toggle is not None, "binary-diagnostics-method",
@@ -572,8 +610,19 @@ def inspect_bundle(bundle: Path, profile: str = "api7",
             "binary-test-progress",
             "product binary contains a host test progress marker")
 
+    symbols_result = subprocess.run(
+        ["/usr/bin/nm", "-u", str(executable)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    require(symbols_result.returncode == 0,
+            "binary-inspection",
+            "could not inspect product imported symbols")
+
     inspect_product_behavior(executable, binary_strings, dual_profile,
-                             experimental_nes, literal_bytes)
+                             experimental_nes, literal_bytes,
+                             symbols_result.stdout)
 
     signature_result = subprocess.run(
         ["/usr/bin/codesign", "--verify", "--deep", "--strict", str(bundle)],
@@ -1010,6 +1059,71 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
             "reintroduced capture symbol",
             "binary-capture-network",
             lambda: require_absent_capture_network("", "_CGDisplayStream"))
+        mutation_count += 1
+
+        # Offline-encoder positive contract and its calibration mutations.
+        symbols_probe = subprocess.run(
+            ["/usr/bin/nm", "-u", str(executable)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        require(symbols_probe.returncode == 0, "calibration",
+                "could not read product symbols for calibration")
+        symbols_text = symbols_probe.stdout
+        expect_check_failure(
+            "stripped offline encoder class",
+            "binary-video-encoder",
+            lambda: require_video_encoder(
+                symbols_text.replace("_OBJC_CLASS_$_AVAssetWriter", ""),
+                product_binary))
+        mutation_count += 1
+
+        expect_check_failure(
+            "injected window-list capture symbol",
+            "binary-capture-network",
+            lambda: require_absent_capture_network(
+                "", symbols_text + "\n_CGWindowListCreateImage\n"))
+        mutation_count += 1
+
+        expect_check_failure(
+            "injected capture movie-output class",
+            "binary-capture-network",
+            lambda: require_absent_capture_network(
+                "", symbols_text + "\n_OBJC_CLASS_$_AVCaptureMovieFileOutput\n"))
+        mutation_count += 1
+
+        expect_check_failure(
+            "injected capture framework",
+            "binary-capture-network",
+            lambda: require_absent_capture_network("ScreenCaptureKit\n", ""))
+        mutation_count += 1
+
+        # The same test-only macro injected into the video writer's product
+        # record must fail the compile-boundary check.
+        video_entries = copy.deepcopy(entries)
+        video_injected = False
+        for entry in video_entries:
+            command = compile_command_text(entry)
+            target_record = str(entry.get("output", "")) or command
+            if (f"CMakeFiles/{expected['target']}.dir" in target_record and
+                    Path(str(entry.get("file", ""))).name == "LFHostVideoWriter.m"):
+                if isinstance(entry.get("command"), str):
+                    entry["command"] = f"{entry['command']} -DLF_MACOS_HOST_TESTING=1"
+                else:
+                    entry.setdefault("arguments", []).append("-DLF_MACOS_HOST_TESTING=1")
+                video_injected = True
+                break
+        require(video_injected, "calibration",
+                "could not locate the product LFHostVideoWriter.m compile record")
+        mutated_video_commands = root / "compile_commands_video.json"
+        mutated_video_commands.write_text(json.dumps(video_entries),
+                                          encoding="utf-8")
+        expect_check_failure(
+            "reintroduced video-writer test macro",
+            "compile-boundary",
+            lambda: inspect_compile_commands(mutated_video_commands, profile,
+                                             dual_profile, product_only))
         mutation_count += 1
     return mutation_count
 

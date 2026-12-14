@@ -498,11 +498,11 @@ cannot be encoded, or the disk is full, the failure is reported with a
 non-modal footer message while gameplay continues and no destination file is
 left behind.
 
-Screenshots capture only the player's own presented raster and the pixels the
-emulator generated. They use no screen-recording API, no WindowServer capture,
-no AVFoundation capture, and no Screen Recording permission, and they are
-local-only with no upload or network action. This section covers still-image
-capture only; there is no video recording or system screen recording.
+The host uses AVFoundation's offline AVAssetWriter only to encode the player's
+own presented raster and generated audio; it uses no AVFoundation capture input,
+no ScreenCaptureKit, no WindowServer capture, no system-audio loopback, and
+no Screen Recording permission. When active, video recording encodes only those
+same player-owned pixels and samples. This section covers still-image capture.
 
 ## PAL companion
 

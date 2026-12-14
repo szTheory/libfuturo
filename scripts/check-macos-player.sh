@@ -283,6 +283,8 @@ check_docs() {
     'paused'
     'non-modal'
     'no Screen Recording permission'
+    'offline AVAssetWriter'
+    'no AVFoundation capture input'
   )
   for screenshot_pin in "${screenshot_pins[@]}"; do
     require_screenshots_text "$screenshot_pin"
