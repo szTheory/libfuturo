@@ -49,7 +49,10 @@ void LFHostCaptureFilesSweepStalePartials(NSString *directory) {
       continue;
     }
     const size_t length = strlen(name);
-    if (length <= 8U || strcmp(name + length - 8U, ".partial") != 0) {
+    /* Only this product's own staging files: ".<LibFuturo-basename>.partial".
+       A user's unrelated hidden "*.partial" file must never be unlinked. */
+    if (length <= 18U || strncmp(name, ".LibFuturo-", 11U) != 0 ||
+        strcmp(name + length - 8U, ".partial") != 0) {
       continue;
     }
     NSString *candidateName = [NSString stringWithUTF8String:name];

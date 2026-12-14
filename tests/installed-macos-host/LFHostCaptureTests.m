@@ -421,10 +421,12 @@ static BOOL lf_test_stale_sweep(NSString *root) {
                                                   error:nil];
   (void)chmod(directory.fileSystemRepresentation, 0700);
   NSString *stale = [directory stringByAppendingPathComponent:
-                                    @".stale.partial"];
+                                    @".LibFuturo-test-20260101-000000.mp4.partial"];
   NSString *keep = [directory stringByAppendingPathComponent:@"keep.txt"];
+  NSString *foreign = [directory stringByAppendingPathComponent:
+                                      @".user-note.partial"];
   NSString *link = [directory stringByAppendingPathComponent:
-                                   @".link.partial"];
+                                   @".LibFuturo-link-20260101-000000.mp4.partial"];
   const char *keepBytes = "keep";
   LF_CHECK([[NSData dataWithBytes:keepBytes length:4U]
                writeToFile:keep
@@ -433,6 +435,9 @@ static BOOL lf_test_stale_sweep(NSString *root) {
   LF_CHECK([[NSData data] writeToFile:stale atomically:NO],
            "sweep: seed stale partial");
   (void)chmod(stale.fileSystemRepresentation, 0600);
+  LF_CHECK([[NSData data] writeToFile:foreign atomically:NO],
+           "sweep: seed unrelated hidden partial");
+  (void)chmod(foreign.fileSystemRepresentation, 0600);
   LF_CHECK(symlink("keep.txt", link.fileSystemRepresentation) == 0,
            "sweep: seed symlink");
 
@@ -446,6 +451,8 @@ static BOOL lf_test_stale_sweep(NSString *root) {
   LF_CHECK(!success, "sweep: injected failure");
   LF_CHECK(!lf_test_exists(stale), "sweep: stale partial removed");
   LF_CHECK(lf_test_exists(keep), "sweep: unrelated keep.txt preserved");
+  LF_CHECK(lf_test_exists(foreign),
+           "sweep: unrelated hidden partial preserved");
   struct stat linkInfo = {0};
   LF_CHECK(lstat(link.fileSystemRepresentation, &linkInfo) == 0 &&
                S_ISLNK(linkInfo.st_mode),
