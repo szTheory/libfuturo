@@ -200,6 +200,10 @@ find_library(COREGRAPHICS_FRAMEWORK CoreGraphics REQUIRED)
 find_library(UNIFORMTYPEIDENTIFIERS_FRAMEWORK UniformTypeIdentifiers REQUIRED)
 find_library(AVFAUDIO_FRAMEWORK AVFAudio REQUIRED)
 find_library(IMAGEIO_FRAMEWORK ImageIO REQUIRED)
+find_library(AVFOUNDATION_FRAMEWORK AVFoundation REQUIRED)
+find_library(COREMEDIA_FRAMEWORK CoreMedia REQUIRED)
+find_library(COREVIDEO_FRAMEWORK CoreVideo REQUIRED)
+find_library(AUDIOTOOLBOX_FRAMEWORK AudioToolbox REQUIRED)
 find_library(APPLICATIONSERVICES_FRAMEWORK ApplicationServices REQUIRED)
 find_program(CODESIGN_EXECUTABLE codesign REQUIRED)
 
@@ -237,6 +241,10 @@ target_link_libraries(installed_macos_host PRIVATE
   "${UNIFORMTYPEIDENTIFIERS_FRAMEWORK}"
   "${IMAGEIO_FRAMEWORK}"
   "${AVFAUDIO_FRAMEWORK}"
+  "${AVFOUNDATION_FRAMEWORK}"
+  "${COREMEDIA_FRAMEWORK}"
+  "${COREVIDEO_FRAMEWORK}"
+  "${AUDIOTOOLBOX_FRAMEWORK}"
 )
 target_compile_options(installed_macos_host PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
@@ -299,6 +307,10 @@ target_link_libraries(${_lf_product_target} PRIVATE
   "${UNIFORMTYPEIDENTIFIERS_FRAMEWORK}"
   "${IMAGEIO_FRAMEWORK}"
   "${AVFAUDIO_FRAMEWORK}"
+  "${AVFOUNDATION_FRAMEWORK}"
+  "${COREMEDIA_FRAMEWORK}"
+  "${COREVIDEO_FRAMEWORK}"
+  "${AUDIOTOOLBOX_FRAMEWORK}"
 )
 target_compile_definitions(${_lf_product_target} PRIVATE
   LF_MACOS_HOST_PRODUCT_ENTRY=1
@@ -406,6 +418,25 @@ target_link_libraries(host_capture PRIVATE
   "${UNIFORMTYPEIDENTIFIERS_FRAMEWORK}"
   "${IMAGEIO_FRAMEWORK}")
 target_compile_options(host_capture PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>)
+
+add_executable(host_video_writer
+  LFHostVideoWriterTests.m
+  "${LF_MACOS_HOST_VIDEO_WRITER_SOURCE}"
+  "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}")
+target_compile_definitions(host_video_writer PRIVATE LF_MACOS_HOST_TESTING=1)
+target_include_directories(host_video_writer PRIVATE
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(host_video_writer PRIVATE
+  "${FOUNDATION_FRAMEWORK}"
+  "${COREGRAPHICS_FRAMEWORK}"
+  "${AVFOUNDATION_FRAMEWORK}"
+  "${COREMEDIA_FRAMEWORK}"
+  "${COREVIDEO_FRAMEWORK}"
+  "${AUDIOTOOLBOX_FRAMEWORK}")
+target_compile_options(host_video_writer PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>)
 
@@ -781,6 +812,11 @@ if(BUILD_TESTING)
   set_tests_properties(host_capture PROPERTIES
     PASS_REGULAR_EXPRESSION "result=pass"
     TIMEOUT 30)
+
+  add_test(NAME host_video_writer COMMAND "$<TARGET_FILE:host_video_writer>")
+  set_tests_properties(host_video_writer PROPERTIES
+    PASS_REGULAR_EXPRESSION "result=pass"
+    TIMEOUT 60)
 
   add_test(NAME host_dmg_battery_save
     COMMAND "$<TARGET_FILE:host_dmg_battery_save>")
