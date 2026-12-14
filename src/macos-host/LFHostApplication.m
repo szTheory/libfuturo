@@ -5177,6 +5177,14 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     }
     LFHostVideoRecorderSnapshot *snapshot = [recorder snapshot];
     if (snapshot.state == LFHostVideoRecordingStateFinished) {
+      /* The recorder flips to Finished just before the terminal handler is
+         delivered on the main queue. Read the same terminal error from the
+         snapshot now, so a replacement finalize that completes first cannot
+         observe a stale (nil) error and drop the failure. */
+      LFHostApplicationDelegate *strongSelf = weakSelf;
+      if (strongSelf != nil) {
+        strongSelf->_videoLastTerminalError = snapshot.terminalError;
+      }
       finishOnce();
       return;
     }

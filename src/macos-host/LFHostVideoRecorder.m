@@ -132,6 +132,7 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
 @property(nonatomic) uint64_t droppedFrames;
 @property(nonatomic) uint64_t droppedAudioPackets;
 @property(nonatomic, copy, nullable) NSURL *fileURL;
+@property(nonatomic, copy, nullable) NSError *terminalError;
 @end
 
 @implementation LFHostVideoRecorderSnapshot
@@ -1101,6 +1102,7 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     completion = _stopCompletion;
     _stopCompletion = nil;
     _fileURL = fileURL;
+    _terminalError = error;
     _state = LFHostVideoRecordingStateFinished;
   }
   dispatch_async(dispatch_get_main_queue(), ^{
@@ -1125,6 +1127,7 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     snapshot.droppedFrames = _droppedFrames;
     snapshot.droppedAudioPackets = _droppedAudioPackets;
     snapshot.fileURL = _fileURL;
+    snapshot.terminalError = _terminalError;
     if (_configuration.channelCount == 0U) {
       snapshot.elapsedFrames = _videoFrameIndex;
     } else {

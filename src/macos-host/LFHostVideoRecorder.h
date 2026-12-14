@@ -81,6 +81,10 @@ typedef void (^LFHostVideoRecorderTerminalHandler)(
 @property(nonatomic, readonly) uint64_t droppedFrames;
 @property(nonatomic, readonly) uint64_t droppedAudioPackets;
 @property(nonatomic, readonly, copy, nullable) NSURL *fileURL;
+/* The terminal error for the current cycle, set when the recorder resolves.
+   Lets a finalize poller read the same value the terminal handler receives
+   without racing the handler's main-queue delivery. */
+@property(nonatomic, readonly, copy, nullable) NSError *terminalError;
 @end
 
 /* Records the player's own presented raster and generated PCM into one bounded
