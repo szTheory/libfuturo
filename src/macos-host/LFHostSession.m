@@ -183,24 +183,6 @@ static NSError *lf_session_advance_end_error(LFHostAdvanceOutcome outcome,
                           nil, nil);
 }
 
-@implementation LFHostFrame
-- (instancetype)initWithGeneration:(uint64_t)generation
-                           sequence:(uint64_t)sequence
-                audioProducedSamples:(NSUInteger)audioProducedSamples
-                          rawIndices:(NSData *)rawIndices
-                  displaySurface:(LFDisplaySurface *)displaySurface {
-  self = [super init];
-  if (self != nil) {
-    _generation = generation;
-    _sequence = sequence;
-    _audioProducedSamples = audioProducedSamples;
-    _rawIndices = [rawIndices copy];
-    _displaySurface = displaySurface;
-  }
-  return self;
-}
-@end
-
 static uint64_t lf_monotonic_nanoseconds(void) {
   struct timespec now = {0, 0};
   if (clock_gettime(CLOCK_MONOTONIC, &now) != 0 || now.tv_sec < 0 ||

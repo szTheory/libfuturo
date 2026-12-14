@@ -342,6 +342,7 @@ target_compile_options(product_app_supervisor PRIVATE
 
 add_executable(host_tracer
   LFHostTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
+  "${LF_MACOS_HOST_FRAME_SOURCE}"
   "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
   "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
@@ -375,6 +376,7 @@ add_executable(host_diagnostics
   "${LF_MACOS_HOST_DIAGNOSTICS_STORE_SOURCE}"
   "${LF_MACOS_HOST_SUPPORT_REPORT_EXPORT_SOURCE}"
   "${LF_MACOS_HOST_SESSION_SOURCE}"
+  "${LF_MACOS_HOST_FRAME_SOURCE}"
   "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
   "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
@@ -441,6 +443,29 @@ target_compile_options(host_video_writer PRIVATE
   -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
   $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>)
 
+add_executable(host_video_recorder
+  LFHostVideoRecorderTests.m
+  "${LF_MACOS_HOST_VIDEO_RECORDER_SOURCE}"
+  "${LF_MACOS_HOST_VIDEO_WRITER_SOURCE}"
+  "${LF_MACOS_HOST_CAPTURE_FILES_SOURCE}"
+  "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
+  "${LF_MACOS_HOST_FRAME_SOURCE}")
+target_compile_definitions(host_video_recorder PRIVATE
+  LF_MACOS_HOST_TESTING=1)
+target_include_directories(host_video_recorder PRIVATE
+  "${LF_MACOS_HOST_APPLICATION_INCLUDE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(host_video_recorder PRIVATE
+  "${FOUNDATION_FRAMEWORK}"
+  "${COREGRAPHICS_FRAMEWORK}"
+  "${AVFOUNDATION_FRAMEWORK}"
+  "${COREMEDIA_FRAMEWORK}"
+  "${COREVIDEO_FRAMEWORK}"
+  "${AUDIOTOOLBOX_FRAMEWORK}")
+target_compile_options(host_video_recorder PRIVATE
+  -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG
+  $<$<COMPILE_LANGUAGE:OBJC>:-fobjc-arc>)
+
 if(LF_HOST_PAL_PROFILE)
   add_executable(host_audio_pal LFHostAudioTests.m
     "${LF_MACOS_HOST_AUDIO_BUFFER_POOL_SOURCE}"
@@ -459,6 +484,7 @@ if(LF_HOST_PAL_PROFILE)
 
   add_executable(host_pal_session
     LFHostTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
+  "${LF_MACOS_HOST_FRAME_SOURCE}"
     "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
     "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
     "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
@@ -481,6 +507,7 @@ if(LF_HOST_PAL_PROFILE)
 
   add_executable(host_pal_timing LFHostTimingTests.m
     "${LF_MACOS_HOST_SESSION_SOURCE}"
+  "${LF_MACOS_HOST_FRAME_SOURCE}"
     "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
     "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
     "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
@@ -549,6 +576,7 @@ target_compile_options(host_input PRIVATE
 if(LF_HOST_DUAL_PROFILE)
   add_executable(host_dmg_input
     LFHostInputTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
+  "${LF_MACOS_HOST_FRAME_SOURCE}"
     "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
     "${MUHTARI_ORACLE_INCLUDE_DIR}/gabbaboy_fixture.h"
     "${MUHTARI_ORACLE_INCLUDE_DIR}/gabbaboy_oracle.h"
@@ -576,6 +604,7 @@ endif()
 
 add_executable(host_input_session
   LFHostInputTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
+  "${LF_MACOS_HOST_FRAME_SOURCE}"
   "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
   "${MUHTARI_ORACLE_INCLUDE_DIR}/muhtari_select_fixture.h"
   "${MUHTARI_ORACLE_INCLUDE_DIR}/muhtari_select_oracle.h"
@@ -608,6 +637,7 @@ target_compile_options(host_input_session PRIVATE
 
 add_executable(host_timing LFHostTimingTests.m
   "${LF_MACOS_HOST_SESSION_SOURCE}"
+  "${LF_MACOS_HOST_FRAME_SOURCE}"
   "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}")
 target_compile_definitions(host_timing PRIVATE LF_HOST_SESSION_TESTING=1)
@@ -634,6 +664,7 @@ target_compile_options(host_timing PRIVATE
 
 add_executable(host_display
   LFDisplayTests.m "${LF_MACOS_HOST_SESSION_SOURCE}"
+  "${LF_MACOS_HOST_FRAME_SOURCE}"
   "${LF_MACOS_HOST_BATTERY_SAVE_SOURCE}"
   "${LF_MACOS_HOST_CONTENT_READER_SOURCE}"
   "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}"
@@ -818,6 +849,12 @@ if(BUILD_TESTING)
   set_tests_properties(host_video_writer PROPERTIES
     PASS_REGULAR_EXPRESSION "result=pass"
     TIMEOUT 60)
+
+  add_test(NAME host_video_recorder
+    COMMAND "$<TARGET_FILE:host_video_recorder>")
+  set_tests_properties(host_video_recorder PROPERTIES
+    PASS_REGULAR_EXPRESSION "result=pass"
+    TIMEOUT 300)
 
   add_test(NAME host_dmg_battery_save
     COMMAND "$<TARGET_FILE:host_dmg_battery_save>")
