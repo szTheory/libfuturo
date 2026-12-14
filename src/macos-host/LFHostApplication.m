@@ -2088,6 +2088,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   NSUInteger _videoTestAnnouncementBaseline;
   NSUInteger _videoTestFileCountBefore;
   uint64_t _videoTestSequenceBefore;
+  uint64_t _videoTestElapsedBefore;
+  NSUInteger _videoTestTickCount;
   uint64_t _videoTestInputSampledBefore;
   uint64_t _videoTestAudioSubmittedBefore;
   NSUInteger _videoTestRepeatedStopCount;
@@ -4835,6 +4837,29 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   _videoRecordingActive = NO;
   _videoRecordingPaused = NO;
   _videoRecordingFinalizing = NO;
+#if defined(LF_MACOS_HOST_TESTING)
+  switch (self.testVideoMode) {
+    case LFHostTestVideoModeDiskFull:
+      [recorder setDiskFullForTesting:YES];
+      break;
+    case LFHostTestVideoModeWriteFailure:
+      [recorder setWriteFailureForTesting:YES];
+      break;
+    case LFHostTestVideoModeReplacementFailure:
+    case LFHostTestVideoModeReplacementSuperseded:
+      [recorder setFinishFailureForTesting:YES];
+      break;
+    case LFHostTestVideoModeExclusivity:
+      [recorder setStartSetupDelayForTesting:1.5];
+      break;
+    case LFHostTestVideoModeDurationLimit:
+    case LFHostTestVideoModeSizeLimit:
+      [recorder setFinalizeDelayForTesting:1.0];
+      break;
+    default:
+      break;
+  }
+#endif
   __weak LFHostApplicationDelegate *weakSelf = self;
   [recorder setTerminalHandler:^(
                 LFHostVideoRecordingStopReason reason,
@@ -5911,6 +5936,18 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     self->_pauseRequestPending = NO;
     if (success) {
       self->_sessionPaused = pause;
+      if (self->_videoRecorder != nil &&
+          (self->_videoRecordingActive || self->_videoRecordingStarting)) {
+        [self->_videoRecorder setSubmissionPaused:pause];
+        if (self->_videoRecordingActive) {
+          self->_videoRecordingPaused = pause;
+          [self updateAudioMuteControl];
+          [self postAccessibilityAnnouncement:
+                    (pause ? @"Video recording paused."
+                           : @"Video recording resumed.")
+                                     priority:NSAccessibilityPriorityMedium];
+        }
+      }
       [self updateOpenAction];
 #if defined(LF_MACOS_HOST_TESTING)
       if (self.testPanelFlow && pause &&
@@ -8339,6 +8376,357 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           [self failVideoTestAtPhase:finishPhase detail:@"reveal-recorder-2"];
           return;
         }
+        [self finishVideoTestWithSuccess:YES];
+        return;
+      }
+      return;
+    }
+    case LFHostTestVideoModePaused: {
+      if (_videoTestPhase == 0U) {
+        if (![self canStartVideoRecording]) {
+          return;
+        }
+        _videoTestSequenceBefore =
+            _latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U;
+        [self toggleVideoRecording:nil];
+        _videoTestPhase = 1U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 1U) {
+        if (!_videoRecordingActive ||
+            ![self videoRecordingSnapshotAtLeastFrames:3U seconds:1U]) {
+          return;
+        }
+        _videoTestElapsedBefore = [_videoRecorder snapshot].elapsedSeconds;
+        [self toggleGamePause:nil];
+        _videoTestPhase = 2U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 2U) {
+        if (!_sessionPaused) {
+          return;
+        }
+        const BOOL pausedFooter =
+            [_statusLabel.stringValue rangeOfString:@"Recording Paused"].location !=
+            NSNotFound;
+        if (!pausedFooter || !_videoRecordingPaused) {
+          [self failVideoTestAtPhase:2U
+                              detail:[NSString
+                                         stringWithFormat:
+                                             @"paused-footer=%d live=%d text=%@",
+                                             pausedFooter,
+                                             _videoRecordingPaused,
+                                             _statusLabel.stringValue]];
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"video-test: paused elapsed-before=%llu "
+                             @"clock=%@\n",
+                             (unsigned long long)_videoTestElapsedBefore,
+                             [self videoElapsedClockString]]);
+        _videoTestTickCount = 0U;
+        _videoTestPhase = 3U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 3U) {
+        ++_videoTestTickCount;
+        if (_videoTestTickCount < 4U) {
+          return;
+        }
+        const uint64_t pausedElapsed = [_videoRecorder snapshot].elapsedSeconds;
+        if (pausedElapsed != _videoTestElapsedBefore ||
+            [_statusLabel.stringValue rangeOfString:@"Recording Paused"].location ==
+                NSNotFound) {
+          [self failVideoTestAtPhase:3U detail:@"elapsed-advanced-while-paused"];
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"video-test: paused elapsed-after=%llu frozen=1\n",
+                             (unsigned long long)pausedElapsed]);
+        [self toggleGamePause:nil];
+        _videoTestPhase = 4U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 4U) {
+        if (_sessionPaused) {
+          return;
+        }
+        _videoTestSequenceBefore =
+            _latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U;
+        [self toggleVideoRecording:nil];
+        _videoTestPhase = 5U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 5U) {
+        if (_transientStatusText == nil ||
+            [_transientStatusText rangeOfString:@"Recording saved as"].location ==
+                NSNotFound) {
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"video-test: paused saved name=%@ resumed=1\n",
+                             _lastVideoFileURL.lastPathComponent]);
+        [self finishVideoTestWithSuccess:YES];
+        return;
+      }
+      return;
+    }
+    case LFHostTestVideoModeDurationLimit:
+    case LFHostTestVideoModeSizeLimit: {
+      const BOOL durationMode =
+          self.testVideoMode == LFHostTestVideoModeDurationLimit;
+      if (_videoTestPhase == 0U) {
+        if (![self canStartVideoRecording]) {
+          return;
+        }
+        _videoTestFileCountBefore = [self videoMP4NamesInRoot].count;
+        [self toggleVideoRecording:nil];
+        _videoTestPhase = 1U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 1U) {
+        LFHostVideoRecorderSnapshot *snapshot = [_videoRecorder snapshot];
+        if (snapshot.state != LFHostVideoRecordingStateFinalizing ||
+            _transientStatusText == nil ||
+            ![_transientStatusText isEqualToString:@"Saving recording…"]) {
+          return;
+        }
+        const BOOL startDisabled = ![self validateMenuItem:_videoMenuItem] &&
+            [_videoMenuItem.title isEqualToString:@"Start Video Recording"];
+        if (!startDisabled) {
+          [self failVideoTestAtPhase:1U detail:@"interim-menu"];
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"video-test: interim=saving reason=%ld\n",
+                             (long)snapshot.terminalReason]);
+        lf_append_test_progress(
+            @"video-test: interim-menu=start-disabled\n");
+        _videoTestPhase = 2U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 2U) {
+        NSString *expectedSuffix =
+            durationMode ? @"(test duration limit reached)"
+                         : @"(test size limit reached)";
+        if (_transientStatusText == nil ||
+            [_transientStatusText rangeOfString:@"Recording saved as"].location ==
+                NSNotFound ||
+            [_transientStatusText rangeOfString:expectedSuffix].location ==
+                NSNotFound) {
+          return;
+        }
+        NSArray<NSString *> *names = [self videoMP4NamesInRoot];
+        if (names.count < _videoTestFileCountBefore + 1U ||
+            [self videoRootHasPartialFile]) {
+          [self failVideoTestAtPhase:2U detail:@"limit-file"];
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"video-test: %@ saved name=%@ message=%@\n",
+                             durationMode ? @"duration-limit" : @"size-limit",
+                             names.lastObject, _transientStatusText]);
+        _videoTestElapsedBefore = [_videoRecorder snapshot].elapsedSeconds;
+        _videoTestTickCount = 0U;
+        _videoTestPhase = 3U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 3U) {
+        ++_videoTestTickCount;
+        if (_videoTestTickCount < 3U) {
+          return;
+        }
+        const BOOL startEnabled = [self canStartVideoRecording] &&
+            [self validateMenuItem:_videoMenuItem] &&
+            [_videoMenuItem.title isEqualToString:@"Start Video Recording"];
+        const uint64_t frozenElapsed = [_videoRecorder snapshot].elapsedSeconds;
+        if (!startEnabled || frozenElapsed != _videoTestElapsedBefore ||
+            _videoElapsedTimer != nil) {
+          [self failVideoTestAtPhase:3U detail:@"final-menu-or-frozen"];
+          return;
+        }
+        lf_append_test_progress(
+            @"video-test: final-menu=start-enabled elapsed-frozen=1\n");
+        [self finishVideoTestWithSuccess:YES];
+        return;
+      }
+      return;
+    }
+    case LFHostTestVideoModeUnwritable:
+    case LFHostTestVideoModeDiskFull:
+    case LFHostTestVideoModeWriteFailure: {
+      if (_videoTestPhase == 0U) {
+        if (![self canStartVideoRecording]) {
+          return;
+        }
+        _videoTestSequenceBefore =
+            _latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U;
+        _videoTestFileCountBefore = [self videoMP4NamesInRoot].count;
+        [self toggleVideoRecording:nil];
+        _videoTestPhase = 1U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 1U) {
+        NSString *expected = @"Recording could not be saved";
+        if (self.testVideoMode == LFHostTestVideoModeUnwritable) {
+          expected = @"Recording unavailable: folder could not be written";
+        } else if (self.testVideoMode == LFHostTestVideoModeDiskFull) {
+          expected = @"Recording could not be saved: not enough space";
+        }
+        if (_transientStatusText == nil) {
+          return;
+        }
+        const uint64_t framesAdvanced =
+            (_latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U) -
+            _videoTestSequenceBefore;
+        if (![_transientStatusText isEqualToString:expected] ||
+            !_screenshotRevealButton.hidden ||
+            [self videoMP4NamesInRoot].count != _videoTestFileCountBefore ||
+            [self videoRootHasPartialFile] || framesAdvanced == 0U) {
+          [self failVideoTestAtPhase:1U
+                              detail:[NSString
+                                         stringWithFormat:
+                                             @"failure text=%@ expected=%@ "
+                                             @"reveal-hidden=%d partial=%d "
+                                             @"frames=%llu",
+                                             _transientStatusText, expected,
+                                             _screenshotRevealButton.hidden,
+                                             [self videoRootHasPartialFile],
+                                             (unsigned long long)framesAdvanced]];
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"video-test: %@ announcement=high "
+                             @"reveal=hidden partial=none frames-advanced=%llu "
+                             @"message=%@\n",
+                             self.testVideoMode == LFHostTestVideoModeUnwritable
+                                 ? @"unwritable"
+                                 : (self.testVideoMode ==
+                                            LFHostTestVideoModeDiskFull
+                                        ? @"disk-full"
+                                        : @"write-failure"),
+                             (unsigned long long)framesAdvanced,
+                             _transientStatusText]);
+        [self finishVideoTestWithSuccess:YES];
+        return;
+      }
+      return;
+    }
+    case LFHostTestVideoModeExclusivity: {
+      if (_videoTestPhase == 0U) {
+        if (![self canStartDiagnostics]) {
+          return;
+        }
+        _videoTestSequenceBefore =
+            _latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U;
+        [self toggleDiagnostics:nil];
+        _videoTestPhase = 1U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 1U) {
+        if (!_diagnosticsActive) {
+          return;
+        }
+        const BOOL videoDisabled = ![self validateMenuItem:_videoMenuItem];
+        const BOOL helpMatches =
+            [_videoMenuItem.toolTip
+                isEqualToString:@"Stop diagnostics before recording video"];
+        const uint64_t diagnosticsFrames =
+            (_latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U) -
+            _videoTestSequenceBefore;
+        if (!videoDisabled || !helpMatches || diagnosticsFrames == 0U) {
+          [self failVideoTestAtPhase:1U
+                              detail:[NSString
+                                         stringWithFormat:
+                                             @"diagnostics-active video-disabled=%d "
+                                             @"help=%@ frames=%llu",
+                                             videoDisabled,
+                                             _videoMenuItem.toolTip,
+                                             (unsigned long long)
+                                                 diagnosticsFrames]];
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"video-test: exclusivity diagnostics-active "
+                             @"video-disabled=1 video-hidden=%d help=%@ "
+                             @"frames-advanced=%llu\n",
+                             _videoMenuItem.hidden,
+                             _videoMenuItem.toolTip,
+                             (unsigned long long)diagnosticsFrames]);
+        [self toggleDiagnostics:nil];
+        _videoTestPhase = 2U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 2U) {
+        if (_diagnosticsActive) {
+          return;
+        }
+        lf_append_test_progress(
+            @"video-test: exclusivity diagnostics-auto-stopped=0\n");
+        _videoTestSequenceBefore =
+            _latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U;
+        _videoTestFileCountBefore = [self videoMP4NamesInRoot].count;
+        [self toggleVideoRecording:nil];
+        _videoTestPhase = 3U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 3U) {
+        if (!_videoRecordingStarting) {
+          return;
+        }
+        const BOOL diagnosticsDisabled =
+            ![self validateMenuItem:_diagnosticsMenuItem];
+        const BOOL helpMatches = [_diagnosticsMenuItem.toolTip
+            isEqualToString:@"Stop video recording before starting diagnostics"];
+        if (!diagnosticsDisabled || !helpMatches) {
+          [self failVideoTestAtPhase:3U
+                              detail:[NSString
+                                         stringWithFormat:
+                                             @"pending diagnostics-disabled=%d "
+                                             @"help=%@",
+                                             diagnosticsDisabled,
+                                             _diagnosticsMenuItem.toolTip]];
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"video-test: exclusivity pending-start "
+                             @"diagnostics-disabled=1 help=%@\n",
+                             _diagnosticsMenuItem.toolTip]);
+        _videoTestPhase = 4U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 4U) {
+        if (!_videoRecordingActive ||
+            ![self videoRecordingSnapshotAtLeastFrames:3U seconds:1U]) {
+          return;
+        }
+        [self toggleVideoRecording:nil];
+        _videoTestPhase = 5U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 5U) {
+        if (_transientStatusText == nil ||
+            [_transientStatusText rangeOfString:@"Recording saved as"].location ==
+                NSNotFound) {
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"video-test: exclusivity saved name=%@\n",
+                             _lastVideoFileURL.lastPathComponent]);
         [self finishVideoTestWithSuccess:YES];
         return;
       }

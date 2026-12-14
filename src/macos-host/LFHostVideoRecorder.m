@@ -183,6 +183,7 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
   int64_t _stagingBytesOverride;
   NSDate *_captureDate;
   NSTimeInterval _startSetupDelay;
+  NSTimeInterval _finalizeDelay;
 #endif
 }
 
@@ -890,6 +891,15 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     _finalizeStarted = YES;
   }
   [self lf_notifyWorkObserver];
+#if defined(LF_MACOS_HOST_TESTING)
+  NSTimeInterval finalizeDelay = 0.0;
+  @synchronized(self) {
+    finalizeDelay = _finalizeDelay;
+  }
+  if (finalizeDelay > 0.0) {
+    (void)usleep((useconds_t)(finalizeDelay * 1000000.0));
+  }
+#endif
 
   [self lf_drainRingForFinalize];
 
@@ -1158,6 +1168,12 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
 - (void)setFinishFailureForTesting:(BOOL)failNextFinish {
   @synchronized(self) {
     _finishFailure = failNextFinish;
+  }
+}
+
+- (void)setFinalizeDelayForTesting:(NSTimeInterval)seconds {
+  @synchronized(self) {
+    _finalizeDelay = seconds;
   }
 }
 

@@ -90,6 +90,10 @@ REQUIRED_DIAGNOSTICS_COPY = (
     "Recording unavailable: folder could not be written",
     "Recording could not be saved: not enough space",
     "Recording could not be saved",
+    "Stop diagnostics before recording video",
+    "Stop video recording before starting diagnostics",
+    "(10-minute limit reached)",
+    "(2 GB limit reached)",
 )
 REQUIRED_DIAGNOSTICS_SELECTORS = (
     "toggleDiagnostics:",

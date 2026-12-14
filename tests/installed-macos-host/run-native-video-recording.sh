@@ -323,6 +323,135 @@ probe_a78() {
     fail_mode "A78 audio/video parity ${PV_PARITY}ms exceeds one frame"
 }
 
+finish_mode() {
+  wait_for_result "$RESULT"
+  EXPECTED="installed_macos_host: native-video-recording mode=$MODE result=pass"
+  if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT"; then
+    [ ! -f "$RESULT.progress" ] || /bin/cat "$RESULT.progress" >&2
+    fail_mode 'app result marker is missing or unexpected'
+  fi
+  wait_for_termination
+  reap_mode
+  assert_no_path_leak "$RESULT"
+}
+
+begin_mode() {
+  MODE=$1
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  /bin/mkdir -p "$ROOT"
+  /bin/chmod 700 "$ROOT"
+}
+
+run_paused() {
+  count_journey
+  begin_mode paused
+  launch_mode paused "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT"
+  finish_mode
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 1 ] ||
+    fail_mode "paused wrote $(mp4_count "$ROOT") MP4(s), expected 1"
+  NAME=$(mp4_names "$ROOT")
+  assert_video_name "$(basename "$NAME")"
+  assert_file_mode "$NAME" 600
+  probe_dmg "$NAME"
+  assert_progress 'video-test: paused elapsed-before='
+  assert_progress 'video-test: paused elapsed-after='
+  assert_progress 'frozen=1'
+  assert_progress 'video-test: paused saved name='
+  BEFORE=$(/usr/bin/sed -n 's/.*paused elapsed-before=\([0-9]*\).*/\1/p' "$RESULT.progress")
+  AFTER=$(/usr/bin/sed -n 's/.*paused elapsed-after=\([0-9]*\).*/\1/p' "$RESULT.progress")
+  [ "$BEFORE" = "$AFTER" ] || fail_mode 'elapsed advanced while paused'
+}
+
+run_duration_limit() {
+  count_journey
+  begin_mode duration-limit
+  launch_mode duration-limit "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT" \
+    --test-video-duration-seconds 2
+  finish_mode
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 1 ] ||
+    fail_mode "duration-limit wrote $(mp4_count "$ROOT") MP4(s), expected 1"
+  NAME=$(mp4_names "$ROOT")
+  assert_video_name "$(basename "$NAME")"
+  assert_file_mode "$NAME" 600
+  probe_dmg "$NAME"
+  assert_progress 'video-test: interim=saving'
+  assert_progress 'video-test: interim-menu=start-disabled'
+  assert_progress '(test duration limit reached)'
+  assert_progress 'video-test: final-menu=start-enabled elapsed-frozen=1'
+}
+
+run_size_limit() {
+  count_journey
+  begin_mode size-limit
+  launch_mode size-limit "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT" \
+    --test-video-size-bytes 300000
+  finish_mode
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 1 ] ||
+    fail_mode "size-limit wrote $(mp4_count "$ROOT") MP4(s), expected 1"
+  NAME=$(mp4_names "$ROOT")
+  assert_video_name "$(basename "$NAME")"
+  assert_file_mode "$NAME" 600
+  probe_dmg "$NAME"
+  assert_progress 'video-test: interim=saving'
+  assert_progress 'video-test: interim-menu=start-disabled'
+  assert_progress '(test size limit reached)'
+  assert_progress 'video-test: final-menu=start-enabled elapsed-frozen=1'
+}
+
+run_failure_mode() {
+  MODE=$1
+  count_journey
+  begin_mode "$MODE"
+  if [ "$MODE" = unwritable ]; then
+    /bin/chmod 500 "$ROOT"
+  fi
+  launch_mode "$MODE" "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT"
+  finish_mode
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 0 ] ||
+    fail_mode "$MODE published an MP4 despite the failure"
+  case "$MODE" in
+    unwritable)
+      assert_progress 'video-test: unwritable announcement=high'
+      assert_progress 'message=Recording unavailable: folder could not be written'
+      ;;
+    disk-full)
+      assert_progress 'video-test: disk-full announcement=high'
+      assert_progress 'message=Recording could not be saved: not enough space'
+      ;;
+    write-failure)
+      assert_progress 'video-test: write-failure announcement=high'
+      assert_progress 'message=Recording could not be saved'
+      ;;
+  esac
+  assert_progress 'reveal=hidden'
+  assert_progress 'partial=none'
+}
+
+run_exclusivity() {
+  count_journey
+  begin_mode exclusivity
+  launch_mode exclusivity "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT"
+  finish_mode
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 1 ] ||
+    fail_mode "exclusivity wrote $(mp4_count "$ROOT") MP4(s), expected 1"
+  NAME=$(mp4_names "$ROOT")
+  assert_video_name "$(basename "$NAME")"
+  assert_file_mode "$NAME" 600
+  probe_dmg "$NAME"
+  assert_progress 'video-test: exclusivity diagnostics-active video-disabled=1'
+  assert_progress 'help=Stop diagnostics before recording video'
+  assert_progress 'video-test: exclusivity diagnostics-auto-stopped=0'
+  assert_progress 'video-test: exclusivity pending-start diagnostics-disabled=1'
+  assert_progress 'help=Stop video recording before starting diagnostics'
+  assert_progress 'video-test: exclusivity saved name='
+}
+
 run_start_stop() {
   count_journey
   MODE=start-stop
@@ -397,6 +526,13 @@ run_a78_cadence() {
 
 run_start_stop
 run_a78_cadence
+run_paused
+run_duration_limit
+run_size_limit
+run_failure_mode unwritable
+run_failure_mode disk-full
+run_failure_mode write-failure
+run_exclusivity
 
-printf 'native_video: journeys=%s expected=2\n' "$JOURNEYS_RUN"
+printf 'native_video: journeys=%s expected=9\n' "$JOURNEYS_RUN"
 printf 'native_video: result=pass\n'

@@ -132,6 +132,9 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples;
 - (void)setFinishFailureForTesting:(BOOL)failNextFinish;
 - (void)setWriteFailureForTesting:(BOOL)failNextWrite;
 - (void)setFinalizeTimeoutForTesting:(BOOL)forceTimeout;
+/* Holds the finalize open for this many seconds after the terminal reason is
+   claimed, so the interim Saving recording… tick is observable. */
+- (void)setFinalizeDelayForTesting:(NSTimeInterval)seconds;
 - (void)setDiskFullForTesting:(BOOL)failNextWriteWithNoSpace;
 /* Negative clears the override; otherwise the size bound reads this value. */
 - (void)setStagingBytesOverrideForTesting:(int64_t)bytes;
