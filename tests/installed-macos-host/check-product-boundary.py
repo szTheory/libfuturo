@@ -47,6 +47,10 @@ FORBIDDEN_ARGUMENTS = (
     "--test-diagnostics",
     "--test-screenshot",
     "--test-screenshot-root",
+    "--test-video",
+    "--test-video-root",
+    "--test-video-duration-seconds",
+    "--test-video-size-bytes",
 )
 FORBIDDEN_SELECTORS = (
     "initWithManualRendering:requirePlaybackEvidence:lockFreeCheckOverride:",
@@ -79,6 +83,13 @@ REQUIRED_DIAGNOSTICS_COPY = (
     "Take Screenshot",
     "Copy Screenshot",
     "Screenshot saved as",
+    "Start Video Recording",
+    "Stop Video Recording",
+    "Recording saved as",
+    "Saving recording…",
+    "Recording unavailable: folder could not be written",
+    "Recording could not be saved: not enough space",
+    "Recording could not be saved",
 )
 REQUIRED_DIAGNOSTICS_SELECTORS = (
     "toggleDiagnostics:",
@@ -90,6 +101,12 @@ REQUIRED_DIAGNOSTICS_SELECTORS = (
     "takeScreenshot:",
     "copyScreenshot:",
     "revealLastScreenshot:",
+    "toggleVideoRecording:",
+    "startVideoRecording",
+    "stopVideoRecordingByUser:",
+    "canStartVideoRecording",
+    "canStopVideoRecording",
+    "revealLastVideoRecording:",
     # The shipped product must reference the real Finder reveal API, not only
     # the test-mode recorder. Test mode suppresses the call, so the positive
     # binary/disassembly assertion is the static evidence for the product path.
@@ -178,6 +195,8 @@ FORBIDDEN_TEST_PROGRESS_MARKERS = (
     "installed_macos_host: ",
     "screenshot-test: ",
     "native-screenshot",
+    "video-test: ",
+    "native-video-recording",
 )
 REQUIRED_NOTICES = (
     "Resources/Notices/LibFuturo/LICENSE",
@@ -228,6 +247,7 @@ PRODUCT_SOURCES = (
     "LFHostCapture.m",
     "LFHostCaptureFiles.m",
     "LFHostVideoWriter.m",
+    "LFHostVideoRecorder.m",
 )
 
 
@@ -334,6 +354,9 @@ def require_launch_idle(disassembly: str) -> None:
         "_objc_msgSend$takeScreenshot:",
         "_objc_msgSend$copyScreenshot:",
         "_objc_msgSend$saveScreenshotForSurface:profileToken:directoryURL:completion:",
+        "_objc_msgSend$toggleVideoRecording:",
+        "_objc_msgSend$startVideoRecording",
+        "_objc_msgSend$appendPixelBuffer:withPresentationTime:",
     )
     for method in LAUNCH_REQUIRED_METHODS:
         body = method_disassembly(disassembly, method)
@@ -364,6 +387,22 @@ def require_launch_idle(disassembly: str) -> None:
     require(toggle_calls == 0, "binary-launch-capture",
             f"unexpected {toggle_symbol} reference outside menu setup, found "
             f"{toggle_calls}")
+    # Video recording is menu-only: the recorder start is reached through the
+    # toggle action exactly once, and no lifecycle method sends the toggle.
+    video_toggle_symbol = "_objc_msgSend$toggleVideoRecording:"
+    video_start_symbol = "_objc_msgSend$startVideoRecording"
+    video_toggle_calls = disassembly.count(video_toggle_symbol)
+    require(video_toggle_calls == 0, "binary-launch-capture",
+            f"unexpected {video_toggle_symbol} reference, found "
+            f"{video_toggle_calls}")
+    video_start_calls = disassembly.count(video_start_symbol)
+    require(video_start_calls == 1, "binary-launch-capture",
+            f"expected exactly one {video_start_symbol} reference, found "
+            f"{video_start_calls}")
+    video_toggle = method_disassembly(disassembly, "toggleVideoRecording:")
+    require(video_toggle is not None and video_start_symbol in video_toggle,
+            "binary-launch-capture",
+            f"{video_start_symbol} is not referenced from toggleVideoRecording:")
 
 
 def inspect_product_behavior(executable: Path, binary_strings: bytes,
@@ -1123,6 +1162,34 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
             "reintroduced video-writer test macro",
             "compile-boundary",
             lambda: inspect_compile_commands(mutated_video_commands, profile,
+                                             dual_profile, product_only))
+        mutation_count += 1
+
+        # The same test-only macro injected into the recorder's product record
+        # must fail the compile-boundary check.
+        recorder_entries = copy.deepcopy(entries)
+        recorder_injected = False
+        for entry in recorder_entries:
+            command = compile_command_text(entry)
+            target_record = str(entry.get("output", "")) or command
+            if (f"CMakeFiles/{expected['target']}.dir" in target_record and
+                    Path(str(entry.get("file", ""))).name ==
+                    "LFHostVideoRecorder.m"):
+                if isinstance(entry.get("command"), str):
+                    entry["command"] = f"{entry['command']} -DLF_MACOS_HOST_TESTING=1"
+                else:
+                    entry.setdefault("arguments", []).append("-DLF_MACOS_HOST_TESTING=1")
+                recorder_injected = True
+                break
+        require(recorder_injected, "calibration",
+                "could not locate the product LFHostVideoRecorder.m compile record")
+        mutated_recorder_commands = root / "compile_commands_recorder.json"
+        mutated_recorder_commands.write_text(json.dumps(recorder_entries),
+                                             encoding="utf-8")
+        expect_check_failure(
+            "reintroduced video-recorder test macro",
+            "compile-boundary",
+            lambda: inspect_compile_commands(mutated_recorder_commands, profile,
                                              dual_profile, product_only))
         mutation_count += 1
     return mutation_count

@@ -57,12 +57,11 @@ static NSError *lf_video_recorder_error(LFHostVideoRecorderErrorCode code) {
              userInfo:@{NSLocalizedDescriptionKey : description}];
 }
 
-#if defined(LF_MACOS_HOST_TESTING)
-void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
-                                              size_t sampleCount,
-                                              int16_t previousSample,
-                                              BOOL hasPrevious,
-                                              int16_t *output) {
+static void lf_video_recorder_resample_nes(const int16_t *samples,
+                                           size_t sampleCount,
+                                           int16_t previousSample,
+                                           BOOL hasPrevious,
+                                           int16_t *output) {
   if (samples == NULL || output == NULL || sampleCount == 0U) {
     return;
   }
@@ -84,6 +83,16 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
     }
     output[frame] = (int16_t)lrintf(value);
   }
+}
+
+#if defined(LF_MACOS_HOST_TESTING)
+void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
+                                              size_t sampleCount,
+                                              int16_t previousSample,
+                                              BOOL hasPrevious,
+                                              int16_t *output) {
+  lf_video_recorder_resample_nes(samples, sampleCount, previousSample,
+                                 hasPrevious, output);
 }
 #endif
 
@@ -639,7 +648,7 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
       NSMutableData *resampled = [NSMutableData
           dataWithLength:kLFHostVideoRecorderNESOutputFrames *
                          sizeof(int16_t)];
-      LFHostVideoRecorderResampleNESForTesting(
+      lf_video_recorder_resample_nes(
           (const int16_t *)record.pcm.bytes, frameCount, _nesPreviousSample,
           _nesHasPrevious, (int16_t *)resampled.mutableBytes);
       const int16_t *source = (const int16_t *)record.pcm.bytes;

@@ -1059,6 +1059,24 @@ if(BUILD_TESTING)
     RESOURCE_LOCK native_app
   )
 
+  # Supervised video-recording journeys: two start/stop cycles, pause, limits,
+  # and failure feedback through the Game menu, verified by the independent
+  # decoder probe. Each journey launches the installed bundle through the exact
+  # LaunchServices supervisor.
+  add_test(NAME native_video_recording
+    COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-video-recording.sh"
+      "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+      "${MUHTARI_FIXTURE_PATH}"
+      "${DMG_AUDIO_FIXTURE_PATH}"
+      "$<TARGET_FILE:native_smoke_supervisor>"
+      "$<TARGET_FILE:video_media_probe>"
+  )
+  set_tests_properties(native_video_recording PROPERTIES
+    PASS_REGULAR_EXPRESSION "native_video: result=pass"
+    TIMEOUT 300
+    RESOURCE_LOCK native_app
+  )
+
   add_test(NAME host_display
     COMMAND "$<TARGET_FILE:host_display>" "${MUHTARI_FIXTURE_PATH}"
   )

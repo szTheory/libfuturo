@@ -1,0 +1,402 @@
+#!/bin/sh
+# Supervised native video-recording journeys for the installed macOS host.
+#
+# Each mode launches one installed_macos_host instance through the exact
+# native_smoke_supervisor LaunchServices protocol. The app drives the journey
+# itself (Game menu start/stop, live media-time indicator, pause, limits,
+# failures, exclusivity, and teardown) and reports a per-mode result marker.
+# This script validates the observable filesystem and evidence shape and runs
+# the independent decoder probe against every published MP4.
+set -eu
+
+SCRIPT_DIR=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+
+if [ "$#" -ne 5 ]; then
+  echo "native video: expected app bundle, A78 fixture, DMG audio fixture, supervisor, and probe" >&2
+  exit 2
+fi
+
+APP_BUNDLE=$1
+A78_FIXTURE=$2
+DMG_AUDIO_FIXTURE=$3
+SUPERVISOR=$4
+PROBE=$5
+
+if [ ! -d "$APP_BUNDLE" ]; then
+  echo "native video: app bundle is missing: $APP_BUNDLE" >&2
+  exit 2
+fi
+if [ ! -f "$A78_FIXTURE" ]; then
+  echo "native video: A78 fixture is missing: $A78_FIXTURE" >&2
+  exit 2
+fi
+if [ ! -f "$DMG_AUDIO_FIXTURE" ]; then
+  echo "native video: DMG audio fixture is missing: $DMG_AUDIO_FIXTURE" >&2
+  exit 2
+fi
+if [ ! -x "$SUPERVISOR" ]; then
+  echo "native video: supervisor is missing or not executable: $SUPERVISOR" >&2
+  exit 2
+fi
+if [ ! -x "$PROBE" ]; then
+  echo "native video: probe is missing or not executable: $PROBE" >&2
+  exit 2
+fi
+
+. "$SCRIPT_DIR/native-smoke-cleanup.sh"
+
+TEMP_ROOT=${TMPDIR:-/tmp}
+SCRATCH=$(/usr/bin/mktemp -d "$TEMP_ROOT/libfuturo-native-video.XXXXXX")
+FIFO=$SCRATCH/supervisor-control
+STATUS=$SCRATCH/supervisor-status
+SUPERVISOR_PID=
+SUPERVISOR_SEQUENCE=0
+CURRENT_MODE=
+JOURNEYS_RUN=0
+
+fail_mode() {
+  printf 'native_video: fail mode=%s detail=%s\n' "$CURRENT_MODE" "$1" >&2
+  exit 1
+}
+
+count_journey() {
+  JOURNEYS_RUN=$((JOURNEYS_RUN + 1))
+}
+
+test_app_is_running() {
+  native_smoke_supervisor_app_is_running "$STATUS"
+}
+
+cleanup_sleep() {
+  /bin/sleep "$1"
+}
+
+reap_supervisor() {
+  if wait "$1" 2>/dev/null; then
+    return 0
+  fi
+  echo "native video: supervisor exited with status $?" >&2
+  return 2
+}
+
+request_test_app_termination() {
+  case "${1:-}" in
+    TERMINATE) ACTION=TERMINATE ;;
+    FORCE_TERMINATE) ACTION=FORCE_TERMINATE ;;
+    *) echo 'native video: invalid termination request' >&2; return 2 ;;
+  esac
+  if test_app_is_running; then
+    :
+  else
+    TEST_APP_STATUS=$?
+    [ "$TEST_APP_STATUS" -eq 1 ] && return 0
+    return 2
+  fi
+  SUPERVISOR_SEQUENCE=$((SUPERVISOR_SEQUENCE + 1))
+  if ! printf '%s %s\n' "$ACTION" "$SUPERVISOR_SEQUENCE" >&3; then
+    echo 'native video: could not send a termination request' >&2
+    return 2
+  fi
+  ATTEMPT=0
+  while [ "$ATTEMPT" -lt 20 ]; do
+    if native_smoke_read_supervisor_state "$STATUS" && \
+        [ "$smoke_supervisor_ack" -ge "$SUPERVISOR_SEQUENCE" ]; then
+      return 0
+    fi
+    /bin/sleep 0.1
+    ATTEMPT=$((ATTEMPT + 1))
+  done
+  echo 'native video: supervisor did not acknowledge termination' >&2
+  return 2
+}
+
+stop_current_app() {
+  if [ -z "$SUPERVISOR_PID" ]; then
+    return 0
+  fi
+  if native_smoke_stop_supervised_app \
+      "$SUPERVISOR_PID" request_test_app_termination test_app_is_running \
+      cleanup_sleep 50 50 reap_supervisor; then
+    SUPERVISOR_PID=
+    return 0
+  fi
+  return $?
+}
+
+cleanup() {
+  STATUS_CODE=$?
+  trap - EXIT
+  if [ "$STATUS_CODE" -ne 0 ]; then
+    if ! stop_current_app; then
+      echo "native video: preserving scratch after cleanup uncertainty: $SCRATCH" >&2
+      exit "$STATUS_CODE"
+    fi
+    echo "native video: preserving scratch for diagnosis: $SCRATCH" >&2
+  else
+    if ! stop_current_app; then
+      echo "native video: preserving scratch after cleanup uncertainty: $SCRATCH" >&2
+      exit 1
+    fi
+    /bin/chmod -R u+rwX "$SCRATCH" 2>/dev/null || true
+    case "$SCRATCH" in
+      "${TEMP_ROOT%/}"/libfuturo-native-video.*)
+        /bin/rm -rf "$SCRATCH"
+        ;;
+      *)
+        echo "native video: refusing to remove unexpected scratch path: $SCRATCH" >&2
+        exit 1
+        ;;
+    esac
+  fi
+  exec 3>&- || true
+  exit "$STATUS_CODE"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+/usr/bin/mkfifo "$FIFO"
+exec 3<> "$FIFO"
+
+launch_mode() {
+  MODE=$1
+  CONTENT=$2
+  ROOT=$3
+  RESULT=$4
+  shift 4
+  EXTRA_ARGS="$*"
+  CURRENT_MODE=$MODE
+  SUPERVISOR_PID=
+  : > "$STATUS"
+  set -- --content "$CONTENT" \
+    --test-video "$MODE" \
+    --test-video-root "$ROOT" \
+    --test-result-file "$RESULT"
+  if [ -n "$EXTRA_ARGS" ]; then
+    # Remaining mode-specific flags are numeric or scratch paths without spaces.
+    # shellcheck disable=SC2086
+    set -- "$@" $EXTRA_ARGS
+  fi
+  "$SUPERVISOR" "$STATUS" "$APP_BUNDLE" -- "$@" <&3 &
+  SUPERVISOR_PID=$!
+}
+
+wait_for_result() {
+  RESULT=$1
+  ATTEMPT=0
+  while [ ! -f "$RESULT" ] && [ "$ATTEMPT" -lt 300 ]; do
+    if [ -f "$STATUS" ] && native_smoke_read_supervisor_state "$STATUS"; then
+      case "$smoke_supervisor_state" in
+        terminated)
+          [ -f "$RESULT" ] || fail_mode 'app terminated before writing its result'
+          ;;
+        unknown) fail_mode 'supervisor reported an unknown app state' ;;
+      esac
+    fi
+    /bin/sleep 0.1
+    ATTEMPT=$((ATTEMPT + 1))
+  done
+  [ -f "$RESULT" ] || fail_mode 'app produced no result within 30 seconds'
+}
+
+wait_for_termination() {
+  ATTEMPT=0
+  while [ "$ATTEMPT" -lt 300 ]; do
+    if native_smoke_read_supervisor_state "$STATUS"; then
+      case "$smoke_supervisor_state" in
+        terminated) return 0 ;;
+        unknown) fail_mode 'supervisor reported an unknown app state' ;;
+      esac
+    fi
+    /bin/sleep 0.1
+    ATTEMPT=$((ATTEMPT + 1))
+  done
+  fail_mode 'exact app termination was not confirmed'
+}
+
+reap_mode() {
+  if ! reap_supervisor "$SUPERVISOR_PID"; then
+    fail_mode 'supervisor did not exit successfully after termination'
+  fi
+  SUPERVISOR_PID=
+}
+
+entry_count() {
+  /usr/bin/find "$1" -mindepth 1 -maxdepth 1 | /usr/bin/grep -c . || true
+}
+
+mp4_names() {
+  /usr/bin/find "$1" -mindepth 1 -maxdepth 1 -type f -name '*.mp4' | LC_ALL=C sort
+}
+
+mp4_count() {
+  mp4_names "$1" | /usr/bin/grep -c . || true
+}
+
+assert_no_path_leak() {
+  RESULT=$1
+  if /usr/bin/grep -Fq "$SCRATCH" "$RESULT" "$RESULT.progress" 2>/dev/null; then
+    fail_mode 'private scratch path leaked into app evidence'
+  fi
+}
+
+assert_video_name() {
+  VN_NAME=$1
+  if ! printf '%s\n' "$VN_NAME" | /usr/bin/grep -E -q \
+      '^LibFuturo-[A-Za-z0-9._-]+-[0-9]{8}-[0-9]{6}(-[0-9]+)?\.mp4$'; then
+    fail_mode "saved basename is not neutral: $VN_NAME"
+  fi
+}
+
+assert_file_mode() {
+  AF_PATH=$1
+  AF_EXPECTED=$2
+  AF_ACTUAL=$(/usr/bin/stat -f '%Lp' "$AF_PATH")
+  [ "$AF_ACTUAL" = "$AF_EXPECTED" ] ||
+    fail_mode "mode for $(basename "$AF_PATH") is $AF_ACTUAL, expected $AF_EXPECTED"
+}
+
+assert_no_partial() {
+  [ -z "$(/usr/bin/find "$1" -name '*.partial')" ] ||
+    fail_mode 'journey left a staging file'
+}
+
+assert_progress() {
+  MARKER=$1
+  /usr/bin/grep -Fq "$MARKER" "$RESULT.progress" ||
+    fail_mode "missing progress evidence: $MARKER"
+}
+
+probe_value() {
+  PV_LINE=$1
+  PV_KEY=$2
+  printf '%s\n' "$PV_LINE" | /usr/bin/sed -n "s/.*[ ]$PV_KEY=\([^ ]*\).*/\1/p"
+}
+
+probe_dmg() {
+  PR_FILE=$1
+  PR_LINE=$("$PROBE" --probe "$PR_FILE") ||
+    fail_mode "probe rejected $PR_FILE"
+  case "$PR_LINE" in
+    *"result=pass"*) ;;
+    *) fail_mode "probe did not pass for $PR_FILE" ;;
+  esac
+  [ "$(probe_value "$PR_LINE" video_tracks)" = 1 ] ||
+    fail_mode 'probe video track count is not one'
+  [ "$(probe_value "$PR_LINE" audio_tracks)" = 1 ] ||
+    fail_mode 'probe audio track count is not one'
+  PV_FRAMES=$(probe_value "$PR_LINE" frames)
+  PV_SAMPLES=$(probe_value "$PR_LINE" samples)
+  PV_CHANNELS=$(probe_value "$PR_LINE" channels)
+  PV_PEAK_L=$(probe_value "$PR_LINE" peak_l)
+  PV_PEAK_R=$(probe_value "$PR_LINE" peak_r)
+  [ "$PV_FRAMES" -gt 0 ] || fail_mode 'probe decoded no frames'
+  [ "$PV_SAMPLES" -gt 0 ] || fail_mode 'probe decoded no samples'
+  [ "$PV_CHANNELS" = 2 ] || fail_mode "DMG audio channels are $PV_CHANNELS, expected 2"
+  [ "$PV_PEAK_L" -gt 0 ] || fail_mode 'DMG left channel is silent'
+  [ $((PV_PEAK_R * 10)) -lt "$PV_PEAK_L" ] ||
+    fail_mode 'DMG right channel is not quieter than the left'
+  printf '%s\n' "$PR_LINE" | /usr/bin/grep -Fq 'primaries=ITU_R_709_2' ||
+    fail_mode 'probe did not observe BT.709 primaries'
+}
+
+probe_a78() {
+  PR_FILE=$1
+  PR_LINE=$("$PROBE" --probe "$PR_FILE") ||
+    fail_mode "probe rejected $PR_FILE"
+  case "$PR_LINE" in
+    *"result=pass"*) ;;
+    *) fail_mode "probe did not pass for $PR_FILE" ;;
+  esac
+  PV_FRAMES=$(probe_value "$PR_LINE" frames)
+  PV_SAMPLES=$(probe_value "$PR_LINE" samples)
+  PV_CHANNELS=$(probe_value "$PR_LINE" channels)
+  PV_PEAK_L=$(probe_value "$PR_LINE" peak_l)
+  PV_PARITY=$(probe_value "$PR_LINE" parity_ms)
+  [ "$PV_FRAMES" -gt 0 ] || fail_mode 'probe decoded no A78 frames'
+  [ "$PV_SAMPLES" -gt 0 ] || fail_mode 'probe decoded no A78 samples'
+  [ "$PV_CHANNELS" = 1 ] || fail_mode "A78 audio channels are $PV_CHANNELS, expected 1"
+  [ "$PV_PEAK_L" -gt 0 ] || fail_mode 'A78 audio is silent'
+  PV_PARITY_ABS=${PV_PARITY#-}
+  [ "$PV_PARITY_ABS" -le 20 ] ||
+    fail_mode "A78 audio/video parity ${PV_PARITY}ms exceeds one frame"
+}
+
+run_start_stop() {
+  count_journey
+  MODE=start-stop
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  /bin/mkdir -p "$ROOT"
+  /bin/chmod 700 "$ROOT"
+  launch_mode "$MODE" "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT"
+  wait_for_result "$RESULT"
+  EXPECTED="installed_macos_host: native-video-recording mode=$MODE result=pass"
+  if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT"; then
+    [ ! -f "$RESULT.progress" ] || /bin/cat "$RESULT.progress" >&2
+    fail_mode 'app result marker is missing or unexpected'
+  fi
+  wait_for_termination
+  reap_mode
+  assert_no_path_leak "$RESULT"
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 2 ] ||
+    fail_mode "start-stop wrote $(mp4_count "$ROOT") MP4(s), expected 2"
+  assert_file_mode "$ROOT" 700
+  for NAME in $(mp4_names "$ROOT"); do
+    assert_video_name "$(basename "$NAME")"
+    assert_file_mode "$NAME" 600
+    probe_dmg "$NAME"
+  done
+  assert_progress 'video-test: indicator=pending'
+  assert_progress 'video-test: indicator=recording'
+  assert_progress 'menu=stop'
+  assert_progress 'video-test: frames-advanced='
+  assert_progress 'input-sampled='
+  assert_progress 'audio-submitted='
+  assert_progress 'video-test: repeated-stop=ignored'
+  assert_progress 'saved name='
+  assert_progress 'video-test: reveal=recorded'
+  assert_progress 'video-test: status-cleared'
+  assert_progress 'video-test: cycle=2 saved name='
+  INPUT_DELTA=$(/usr/bin/sed -n 's/.*input-sampled=\([0-9]*\) .*/\1/p' "$RESULT.progress" | /usr/bin/head -n 1)
+  AUDIO_DELTA=$(/usr/bin/sed -n 's/.*audio-submitted=\([0-9]*\).*/\1/p' "$RESULT.progress" | /usr/bin/head -n 1)
+  [ "${INPUT_DELTA:-0}" -gt 0 ] || fail_mode 'input was not sampled while recording'
+  [ "${AUDIO_DELTA:-0}" -gt 0 ] || fail_mode 'audio was not submitted while recording'
+}
+
+run_a78_cadence() {
+  count_journey
+  MODE=a78-cadence
+  ROOT=$SCRATCH/root-$MODE
+  RESULT=$SCRATCH/result-$MODE.txt
+  /bin/mkdir -p "$ROOT"
+  /bin/chmod 700 "$ROOT"
+  launch_mode "$MODE" "$A78_FIXTURE" "$ROOT" "$RESULT"
+  wait_for_result "$RESULT"
+  EXPECTED="installed_macos_host: native-video-recording mode=$MODE result=pass"
+  if ! /usr/bin/grep -Fqx "$EXPECTED" "$RESULT"; then
+    [ ! -f "$RESULT.progress" ] || /bin/cat "$RESULT.progress" >&2
+    fail_mode 'app result marker is missing or unexpected'
+  fi
+  wait_for_termination
+  reap_mode
+  assert_no_path_leak "$RESULT"
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 1 ] ||
+    fail_mode "a78-cadence wrote $(mp4_count "$ROOT") MP4(s), expected 1"
+  NAME=$(mp4_names "$ROOT")
+  assert_video_name "$(basename "$NAME")"
+  assert_file_mode "$NAME" 600
+  probe_a78 "$NAME"
+  assert_progress 'video-test: indicator=pending'
+  assert_progress 'video-test: indicator=recording'
+  assert_progress 'video-test: cadence saved name='
+}
+
+run_start_stop
+run_a78_cadence
+
+printf 'native_video: journeys=%s expected=2\n' "$JOURNEYS_RUN"
+printf 'native_video: result=pass\n'
