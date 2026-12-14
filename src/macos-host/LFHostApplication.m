@@ -8748,6 +8748,15 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         return;
       }
       if (_videoTestPhase == 1U) {
+        /* Wait for the finalize to reach a terminal state before judging the
+           status. While finalizing, videoElapsedTick briefly publishes
+           "Saving recording…" and the staging .partial still exists; committing
+           on that interim state races the terminal failure message. The
+           phase-timeout backstop still fails a genuinely stuck finalize. */
+        if (_videoRecordingStarting || _videoRecordingActive ||
+            _videoRecordingFinalizing) {
+          return;
+        }
         NSString *expected = @"Recording could not be saved";
         if (self.testVideoMode == LFHostTestVideoModeUnwritable) {
           expected = @"Recording unavailable: folder could not be written";
