@@ -748,6 +748,81 @@ static BOOL lf_test_zero_sample_skip(NSString *root) {
   return YES;
 }
 
+#pragma mark - Append retry budgets
+
+/* A live append retries through ~0.7 s of encoder backpressure, well past the
+   finalize budget, and still appends the frame without counting a drop. */
+static BOOL lf_test_live_backpressure(NSString *root) {
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 0U, LFHostProfileKindA78, 60U, 1U, 60);
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "live-backpressure: recorder");
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0), "live-backpressure: start");
+
+  [LFHostVideoWriter setAppendDropCountForTesting:700U];
+  [recorder appendFrame:lf_frame(0U, 0U)
+           audioSamples:nil
+   audioCapacitySamples:0U];
+  /* Resolve on either outcome so a regression to the short budget fails fast
+     instead of waiting out the full timeout. */
+  LF_CHECK(lf_wait_until(^BOOL {
+    return recorder.snapshot.elapsedFrames >= 1U ||
+           recorder.snapshot.droppedFrames > 0U ||
+           recorder.snapshot.terminalReason !=
+               LFHostVideoRecordingStopReasonNone;
+  }, 10.0), "live-backpressure: drain resolves");
+  LF_CHECK(recorder.snapshot.elapsedFrames == 1U,
+           "live-backpressure: frame appended past the short budget");
+  LF_CHECK(recorder.snapshot.droppedFrames == 0U,
+           "live-backpressure: no frame dropped");
+
+  LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 60.0),
+           "live-backpressure: stop");
+  LF_CHECK(lf_wait_finished(recorder, 60.0), "live-backpressure: finished");
+  LF_CHECK(sink.terminalURL != nil, "live-backpressure: published URL");
+  [LFHostVideoWriter setAppendDropCountForTesting:0U];
+  return YES;
+}
+
+/* The finalize drain uses the short budget: 700 forced drops exceed it, so the
+   queued frame is dropped and finalize resolves bounded. The longer live budget
+   would have retried all 700 and published the file. */
+static BOOL lf_test_finalize_backpressure(NSString *root) {
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 0U, LFHostProfileKindA78, 60U, 1U, 60);
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "finalize-backpressure: recorder");
+  [recorder setDeferLiveDrainForTesting:YES];
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0), "finalize-backpressure: start");
+
+  [LFHostVideoWriter setAppendDropCountForTesting:700U];
+  [recorder appendFrame:lf_frame(0U, 0U)
+           audioSamples:nil
+   audioCapacitySamples:0U];
+  LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 60.0),
+           "finalize-backpressure: stop");
+  LF_CHECK(lf_wait_finished(recorder, 60.0), "finalize-backpressure: finished");
+  LF_CHECK(sink.terminalCount == 1U, "finalize-backpressure: one terminal");
+  LF_CHECK(recorder.snapshot.droppedFrames == 1U,
+           "finalize-backpressure: short budget dropped the frame");
+  LF_CHECK(sink.terminalURL == nil, "finalize-backpressure: no publication");
+  LF_CHECK(sink.terminalError != nil,
+           "finalize-backpressure: failure delivered");
+  LF_CHECK(!lf_has_partial(root), "finalize-backpressure: no partial");
+  [LFHostVideoWriter setAppendDropCountForTesting:0U];
+  return YES;
+}
+
 #pragma mark - Task 3: bounds, failures, pending start
 
 static BOOL lf_test_duration_limit(NSString *root) {
@@ -1088,6 +1163,8 @@ static BOOL lf_run_all(void) {
   LF_RUN(lf_test_nes(caseRoot));
   LF_RUN(lf_test_no_audio(caseRoot));
   LF_RUN(lf_test_zero_sample_skip(caseRoot));
+  LF_RUN(lf_test_live_backpressure(caseRoot));
+  LF_RUN(lf_test_finalize_backpressure(caseRoot));
   LF_RUN(lf_test_duration_limit(caseRoot));
   LF_RUN(lf_test_size_limit(caseRoot));
   LF_RUN(lf_test_unwritable_destination(caseRoot));
@@ -1120,7 +1197,9 @@ int main(void) {
     (void)fprintf(stdout,
                   "host_video_recorder: happy=pass two-cycles=pass "
                   "repeat-stop=pass a78=pass dmg=pass pal=pass nes=pass "
-                  "no-audio=pass zero-sample=pass duration=pass size=pass "
+                  "no-audio=pass zero-sample=pass "
+                  "live-backpressure=pass finalize-backpressure=pass "
+                  "duration=pass size=pass "
                   "destination=pass start-failure=pass finish-failure=pass "
                   "timeout=pass race=pass pending-quit=pass "
                   "pending-replacement=pass empty=pass disk-full=pass "

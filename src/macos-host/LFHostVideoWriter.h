@@ -77,6 +77,9 @@ typedef void (^LFHostVideoWriterFinishCompletion)(NSError *_Nullable error);
 #if defined(LF_MACOS_HOST_TESTING)
 /* Forces the next append to take the not-ready drop path exactly once. */
 + (void)setAppendFailureForTesting:(BOOL)failNextAppend;
+/* Forces the next dropCount surface appends to take the not-ready drop path,
+   so a caller can prove it retries through sustained encoder backpressure. */
++ (void)setAppendDropCountForTesting:(NSUInteger)dropCount;
 /* Delivers a FinishFailed completion without calling finishWriting. */
 + (void)setFinishFailureForTesting:(BOOL)failNextFinish;
 /* Delivers a bounded failure completion without calling finishWriting. */

@@ -27,9 +27,15 @@ static const NSUInteger kLFHostVideoRecorderNESOutputFrames = 800U;
 static const NSUInteger kLFHostVideoRecorderMaximumDimension = 1024U;
 static const NSUInteger kLFHostVideoRecorderSizeCheckIntervalFrames = 60U;
 static const NSUInteger kLFHostVideoRecorderMaximumBasenameAttempts = 1000U;
-/* Bounds one append retry to ~0.5 s. The finalize drain bounded by
-   lf_drainRingForFinalize can then never exceed the finalize timeout. */
-static const NSUInteger kLFHostVideoRecorderAppendRetryLimit = 500U;
+/* Live recording waits up to ~4 s for the encoder to accept a frame before
+   dropping it; an appended frame is only ever late, never fatal, so a loaded
+   machine or slow storage should not cost frames. */
+static const NSUInteger kLFHostVideoRecorderLiveAppendRetryLimit = 4000U;
+/* The finalize drain must stay well inside the finish timeout, so it uses a
+   shorter per-append budget (~0.5 s). Bounded by
+   lf_drainRingForFinalize, the total finalize wait can then never exceed the
+   finalize timeout. */
+static const NSUInteger kLFHostVideoRecorderFinalizeAppendRetryLimit = 500U;
 static const double kLFHostVideoRecorderFinalizeDrainTimeoutFraction = 0.5;
 
 static NSError *lf_video_recorder_error(LFHostVideoRecorderErrorCode code) {
@@ -191,6 +197,7 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
   NSDate *_captureDate;
   NSTimeInterval _startSetupDelay;
   NSTimeInterval _finalizeDelay;
+  BOOL _deferLiveDrain;
 #endif
 }
 
@@ -582,6 +589,21 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
 }
 
 - (void)lf_drainRing {
+#if defined(LF_MACOS_HOST_TESTING)
+  BOOL deferLiveDrain = NO;
+  @synchronized(self) {
+    deferLiveDrain = _deferLiveDrain;
+  }
+  if (deferLiveDrain) {
+    /* Leaves records queued so a test can drive them through the finalize
+       drain, which uses the short retry budget. The live drain itself never
+       defers outside this test seam. */
+    @synchronized(self) {
+      _drainScheduled = NO;
+    }
+    return;
+  }
+#endif
   while (YES) {
     NSArray<LFHostVideoRecorderRecord *> *batch = nil;
     @synchronized(self) {
@@ -593,7 +615,7 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
       [_ring removeAllObjects];
     }
     for (LFHostVideoRecorderRecord *record in batch) {
-      if (![self lf_processRecord:record]) {
+      if (![self lf_processRecord:record finalizing:NO]) {
         return;
       }
     }
@@ -618,12 +640,16 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     if ([NSDate timeIntervalSinceReferenceDate] >= deadline) {
       return;
     }
-    (void)[self lf_processRecord:record];
+    (void)[self lf_processRecord:record finalizing:YES];
   }
 }
 
-/* Returns NO when the drain must stop (a terminal claim or a hard failure). */
-- (BOOL)lf_processRecord:(LFHostVideoRecorderRecord *)record {
+/* Returns NO when the drain must stop (a terminal claim or a hard failure).
+   finalizing selects the short append-retry budget used by the finalize drain;
+   the live path keeps the longer budget so ordinary backpressure does not drop
+   frames. */
+- (BOOL)lf_processRecord:(LFHostVideoRecorderRecord *)record
+              finalizing:(BOOL)finalizing {
   @synchronized(self) {
     if (_writer == nil || _finalizeResolved) {
       return NO;
@@ -707,7 +733,10 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
   }
 
   __block BOOL dropped = NO;
-  if (![self lf_appendVideo:surface atTime:videoPTS dropped:&dropped]) {
+  if (![self lf_appendVideo:surface
+                     atTime:videoPTS
+                    dropped:&dropped
+                 finalizing:finalizing]) {
     if (dropped) {
       @synchronized(self) {
         ++_droppedFrames;
@@ -723,7 +752,8 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     if (![self lf_appendAudio:audioToAppend
                        frames:audioFrames
                        atTime:videoPTS
-                      dropped:&audioDropped]) {
+                      dropped:&audioDropped
+                   finalizing:finalizing]) {
       if (audioDropped) {
         @synchronized(self) {
           ++_droppedAudioPackets;
@@ -771,12 +801,15 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
 
 - (BOOL)lf_appendVideo:(LFDisplaySurface *)surface
                 atTime:(CMTime)presentationTime
-               dropped:(BOOL *)dropped {
+               dropped:(BOOL *)dropped
+            finalizing:(BOOL)finalizing {
   if (dropped != NULL) {
     *dropped = NO;
   }
-  for (NSUInteger attempt = 0U; attempt < kLFHostVideoRecorderAppendRetryLimit;
-       ++attempt) {
+  const NSUInteger limit =
+      finalizing ? kLFHostVideoRecorderFinalizeAppendRetryLimit
+                 : kLFHostVideoRecorderLiveAppendRetryLimit;
+  for (NSUInteger attempt = 0U; attempt < limit; ++attempt) {
     BOOL wasDropped = NO;
     if ([_writer appendSurface:surface
               presentationTime:presentationTime
@@ -797,12 +830,15 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
 - (BOOL)lf_appendAudio:(NSData *)samples
                 frames:(NSUInteger)frameCount
                 atTime:(CMTime)presentationTime
-               dropped:(BOOL *)dropped {
+               dropped:(BOOL *)dropped
+            finalizing:(BOOL)finalizing {
   if (dropped != NULL) {
     *dropped = NO;
   }
-  for (NSUInteger attempt = 0U; attempt < kLFHostVideoRecorderAppendRetryLimit;
-       ++attempt) {
+  const NSUInteger limit =
+      finalizing ? kLFHostVideoRecorderFinalizeAppendRetryLimit
+                 : kLFHostVideoRecorderLiveAppendRetryLimit;
+  for (NSUInteger attempt = 0U; attempt < limit; ++attempt) {
     BOOL wasDropped = NO;
     if ([_writer appendAudioSamples:samples
                          frameCount:frameCount
@@ -1254,6 +1290,12 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
 - (void)setLateFinishDeliveryForTesting:(BOOL)deliverLate {
   @synchronized(self) {
     _lateFinishDelivery = deliverLate;
+  }
+}
+
+- (void)setDeferLiveDrainForTesting:(BOOL)defer {
+  @synchronized(self) {
+    _deferLiveDrain = defer;
   }
 }
 #endif

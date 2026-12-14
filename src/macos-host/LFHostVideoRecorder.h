@@ -147,6 +147,8 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples;
 - (void)setStartSetupDelayForTesting:(NSTimeInterval)seconds;
 /* Delivers a synthetic writer completion after the timeout has resolved. */
 - (void)setLateFinishDeliveryForTesting:(BOOL)deliverLate;
+/* Leaves appended records queued so a test can drive the finalize drain. */
+- (void)setDeferLiveDrainForTesting:(BOOL)defer;
 #endif
 
 @end
