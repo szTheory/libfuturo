@@ -4925,7 +4925,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       return;
     }
     strongSelf->_videoRecordingActive = YES;
-    strongSelf->_videoRecordingPaused = NO;
+    /* A pause requested while the async start setup was in flight already
+       reached the recorder, but the pause flag was only set for an already
+       active recording. Mirror the session pause state so the footer shows
+       Paused and the recorder drops submissions from the first frame. */
+    strongSelf->_videoRecordingPaused = strongSelf->_sessionPaused;
+    [recorder setSubmissionPaused:strongSelf->_sessionPaused];
 #if defined(LF_MACOS_HOST_TESTING)
     if (strongSelf.testVideoMode != LFHostTestVideoModeNone) {
       LFHostVideoRecorderSnapshot *snapshot = [recorder snapshot];
