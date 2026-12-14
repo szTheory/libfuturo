@@ -155,11 +155,13 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
   LFHostVideoRecordingStopReason _terminalReason;
   BOOL _admitting;
   BOOL _submissionPaused;
+  BOOL _startPending;
   BOOL _startCompleted;
   BOOL _startSucceeded;
   BOOL _finalizeStarted;
   BOOL _finalizeResolved;
   NSError *_finalizeError;
+  NSError *_terminalError;
   LFHostVideoRecorderStopCompletion _stopCompletion;
   LFHostVideoRecorderTerminalHandler _terminalHandler;
   BOOL _terminalHandlerInvoked;
@@ -269,9 +271,13 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
     (void (^_Nullable)(BOOL success, NSError *_Nullable error))completion {
   BOOL canStart = NO;
   @synchronized(self) {
-    if (_state == LFHostVideoRecordingStateIdle ||
-        _state == LFHostVideoRecordingStateFinished) {
+    if ((_state == LFHostVideoRecordingStateIdle ||
+         _state == LFHostVideoRecordingStateFinished) &&
+        !_startPending) {
       [self lf_resetForNewCycleLocked];
+      /* Claim the setup synchronously so a second start before the async
+         setup runs cannot reset the cycle and orphan the first writer. */
+      _startPending = YES;
       canStart = YES;
     }
   }
@@ -305,11 +311,13 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
   _terminalReason = LFHostVideoRecordingStopReasonNone;
   _admitting = NO;
   _submissionPaused = NO;
+  _startPending = NO;
   _startCompleted = NO;
   _startSucceeded = NO;
   _finalizeStarted = NO;
   _finalizeResolved = NO;
   _finalizeError = nil;
+  _terminalError = nil;
   _stopCompletion = nil;
   _terminalHandlerInvoked = NO;
   _cumulativeAudioFrames = 0U;
@@ -423,6 +431,7 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
       _admitting = YES;
       _startSucceeded = YES;
     }
+    _startPending = NO;
     _startCompleted = YES;
   }
 
@@ -450,6 +459,7 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
     if (_terminalReason != LFHostVideoRecordingStopReasonNone) {
       wasCancelled = YES;
     }
+    _startPending = NO;
     _startCompleted = YES;
     _startSucceeded = NO;
     _state = wasCancelled ? LFHostVideoRecordingStateFinished
@@ -474,6 +484,7 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
     (void (^_Nullable)(BOOL success, NSError *_Nullable error))completion {
   LFHostVideoRecorderStopCompletion stopCompletion = nil;
   @synchronized(self) {
+    _startPending = NO;
     _startSucceeded = NO;
     _writer = nil;
     _state = LFHostVideoRecordingStateFinished;
