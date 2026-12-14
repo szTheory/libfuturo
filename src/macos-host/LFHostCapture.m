@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFHostCapture.h"
 
+#import "LFHostCaptureFiles.h"
+
 #import <CoreGraphics/CoreGraphics.h>
 #import <ImageIO/ImageIO.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -84,134 +86,6 @@ static BOOL lf_capture_surface_is_valid(LFDisplaySurface *surface) {
   return YES;
 }
 
-static NSString *lf_capture_basename(NSString *profileToken, NSDate *date,
-                                     NSUInteger suffix) {
-  NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
-  formatter.locale =
-      [[NSLocale alloc] initWithLocaleIdentifier:@"en_US_POSIX"];
-  formatter.timeZone = [NSTimeZone localTimeZone];
-  formatter.dateFormat = @"yyyyMMdd-HHmmss";
-  NSString *timestamp = [formatter stringFromDate:date];
-  NSString *token = LFHostCaptureSanitizedProfileToken(profileToken);
-  if (suffix <= 1U) {
-    return [NSString stringWithFormat:@"LibFuturo-%@-%@.png", token, timestamp];
-  }
-  return [NSString stringWithFormat:@"LibFuturo-%@-%@-%lu.png", token,
-                                    timestamp, (unsigned long)suffix];
-}
-
-/* Creates the destination directory once, then requires a real, current-user,
-   private and writable directory. An existing directory is never chmod'ed. */
-static BOOL lf_capture_ensure_private_directory(NSString *path) {
-  if (path.length == 0U) {
-    return NO;
-  }
-  struct stat info = {0};
-  if (lstat(path.fileSystemRepresentation, &info) != 0) {
-    if (errno != ENOENT) {
-      return NO;
-    }
-    if (mkdir(path.fileSystemRepresentation, (mode_t)0700) != 0) {
-      return NO;
-    }
-    info = (struct stat){0};
-    if (lstat(path.fileSystemRepresentation, &info) != 0) {
-      return NO;
-    }
-  }
-  if (!S_ISDIR(info.st_mode) || S_ISLNK(info.st_mode)) {
-    return NO;
-  }
-  if (info.st_uid != getuid() || (info.st_mode & (mode_t)077) != 0) {
-    return NO;
-  }
-  return access(path.fileSystemRepresentation, W_OK | X_OK) == 0;
-}
-
-/* Removes stale hidden staging files owned by this user. Symlinks, foreign
-   files, directories, and unrelated names are never touched. */
-static void lf_capture_sweep_stale_partials(NSString *directory) {
-  DIR *handle = opendir(directory.fileSystemRepresentation);
-  if (handle == NULL) {
-    return;
-  }
-  struct dirent *entry = NULL;
-  while ((entry = readdir(handle)) != NULL) {
-    const char *name = entry->d_name;
-    if (name == NULL || name[0] != '.') {
-      continue;
-    }
-    const size_t length = strlen(name);
-    if (length <= 8U || strcmp(name + length - 8U, ".partial") != 0) {
-      continue;
-    }
-    NSString *candidateName = [NSString stringWithUTF8String:name];
-    if (candidateName == nil) {
-      continue;
-    }
-    NSString *candidatePath =
-        [directory stringByAppendingPathComponent:candidateName];
-    struct stat info = {0};
-    if (lstat(candidatePath.fileSystemRepresentation, &info) != 0) {
-      continue;
-    }
-    if (!S_ISREG(info.st_mode) || info.st_uid != getuid()) {
-      continue;
-    }
-    (void)unlink(candidatePath.fileSystemRepresentation);
-  }
-  (void)closedir(handle);
-}
-
-/* Returns 0 on success, 1 on an I/O failure and 2 when the disk is full. */
-static int lf_capture_write_all(int descriptor, NSData *data) {
-  const uint8_t *bytes = data.bytes;
-  size_t offset = 0U;
-  while (offset < data.length) {
-    const ssize_t count =
-        write(descriptor, bytes + offset, data.length - offset);
-    if (count < 0 && errno == EINTR) {
-      continue;
-    }
-    if (count <= 0) {
-      return errno == ENOSPC ? 2 : 1;
-    }
-    offset += (size_t)count;
-  }
-  return 0;
-}
-
-static int lf_capture_write_staging(NSString *stagingPath, NSData *data) {
-  int descriptor =
-      open(stagingPath.fileSystemRepresentation,
-           O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW,
-           (mode_t)0600);
-  if (descriptor < 0) {
-    return errno == ENOSPC ? 2 : 1;
-  }
-  int code = lf_capture_write_all(descriptor, data);
-  if (code == 0 && fsync(descriptor) != 0) {
-    code = errno == ENOSPC ? 2 : 1;
-  }
-  if (close(descriptor) != 0 && code == 0) {
-    code = errno == ENOSPC ? 2 : 1;
-  }
-  if (code != 0) {
-    (void)unlink(stagingPath.fileSystemRepresentation);
-  }
-  return code;
-}
-
-static void lf_capture_fsync_directory(NSString *directory) {
-  int descriptor =
-      open(directory.fileSystemRepresentation, O_RDONLY | O_CLOEXEC);
-  if (descriptor < 0) {
-    return;
-  }
-  (void)fsync(descriptor);
-  (void)close(descriptor);
-}
-
 /* Stages, fsyncs, and publishes one PNG under the first free neutral name.
    Never overwrites an existing file and never leaves staging behind. */
 static BOOL lf_capture_publish(NSData *pngData, NSString *directoryPath,
@@ -227,7 +101,7 @@ static BOOL lf_capture_publish(NSData *pngData, NSString *directoryPath,
     }
     return NO;
   }
-  if (!lf_capture_ensure_private_directory(directoryPath)) {
+  if (!LFHostCaptureFilesEnsurePrivateDirectory(directoryPath)) {
     if (error != NULL) {
       *error = lf_capture_error(LFHostCaptureErrorDestinationInvalid,
                                 lf_capture_stage_description_for_code(
@@ -235,7 +109,7 @@ static BOOL lf_capture_publish(NSData *pngData, NSString *directoryPath,
     }
     return NO;
   }
-  lf_capture_sweep_stale_partials(directoryPath);
+  LFHostCaptureFilesSweepStalePartials(directoryPath);
 
   if (failWithWrite) {
     if (error != NULL) {
@@ -255,8 +129,8 @@ static BOOL lf_capture_publish(NSData *pngData, NSString *directoryPath,
 
   for (NSUInteger suffix = 1U; suffix <= kLFHostCaptureMaximumSuffix;
        ++suffix) {
-    NSString *basename =
-        lf_capture_basename(profileToken, captureDate, suffix);
+    NSString *basename = LFHostCaptureFilesBasename(
+        profileToken, captureDate, suffix, @"png");
     NSString *stagingName =
         [NSString stringWithFormat:@".%@.partial", basename];
     NSString *stagingPath =
@@ -264,10 +138,10 @@ static BOOL lf_capture_publish(NSData *pngData, NSString *directoryPath,
     NSString *finalPath =
         [directoryPath stringByAppendingPathComponent:basename];
 
-    int writeCode = failWithNoSpace ? 2
-                                    : lf_capture_write_staging(stagingPath,
-                                                               pngData);
-    if (writeCode == 2) {
+    int writeCode = failWithNoSpace
+                        ? LFHostCaptureFilesWriteNotEnoughSpace
+                        : LFHostCaptureFilesWriteStaging(stagingPath, pngData);
+    if (writeCode == LFHostCaptureFilesWriteNotEnoughSpace) {
       if (error != NULL) {
         *error = lf_capture_error(LFHostCaptureErrorNotEnoughSpace,
                                   lf_capture_stage_description_for_code(
@@ -275,7 +149,7 @@ static BOOL lf_capture_publish(NSData *pngData, NSString *directoryPath,
       }
       return NO;
     }
-    if (writeCode != 0) {
+    if (writeCode != LFHostCaptureFilesWriteSuccess) {
       if (error != NULL) {
         *error = lf_capture_error(LFHostCaptureErrorWriteFailure,
                                   lf_capture_stage_description_for_code(
@@ -284,23 +158,22 @@ static BOOL lf_capture_publish(NSData *pngData, NSString *directoryPath,
       return NO;
     }
 
-    if (renamex_np(stagingPath.fileSystemRepresentation,
-                   finalPath.fileSystemRepresentation, RENAME_EXCL) == 0) {
-      lf_capture_fsync_directory(directoryPath);
+    const int publishCode =
+        LFHostCaptureFilesPublishStaging(stagingPath, finalPath);
+    if (publishCode == LFHostCaptureFilesPublishSuccess) {
       if (fileURL != NULL) {
         *fileURL = [NSURL fileURLWithPath:finalPath isDirectory:NO];
       }
       return YES;
     }
-    const int renameError = errno;
-    (void)unlink(stagingPath.fileSystemRepresentation);
-    if (renameError == EEXIST) {
+    if (publishCode == LFHostCaptureFilesPublishDestinationExists) {
       continue;
     }
     if (error != NULL) {
       const LFHostCaptureErrorCode code =
-          renameError == ENOSPC ? LFHostCaptureErrorNotEnoughSpace
-                                : LFHostCaptureErrorWriteFailure;
+          publishCode == LFHostCaptureFilesPublishNotEnoughSpace
+              ? LFHostCaptureErrorNotEnoughSpace
+              : LFHostCaptureErrorWriteFailure;
       *error = lf_capture_error(code,
                                 lf_capture_stage_description_for_code(code));
     }
@@ -495,7 +368,7 @@ static BOOL lf_capture_publish(NSData *pngData, NSString *directoryPath,
 + (NSString *)screenshotBasenameForProfileToken:(NSString *)profileToken
                                            date:(NSDate *)date
                                          suffix:(NSUInteger)suffix {
-  return lf_capture_basename(profileToken, date, suffix);
+  return LFHostCaptureFilesBasename(profileToken, date, suffix, @"png");
 }
 
 + (BOOL)pngData:(NSData *)pngData

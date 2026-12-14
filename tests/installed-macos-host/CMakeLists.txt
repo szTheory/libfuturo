@@ -407,6 +407,7 @@ target_compile_options(host_diagnostics PRIVATE
 add_executable(host_capture
   LFHostCaptureTests.m
   "${LF_MACOS_HOST_CAPTURE_SOURCE}"
+  "${LF_MACOS_HOST_CAPTURE_FILES_SOURCE}"
   "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}")
 target_compile_definitions(host_capture PRIVATE LF_MACOS_HOST_TESTING=1)
 target_include_directories(host_capture PRIVATE
