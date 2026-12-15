@@ -341,6 +341,20 @@ assert_probe_metadata_none() {
     fail_mode "$(/usr/bin/basename "$PR_FILE"): $LEAK_CATEGORY"
 }
 
+# Audio and video must end within one frame of each other.
+probe_line_reports_parity() {
+  LEAK_CATEGORY=
+  PL_PARITY=$(probe_value "$1" parity_ms)
+  PL_PARITY=${PL_PARITY#-}
+  [ -n "$PL_PARITY" ] && [ "$PL_PARITY" -le 20 ] || LEAK_CATEGORY=probe-parity
+  [ -z "$LEAK_CATEGORY" ]
+}
+
+assert_probe_parity() {
+  probe_line_reports_parity "$1" ||
+    fail_mode "$(/usr/bin/basename "$PR_FILE"): audio/video parity $(probe_value "$1" parity_ms)ms exceeds one frame"
+}
+
 probe_dmg() {
   PR_FILE=$1
   PR_LINE=$("$PROBE" --probe "$PR_FILE") ||
@@ -350,6 +364,7 @@ probe_dmg() {
     *) fail_mode "probe did not pass for $PR_FILE" ;;
   esac
   assert_probe_metadata_none "$PR_LINE"
+  assert_probe_parity "$PR_LINE"
   assert_artifact_clean "$PR_FILE"
   [ "$(probe_value "$PR_LINE" video_tracks)" = 1 ] ||
     fail_mode 'probe video track count is not one'
@@ -379,19 +394,16 @@ probe_a78() {
     *) fail_mode "probe did not pass for $PR_FILE" ;;
   esac
   assert_probe_metadata_none "$PR_LINE"
+  assert_probe_parity "$PR_LINE"
   assert_artifact_clean "$PR_FILE"
   PV_FRAMES=$(probe_value "$PR_LINE" frames)
   PV_SAMPLES=$(probe_value "$PR_LINE" samples)
   PV_CHANNELS=$(probe_value "$PR_LINE" channels)
   PV_PEAK_L=$(probe_value "$PR_LINE" peak_l)
-  PV_PARITY=$(probe_value "$PR_LINE" parity_ms)
   [ "$PV_FRAMES" -gt 0 ] || fail_mode 'probe decoded no A78 frames'
   [ "$PV_SAMPLES" -gt 0 ] || fail_mode 'probe decoded no A78 samples'
   [ "$PV_CHANNELS" = 1 ] || fail_mode "A78 audio channels are $PV_CHANNELS, expected 1"
   [ "$PV_PEAK_L" -gt 0 ] || fail_mode 'A78 audio is silent'
-  PV_PARITY_ABS=${PV_PARITY#-}
-  [ "$PV_PARITY_ABS" -le 20 ] ||
-    fail_mode "A78 audio/video parity ${PV_PARITY}ms exceeds one frame"
 }
 
 finish_mode() {
@@ -758,6 +770,12 @@ run_leak_controls() {
     /usr/bin/sed 's/ metadata=none/ metadata=com.apple.quicktime.title/')
   [ "$TAGGED" != "$PR_LINE" ] || fail_mode 'probe control was not modified'
   expect_leak probe_line_reports_no_metadata "$TAGGED" probe-metadata
+  probe_line_reports_parity "$PR_LINE" ||
+    fail_mode "clean probe line was rejected: $LEAK_CATEGORY"
+  SKEWED=$(printf '%s\n' "$PR_LINE" |
+    /usr/bin/sed 's/ parity_ms=[0-9]* / parity_ms=2000 /')
+  [ "$SKEWED" != "$PR_LINE" ] || fail_mode 'parity control was not modified'
+  expect_leak probe_line_reports_parity "$SKEWED" probe-parity
   printf 'native_video: leak-controls=pass\n'
 }
 
