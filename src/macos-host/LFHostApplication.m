@@ -4407,10 +4407,20 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     ++_testAccessibilityAnnouncements;
     _testLastAccessibilityAnnouncement = [announcement copy];
     _testLastAccessibilityAnnouncementPriority = priority;
-    lf_append_test_progress([NSString
-        stringWithFormat:@"announcement: count=%lu text=%@\n",
-                             (unsigned long)_testAccessibilityAnnouncements,
-                             announcement]);
+    /* The content-ready announcement is the only one carrying a content name,
+       so capture journeys log it as fixed text. */
+    if ((self.testScreenshotMode != LFHostTestScreenshotModeNone ||
+         self.testVideoMode != LFHostTestVideoModeNone) &&
+        [announcement hasPrefix:@"Ready: "]) {
+      lf_append_test_progress([NSString
+          stringWithFormat:@"announcement: count=%lu text=Ready: [redacted]\n",
+                           (unsigned long)_testAccessibilityAnnouncements]);
+    } else {
+      lf_append_test_progress([NSString
+          stringWithFormat:@"announcement: count=%lu text=%@\n",
+                               (unsigned long)_testAccessibilityAnnouncements,
+                               announcement]);
+    }
   }
 #endif
 }
@@ -8365,6 +8375,50 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   return snapshot.elapsedSeconds >= seconds &&
          snapshot.elapsedFrames >= frames;
 }
+/* Checks what assistive technology reads while a recording is live, and logs
+   it. Only fixed labels and the media clock are written. */
+- (BOOL)checkVideoTestLiveAccessibilityPaused:(BOOL)paused {
+  NSString *expectedLabel =
+      paused ? @"Video recording paused" : @"Video recording";
+  NSString *expectedAnnouncement =
+      paused ? @"Video recording paused." : @"Video recording started.";
+  /* Read the clock on both sides of one footer refresh so a second boundary
+     cannot split the comparison. */
+  NSString *valueBefore =
+      [[self videoElapsedClockString] stringByAppendingString:@" elapsed"];
+  [self updateAudioMuteControl];
+  NSString *valueAfter =
+      [[self videoElapsedClockString] stringByAppendingString:@" elapsed"];
+  NSString *label = _statusLabel.accessibilityLabel;
+  NSString *value = _statusLabel.accessibilityValue;
+  NSString *menu = _videoMenuItem.accessibilityLabel;
+  const BOOL diagnosticsDistinct =
+      [[self audioFooterTextForMutedState:NO recording:YES]
+          containsString:@"Diagnostics: Recording"] &&
+      ![label containsString:@"Diagnostics"];
+  if (![label isEqualToString:expectedLabel] ||
+      !([value isEqualToString:valueBefore] ||
+        [value isEqualToString:valueAfter]) ||
+      ![menu isEqualToString:@"Stop Video Recording"] || !diagnosticsDistinct ||
+      ![_testLastAccessibilityAnnouncement
+          isEqualToString:expectedAnnouncement] ||
+      _testLastAccessibilityAnnouncementPriority !=
+          NSAccessibilityPriorityMedium) {
+    lf_append_test_progress([NSString
+        stringWithFormat:@"video-test: a11y-mismatch label=%@ value=%@ "
+                         @"menu=%@ diagnostics-distinct=%d priority=%ld\n",
+                         label, value, menu, diagnosticsDistinct,
+                         (long)_testLastAccessibilityAnnouncementPriority]);
+    return NO;
+  }
+  lf_append_test_progress([NSString
+      stringWithFormat:@"video-test: a11y state=%@ label=%@ value=%@ menu=%@ "
+                       @"%@announcement=%@ priority=medium\n",
+                       paused ? @"paused" : @"recording", label, value, menu,
+                       paused ? @"" : @"diagnostics-distinct=1 ",
+                       paused ? @"paused" : @"started"]);
+  return YES;
+}
 - (void)videoTestTick:(NSTimer *)timer {
   (void)timer;
   if (_videoTestFinished) {
@@ -8431,6 +8485,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
             stringWithFormat:@"video-test: indicator=recording menu=stop "
                              @"elapsed-seconds=%llu\n",
                              (unsigned long long)snapshot.elapsedSeconds]);
+        if (![self checkVideoTestLiveAccessibilityPaused:NO]) {
+          [self failVideoTestAtPhase:1U detail:@"a11y-recording"];
+          return;
+        }
         const uint64_t framesAdvanced =
             (_latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U) -
             _videoTestSequenceBefore;
@@ -8476,6 +8534,15 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           [self failVideoTestAtPhase:2U detail:@"saved-or-reveal"];
           return;
         }
+        if (![_testLastAccessibilityAnnouncement
+                hasPrefix:@"Recording saved as"] ||
+            _testLastAccessibilityAnnouncementPriority !=
+                NSAccessibilityPriorityMedium) {
+          [self failVideoTestAtPhase:2U detail:@"a11y-saved"];
+          return;
+        }
+        lf_append_test_progress(
+            @"video-test: a11y state=saved priority=medium\n");
         NSString *name = names.lastObject;
         if (_videoTestFirstBasename == nil) {
           _videoTestFirstBasename = [name copy];
@@ -8617,6 +8684,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                              @"clock=%@\n",
                              (unsigned long long)_videoTestElapsedBefore,
                              [self videoElapsedClockString]]);
+        if (![self checkVideoTestLiveAccessibilityPaused:YES]) {
+          [self failVideoTestAtPhase:2U detail:@"a11y-paused"];
+          return;
+        }
         _videoTestTickCount = 0U;
         _videoTestPhase = 3U;
         _videoTestPhaseStartNS = now;
@@ -8788,22 +8859,30 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         const uint64_t framesAdvanced =
             (_latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U) -
             _videoTestSequenceBefore;
+        const BOOL announcedHigh =
+            [_testLastAccessibilityAnnouncement isEqualToString:expected] &&
+            _testLastAccessibilityAnnouncementPriority ==
+                NSAccessibilityPriorityHigh;
         if (![_transientStatusText isEqualToString:expected] ||
-            !_screenshotRevealButton.hidden ||
+            !announcedHigh || !_screenshotRevealButton.hidden ||
             [self videoMP4NamesInRoot].count != _videoTestFileCountBefore ||
             [self videoRootHasPartialFile] || framesAdvanced == 0U) {
           [self failVideoTestAtPhase:1U
                               detail:[NSString
                                          stringWithFormat:
                                              @"failure text=%@ expected=%@ "
+                                             @"announced-high=%d "
                                              @"reveal-hidden=%d partial=%d "
                                              @"frames=%llu",
                                              _transientStatusText, expected,
+                                             announcedHigh,
                                              _screenshotRevealButton.hidden,
                                              [self videoRootHasPartialFile],
                                              (unsigned long long)framesAdvanced]];
           return;
         }
+        lf_append_test_progress(
+            @"video-test: a11y state=failure priority=high\n");
         lf_append_test_progress([NSString
             stringWithFormat:@"video-test: %@ announcement=high "
                              @"reveal=hidden partial=none frames-advanced=%llu "

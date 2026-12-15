@@ -359,6 +359,8 @@ run_paused() {
   assert_progress 'video-test: paused elapsed-after='
   assert_progress 'frozen=1'
   assert_progress 'video-test: paused saved name='
+  assert_progress 'video-test: a11y state=paused label=Video recording paused value='
+  assert_progress 'menu=Stop Video Recording announcement=paused priority=medium'
   BEFORE=$(/usr/bin/sed -n 's/.*paused elapsed-before=\([0-9]*\).*/\1/p' "$RESULT.progress")
   AFTER=$(/usr/bin/sed -n 's/.*paused elapsed-after=\([0-9]*\).*/\1/p' "$RESULT.progress")
   [ "$BEFORE" = "$AFTER" ] || fail_mode 'elapsed advanced while paused'
@@ -430,6 +432,7 @@ run_failure_mode() {
   esac
   assert_progress 'reveal=hidden'
   assert_progress 'partial=none'
+  assert_progress 'video-test: a11y state=failure priority=high'
 }
 
 run_exclusivity() {
@@ -612,6 +615,10 @@ run_start_stop() {
   assert_progress 'video-test: reveal=recorded'
   assert_progress 'video-test: status-cleared'
   assert_progress 'video-test: cycle=2 saved name='
+  assert_progress 'video-test: a11y state=recording label=Video recording value='
+  assert_progress \
+    'menu=Stop Video Recording diagnostics-distinct=1 announcement=started priority=medium'
+  assert_progress 'video-test: a11y state=saved priority=medium'
   INPUT_DELTA=$(/usr/bin/sed -n 's/.*input-sampled=\([0-9]*\) .*/\1/p' "$RESULT.progress" | /usr/bin/head -n 1)
   AUDIO_DELTA=$(/usr/bin/sed -n 's/.*audio-submitted=\([0-9]*\).*/\1/p' "$RESULT.progress" | /usr/bin/head -n 1)
   [ "${INPUT_DELTA:-0}" -gt 0 ] || fail_mode 'input was not sampled while recording'
