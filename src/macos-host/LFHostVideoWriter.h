@@ -74,6 +74,13 @@ typedef void (^LFHostVideoWriterFinishCompletion)(NSError *_Nullable error);
 
 - (void)cancelWriting;
 
+/* Why the writer failed: the framework's error when it has one, otherwise the
+   writer's own. Nil while nothing has failed. */
+- (nullable NSError *)failureError;
+
+/* Whether the error, or one underlying it, reports a full disk. */
++ (BOOL)isOutOfSpaceError:(nullable NSError *)error;
+
 #if defined(LF_MACOS_HOST_TESTING)
 /* Forces the next append to take the not-ready drop path exactly once. */
 + (void)setAppendFailureForTesting:(BOOL)failNextAppend;
@@ -85,6 +92,11 @@ typedef void (^LFHostVideoWriterFinishCompletion)(NSError *_Nullable error);
 + (void)setAudioAppendDropCountForTesting:(NSUInteger)dropCount;
 /* Delivers a FinishFailed completion without calling finishWriting. */
 + (void)setFinishFailureForTesting:(BOOL)failNextFinish;
+/* Fails the next video or audio append the way a failed AVAssetWriter does:
+   no drop, with this framework error as the writer's failure. */
++ (void)setAppendErrorForTesting:(nullable NSError *)error audio:(BOOL)audio;
+/* Delivers this framework error from the next finish. */
++ (void)setFinishErrorForTesting:(nullable NSError *)error;
 /* Delivers a bounded failure completion without calling finishWriting. */
 + (void)setFinishTimeoutForTesting:(BOOL)timeoutNextFinish;
 /* Audio sample rate for writers created afterwards; 48000 until overridden. */

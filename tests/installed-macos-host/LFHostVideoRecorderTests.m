@@ -5,6 +5,7 @@
 #import "LFHostVideoRecorder.h"
 #import "LFHostVideoWriter.h"
 
+#import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
 
@@ -1242,6 +1243,118 @@ static BOOL lf_test_publish_failure(NSString *root) {
   return YES;
 }
 
+typedef NS_ENUM(NSInteger, LFWriterFailurePoint) {
+  LFWriterFailureVideoAppend = 0,
+  LFWriterFailureAudioAppend = 1,
+  LFWriterFailureFinish = 2,
+};
+
+/* The writer reports a framework-domain error. A full disk, however deeply it
+   is wrapped, must reach the caller as not-enough-space; anything else stays a
+   generic failure. */
+static BOOL lf_run_writer_error(NSString *root, LFWriterFailurePoint point,
+                                NSError *injected, BOOL diskFull) {
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "writer-error: recorder");
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0), "writer-error: start");
+  lf_feed_frames(recorder, 0U, 5U, 800U, 1U);
+  LF_CHECK(lf_wait_until(^BOOL {
+    return recorder.snapshot.elapsedFrames >= 5U * 800U;
+  }, 10.0), "writer-error: recording");
+
+  if (point == LFWriterFailureFinish) {
+    [LFHostVideoWriter setFinishErrorForTesting:injected];
+    LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 10.0),
+             "writer-error: stop");
+  } else {
+    [LFHostVideoWriter
+        setAppendErrorForTesting:injected
+                           audio:point == LFWriterFailureAudioAppend];
+    lf_append_audio_record(recorder, 5U);
+  }
+  LF_CHECK(lf_wait_until(^BOOL {
+    return sink.terminalCount >= 1U;
+  }, 10.0), "writer-error: terminal");
+  LF_CHECK(lf_wait_finished(recorder, 10.0), "writer-error: finished");
+  LF_CHECK(sink.terminalCount == 1U, "writer-error: one terminal");
+  LF_CHECK(sink.terminalReason == (point == LFWriterFailureFinish
+                                       ? LFHostVideoRecordingStopReasonUser
+                                       : LFHostVideoRecordingStopReasonFailure),
+           "writer-error: reason");
+  LF_CHECK(sink.terminalURL == nil, "writer-error: nil URL");
+  const BOOL saysNoSpace =
+      [sink.terminalError.domain
+          isEqualToString:LFHostVideoRecorderErrorDomain] &&
+      sink.terminalError.code == LFHostVideoRecorderErrorNotEnoughSpace;
+  if (diskFull) {
+    LF_CHECK(saysNoSpace, "writer-error: full disk is not-enough-space");
+  } else {
+    LF_CHECK(!saysNoSpace && sink.terminalError != nil,
+             "writer-error: other errors stay generic");
+    /* The app shows its generic text for a write failure and for any error
+       outside the recorder's domain. */
+    LF_CHECK(point == LFWriterFailureFinish
+                 ? [sink.terminalError isEqual:injected]
+                 : sink.terminalError.code ==
+                       LFHostVideoRecorderErrorWriteFailed,
+             "writer-error: generic failure");
+  }
+  NSArray<NSString *> *contents = [[NSFileManager defaultManager]
+      contentsOfDirectoryAtPath:root
+                          error:nil];
+  LF_CHECK(contents.count == 0U, "writer-error: nothing left");
+  return YES;
+}
+
+static BOOL lf_test_writer_errors(void) {
+  NSError *posixFull = [NSError errorWithDomain:NSPOSIXErrorDomain
+                                           code:ENOSPC
+                                       userInfo:nil];
+  NSError *ioError = [NSError errorWithDomain:NSPOSIXErrorDomain
+                                         code:EIO
+                                     userInfo:nil];
+  NSArray<NSError *> *errors = @[
+    [NSError errorWithDomain:AVFoundationErrorDomain
+                        code:AVErrorDiskFull
+                    userInfo:nil],
+    [NSError errorWithDomain:NSCocoaErrorDomain
+                        code:NSFileWriteOutOfSpaceError
+                    userInfo:nil],
+    [NSError errorWithDomain:AVFoundationErrorDomain
+                        code:AVErrorUnknown
+                    userInfo:@{NSUnderlyingErrorKey : posixFull}],
+    /* Control: the same wrapping around an I/O error. */
+    [NSError errorWithDomain:AVFoundationErrorDomain
+                        code:AVErrorUnknown
+                    userInfo:@{NSUnderlyingErrorKey : ioError}],
+  ];
+  const NSUInteger controlRow = errors.count - 1U;
+  for (NSUInteger row = 0U; row < errors.count; ++row) {
+    for (NSInteger point = LFWriterFailureVideoAppend;
+         point <= LFWriterFailureFinish; ++point) {
+      NSString *root = lf_create_root();
+      LF_CHECK(root != nil, "writer-error: root");
+      const BOOL passed =
+          lf_run_writer_error(root, (LFWriterFailurePoint)point, errors[row],
+                              row != controlRow);
+      [[NSFileManager defaultManager] removeItemAtPath:root error:nil];
+      if (!passed) {
+        (void)fprintf(stderr, "host_video_recorder: error row %lu point %ld\n",
+                      (unsigned long)row, (long)point);
+        return NO;
+      }
+    }
+  }
+  return YES;
+}
+
 static BOOL lf_test_timeout_and_late(NSString *root) {
   LFHostVideoRecorderConfiguration *configuration =
       lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
@@ -1827,6 +1940,9 @@ static BOOL lf_run_all(void) {
   LF_RUN(lf_test_write_failure(caseRoot, NO,
                                LFHostVideoRecorderErrorWriteFailed,
                                "writefail: write failed"));
+  if (!lf_test_writer_errors()) {
+    return NO;
+  }
   if (!lf_test_terminal_matrix()) {
     return NO;
   }
@@ -1855,7 +1971,8 @@ int main(void) {
                   "timeout=pass busy-queue=pass stalled-stop=pass race=pass late-stop=pass "
                   "pending-quit=pass "
                   "pending-replacement=pass empty=pass disk-full=pass "
-                  "write-failure=pass off-main=pass terminal-matrix=pass "
+                  "write-failure=pass writer-errors=pass off-main=pass "
+                  "terminal-matrix=pass "
                   "result=pass\n");
   }
   return 0;

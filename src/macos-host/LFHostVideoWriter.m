@@ -37,6 +37,18 @@ static volatile int gLFHostVideoWriterFinishTimeout = 0;
 static volatile int gLFHostVideoWriterOmitColorProperties = 0;
 static volatile int32_t gLFHostVideoWriterSampleRate = 48000;
 static void (^gLFHostVideoWriterWorkObserver)(BOOL isMainThread) = nil;
+/* One-shot framework errors, guarded by the writer class lock. */
+static NSError *gLFHostVideoWriterVideoAppendError = nil;
+static NSError *gLFHostVideoWriterAudioAppendError = nil;
+static NSError *gLFHostVideoWriterFinishError = nil;
+
+static NSError *lf_video_writer_take_error(NSError *__strong *slot) {
+  @synchronized([LFHostVideoWriter class]) {
+    NSError *error = *slot;
+    *slot = nil;
+    return error;
+  }
+}
 #endif
 
 static NSError *lf_video_writer_error(LFHostVideoWriterErrorCode code,
@@ -380,6 +392,12 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
 
   BOOL forceDrop = NO;
 #if defined(LF_MACOS_HOST_TESTING)
+  NSError *injected =
+      lf_video_writer_take_error(&gLFHostVideoWriterVideoAppendError);
+  if (injected != nil) {
+    _error = injected;
+    return NO;
+  }
   forceDrop =
       __atomic_exchange_n(&gLFHostVideoWriterAppendFailure, 0,
                           __ATOMIC_RELAXED) != 0;
@@ -518,6 +536,12 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
 
   BOOL forceDrop = NO;
 #if defined(LF_MACOS_HOST_TESTING)
+  NSError *injected =
+      lf_video_writer_take_error(&gLFHostVideoWriterAudioAppendError);
+  if (injected != nil) {
+    _error = injected;
+    return NO;
+  }
   forceDrop =
       __atomic_exchange_n(&gLFHostVideoWriterAppendFailure, 0,
                           __ATOMIC_RELAXED) != 0;
@@ -619,6 +643,15 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
     BOOL timeout = NO;
     BOOL failFinish = NO;
 #if defined(LF_MACOS_HOST_TESTING)
+    NSError *injected =
+        lf_video_writer_take_error(&gLFHostVideoWriterFinishError);
+    if (injected != nil) {
+      self->_error = injected;
+      if (copied != nil) {
+        copied(injected);
+      }
+      return;
+    }
     timeout = __atomic_exchange_n(&gLFHostVideoWriterFinishTimeout, 0,
                                   __ATOMIC_RELAXED) != 0;
     failFinish = __atomic_exchange_n(&gLFHostVideoWriterFinishFailure, 0,
@@ -669,6 +702,30 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
   }];
 }
 
+- (nullable NSError *)failureError {
+  __block NSError *failure = nil;
+  [self lf_performSync:^{
+    failure = self->_writer.error != nil ? self->_writer.error : self->_error;
+  }];
+  return failure;
+}
+
++ (BOOL)isOutOfSpaceError:(nullable NSError *)error {
+  /* The bound only guards against a cyclic underlying-error chain. */
+  for (NSUInteger depth = 0U; error != nil && depth < 8U; ++depth) {
+    if (([error.domain isEqualToString:AVFoundationErrorDomain] &&
+         error.code == AVErrorDiskFull) ||
+        ([error.domain isEqualToString:NSCocoaErrorDomain] &&
+         error.code == NSFileWriteOutOfSpaceError) ||
+        ([error.domain isEqualToString:NSPOSIXErrorDomain] &&
+         error.code == ENOSPC)) {
+      return YES;
+    }
+    error = error.userInfo[NSUnderlyingErrorKey];
+  }
+  return NO;
+}
+
 #if defined(LF_MACOS_HOST_TESTING)
 + (void)setAppendFailureForTesting:(BOOL)failNextAppend {
   __atomic_store_n(&gLFHostVideoWriterAppendFailure, failNextAppend ? 1 : 0,
@@ -690,6 +747,22 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
 + (void)setFinishFailureForTesting:(BOOL)failNextFinish {
   __atomic_store_n(&gLFHostVideoWriterFinishFailure, failNextFinish ? 1 : 0,
                    __ATOMIC_RELAXED);
+}
+
++ (void)setAppendErrorForTesting:(nullable NSError *)error audio:(BOOL)audio {
+  @synchronized([LFHostVideoWriter class]) {
+    if (audio) {
+      gLFHostVideoWriterAudioAppendError = error;
+    } else {
+      gLFHostVideoWriterVideoAppendError = error;
+    }
+  }
+}
+
++ (void)setFinishErrorForTesting:(nullable NSError *)error {
+  @synchronized([LFHostVideoWriter class]) {
+    gLFHostVideoWriterFinishError = error;
+  }
 }
 
 + (void)setFinishTimeoutForTesting:(BOOL)timeoutNextFinish {

@@ -789,8 +789,7 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
       }
       return YES;
     }
-    [self lf_claimFailureWithCode:LFHostVideoRecorderErrorWriteFailed
-                            cycle:cycle];
+    [self lf_claimFailureWithCode:[self lf_writeFailureCode] cycle:cycle];
     return NO;
   }
 
@@ -805,8 +804,7 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
                      dropped:&audioDropped
                   finalizing:finalizing];
     if (!audioAppended && !audioDropped) {
-      [self lf_claimFailureWithCode:LFHostVideoRecorderErrorWriteFailed
-                              cycle:cycle];
+      [self lf_claimFailureWithCode:[self lf_writeFailureCode] cycle:cycle];
       return NO;
     }
   }
@@ -857,6 +855,13 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     }
   }
   return YES;
+}
+
+/* The recorder code for a failed writer, so a full disk can be named. */
+- (LFHostVideoRecorderErrorCode)lf_writeFailureCode {
+  return [LFHostVideoWriter isOutOfSpaceError:_writer.failureError]
+             ? LFHostVideoRecorderErrorNotEnoughSpace
+             : LFHostVideoRecorderErrorWriteFailed;
 }
 
 - (BOOL)lf_appendVideo:(LFDisplaySurface *)surface
@@ -1131,8 +1136,7 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     [self lf_resolveFailureWithError:
               preError != nil
                   ? preError
-                  : lf_video_recorder_error(
-                        LFHostVideoRecorderErrorWriteFailed)
+                  : lf_video_recorder_error([self lf_writeFailureCode])
                             cycle:cycle];
     return;
   }
@@ -1199,7 +1203,11 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     return;
   }
   if (error != nil) {
-    [self lf_failResolvedWithError:error];
+    [self lf_failResolvedWithError:
+              [LFHostVideoWriter isOutOfSpaceError:error]
+                  ? lf_video_recorder_error(
+                        LFHostVideoRecorderErrorNotEnoughSpace)
+                  : error];
     return;
   }
   if (_stagingPath.length == 0U || _finalPath.length == 0U) {
