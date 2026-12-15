@@ -881,6 +881,69 @@ static BOOL run_live_graph_format_checks(void) {
   return YES;
 }
 
+static void dmg_pump_until_outstanding(LFAudioOutput *output,
+                                       unsigned long long limit) {
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:2.0];
+  while (output.evidence.outstandingBuffers > limit &&
+         [deadline timeIntervalSinceNow] > 0.0) {
+    (void)[[NSRunLoop currentRunLoop]
+        runMode:NSDefaultRunLoopMode
+     beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.002]];
+  }
+}
+
+/* The mixer ramps a volume change over a little more than one of these blocks,
+   so render already-queued packets and require the gain to move only toward the
+   target, to arrive exactly within two transition blocks, and to stay there.
+   Every packet rendered here must already be queued: an empty player renders
+   silence, which would satisfy a mute check without testing it. */
+static BOOL dmg_gain_reaches(LFAudioOutput *output, const int16_t *samples,
+                             AVAudioFrameCount frames,
+                             AVAudioPCMBuffer *rendered, NSUInteger blocks,
+                             float targetGain) {
+  NSUInteger transitionBlocks = 0U;
+  float previousGain = 1.0F - targetGain;
+  const float direction = targetGain > previousGain ? 1.0F : -1.0F;
+  BOOL settled = NO;
+  for (NSUInteger block = 0U; block < blocks; ++block) {
+    NSError *error = nil;
+    if (![output renderManualFrames:frames toBuffer:rendered error:&error] ||
+        error != nil || rendered.frameLength != frames) {
+      return NO;
+    }
+    BOOL atTarget = YES;
+    for (size_t index = 0U; index < (size_t)frames * 2U; ++index) {
+      const float source = (float)samples[index] / 32768.0F;
+      const float actual = rendered.floatChannelData[index % 2U][index / 2U];
+      if (!isfinite(actual) ||
+          (source == 0.0F && fabsf(actual) > 0.000001F)) {
+        return NO;
+      }
+      if (fabsf(actual - source * targetGain) > 0.000001F) {
+        atTarget = NO;
+      }
+      /* Gain is only measurable on samples well away from zero. */
+      if (fabsf(source) > 0.02F) {
+        const float gain = actual / source;
+        if (gain < -0.0001F || gain > 1.0001F ||
+            (gain - previousGain) * direction < -0.0001F) {
+          return NO;
+        }
+        previousGain = gain;
+      }
+    }
+    if (settled && !atTarget) {
+      return NO;
+    }
+    if (atTarget) {
+      settled = YES;
+    } else {
+      ++transitionBlocks;
+    }
+  }
+  return settled && transitionBlocks <= 2U;
+}
+
 static BOOL run_dmg_stereo_checks(void) {
   const size_t maximumSamples = 1608U;
   const size_t maximumFrames = maximumSamples / 2U;
@@ -943,9 +1006,12 @@ static BOOL run_dmg_stereo_checks(void) {
     (void)[output stop];
     return manual_fail("DMG stereo zero no-op or malformed packet checks");
   }
-  if (![output scheduleSamples:samples count:maximumSamples]) {
-    (void)[output stop];
-    return manual_fail("DMG stereo exact scalar capacity scheduling");
+  for (NSUInteger packet = 0U; packet < LF_AUDIO_BUFFER_POOL_CAPACITY;
+       ++packet) {
+    if (![output scheduleSamples:samples count:maximumSamples]) {
+      (void)[output stop];
+      return manual_fail("DMG stereo exact scalar capacity scheduling");
+    }
   }
   if (![output startManualRendering]) {
     (void)[output stop];
@@ -969,40 +1035,35 @@ static BOOL run_dmg_stereo_checks(void) {
     }
   }
 
+  /* Packet 1 is rendered above. Packets 2-4 cover the mute ramp. */
   [output setMuted:YES];
-  if (!output.muted || ![output scheduleSamples:samples count:maximumSamples] ||
-      ![output renderManualFrames:(AVAudioFrameCount)maximumFrames
-                         toBuffer:rendered
-                            error:&error] ||
-      error != nil) {
+  if (!output.muted ||
+      !dmg_gain_reaches(output, samples, (AVAudioFrameCount)maximumFrames,
+                        rendered, 3U, 0.0F)) {
     (void)[output stop];
-    return manual_fail("DMG stereo mute scheduling");
+    return manual_fail("DMG stereo mute output");
   }
-  for (size_t frame = 0U; frame < maximumFrames; ++frame) {
-    if (fabsf(rendered.floatChannelData[0][frame]) > 0.000001F ||
-        fabsf(rendered.floatChannelData[1][frame]) > 0.000001F) {
+  /* Refill behind packet 5, which is still queued, then cover the unmute ramp
+     with packets 5-8. */
+  dmg_pump_until_outstanding(output, 1U);
+  for (NSUInteger packet = 0U; packet < 3U; ++packet) {
+    if (![output scheduleSamples:samples count:maximumSamples]) {
       (void)[output stop];
-      return manual_fail("DMG stereo mute output");
+      return manual_fail("DMG stereo unmute scheduling");
     }
   }
   [output setMuted:NO];
-  if (output.muted || ![output scheduleSamples:samples count:maximumSamples] ||
-      ![output renderManualFrames:(AVAudioFrameCount)maximumFrames
-                         toBuffer:rendered
-                            error:&error] ||
-      error != nil) {
+  if (output.muted ||
+      !dmg_gain_reaches(output, samples, (AVAudioFrameCount)maximumFrames,
+                        rendered, 4U, 1.0F)) {
     (void)[output stop];
-    return manual_fail("DMG stereo unmute scheduling");
+    return manual_fail("DMG stereo unmute restoration");
   }
-  for (size_t frame = 0U; frame < maximumFrames; ++frame) {
-    const float expectedLeft = (float)samples[frame * 2U] / 32768.0F;
-    const float expectedRight = (float)samples[frame * 2U + 1U] / 32768.0F;
-    if (fabsf(rendered.floatChannelData[0][frame] - expectedLeft) > 0.000001F ||
-        fabsf(rendered.floatChannelData[1][frame] - expectedRight) > 0.000001F) {
-      (void)[output stop];
-      return manual_fail("DMG stereo unmute restoration");
-    }
+  if (output.evidence.droppedPackets != 0U) {
+    (void)[output stop];
+    return manual_fail("DMG stereo mute packets must not be dropped");
   }
+  dmg_pump_until_outstanding(output, 0U);
   const BOOL stopped = [output stop];
   if (!stopped || output.evidence.outstandingBuffers != 0U ||
       output.evidence.pendingCallbacks != 0U ||
