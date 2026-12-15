@@ -2382,9 +2382,24 @@ add_test(
 file(APPEND "${_required_tests}" "core_pins\n")
 set_tests_properties(core_pins PROPERTIES
   PASS_REGULAR_EXPRESSION
-    "core_pins: pins=cogmaster,genewhip formats=checked result=pass"
+    "core_pins: pins=cogmaster,genewhip formats=checked receipt=cogmaster-bound result=pass"
   # Pure CMake format and comparison checks; measured 0.02 seconds locally; 30 leaves ample loaded-runner margin.
   TIMEOUT 30
+)
+add_test(
+  NAME core_pins_controls
+  COMMAND "${CMAKE_COMMAND}"
+    "-DMODE=controls"
+    "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckCorePins.cmake"
+)
+file(APPEND "${_required_tests}" "core_pins_controls\n")
+set_tests_properties(core_pins_controls PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "core_pins_controls: controls=13 tag,commit,digest=rejected cores=cogmaster,genewhip malformed=observed,pinned receipt=tuple,commit,digest result=pass"
+  # Thirteen isolated cmake -P sub-invocations measured 0.2 seconds locally;
+  # 60 leaves margin for a loaded runner.
+  TIMEOUT 60
 )
 add_test(
   NAME nesturbator_save_restart
