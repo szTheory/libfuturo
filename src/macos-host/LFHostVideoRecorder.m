@@ -449,7 +449,10 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
                      error:&writerError];
   }
   if (writer == nil) {
-    (void)unlink(chosenStagingPath.fileSystemRepresentation);
+    if (!([writerError.domain isEqualToString:LFHostVideoWriterErrorDomain] &&
+          writerError.code == LFHostVideoWriterErrorStagingOccupied)) {
+      (void)unlink(chosenStagingPath.fileSystemRepresentation);
+    }
     [self lf_failStartWithCode:LFHostVideoRecorderErrorWriterStartFailed
                    completion:completion];
     return;

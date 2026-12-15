@@ -1212,6 +1212,53 @@ static BOOL lf_test_live_partial_survives(NSString *root) {
   return YES;
 }
 
+/* Another instance creates the same staging name after this recorder found it
+   free. The start fails and that file is left exactly as it was. */
+static BOOL lf_test_occupied_staging_preserved(NSString *root) {
+  NSDate *date = [NSDate dateWithTimeIntervalSince1970:1700000000];
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder = [[LFHostVideoRecorder alloc]
+      initWithConfiguration:lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U,
+                                      60)
+                      error:&error];
+  LF_CHECK(recorder != nil, "occupied: recorder");
+  [recorder setCaptureDateForTesting:date];
+  [recorder setStartSetupDelayForTesting:2.0];
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  [recorder startRecordingWithCompletion:^(BOOL success, NSError *startError) {
+    sink.startCount += 1U;
+    sink.startSuccess = success;
+    sink.startError = startError;
+  }];
+  /* The setup delay follows the recorder's own free-name check. */
+  (void)lf_wait_until(^BOOL {
+    return sink.startCount >= 1U;
+  }, 0.5);
+  LF_CHECK(sink.startCount == 0U, "occupied: start still pending");
+  NSString *partial = [root
+      stringByAppendingPathComponent:
+          [NSString stringWithFormat:@".%@.partial",
+                                     LFHostCaptureFilesBasename(
+                                         lf_config(root, 1U,
+                                                   LFHostProfileKindA78, 60U,
+                                                   1U, 60)
+                                             .profileToken,
+                                         date, 1U, @"mp4")]];
+  NSData *other = [@"other instance" dataUsingEncoding:NSUTF8StringEncoding];
+  LF_CHECK([other writeToFile:partial atomically:NO], "occupied: seed");
+  LF_CHECK(lf_wait_until(^BOOL {
+             return sink.startCount >= 1U;
+           }, 30.0),
+           "occupied: start completion");
+  LF_CHECK([[NSData dataWithContentsOfFile:partial] isEqualToData:other],
+           "occupied: the other file is untouched");
+  LF_CHECK(!sink.startSuccess &&
+               sink.startError.code == LFHostVideoRecorderErrorWriterStartFailed,
+           "occupied: start failed");
+  return YES;
+}
+
 /* Every staging file in root exists with mode 0600, and there is at least one. */
 static BOOL lf_partials_are_private(NSString *root, const char *when) {
   NSUInteger partials = 0U;
@@ -2092,6 +2139,7 @@ static BOOL lf_run_all(void) {
   LF_RUN(lf_test_unwritable_destination(caseRoot));
   LF_RUN(lf_test_shared_destination(caseRoot));
   LF_RUN(lf_test_live_partial_survives(caseRoot));
+  LF_RUN(lf_test_occupied_staging_preserved(caseRoot));
   LF_RUN(lf_test_writer_start_failure(caseRoot));
   LF_RUN(lf_test_finish_failure(caseRoot));
   LF_RUN(lf_test_writer_completion_failure(caseRoot));

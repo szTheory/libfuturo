@@ -63,6 +63,8 @@ static NSString *lf_video_writer_description_for_code(
   switch (code) {
     case LFHostVideoWriterErrorInvalidDimensions:
       return @"The display dimensions or audio channels are invalid.";
+    case LFHostVideoWriterErrorStagingOccupied:
+      return @"The recording staging file already exists.";
     case LFHostVideoWriterErrorAppendFailed:
       return @"The recording could not encode a frame.";
     case LFHostVideoWriterErrorFinishFailed:
@@ -106,15 +108,16 @@ static BOOL lf_video_writer_parent_is_usable(NSString *parentPath) {
 
 /* An AVAssetWriter refuses a URL whose file already exists. Remove only an
    exact regular staging file owned by this user; never a symlink. */
-static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
+/* Zero when nothing is at the path. Whatever is there may be another owner's
+   live recording, so it is reported and left alone. */
+static LFHostVideoWriterErrorCode lf_video_writer_staging_path_code(
+    NSString *stagingPath) {
   struct stat info = {0};
-  if (lstat(stagingPath.fileSystemRepresentation, &info) != 0) {
-    return errno == ENOENT;
+  if (lstat(stagingPath.fileSystemRepresentation, &info) == 0) {
+    return LFHostVideoWriterErrorStagingOccupied;
   }
-  if (!S_ISREG(info.st_mode) || info.st_uid != getuid()) {
-    return NO;
-  }
-  return unlink(stagingPath.fileSystemRepresentation) == 0;
+  return errno == ENOENT ? (LFHostVideoWriterErrorCode)0
+                         : LFHostVideoWriterErrorWriterCreationFailed;
 }
 
 @implementation LFHostVideoWriter {
@@ -162,11 +165,10 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
              height > kLFHostVideoWriterMaximumDimension) {
     code = LFHostVideoWriterErrorInvalidDimensions;
   } else if (!lf_video_writer_parent_is_usable(
-                 stagingURL.path.stringByDeletingLastPathComponent) ||
-             !lf_video_writer_clear_staging_path(stagingURL.path)) {
+                 stagingURL.path.stringByDeletingLastPathComponent)) {
     code = LFHostVideoWriterErrorWriterCreationFailed;
   } else {
-    code = (LFHostVideoWriterErrorCode)0;
+    code = lf_video_writer_staging_path_code(stagingURL.path);
   }
   if (code != (LFHostVideoWriterErrorCode)0) {
     if (error != NULL) {
@@ -299,6 +301,17 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
   }
 
   if (![_writer startWriting]) {
+    /* A file that appeared since the check above is not this writer's. */
+    if ([_writer.error.domain isEqualToString:AVFoundationErrorDomain] &&
+        _writer.error.code == AVErrorFileAlreadyExists) {
+      if (error != NULL) {
+        *error = lf_video_writer_error(
+            LFHostVideoWriterErrorStagingOccupied,
+            lf_video_writer_description_for_code(
+                LFHostVideoWriterErrorStagingOccupied));
+      }
+      return nil;
+    }
     if (error != NULL) {
       *error = writerError != nil
           ? writerError

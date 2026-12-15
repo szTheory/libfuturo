@@ -25,6 +25,8 @@ typedef NS_ENUM(NSInteger, LFHostVideoWriterErrorCode) {
   LFHostVideoWriterErrorWriterCreationFailed = 2,
   LFHostVideoWriterErrorAppendFailed = 3,
   LFHostVideoWriterErrorFinishFailed = 4,
+  /* The staging path holds a file this writer did not create. */
+  LFHostVideoWriterErrorStagingOccupied = 5,
 };
 
 typedef void (^LFHostVideoWriterFinishCompletion)(NSError *_Nullable error);
@@ -39,7 +41,8 @@ typedef void (^LFHostVideoWriterFinishCompletion)(NSError *_Nullable error);
    queue; -finishWithCompletion: delivers its result on that same queue. */
 @interface LFHostVideoWriter : NSObject
 
-/* Rejects a nil or non-file staging URL, an unusable staging parent, odd or
+/* Never removes an existing staging file. Rejects an occupied staging path, a
+   nil or non-file staging URL, an unusable staging parent, odd or
    non-positive dimensions, dimensions above 1024, and a channel count other
    than 0, 1, or 2. A channel count of 0 writes a video-only file. */
 - (nullable instancetype)initWithStagingURL:(NSURL *)stagingURL
