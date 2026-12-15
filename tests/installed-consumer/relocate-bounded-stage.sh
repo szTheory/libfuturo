@@ -46,7 +46,8 @@ exec_isolated() {
   esac
 }
 
-probe_original_paths() {
+# Probe with the isolation settings currently selected by ISOLATION_*.
+probe_isolation() {
   (exec_isolated /bin/sh -c '
     source_dir=$1; build_dir=$2; stage_dir=$3
     source_file=$4; build_file=$5; stage_file=$6
@@ -68,6 +69,17 @@ probe_original_paths() {
       exit 1
     fi
   ' probe "$@")
+}
+
+# For macOS callers that bring their own sandbox-exec profile.
+probe_original_paths() {
+  (
+    ISOLATION_OS=Darwin
+    ISOLATION_TOOL=$1
+    ISOLATION_PROFILE=$2
+    shift 2
+    probe_isolation "$@"
+  )
 }
 
 run_bounded() {
@@ -218,7 +230,7 @@ run_isolated_stage() {
     echo "relocation consumer: checkout/build must remain accessible to the host while isolating the child" >&2
     return 1
   fi
-  if ! probe_original_paths \
+  if ! probe_isolation \
       "$ROOT_DIR" "$BUILD_DIR" "$STAGE_ROOT" \
       "$STAGE_ROOT/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake"; then
     echo "relocation consumer: $stage_name isolation did not block checkout/build paths or preserve the absent staging path" >&2
