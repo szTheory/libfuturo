@@ -1217,6 +1217,239 @@ static BOOL lf_test_write_failure(NSString *root, BOOL diskFull,
   return YES;
 }
 
+#pragma mark - Terminal-state matrix
+
+/* One table over every way an accepted recording can end. Window close has no
+   recorder stop reason of its own: the app drain delivers it as Quit, so the
+   Quit row is its headless form and the native close journey is the app-boundary
+   proof. A pending start is not an accepted recording, so its row asserts its
+   own contract instead of the shared terminal shape. */
+typedef NS_ENUM(NSInteger, LFMatrixRowKind) {
+  LFMatrixRowStop = 0,
+  LFMatrixRowDurationLimit = 1,
+  LFMatrixRowSizeLimit = 2,
+  LFMatrixRowWriteFailure = 3,
+  LFMatrixRowDiskFull = 4,
+  LFMatrixRowFinalizeTimeout = 5,
+  LFMatrixRowPendingStart = 6,
+};
+
+typedef struct {
+  const char *label;
+  LFMatrixRowKind kind;
+  /* The reason passed to stopWithReason; None lets the recorder stop itself. */
+  LFHostVideoRecordingStopReason requested;
+  NSUInteger frames;
+  BOOL expectPublished;
+  NSInteger expectedErrorCode;
+  LFHostVideoRecordingStopReason expectedReason;
+} LFMatrixRow;
+
+static const LFMatrixRow kLFMatrixRows[] = {
+    {"user", LFMatrixRowStop, LFHostVideoRecordingStopReasonUser, 10U, YES, 0,
+     LFHostVideoRecordingStopReasonUser},
+    {"quit-and-window-close", LFMatrixRowStop,
+     LFHostVideoRecordingStopReasonQuit, 10U, YES, 0,
+     LFHostVideoRecordingStopReasonQuit},
+    {"replacement", LFMatrixRowStop,
+     LFHostVideoRecordingStopReasonReplacement, 10U, YES, 0,
+     LFHostVideoRecordingStopReasonReplacement},
+    {"duration-limit", LFMatrixRowDurationLimit,
+     LFHostVideoRecordingStopReasonNone, 200U, YES, 0,
+     LFHostVideoRecordingStopReasonDurationLimit},
+    {"size-limit", LFMatrixRowSizeLimit, LFHostVideoRecordingStopReasonNone,
+     300U, YES, 0, LFHostVideoRecordingStopReasonSizeLimit},
+    {"write-failed", LFMatrixRowWriteFailure,
+     LFHostVideoRecordingStopReasonNone, 10U, NO,
+     LFHostVideoRecorderErrorWriteFailed,
+     LFHostVideoRecordingStopReasonFailure},
+    {"not-enough-space", LFMatrixRowDiskFull,
+     LFHostVideoRecordingStopReasonNone, 10U, NO,
+     LFHostVideoRecorderErrorNotEnoughSpace,
+     LFHostVideoRecordingStopReasonFailure},
+    {"finalize-timeout", LFMatrixRowFinalizeTimeout,
+     LFHostVideoRecordingStopReasonUser, 10U, NO,
+     LFHostVideoRecorderErrorFinalizeTimeout,
+     LFHostVideoRecordingStopReasonUser},
+    {"pending-start-quit", LFMatrixRowPendingStart,
+     LFHostVideoRecordingStopReasonQuit, 0U, NO, 0,
+     LFHostVideoRecordingStopReasonQuit},
+};
+
+static NSUInteger lf_mp4_count(NSString *root) {
+  NSArray<NSString *> *contents = [[NSFileManager defaultManager]
+      contentsOfDirectoryAtPath:root
+                          error:nil];
+  NSUInteger count = 0U;
+  for (NSString *name in contents) {
+    if ([name.pathExtension isEqualToString:@"mp4"]) {
+      ++count;
+    }
+  }
+  return count;
+}
+
+/* The contract every accepted recording shares, whatever ended it. */
+static BOOL lf_assert_terminal_shape(NSString *root, LFRecorderSink *sink,
+                                     LFHostVideoRecorder *recorder,
+                                     BOOL expectPublished,
+                                     NSInteger expectedErrorCode,
+                                     LFHostVideoRecordingStopReason
+                                         expectedReason) {
+  LF_CHECK(recorder.snapshot.state == LFHostVideoRecordingStateFinished,
+           "matrix: finished state");
+  LF_CHECK(sink.terminalCount == 1U, "matrix: one terminal delivery");
+  LF_CHECK(sink.stopCount <= 1U, "matrix: at most one stop completion");
+  LF_CHECK(sink.terminalReason == expectedReason, "matrix: terminal reason");
+  LF_CHECK(lf_mp4_count(root) == (expectPublished ? 1U : 0U),
+           "matrix: destination file count");
+  LF_CHECK(!lf_has_partial(root), "matrix: no partial");
+  if (expectPublished) {
+    LF_CHECK(sink.terminalError == nil, "matrix: published without error");
+    LF_CHECK(sink.terminalURL != nil, "matrix: published URL");
+    LFMediaInfo media = {0};
+    LF_CHECK(lf_read_media(lf_only_published_file(root), 1U, &media),
+             "matrix: published file passes the probe");
+    return YES;
+  }
+  LF_CHECK(sink.terminalURL == nil, "matrix: nil URL on failure");
+  LF_CHECK(sink.terminalError != nil &&
+               sink.terminalError.code == expectedErrorCode,
+           "matrix: error code");
+  NSArray<NSString *> *contents = [[NSFileManager defaultManager]
+      contentsOfDirectoryAtPath:root
+                          error:nil];
+  LF_CHECK(contents.count == 0U, "matrix: nothing left in the destination");
+  return YES;
+}
+
+/* The bound each limit row must meet: the duration bound stops within two
+   frames of 2.5 s, the size bound within one check interval. */
+static BOOL lf_within_bound(NSURL *url, LFMatrixRowKind kind) {
+  LFMediaInfo media = {0};
+  if (!lf_read_media(url, 1U, &media)) {
+    return NO;
+  }
+  if (kind == LFMatrixRowDurationLimit) {
+    return media.frames >= 150U && media.frames <= 152U;
+  }
+  return media.frames <= 120U;
+}
+
+static BOOL lf_run_matrix_row(NSString *root, const LFMatrixRow *row) {
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
+  if (row->kind == LFMatrixRowDurationLimit) {
+    configuration.durationLimitSeconds = 2.5;
+  } else if (row->kind == LFMatrixRowSizeLimit) {
+    configuration.sizeLimitBytes = 300000U;
+  }
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "matrix: recorder");
+  if (row->kind == LFMatrixRowSizeLimit) {
+    [recorder setStagingBytesOverrideForTesting:300000];
+  }
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0), "matrix: start completion");
+  LF_CHECK(sink.startSuccess, "matrix: start success");
+
+  if (row->kind == LFMatrixRowWriteFailure) {
+    [recorder setWriteFailureForTesting:YES];
+  } else if (row->kind == LFMatrixRowDiskFull) {
+    [recorder setDiskFullForTesting:YES];
+  }
+  lf_feed_frames(recorder, 0U, row->frames, 800U, 1U);
+  if (row->kind == LFMatrixRowFinalizeTimeout) {
+    [recorder setFinalizeTimeoutForTesting:YES];
+    [recorder setLateFinishDeliveryForTesting:YES];
+  }
+  if (row->requested != LFHostVideoRecordingStopReasonNone) {
+    LF_CHECK(lf_stop(recorder, sink, row->requested, 60.0),
+             "matrix: stop completion");
+  }
+  LF_CHECK(lf_wait_until(^BOOL {
+    return sink.terminalCount >= 1U;
+  }, 90.0), "matrix: terminal handler");
+  LF_CHECK(lf_wait_finished(recorder, 90.0), "matrix: finish");
+  if (row->kind == LFMatrixRowFinalizeTimeout) {
+    /* Give the synthetic late completion time to arrive; the shape check below
+       then proves it added no delivery and published nothing. */
+    (void)lf_wait_until(^BOOL {
+      return NO;
+    }, 0.3);
+  }
+  if (!lf_assert_terminal_shape(root, sink, recorder, row->expectPublished,
+                                row->expectedErrorCode, row->expectedReason)) {
+    return NO;
+  }
+  if (row->kind == LFMatrixRowDurationLimit ||
+      row->kind == LFMatrixRowSizeLimit) {
+    LF_CHECK(lf_within_bound(sink.terminalURL, row->kind),
+             "matrix: artifact within its bound");
+  }
+  return YES;
+}
+
+/* Negative control for the bound assertion: the same feed under the default
+   bounds records every frame, so the assertion must reject it. */
+static BOOL lf_run_matrix_bound_control(NSString *root,
+                                        const LFMatrixRow *row) {
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "matrix-control: recorder");
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0), "matrix-control: start");
+  lf_feed_frames(recorder, 0U, row->frames, 800U, 1U);
+  LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 90.0),
+           "matrix-control: stop");
+  LF_CHECK(lf_wait_finished(recorder, 90.0), "matrix-control: finished");
+  LFMediaInfo media = {0};
+  LF_CHECK(lf_read_media(sink.terminalURL, 1U, &media),
+           "matrix-control: probe");
+  LF_CHECK(media.frames == row->frames,
+           "matrix-control: every fed frame recorded");
+  LF_CHECK(!lf_within_bound(sink.terminalURL, row->kind),
+           "matrix-control: bound assertion rejects the unbounded file");
+  return YES;
+}
+
+static BOOL lf_test_terminal_matrix(void) {
+  const size_t count = sizeof(kLFMatrixRows) / sizeof(kLFMatrixRows[0]);
+  for (size_t index = 0U; index < count; ++index) {
+    const LFMatrixRow *row = &kLFMatrixRows[index];
+    NSString *root = lf_create_root();
+    LF_CHECK(root != nil, "matrix: row root");
+    BOOL passed =
+        row->kind == LFMatrixRowPendingStart
+            ? lf_test_pending_start(root, row->requested,
+                                    "matrix: pending-start quit")
+            : lf_run_matrix_row(root, row);
+    [[NSFileManager defaultManager] removeItemAtPath:root error:nil];
+    if (passed && (row->kind == LFMatrixRowDurationLimit ||
+                   row->kind == LFMatrixRowSizeLimit)) {
+      NSString *controlRoot = lf_create_root();
+      LF_CHECK(controlRoot != nil, "matrix-control: root");
+      passed = lf_run_matrix_bound_control(controlRoot, row);
+      [[NSFileManager defaultManager] removeItemAtPath:controlRoot error:nil];
+    }
+    if (!passed) {
+      (void)fprintf(stderr, "host_video_recorder: matrix row %s\n",
+                    row->label);
+      return NO;
+    }
+  }
+  return YES;
+}
+
 #pragma mark - Main
 
 #define LF_RUN(expression)                                                 \
@@ -1268,6 +1501,9 @@ static BOOL lf_run_all(void) {
   LF_RUN(lf_test_write_failure(caseRoot, NO,
                                LFHostVideoRecorderErrorWriteFailed,
                                "writefail: write failed"));
+  if (!lf_test_terminal_matrix()) {
+    return NO;
+  }
   return YES;
 }
 
@@ -1290,7 +1526,8 @@ int main(void) {
                   "destination=pass start-failure=pass finish-failure=pass "
                   "timeout=pass race=pass pending-quit=pass "
                   "pending-replacement=pass empty=pass disk-full=pass "
-                  "write-failure=pass off-main=pass result=pass\n");
+                  "write-failure=pass off-main=pass terminal-matrix=pass "
+                  "result=pass\n");
   }
   return 0;
 }
