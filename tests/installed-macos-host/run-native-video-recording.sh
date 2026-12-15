@@ -611,6 +611,7 @@ run_replacement() {
   assert_file_mode "$NAME" 600
   probe_dmg "$NAME"
   assert_progress 'video-test: replacement-footer=none'
+  assert_progress 'video-test: replacement-second-open=refused'
   assert_progress 'video-test: replacement-menu pending=1 disabled=1'
   assert_progress 'video-test: replacement ready=1 menu=start saved name='
 }

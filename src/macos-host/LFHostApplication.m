@@ -2048,6 +2048,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   NSError *_videoLastTerminalError;
   NSURL *_videoLastTerminalFileURL;
   NSError *_videoReplacementFinalizeError;
+  /* An accepted selection is waiting for the recording to finalize. */
+  BOOL _videoReplacementFinalizePending;
   LFHostTransientStatusKind _transientStatusKind;
 #if defined(LF_MACOS_HOST_TESTING)
   BOOL _testCloseCompleted;
@@ -4511,7 +4513,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 }
 - (BOOL)canOpenContent {
   return !_opening && _contentFeedbackState != LFHostContentFeedbackOpening &&
-         !_closeRequested && _openPanel == nil && _errorAlert == nil;
+         !_videoReplacementFinalizePending && !_closeRequested &&
+         _openPanel == nil && _errorAlert == nil;
 }
 - (BOOL)canOperateGame {
   return _session != nil && !_opening && !_closeRequested &&
@@ -9314,6 +9317,25 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                                              _recordingOpenPending]];
           return;
         }
+        /* A second open while the finalize is pending must be refused, or the
+           two race and the earlier selection can load over the later one. */
+        const uint64_t attemptBefore = _contentAttempt;
+        const BOOL openRefused = ![self canOpenContent];
+        [self beginOpenContentAtPath:self.contentPath];
+        if (!openRefused || _contentAttempt != attemptBefore) {
+          [self failVideoTestAtPhase:1U
+                              detail:[NSString
+                                         stringWithFormat:
+                                             @"second-open refused=%d "
+                                             @"attempts=%llu",
+                                             openRefused,
+                                             (unsigned long long)(
+                                                 _contentAttempt -
+                                                 attemptBefore)]];
+          return;
+        }
+        lf_append_test_progress(
+            @"video-test: replacement-second-open=refused\n");
         lf_append_test_progress([NSString
             stringWithFormat:@"video-test: replacement-menu pending=%d "
                              @"disabled=%d title=%@\n",
@@ -9379,6 +9401,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
               @"video-test: replacement-starting complete=1 files=0 "
               @"partial=none\n");
           [self finishVideoTestWithSuccess:YES];
+          return;
+        }
+        if (![_contentBasename
+                isEqualToString:self.testReplacementContentPath
+                                    .lastPathComponent]) {
+          [self failVideoTestAtPhase:2U detail:@"replacement-content"];
           return;
         }
         if (published != 1U || [self videoRootHasPartialFile] ||
@@ -12738,13 +12766,15 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                     MAX(frameSize.height, minimumFrameRect.size.height));
 }
 - (void)beginOpenContentAtPath:(NSString *)path {
-  if (_opening || _closeRequested || path.length == 0U) {
+  if (_opening || _videoReplacementFinalizePending || _closeRequested ||
+      path.length == 0U) {
     return;
   }
   if (!_recordingOpenPending &&
       (_videoRecordingStarting || _videoRecordingActive ||
        _videoRecordingFinalizing)) {
     __weak LFHostApplicationDelegate *weakSelf = self;
+    _videoReplacementFinalizePending = YES;
     [self finalizeVideoRecordingWithReason:
               LFHostVideoRecordingStopReasonReplacement
                                   deadline:10.0
@@ -12753,6 +12783,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       if (strongSelf == nil) {
         return;
       }
+      strongSelf->_videoReplacementFinalizePending = NO;
       strongSelf->_videoReplacementFinalizeError =
           strongSelf->_videoLastTerminalError;
       [strongSelf beginOpenContentAtPath:path];
