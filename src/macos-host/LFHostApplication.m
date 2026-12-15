@@ -213,6 +213,7 @@ typedef NS_ENUM(NSUInteger, LFHostTestVideoMode) {
   LFHostTestVideoModeClose = 16,
   LFHostTestVideoModeFinalizeTimeout = 17,
   LFHostTestVideoModeStopReplace = 18,
+  LFHostTestVideoModePlaybackEnd = 19,
 };
 #endif
 
@@ -5211,9 +5212,18 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     }
   }
   if (active && !pending) {
+    const BOOL announceSaving = !silent && !_videoRecordingFinalizing;
     /* Flip the menu to a disabled Start immediately for the whole finalize
        (D-02, D-20); the terminal handler clears the flag. */
     _videoRecordingFinalizing = YES;
+    if (announceSaving) {
+      [_videoElapsedTimer invalidate];
+      _videoElapsedTimer = nil;
+      _transientStatusText = @"Saving recording…";
+      _transientStatusKind = LFHostTransientStatusKindVideo;
+      [self refreshVideoRecordingMenuState];
+      [self updateAudioMuteControl];
+    }
   }
   if (reason == LFHostVideoRecordingStopReasonReplacement) {
     _recordingOpenPending = YES;
@@ -5611,6 +5621,11 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   _readyGeneration = 0U;
   _latestPresentedFrame = nil;
   [_gameView clearFrame];
+  /* No more frames are coming. Finalize as a Stop, before the session goes, so
+     the user gets the saved or failed status; this does nothing when idle. */
+  [self finalizeVideoRecordingWithReason:LFHostVideoRecordingStopReasonUser
+                                deadline:10.0
+                              completion:nil];
   if ([error.domain isEqualToString:LFHostSessionErrorDomain] &&
       error.code == LFHostSessionErrorPlaybackStopped) {
 #if defined(LF_HOST_DIAGNOSTICS)
@@ -8357,6 +8372,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   } else {
     self.exitCode = EXIT_FAILURE;
   }
+  [_errorAlert.buttons.firstObject performClick:nil];
   [self requestDrainWithCompletion:^{
     [self->_window performClose:nil];
   }];
@@ -9254,6 +9270,64 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                              announcedHigh ? @"high" : @"other",
                              revealHidden ? @"hidden" : @"shown",
                              _transientStatusText]);
+        [self finishVideoTestWithSuccess:YES];
+        return;
+      }
+      return;
+    }
+    case LFHostTestVideoModePlaybackEnd: {
+      if (_videoTestPhase == 0U) {
+        if (![self canStartVideoRecording]) {
+          return;
+        }
+        [self toggleVideoRecording:nil];
+        _videoTestPhase = 1U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 1U) {
+        if (!_videoRecordingActive ||
+            ![self videoRecordingSnapshotAtLeastFrames:3U seconds:1U]) {
+          return;
+        }
+        [self handlePlaybackEnd:[NSError
+                                    errorWithDomain:LFHostSessionErrorDomain
+                                               code:LFHostSessionErrorAdvance
+                                           userInfo:nil]
+                        session:_session
+                     generation:_activeGeneration
+                        attempt:_contentAttempt];
+        const BOOL indicator =
+            [_statusLabel.stringValue containsString:@"● Recording"];
+        if (!_videoRecordingFinalizing || indicator || _errorAlert == nil) {
+          [self failVideoTestAtPhase:1U
+                              detail:[NSString
+                                         stringWithFormat:
+                                             @"recorder-left-running "
+                                             @"finalizing=%d indicator=%d "
+                                             @"alert=%d",
+                                             _videoRecordingFinalizing,
+                                             indicator, _errorAlert != nil]];
+          return;
+        }
+        _videoTestPhase = 2U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 2U) {
+        if (![_transientStatusText hasPrefix:@"Recording saved as"]) {
+          return;
+        }
+        if (_videoRecorder != nil || [self videoMP4NamesInRoot].count != 1U ||
+            [self videoRootHasPartialFile] || _screenshotRevealButton.hidden ||
+            [_statusLabel.stringValue containsString:@"● Recording"] ||
+            ![_videoMenuItem.title isEqualToString:@"Start Video Recording"]) {
+          [self failVideoTestAtPhase:2U detail:@"playback-end-outcome"];
+          return;
+        }
+        lf_append_test_progress(
+            @"video-test: playback-end saved=1 indicator=cleared "
+            @"reveal=shown partial=none\n");
         [self finishVideoTestWithSuccess:YES];
         return;
       }
@@ -15887,6 +15961,8 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testVideoMode = LFHostTestVideoModeFinalizeTimeout;
       } else if (strcmp(mode, "stop-replace") == 0) {
         *testVideoMode = LFHostTestVideoModeStopReplace;
+      } else if (strcmp(mode, "playback-end") == 0) {
+        *testVideoMode = LFHostTestVideoModePlaybackEnd;
       } else {
         return NO;
       }
@@ -16683,6 +16759,8 @@ static NSString *lf_video_test_mode_name(LFHostTestVideoMode mode) {
       return @"finalize-timeout";
     case LFHostTestVideoModeStopReplace:
       return @"stop-replace";
+    case LFHostTestVideoModePlaybackEnd:
+      return @"playback-end";
     case LFHostTestVideoModeNone:
       return @"none";
   }
