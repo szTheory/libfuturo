@@ -60,7 +60,7 @@ require_screenshots_text() {
   local text="$1"
   local section
   section="$(awk '/^## Screenshots$/{f=1;next} f&&/^## /{exit} f' \
-    "$DOC_PATH")"
+    "$DOC_PATH" | tr '\n' ' ' | tr -s ' ')"
   grep -Fq -- "$text" <<< "$section" ||
     fail "Screenshots section is missing a required fact: $text"
 }
@@ -69,7 +69,7 @@ require_video_recording_text() {
   local text="$1"
   local section
   section="$(awk '/^## Video recording$/{f=1;next} f&&/^## /{exit} f' \
-    "$DOC_PATH")"
+    "$DOC_PATH" | tr '\n' ' ' | tr -s ' ')"
   grep -Fq -- "$text" <<< "$section" ||
     fail "Video recording section is missing a required fact: $text"
 }
@@ -78,7 +78,7 @@ require_status_limits_text() {
   local text="$1"
   local section
   section="$(awk '/^## Development status and limits$/{f=1;next} f&&/^## /{exit} f' \
-    "$DOC_PATH")"
+    "$DOC_PATH" | tr '\n' ' ' | tr -s ' ')"
   grep -Fq -- "$text" <<< "$section" ||
     fail "Development status and limits section is missing a required fact: $text"
 }
@@ -272,99 +272,89 @@ check_docs() {
   for local_pin in "${local_diagnostics_pins[@]}"; do
     require_local_diagnostics_text "$local_pin"
   done
-  # Screenshots: exact raster, private destination, neutral naming, atomic
-  # staging, non-modal feedback, paused support, and the no-screen-capture
-  # distinction. Scoped to the section so the pins cannot pass on wording that
-  # only appears elsewhere in the file.
+  # Screenshots and video recording: every sentence and list item is pinned
+  # whole, scoped to its section, so removing or rewording a documented capture
+  # fact fails here. A guide edit to these sections must update the pin.
   require_doc_text '## Screenshots'
   screenshot_pins=(
-    'Game > Take Screenshot…'
-    'Command-Shift-S'
-    'Game > Copy Screenshot'
-    '~/Pictures/LibFuturo'
-    'LibFuturo-<profile>-YYYYMMDD-HHMMSS.png'
-    '0700'
-    '0600'
-    '.partial'
-    'Reveal'
-    'sRGB'
-    'alpha 255'
-    'paused'
-    'non-modal'
-    'no Screen Recording permission'
-    'offline AVAssetWriter'
-    'no AVFoundation capture input'
+    '**Game > Take Screenshot…** (Command-Shift-S) saves the frame currently presented by the player as a PNG in `~/Pictures/LibFuturo`, and **Game > Copy Screenshot** copies that same frame as PNG pasteboard data and writes no file.'
+    'Both actions stay disabled until a frame has been presented, and both work while the guest is paused.'
+    'The saved image is the player'\''s own presented profile raster at its native dimensions, for example 320 by 242: it is not the scaled or letterboxed window and not a Retina-scaled copy.'
+    'The PNG is sRGB-tagged with alpha 255 and carries no text chunk (`tEXt`, `iTXt`, or `zTXt`).'
+    'ImageIO adds an `eXIf` chunk that holds the color space and pixel dimensions.'
+    'The destination folder is created on demand with mode `0700`, and every file is written with mode `0600`.'
+    'Names take the form `LibFuturo-<profile>-YYYYMMDD-HHMMSS.png`; a same-second collision adds `-2`, `-3`, and later suffixes without overwriting an existing file.'
+    'A filename contains no content name, source path, home path, or account identifier, and neither does the PNG.'
+    'Each save is staged as a private `.<basename>.partial` file and published with an exclusive rename, so a failed save leaves no partial, zero-byte, or staging file behind.'
+    'On success the footer shows a transient `Screenshot saved as <basename>` status naming only the saved file, a **Reveal** button that selects the file in Finder, and an accessibility announcement; the status clears after about five seconds and is never a modal alert.'
+    'If the folder cannot be written, the PNG cannot be encoded, or the disk is full, the failure is reported with a non-modal footer message while gameplay continues and no destination file is left behind.'
+    'Automated checks reopen published PNG files with ImageIO and require exact pixels, sRGB, alpha 255, and four distinct corner blocks in their corners; a mirrored image must fail that check.'
+    'The native journeys scan each published PNG for path, home-directory, content-name, and text-chunk markers, and scan app result files for those markers and the account name.'
+    'The host uses AVFoundation'\''s offline AVAssetWriter only to encode the player'\''s own presented raster and generated audio; it uses no AVFoundation capture input, no ScreenCaptureKit, no WindowServer capture, no system-audio loopback, and no Screen Recording permission.'
+    'When active, video recording encodes only those same player-owned pixels and samples.'
+    'This section covers still-image capture.'
   )
   for screenshot_pin in "${screenshot_pins[@]}"; do
     require_screenshots_text "$screenshot_pin"
   done
-  # Video recording: toggling menu control, private destination and naming,
-  # injectable bounds, pause semantics, the audio-sample master clock, pre-mute
-  # PCM, the exact feedback and failure strings, exclusive capture slot,
-  # silent lifecycle finalize, and the encoder-versus-capture boundary. Scoped
-  # to the section so a future edit cannot drop or weaken a documented fact.
   require_doc_text '## Video recording'
   video_recording_pins=(
-    'Game > Start Video Recording'
-    'Stop Video Recording'
-    'no keyboard shortcut'
-    '~/Movies/LibFuturo'
-    'LibFuturo-<profile>-YYYYMMDD-HHMMSS.mp4'
-    '0700'
-    '0600'
-    '.partial'
-    '10 minutes'
-    '2 GiB'
-    '2,147,483,648'
-    '2 GB'
-    '● Recording MM:SS'
-    '● Recording Paused MM:SS'
-    'Recording saved as'
-    '(10-minute limit reached)'
-    '(2 GB limit reached)'
-    'Saving recording…'
-    'Reveal'
-    'non-modal'
-    'pre-mute'
-    '48 kHz'
-    '800'
-    'AVAssetWriter'
-    'no ScreenCaptureKit'
-    'no system-audio'
-    'no Screen Recording permission'
-    'no screen capture'
-    'no third-party encoder'
-    'no upload'
-    'Recording unavailable: folder could not be written'
-    'Recording could not be saved: not enough space'
-    'Recording could not be saved'
-    'Stop diagnostics before recording video'
-    'Stop video recording before starting diagnostics'
-    'Video recording'
-    'Video recording paused'
-    'elapsed'
-    'AVAssetReader'
-    'ImageIO'
-    'independent decode'
-    'negative controls'
-    'window close'
-    'finalize timeout'
-    'flipped'
-    'stereo'
-    'The duration test runs with a reduced duration bound'
-    'no content name'
-    'home path'
-    'account identifier'
-    'metadata'
-    'unsandboxed'
-    'native raster'
-    'pre-mute audio'
-    'no screen or system capture'
-    'TCC'
-    'no network'
-    'no telemetry'
-    'in-process'
-    'crash recovery'
+    '**Game > Start Video Recording** toggles to **Stop Video Recording** and records the presented profile raster with the profile'\''s generated audio into one MP4 file.'
+    'The control is menu-only with no keyboard shortcut.'
+    'Start is disabled until content is Ready, at least one frame has been presented, steady updates are running, the emulator is not paused, and no diagnostics capture, recording, or finalize is in progress; Stop stays enabled while a recording is paused.'
+    'After Stop or a limit the item reverts to Start Video Recording and stays disabled until finalization completes, so a second stop cannot finalize twice.'
+    'The item has no checkmark state and opens no dialog, sheet, or alert.'
+    'Each recording is written to `~/Movies/LibFuturo` and named `LibFuturo-<profile>-YYYYMMDD-HHMMSS.mp4`: unique, neutral, and independent of the content.'
+    'The destination folder is created on demand with mode `0700`, and the file is written with mode `0600`.'
+    'The file is staged as a private `.<basename>.partial` file and published with an exclusive rename, so a failed or cancelled recording leaves no partial, zero-byte, or destination file behind.'
+    'The name contains no content name, source path, home path, or account identifier, and neither does the MP4.'
+    'One recording is bounded at 10 minutes of recorded media time or 2 GiB (2,147,483,648 bytes, displayed as `2 GB`).'
+    'When either bound is reached the recording stops automatically, finalizes the file, and names the limit in the status.'
+    'The duration test runs with a reduced duration bound, the size bound is injectable in tests, and a recording never auto-splits.'
+    'An active recording keeps the same file across a Pause: Pause suspends frame and audio submission, and Resume continues the same file with no timeline gap.'
+    'While running the footer shows `● Recording MM:SS`; while paused it shows `● Recording Paused MM:SS`, frozen at the recorded media time and never the wall clock.'
+    'The elapsed value is derived from recorded media time, so it never moves while media time is frozen.'
+    'Assistive technology reads the footer label as `Video recording` or `Video recording paused` while a recording is live, with the elapsed time as its value (`MM:SS elapsed`).'
+    'Outside a recording the value is the footer text.'
+    'Timing uses the audio sample clock.'
+    'Audio presentation timestamps are cumulative 48 kHz sample frames, and a video frame'\''s timestamp is the cumulative sample-frame position at the start of that frame.'
+    'NES records the post-resample 800 output frames per video frame, so its video timestamp is n/60.'
+    'A profile that produces no audio records video only from its rational cadence and never synthesizes a silent audio track.'
+    'The recorded audio is the pre-mute generated PCM in the profile'\''s mono or stereo layout, so muting the speaker does not silence the recording; that is a deliberate divergence from "record what you hear".'
+    'If the encoder refuses audio long enough for a packet to be dropped, the recorder writes silence in its place so later sound stays aligned with the picture.'
+    'On Stop or a limit the footer shows `Saving recording…` and claims no success until `finishWriting` reports completed with no error.'
+    'Success then reads `Recording saved as <basename>` with a **Reveal** button and a five-second non-modal status, and the limit variants append `(10-minute limit reached)` or `(2 GB limit reached)`.'
+    'Failures read exactly `Recording unavailable: folder could not be written` for an unwritable destination, `Recording could not be saved: not enough space` for a disk that fills during a recording or its save, and `Recording could not be saved` for a writer failure, a writer that cannot start (even when a full disk is the cause), or a finalize timeout.'
+    'Every outcome is a non-modal footer status with an accessibility announcement; there is no modal alert, HUD, notification, or permission, and a Reveal failure is not a save failure.'
+    'Opening other content, closing the window, and an orderly quit finalize an active recording silently within about ten seconds and offer no Reveal; on timeout the writer is cancelled, the partial is deleted, and teardown proceeds.'
+    'Reveal is offered only for an interactive Stop or limit.'
+    'Video recording and diagnostics capture are mutually exclusive.'
+    'Each Game menu item is dimmed, not hidden, while the other capture is active, with help text `Stop diagnostics before recording video` on the disabled video item and `Stop video recording before starting diagnostics` on the disabled diagnostics item.'
+    'Neither action stops the other.'
+    'The file is local-only.'
+    'There is no upload, no network listener or server, and the file carries no content name, source path, home path, or account identifier.'
+    'Recording uses AVFoundation'\''s offline AVAssetWriter only to encode the player'\''s own presented frames and generated PCM: it uses no ScreenCaptureKit, no window or display capture, no AVCapture input, no system-audio loopback, no WindowServer recording, no Screen Recording permission (and no TCC prompt), and no third-party encoder.'
+    'It is no screen capture and encodes no pixels the player did not render.'
+    'This is the encoder-versus-capture boundary: the encoder accepts only app-owned buffers and has no capture input.'
+    'Automated verification covers these endings and checks:'
+    '- negative controls for quit, window close, content replacement, write failure, disk-full, and finalize timeout, each ending with one valid file or none;'
+    '- independent decode of published MP4 files with AVAssetReader, and of PNG files with ImageIO;'
+    '- non-silent asymmetric fixtures with a stereo tone and corner-block orientation;'
+    '- mutation controls for dropped audio, swapped channels, wrong rate, mistagged color, flipped images, exceeded bounds, and failed writes.'
+    'The privacy facts checked for capture are these.'
+    'Capture puts no content name, source path, home path, or account identifier into its files, logs, or metadata.'
+    'Files are written `0600` inside `0700` directories under neutral `LibFuturo-` names.'
+    'The video writer adds no metadata, and the native journeys scan the bytes of published artifacts.'
+    'The remaining limits are these:'
+    '- unsandboxed native subset: the native capture checks run outside a restricted sandbox, because that sandbox breaks AudioToolbox and AppKit;'
+    '- native raster only, with no scaled or window-sized output;'
+    '- pre-mute audio;'
+    '- no screen or system capture, and no TCC permission;'
+    '- no network, no upload, and no telemetry;'
+    '- in-process encoder;'
+    '- no crash recovery of a recording that is in progress.'
+    'Other limits are deliberate.'
+    'Control is menu-only with no shortcut, each start produces exactly one file, encoding runs in-process so a core failure can affect the host, and there is no HUD, no Save Video As…, no integer upscale, no replay buffer, and no lossless engineering export.'
   )
   for video_recording_pin in "${video_recording_pins[@]}"; do
     require_video_recording_text "$video_recording_pin"
@@ -377,7 +367,7 @@ check_docs() {
     '`--test-diagnostics` route'
     'LF_MACOS_HOST_TESTING` seam are excluded'
     'opens its picker and terminates cleanly'
-    'boundary checker scans the capture sources and the signed product binary'
+    'Capture verification and privacy are checked the same way: the boundary checker scans the capture sources and the signed product binary, and the native journeys scan published MP4 and PNG files for path, home-directory, and content-name markers.'
   )
   for status_pin in "${status_limits_pins[@]}"; do
     require_status_limits_text "$status_pin"

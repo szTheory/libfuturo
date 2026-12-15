@@ -566,8 +566,10 @@ until `finishWriting` reports completed with no error. Success then reads
 non-modal status, and the limit variants append `(10-minute limit reached)` or
 `(2 GB limit reached)`. Failures read exactly
 `Recording unavailable: folder could not be written` for an unwritable
-destination, `Recording could not be saved: not enough space` for a full disk,
-and `Recording could not be saved` for a writer failure or finalize timeout.
+destination, `Recording could not be saved: not enough space` for a disk that
+fills during a recording or its save, and `Recording could not be saved` for a
+writer failure, a writer that cannot start (even when a full disk is the cause),
+or a finalize timeout.
 Every outcome is a non-modal footer status with an accessibility announcement;
 there is no modal alert, HUD, notification, or permission, and a Reveal failure
 is not a save failure.
