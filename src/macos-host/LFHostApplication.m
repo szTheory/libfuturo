@@ -4560,6 +4560,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   _transientStatusKind = LFHostTransientStatusKindScreenshot;
   _screenshotRevealButton.action = @selector(revealLastScreenshot:);
   _screenshotRevealButton.target = self;
+  _screenshotRevealButton.accessibilityLabel =
+      @"Reveal screenshot in Finder";
   _screenshotRevealButton.hidden = NO;
   [self updateAudioMuteControl];
   [self postAccessibilityAnnouncement:_transientStatusText
@@ -5107,6 +5109,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   _transientStatusKind = LFHostTransientStatusKindVideo;
   _screenshotRevealButton.action = @selector(revealLastVideoRecording:);
   _screenshotRevealButton.target = self;
+  _screenshotRevealButton.accessibilityLabel = @"Reveal recording in Finder";
   _screenshotRevealButton.hidden = NO;
   [self updateAudioMuteControl];
   [self postAccessibilityAnnouncement:text
@@ -8537,6 +8540,11 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           [self failVideoTestAtPhase:2U detail:@"saved-or-reveal"];
           return;
         }
+        if (![_screenshotRevealButton.accessibilityLabel
+                isEqualToString:@"Reveal recording in Finder"]) {
+          [self failVideoTestAtPhase:2U detail:@"reveal-label"];
+          return;
+        }
         /* After the recording the value must read as the footer text again. */
         if (![_statusLabel.accessibilityValue
                 isEqualToString:_statusLabel.stringValue]) {
@@ -8641,6 +8649,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         }
         lf_append_test_progress([NSString
             stringWithFormat:@"video-test: cycle=2 saved name=%@\n", name]);
+        if (_screenshotRevealButton.hidden ||
+            ![_screenshotRevealButton.accessibilityLabel
+                isEqualToString:@"Reveal recording in Finder"]) {
+          [self failVideoTestAtPhase:finishPhase detail:@"reveal-label-2"];
+          return;
+        }
         [_screenshotRevealButton performClick:nil];
         if (!_videoTestRevealRecorded) {
           [self failVideoTestAtPhase:finishPhase detail:@"reveal-recorder-2"];
@@ -9519,6 +9533,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     charactersIgnoringModifiers:@"s"
                    isARepeat:NO
                      keyCode:1];
+        /* The Reveal button is shared with recordings. Leave the label a saved
+           recording would, so the screenshot save has to replace it. */
+        _screenshotRevealButton.accessibilityLabel =
+            @"Reveal recording in Finder";
         const BOOL handled = [_gameMenu performKeyEquivalent:event];
         if (!handled) {
           [self failScreenshotTestAtPhase:0U detail:@"key-equivalent"];
@@ -9546,6 +9564,11 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         }
         if (_screenshotRevealButton.hidden) {
           [self failScreenshotTestAtPhase:1U detail:@"reveal-hidden"];
+          return;
+        }
+        if (![_screenshotRevealButton.accessibilityLabel
+                isEqualToString:@"Reveal screenshot in Finder"]) {
+          [self failScreenshotTestAtPhase:1U detail:@"reveal-label"];
           return;
         }
         [_screenshotRevealButton performClick:nil];
