@@ -12,11 +12,42 @@ write_isolation_profile() {
 EOF
 }
 
+# Linux has no sandbox-exec. Give the child a private mount namespace in which
+# empty mode-000 filesystems cover the checkout and build, then return to the
+# invoking user. The live tree and its permissions are never changed. Mounting
+# needs passwordless sudo, which hosted Ubuntu runners provide.
+write_linux_isolation_script() {
+  cat > "$1" <<'EOF'
+set -eu
+uid=$1
+gid=$2
+root_dir=$3
+build_dir=$4
+shift 4
+# Build first: it is usually inside the checkout and hidden once that is covered.
+mount -t tmpfs -o mode=000,ro tmpfs "$build_dir"
+mount -t tmpfs -o mode=000,ro tmpfs "$root_dir"
+exec setpriv --reuid="$uid" --regid="$gid" --init-groups -- "$@"
+EOF
+}
+
+# Replace the current shell with "$@", running where the checkout and build are
+# unavailable. Call it in a subshell or as a background job.
+exec_isolated() {
+  case $ISOLATION_OS in
+    Darwin)
+      exec "$ISOLATION_TOOL" -f "$ISOLATION_PROFILE" "$@"
+      ;;
+    Linux)
+      exec "$ISOLATION_TOOL" -n -E unshare --mount --propagation private \
+        /bin/sh "$ISOLATION_PROFILE" "$(id -u)" "$(id -g)" \
+        "$ROOT_DIR" "$BUILD_DIR" /usr/bin/env "PATH=$PATH" "HOME=$HOME" "$@"
+      ;;
+  esac
+}
+
 probe_original_paths() {
-  sandbox_exec=$1
-  profile_path=$2
-  shift 2
-  "$sandbox_exec" -f "$profile_path" /bin/sh -c '
+  (exec_isolated /bin/sh -c '
     source_dir=$1; build_dir=$2; stage_dir=$3
     source_file=$4; build_file=$5; stage_file=$6
     for path in "$source_dir" "$build_dir"; do
@@ -36,7 +67,7 @@ probe_original_paths() {
         "$stage_dir" "$stage_file" >&2
       exit 1
     fi
-  ' probe "$@"
+  ' probe "$@")
 }
 
 run_bounded() {
@@ -158,13 +189,28 @@ run_isolated_stage() {
   stage_name=$1
   timeout_limit=$2
   shift 2
-  sandbox_exec=$(command -v sandbox-exec || true)
-  if [ -z "$sandbox_exec" ]; then
-    echo "relocation consumer: $stage_name requires macOS sandbox-exec for safe path isolation" >&2
+  ISOLATION_OS=$(uname -s)
+  ISOLATION_TOOL=
+  case $ISOLATION_OS in
+    Darwin)
+      ISOLATION_TOOL=$(command -v sandbox-exec || true)
+      ISOLATION_PROFILE="$SCRATCH/$stage_name.sandbox.sb"
+      write_profile=write_isolation_profile
+      ;;
+    Linux)
+      ISOLATION_TOOL=$(command -v sudo || true)
+      ISOLATION_PROFILE="$SCRATCH/$stage_name.isolate.sh"
+      write_profile=write_linux_isolation_script
+      if [ -n "$ISOLATION_TOOL" ] && ! "$ISOLATION_TOOL" -n true; then
+        ISOLATION_TOOL=
+      fi
+      ;;
+  esac
+  if [ -z "$ISOLATION_TOOL" ]; then
+    echo "relocation consumer: $stage_name requires macOS sandbox-exec or Linux passwordless sudo for safe path isolation" >&2
     return 1
   fi
-  isolation_profile="$SCRATCH/$stage_name.sandbox.sb"
-  if ! write_isolation_profile "$isolation_profile"; then
+  if ! "$write_profile" "$ISOLATION_PROFILE"; then
     echo "relocation consumer: $stage_name could not create its path-isolation profile" >&2
     return 1
   fi
@@ -172,14 +218,13 @@ run_isolated_stage() {
     echo "relocation consumer: checkout/build must remain accessible to the host while isolating the child" >&2
     return 1
   fi
-  if ! probe_original_paths "$sandbox_exec" "$isolation_profile" \
+  if ! probe_original_paths \
       "$ROOT_DIR" "$BUILD_DIR" "$STAGE_ROOT" \
       "$STAGE_ROOT/prefix/lib/cmake/libfuturo/libfuturoConfig.cmake"; then
-    echo "relocation consumer: $stage_name sandbox did not block checkout/build paths or preserve the absent staging path" >&2
+    echo "relocation consumer: $stage_name isolation did not block checkout/build paths or preserve the absent staging path" >&2
     return 1
   fi
-  if run_bounded "$stage_name" "$timeout_limit" \
-      "$sandbox_exec" -f "$isolation_profile" "$@"; then
+  if run_bounded "$stage_name" "$timeout_limit" exec_isolated "$@"; then
     stage_status=0
   else
     stage_status=$?
