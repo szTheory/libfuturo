@@ -214,6 +214,7 @@ typedef NS_ENUM(NSUInteger, LFHostTestVideoMode) {
   LFHostTestVideoModeFinalizeTimeout = 17,
   LFHostTestVideoModeStopReplace = 18,
   LFHostTestVideoModePlaybackEnd = 19,
+  LFHostTestVideoModePauseFailure = 20,
 };
 #endif
 
@@ -5611,6 +5612,11 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   _sessionPaused = NO;
   _pauseRequestPending = NO;
   [self updateOpenAction];
+  /* A failed Pause or Resume stops the session, possibly mid-recording.
+     Finalize as handlePlaybackEnd: does; this does nothing when idle. */
+  [self finalizeVideoRecordingWithReason:LFHostVideoRecordingStopReasonUser
+                                deadline:10.0
+                              completion:nil];
 #if defined(LF_MACOS_HOST_TESTING)
   if (self.testSchedulerRetry) {
     _testSchedulerFailedSession = session;
@@ -9335,7 +9341,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       }
       return;
     }
-    case LFHostTestVideoModePlaybackEnd: {
+    case LFHostTestVideoModePlaybackEnd:
+    case LFHostTestVideoModePauseFailure: {
+      const BOOL pauseFailure =
+          self.testVideoMode == LFHostTestVideoModePauseFailure;
       if (_videoTestPhase == 0U) {
         if (![self canStartVideoRecording]) {
           return;
@@ -9348,6 +9357,15 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       if (_videoTestPhase == 1U) {
         if (!_videoRecordingActive ||
             ![self videoRecordingSnapshotAtLeastFrames:3U seconds:1U]) {
+          return;
+        }
+        if (pauseFailure) {
+          /* A stopped scheduler refuses the pause, so the failure arrives
+             through the real Pause completion. */
+          [_session stopWithCompletion:^{}];
+          [self toggleGamePause:nil];
+          _videoTestPhase = 2U;
+          _videoTestPhaseStartNS = now;
           return;
         }
         [self handlePlaybackEnd:[NSError
@@ -9375,6 +9393,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         return;
       }
       if (_videoTestPhase == 2U) {
+        /* The alert means the failure was handled, finalize included. */
+        if (_errorAlert != nil && _videoRecordingActive &&
+            !_videoRecordingFinalizing) {
+          [self failVideoTestAtPhase:2U detail:@"recorder-left-running"];
+          return;
+        }
         if (![_transientStatusText hasPrefix:@"Recording saved as"]) {
           return;
         }
@@ -9385,9 +9409,14 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           [self failVideoTestAtPhase:2U detail:@"playback-end-outcome"];
           return;
         }
-        lf_append_test_progress(
-            @"video-test: playback-end saved=1 indicator=cleared "
-            @"reveal=shown partial=none\n");
+        lf_append_test_progress([NSString
+            stringWithFormat:@"video-test: %@ saved=1 indicator=cleared "
+                             @"reveal=shown partial=none\n",
+                             _videoTestModeName]);
+        if (pauseFailure) {
+          [self finishVideoTestWithSuccess:YES];
+          return;
+        }
         _videoTestPhase = 3U;
         _videoTestPhaseStartNS = now;
         return;
@@ -16064,6 +16093,8 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testVideoMode = LFHostTestVideoModeStopReplace;
       } else if (strcmp(mode, "playback-end") == 0) {
         *testVideoMode = LFHostTestVideoModePlaybackEnd;
+      } else if (strcmp(mode, "pause-failure") == 0) {
+        *testVideoMode = LFHostTestVideoModePauseFailure;
       } else {
         return NO;
       }
@@ -16862,6 +16893,8 @@ static NSString *lf_video_test_mode_name(LFHostTestVideoMode mode) {
       return @"stop-replace";
     case LFHostTestVideoModePlaybackEnd:
       return @"playback-end";
+    case LFHostTestVideoModePauseFailure:
+      return @"pause-failure";
     case LFHostTestVideoModeNone:
       return @"none";
   }

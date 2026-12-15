@@ -699,6 +699,22 @@ run_playback_end() {
   assert_progress 'video-test: playback-end reopen=ready'
 }
 
+run_pause_failure() {
+  count_journey
+  begin_mode pause-failure
+  launch_mode pause-failure "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT"
+  finish_mode
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 1 ] ||
+    fail_mode "pause-failure wrote $(mp4_count "$ROOT") MP4(s), expected 1"
+  NAME=$(mp4_names "$ROOT")
+  assert_video_name "$(basename "$NAME")"
+  assert_file_mode "$NAME" 600
+  probe_dmg "$NAME"
+  assert_progress \
+    'video-test: pause-failure saved=1 indicator=cleared reveal=shown partial=none'
+}
+
 run_start_stop() {
   count_journey
   MODE=start-stop
@@ -836,9 +852,10 @@ run_replacement_failure
 run_replacement_superseded
 run_stop_replace
 run_playback_end
+run_pause_failure
 run_leak_controls
 
-[ "$JOURNEYS_RUN" -eq 19 ] ||
-  fail_mode "executed $JOURNEYS_RUN journeys, expected 19"
-printf 'native_video: journeys=%s expected=19\n' "$JOURNEYS_RUN"
+[ "$JOURNEYS_RUN" -eq 20 ] ||
+  fail_mode "executed $JOURNEYS_RUN journeys, expected 20"
+printf 'native_video: journeys=%s expected=20\n' "$JOURNEYS_RUN"
 printf 'native_video: result=pass\n'
