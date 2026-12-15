@@ -411,6 +411,40 @@ static BOOL lf_test_two_cycles(NSString *root) {
   return YES;
 }
 
+/* The first cycle's finalize timer must not reach a second recording made on
+   the same recorder. */
+static BOOL lf_test_stale_finalize_timer(NSString *root) {
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
+  configuration.finalizeTimeoutSeconds = 2.0;
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "stale-timer: recorder");
+  for (NSUInteger cycle = 0U; cycle < 2U; ++cycle) {
+    LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+    lf_install_observers(recorder, sink);
+    LF_CHECK(lf_start(recorder, sink, 30.0), "stale-timer: start");
+    lf_feed_frames(recorder, 0U, 3U, 800U, 1U);
+    if (cycle == 1U) {
+      /* Record past the first cycle's deadline. */
+      (void)lf_wait_until(^BOOL {
+        return NO;
+      }, 2.5);
+      LF_CHECK(sink.terminalCount == 0U,
+               "stale-timer: second recording still running");
+    }
+    LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 30.0),
+             "stale-timer: stop");
+    LF_CHECK(lf_wait_finished(recorder, 30.0), "stale-timer: finished");
+    LF_CHECK(sink.terminalURL != nil && sink.terminalError == nil,
+             "stale-timer: published");
+  }
+  LF_CHECK(!lf_has_partial(root), "stale-timer: no partial");
+  return YES;
+}
+
 static BOOL lf_test_repeated_stop(NSString *root) {
   LFHostVideoRecorderConfiguration *configuration =
       lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
@@ -1642,6 +1676,7 @@ static BOOL lf_test_terminal_matrix(void) {
 static BOOL lf_run_all(void) {
   LF_RUN(lf_test_happy_path(caseRoot));
   LF_RUN(lf_test_two_cycles(caseRoot));
+  LF_RUN(lf_test_stale_finalize_timer(caseRoot));
   LF_RUN(lf_test_repeated_stop(caseRoot));
   LF_RUN(lf_test_a78(caseRoot));
   LF_RUN(lf_test_dmg_stereo(caseRoot));
@@ -1692,7 +1727,7 @@ int main(void) {
       return 1;
     }
     (void)fprintf(stdout,
-                  "host_video_recorder: happy=pass two-cycles=pass "
+                  "host_video_recorder: happy=pass two-cycles=pass stale-timer=pass "
                   "repeat-stop=pass a78=pass dmg=pass pal=pass nes=pass "
                   "no-audio=pass zero-sample=pass "
                   "live-backpressure=pass finalize-backpressure=pass "

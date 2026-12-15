@@ -169,6 +169,9 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
   BOOL _startSucceeded;
   BOOL _finalizeStarted;
   BOOL _finalizeResolved;
+  /* Counts recordings on this instance, so a timer or writer completion left
+     over from an earlier one cannot resolve the current one. */
+  uint64_t _cycle;
   NSError *_finalizeError;
   NSError *_terminalError;
   LFHostVideoRecorderStopCompletion _stopCompletion;
@@ -313,6 +316,7 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
    stop claimed immediately after start cannot be lost. Seams and the stored
    terminal handler survive across cycles. */
 - (void)lf_resetForNewCycleLocked {
+  ++_cycle;
   _writer = nil;
   _destinationPath = nil;
   _basename = nil;
@@ -1023,6 +1027,10 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
      the encoder is slow to accept its last records. */
   BOOL failFinish = NO;
   BOOL forceTimeout = NO;
+  uint64_t cycle = 0U;
+  @synchronized(self) {
+    cycle = _cycle;
+  }
 #if defined(LF_MACOS_HOST_TESTING)
   @synchronized(self) {
     failFinish = _finishFailure;
@@ -1039,7 +1047,7 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
   dispatch_after(
       dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC)),
       _queue, ^{
-        [self lf_finalizeTimedOut];
+        [self lf_finalizeTimedOutForCycle:cycle];
       });
 
   [self lf_drainRingForFinalize];
@@ -1055,17 +1063,19 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
               preError != nil
                   ? preError
                   : lf_video_recorder_error(
-                        LFHostVideoRecorderErrorWriteFailed)];
+                        LFHostVideoRecorderErrorWriteFailed)
+                            cycle:cycle];
     return;
   }
   if (preError != nil) {
-    [self lf_resolveFailureWithError:preError];
+    [self lf_resolveFailureWithError:preError cycle:cycle];
     return;
   }
 
   if (failFinish) {
     [self lf_resolveFailureWithError:
-              lf_video_recorder_error(LFHostVideoRecorderErrorWriteFailed)];
+              lf_video_recorder_error(LFHostVideoRecorderErrorWriteFailed)
+                               cycle:cycle];
     return;
   }
 
@@ -1085,12 +1095,12 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
 #endif
 
   [_writer finishWithCompletion:^(NSError *_Nullable error) {
-    [self lf_finishCompletedWithError:error];
+    [self lf_finishCompletedWithError:error cycle:cycle];
   }];
 }
 
-- (void)lf_finalizeTimedOut {
-  if (![self lf_beginResolve]) {
+- (void)lf_finalizeTimedOutForCycle:(uint64_t)cycle {
+  if (![self lf_beginResolveForCycle:cycle]) {
     return;
   }
   NSError *error =
@@ -1110,13 +1120,13 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
   }
   if (deliverLate) {
     /* A completion that arrives after the timeout must be ignored. */
-    [self lf_finishCompletedWithError:nil];
+    [self lf_finishCompletedWithError:nil cycle:cycle];
   }
 #endif
 }
 
-- (void)lf_finishCompletedWithError:(NSError *)error {
-  if (![self lf_beginResolve]) {
+- (void)lf_finishCompletedWithError:(NSError *)error cycle:(uint64_t)cycle {
+  if (![self lf_beginResolveForCycle:cycle]) {
     return;
   }
   if (error != nil) {
@@ -1151,8 +1161,8 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
   [self lf_deliverTerminalWithFileURL:published error:nil];
 }
 
-- (void)lf_resolveFailureWithError:(NSError *)error {
-  if (![self lf_beginResolve]) {
+- (void)lf_resolveFailureWithError:(NSError *)error cycle:(uint64_t)cycle {
+  if (![self lf_beginResolveForCycle:cycle]) {
     return;
   }
   [self lf_failResolvedWithError:error];
@@ -1171,9 +1181,9 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
   [self lf_deliverTerminalWithFileURL:nil error:error];
 }
 
-- (BOOL)lf_beginResolve {
+- (BOOL)lf_beginResolveForCycle:(uint64_t)cycle {
   @synchronized(self) {
-    if (_finalizeResolved) {
+    if (cycle != _cycle || _finalizeResolved) {
       return NO;
     }
     _finalizeResolved = YES;
