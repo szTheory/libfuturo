@@ -696,6 +696,7 @@ run_playback_end() {
   probe_dmg "$NAME"
   assert_progress \
     'video-test: playback-end saved=1 indicator=cleared reveal=shown partial=none'
+  assert_progress 'video-test: playback-end reopen=ready'
 }
 
 run_start_stop() {

@@ -9388,6 +9388,39 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         lf_append_test_progress(
             @"video-test: playback-end saved=1 indicator=cleared "
             @"reveal=shown partial=none\n");
+        _videoTestPhase = 3U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 3U) {
+        if (_errorAlert != nil) {
+          [_window endSheet:_errorAlert.window
+                 returnCode:NSAlertFirstButtonReturn];
+          return;
+        }
+        if (![self canOpenContent]) {
+          return;
+        }
+        /* The window in which the recorder is released before its terminal
+           handler runs. An open here must proceed, not call itself forever. */
+        _videoRecordingFinalizing = YES;
+        const uint64_t attemptBefore = _contentAttempt;
+        [self beginOpenContentAtPath:self.contentPath];
+        _videoRecordingFinalizing = NO;
+        if (_contentAttempt != attemptBefore + 1U) {
+          [self failVideoTestAtPhase:3U detail:@"released-recorder-open"];
+          return;
+        }
+        _videoTestPhase = 4U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 4U) {
+        if (_contentFeedbackState != LFHostContentFeedbackReady) {
+          return;
+        }
+        lf_append_test_progress(
+            @"video-test: playback-end reopen=ready\n");
         [self finishVideoTestWithSuccess:YES];
         return;
       }
@@ -12968,7 +13001,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       path.length == 0U) {
     return;
   }
-  if (!_recordingOpenPending &&
+  /* A released recorder has nothing to finalize, and finalize would call the
+     completion, and so this method, again at once. */
+  if (!_recordingOpenPending && _videoRecorder != nil &&
       (_videoRecordingStarting || _videoRecordingActive ||
        _videoRecordingFinalizing)) {
     __weak LFHostApplicationDelegate *weakSelf = self;
