@@ -357,12 +357,24 @@ static BOOL write_two_button_fixture_file(char path_template[],
   return YES;
 }
 
+/* The sessions below choose the next input while handling a frame, so the core
+   must not start an advance until the previous frame has been handled. The
+   scheduler makes no such promise. A missing frame shows up as a count
+   mismatch after this bounded wait. */
+static void wait_for_frame_handled(dispatch_semaphore_t frameHandled) {
+  (void)dispatch_semaphore_wait(
+      frameHandled,
+      dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5U * NSEC_PER_SEC)));
+}
+
 static BOOL run_two_button_guest_session(void) {
   static const NSUInteger case_count =
       sizeof(lf_muhtari_two_button_oracle_cases) /
       sizeof(lf_muhtari_two_button_oracle_cases[0]);
   char fixture_path[] = "/tmp/libfuturo-two-button-XXXXXX";
   dispatch_semaphore_t stopped = dispatch_semaphore_create(0);
+  dispatch_semaphore_t frameHandled = dispatch_semaphore_create(0);
+  __block NSUInteger advanceStartedCount = 0U;
   __block LFHostSession *session = nil;
   __block LFInputState *state = nil;
   __block LFInputView *view = nil;
@@ -389,8 +401,18 @@ static BOOL run_two_button_guest_session(void) {
                                      NSData *audioSamples,
                                      NSUInteger audioCapacitySamples,
                                      uint32_t inputButtons) {
+    if (event == LFHostSessionEventAdvanceStarted) {
+      if (++advanceStartedCount > 1U) {
+        wait_for_frame_handled(frameHandled);
+      }
+      return;
+    }
     if (event == LFHostSessionEventInputSampled) {
       @synchronized(session) {
+        /* The advance already under way when stop is requested is not a case. */
+        if (stopRequested && inputSampleCount == case_count * 2U) {
+          return;
+        }
         const NSUInteger expectedIndex = inputSampleCount / 2U;
         if (expectedIndex >= case_count ||
             inputButtons !=
@@ -405,6 +427,9 @@ static BOOL run_two_button_guest_session(void) {
       return;
     }
     @synchronized(session) {
+      if (stopRequested && advanceCount == case_count * 2U) {
+        return;
+      }
       const NSUInteger caseIndex = advanceCount / 2U;
       const BOOL frameValid = frame != nil && audioSamples != nil &&
           frame.sequence == advanceCount + 1U &&
@@ -451,6 +476,7 @@ static BOOL run_two_button_guest_session(void) {
               }
             }
           }];
+          dispatch_semaphore_signal(frameHandled);
           return;
         }
         if ((frameCount % 2U) == 0U) {
@@ -462,6 +488,7 @@ static BOOL run_two_button_guest_session(void) {
                 dispatch_semaphore_signal(stopped);
               }];
             }
+            dispatch_semaphore_signal(frameHandled);
             return;
           }
           const uint32_t nextMask =
@@ -482,6 +509,7 @@ static BOOL run_two_button_guest_session(void) {
             dispatch_semaphore_signal(stopped);
           }];
         }
+        dispatch_semaphore_signal(frameHandled);
       }
       callbackQueue:dispatch_get_main_queue()
               clock:nil
@@ -1660,6 +1688,7 @@ int main(int argc, const char *argv[]) {
     dispatch_semaphore_t secondAdvanceEntered = dispatch_semaphore_create(0);
     dispatch_semaphore_t releaseSecondAdvance = dispatch_semaphore_create(0);
     dispatch_semaphore_t stopped = dispatch_semaphore_create(0);
+    dispatch_semaphore_t frameHandled = dispatch_semaphore_create(0);
     __block LFHostSession *session = nil;
     __block LFInputState *state = nil;
     __block LFInputView *view = nil;
@@ -1711,6 +1740,9 @@ int main(int argc, const char *argv[]) {
           callOrderPassed = NO;
         }
         callOrderStage = 1U;
+        if (advanceStartedCount > 1U) {
+          wait_for_frame_handled(frameHandled);
+        }
         if (advanceStartedCount == 2U) {
           dispatch_semaphore_signal(firstAdvanceEntered);
           const dispatch_time_t limit =
@@ -1904,6 +1936,7 @@ int main(int argc, const char *argv[]) {
               }
             }];
           }
+          dispatch_semaphore_signal(frameHandled);
         }
         callbackQueue:dispatch_get_main_queue()
                 clock:nil
