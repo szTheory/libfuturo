@@ -757,24 +757,23 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     return NO;
   }
 
+  BOOL audioAppended = YES;
   if (channelCount > 0U) {
     __block BOOL audioDropped = NO;
-    if (![self lf_appendAudio:audioToAppend
-                       frames:audioFrames
-                       atTime:videoPTS
-                      dropped:&audioDropped
-                   finalizing:finalizing]) {
-      if (audioDropped) {
-        @synchronized(self) {
-          ++_droppedAudioPackets;
-        }
-        return YES;
-      }
+    audioAppended = [self lf_appendAudio:audioToAppend
+                                  frames:audioFrames
+                                  atTime:videoPTS
+                                 dropped:&audioDropped
+                              finalizing:finalizing];
+    if (!audioAppended && !audioDropped) {
       [self lf_claimFailureWithCode:LFHostVideoRecorderErrorWriteFailed];
       return NO;
     }
   }
 
+  /* The video frame is in the writer, so the timeline advances even when its
+     audio packet was dropped; otherwise every later record would recompute
+     this same presentation time and be refused. */
   @synchronized(self) {
     _lastVideoPTS = videoPTS;
     _hasLastVideoPTS = YES;
@@ -783,7 +782,11 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     }
     ++_videoFrameIndex;
     ++_appendedVideoFrames;
-    _firstSampleAccepted = YES;
+    if (audioAppended) {
+      _firstSampleAccepted = YES;
+    } else {
+      ++_droppedAudioPackets;
+    }
   }
 
   double elapsed = [self lf_recordedSeconds];
