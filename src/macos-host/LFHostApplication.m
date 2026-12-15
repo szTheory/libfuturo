@@ -2052,6 +2052,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   NSError *_videoReplacementFinalizeError;
   /* An accepted selection is waiting for the recording to finalize. */
   BOOL _videoReplacementFinalizePending;
+#if defined(LF_MACOS_HOST_TESTING)
+  BOOL _videoTestSavingRevealHidden;
+  BOOL _videoTestSavingSurvived;
+#endif
   LFHostTransientStatusKind _transientStatusKind;
 #if defined(LF_MACOS_HOST_TESTING)
   BOOL _testCloseCompleted;
@@ -4537,6 +4541,15 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #endif
   return [LFHostCapture defaultDestinationDirectoryURL];
 }
+/* Publishes the finalize status. It has no clear timer of its own, so it voids
+   an earlier status's pending clear and takes that status's Reveal down. */
+- (void)presentVideoSavingStatus {
+  ++_transientStatusGeneration;
+  _transientStatusText = @"Saving recording…";
+  _transientStatusKind = LFHostTransientStatusKindVideo;
+  _screenshotRevealButton.hidden = YES;
+  [self updateAudioMuteControl];
+}
 /* Schedules the footer status to clear back to the base text unless a newer
    save or failure has already superseded this generation. */
 - (void)scheduleTransientStatusClear {
@@ -4554,6 +4567,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         LFHostApplicationDelegate *strongSelf = weakSelf;
         if (strongSelf == nil ||
             strongSelf->_transientStatusGeneration != generation) {
+          return;
+        }
+        if (strongSelf->_videoRecordingFinalizing &&
+            !strongSelf->_videoFinalizeSilent) {
+          /* This status replaced the saving one and the finalize goes on. */
+          [strongSelf presentVideoSavingStatus];
           return;
         }
         strongSelf->_transientStatusText = nil;
@@ -4804,9 +4823,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       }
       if (_transientStatusText == nil ||
           _transientStatusKind != LFHostTransientStatusKindVideo) {
-        _transientStatusText = @"Saving recording…";
-        _transientStatusKind = LFHostTransientStatusKindVideo;
-        [self updateAudioMuteControl];
+        [self presentVideoSavingStatus];
       }
     }
     return;
@@ -4937,6 +4954,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     case LFHostTestVideoModeSizeLimit:
       [recorder setFinalizeDelayForTesting:1.0];
       break;
+    case LFHostTestVideoModePaused:
+      /* Long enough to outlast two 0.2 s status clears after Stop. */
+      [recorder setFinalizeDelayForTesting:2.0];
+      break;
     default:
       break;
   }
@@ -5036,12 +5057,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     return;
   }
   _videoRecordingFinalizing = YES;
-  _transientStatusText = @"Saving recording…";
-  _transientStatusKind = LFHostTransientStatusKindVideo;
   [_videoElapsedTimer invalidate];
   _videoElapsedTimer = nil;
   [self refreshVideoRecordingMenuState];
-  [self updateAudioMuteControl];
+  [self presentVideoSavingStatus];
   [_videoRecorder stopWithReason:LFHostVideoRecordingStopReasonUser
                       completion:nil];
 }
@@ -5219,10 +5238,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     if (announceSaving) {
       [_videoElapsedTimer invalidate];
       _videoElapsedTimer = nil;
-      _transientStatusText = @"Saving recording…";
-      _transientStatusKind = LFHostTransientStatusKindVideo;
       [self refreshVideoRecordingMenuState];
-      [self updateAudioMuteControl];
+      [self presentVideoSavingStatus];
     }
   }
   if (reason == LFHostVideoRecordingStopReasonReplacement) {
@@ -8849,12 +8866,55 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         }
         _videoTestSequenceBefore =
             _latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U;
+        /* Stop while a screenshot status and its pending clear are up. */
+        [self publishScreenshotSavedStatusForFileURL:
+                  [NSURL fileURLWithPath:@"/LibFuturo-before-stop.png"]];
         [self toggleVideoRecording:nil];
+        _videoTestSavingRevealHidden = _screenshotRevealButton.hidden;
         _videoTestPhase = 5U;
         _videoTestPhaseStartNS = now;
         return;
       }
       if (_videoTestPhase == 5U) {
+        if (phaseElapsed < 0.5) {
+          return;
+        }
+        _videoTestSavingSurvived =
+            [_transientStatusText isEqualToString:@"Saving recording…"];
+        /* And one that completes during the finalize. */
+        [self publishScreenshotSavedStatusForFileURL:
+                  [NSURL fileURLWithPath:@"/LibFuturo-during-save.png"]];
+        _videoTestPhase = 6U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 6U) {
+        if (phaseElapsed < 0.5) {
+          return;
+        }
+        const BOOL restored =
+            [_transientStatusText isEqualToString:@"Saving recording…"] &&
+            _screenshotRevealButton.hidden;
+        if (!_videoTestSavingRevealHidden || !_videoTestSavingSurvived ||
+            !restored) {
+          [self failVideoTestAtPhase:6U
+                              detail:[NSString
+                                         stringWithFormat:
+                                             @"saving-status reveal-hidden=%d "
+                                             @"survived=%d restored=%d",
+                                             _videoTestSavingRevealHidden,
+                                             _videoTestSavingSurvived,
+                                             restored]];
+          return;
+        }
+        lf_append_test_progress(
+            @"video-test: saving-status reveal-hidden=1 survived=1 "
+            @"restored=1\n");
+        _videoTestPhase = 7U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 7U) {
         if (_transientStatusText == nil ||
             [_transientStatusText rangeOfString:@"Recording saved as"].location ==
                 NSNotFound) {
@@ -9348,6 +9408,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
             ![self videoRecordingSnapshotAtLeastFrames:3U seconds:1U]) {
           return;
         }
+        [self publishScreenshotSavedStatusForFileURL:
+                  [NSURL fileURLWithPath:@"/LibFuturo-before-stop.png"]];
         [self toggleVideoRecording:nil];
         if (![_transientStatusText isEqualToString:@"Saving recording…"]) {
           [self failVideoTestAtPhase:1U detail:@"stop-status"];
@@ -9355,6 +9417,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         }
         /* Same main-queue turn, so the stop's finalize cannot have ended. */
         [self beginOpenContentAtPath:self.testReplacementContentPath];
+        if (!_screenshotRevealButton.hidden) {
+          [self failVideoTestAtPhase:1U detail:@"silent-reveal"];
+          return;
+        }
         _videoTestPhase = 2U;
         _videoTestPhaseStartNS = now;
         return;
