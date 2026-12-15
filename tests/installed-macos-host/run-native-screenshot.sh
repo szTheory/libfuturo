@@ -222,12 +222,74 @@ png_count() {
   png_names "$1" | /usr/bin/grep -c . || true
 }
 
-assert_no_path_leak() {
-  MODE=$1
-  RESULT=$2
-  if /usr/bin/grep -Fq "$SCRATCH" "$RESULT" "$RESULT.progress" 2>/dev/null; then
-    fail_mode 'private scratch path leaked into app evidence'
+# Leak needles. An empty pattern matches every line, so none may be empty.
+ACCOUNT_NAME=$(/usr/bin/id -un)
+CONTENT_NAME=$(/usr/bin/basename "$CONTENT_PATH")
+for NEEDLE in "$SCRATCH" "${HOME:-}" "$ACCOUNT_NAME" \
+    "$CONTENT_NAME" "${CONTENT_NAME%.*}"; do
+  if [ -z "$NEEDLE" ]; then
+    echo 'native screenshot: refusing to scan with an empty leak needle' >&2
+    exit 2
   fi
+done
+LEAK_CATEGORY=
+
+# file_holds FILE NEEDLE [word]
+file_holds() {
+  HOLDS_STATUS=0
+  if [ "${3:-}" = word ]; then
+    LC_ALL=C /usr/bin/grep -a -F -w -q -e "$2" "$1" || HOLDS_STATUS=$?
+  else
+    LC_ALL=C /usr/bin/grep -a -F -q -e "$2" "$1" || HOLDS_STATUS=$?
+  fi
+  [ "$HOLDS_STATUS" -le 1 ] || fail_mode "could not scan $(/usr/bin/basename "$1")"
+  return "$HOLDS_STATUS"
+}
+
+scan_identity() {
+  LEAK_CATEGORY=
+  if file_holds "$1" "$SCRATCH"; then
+    LEAK_CATEGORY=leak-scratch
+  elif file_holds "$1" "$HOME"; then
+    LEAK_CATEGORY=leak-home
+  elif file_holds "$1" '/Users/'; then
+    LEAK_CATEGORY=leak-users-path
+  elif file_holds "$1" "$CONTENT_NAME" ||
+      file_holds "$1" "${CONTENT_NAME%.*}"; then
+    LEAK_CATEGORY=leak-content
+  fi
+  [ -z "$LEAK_CATEGORY" ]
+}
+
+# Published bytes, including textual PNG chunks. The account name is left out: a
+# short user name can occur by chance in compressed pixels.
+scan_artifact() {
+  scan_identity "$1" || return 1
+  if file_holds "$1" tEXt || file_holds "$1" iTXt || file_holds "$1" zTXt; then
+    LEAK_CATEGORY=leak-chunk
+  fi
+  [ -z "$LEAK_CATEGORY" ]
+}
+
+# Result and progress evidence.
+scan_evidence() {
+  scan_identity "$1" || return 1
+  if file_holds "$1" "$ACCOUNT_NAME" word; then
+    LEAK_CATEGORY=leak-account
+  fi
+  [ -z "$LEAK_CATEGORY" ]
+}
+
+assert_artifact_clean() {
+  scan_artifact "$1" ||
+    fail_mode "$(/usr/bin/basename "$1"): $LEAK_CATEGORY"
+}
+
+assert_no_path_leak() {
+  for EVIDENCE in "$1" "$1.progress"; do
+    scan_evidence "$EVIDENCE" ||
+      fail_mode "$(/usr/bin/basename "$EVIDENCE"): $LEAK_CATEGORY"
+  done
 }
 
 assert_screenshot_name() {
@@ -272,7 +334,7 @@ run_mode() {
   wait_for_termination
   reap_mode
   PROGRESS=$RESULT.progress
-  assert_no_path_leak "$MODE" "$RESULT"
+  assert_no_path_leak "$RESULT"
   case "$MODE" in
     disabled)
       [ "$(entry_count "$ROOT")" -eq 0 ] ||
@@ -286,6 +348,7 @@ run_mode() {
       for NAME in $(png_names "$ROOT"); do
         assert_screenshot_name "$(basename "$NAME")"
         assert_file_mode "$NAME" 600
+        assert_artifact_clean "$NAME"
       done
       assert_file_mode "$ROOT" 700
       [ -z "$(/usr/bin/find "$ROOT" -name '*.partial')" ] ||
@@ -312,6 +375,7 @@ run_mode() {
       NAME=$(png_names "$ROOT")
       assert_screenshot_name "$(basename "$NAME")"
       assert_file_mode "$NAME" 600
+      assert_artifact_clean "$NAME"
       /usr/bin/grep -Fq 'paused save=file bytes=match enabled=yes' "$PROGRESS" ||
         fail_mode 'paused save evidence is missing'
       ;;
@@ -343,10 +407,39 @@ run_mode() {
   esac
 }
 
+# Each scan must reject a deliberate violation and accept the unmodified copy.
+expect_leak() {
+  if "$1" "$2"; then
+    fail_mode "injected violation was accepted, expected $3"
+  fi
+  [ "$LEAK_CATEGORY" = "$3" ] ||
+    fail_mode "injected violation reported $LEAK_CATEGORY, expected $3"
+}
+
+run_leak_controls() {
+  CURRENT_MODE=leak-controls
+  CONTROLS=$SCRATCH/controls
+  /bin/mkdir -p "$CONTROLS"
+  PUBLISHED=$(png_names "$SCRATCH/root-paused")
+
+  /bin/cp "$PUBLISHED" "$CONTROLS/artifact.png"
+  assert_artifact_clean "$CONTROLS/artifact.png"
+  printf 'tEXt' >> "$CONTROLS/artifact.png"
+  expect_leak scan_artifact "$CONTROLS/artifact.png" leak-chunk
+
+  /bin/cp "$SCRATCH/result-paused.txt" "$CONTROLS/result.txt"
+  scan_evidence "$CONTROLS/result.txt" ||
+    fail_mode "clean result copy was rejected: $LEAK_CATEGORY"
+  printf '%s\n' "$CONTENT_NAME" >> "$CONTROLS/result.txt"
+  expect_leak scan_evidence "$CONTROLS/result.txt" leak-content
+  printf 'native_screenshot: leak-controls=pass\n'
+}
+
 SCREENSHOT_MODES="disabled save paused copy unwritable"
 for SCREENSHOT_MODE in $SCREENSHOT_MODES; do
   run_mode "$SCREENSHOT_MODE"
 done
+run_leak_controls
 
 [ "$JOURNEYS_RUN" -eq 5 ] ||
   fail_mode "executed $JOURNEYS_RUN journeys, expected 5"

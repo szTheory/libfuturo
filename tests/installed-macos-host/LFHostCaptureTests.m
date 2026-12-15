@@ -502,6 +502,172 @@ static BOOL lf_test_destination_invalid(NSString *root) {
   return YES;
 }
 
+static const NSUInteger kLFCornerBlock = 16U;
+
+/* Gray 320x242 field with four distinct saturated corner blocks, so a flip on
+   either axis moves a color to a different corner. */
+static NSData *lf_test_orientation_rgb(BOOL mirrored) {
+  const NSUInteger width = 320U;
+  const NSUInteger height = 242U;
+  NSMutableData *rgb = [NSMutableData dataWithLength:width * height * 3U];
+  uint8_t *bytes = rgb.mutableBytes;
+  static const uint8_t corners[4][3] = {
+      {255U, 0U, 0U}, {0U, 255U, 0U}, {0U, 0U, 255U}, {255U, 255U, 0U}};
+  for (NSUInteger y = 0U; y < height; ++y) {
+    for (NSUInteger x = 0U; x < width; ++x) {
+      const NSUInteger sourceX = mirrored ? width - 1U - x : x;
+      const BOOL left = sourceX < kLFCornerBlock;
+      const BOOL right = sourceX >= width - kLFCornerBlock;
+      const BOOL top = y < kLFCornerBlock;
+      const BOOL bottom = y >= height - kLFCornerBlock;
+      uint8_t *pixel = bytes + (y * width + x) * 3U;
+      if ((left || right) && (top || bottom)) {
+        memcpy(pixel, corners[(bottom ? 2U : 0U) + (right ? 1U : 0U)], 3U);
+      } else {
+        memset(pixel, 128, 3U);
+      }
+    }
+  }
+  return rgb;
+}
+
+/* The four corner pixels, top-left, top-right, bottom-left, bottom-right. */
+static void lf_test_corner_oracle(NSData *rgb, uint8_t oracle[4][3]) {
+  const uint8_t *bytes = rgb.bytes;
+  const NSUInteger offsets[4] = {0U, 319U, 241U * 320U, 241U * 320U + 319U};
+  for (NSUInteger index = 0U; index < 4U; ++index) {
+    memcpy(oracle[index], bytes + offsets[index] * 3U, 3U);
+  }
+}
+
+static BOOL lf_test_is_srgb(CGImageRef image) {
+  CGColorSpaceRef space = CGImageGetColorSpace(image);
+  CFStringRef name = space != NULL ? CGColorSpaceCopyName(space) : NULL;
+  const BOOL matches = name != NULL && CFEqual(name, kCGColorSpaceSRGB);
+  if (name != NULL) {
+    CFRelease(name);
+  }
+  return matches;
+}
+
+/* Publishes the surface, reopens the file with ImageIO, and returns the drawn
+   corner pixels, color space, alpha, and published bytes. */
+static BOOL lf_test_publish_and_reopen(NSData *rgb, NSString *directory,
+                                       uint8_t corners[4][3],
+                                       NSData **outBytes) {
+  LFDisplaySurface *surface = [LFDisplayAdapter surfaceForRGB24:rgb
+                                                          width:320U
+                                                         height:242U
+                                                       rowBytes:960U
+                                                     generation:1U];
+  LF_CHECK(surface != nil, "orientation: surface");
+  NSError *error = nil;
+  NSData *png = [LFHostCapture pngDataForSurface:surface error:&error];
+  LF_CHECK(png != nil, "orientation: encode");
+  NSURL *fileURL = nil;
+  LF_CHECK([LFHostCapture publishPNGData:png
+                          toDirectoryURL:[NSURL fileURLWithPath:directory
+                                                    isDirectory:YES]
+                            profileToken:@"muhtari-ntsc-v1"
+                                 fileURL:&fileURL
+                                   error:&error],
+           "orientation: publish");
+  NSData *published = [NSData dataWithContentsOfURL:fileURL];
+  LF_CHECK(published != nil &&
+               [LFHostCapture pngData:published
+                       matchesSurface:surface
+                                error:&error],
+           "orientation: exact pixels");
+
+  CGImageSourceRef source =
+      CGImageSourceCreateWithURL((__bridge CFURLRef)fileURL, NULL);
+  CGImageRef image = source != NULL
+      ? CGImageSourceCreateImageAtIndex(source, 0U, NULL)
+      : NULL;
+  if (source != NULL) {
+    CFRelease(source);
+  }
+  LF_CHECK(image != NULL, "orientation: reopen PNG");
+  const BOOL srgb = lf_test_is_srgb(image);
+  NSMutableData *drawn = [NSMutableData dataWithLength:320U * 242U * 4U];
+  CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGContextRef context = CGBitmapContextCreate(
+      drawn.mutableBytes, 320U, 242U, 8U, 320U * 4U, space,
+      (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+  if (context != NULL) {
+    CGContextSetInterpolationQuality(context, kCGInterpolationNone);
+    CGContextDrawImage(context, CGRectMake(0.0, 0.0, 320.0, 242.0), image);
+    CGContextRelease(context);
+  }
+  CGColorSpaceRelease(space);
+  CGImageRelease(image);
+  LF_CHECK(context != NULL, "orientation: bitmap context");
+  LF_CHECK(srgb, "orientation: sRGB color space");
+
+  const uint8_t *rgba = drawn.bytes;
+  for (NSUInteger pixel = 0U; pixel < 320U * 242U; ++pixel) {
+    LF_CHECK(rgba[pixel * 4U + 3U] == UINT8_MAX, "orientation: alpha 255");
+  }
+  const NSUInteger offsets[4] = {0U, 319U, 241U * 320U, 241U * 320U + 319U};
+  for (NSUInteger index = 0U; index < 4U; ++index) {
+    memcpy(corners[index], rgba + offsets[index] * 4U, 3U);
+  }
+  *outBytes = published;
+  return YES;
+}
+
+/* No textual chunk and no path marker in published PNG bytes. */
+static BOOL lf_test_png_bytes_clean(NSData *png, NSString *scratch) {
+  NSString *home = NSHomeDirectory();
+  if (home.length == 0U || scratch.length == 0U) {
+    return NO;
+  }
+  for (NSString *marker in
+       @[ @"tEXt", @"iTXt", @"zTXt", @"/Users/", home, scratch ]) {
+    NSData *needle = [marker dataUsingEncoding:NSUTF8StringEncoding];
+    if ([png rangeOfData:needle options:0 range:NSMakeRange(0U, png.length)]
+            .location != NSNotFound) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
+static BOOL lf_test_orientation(NSString *root) {
+  NSData *fixture = lf_test_orientation_rgb(NO);
+  uint8_t oracle[4][3];
+  lf_test_corner_oracle(fixture, oracle);
+
+  uint8_t corners[4][3];
+  NSData *published = nil;
+  if (!lf_test_publish_and_reopen(
+          fixture, [root stringByAppendingPathComponent:@"orientation"],
+          corners, &published)) {
+    return NO;
+  }
+  LF_CHECK(memcmp(corners, oracle, sizeof(oracle)) == 0,
+           "orientation: corner blocks");
+
+  uint8_t mirroredCorners[4][3];
+  NSData *mirroredBytes = nil;
+  if (!lf_test_publish_and_reopen(
+          lf_test_orientation_rgb(YES),
+          [root stringByAppendingPathComponent:@"mirrored"], mirroredCorners,
+          &mirroredBytes)) {
+    return NO;
+  }
+  LF_CHECK(memcmp(mirroredCorners, oracle, sizeof(oracle)) != 0,
+           "orientation: mirrored image passed the oracle");
+
+  LF_CHECK(lf_test_png_bytes_clean(published, root),
+           "png-scan: published PNG holds a chunk or path marker");
+  NSMutableData *tagged = [published mutableCopy];
+  [tagged appendBytes:"tEXt" length:4U];
+  LF_CHECK(!lf_test_png_bytes_clean(tagged, root),
+           "png-scan: injected textual chunk was accepted");
+  return YES;
+}
+
 static BOOL lf_run_all(void) {
   NSString *root = lf_test_create_root();
   LF_CHECK(root != nil, "root: create");
@@ -509,7 +675,8 @@ static BOOL lf_run_all(void) {
                   lf_test_collision(root) && lf_test_off_main(root) &&
                   lf_test_injected_failures(root) &&
                   lf_test_stale_sweep(root) &&
-                  lf_test_destination_invalid(root);
+                  lf_test_destination_invalid(root) &&
+                  lf_test_orientation(root);
   [[NSFileManager defaultManager] removeItemAtPath:root error:nil];
   return ok;
 }
@@ -523,7 +690,8 @@ int main(void) {
     }
     (void)fprintf(stdout,
                   "host_capture: encode=srgb alpha=255 modes=0600,0700 "
-                  "atomic=publish result=pass\n");
+                  "atomic=publish orientation=corners,flip-rejected "
+                  "png-text=absent result=pass\n");
   }
   return 0;
 }

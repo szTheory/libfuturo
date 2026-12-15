@@ -234,11 +234,67 @@ mp4_count() {
   mp4_names "$1" | /usr/bin/grep -c . || true
 }
 
-assert_no_path_leak() {
-  RESULT=$1
-  if /usr/bin/grep -Fq "$SCRATCH" "$RESULT" "$RESULT.progress" 2>/dev/null; then
-    fail_mode 'private scratch path leaked into app evidence'
+# Leak needles. An empty pattern matches every line, so none may be empty.
+ACCOUNT_NAME=$(/usr/bin/id -un)
+A78_NAME=$(/usr/bin/basename "$A78_FIXTURE")
+DMG_NAME=$(/usr/bin/basename "$DMG_AUDIO_FIXTURE")
+for NEEDLE in "$SCRATCH" "${HOME:-}" "$ACCOUNT_NAME" \
+    "$A78_NAME" "${A78_NAME%.*}" "$DMG_NAME" "${DMG_NAME%.*}"; do
+  if [ -z "$NEEDLE" ]; then
+    echo 'native video: refusing to scan with an empty leak needle' >&2
+    exit 2
   fi
+done
+LEAK_CATEGORY=
+
+# file_holds FILE NEEDLE [word]
+file_holds() {
+  HOLDS_STATUS=0
+  if [ "${3:-}" = word ]; then
+    LC_ALL=C /usr/bin/grep -a -F -w -q -e "$2" "$1" || HOLDS_STATUS=$?
+  else
+    LC_ALL=C /usr/bin/grep -a -F -q -e "$2" "$1" || HOLDS_STATUS=$?
+  fi
+  [ "$HOLDS_STATUS" -le 1 ] || fail_mode "could not scan $(/usr/bin/basename "$1")"
+  return "$HOLDS_STATUS"
+}
+
+# Published bytes. The account name is left out: a short user name can occur by
+# chance in compressed media.
+scan_artifact() {
+  LEAK_CATEGORY=
+  if file_holds "$1" "$SCRATCH"; then
+    LEAK_CATEGORY=leak-scratch
+  elif file_holds "$1" "$HOME"; then
+    LEAK_CATEGORY=leak-home
+  elif file_holds "$1" '/Users/'; then
+    LEAK_CATEGORY=leak-users-path
+  elif file_holds "$1" "$A78_NAME" || file_holds "$1" "${A78_NAME%.*}" ||
+      file_holds "$1" "$DMG_NAME" || file_holds "$1" "${DMG_NAME%.*}"; then
+    LEAK_CATEGORY=leak-content
+  fi
+  [ -z "$LEAK_CATEGORY" ]
+}
+
+# Result and progress evidence.
+scan_evidence() {
+  scan_artifact "$1" || return 1
+  if file_holds "$1" "$ACCOUNT_NAME" word; then
+    LEAK_CATEGORY=leak-account
+  fi
+  [ -z "$LEAK_CATEGORY" ]
+}
+
+assert_artifact_clean() {
+  scan_artifact "$1" ||
+    fail_mode "$(/usr/bin/basename "$1"): $LEAK_CATEGORY"
+}
+
+assert_no_path_leak() {
+  for EVIDENCE in "$1" "$1.progress"; do
+    scan_evidence "$EVIDENCE" ||
+      fail_mode "$(/usr/bin/basename "$EVIDENCE"): $LEAK_CATEGORY"
+  done
 }
 
 assert_video_name() {
@@ -274,6 +330,17 @@ probe_value() {
   printf '%s\n' "$PV_LINE" | /usr/bin/sed -n "s/.*[ ]$PV_KEY=\([^ ]*\).*/\1/p"
 }
 
+probe_line_reports_no_metadata() {
+  LEAK_CATEGORY=
+  [ "$(probe_value "$1" metadata)" = none ] || LEAK_CATEGORY=probe-metadata
+  [ -z "$LEAK_CATEGORY" ]
+}
+
+assert_probe_metadata_none() {
+  probe_line_reports_no_metadata "$1" ||
+    fail_mode "$(/usr/bin/basename "$PR_FILE"): $LEAK_CATEGORY"
+}
+
 probe_dmg() {
   PR_FILE=$1
   PR_LINE=$("$PROBE" --probe "$PR_FILE") ||
@@ -282,6 +349,8 @@ probe_dmg() {
     *"result=pass"*) ;;
     *) fail_mode "probe did not pass for $PR_FILE" ;;
   esac
+  assert_probe_metadata_none "$PR_LINE"
+  assert_artifact_clean "$PR_FILE"
   [ "$(probe_value "$PR_LINE" video_tracks)" = 1 ] ||
     fail_mode 'probe video track count is not one'
   [ "$(probe_value "$PR_LINE" audio_tracks)" = 1 ] ||
@@ -309,6 +378,8 @@ probe_a78() {
     *"result=pass"*) ;;
     *) fail_mode "probe did not pass for $PR_FILE" ;;
   esac
+  assert_probe_metadata_none "$PR_LINE"
+  assert_artifact_clean "$PR_FILE"
   PV_FRAMES=$(probe_value "$PR_LINE" frames)
   PV_SAMPLES=$(probe_value "$PR_LINE" samples)
   PV_CHANNELS=$(probe_value "$PR_LINE" channels)
@@ -654,6 +725,42 @@ run_a78_cadence() {
   assert_progress 'video-test: cadence saved name='
 }
 
+# Each scan must reject a deliberate violation and accept the unmodified copy.
+expect_leak() {
+  if "$1" "$2"; then
+    fail_mode "injected violation was accepted, expected $3"
+  fi
+  [ "$LEAK_CATEGORY" = "$3" ] ||
+    fail_mode "injected violation reported $LEAK_CATEGORY, expected $3"
+}
+
+run_leak_controls() {
+  CURRENT_MODE=leak-controls
+  CONTROLS=$SCRATCH/controls
+  /bin/mkdir -p "$CONTROLS"
+  PUBLISHED=$(mp4_names "$SCRATCH/root-paused")
+
+  /bin/cp "$PUBLISHED" "$CONTROLS/artifact.mp4"
+  assert_artifact_clean "$CONTROLS/artifact.mp4"
+  printf '%s' "$HOME" >> "$CONTROLS/artifact.mp4"
+  expect_leak scan_artifact "$CONTROLS/artifact.mp4" leak-home
+
+  /bin/cp "$SCRATCH/result-paused.txt" "$CONTROLS/result.txt"
+  scan_evidence "$CONTROLS/result.txt" ||
+    fail_mode "clean result copy was rejected: $LEAK_CATEGORY"
+  printf '%s\n' "$DMG_NAME" >> "$CONTROLS/result.txt"
+  expect_leak scan_evidence "$CONTROLS/result.txt" leak-content
+
+  PR_LINE=$("$PROBE" --probe "$PUBLISHED") || fail_mode 'probe rejected the control'
+  probe_line_reports_no_metadata "$PR_LINE" ||
+    fail_mode "clean probe line was rejected: $LEAK_CATEGORY"
+  TAGGED=$(printf '%s\n' "$PR_LINE" |
+    /usr/bin/sed 's/ metadata=none/ metadata=com.apple.quicktime.title/')
+  [ "$TAGGED" != "$PR_LINE" ] || fail_mode 'probe control was not modified'
+  expect_leak probe_line_reports_no_metadata "$TAGGED" probe-metadata
+  printf 'native_video: leak-controls=pass\n'
+}
+
 run_start_stop
 run_a78_cadence
 run_paused
@@ -671,6 +778,7 @@ run_replacement
 run_replacement_starting
 run_replacement_failure
 run_replacement_superseded
+run_leak_controls
 
 [ "$JOURNEYS_RUN" -eq 17 ] ||
   fail_mode "executed $JOURNEYS_RUN journeys, expected 17"
