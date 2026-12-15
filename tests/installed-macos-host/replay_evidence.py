@@ -73,6 +73,19 @@ _EVENT_TYPES = {
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
+class ReplayAdvanceOutOfRange(ValueError):
+    """Expose only validated, bounded fields from a rejected event."""
+
+    def __init__(self, event_type: str, event_seq: int,
+                 advance: int, final_advance: int) -> None:
+        super().__init__("event-guest_advance_id")
+        safe_advance = str(advance) if advance <= MAX_EVENT_COUNT else "over-limit"
+        self.diagnostic = (
+            f"event_type={event_type} event_seq={event_seq} "
+            f"guest_advance_id={safe_advance} final_advance={final_advance}"
+        )
+
+
 def default_definition() -> dict[str, Any]:
     """Return the fixture-owned deterministic NROM scenario."""
     return {
@@ -246,7 +259,7 @@ def _validate_event_stream(events: Any, scenario: dict[str, Any],
             if value is not None and (type(value) is not int or value <= 0):
                 raise ValueError("event-" + field)
         if guest is not None and guest > final_advance:
-            raise ValueError("event-guest_advance_id")
+            raise ReplayAdvanceOutOfRange(event_type, expected_seq, guest, final_advance)
         if event_type.startswith("render-"):
             if guest is None or frame != guest or callback is None:
                 raise ValueError("event-render-identity")

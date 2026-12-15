@@ -966,6 +966,35 @@ class ReplayEvidenceContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "event-guest_advance_id"):
             replay_evidence.validate_capture_evidence(capture, definition)
 
+    def test_late_invalidation_rejects_advance_past_final_checkpoint(self):
+        definition = replay_evidence.default_definition()
+        capture, _ = complete_capture_evidence(definition)
+        replay_evidence.validate_capture_evidence(capture, definition)
+        last = capture["events"][-1]
+        final_advance = definition["steps"][-1]["through_advance"]
+        late = {
+            "event_type": "invalidation-scheduled",
+            "event_seq": last["event_seq"] + 1,
+            "monotonic_ns": last["monotonic_ns"] + 1,
+            "guest_advance_id": final_advance + 1,
+            "guest_frame_sequence": final_advance + 1,
+            "host_callback_id": last["host_callback_id"] + 1,
+        }
+        capture["events"].append(late)
+        with self.assertRaisesRegex(
+            replay_evidence.ReplayAdvanceOutOfRange, "event-guest_advance_id"
+        ) as rejected:
+            replay_evidence.validate_capture_evidence(capture, definition)
+        self.assertEqual(
+            rejected.exception.diagnostic,
+            f"event_type=invalidation-scheduled event_seq={late['event_seq']} "
+            f"guest_advance_id={final_advance + 1} final_advance={final_advance}",
+        )
+        late["guest_advance_id"] = 10**30
+        with self.assertRaises(replay_evidence.ReplayAdvanceOutOfRange) as oversized:
+            replay_evidence.validate_capture_evidence(capture, definition)
+        self.assertIn("guest_advance_id=over-limit", oversized.exception.diagnostic)
+
     def test_duplicate_event_sequence_is_rejected(self):
         definition = replay_evidence.default_definition()
         capture, _ = complete_capture_evidence(definition)

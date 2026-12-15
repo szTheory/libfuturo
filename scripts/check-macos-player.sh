@@ -980,7 +980,9 @@ except (OSError, ValueError, TypeError, UnicodeError) as error:
               len(error.args) == 1 and isinstance(error.args[0], str) and
               error.args[0].replace("-", "").replace("_", "").isalnum()
               else type(error).__name__.lower())
-    print("replay_capture: status=invalid reason=" + reason, file=sys.stderr)
+    detail = (f" {error.diagnostic}"
+              if isinstance(error, module.ReplayAdvanceOutOfRange) else "")
+    print(f"replay_capture: status=invalid reason={reason}{detail}", file=sys.stderr)
     events, frames, capture_status = [], [], "incomplete"
 consumer_ok = consumer is not None and module._boundary_valid(
     consumer, "consumer", definition, release

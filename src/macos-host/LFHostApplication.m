@@ -8329,19 +8329,6 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   return entries.count;
 }
 
-- (BOOL)screenshotRootHasPartialFile {
-  NSURL *root = [self screenshotDestinationDirectoryURL];
-  NSArray<NSString *> *entries = [[NSFileManager defaultManager]
-      contentsOfDirectoryAtPath:root.path
-                          error:nil];
-  for (NSString *name in entries) {
-    if ([name hasSuffix:@".partial"]) {
-      return YES;
-    }
-  }
-  return NO;
-}
-
 - (void)setScreenshotRevealRecorderForTesting:
     (void (^)(NSString *))recorder {
   _screenshotRevealRecorder = [recorder copy];
@@ -9896,8 +9883,11 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                 (double)UINT64_C(1000000000)
           : 0.0;
   if (phaseElapsed >= 15.0) {
-    [self failScreenshotTestAtPhase:_screenshotTestPhase
-                             detail:@"phase-timeout"];
+    NSString *detail =
+        self.testScreenshotMode == LFHostTestScreenshotModeUnwritable &&
+            _screenshotTestPhase == 2U
+        ? @"frame-progress-timeout" : @"phase-timeout";
+    [self failScreenshotTestAtPhase:_screenshotTestPhase detail:detail];
     return;
   }
   switch (self.testScreenshotMode) {
@@ -10194,6 +10184,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       return;
     }
     case LFHostTestScreenshotModeUnwritable: {
+      NSString *expectedStatus =
+          @"Screenshot unavailable: folder could not be written";
       if (_screenshotTestPhase == 0U) {
         if (![self canTakeScreenshot] || _latestPresentedFrame == nil) {
           return;
@@ -10212,21 +10204,34 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
             _transientStatusText == nil) {
           return;
         }
+        if (![_transientStatusText isEqualToString:expectedStatus] ||
+            ![[self lastAccessibilityAnnouncementForTest]
+                isEqualToString:expectedStatus] ||
+            [self lastAccessibilityAnnouncementPriorityForTest] !=
+                NSAccessibilityPriorityHigh) {
+          [self failScreenshotTestAtPhase:1U detail:@"failure-announcement"];
+          return;
+        }
+        // The transient footer can clear while we wait for more frames.
+        // Keep the original deadline for the failure and recovery together.
+        _screenshotTestPhase = 2U;
+      }
+      if (_screenshotTestPhase == 2U) {
+        if (!_screenshotRevealButton.hidden) {
+          [self failScreenshotTestAtPhase:2U detail:@"failure-reveal-visible"];
+          return;
+        }
+        if ([self screenshotRootEntryCount] != 0U) {
+          [self failScreenshotTestAtPhase:2U detail:@"failure-output-present"];
+          return;
+        }
+        if (![self canOperateGame]) {
+          [self failScreenshotTestAtPhase:2U detail:@"failure-game-inoperable"];
+          return;
+        }
         const uint64_t finalSequence =
             _latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U;
-        if (![_transientStatusText
-                isEqualToString:
-                    @"Screenshot unavailable: folder could not be written"] ||
-            ![[self lastAccessibilityAnnouncementForTest]
-                isEqualToString:_transientStatusText] ||
-            [self lastAccessibilityAnnouncementPriorityForTest] !=
-                NSAccessibilityPriorityHigh ||
-            !_screenshotRevealButton.hidden ||
-            [self screenshotPNGNamesInRoot].count != 0U ||
-            [self screenshotRootHasPartialFile] ||
-            finalSequence < _screenshotTestSequenceBefore + 2U ||
-            ![self canOperateGame]) {
-          [self failScreenshotTestAtPhase:1U detail:@"failure-evidence"];
+        if (finalSequence < _screenshotTestSequenceBefore + 2U) {
           return;
         }
         lf_append_test_progress([NSString
@@ -10235,7 +10240,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                              @"operable=yes message=%@\n",
                              (unsigned long long)(finalSequence -
                                                   _screenshotTestSequenceBefore),
-                             _transientStatusText]);
+                             expectedStatus]);
         [self finishScreenshotTestWithSuccess:YES];
         return;
       }
@@ -13756,9 +13761,13 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                 replaySession == observedSelf->_session;
             if (!replaySessionMatches) {
               observedSelf->_testNESReplayFailed = YES;
-            } else if (observedSelf->_testNESReplayGuestCompleted &&
-                event != LFHostSessionEventFrameInvalidationScheduled) {
-              return;
+            } else if (observedSelf->_testNESReplayGuestCompleted) {
+              // The session can continue while AppKit captures the final
+              // checkpoint. Keep its invalidation, then ignore later frames.
+              if (event != LFHostSessionEventFrameInvalidationScheduled ||
+                  frame.sequence > observedSelf->_testNESReplayAdvanceOrdinal) {
+                return;
+              }
             }
             switch (event) {
               case LFHostSessionEventAdvanceStarted: {
