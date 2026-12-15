@@ -48,6 +48,7 @@ STATUS=$SCRATCH/supervisor-status
 SUPERVISOR_PID=
 SUPERVISOR_SEQUENCE=0
 CURRENT_MODE=
+CURRENT_RESULT=
 DELETE_FAILURE_NAME=
 # Count every journey runner invocation exactly once. The recovery-seed setup
 # launch calls launch_mode directly and is intentionally not counted.
@@ -60,6 +61,11 @@ SAVE_DEFAULTS_SUITE=
 
 fail_mode() {
   printf 'native_diagnostics: fail mode=%s detail=%s\n' "$CURRENT_MODE" "$1" >&2
+  # The app's progress log names the failed journey phase; scratch is not
+  # uploaded from CI, so print it with the failure.
+  if [ -n "$CURRENT_RESULT" ] && [ -f "$CURRENT_RESULT.progress" ]; then
+    /bin/cat "$CURRENT_RESULT.progress" >&2
+  fi
   exit 1
 }
 
@@ -198,6 +204,7 @@ launch_supervisor() {
   CONTENT=$4
   DEFAULTS_SUITE=$5
   CURRENT_MODE=$MODE
+  CURRENT_RESULT=$RESULT
   SUPERVISOR_PID=
   : > "$STATUS"
   set -- --test-diagnostics "$MODE" \
@@ -306,7 +313,9 @@ wait_for_result() {
     if [ -f "$STATUS" ] && native_smoke_read_supervisor_state "$STATUS"; then
       case "$smoke_supervisor_state" in
         terminated)
-          fail_mode 'app terminated before writing its result'
+          # The app writes its result and then quits, so it can do both after
+          # the check above. Termination is final; look once more.
+          [ -f "$RESULT" ] || fail_mode 'app terminated before writing its result'
           ;;
         unknown)
           fail_mode 'supervisor reported an unknown app state'

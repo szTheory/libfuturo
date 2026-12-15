@@ -42,10 +42,15 @@ STATUS=$SCRATCH/supervisor-status
 SUPERVISOR_PID=
 SUPERVISOR_SEQUENCE=0
 CURRENT_MODE=
+CURRENT_RESULT=
 JOURNEYS_RUN=0
 
 fail_mode() {
   printf 'native_screenshot: fail mode=%s detail=%s\n' "$CURRENT_MODE" "$1" >&2
+  # The app's progress log names the failed journey phase; print it here.
+  if [ -n "$CURRENT_RESULT" ] && [ -f "$CURRENT_RESULT.progress" ]; then
+    /bin/cat "$CURRENT_RESULT.progress" >&2
+  fi
   exit 1
 }
 
@@ -154,6 +159,7 @@ launch_mode() {
   ROOT=$2
   RESULT=$3
   CURRENT_MODE=$MODE
+  CURRENT_RESULT=$RESULT
   SUPERVISOR_PID=
   : > "$STATUS"
   set -- --content "$CONTENT_PATH" \
@@ -178,7 +184,11 @@ wait_for_result() {
   while [ ! -f "$RESULT" ] && [ "$ATTEMPT" -lt 300 ]; do
     if [ -f "$STATUS" ] && native_smoke_read_supervisor_state "$STATUS"; then
       case "$smoke_supervisor_state" in
-        terminated) fail_mode 'app terminated before writing its result' ;;
+        terminated)
+          # The app writes its result and then quits, so it can do both after
+          # the check above. Termination is final; look once more.
+          [ -f "$RESULT" ] || fail_mode 'app terminated before writing its result'
+          ;;
         unknown) fail_mode 'supervisor reported an unknown app state' ;;
       esac
     fi
