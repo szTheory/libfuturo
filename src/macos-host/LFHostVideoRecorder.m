@@ -27,14 +27,15 @@ static const NSUInteger kLFHostVideoRecorderNESOutputFrames = 800U;
 static const NSUInteger kLFHostVideoRecorderMaximumDimension = 1024U;
 static const NSUInteger kLFHostVideoRecorderSizeCheckIntervalFrames = 60U;
 static const NSUInteger kLFHostVideoRecorderMaximumBasenameAttempts = 1000U;
-/* Live recording waits up to ~4 s for the encoder to accept a frame before
-   dropping it; an appended frame is only ever late, never fatal, so a loaded
-   machine or slow storage should not cost frames. */
+/* Append retries are attempts about 1 ms apart. Timer coalescing on the
+   utility queue can stretch each to several milliseconds, so the budgets are
+   counts, not promised durations. Live recording retries for a long time before
+   dropping a frame; an appended frame is only ever late, never fatal, so a
+   loaded machine or slow storage should not cost frames. */
 static const NSUInteger kLFHostVideoRecorderLiveAppendRetryLimit = 4000U;
-/* The finalize drain must stay well inside the finish timeout, so it uses a
-   shorter per-append budget (~0.5 s). Bounded by
-   lf_drainRingForFinalize, the total finalize wait can then never exceed the
-   finalize timeout. */
+/* Once a stop is claimed every append uses a shorter budget, and after this
+   fraction of the finalize timeout, measured from the claim, each gets a single
+   attempt. The timeout itself runs on its own queue from the claim. */
 static const NSUInteger kLFHostVideoRecorderFinalizeAppendRetryLimit = 500U;
 static const double kLFHostVideoRecorderFinalizeDrainTimeoutFraction = 0.5;
 /* Silence owed for dropped audio is written in pieces of at most 100 ms. */
@@ -172,6 +173,8 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
   /* Counts recordings on this instance, so a timer or writer completion left
      over from an earlier one cannot resolve the current one. */
   uint64_t _cycle;
+  /* Monotonic time after which a claimed recording stops retrying appends. */
+  uint64_t _claimDeadline;
   NSError *_finalizeError;
   NSError *_terminalError;
   LFHostVideoRecorderStopCompletion _stopCompletion;
@@ -615,6 +618,10 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     return;
   }
 #endif
+  uint64_t cycle = 0U;
+  @synchronized(self) {
+    cycle = _cycle;
+  }
   while (YES) {
     NSArray<LFHostVideoRecorderRecord *> *batch = nil;
     @synchronized(self) {
@@ -625,8 +632,24 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
       batch = [_ring copy];
       [_ring removeAllObjects];
     }
-    for (LFHostVideoRecorderRecord *record in batch) {
-      if (![self lf_processRecord:record finalizing:NO]) {
+    for (NSUInteger index = 0U; index < batch.count; ++index) {
+      @synchronized(self) {
+        if (cycle != _cycle) {
+          return;
+        }
+        if (_terminalReason != LFHostVideoRecordingStopReasonNone) {
+          /* Stopped from outside: the finalize drain, which is bounded, takes
+             the rest in order. */
+          [_ring replaceObjectsInRange:NSMakeRange(0U, 0U)
+                  withObjectsFromArray:
+                      [batch subarrayWithRange:NSMakeRange(
+                                                   index,
+                                                   batch.count - index)]];
+          _drainScheduled = NO;
+          return;
+        }
+      }
+      if (![self lf_processRecord:batch[index] finalizing:NO]) {
         return;
       }
     }
@@ -661,10 +684,12 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
    frames. */
 - (BOOL)lf_processRecord:(LFHostVideoRecorderRecord *)record
               finalizing:(BOOL)finalizing {
+  uint64_t cycle = 0U;
   @synchronized(self) {
     if (_writer == nil || _finalizeResolved) {
       return NO;
     }
+    cycle = _cycle;
   }
 
   BOOL writeFailure = NO;
@@ -680,7 +705,8 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
   if (writeFailure || diskFull) {
     [self lf_claimFailureWithCode:diskFull
                                      ? LFHostVideoRecorderErrorNotEnoughSpace
-                                     : LFHostVideoRecorderErrorWriteFailed];
+                                     : LFHostVideoRecorderErrorWriteFailed
+                        cycle:cycle];
     return NO;
   }
 
@@ -763,7 +789,8 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
       }
       return YES;
     }
-    [self lf_claimFailureWithCode:LFHostVideoRecorderErrorWriteFailed];
+    [self lf_claimFailureWithCode:LFHostVideoRecorderErrorWriteFailed
+                            cycle:cycle];
     return NO;
   }
 
@@ -778,7 +805,8 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
                      dropped:&audioDropped
                   finalizing:finalizing];
     if (!audioAppended && !audioDropped) {
-      [self lf_claimFailureWithCode:LFHostVideoRecorderErrorWriteFailed];
+      [self lf_claimFailureWithCode:LFHostVideoRecorderErrorWriteFailed
+                              cycle:cycle];
       return NO;
     }
   }
@@ -788,6 +816,9 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
      this same presentation time and be refused. The encoder closes gaps in
      audio presentation times, so a dropped packet is owed as silence. */
   @synchronized(self) {
+    if (cycle != _cycle) {
+      return NO;
+    }
     _lastVideoPTS = videoPTS;
     _hasLastVideoPTS = YES;
     if (channelCount > 0U) {
@@ -806,7 +837,8 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
   double elapsed = [self lf_recordedSeconds];
   if (elapsed >= _configuration.durationLimitSeconds) {
     (void)[self lf_claimTerminalReason:LFHostVideoRecordingStopReasonDurationLimit
-                                 error:nil];
+                                 error:nil
+                                 cycle:cycle];
     return NO;
   }
 
@@ -819,7 +851,8 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     uint64_t bytes = [self lf_stagingBytes];
     if (bytes >= _configuration.sizeLimitBytes) {
       (void)[self lf_claimTerminalReason:LFHostVideoRecordingStopReasonSizeLimit
-                                   error:nil];
+                                   error:nil
+                                   cycle:cycle];
       return NO;
     }
   }
@@ -833,10 +866,9 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
   if (dropped != NULL) {
     *dropped = NO;
   }
-  const NSUInteger limit =
-      finalizing ? kLFHostVideoRecorderFinalizeAppendRetryLimit
-                 : kLFHostVideoRecorderLiveAppendRetryLimit;
-  for (NSUInteger attempt = 0U; attempt < limit; ++attempt) {
+  NSUInteger shortAttempts = 0U;
+  for (NSUInteger attempt = 0U;
+       attempt < kLFHostVideoRecorderLiveAppendRetryLimit; ++attempt) {
     BOOL wasDropped = NO;
     if ([_writer appendSurface:surface
               presentationTime:presentationTime
@@ -847,6 +879,10 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
       return NO;
     }
     (void)usleep(1000U);
+    if (![self lf_mayRetryAppendFinalizing:finalizing
+                             shortAttempts:&shortAttempts]) {
+      break;
+    }
   }
   if (dropped != NULL) {
     *dropped = YES;
@@ -862,10 +898,9 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
   if (dropped != NULL) {
     *dropped = NO;
   }
-  const NSUInteger limit =
-      finalizing ? kLFHostVideoRecorderFinalizeAppendRetryLimit
-                 : kLFHostVideoRecorderLiveAppendRetryLimit;
-  for (NSUInteger attempt = 0U; attempt < limit; ++attempt) {
+  NSUInteger shortAttempts = 0U;
+  for (NSUInteger attempt = 0U;
+       attempt < kLFHostVideoRecorderLiveAppendRetryLimit; ++attempt) {
     BOOL wasDropped = NO;
     if ([_writer appendAudioSamples:samples
                          frameCount:frameCount
@@ -877,11 +912,36 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
       return NO;
     }
     (void)usleep(1000U);
+    if (![self lf_mayRetryAppendFinalizing:finalizing
+                             shortAttempts:&shortAttempts]) {
+      break;
+    }
   }
   if (dropped != NULL) {
     *dropped = YES;
   }
   return NO;
+}
+
+/* Decides, after a refused append, whether to try again. */
+- (BOOL)lf_mayRetryAppendFinalizing:(BOOL)finalizing
+                      shortAttempts:(NSUInteger *)shortAttempts {
+  BOOL claimed = NO;
+  uint64_t deadline = 0U;
+  @synchronized(self) {
+    if (_finalizeResolved) {
+      return NO;
+    }
+    claimed = _terminalReason != LFHostVideoRecordingStopReasonNone;
+    deadline = _claimDeadline;
+  }
+  if (claimed && clock_gettime_nsec_np(CLOCK_UPTIME_RAW) >= deadline) {
+    return NO;
+  }
+  if (!finalizing && !claimed) {
+    return YES;
+  }
+  return ++*shortAttempts < kLFHostVideoRecorderFinalizeAppendRetryLimit;
 }
 
 /* Writes the silence owed for dropped packets, ending where the timeline now
@@ -954,9 +1014,7 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     }
   }
   if (acceptedRecording) {
-    dispatch_async(_queue, ^{
-      [self lf_finalizeIfNeeded];
-    });
+    [self lf_beginFinalize];
     return;
   }
   if (pendingStart) {
@@ -980,9 +1038,11 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
 }
 
 - (BOOL)lf_claimTerminalReason:(LFHostVideoRecordingStopReason)reason
-                         error:(NSError *)error {
+                         error:(NSError *)error
+                         cycle:(uint64_t)cycle {
   @synchronized(self) {
-    if (_terminalReason != LFHostVideoRecordingStopReasonNone) {
+    if (cycle != _cycle ||
+        _terminalReason != LFHostVideoRecordingStopReasonNone) {
       return NO;
     }
     _terminalReason = reason;
@@ -993,20 +1053,47 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
       _finalizeError = error;
     }
   }
-  dispatch_async(_queue, ^{
-    [self lf_finalizeIfNeeded];
-  });
+  [self lf_beginFinalize];
   return YES;
 }
 
-- (void)lf_claimFailureWithCode:(LFHostVideoRecorderErrorCode)code {
+- (void)lf_claimFailureWithCode:(LFHostVideoRecorderErrorCode)code
+                          cycle:(uint64_t)cycle {
   (void)[self lf_claimTerminalReason:LFHostVideoRecordingStopReasonFailure
-                               error:lf_video_recorder_error(code)];
+                               error:lf_video_recorder_error(code)
+                               cycle:cycle];
 }
 
-- (void)lf_finalizeIfNeeded {
+/* Follows a claim on an accepted recording: arms the finalize timeout at once,
+   off the video queue, which may be busy, and queues the finalize work. */
+- (void)lf_beginFinalize {
+  uint64_t cycle = 0U;
+  NSTimeInterval timeout = _configuration.finalizeTimeoutSeconds;
   @synchronized(self) {
-    if (_finalizeStarted) {
+    cycle = _cycle;
+#if defined(LF_MACOS_HOST_TESTING)
+    if (_forceFinalizeTimeout) {
+      timeout = 0.05;
+    }
+#endif
+    _claimDeadline =
+        clock_gettime_nsec_np(CLOCK_UPTIME_RAW) +
+        (uint64_t)(timeout * kLFHostVideoRecorderFinalizeDrainTimeoutFraction *
+                   (double)NSEC_PER_SEC);
+  }
+  dispatch_after(
+      dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC)),
+      dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+        [self lf_finalizeTimedOutForCycle:cycle];
+      });
+  dispatch_async(_queue, ^{
+    [self lf_finalizeIfNeededForCycle:cycle];
+  });
+}
+
+- (void)lf_finalizeIfNeededForCycle:(uint64_t)cycle {
+  @synchronized(self) {
+    if (cycle != _cycle || _finalizeStarted || _finalizeResolved) {
       return;
     }
     _finalizeStarted = YES;
@@ -1022,15 +1109,8 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
   }
 #endif
 
-  /* Arm the finish timeout before the drain. The drain is separately bounded,
-     but starting the clock first keeps the overall finalize window honest when
-     the encoder is slow to accept its last records. */
   BOOL failFinish = NO;
   BOOL forceTimeout = NO;
-  uint64_t cycle = 0U;
-  @synchronized(self) {
-    cycle = _cycle;
-  }
 #if defined(LF_MACOS_HOST_TESTING)
   @synchronized(self) {
     failFinish = _finishFailure;
@@ -1038,17 +1118,6 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     forceTimeout = _forceFinalizeTimeout;
   }
 #endif
-  NSTimeInterval timeout = _configuration.finalizeTimeoutSeconds;
-#if defined(LF_MACOS_HOST_TESTING)
-  if (forceTimeout) {
-    timeout = 0.05;
-  }
-#endif
-  dispatch_after(
-      dispatch_time(DISPATCH_TIME_NOW, (int64_t)(timeout * NSEC_PER_SEC)),
-      _queue, ^{
-        [self lf_finalizeTimedOutForCycle:cycle];
-      });
 
   [self lf_drainRingForFinalize];
 

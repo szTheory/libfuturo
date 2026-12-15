@@ -1285,6 +1285,74 @@ static BOOL lf_test_timeout_and_late(NSString *root) {
   return YES;
 }
 
+/* The finalize timeout runs from the stop request, even when the video queue is
+   still busy. */
+static BOOL lf_test_timeout_with_busy_queue(NSString *root) {
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
+  configuration.finalizeTimeoutSeconds = 1.0;
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "busy-queue: recorder");
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0), "busy-queue: start");
+  lf_feed_frames(recorder, 0U, 10U, 800U, 1U);
+  [recorder setFinalizeDelayForTesting:3.0];
+  LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 2.5),
+           "busy-queue: terminal result while the queue is held");
+  LF_CHECK(sink.terminalError.code == LFHostVideoRecorderErrorFinalizeTimeout,
+           "busy-queue: timeout error");
+  /* Let the held finalize resume; it must add nothing. */
+  (void)lf_wait_until(^BOOL {
+    return NO;
+  }, 3.0);
+  LF_CHECK(sink.terminalCount == 1U && sink.stopCount == 1U,
+           "busy-queue: one delivery");
+  NSArray<NSString *> *contents = [[NSFileManager defaultManager]
+      contentsOfDirectoryAtPath:root
+                          error:nil];
+  LF_CHECK(contents.count == 0U, "busy-queue: nothing left");
+  return YES;
+}
+
+/* A stop during a stalled live drain must not wait out the live retry budget
+   for every record already taken from the ring. */
+static BOOL lf_test_stop_during_stalled_drain(NSString *root) {
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "stalled-stop: recorder");
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0), "stalled-stop: start");
+  lf_feed_frames(recorder, 0U, 1U, 800U, 1U);
+  LF_CHECK(lf_wait_until(^BOOL {
+    return recorder.snapshot.elapsedFrames >= 800U;
+  }, 10.0), "stalled-stop: first record appended");
+
+  [LFHostVideoWriter setAppendDropCountForTesting:1000000U];
+  for (NSUInteger frame = 1U; frame <= 6U; ++frame) {
+    lf_append_audio_record(recorder, frame);
+  }
+  (void)lf_wait_until(^BOOL {
+    return NO;
+  }, 0.3);
+  const BOOL delivered =
+      lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 9.0);
+  [LFHostVideoWriter setAppendDropCountForTesting:0U];
+  LF_CHECK(delivered, "stalled-stop: finished inside the finalize timeout");
+  LF_CHECK(sink.terminalURL != nil && sink.terminalError == nil,
+           "stalled-stop: what was recorded is published");
+  LF_CHECK(!lf_has_partial(root), "stalled-stop: no partial");
+  return YES;
+}
+
 static BOOL lf_test_stop_limit_race(NSString *root) {
   LFHostVideoRecorderConfiguration *configuration =
       lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
@@ -1700,6 +1768,8 @@ static BOOL lf_run_all(void) {
   LF_RUN(lf_test_writer_completion_failure(caseRoot));
   LF_RUN(lf_test_publish_failure(caseRoot));
   LF_RUN(lf_test_timeout_and_late(caseRoot));
+  LF_RUN(lf_test_timeout_with_busy_queue(caseRoot));
+  LF_RUN(lf_test_stop_during_stalled_drain(caseRoot));
   LF_RUN(lf_test_stop_limit_race(caseRoot));
   LF_RUN(lf_test_pending_start(caseRoot, LFHostVideoRecordingStopReasonQuit,
                                "pend-quit: pending start cancelled"));
@@ -1738,7 +1808,8 @@ int main(void) {
                   "duration=pass size=pass "
                   "destination=pass start-failure=pass finish-failure=pass "
                   "completion-failure=pass publish-failure=pass "
-                  "timeout=pass race=pass pending-quit=pass "
+                  "timeout=pass busy-queue=pass stalled-stop=pass race=pass "
+                  "pending-quit=pass "
                   "pending-replacement=pass empty=pass disk-full=pass "
                   "write-failure=pass off-main=pass terminal-matrix=pass "
                   "result=pass\n");

@@ -595,7 +595,9 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
 
 - (void)markInputsFinished {
   [self lf_performSync:^{
-    if (!self->_started) {
+    /* Marking a cancelled writer's inputs raises. */
+    if (!self->_started || self->_finishing ||
+        self->_writer.status != AVAssetWriterStatusWriting) {
       return;
     }
     [self->_videoInput markAsFinished];
