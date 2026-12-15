@@ -86,12 +86,12 @@ static BOOL lf_capture_surface_is_valid(LFDisplaySurface *surface) {
   return YES;
 }
 
-/* Stages, fsyncs, and publishes one PNG under the first free neutral name.
-   Never overwrites an existing file and never leaves staging behind. */
 static void lf_capture_unlock_staging(const int *descriptor) {
   LFHostCaptureFilesUnlockStaging(*descriptor);
 }
 
+/* Stages, fsyncs, and publishes one PNG under the first free neutral name.
+   Never overwrites an existing file and never leaves staging behind. */
 static BOOL lf_capture_publish(NSData *pngData, NSString *directoryPath,
                                NSString *profileToken, BOOL failWithNoSpace,
                                BOOL failWithWrite,
