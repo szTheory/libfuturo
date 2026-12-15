@@ -31,6 +31,7 @@ static void *kLFHostVideoWriterQueueKey = &kLFHostVideoWriterQueueKey;
 #if defined(LF_MACOS_HOST_TESTING)
 static volatile int gLFHostVideoWriterAppendFailure = 0;
 static volatile int gLFHostVideoWriterAppendDropCount = 0;
+static volatile int gLFHostVideoWriterAudioAppendDropCount = 0;
 static volatile int gLFHostVideoWriterFinishFailure = 0;
 static volatile int gLFHostVideoWriterFinishTimeout = 0;
 static volatile int gLFHostVideoWriterOmitColorProperties = 0;
@@ -513,6 +514,18 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
   forceDrop =
       __atomic_exchange_n(&gLFHostVideoWriterAppendFailure, 0,
                           __ATOMIC_RELAXED) != 0;
+  if (!forceDrop) {
+    int remaining = __atomic_load_n(&gLFHostVideoWriterAudioAppendDropCount,
+                                    __ATOMIC_RELAXED);
+    while (remaining > 0) {
+      if (__atomic_compare_exchange_n(&gLFHostVideoWriterAudioAppendDropCount,
+                                      &remaining, remaining - 1, 0,
+                                      __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
+        forceDrop = YES;
+        break;
+      }
+    }
+  }
 #endif
   if (forceDrop || !_audioInput.isReadyForMoreMediaData) {
     if (dropped != NULL) {
@@ -655,6 +668,12 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
 
 + (void)setAppendDropCountForTesting:(NSUInteger)dropCount {
   __atomic_store_n(&gLFHostVideoWriterAppendDropCount,
+                   (int)MIN(dropCount, (NSUInteger)INT_MAX),
+                   __ATOMIC_RELAXED);
+}
+
++ (void)setAudioAppendDropCountForTesting:(NSUInteger)dropCount {
+  __atomic_store_n(&gLFHostVideoWriterAudioAppendDropCount,
                    (int)MIN(dropCount, (NSUInteger)INT_MAX),
                    __ATOMIC_RELAXED);
 }

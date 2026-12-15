@@ -149,6 +149,9 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples;
 - (void)setLateFinishDeliveryForTesting:(BOOL)deliverLate;
 /* Leaves appended records queued so a test can drive the finalize drain. */
 - (void)setDeferLiveDrainForTesting:(BOOL)defer;
+/* One-shot: the next record after an accepted one reuses the last accepted
+   presentation time, which no public input can produce. */
+- (void)setStalePresentationTimeForTesting:(BOOL)stale;
 #endif
 
 @end

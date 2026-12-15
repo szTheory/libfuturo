@@ -198,6 +198,7 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
   NSTimeInterval _startSetupDelay;
   NSTimeInterval _finalizeDelay;
   BOOL _deferLiveDrain;
+  BOOL _stalePresentationTime;
 #endif
 }
 
@@ -724,6 +725,15 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
       audioFrames = frameCount;
     }
   }
+
+#if defined(LF_MACOS_HOST_TESTING)
+  @synchronized(self) {
+    if (_stalePresentationTime && _hasLastVideoPTS) {
+      videoPTS = _lastVideoPTS;
+      _stalePresentationTime = NO;
+    }
+  }
+#endif
 
   if (_hasLastVideoPTS && CMTimeCompare(videoPTS, _lastVideoPTS) <= 0) {
     @synchronized(self) {
@@ -1296,6 +1306,12 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
 - (void)setDeferLiveDrainForTesting:(BOOL)defer {
   @synchronized(self) {
     _deferLiveDrain = defer;
+  }
+}
+
+- (void)setStalePresentationTimeForTesting:(BOOL)stale {
+  @synchronized(self) {
+    _stalePresentationTime = stale;
   }
 }
 #endif

@@ -823,6 +823,185 @@ static BOOL lf_test_finalize_backpressure(NSString *root) {
   return YES;
 }
 
+#pragma mark - Audio-side backpressure and stale timestamps
+
+static void lf_append_audio_record(LFHostVideoRecorder *recorder,
+                                   NSUInteger frame) {
+  [recorder appendFrame:lf_frame(frame, 800U)
+           audioSamples:lf_pcm(frame, 800U, 1U)
+   audioCapacitySamples:800U];
+}
+
+/* A live audio append retries through backpressure that exceeds the finalize
+   budget, and neither drops the packet nor stalls the timeline. */
+static BOOL lf_test_live_audio_backpressure(NSString *root) {
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "live-audio-backpressure: recorder");
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0), "live-audio-backpressure: start");
+
+  [LFHostVideoWriter setAudioAppendDropCountForTesting:700U];
+  lf_append_audio_record(recorder, 0U);
+  LF_CHECK(lf_wait_until(^BOOL {
+    return recorder.snapshot.elapsedFrames >= 800U ||
+           recorder.snapshot.droppedAudioPackets > 0U ||
+           recorder.snapshot.terminalReason !=
+               LFHostVideoRecordingStopReasonNone;
+  }, 10.0), "live-audio-backpressure: drain resolves");
+  LF_CHECK(recorder.snapshot.elapsedFrames >= 800U,
+           "live-audio-backpressure: timeline advanced");
+  LF_CHECK(recorder.snapshot.droppedFrames == 0U,
+           "live-audio-backpressure: no frame dropped");
+  LF_CHECK(recorder.snapshot.droppedAudioPackets == 0U,
+           "live-audio-backpressure: no audio packet dropped");
+  LF_CHECK(recorder.snapshot.terminalReason ==
+               LFHostVideoRecordingStopReasonNone,
+           "live-audio-backpressure: still recording");
+
+  LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 60.0),
+           "live-audio-backpressure: stop");
+  LF_CHECK(lf_wait_finished(recorder, 60.0),
+           "live-audio-backpressure: finished");
+  LF_CHECK(sink.terminalURL != nil, "live-audio-backpressure: published URL");
+  [LFHostVideoWriter setAudioAppendDropCountForTesting:0U];
+  return YES;
+}
+
+/* The finalize drain's short budget is exhausted by the second record's audio:
+   one packet is counted as dropped, the timeline still advances, and one file
+   is published without that packet. */
+static BOOL lf_test_finalize_audio_backpressure(NSString *root) {
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "finalize-audio-backpressure: recorder");
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0),
+           "finalize-audio-backpressure: start");
+
+  lf_append_audio_record(recorder, 0U);
+  LF_CHECK(lf_wait_until(^BOOL {
+    return recorder.snapshot.elapsedFrames >= 800U;
+  }, 10.0), "finalize-audio-backpressure: first record appended");
+  /* Let the live drain observe an empty ring before deferring it. */
+  (void)lf_wait_until(^BOOL {
+    return NO;
+  }, 0.2);
+  [recorder setDeferLiveDrainForTesting:YES];
+  [LFHostVideoWriter setAudioAppendDropCountForTesting:700U];
+  lf_append_audio_record(recorder, 1U);
+  LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 60.0),
+           "finalize-audio-backpressure: stop");
+  LF_CHECK(lf_wait_finished(recorder, 60.0),
+           "finalize-audio-backpressure: finished");
+  [LFHostVideoWriter setAudioAppendDropCountForTesting:0U];
+  LF_CHECK(sink.terminalCount == 1U,
+           "finalize-audio-backpressure: one terminal");
+  LF_CHECK(recorder.snapshot.droppedAudioPackets == 1U,
+           "finalize-audio-backpressure: one dropped audio packet");
+  LF_CHECK(recorder.snapshot.droppedFrames == 0U,
+           "finalize-audio-backpressure: no dropped frame");
+  LF_CHECK(recorder.snapshot.elapsedFrames >= 1600U,
+           "finalize-audio-backpressure: timeline advanced");
+  LF_CHECK(sink.terminalURL != nil,
+           "finalize-audio-backpressure: published URL");
+  LF_CHECK(!lf_has_partial(root), "finalize-audio-backpressure: no partial");
+  LFMediaInfo media = {0};
+  LF_CHECK(lf_read_media(sink.terminalURL, 1U, &media),
+           "finalize-audio-backpressure: probe");
+  LF_CHECK(media.frames == 2U, "finalize-audio-backpressure: two frames");
+  LF_CHECK(media.samples == 800U,
+           "finalize-audio-backpressure: one packet short");
+  return YES;
+}
+
+/* With no complete audio/video pair, a dropped first packet publishes nothing:
+   the first sample is never marked accepted. */
+static BOOL lf_test_first_audio_drop(NSString *root) {
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "first-audio-drop: recorder");
+  [recorder setDeferLiveDrainForTesting:YES];
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0), "first-audio-drop: start");
+
+  [LFHostVideoWriter setAudioAppendDropCountForTesting:700U];
+  lf_append_audio_record(recorder, 0U);
+  LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 60.0),
+           "first-audio-drop: stop");
+  LF_CHECK(lf_wait_finished(recorder, 60.0), "first-audio-drop: finished");
+  [LFHostVideoWriter setAudioAppendDropCountForTesting:0U];
+  LF_CHECK(sink.terminalCount == 1U, "first-audio-drop: one terminal");
+  LF_CHECK(recorder.snapshot.droppedAudioPackets == 1U,
+           "first-audio-drop: one dropped audio packet");
+  LF_CHECK(!recorder.snapshot.firstSampleAccepted,
+           "first-audio-drop: first sample not accepted");
+  LF_CHECK(sink.terminalURL == nil, "first-audio-drop: no publication");
+  LF_CHECK(sink.terminalError != nil, "first-audio-drop: failure delivered");
+  LF_CHECK(!lf_has_partial(root), "first-audio-drop: no partial");
+  return YES;
+}
+
+/* A record whose presentation time does not increase never reaches the writer,
+   and the next increasing record still appends. */
+static BOOL lf_test_stale_pts(NSString *root) {
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "stale-pts: recorder");
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0), "stale-pts: start");
+
+  lf_append_audio_record(recorder, 0U);
+  LF_CHECK(lf_wait_until(^BOOL {
+    return recorder.snapshot.elapsedFrames >= 800U;
+  }, 10.0), "stale-pts: first record appended");
+  [recorder setStalePresentationTimeForTesting:YES];
+  lf_append_audio_record(recorder, 1U);
+  LF_CHECK(lf_wait_until(^BOOL {
+    return recorder.snapshot.droppedFrames > 0U ||
+           recorder.snapshot.elapsedFrames >= 1600U;
+  }, 10.0), "stale-pts: second record resolves");
+  LF_CHECK(recorder.snapshot.droppedFrames == 1U,
+           "stale-pts: stale record dropped");
+  LF_CHECK(recorder.snapshot.elapsedFrames == 800U,
+           "stale-pts: timeline unmoved by the stale record");
+  lf_append_audio_record(recorder, 2U);
+  LF_CHECK(lf_wait_until(^BOOL {
+    return recorder.snapshot.elapsedFrames >= 1600U;
+  }, 10.0), "stale-pts: following record appended");
+
+  LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 60.0),
+           "stale-pts: stop");
+  LF_CHECK(lf_wait_finished(recorder, 60.0), "stale-pts: finished");
+  LF_CHECK(recorder.snapshot.droppedFrames == 1U,
+           "stale-pts: one dropped frame");
+  LFMediaInfo media = {0};
+  LF_CHECK(lf_read_media(sink.terminalURL, 1U, &media), "stale-pts: probe");
+  LF_CHECK(media.frames == 2U, "stale-pts: two frames");
+  LF_CHECK(media.samples == 1600U, "stale-pts: two packets");
+  return YES;
+}
+
 #pragma mark - Task 3: bounds, failures, pending start
 
 static BOOL lf_test_duration_limit(NSString *root) {
@@ -1165,6 +1344,10 @@ static BOOL lf_run_all(void) {
   LF_RUN(lf_test_zero_sample_skip(caseRoot));
   LF_RUN(lf_test_live_backpressure(caseRoot));
   LF_RUN(lf_test_finalize_backpressure(caseRoot));
+  LF_RUN(lf_test_live_audio_backpressure(caseRoot));
+  LF_RUN(lf_test_finalize_audio_backpressure(caseRoot));
+  LF_RUN(lf_test_first_audio_drop(caseRoot));
+  LF_RUN(lf_test_stale_pts(caseRoot));
   LF_RUN(lf_test_duration_limit(caseRoot));
   LF_RUN(lf_test_size_limit(caseRoot));
   LF_RUN(lf_test_unwritable_destination(caseRoot));
@@ -1199,6 +1382,9 @@ int main(void) {
                   "repeat-stop=pass a78=pass dmg=pass pal=pass nes=pass "
                   "no-audio=pass zero-sample=pass "
                   "live-backpressure=pass finalize-backpressure=pass "
+                  "live-audio-backpressure=pass "
+                  "finalize-audio-backpressure=pass first-audio-drop=pass "
+                  "stale-pts=pass "
                   "duration=pass size=pass "
                   "destination=pass start-failure=pass finish-failure=pass "
                   "timeout=pass race=pass pending-quit=pass "

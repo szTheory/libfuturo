@@ -80,6 +80,9 @@ typedef void (^LFHostVideoWriterFinishCompletion)(NSError *_Nullable error);
 /* Forces the next dropCount surface appends to take the not-ready drop path,
    so a caller can prove it retries through sustained encoder backpressure. */
 + (void)setAppendDropCountForTesting:(NSUInteger)dropCount;
+/* Forces the next dropCount audio appends to take the not-ready drop path.
+   Separate from the surface counter, which the video path consumes first. */
++ (void)setAudioAppendDropCountForTesting:(NSUInteger)dropCount;
 /* Delivers a FinishFailed completion without calling finishWriting. */
 + (void)setFinishFailureForTesting:(BOOL)failNextFinish;
 /* Delivers a bounded failure completion without calling finishWriting. */
