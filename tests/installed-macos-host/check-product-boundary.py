@@ -95,11 +95,15 @@ REQUIRED_DIAGNOSTICS_COPY = (
     "Stop video recording before starting diagnostics",
     "(10-minute limit reached)",
     "(2 GB limit reached)",
-    "Video recording",
     "Video recording paused",
-    "elapsed",
+    "%@ elapsed",
     "● Recording",
     "● Diagnostics: Recording",
+)
+# Labels that are substrings of other copy ("Video recording paused"), so only a
+# complete NUL-delimited literal proves they are still present.
+REQUIRED_WHOLE_LITERALS = (
+    "Video recording",
 )
 REQUIRED_DIAGNOSTICS_SELECTORS = (
     "toggleDiagnostics:",
@@ -639,6 +643,10 @@ def inspect_product_behavior(executable: Path, binary_strings: bytes,
         require(binary_contains(literal_bytes, copy),
                 "binary-diagnostics-copy",
                 f"approved diagnostics copy is missing: {copy}")
+    for copy in REQUIRED_WHOLE_LITERALS:
+        require(b"\0" + copy.encode("utf-8") + b"\0" in literal_bytes,
+                "binary-diagnostics-copy",
+                f"approved diagnostics copy is missing: {copy}")
     for selector in REQUIRED_DIAGNOSTICS_SELECTORS:
         require(binary_contains(literal_bytes, selector),
                 "binary-diagnostics-selector",
@@ -1151,6 +1159,17 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
         expect_mutation(bundle, profile, "missing diagnostics copy",
                         "binary-diagnostics-copy",
                         product_binary.replace(b"Start Diagnostics", b""))
+        mutation_count += 1
+
+        expect_mutation(bundle, profile, "missing elapsed value copy",
+                        "binary-diagnostics-copy",
+                        strip_binary_literal(product_binary, "%@ elapsed"))
+        mutation_count += 1
+
+        # Only the standalone label: the longer paused label stays.
+        expect_mutation(bundle, profile, "missing recording label",
+                        "binary-diagnostics-copy",
+                        product_binary.replace(b"\0Video recording\0", b"\0"))
         mutation_count += 1
 
         expect_mutation(bundle, profile, "stripped diagnostics selector",
