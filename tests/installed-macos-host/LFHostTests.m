@@ -3269,8 +3269,10 @@ static int run_pal_profile_lifecycle_test(const char *fixtureArgument) {
       loadFailure != nil &&
       pal_open_attempt(loadFailure, invalidPath, &opened, &errorCode) &&
       !opened && errorCode == LFHostSessionErrorLoad &&
-      [loadTrace count:@"host.instance.created"] == 1U &&
-      [loadTrace count:@"host.instance.destroyed"] == 1U &&
+      /* Content that cannot match the selected profile is refused before any
+         core instance exists. */
+      [loadTrace count:@"host.instance.created"] == 0U &&
+      [loadTrace count:@"host.instance.destroyed"] == 0U &&
       [loadTrace count:@"host.advance.started"] == 0U &&
       [loadTrace count:@"host.buffers.released"] == 1U;
   NSError *removeError = nil;
