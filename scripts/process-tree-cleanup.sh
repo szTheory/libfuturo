@@ -8,6 +8,15 @@ lf_process_tree_start() {
     *) lf_start_restore_monitor=0 ;;
   esac
   set -m
+  # Without job control the child would share this shell's process group, and
+  # group cleanup would silently miss it. Refuse to start instead.
+  case $- in
+    *m*) ;;
+    *)
+      echo 'process-tree cleanup: this shell cannot create process groups; run under bash' >&2
+      exit 125
+      ;;
+  esac
   "$@" &
   LF_PROCESS_TREE_ROOT=$!
   if [ "$lf_start_restore_monitor" -eq 0 ]; then

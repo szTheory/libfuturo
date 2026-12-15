@@ -1,5 +1,8 @@
 #!/bin/sh
 set -eu
+# Process-group cleanup needs job control without a terminal. bash provides it;
+# dash, Ubuntu's /bin/sh, silently turns it off.
+[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 MODE=${1---smoke}
 if [ "$MODE" != "--smoke" ] && [ "$MODE" != "--save-restart" ] &&
    [ "$MODE" != "--fresh-process-snapshot" ] &&

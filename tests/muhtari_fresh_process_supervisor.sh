@@ -1,5 +1,8 @@
 #!/bin/sh
 set -u
+# Process-group cleanup needs job control without a terminal. bash provides it;
+# dash, Ubuntu's /bin/sh, silently turns it off.
+[ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 consumer=${1:-}
