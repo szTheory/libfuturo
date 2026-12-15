@@ -369,8 +369,8 @@ They do not qualify another source revision, compiler, platform, hosted CI,
 hardware, or browser execution. The four-process battery save/recovery journey
 from the Phase 6 fixture passed on this local profile. This does not qualify
 other joystick behavior, platform coverage, or the other environments listed
-above. The core remains linked in-process, and software release `0.1.0` remains
-unpublished.
+above. The core remains linked in-process. Software release `v0.1.0` was
+published as a source release on 2026-12-11, with no binary assets.
 
 The native qualification above is limited to the exact local build and moved
 installation exercised by its recorded public consumer. It does not qualify

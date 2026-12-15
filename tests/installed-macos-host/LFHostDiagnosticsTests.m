@@ -70,7 +70,7 @@ static NSString *lf_test_create_root(void) {
 static LFHostDiagnostics *lf_test_writer(NSString *root, NSError **error) {
   return [[LFHostDiagnostics alloc]
       initWithRootURL:[NSURL fileURLWithPath:root isDirectory:YES]
-           appVersion:@"0.1.0"
+           appVersion:@"0.2.0"
              buildRev:@"abcdef0"
       profileIdentity:lf_test_profile_identity()
           contentKind:@"user-selected"
@@ -119,7 +119,7 @@ static LFHostDiagnostics *lf_test_failure_writer(
     NSUInteger byteLength, NSString *message, NSError **error) {
   return [[LFHostDiagnostics alloc]
       initWithFailureRootURL:[NSURL fileURLWithPath:root isDirectory:YES]
-                  appVersion:@"0.1.0"
+                  appVersion:@"0.2.0"
                     buildRev:@"abcdef0"
            attemptedProfile:@"auto"
                        stage:stage

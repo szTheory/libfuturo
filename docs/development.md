@@ -207,4 +207,5 @@ not establish general parser safety; its source exposes no native tick getter,
 and no battery recovery is demonstrated by this phase. `CORE-03` remains
 limited to the accepted finite Nesturbator exact-pin parser partition and
 load-preservation scope; exhaustive parser-input safety remains unqualified.
-Software release `0.1.0` remains unpublished.
+Software release `v0.1.0` was published as a source release on
+2026-12-11, with no binary assets.

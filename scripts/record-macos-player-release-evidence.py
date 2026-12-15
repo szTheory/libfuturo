@@ -19,7 +19,7 @@ from pathlib import Path
 PROFILE = "muhtari-ntsc-v1"
 EXPECTED_API = "7"
 EXPECTED_APP_ID = "org.libfuturo.player"
-EXPECTED_VERSION = "0.1.0"
+EXPECTED_VERSION = "0.2.0"
 EXECUTABLE = "libfuturo_player"
 NOTICE_PATHS = (
     "Resources/Notices/LibFuturo/LICENSE",
@@ -118,7 +118,7 @@ def signature_facts(app: Path) -> dict[str, object]:
 def collect_evidence(root: Path, output: Path) -> dict[str, object]:
     build = root / "build"
     app = build / "macos-player-product-only/libfuturo_player.app"
-    archive = build / "macos-player-artifacts/LibFuturo-0.1.0-local.zip"
+    archive = build / "macos-player-artifacts/LibFuturo-0.2.0-local.zip"
     sdk_cache = build / "macos-player-sdk/CMakeCache.txt"
     for required in (app, archive, sdk_cache):
         if not required.exists():

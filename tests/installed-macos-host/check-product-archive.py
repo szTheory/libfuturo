@@ -21,7 +21,7 @@ from pathlib import Path
 
 APP_NAME = "LibFuturo.app"
 EXPECTED_IDENTIFIER = "org.libfuturo.player"
-EXPECTED_VERSION = "0.1.0"
+EXPECTED_VERSION = "0.2.0"
 EXECUTABLE_NAME = "libfuturo_player"
 REQUIRED_NOTICES = (
     "Resources/Notices/LibFuturo/LICENSE",
@@ -531,14 +531,14 @@ def main() -> int:
                   f"expanded_bytes={expanded} result=pass")
         elif args.bundle is not None:
             inspect_bundle(args.bundle)
-            print("product_archive_bundle: identity=org.libfuturo.player version=0.1.0 "
+            print("product_archive_bundle: identity=org.libfuturo.player version=0.2.0 "
                   "architecture=arm64 notices=complete linked-artifacts=complete "
                   "test-surface=absent signature=integrity-only "
                   "evidence=local-development distribution=not-qualified result=pass")
         elif args.archive is not None:
             entries, expanded = inspect_archive(args.archive, args.scratch_root)
             print(f"product_archive: top_level={APP_NAME} entries={entries} "
-                  f"expanded_bytes={expanded} identity=org.libfuturo.player version=0.1.0 "
+                  f"expanded_bytes={expanded} identity=org.libfuturo.player version=0.2.0 "
                   "architecture=arm64 notices=complete linked-artifacts=complete "
                   "test-surface=absent signature=integrity-only "
                   "evidence=local-development distribution=not-qualified result=pass")
