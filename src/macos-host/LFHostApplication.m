@@ -1795,7 +1795,8 @@ cleanup:
                   activePanel:(nullable NSOpenPanel *)activePanel;
 #endif
 - (NSString *)audioFooterTextForMutedState:(BOOL)muted;
-- (NSString *)audioFooterTextByInsertingSegment:(NSString *)segment;
+- (NSString *)audioFooterTextByInsertingSegment:(NSString *)segment
+                                          muted:(BOOL)muted;
 - (CGFloat)maximumAudioFooterWidth;
 - (CGFloat)minimumMuteButtonWidth;
 - (CGFloat)minimumScreenshotRevealButtonWidth;
@@ -3123,8 +3124,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                                  status:(NSString *)status {
   return [NSString stringWithFormat:@"%@   %@", segment, status];
 }
-- (NSString *)audioFooterTextByInsertingSegment:(NSString *)segment {
-  NSString *base = [self audioFooterTextForMutedState:_audioMuted recording:NO];
+- (NSString *)audioFooterTextByInsertingSegment:(NSString *)segment
+                                          muted:(BOOL)muted {
+  NSString *base = [self audioFooterTextForMutedState:muted recording:NO];
   const NSRange audio = [base rangeOfString:@"Audio: "
                                     options:NSBackwardsSearch];
   if (audio.location == NSNotFound) {
@@ -3216,12 +3218,16 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       [self footerTextWithLiveSegment:@"● Recording Paused 10:00"
                                status:_transientStatusText];
   const CGFloat videoScreenshotWidth = ceil(_statusLabel.fittingSize.width);
-  _statusLabel.stringValue = [self
-      audioFooterTextByInsertingSegment:@"● Recording 10:00"];
-  const CGFloat videoRecordingWidth = ceil(_statusLabel.fittingSize.width);
-  _statusLabel.stringValue = [self
-      audioFooterTextByInsertingSegment:@"● Recording Paused 10:00"];
-  const CGFloat videoPausedWidth = ceil(_statusLabel.fittingSize.width);
+  /* Measure both mute states: the window's minimum width must not change when
+     the player mutes. */
+  CGFloat videoLiveWidth = 0.0;
+  for (NSString *segment in @[ @"● Recording 10:00", @"● Recording Paused 10:00" ]) {
+    for (NSNumber *muted in @[ @NO, @YES ]) {
+      _statusLabel.stringValue =
+          [self audioFooterTextByInsertingSegment:segment muted:muted.boolValue];
+      videoLiveWidth = MAX(videoLiveWidth, ceil(_statusLabel.fittingSize.width));
+    }
+  }
   _statusLabel.stringValue =
       @"Recording saved as LibFuturo-muhtari-ntsc-v1-20261212-153045.mp4 "
       @"(10-minute limit reached)";
@@ -3230,9 +3236,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   _statusLabel.stringValue = savedText;
   return MAX(MAX(MAX(onWidth, mutedWidth),
                  MAX(recordingWidth, videoScreenshotWidth)),
-             MAX(MAX(MAX(mutedRecordingWidth, screenshotWidth),
-                     videoRecordingWidth),
-                 MAX(videoPausedWidth, videoSavedWidth)));
+             MAX(MAX(mutedRecordingWidth, screenshotWidth),
+                 MAX(videoLiveWidth, videoSavedWidth)));
 }
 - (CGFloat)minimumMuteButtonWidth {
   if (_muteButton == nil) {
@@ -3299,7 +3304,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       plain = _transientStatusText != nil
                   ? [self footerTextWithLiveSegment:liveSegment
                                              status:_transientStatusText]
-                  : [self audioFooterTextByInsertingSegment:liveSegment];
+                  : [self audioFooterTextByInsertingSegment:liveSegment
+                                                    muted:_audioMuted];
       hasRedDot = YES;
       spokenLabel = _videoRecordingPaused ? @"Video recording paused"
                                           : @"Video recording";
@@ -10249,6 +10255,24 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
             !unmutedFooterFits ||
             !mutedWidthUnchanged ||
             !minimumWidthUnchanged) {
+          lf_append_test_progress([NSString
+              stringWithFormat:
+                  @"diagnostics-test: recording-start active=%d title=%d "
+                   "validated=%d footer=%d fits=%d,%d,%d "
+                   "width-unchanged=%d,%d screen=%.0f window=%.0f label=%.0f\n",
+                  _diagnosticsActive,
+                  [[self diagnosticsMenuTitleForTest]
+                      isEqualToString:@"Stop Diagnostics"],
+                  [self diagnosticsMenuValidatedForTest],
+                  footerDiagnostics.location != NSNotFound &&
+                      footerAudio.location != NSNotFound &&
+                      mutedDiagnostics.location != NSNotFound &&
+                      mutedAudio.location != NSNotFound,
+                  recordingFooterFits, mutedFooterFits, unmutedFooterFits,
+                  mutedWidthUnchanged, minimumWidthUnchanged,
+                  NSWidth(_window.screen.visibleFrame),
+                  NSWidth(_window.contentView.bounds),
+                  NSWidth(_statusLabel.frame)]);
           [self finishDiagnosticsTestWithSuccess:NO];
           return;
         }
