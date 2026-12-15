@@ -45,3 +45,19 @@ set(LF_GENEWHIP_QUALIFICATION_SHA256
   "312ac6a5f8e2d86ea9b65242a9a923d79278211827a6ded655da07c250bbfde4")
 # GW_API_VERSION in include/genewhip/genewhip.h and api_version in the archive metadata.json.
 set(LF_GENEWHIP_API_VERSION "6")
+
+# Shipped notice texts. The first five files are stored byte-for-byte as the
+# pinned upstream archives shipped them; the PROVENANCE-NOTE is LibFuturo-authored,
+# so its digest binds its content and editing it means updating this pin on purpose.
+set(LF_COGMASTER_LICENSE_SHA256
+  "7fab3464f2469a1510eb082b2c7de713aa0bcd4219e8ccca223313ce2857fdfe")
+set(LF_COGMASTER_THIRD_PARTY_NOTICES_SHA256
+  "576fb261d7670e888add7ad036a692ab65ff0c70aab88d7d7feb06c87843b1cc")
+set(LF_COGMASTER_PROVENANCE_NOTE_SHA256
+  "f642e3e8ad4852f286d3352ff08e5a866d00e52139615c743553311afd81393c")
+set(LF_GENEWHIP_LICENSE_SHA256
+  "b8e36e8389389d6bd3e76b1253cde60220aab9b2539b49e86f210a8a25a57139")
+set(LF_GENEWHIP_SINGLESTEPTESTS_LICENSE_SHA256
+  "9b9e332ee11019f131e945d40e20ab0c48b52921754dc03fe62cc85b579e6c61")
+set(LF_GENEWHIP_YMFM_NOTICE_SHA256
+  "10d443941f2ed0397beeab140c0f8acd2303f932168d74456982403aba85c4b1")
