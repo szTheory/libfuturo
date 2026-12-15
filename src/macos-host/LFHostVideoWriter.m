@@ -35,6 +35,7 @@ static volatile int gLFHostVideoWriterAudioAppendDropCount = 0;
 static volatile int gLFHostVideoWriterFinishFailure = 0;
 static volatile int gLFHostVideoWriterFinishTimeout = 0;
 static volatile int gLFHostVideoWriterOmitColorProperties = 0;
+static volatile int32_t gLFHostVideoWriterSampleRate = 48000;
 static void (^gLFHostVideoWriterWorkObserver)(BOOL isMainThread) = nil;
 #endif
 
@@ -116,6 +117,7 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
   NSUInteger _width;
   NSUInteger _height;
   NSUInteger _channelCount;
+  int32_t _sampleRate;
   BOOL _started;
   BOOL _finishing;
 }
@@ -179,6 +181,11 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
   _width = width;
   _height = height;
   _channelCount = channelCount;
+  _sampleRate = kLFHostVideoWriterSampleRate;
+#if defined(LF_MACOS_HOST_TESTING)
+  _sampleRate =
+      __atomic_load_n(&gLFHostVideoWriterSampleRate, __ATOMIC_RELAXED);
+#endif
 
   NSMutableDictionary *compression = [@{
     AVVideoAverageBitRateKey : @(2000000),
@@ -237,7 +244,7 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
   if (channelCount > 0U) {
     NSDictionary *audioSettings = @{
       AVFormatIDKey : @(kAudioFormatMPEG4AAC),
-      AVSampleRateKey : @(48000),
+      AVSampleRateKey : @(_sampleRate),
       AVNumberOfChannelsKey : @(channelCount),
       AVEncoderBitRateKey : @(channelCount == 1U ? 96000 : 160000),
     };
@@ -257,7 +264,7 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
     [_writer addInput:_audioInput];
 
     AudioStreamBasicDescription asbd = {0};
-    asbd.mSampleRate = 48000;
+    asbd.mSampleRate = (Float64)_sampleRate;
     asbd.mFormatID = kAudioFormatLinearPCM;
     asbd.mFormatFlags =
         kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked;
@@ -550,7 +557,7 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
   (void)CMBlockBufferReplaceDataBytes(samples.bytes, block, 0, byteCount);
 
   CMSampleTimingInfo timing = {
-      .duration = CMTimeMake(1, kLFHostVideoWriterSampleRate),
+      .duration = CMTimeMake(1, _sampleRate),
       .presentationTimeStamp = presentationTime,
       .decodeTimeStamp = kCMTimeInvalid,
   };
@@ -686,6 +693,10 @@ static BOOL lf_video_writer_clear_staging_path(NSString *stagingPath) {
 + (void)setFinishTimeoutForTesting:(BOOL)timeoutNextFinish {
   __atomic_store_n(&gLFHostVideoWriterFinishTimeout,
                    timeoutNextFinish ? 1 : 0, __ATOMIC_RELAXED);
+}
+
++ (void)setSampleRateForTesting:(int32_t)rate {
+  __atomic_store_n(&gLFHostVideoWriterSampleRate, rate, __ATOMIC_RELAXED);
 }
 
 + (void)setOmitColorPropertiesForTesting:(BOOL)omitColorProperties {

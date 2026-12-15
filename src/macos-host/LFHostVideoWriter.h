@@ -87,6 +87,8 @@ typedef void (^LFHostVideoWriterFinishCompletion)(NSError *_Nullable error);
 + (void)setFinishFailureForTesting:(BOOL)failNextFinish;
 /* Delivers a bounded failure completion without calling finishWriting. */
 + (void)setFinishTimeoutForTesting:(BOOL)timeoutNextFinish;
+/* Audio sample rate for writers created afterwards; 48000 until overridden. */
++ (void)setSampleRateForTesting:(int32_t)rate;
 /* Omits AVVideoColorPropertiesKey so the bytestream carries no BT.709 tags. */
 + (void)setOmitColorPropertiesForTesting:(BOOL)omitColorProperties;
 /* Runs at the start of append work with [NSThread isMainThread]. */

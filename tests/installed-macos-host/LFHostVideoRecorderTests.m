@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFDisplayAdapter.h"
+#import "LFHostVideoFixtures.h"
 #import "LFHostVideoProbe.h"
 #import "LFHostVideoRecorder.h"
 #import "LFHostVideoWriter.h"
@@ -23,13 +24,8 @@ static const char *gFailure = NULL;
     }                                                                       \
   } while (0)
 
-static const NSUInteger kWidth = 320U;
-static const NSUInteger kHeight = 242U;
-
-static const uint8_t kBars[6][3] = {
-    {255, 0, 0}, {0, 255, 0}, {0, 0, 255},
-    {255, 255, 0}, {0, 255, 255}, {255, 0, 255},
-};
+static const NSUInteger kWidth = LF_FIXTURE_WIDTH;
+static const NSUInteger kHeight = LF_FIXTURE_HEIGHT;
 
 #pragma mark - Harness
 
@@ -90,53 +86,10 @@ static NSString *lf_create_root(void) {
   return root;
 }
 
-static LFDisplaySurface *lf_surface(NSUInteger frame) {
-  const NSUInteger rowBytes = kWidth * 3U;
-  NSMutableData *rgb = [NSMutableData dataWithLength:rowBytes * kHeight];
-  uint8_t *bytes = rgb.mutableBytes;
-  for (NSUInteger y = 0U; y < kHeight; ++y) {
-    for (NSUInteger x = 0U; x < kWidth; ++x) {
-      const NSUInteger offset = y * rowBytes + x * 3U;
-      if (y < 8U) {
-        const uint8_t value = (uint8_t)((x + frame * 3U) & 0xFFU);
-        bytes[offset] = value;
-        bytes[offset + 1U] = value;
-        bytes[offset + 2U] = value;
-        continue;
-      }
-      NSUInteger bar = (x * 6U) / kWidth;
-      if (bar > 5U) {
-        bar = 5U;
-      }
-      bytes[offset] = kBars[bar][0];
-      bytes[offset + 1U] = kBars[bar][1];
-      bytes[offset + 2U] = kBars[bar][2];
-    }
-  }
-  return [LFDisplayAdapter surfaceForRGB24:rgb
-                                    width:kWidth
-                                   height:kHeight
-                                 rowBytes:rowBytes
-                               generation:(uint64_t)(frame + 1U)];
-}
-
 static NSData *lf_pcm(NSUInteger frame, NSUInteger framesPerFrame,
                       NSUInteger channels) {
-  const NSUInteger globalStart = frame * framesPerFrame;
-  NSMutableData *pcm = [NSMutableData
-      dataWithLength:framesPerFrame * channels * sizeof(int16_t)];
-  int16_t *samples = pcm.mutableBytes;
-  for (NSUInteger index = 0U; index < framesPerFrame; ++index) {
-    const double seconds =
-        (double)(globalStart + index) / 48000.0;
-    const double value =
-        sin(2.0 * 3.14159265358979323846 * 440.0 * seconds) * 12000.0;
-    samples[index * channels] = (int16_t)value;
-    for (NSUInteger channel = 1U; channel < channels; ++channel) {
-      samples[index * channels + channel] = 0;
-    }
-  }
-  return pcm;
+  return lf_fixture_pcm(frame, framesPerFrame, channels, 48000.0,
+                        LFHostVideoFixtureMutationNone);
 }
 
 static LFHostFrame *lf_frame(NSUInteger frame, NSUInteger producedSamples) {
@@ -145,7 +98,8 @@ static LFHostFrame *lf_frame(NSUInteger frame, NSUInteger producedSamples) {
                 sequence:(uint64_t)(frame + 1U)
      audioProducedSamples:producedSamples
                rawIndices:[NSData data]
-            displaySurface:lf_surface(frame)];
+            displaySurface:lf_fixture_surface(
+                               frame, LFHostVideoFixtureMutationNone)];
 }
 
 static LFHostVideoRecorderConfiguration *lf_config(NSString *root,
@@ -521,6 +475,18 @@ static BOOL lf_run_audio_profile(NSString *root, NSUInteger channels,
   LF_CHECK(sink.terminalCount == 1U, label);
   NSURL *published = sink.terminalURL;
   LF_CHECK(published != nil, label);
+  /* The published file carries the fixture's corners and channel levels. */
+  LFHostVideoProbeExpectation expectation = lf_expectation(channels);
+  expectation.pixels = kLFFixturePixels;
+  expectation.pixelCount = LF_FIXTURE_PIXEL_COUNT;
+  expectation.expectedPeakLeft = LF_FIXTURE_PEAK_LEFT;
+  if (channels == 2U) {
+    expectation.expectedPeakRight = LF_FIXTURE_PEAK_RIGHT;
+  }
+  expectation.peakTolerance = LF_FIXTURE_PEAK_TOLERANCE;
+  LFHostVideoProbeResult result;
+  LF_CHECK(lf_probe_published(published, &expectation, &result), label);
+  LF_CHECK(fabs(result.firstVideoPTS) < 1.0e-6, label);
   LFMediaInfo media = {0};
   LF_CHECK(lf_read_media(published, channels, &media), label);
   LF_CHECK(media.videoTracks == 1U, label);

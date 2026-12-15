@@ -3,11 +3,10 @@
  * Test-only command line for LFHostVideoProbe. It never opens a `.partial`
  * staging path and prints only a basename, never a directory.
  */
-#import "LFDisplayAdapter.h"
+#import "LFHostVideoFixtures.h"
 #import "LFHostVideoProbe.h"
-#import "LFHostVideoWriter.h"
 
-#import <CoreMedia/CoreMedia.h>
+#import <AVFoundation/AVFoundation.h>
 
 #include <math.h>
 #include <stdio.h>
@@ -92,111 +91,40 @@ static BOOL lf_parse_expectation(int argc, const char *argv[],
   return YES;
 }
 
-static uint8_t lf_bar_value(NSUInteger bar, NSUInteger channel) {
-  static const uint8_t kBars[6][3] = {
-      {255, 0, 0}, {0, 255, 0}, {0, 0, 255},
-      {255, 255, 0}, {0, 255, 255}, {255, 0, 255},
-  };
-  return kBars[bar % 6U][channel % 3U];
-}
-
-static BOOL lf_write_self_test(NSString *root, NSString *finalPath) {
-  NSString *stagingPath =
-      [root stringByAppendingPathComponent:@".self-test.mp4.partial"];
-  NSError *error = nil;
-  LFHostVideoWriter *writer = [[LFHostVideoWriter alloc]
-      initWithStagingURL:[NSURL fileURLWithPath:stagingPath isDirectory:NO]
-                   width:320U
-                  height:242U
-            channelCount:1U
-              nominalFPS:60
-                   error:&error];
-  if (writer == nil) {
+/* Copies the control through a passthrough export that adds one metadata item,
+   then requires the probe to reject the copy and only the copy. */
+static BOOL lf_calibrate_metadata(NSString *controlPath, NSString *taggedPath,
+                                  const LFHostVideoProbeExpectation *expected) {
+  AVURLAsset *asset = [AVURLAsset
+      URLAssetWithURL:[NSURL fileURLWithPath:controlPath isDirectory:NO]
+              options:nil];
+  AVAssetExportSession *session = [[AVAssetExportSession alloc]
+      initWithAsset:asset
+         presetName:AVAssetExportPresetPassthrough];
+  if (session == nil) {
     return NO;
   }
-  const NSUInteger rowBytes = 320U * 3U;
-  for (NSUInteger frame = 0U; frame < 120U; ++frame) {
-    NSMutableData *rgb = [NSMutableData dataWithLength:rowBytes * 242U];
-    uint8_t *bytes = rgb.mutableBytes;
-    for (NSUInteger y = 0U; y < 242U; ++y) {
-      for (NSUInteger x = 0U; x < 320U; ++x) {
-        const NSUInteger offset = y * rowBytes + x * 3U;
-        const NSUInteger bar = (x * 6U) / 320U;
-        bytes[offset] = lf_bar_value(bar, 0U);
-        bytes[offset + 1U] = lf_bar_value(bar, 1U);
-        bytes[offset + 2U] = lf_bar_value(bar, 2U);
-      }
-    }
-    LFDisplaySurface *surface = [LFDisplayAdapter surfaceForRGB24:rgb
-                                                           width:320U
-                                                          height:242U
-                                                        rowBytes:rowBytes
-                                                      generation:(uint64_t)(
-                                                                     frame +
-                                                                     1U)];
-    NSMutableData *pcm =
-        [NSMutableData dataWithLength:800U * sizeof(int16_t)];
-    int16_t *samples = pcm.mutableBytes;
-    for (NSUInteger index = 0U; index < 800U; ++index) {
-      const double seconds =
-          (double)(frame * 800U + index) / 48000.0;
-      samples[index] = (int16_t)(
-          sin(2.0 * 3.14159265358979323846 * 440.0 * seconds) * 12000.0);
-    }
-    const CMTime time = CMTimeMake((int64_t)(frame * 800U), 48000);
-    BOOL appended = NO;
-    for (NSUInteger attempt = 0U; attempt < 4000U && !appended; ++attempt) {
-      BOOL dropped = NO;
-      appended = [writer appendSurface:surface
-                     presentationTime:time
-                              dropped:&dropped];
-      if (!appended && !dropped) {
-        return NO;
-      }
-      if (!appended) {
-        (void)usleep(1000U);
-      }
-    }
-    if (!appended) {
-      return NO;
-    }
-    BOOL audioAppended = NO;
-    for (NSUInteger attempt = 0U; attempt < 4000U && !audioAppended;
-         ++attempt) {
-      BOOL dropped = NO;
-      audioAppended = [writer appendAudioSamples:pcm
-                                      frameCount:800U
-                                presentationTime:time
-                                         dropped:&dropped];
-      if (!audioAppended && !dropped) {
-        return NO;
-      }
-      if (!audioAppended) {
-        (void)usleep(1000U);
-      }
-    }
-    if (!audioAppended) {
-      return NO;
-    }
-  }
-  [writer markInputsFinished];
+  AVMutableMetadataItem *item = [[AVMutableMetadataItem alloc] init];
+  item.identifier = AVMetadataCommonIdentifierTitle;
+  item.value = @"calibration";
+  session.metadata = @[ item ];
+  session.outputURL = [NSURL fileURLWithPath:taggedPath isDirectory:NO];
+  session.outputFileType = AVFileTypeMPEG4;
   dispatch_semaphore_t semaphore = dispatch_semaphore_create(0);
-  __block BOOL finished = NO;
-  [writer finishWithCompletion:^(NSError *finishError) {
-    finished = finishError == nil;
+  [session exportAsynchronouslyWithCompletionHandler:^{
     dispatch_semaphore_signal(semaphore);
   }];
   if (dispatch_semaphore_wait(
           semaphore,
-          dispatch_time(DISPATCH_TIME_NOW, (int64_t)(60.0 * NSEC_PER_SEC))) !=
-      0) {
+          dispatch_time(DISPATCH_TIME_NOW, (int64_t)(30.0 * NSEC_PER_SEC))) !=
+          0 ||
+      session.status != AVAssetExportSessionStatusCompleted) {
+    (void)fprintf(stderr, "mutation metadata: did not export\n");
     return NO;
   }
-  if (!finished) {
-    return NO;
-  }
-  return renamex_np(stagingPath.fileSystemRepresentation,
-                    finalPath.fileSystemRepresentation, RENAME_EXCL) == 0;
+  return lf_fixture_expect_rejection(taggedPath, expected,
+                                     LFHostVideoProbeFailureMetadata,
+                                     "metadata");
 }
 
 static BOOL lf_run_self_test(void) {
@@ -209,19 +137,17 @@ static BOOL lf_run_self_test(void) {
   }
   (void)chmod(root.fileSystemRepresentation, 0700);
   NSString *finalPath = [root stringByAppendingPathComponent:@"probe.mp4"];
-  const BOOL wrote = lf_write_self_test(root, finalPath);
-  LFHostVideoProbeExpectation expectation =
-      LFHostVideoProbeDefaultExpectation();
-  expectation.width = 320U;
-  expectation.height = 242U;
-  expectation.expectedFrames = 120U;
-  expectation.expectedChannels = 1U;
-  expectation.expectedSamples = 96000U;
-  expectation.parityToleranceSeconds = 1.0 / 60.0 + 1.0e-6;
-  expectation.requireEmptyMetadata = YES;
-  const BOOL probed = wrote && lf_probe_file(finalPath, &expectation);
+  const LFHostVideoProbeExpectation expectation = lf_fixture_expectation(120U);
+  const BOOL passed =
+      lf_fixture_encode(
+          [root stringByAppendingPathComponent:@".probe.mp4.partial"],
+          finalPath, 2U, 120U, LFHostVideoFixtureMutationNone) &&
+      lf_probe_file(finalPath, &expectation) && lf_fixture_calibrate(root) &&
+      lf_calibrate_metadata(
+          finalPath, [root stringByAppendingPathComponent:@"tagged.mp4"],
+          &expectation);
   [[NSFileManager defaultManager] removeItemAtPath:root error:nil];
-  return probed;
+  return passed;
 }
 
 int main(int argc, const char *argv[]) {
