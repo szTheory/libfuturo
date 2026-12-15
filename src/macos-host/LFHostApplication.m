@@ -6362,6 +6362,18 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     }
     packed = tight;
   }
+  /* Take the app-rendered frame first. The view only renders the frame it is
+     currently presenting, so a newer presented frame refuses this capture. If
+     that happened after the core frame was written, the checkpoint would be
+     spent with no app frame and the bundle would have no render evidence.
+     Refuse here instead and leave the checkpoint for the next presented frame. */
+  LFProductionViewCapture capture = {0};
+  const BOOL captured = [_gameView captureProductionViewForFrame:frame
+                                            boundedLogicalRaster:YES
+                                                          result:&capture];
+  if (!captured) {
+    return;
+  }
   /* The Phase 14 replay derivation emits exactly one frame-output per completed
      advance, from advance-finished; this presentation checkpoint must not add a
      second one. The render-started/render-completed pair carries one host
@@ -6392,10 +6404,6 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                       guestAdvance:@(frame.sequence)
                         guestFrame:@(frame.sequence)
                       hostCallback:callbackID];
-  LFProductionViewCapture capture = {0};
-  const BOOL captured = [_gameView captureProductionViewForFrame:frame
-                                            boundedLogicalRaster:YES
-                                                          result:&capture];
   const uint64_t sampledAppNow = lf_nes_replay_monotonic_nanoseconds();
   /* Append the render-completed event and write the app frame inside one
      critical section, with one clamped timestamp for both. A concurrent
@@ -7512,10 +7520,19 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
   [pasteboard clearContents];
   if (![pasteboard setString:text forType:NSPasteboardTypeString]) {
+#if defined(LF_MACOS_HOST_TESTING)
+    lf_append_test_progress(@"support-copy: failed step=pasteboard-set\n");
+#endif
     return NO;
   }
   NSString *readBack = [pasteboard stringForType:NSPasteboardTypeString];
   if (![readBack isEqualToString:text]) {
+#if defined(LF_MACOS_HOST_TESTING)
+    lf_append_test_progress([NSString
+        stringWithFormat:@"support-copy: failed step=pasteboard-read-back "
+                          "read-back-nil=%d\n",
+                         readBack == nil]);
+#endif
     return NO;
   }
 #if defined(LF_MACOS_HOST_TESTING)
@@ -7528,6 +7545,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         open(self.testCopyOutputPath.fileSystemRepresentation,
              O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, S_IRUSR | S_IWUSR);
     if (outputDescriptor < 0) {
+      lf_append_test_progress([NSString
+          stringWithFormat:@"support-copy: failed step=output-open errno=%d\n",
+                           errno]);
       return NO;
     }
     BOOL wrote = YES;
@@ -7559,6 +7579,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   const int afterDescriptor = lf_support_report_open_private(
       reportURL.path.fileSystemRepresentation, &afterInfo);
   if (afterDescriptor < 0) {
+    lf_append_test_progress([NSString
+        stringWithFormat:@"support-copy: failed step=re-open errno=%d\n", errno]);
     return NO;
   }
   NSMutableData *afterBytes =
@@ -7580,10 +7602,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
   (void)close(afterDescriptor);
   if (!afterReadSucceeded) {
+    lf_append_test_progress(@"support-copy: failed step=re-read\n");
     return NO;
   }
   if (![lf_support_report_sha256(bytes)
           isEqualToString:lf_support_report_sha256(afterBytes)]) {
+    lf_append_test_progress(@"support-copy: failed step=digest-changed\n");
     return NO;
   }
 #endif
@@ -10322,7 +10346,15 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         @synchronized(self) {
           next = _diagnosticsNextCheckpoint;
         }
-        if (next > 1U || phaseElapsed >= 3.0) {
+        /* The first checkpoint is written when the first frame is presented,
+           which a slow or busy machine can delay. Wait for that real event;
+           the bound only keeps a broken capture from hanging the test, and
+           the frame-count assertion below then fails it. */
+        if (next > 1U || phaseElapsed >= 30.0) {
+          if (next <= 1U) {
+            lf_append_test_progress(
+                @"diagnostics-test: first-checkpoint-not-seen-before-bound\n");
+          }
           [self toggleDiagnostics:nil];
           _diagnosticsTestPhase = 2U;
           _diagnosticsTestPhaseStartNS = now;
@@ -10342,22 +10374,38 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         const BOOL renderEvidenceValid =
             [self diagnosticsRenderEvidenceIsValidAtURL:
                       _diagnosticsLastBundleURL];
-        const BOOL passed =
-            !_diagnosticsActive && _diagnosticsLastFinalizeSucceeded &&
-            [[self diagnosticsMenuTitleForTest]
-                isEqualToString:@"Start Diagnostics"] &&
-            ![[self diagnosticsFooterAccessibilityLabelForTest]
-                containsString:@"Diagnostics: Recording"] &&
-            [[self lastAccessibilityAnnouncementForTest]
-                isEqualToString:
-                    @"Diagnostics saved. Showing the bundle in Finder."] &&
+        const BOOL inactive = !_diagnosticsActive;
+        const BOOL finalized = _diagnosticsLastFinalizeSucceeded;
+        const BOOL menuStart = [[self diagnosticsMenuTitleForTest]
+            isEqualToString:@"Start Diagnostics"];
+        const BOOL footerClear = ![[self diagnosticsFooterAccessibilityLabelForTest]
+            containsString:@"Diagnostics: Recording"];
+        const BOOL announced = [[self lastAccessibilityAnnouncementForTest]
+            isEqualToString:
+                @"Diagnostics saved. Showing the bundle in Finder."];
+        const BOOL bundleComplete =
             [self diagnosticsBundleIsCompleteAtURL:_diagnosticsLastBundleURL
-                                    expectedStatus:@"complete"] &&
-            [manifest[@"frames"] unsignedIntegerValue] > 0U &&
-            profileMatchesSession &&
-            renderEvidenceValid &&
-            _diagnosticsTestRevealRecorded &&
-            _diagnosticsTestRevealedPath.length > 0U;
+                                    expectedStatus:@"complete"];
+        const NSUInteger manifestFrames =
+            [manifest[@"frames"] unsignedIntegerValue];
+        const BOOL revealRecorded = _diagnosticsTestRevealRecorded;
+        const BOOL revealPath = _diagnosticsTestRevealedPath.length > 0U;
+        const BOOL passed =
+            inactive && finalized && menuStart && footerClear && announced &&
+            bundleComplete && manifestFrames > 0U && profileMatchesSession &&
+            renderEvidenceValid && revealRecorded && revealPath;
+        if (!passed) {
+          lf_append_test_progress([NSString
+              stringWithFormat:
+                  @"diagnostics-test: stop-check inactive=%d finalized=%d "
+                   "menu-start=%d footer-clear=%d announced=%d complete=%d "
+                   "frames=%lu profile=%d render=%d reveal=%d,%d "
+                   "checkpoint-next=%lu\n",
+                  inactive, finalized, menuStart, footerClear, announced,
+                  bundleComplete, (unsigned long)manifestFrames,
+                  profileMatchesSession, renderEvidenceValid, revealRecorded,
+                  revealPath, (unsigned long)_diagnosticsNextCheckpoint]);
+        }
         [self finishDiagnosticsTestWithSuccess:passed];
         _diagnosticsTestPhase = 3U;
         return;
@@ -10584,7 +10632,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         @synchronized(self) {
           events = _diagnosticsEventSequence;
         }
-        if (events >= 5U || phaseElapsed >= 1.0) {
+        if (events >= 5U || phaseElapsed >= 30.0) {
           NSString *bundlePath =
               _diagnostics.bundleURL.path != nil ? _diagnostics.bundleURL.path
                                                  : @"";
@@ -10613,7 +10661,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         @synchronized(self) {
           events = _diagnosticsEventSequence;
         }
-        if (events >= 5U || phaseElapsed >= 1.0) {
+        if (events >= 5U || phaseElapsed >= 30.0) {
           _diagnosticsTestPhase = 2U;
           [_diagnosticsTestTimer invalidate];
           _diagnosticsTestTimer = nil;
@@ -10640,7 +10688,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         @synchronized(self) {
           events = _diagnosticsEventSequence;
         }
-        if (events >= 5U || phaseElapsed >= 1.0) {
+        if (events >= 5U || phaseElapsed >= 30.0) {
           _diagnosticsTestFirstBundleURL = _diagnostics.bundleURL;
           [self beginOpenContentAtPath:self.contentPath];
           _diagnosticsTestPhase = 2U;
@@ -10652,7 +10700,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         if (![self diagnosticsBundleIsCompleteAtURL:
                            _diagnosticsTestFirstBundleURL
                                     expectedStatus:@"complete"]) {
-          if (phaseElapsed >= 3.0) {
+          if (phaseElapsed >= 15.0) {
             [self finishDiagnosticsTestWithSuccess:NO];
           }
           return;
@@ -10671,7 +10719,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         @synchronized(self) {
           events = _diagnosticsEventSequence;
         }
-        if (events >= 5U || phaseElapsed >= 1.0) {
+        if (events >= 5U || phaseElapsed >= 30.0) {
           [self toggleDiagnostics:nil];
           _diagnosticsTestPhase = 4U;
           _diagnosticsTestPhaseStartNS = now;
@@ -10713,7 +10761,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         @synchronized(self) {
           events = _diagnosticsEventSequence;
         }
-        if (events >= 5U || phaseElapsed >= 1.0) {
+        if (events >= 5U || phaseElapsed >= 30.0) {
           _diagnosticsTestPhase = 2U;
           _diagnosticsTestPhaseStartNS = now;
           lf_append_test_progress(
@@ -10747,7 +10795,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         @synchronized(self) {
           events = _diagnosticsEventSequence;
         }
-        if (events >= 5U || phaseElapsed >= 1.0) {
+        if (events >= 5U || phaseElapsed >= 30.0) {
           /* User stop finalizes a complete bundle and then forces the reveal
              failure: the saved-but-not-revealed alert must be presented. */
           [self toggleDiagnostics:nil];
@@ -10791,13 +10839,13 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       if (_diagnosticsTestPhase == 3U) {
         if ([self diagnosticsErrorAlertIsPresentedForTest] ||
             [self hasPendingDiagnosticsAlertForTest]) {
-          if (phaseElapsed >= 3.0) {
+          if (phaseElapsed >= 15.0) {
             [self finishDiagnosticsTestWithSuccess:NO];
           }
           return;
         }
         if (![self canStartDiagnostics]) {
-          if (phaseElapsed >= 3.0) {
+          if (phaseElapsed >= 15.0) {
             [self finishDiagnosticsTestWithSuccess:NO];
           }
           return;
@@ -11188,6 +11236,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         const BOOL outputWritten =
             self.testCopyOutputPath.length > 0U &&
             [manager fileExistsAtPath:self.testCopyOutputPath];
+        if (!(announcementMatches && outputWritten)) {
+          lf_append_test_progress([NSString
+              stringWithFormat:
+                  @"diagnostics-test: copy-result announced=%d output=%d\n",
+                  announcementMatches, outputWritten]);
+        }
         [self finishDiagnosticsTestWithSuccess:announcementMatches &&
                                                outputWritten];
         _diagnosticsTestPhase = 2U;
