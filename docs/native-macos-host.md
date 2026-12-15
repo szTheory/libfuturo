@@ -556,7 +556,9 @@ that produces no audio records video only from its rational cadence and never
 synthesizes a silent audio track. The recorded audio is the pre-mute generated
 PCM in the profile's mono or stereo layout, so muting the speaker does not
 silence the recording; that is a deliberate divergence from "record what you
-hear".
+hear". If the encoder refuses audio long enough for a packet to be dropped, the
+recorder writes silence in its place so later sound stays aligned with the
+picture.
 
 On Stop or a limit the footer shows `Saving recording…` and claims no success
 until `finishWriting` reports completed with no error. Success then reads
