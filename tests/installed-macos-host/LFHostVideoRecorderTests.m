@@ -1364,8 +1364,13 @@ static BOOL lf_test_stop_limit_race(NSString *root) {
   LF_CHECK(recorder != nil, "race: recorder");
   LFRecorderSink *sink = [[LFRecorderSink alloc] init];
   lf_install_observers(recorder, sink);
+  /* Eight queued records cross the 0.1 s bound only after the user's stop has
+     been claimed, so both claims are made and the first must win. */
+  [recorder setDeferLiveDrainForTesting:YES];
   LF_CHECK(lf_start(recorder, sink, 30.0), "race: start");
-  lf_feed_frames(recorder, 0U, 30U, 800U, 1U);
+  for (NSUInteger frame = 0U; frame < 8U; ++frame) {
+    lf_append_audio_record(recorder, frame);
+  }
   [recorder stopWithReason:LFHostVideoRecordingStopReasonUser
                 completion:^{
                   sink.stopCount += 1U;
@@ -1375,7 +1380,11 @@ static BOOL lf_test_stop_limit_race(NSString *root) {
   }, 60.0), "race: terminal handler");
   LF_CHECK(lf_wait_finished(recorder, 60.0), "race: finished");
   LF_CHECK(sink.terminalCount == 1U, "race: one terminal handler");
-  LF_CHECK(sink.stopCount <= 1U, "race: at most one stop completion");
+  LF_CHECK(sink.stopCount == 1U, "race: one stop completion");
+  LF_CHECK(sink.terminalReason == LFHostVideoRecordingStopReasonUser,
+           "race: the first claim wins");
+  LF_CHECK(recorder.snapshot.elapsedFrames == 8U * 800U,
+           "race: the limit was crossed after the claim");
   NSArray<NSString *> *contents = [[NSFileManager defaultManager]
       contentsOfDirectoryAtPath:root
                           error:nil];
@@ -1386,6 +1395,43 @@ static BOOL lf_test_stop_limit_race(NSString *root) {
     }
   }
   LF_CHECK(mp4Count == 1U, "race: exactly one publication attempt");
+  return YES;
+}
+
+/* A stop after the recorder has claimed a limit is a no-op: its completion is
+   never called and the limit reason stands. */
+static BOOL lf_test_stop_after_limit(NSString *root) {
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
+  configuration.durationLimitSeconds = 0.1;
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "late-stop: recorder");
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0), "late-stop: start");
+  lf_feed_frames(recorder, 0U, 30U, 800U, 1U);
+  LF_CHECK(lf_wait_until(^BOOL {
+    return recorder.snapshot.terminalReason ==
+           LFHostVideoRecordingStopReasonDurationLimit;
+  }, 30.0), "late-stop: limit claimed");
+  [recorder stopWithReason:LFHostVideoRecordingStopReasonUser
+                completion:^{
+                  sink.stopCount += 1U;
+                }];
+  LF_CHECK(lf_wait_until(^BOOL {
+    return sink.terminalCount >= 1U;
+  }, 60.0), "late-stop: terminal handler");
+  (void)lf_wait_until(^BOOL {
+    return NO;
+  }, 0.3);
+  LF_CHECK(sink.terminalCount == 1U, "late-stop: one terminal handler");
+  LF_CHECK(sink.stopCount == 0U, "late-stop: no stop completion");
+  LF_CHECK(sink.terminalReason == LFHostVideoRecordingStopReasonDurationLimit,
+           "late-stop: limit reason");
+  LF_CHECK(lf_only_published_file(root) != nil, "late-stop: one file");
   return YES;
 }
 
@@ -1570,11 +1616,13 @@ static BOOL lf_assert_terminal_shape(NSString *root, LFRecorderSink *sink,
                                      BOOL expectPublished,
                                      NSInteger expectedErrorCode,
                                      LFHostVideoRecordingStopReason
-                                         expectedReason) {
+                                         expectedReason,
+                                     NSUInteger expectedStopCount) {
   LF_CHECK(recorder.snapshot.state == LFHostVideoRecordingStateFinished,
            "matrix: finished state");
   LF_CHECK(sink.terminalCount == 1U, "matrix: one terminal delivery");
-  LF_CHECK(sink.stopCount <= 1U, "matrix: at most one stop completion");
+  LF_CHECK(sink.stopCount == expectedStopCount,
+           "matrix: stop completion count");
   LF_CHECK(sink.terminalReason == expectedReason, "matrix: terminal reason");
   LF_CHECK(lf_mp4_count(root) == (expectPublished ? 1U : 0U),
            "matrix: destination file count");
@@ -1658,7 +1706,11 @@ static BOOL lf_run_matrix_row(NSString *root, const LFMatrixRow *row) {
     }, 0.3);
   }
   if (!lf_assert_terminal_shape(root, sink, recorder, row->expectPublished,
-                                row->expectedErrorCode, row->expectedReason)) {
+                                row->expectedErrorCode, row->expectedReason,
+                                row->requested !=
+                                        LFHostVideoRecordingStopReasonNone
+                                    ? 1U
+                                    : 0U)) {
     return NO;
   }
   if (row->kind == LFMatrixRowDurationLimit ||
@@ -1771,6 +1823,7 @@ static BOOL lf_run_all(void) {
   LF_RUN(lf_test_timeout_with_busy_queue(caseRoot));
   LF_RUN(lf_test_stop_during_stalled_drain(caseRoot));
   LF_RUN(lf_test_stop_limit_race(caseRoot));
+  LF_RUN(lf_test_stop_after_limit(caseRoot));
   LF_RUN(lf_test_pending_start(caseRoot, LFHostVideoRecordingStopReasonQuit,
                                "pend-quit: pending start cancelled"));
   LF_RUN(lf_test_pending_start(
@@ -1808,7 +1861,7 @@ int main(void) {
                   "duration=pass size=pass "
                   "destination=pass start-failure=pass finish-failure=pass "
                   "completion-failure=pass publish-failure=pass "
-                  "timeout=pass busy-queue=pass stalled-stop=pass race=pass "
+                  "timeout=pass busy-queue=pass stalled-stop=pass race=pass late-stop=pass "
                   "pending-quit=pass "
                   "pending-replacement=pass empty=pass disk-full=pass "
                   "write-failure=pass off-main=pass terminal-matrix=pass "
