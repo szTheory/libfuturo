@@ -7,6 +7,7 @@
 #import "LFHostVideoRecorder.h"
 #import "LFInputState.h"
 #import "LFAudioOutput.h"
+#import "LFAudioBufferPool.h"
 #if defined(LF_HOST_DIAGNOSTICS)
 #import "LFHostDiagnostics.h"
 #import "LFHostDiagnosticsStore.h"
@@ -2731,7 +2732,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     _testFlowFailed = YES;
   }
   const uint32_t expectedChannels = dmgKey ? 2U : 1U;
-  const size_t expectedCapacity = dmgKey ? 1608U : 801U;
+  const size_t expectedCapacity =
+      dmgKey ? 1608U : (size_t)LF_AUDIO_PROFILE_MAX_FRAMES;
   _testReplacementAudioConfigured =
       lf_live_audio_output != nil &&
       lf_live_audio_output.channelCount == expectedChannels &&
@@ -12344,8 +12346,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   const BOOL passed = [gameItem.title isEqualToString:@"Game"] &&
       gameItem.submenu == _gameMenu &&
       [_gameMenu itemWithTitle:@"Reset"] == nil && _resetMenuItem == nil &&
-      _gameMenu.numberOfItems == 1U &&
-      [_gameMenu itemWithTitle:@"Pause"] == _pauseMenuItem;
+      [self palGameMenuHasExpectedItemsForTest];
   if (!passed) {
     lf_append_test_progress(
         @"test-assertion-failed: PAL game-menu-reset-absent\n");
@@ -12376,6 +12377,37 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #endif
 }
 #if defined(LF_HOST_PROFILE_PAL)
+/* The PAL Game menu is Pause, the capture commands and the diagnostics group,
+   in that order. It has no Reset or Select. Items are compared by identity so
+   a toggled title (Stop Diagnostics, Stop Video Recording) does not matter. */
+- (BOOL)palGameMenuHasExpectedItemsForTest {
+  NSMenuItem *screenshot = [_gameMenu itemWithTitle:@"Take Screenshot…"];
+  NSMenuItem *copy = [_gameMenu itemWithTitle:@"Copy Screenshot"];
+  if (_pauseMenuItem == nil || screenshot == nil || copy == nil ||
+      _videoMenuItem == nil) {
+    return NO;
+  }
+  NSArray<NSMenuItem *> *expected = @[
+    _pauseMenuItem, screenshot, copy, _videoMenuItem
+#if defined(LF_HOST_DIAGNOSTICS)
+    , (NSMenuItem *)[NSNull null], _diagnosticsMenuItem,
+    _incompleteDiagnosticsMenuItem, _copyMenuItem, _saveMenuItem,
+    (NSMenuItem *)[NSNull null], _deleteAllMenuItem
+#endif
+  ];
+  NSArray<NSMenuItem *> *actual = _gameMenu.itemArray;
+  if (actual.count != expected.count) {
+    return NO;
+  }
+  for (NSUInteger index = 0U; index < expected.count; ++index) {
+    const BOOL separator = (id)expected[index] == [NSNull null];
+    if (separator ? !actual[index].isSeparatorItem
+                  : actual[index] != expected[index]) {
+      return NO;
+    }
+  }
+  return YES;
+}
 - (BOOL)verifyPALCapabilitiesMenuForTest {
   if (!(self.testPanelFlow || self.testProfilePlayer || self.testPlayerFullScreen ||
         self.testCliRetry || self.testSchedulerRetry || self.testProductionView ||
@@ -12451,7 +12483,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #if defined(LF_HOST_PROFILE_PAL)
   const BOOL passed = gameItem != nil && gameItem.submenu == _gameMenu &&
       _selectMenuItem == nil && [_gameMenu itemWithTitle:@"Select"] == nil &&
-      _gameMenu.numberOfItems == 1U && !_selectMenuItem.isEnabled;
+      [self palGameMenuHasExpectedItemsForTest];
   if (!passed) {
     lf_append_test_progress(@"test-assertion-failed: PAL game-menu-select-present\n");
     return NO;
@@ -13956,7 +13988,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           requirePlaybackEvidence:NO
           lockFreeCheckOverride:nil
           channelCount:dmgSession ? 2U : 1U
-          maximumScalarCapacity:dmgSession ? 1608U : 801U];
+          maximumScalarCapacity:dmgSession ? 1608U
+                                                       : LF_AUDIO_PROFILE_MAX_FRAMES];
     }
 #endif
 #if !defined(LF_HOST_DUAL_PROFILE) || defined(LF_HOST_PROFILE_PAL)
