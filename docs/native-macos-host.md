@@ -545,8 +545,8 @@ While running the footer shows `● Recording MM:SS`; while paused it shows
 wall clock. The elapsed value is derived from recorded media time, so it never
 moves while media time is frozen.
 Assistive technology reads the footer label as `Video recording` or
-`Video recording paused` while a recording is live. The elapsed time is read as
-part of the footer text; a separate `MM:SS elapsed` value is not yet exposed.
+`Video recording paused` while a recording is live, with the elapsed time as its
+value (`MM:SS elapsed`). Outside a recording the value is the footer text.
 
 Timing uses the audio sample clock. Audio presentation timestamps are
 cumulative 48 kHz sample frames, and a video frame's timestamp is the cumulative

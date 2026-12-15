@@ -3312,13 +3312,16 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         spokenLabel != nil
             ? spokenLabel
             : [plain stringByReplacingOccurrencesOfString:@"● " withString:@""];
-    if (liveSegment != nil) {
-      _statusLabel.accessibilityValue =
-          [NSString stringWithFormat:@"%@ elapsed",
-                                     [self videoElapsedClockString]];
-    } else {
-      _statusLabel.accessibilityValue = audioStatus;
-    }
+    /* NSTextField ignores an accessibility value set on the control, so set it
+       on the cell. That override cannot be removed (nil reads back as nil), so
+       whenever the footer is not showing the live segment the value is the
+       footer text, as by default. A finished recorder is still set while its
+       saved or failed status is published, so liveSegment would be stale. */
+    _statusLabel.cell.accessibilityValue =
+        spokenLabel != nil
+            ? [NSString stringWithFormat:@"%@ elapsed",
+                                         [self videoElapsedClockString]]
+            : plain;
   }
   if (_muteButton != nil) {
     _muteButton.title = actionTitle;
@@ -8532,6 +8535,15 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         if (names.count < _videoTestFileCountBefore + 1U ||
             _screenshotRevealButton.hidden) {
           [self failVideoTestAtPhase:2U detail:@"saved-or-reveal"];
+          return;
+        }
+        /* After the recording the value must read as the footer text again. */
+        if (![_statusLabel.accessibilityValue
+                isEqualToString:_statusLabel.stringValue]) {
+          lf_append_test_progress([NSString
+              stringWithFormat:@"video-test: a11y-saved-mismatch value=%@\n",
+                               _statusLabel.accessibilityValue]);
+          [self failVideoTestAtPhase:2U detail:@"a11y-saved-value"];
           return;
         }
         if (![_testLastAccessibilityAnnouncement
