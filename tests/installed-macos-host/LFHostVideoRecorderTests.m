@@ -772,8 +772,8 @@ static BOOL lf_test_live_audio_backpressure(NSString *root) {
 }
 
 /* The finalize drain's short budget is exhausted by the second record's audio:
-   one packet is counted as dropped, the timeline still advances, and one file
-   is published without that packet. */
+   one packet is counted as dropped, the timeline still advances, and the
+   published file carries silence in its place. */
 static BOOL lf_test_finalize_audio_backpressure(NSString *root) {
   LFHostVideoRecorderConfiguration *configuration =
       lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
@@ -796,7 +796,9 @@ static BOOL lf_test_finalize_audio_backpressure(NSString *root) {
     return NO;
   }, 0.2);
   [recorder setDeferLiveDrainForTesting:YES];
-  [LFHostVideoWriter setAudioAppendDropCountForTesting:700U];
+  /* More than one finalize budget: the packet is dropped, and the closing
+     silence gets through once the remaining forced drops are used up. */
+  [LFHostVideoWriter setAudioAppendDropCountForTesting:600U];
   lf_append_audio_record(recorder, 1U);
   LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 60.0),
            "finalize-audio-backpressure: stop");
@@ -814,15 +816,93 @@ static BOOL lf_test_finalize_audio_backpressure(NSString *root) {
   LF_CHECK(sink.terminalURL != nil,
            "finalize-audio-backpressure: published URL");
   LF_CHECK(!lf_has_partial(root), "finalize-audio-backpressure: no partial");
-  /* The missing packet leaves audio one nominal frame short, so this case
-     alone allows two: that gap plus the ordinary parity allowance. */
   LFHostVideoProbeExpectation expectation = lf_expectation(1U);
   expectation.expectedFrames = 2U;
-  expectation.expectedSamples = 800U;
-  expectation.parityToleranceSeconds = 2.0 / 60.0 + 1.0e-6;
+  expectation.expectedSamples = 1600U;
   LFHostVideoProbeResult result;
   LF_CHECK(lf_probe_published(sink.terminalURL, &expectation, &result),
-           "finalize-audio-backpressure: two frames, one packet short");
+           "finalize-audio-backpressure: two frames, silence for the packet");
+  return YES;
+}
+
+static void lf_append_marked_record(LFHostVideoRecorder *recorder,
+                                    NSUInteger frame, BOOL tone) {
+  [recorder appendFrame:lf_frame(frame, 800U)
+           audioSamples:tone ? lf_pcm(frame, 800U, 1U)
+                             : [NSMutableData
+                                   dataWithLength:800U * sizeof(int16_t)]
+   audioCapacitySamples:800U];
+}
+
+/* Packets dropped from the middle of a recording must not pull later audio
+   earlier. AAC closes timestamp gaps, so the tone's position is read from the
+   decoded samples, never from the presentation times that were submitted. */
+static BOOL lf_test_middle_audio_drop(NSString *root,
+                                      LFHostProfileKind kind) {
+  const NSUInteger produced = kind == LFHostProfileKindNES ? 798U : 800U;
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 1U, kind, 60U, 1U, 60);
+  /* Three exhausted retry budgets take several seconds; keep them inside the
+     finalize drain's deadline, which is half of this. */
+  configuration.finalizeTimeoutSeconds = 60.0;
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "middle-audio-drop: recorder");
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0), "middle-audio-drop: start");
+
+  NSData *silence =
+      [NSMutableData dataWithLength:produced * sizeof(int16_t)];
+  for (NSUInteger frame = 0U; frame < 60U; ++frame) {
+    [recorder appendFrame:lf_frame(frame, produced)
+             audioSamples:silence
+     audioCapacitySamples:produced];
+    LF_CHECK(lf_wait_until(^BOOL {
+      return recorder.snapshot.elapsedFrames >= (uint64_t)(frame + 1U) * 800U;
+    }, 10.0), "middle-audio-drop: lead-in");
+  }
+  (void)lf_wait_until(^BOOL {
+    return NO;
+  }, 0.2);
+  [recorder setDeferLiveDrainForTesting:YES];
+  /* Three 500-attempt budgets drop exactly records 60, 61 and 62. */
+  [LFHostVideoWriter setAudioAppendDropCountForTesting:1500U];
+  for (NSUInteger frame = 60U; frame < 67U; ++frame) {
+    NSMutableData *pcm =
+        [NSMutableData dataWithLength:produced * sizeof(int16_t)];
+    if (frame >= 64U) {
+      int16_t *samples = pcm.mutableBytes;
+      for (NSUInteger index = 0U; index < produced; ++index) {
+        samples[index] = (index / 24U) % 2U == 0U ? 12000 : -12000;
+      }
+    }
+    [recorder appendFrame:lf_frame(frame, produced)
+             audioSamples:pcm
+     audioCapacitySamples:produced];
+  }
+  LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 60.0),
+           "middle-audio-drop: stop");
+  LF_CHECK(lf_wait_finished(recorder, 60.0), "middle-audio-drop: finished");
+  [LFHostVideoWriter setAudioAppendDropCountForTesting:0U];
+  LF_CHECK(recorder.snapshot.droppedAudioPackets == 3U,
+           "middle-audio-drop: three dropped packets counted");
+  LF_CHECK(recorder.snapshot.droppedFrames == 0U,
+           "middle-audio-drop: no dropped frame");
+  LF_CHECK(recorder.snapshot.elapsedFrames == 67U * 800U,
+           "middle-audio-drop: timeline advanced");
+
+  LFHostVideoProbeExpectation expectation = lf_expectation(1U);
+  expectation.expectedFrames = 67U;
+  LFHostVideoProbeResult result;
+  LF_CHECK(lf_probe_published(sink.terminalURL, &expectation, &result),
+           "middle-audio-drop: audio and video end together");
+  (void)fprintf(stderr, "middle-audio-drop: tone decodes at %.4f s\n",
+                result.audibleOnsetSeconds);
+  LF_CHECK(fabs(result.audibleOnsetSeconds - 64.0 * 800.0 / 48000.0) < 0.008,
+           "middle-audio-drop: later tone stays at its true time");
   return YES;
 }
 
@@ -1573,6 +1653,8 @@ static BOOL lf_run_all(void) {
   LF_RUN(lf_test_finalize_backpressure(caseRoot));
   LF_RUN(lf_test_live_audio_backpressure(caseRoot));
   LF_RUN(lf_test_finalize_audio_backpressure(caseRoot));
+  LF_RUN(lf_test_middle_audio_drop(caseRoot, LFHostProfileKindA78));
+  LF_RUN(lf_test_middle_audio_drop(caseRoot, LFHostProfileKindNES));
   LF_RUN(lf_test_first_audio_drop(caseRoot));
   LF_RUN(lf_test_stale_pts(caseRoot));
   LF_RUN(lf_test_duration_limit(caseRoot));
@@ -1615,7 +1697,8 @@ int main(void) {
                   "no-audio=pass zero-sample=pass "
                   "live-backpressure=pass finalize-backpressure=pass "
                   "live-audio-backpressure=pass "
-                  "finalize-audio-backpressure=pass first-audio-drop=pass "
+                  "finalize-audio-backpressure=pass middle-audio-drop=pass "
+                  "first-audio-drop=pass "
                   "stale-pts=pass "
                   "duration=pass size=pass "
                   "destination=pass start-failure=pass finish-failure=pass "

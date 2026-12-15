@@ -82,6 +82,9 @@ typedef struct {
   double firstVideoPTS;
   double lastVideoPTS;
   double firstAudioPTS;
+  /* Position in the decoded audio of the first sample loud enough to be a
+     marker tone, counted in decoded samples; NaN when none is. */
+  double audibleOnsetSeconds;
   double videoDuration;
   double audioDuration;
   /* "none", or comma-joined item identifiers. Never an item's value. */

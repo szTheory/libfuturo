@@ -37,6 +37,8 @@ static const NSUInteger kLFHostVideoRecorderLiveAppendRetryLimit = 4000U;
    finalize timeout. */
 static const NSUInteger kLFHostVideoRecorderFinalizeAppendRetryLimit = 500U;
 static const double kLFHostVideoRecorderFinalizeDrainTimeoutFraction = 0.5;
+/* Silence owed for dropped audio is written in pieces of at most 100 ms. */
+static const NSUInteger kLFHostVideoRecorderSilenceChunkFrames = 4800U;
 
 static NSError *lf_video_recorder_error(LFHostVideoRecorderErrorCode code) {
   NSString *description = nil;
@@ -174,6 +176,9 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
   BOOL _terminalHandlerInvoked;
 
   uint64_t _cumulativeAudioFrames;
+  /* Audio frames dropped from the timeline and not yet replaced with silence.
+     Used only on the video queue. */
+  uint64_t _pendingSilenceFrames;
   uint64_t _videoFrameIndex;
   NSUInteger _appendedVideoFrames;
   CMTime _lastVideoPTS;
@@ -344,6 +349,7 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
 - (void)lf_performStartSetupWithCompletion:
     (void (^_Nullable)(BOOL success, NSError *_Nullable error))completion {
   [self lf_notifyWorkObserver];
+  _pendingSilenceFrames = 0U;
 
   NSString *directory = _configuration.destinationDirectoryURL.path;
   if (!LFHostCaptureFilesEnsurePrivateDirectory(directory)) {
@@ -759,12 +765,14 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
 
   BOOL audioAppended = YES;
   if (channelCount > 0U) {
-    __block BOOL audioDropped = NO;
-    audioAppended = [self lf_appendAudio:audioToAppend
-                                  frames:audioFrames
-                                  atTime:videoPTS
-                                 dropped:&audioDropped
-                              finalizing:finalizing];
+    BOOL audioDropped = NO;
+    audioAppended =
+        [self lf_appendPendingSilence:&audioDropped finalizing:finalizing] &&
+        [self lf_appendAudio:audioToAppend
+                      frames:audioFrames
+                      atTime:videoPTS
+                     dropped:&audioDropped
+                  finalizing:finalizing];
     if (!audioAppended && !audioDropped) {
       [self lf_claimFailureWithCode:LFHostVideoRecorderErrorWriteFailed];
       return NO;
@@ -773,7 +781,8 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
 
   /* The video frame is in the writer, so the timeline advances even when its
      audio packet was dropped; otherwise every later record would recompute
-     this same presentation time and be refused. */
+     this same presentation time and be refused. The encoder closes gaps in
+     audio presentation times, so a dropped packet is owed as silence. */
   @synchronized(self) {
     _lastVideoPTS = videoPTS;
     _hasLastVideoPTS = YES;
@@ -786,6 +795,7 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
       _firstSampleAccepted = YES;
     } else {
       ++_droppedAudioPackets;
+      _pendingSilenceFrames += audioFrames;
     }
   }
 
@@ -868,6 +878,31 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     *dropped = YES;
   }
   return NO;
+}
+
+/* Writes the silence owed for dropped packets, ending where the timeline now
+   stands. Returns NO, leaving the rest owed, when the encoder refuses a piece;
+   later audio must then be dropped too, or it would play early. */
+- (BOOL)lf_appendPendingSilence:(BOOL *)dropped finalizing:(BOOL)finalizing {
+  while (_pendingSilenceFrames > 0U) {
+    const NSUInteger frames = (NSUInteger)MIN(
+        _pendingSilenceFrames,
+        (uint64_t)kLFHostVideoRecorderSilenceChunkFrames);
+    NSData *silence = [NSMutableData
+        dataWithLength:frames * _configuration.channelCount * sizeof(int16_t)];
+    const CMTime start = CMTimeMake(
+        (int64_t)(_cumulativeAudioFrames - _pendingSilenceFrames),
+        kLFHostVideoRecorderSampleRate);
+    if (![self lf_appendAudio:silence
+                       frames:frames
+                       atTime:start
+                      dropped:dropped
+                   finalizing:finalizing]) {
+      return NO;
+    }
+    _pendingSilenceFrames -= frames;
+  }
+  return YES;
 }
 
 #pragma mark - Stop and finalize
@@ -1033,6 +1068,11 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
               lf_video_recorder_error(LFHostVideoRecorderErrorWriteFailed)];
     return;
   }
+
+  /* Silence still owed for the last packets keeps the audio track as long as
+     the video. If refused, the track ends short; the drops stay counted. */
+  BOOL silenceDropped = NO;
+  (void)[self lf_appendPendingSilence:&silenceDropped finalizing:YES];
 
   [_writer markInputsFinished];
 

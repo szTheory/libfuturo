@@ -21,6 +21,8 @@ static NSString *const kLFHostVideoProbeErrorDomain =
     @"LFHostVideoProbeErrorDomain";
 static const int kLFHostVideoProbePixelTolerance = 8;
 static const NSUInteger kLFHostVideoProbeStripRows = 8U;
+/* A quarter of the fixture tone's peak: above codec noise on silence. */
+static const int kLFHostVideoProbeAudibleMagnitude = 3000;
 /* Mean absolute difference per byte; identical frames decode near zero. */
 static const double kLFHostVideoProbeStripDifference = 1.5;
 
@@ -187,6 +189,12 @@ static void lf_probe_measure_peaks(CMSampleBufferRef sample,
   for (size_t index = 0U; index < length / sizeof(int16_t); ++index) {
     const int magnitude = abs((int)pcm[index]);
     const size_t channel = index % channels;
+    if (magnitude >= kLFHostVideoProbeAudibleMagnitude &&
+        isnan(result->audibleOnsetSeconds)) {
+      result->audibleOnsetSeconds =
+          (double)(result->samples + index / channels) /
+          (double)result->sampleRate;
+    }
     if (channel == 0U && magnitude > result->peakLeft) {
       result->peakLeft = magnitude;
     } else if (channel == 1U && magnitude > result->peakRight) {
@@ -202,6 +210,7 @@ BOOL LFHostVideoProbeFile(NSURL *url,
   result->firstVideoPTS = NAN;
   result->lastVideoPTS = NAN;
   result->firstAudioPTS = NAN;
+  result->audibleOnsetSeconds = NAN;
   (void)strlcpy(result->metadataIdentifiers, "none",
                 sizeof(result->metadataIdentifiers));
 
