@@ -426,6 +426,7 @@ target_compile_options(host_capture PRIVATE
 
 add_executable(host_video_writer
   LFHostVideoWriterTests.m
+  LFHostVideoProbe.m
   "${LF_MACOS_HOST_VIDEO_WRITER_SOURCE}"
   "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}")
 target_compile_definitions(host_video_writer PRIVATE LF_MACOS_HOST_TESTING=1)
@@ -445,6 +446,7 @@ target_compile_options(host_video_writer PRIVATE
 
 add_executable(host_video_recorder
   LFHostVideoRecorderTests.m
+  LFHostVideoProbe.m
   "${LF_MACOS_HOST_VIDEO_RECORDER_SOURCE}"
   "${LF_MACOS_HOST_VIDEO_WRITER_SOURCE}"
   "${LF_MACOS_HOST_CAPTURE_FILES_SOURCE}"
@@ -468,6 +470,7 @@ target_compile_options(host_video_recorder PRIVATE
 
 add_executable(video_media_probe
   video_media_probe.m
+  LFHostVideoProbe.m
   "${LF_MACOS_HOST_VIDEO_WRITER_SOURCE}"
   "${LF_MACOS_HOST_DISPLAY_ADAPTER_SOURCE}")
 target_compile_definitions(video_media_probe PRIVATE LF_MACOS_HOST_TESTING=1)

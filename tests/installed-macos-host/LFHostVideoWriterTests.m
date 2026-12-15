@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFDisplayAdapter.h"
+#import "LFHostVideoProbe.h"
 #import "LFHostVideoWriter.h"
 
 #import <AVFoundation/AVFoundation.h>
@@ -208,186 +209,51 @@ static BOOL lf_encode(NSString *stagingPath,
   return finished;
 }
 
-static BOOL lf_format_marks_bt709(CMFormatDescriptionRef format,
-                                  CFStringRef key) {
-  if (format == NULL) {
-    return NO;
-  }
-  CFTypeRef value = CMFormatDescriptionGetExtension(format, key);
-  return value != NULL &&
-         CFEqual(value, (__bridge CFTypeRef)AVVideoColorPrimaries_ITU_R_709_2);
-}
-
 /* Decodes the published MP4 and asserts the measured contract. */
 static BOOL lf_verify_file(NSURL *url,
-                          NSUInteger expectedFrames,
-                          BOOL expectAudio,
-                          BOOL expectColorTags,
-                          uint8_t decodedBars[6][3]) {
+                           NSUInteger expectedFrames,
+                           BOOL expectAudio,
+                           BOOL expectColorTags,
+                           BOOL checkBars) {
+  LFHostVideoProbePixel bars[6];
+  for (NSUInteger bar = 0U; bar < 6U; ++bar) {
+    const NSUInteger start = (bar * kWidth) / 6U;
+    const NSUInteger end = ((bar + 1U) * kWidth) / 6U;
+    bars[bar] = (LFHostVideoProbePixel){(start + end) / 2U, kHeight / 2U,
+                                        kBars[bar][0], kBars[bar][1],
+                                        kBars[bar][2]};
+  }
+  LFHostVideoProbeExpectation expectation =
+      LFHostVideoProbeDefaultExpectation();
+  expectation.width = kWidth;
+  expectation.height = kHeight;
+  expectation.expectedFrames = expectedFrames;
+  expectation.expectedChannels = expectAudio ? 1U : 0U;
+  expectation.expectedSamples =
+      expectAudio ? expectedFrames * kSamplesPerFrame : 0U;
+  expectation.parityToleranceSeconds = 1.0 / 60.0 + 1.0e-6;
+  expectation.requireBT709 = expectColorTags;
+  expectation.requireEmptyMetadata = YES;
+  if (checkBars) {
+    expectation.pixels = bars;
+    expectation.pixelCount = 6U;
+  }
+
+  LFHostVideoProbeResult result;
   NSError *error = nil;
-  AVURLAsset *asset = [AVURLAsset
-      URLAssetWithURL:url
-              options:@{AVURLAssetPreferPreciseDurationAndTimingKey : @YES}];
-  LF_CHECK(asset != nil, "probe: asset");
-
-  NSArray<AVAssetTrack *> *videoTracks =
-      [asset tracksWithMediaType:AVMediaTypeVideo];
-  NSArray<AVAssetTrack *> *audioTracks =
-      [asset tracksWithMediaType:AVMediaTypeAudio];
-  LF_CHECK(videoTracks.count == 1U, "probe: one video track");
-  if (expectAudio) {
-    LF_CHECK(audioTracks.count == 1U, "probe: one audio track");
-  } else {
-    LF_CHECK(audioTracks.count == 0U, "probe: no audio track");
+  if (!LFHostVideoProbeFile(url, &expectation, &result, &error)) {
+    (void)fprintf(stderr, "host_video_writer: probe %s: %s\n",
+                  LFHostVideoProbeFailureName(error.code),
+                  error.localizedDescription.UTF8String);
+    gFailure = "probe: published file";
+    return NO;
   }
-
-  AVAssetTrack *videoTrack = videoTracks.firstObject;
-  CMFormatDescriptionRef format = (__bridge CMFormatDescriptionRef)
-      videoTrack.formatDescriptions.firstObject;
-  if (expectColorTags) {
-    LF_CHECK(lf_format_marks_bt709(
-                 format, kCMFormatDescriptionExtension_ColorPrimaries),
-             "probe: bt709 primaries");
-    LF_CHECK(lf_format_marks_bt709(
-                 format, kCMFormatDescriptionExtension_TransferFunction),
-             "probe: bt709 transfer");
-    LF_CHECK(lf_format_marks_bt709(
-                 format, kCMFormatDescriptionExtension_YCbCrMatrix),
-             "probe: bt709 matrix");
-  } else {
-    CFTypeRef primaries =
-        format != NULL
-            ? CMFormatDescriptionGetExtension(
-                  format, kCMFormatDescriptionExtension_ColorPrimaries)
-            : NULL;
-    LF_CHECK(primaries == NULL ||
-                 !CFEqual(primaries,
-                          (__bridge CFTypeRef)
-                              AVVideoColorPrimaries_ITU_R_709_2),
-             "probe: color properties omitted");
+  if (!expectColorTags) {
+    LF_CHECK(!result.primariesBT709, "probe: color properties omitted");
   }
-
-  AVAssetReader *reader = [[AVAssetReader alloc] initWithAsset:asset
-                                                        error:&error];
-  LF_CHECK(reader != nil, "probe: reader");
-
-  AVAssetReaderTrackOutput *videoOutput = [[AVAssetReaderTrackOutput alloc]
-      initWithTrack:videoTrack
-      outputSettings:@{
-        (id)kCVPixelBufferPixelFormatTypeKey :
-            @(kCVPixelFormatType_32BGRA)
-      }];
-  videoOutput.alwaysCopiesSampleData = NO;
-  LF_CHECK([reader canAddOutput:videoOutput], "probe: video output");
-  [reader addOutput:videoOutput];
-
-  AVAssetReaderTrackOutput *audioOutput = nil;
-  if (expectAudio) {
-    audioOutput = [[AVAssetReaderTrackOutput alloc]
-        initWithTrack:audioTracks.firstObject
-        outputSettings:@{
-          AVFormatIDKey : @(kAudioFormatLinearPCM),
-          AVLinearPCMBitDepthKey : @(16),
-          AVLinearPCMIsFloatKey : @NO,
-          AVLinearPCMIsBigEndianKey : @NO,
-          AVLinearPCMIsNonInterleaved : @NO,
-          AVSampleRateKey : @(48000),
-          AVNumberOfChannelsKey : @(1),
-        }];
-    audioOutput.alwaysCopiesSampleData = NO;
-    LF_CHECK([reader canAddOutput:audioOutput], "probe: audio output");
-    [reader addOutput:audioOutput];
-  }
-
-  LF_CHECK([reader startReading], "probe: start reading");
-
-  NSUInteger frameCount = 0U;
-  double firstVideoPts = -1.0;
-  double lastVideoPts = -1.0;
-  while (YES) {
-    CMSampleBufferRef sample = [videoOutput copyNextSampleBuffer];
-    if (sample == NULL) {
-      break;
-    }
-    const CMTime pts = CMSampleBufferGetPresentationTimeStamp(sample);
-    const double seconds = CMTimeGetSeconds(pts);
-    if (frameCount == 0U) {
-      firstVideoPts = seconds;
-    }
-    lastVideoPts = seconds;
-    if (decodedBars != NULL && frameCount == expectedFrames / 2U) {
-      CVImageBufferRef image = CMSampleBufferGetImageBuffer(sample);
-      if (image != NULL) {
-        CVPixelBufferLockBaseAddress(image, kCVPixelBufferLock_ReadOnly);
-        const uint8_t *base =
-            (const uint8_t *)CVPixelBufferGetBaseAddress(image);
-        const size_t stride = CVPixelBufferGetBytesPerRow(image);
-        for (NSUInteger bar = 0U; bar < 6U; ++bar) {
-          const NSUInteger start = (bar * kWidth) / 6U;
-          const NSUInteger end = ((bar + 1U) * kWidth) / 6U;
-          const NSUInteger cx = (start + end) / 2U;
-          const NSUInteger cy = kHeight / 2U;
-          const uint8_t *pixel = base + cy * stride + cx * 4U;
-          decodedBars[bar][0] = pixel[2U];
-          decodedBars[bar][1] = pixel[1U];
-          decodedBars[bar][2] = pixel[0U];
-        }
-        CVPixelBufferUnlockBaseAddress(image, kCVPixelBufferLock_ReadOnly);
-      }
-    }
-    frameCount += 1U;
-    CFRelease(sample);
-  }
-  LF_CHECK(reader.status != AVAssetReaderStatusFailed, "probe: video read");
-
-  NSUInteger sampleCount = 0U;
-  double firstAudioPts = -1.0;
-  if (expectAudio) {
-    while (YES) {
-      CMSampleBufferRef sample = [audioOutput copyNextSampleBuffer];
-      if (sample == NULL) {
-        break;
-      }
-      if (sampleCount == 0U) {
-        firstAudioPts =
-            CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample));
-      }
-      sampleCount += (NSUInteger)CMSampleBufferGetNumSamples(sample);
-      CFRelease(sample);
-    }
-    LF_CHECK(reader.status != AVAssetReaderStatusFailed, "probe: audio read");
-  }
-
-  LF_CHECK(frameCount == expectedFrames,
-           "probe: exact display-order frame count");
-  LF_CHECK(fabs(firstVideoPts) < 1.0e-6, "probe: first video PTS 0");
-  LF_CHECK(fabs(lastVideoPts - (double)(expectedFrames - 1U) / 60.0) < 1.0e-4,
+  LF_CHECK(fabs(result.lastVideoPTS - (double)(expectedFrames - 1U) / 60.0) <
+               1.0e-4,
            "probe: last video PTS 1.983333");
-
-  if (expectAudio) {
-    LF_CHECK(sampleCount == expectedFrames * kSamplesPerFrame,
-             "probe: exact decoded sample count");
-    LF_CHECK(fabs(firstAudioPts) < 1.0e-6, "probe: first audio PTS 0");
-    const double videoDuration =
-        CMTimeGetSeconds(videoTrack.timeRange.duration);
-    const double audioDuration =
-        CMTimeGetSeconds(audioTracks.firstObject.timeRange.duration);
-    LF_CHECK(fabs(videoDuration - audioDuration) <= 1.0 / 60.0 + 1.0e-6,
-             "probe: one-frame duration parity");
-  } else {
-    LF_CHECK(sampleCount == 0U, "probe: no audio samples");
-  }
-
-  if (decodedBars != NULL) {
-    for (NSUInteger bar = 0U; bar < 6U; ++bar) {
-      for (NSUInteger channel = 0U; channel < 3U; ++channel) {
-        const int difference =
-            (int)decodedBars[bar][channel] - (int)kBars[bar][channel];
-        LF_CHECK(difference <= 8 && difference >= -8,
-                 "probe: bar color within 8/255");
-      }
-    }
-  }
   return YES;
 }
 
@@ -439,9 +305,8 @@ static BOOL lf_test_main_encode(NSString *root) {
                       RENAME_EXCL) == 0,
            "encode: exclusive rename");
 
-  uint8_t bars[6][3] = {{0}};
   if (!lf_verify_file([NSURL fileURLWithPath:finalPath isDirectory:NO],
-                      kFrames, YES, YES, bars)) {
+                      kFrames, YES, YES, YES)) {
     return NO;
   }
   return YES;
@@ -456,7 +321,7 @@ static BOOL lf_test_video_only(NSString *root) {
                       final.fileSystemRepresentation, RENAME_EXCL) == 0,
            "video-only: exclusive rename");
   if (!lf_verify_file([NSURL fileURLWithPath:final isDirectory:NO], 4U,
-                      NO, YES, NULL)) {
+                      NO, YES, NO)) {
     return NO;
   }
   return YES;
@@ -471,7 +336,7 @@ static BOOL lf_test_omitted_color(NSString *root) {
                       final.fileSystemRepresentation, RENAME_EXCL) == 0,
            "no-color: exclusive rename");
   if (!lf_verify_file([NSURL fileURLWithPath:final isDirectory:NO], 4U,
-                      NO, NO, NULL)) {
+                      NO, NO, NO)) {
     return NO;
   }
   return YES;

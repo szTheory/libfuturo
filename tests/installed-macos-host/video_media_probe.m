@@ -1,195 +1,93 @@
 /* SPDX-License-Identifier: MIT */
 /*
- * Test-only independent decoder for a published MP4. It never opens a
- * `.partial` staging path and prints only a basename, never a directory.
+ * Test-only command line for LFHostVideoProbe. It never opens a `.partial`
+ * staging path and prints only a basename, never a directory.
  */
 #import "LFDisplayAdapter.h"
+#import "LFHostVideoProbe.h"
 #import "LFHostVideoWriter.h"
 
-#import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
-#import <CoreVideo/CoreVideo.h>
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
-static NSString *lf_basename(NSString *path) {
-  return path.lastPathComponent.length > 0U ? path.lastPathComponent : @"";
+static BOOL lf_probe_file(NSString *path,
+                          const LFHostVideoProbeExpectation *expectation) {
+  NSString *name = path.lastPathComponent.length > 0U ? path.lastPathComponent
+                                                      : @"";
+  LFHostVideoProbeResult result;
+  NSError *error = nil;
+  if (!LFHostVideoProbeFile([NSURL fileURLWithPath:path isDirectory:NO],
+                            expectation, &result, &error)) {
+    (void)fprintf(stderr,
+                  "video_media_probe: file=%s failure=%s detail=\"%s\" "
+                  "metadata=%s result=fail\n",
+                  name.UTF8String, LFHostVideoProbeFailureName(error.code),
+                  error.localizedDescription.UTF8String,
+                  result.metadataIdentifiers);
+    return NO;
+  }
+  (void)fprintf(
+      stdout,
+      "video_media_probe: file=%s video_tracks=%lu audio_tracks=%lu "
+      "frames=%lu samples=%lu channels=%lu peak_l=%d peak_r=%d "
+      "parity_ms=%ld primaries=%s width=%lu height=%lu orientation=%s "
+      "sample_rate=%d metadata=%s pixel_check=%s result=pass\n",
+      name.UTF8String, (unsigned long)result.videoTracks,
+      (unsigned long)result.audioTracks, (unsigned long)result.frames,
+      (unsigned long)result.samples, (unsigned long)result.channels,
+      result.peakLeft, result.peakRight, (long)llround(result.parityMs),
+      result.primariesBT709 ? "ITU_R_709_2" : "none",
+      (unsigned long)result.width, (unsigned long)result.height,
+      result.identityOrientation ? "identity" : "transformed",
+      (int)result.sampleRate, result.metadataIdentifiers,
+      expectation->pixelCount > 0U ? "pass" : "skipped");
+  return YES;
 }
 
-static BOOL lf_probe_file(NSString *path, BOOL emitLine) {
-  if ([path.pathExtension caseInsensitiveCompare:@"partial"] ==
-      NSOrderedSame) {
-    (void)fprintf(stderr, "video_media_probe: refusing a .partial path\n");
-    return NO;
-  }
-  if (access(path.fileSystemRepresentation, R_OK) != 0) {
-    (void)fprintf(stderr, "video_media_probe: unreadable file\n");
-    return NO;
-  }
-
-  NSError *error = nil;
-  AVURLAsset *asset = [AVURLAsset
-      URLAssetWithURL:[NSURL fileURLWithPath:path isDirectory:NO]
-              options:@{AVURLAssetPreferPreciseDurationAndTimingKey : @YES}];
-  NSArray<AVAssetTrack *> *videoTracks =
-      asset != nil ? [asset tracksWithMediaType:AVMediaTypeVideo] : nil;
-  NSArray<AVAssetTrack *> *audioTracks =
-      asset != nil ? [asset tracksWithMediaType:AVMediaTypeAudio] : nil;
-  if (videoTracks.count == 0U) {
-    (void)fprintf(stderr, "video_media_probe: no video track\n");
-    return NO;
-  }
-
-  AVAssetReader *reader = [[AVAssetReader alloc] initWithAsset:asset
-                                                        error:&error];
-  if (reader == nil) {
-    (void)fprintf(stderr, "video_media_probe: reader unavailable\n");
-    return NO;
-  }
-
-  NSUInteger channels = 0U;
-  if (audioTracks.count > 0U) {
-    CMFormatDescriptionRef format = (__bridge CMFormatDescriptionRef)
-        audioTracks.firstObject.formatDescriptions.firstObject;
-    const AudioStreamBasicDescription *asbd =
-        format != NULL
-            ? CMAudioFormatDescriptionGetStreamBasicDescription(format)
-            : NULL;
-    channels = asbd != NULL ? asbd->mChannelsPerFrame : 1U;
-  }
-  if (channels == 0U) {
-    channels = 1U;
-  }
-
-  AVAssetReaderTrackOutput *videoOutput = [[AVAssetReaderTrackOutput alloc]
-      initWithTrack:videoTracks.firstObject
-      outputSettings:@{
-        (id)kCVPixelBufferPixelFormatTypeKey :
-            @(kCVPixelFormatType_32BGRA)
-      }];
-  videoOutput.alwaysCopiesSampleData = NO;
-  if (![reader canAddOutput:videoOutput]) {
-    return NO;
-  }
-  [reader addOutput:videoOutput];
-
-  AVAssetReaderTrackOutput *audioOutput = nil;
-  if (audioTracks.count > 0U) {
-    audioOutput = [[AVAssetReaderTrackOutput alloc]
-        initWithTrack:audioTracks.firstObject
-        outputSettings:@{
-          AVFormatIDKey : @(kAudioFormatLinearPCM),
-          AVLinearPCMBitDepthKey : @(16),
-          AVLinearPCMIsFloatKey : @NO,
-          AVLinearPCMIsBigEndianKey : @NO,
-          AVLinearPCMIsNonInterleaved : @NO,
-          AVSampleRateKey : @(48000),
-          AVNumberOfChannelsKey : @(channels),
-        }];
-    audioOutput.alwaysCopiesSampleData = NO;
-    if (![reader canAddOutput:audioOutput]) {
+/* Parses the optional expectation flags that may follow --probe <file>. */
+static BOOL lf_parse_expectation(int argc, const char *argv[],
+                                 LFHostVideoProbeExpectation *expectation) {
+  for (int index = 3; index < argc; ++index) {
+    const char *flag = argv[index];
+    if (strcmp(flag, "--require-empty-metadata") == 0) {
+      expectation->requireEmptyMetadata = YES;
+      continue;
+    }
+    if (index + 1 >= argc) {
       return NO;
     }
-    [reader addOutput:audioOutput];
-  }
-
-  if (![reader startReading]) {
-    return NO;
-  }
-
-  NSUInteger frames = 0U;
-  while (YES) {
-    CMSampleBufferRef sample = [videoOutput copyNextSampleBuffer];
-    if (sample == NULL) {
-      break;
+    char *end = NULL;
+    const unsigned long value = strtoul(argv[++index], &end, 10);
+    if (end == argv[index] || *end != '\0' || value > 100000000UL) {
+      return NO;
     }
-    frames += 1U;
-    CFRelease(sample);
-  }
-
-  NSUInteger samples = 0U;
-  int peakLeft = 0;
-  int peakRight = 0;
-  if (audioOutput != nil) {
-    while (YES) {
-      CMSampleBufferRef sample = [audioOutput copyNextSampleBuffer];
-      if (sample == NULL) {
-        break;
-      }
-      CMBlockBufferRef block = CMSampleBufferGetDataBuffer(sample);
-      const size_t length = block != NULL ? CMBlockBufferGetDataLength(block) : 0U;
-      if (block != NULL && length > 0U) {
-        char *bytes = NULL;
-        if (CMBlockBufferGetDataPointer(block, 0U, NULL, NULL, &bytes) ==
-                noErr &&
-            bytes != NULL) {
-          const int16_t *pcm = (const int16_t *)bytes;
-          const size_t scalarCount = length / sizeof(int16_t);
-          for (size_t index = 0U; index < scalarCount; ++index) {
-            const int value = (int)pcm[index];
-            const int magnitude = value < 0 ? -value : value;
-            const NSUInteger channel = index % channels;
-            if (channel == 0U) {
-              if (magnitude > peakLeft) {
-                peakLeft = magnitude;
-              }
-            } else if (channel == 1U) {
-              if (magnitude > peakRight) {
-                peakRight = magnitude;
-              }
-            }
-          }
-        }
-      }
-      samples += (NSUInteger)CMSampleBufferGetNumSamples(sample);
-      CFRelease(sample);
+    if (strcmp(flag, "--width") == 0) {
+      expectation->width = value;
+    } else if (strcmp(flag, "--height") == 0) {
+      expectation->height = value;
+    } else if (strcmp(flag, "--frames") == 0) {
+      expectation->expectedFrames = value;
+    } else if (strcmp(flag, "--channels") == 0) {
+      expectation->expectedChannels = value;
+    } else if (strcmp(flag, "--sample-rate") == 0) {
+      expectation->expectedSampleRate = (int32_t)value;
+    } else if (strcmp(flag, "--samples") == 0) {
+      expectation->expectedSamples = value;
+    } else if (strcmp(flag, "--peak-left") == 0) {
+      expectation->expectedPeakLeft = (int)value;
+    } else if (strcmp(flag, "--peak-right") == 0) {
+      expectation->expectedPeakRight = (int)value;
+    } else if (strcmp(flag, "--peak-tolerance") == 0) {
+      expectation->peakTolerance = (int)value;
+    } else {
+      return NO;
     }
-  }
-
-  const double videoDuration =
-      CMTimeGetSeconds(videoTracks.firstObject.timeRange.duration);
-  const double audioDuration = audioTracks.count > 0U
-      ? CMTimeGetSeconds(audioTracks.firstObject.timeRange.duration)
-      : 0.0;
-  const double parityMs = fabs(videoDuration - audioDuration) * 1000.0;
-
-  CMFormatDescriptionRef videoFormat = (__bridge CMFormatDescriptionRef)
-      videoTracks.firstObject.formatDescriptions.firstObject;
-  CFTypeRef primaries =
-      videoFormat != NULL
-          ? CMFormatDescriptionGetExtension(
-                videoFormat, kCMFormatDescriptionExtension_ColorPrimaries)
-          : NULL;
-  const BOOL tagsBT709 =
-      primaries != NULL &&
-      CFEqual(primaries,
-              (__bridge CFTypeRef)AVVideoColorPrimaries_ITU_R_709_2);
-  NSString *primariesTag =
-      tagsBT709 ? AVVideoColorPrimaries_ITU_R_709_2 : @"none";
-
-  if (frames == 0U || !tagsBT709) {
-    (void)fprintf(stderr,
-                  "video_media_probe: frames=%lu tags=%s result=fail\n",
-                  (unsigned long)frames, primariesTag.UTF8String);
-    return NO;
-  }
-
-  if (emitLine) {
-    (void)fprintf(stdout,
-                  "video_media_probe: file=%s video_tracks=%lu "
-                  "audio_tracks=%lu frames=%lu samples=%lu channels=%lu "
-                  "peak_l=%d peak_r=%d parity_ms=%ld primaries=%s "
-                  "result=pass\n",
-                  lf_basename(path).UTF8String,
-                  (unsigned long)videoTracks.count,
-                  (unsigned long)audioTracks.count, (unsigned long)frames,
-                  (unsigned long)samples, (unsigned long)channels, peakLeft,
-                  peakRight, (long)llround(parityMs),
-                  primariesTag.UTF8String);
   }
   return YES;
 }
@@ -312,16 +210,31 @@ static BOOL lf_run_self_test(void) {
   (void)chmod(root.fileSystemRepresentation, 0700);
   NSString *finalPath = [root stringByAppendingPathComponent:@"probe.mp4"];
   const BOOL wrote = lf_write_self_test(root, finalPath);
-  const BOOL probed = wrote && lf_probe_file(finalPath, YES);
+  LFHostVideoProbeExpectation expectation =
+      LFHostVideoProbeDefaultExpectation();
+  expectation.width = 320U;
+  expectation.height = 242U;
+  expectation.expectedFrames = 120U;
+  expectation.expectedChannels = 1U;
+  expectation.expectedSamples = 96000U;
+  expectation.parityToleranceSeconds = 1.0 / 60.0 + 1.0e-6;
+  expectation.requireEmptyMetadata = YES;
+  const BOOL probed = wrote && lf_probe_file(finalPath, &expectation);
   [[NSFileManager defaultManager] removeItemAtPath:root error:nil];
   return probed;
 }
 
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
-    if (argc == 3 && strcmp(argv[1], "--probe") == 0) {
-      return lf_probe_file([NSString stringWithUTF8String:argv[2]], YES) ? 0
-                                                                        : 1;
+    if (argc >= 3 && strcmp(argv[1], "--probe") == 0) {
+      LFHostVideoProbeExpectation expectation =
+          LFHostVideoProbeDefaultExpectation();
+      if (lf_parse_expectation(argc, argv, &expectation)) {
+        return lf_probe_file([NSString stringWithUTF8String:argv[2]],
+                             &expectation)
+                   ? 0
+                   : 1;
+      }
     }
     if (argc == 2 && strcmp(argv[1], "--self-test") == 0) {
       if (!lf_run_self_test()) {
@@ -334,8 +247,11 @@ int main(int argc, const char *argv[]) {
       return 0;
     }
     (void)fprintf(stderr,
-                  "usage: video_media_probe --probe <published.mp4> | "
-                  "--self-test\n");
+                  "usage: video_media_probe --probe <published.mp4> "
+                  "[--width N] [--height N] [--frames N] [--channels N] "
+                  "[--sample-rate N] [--samples N] [--peak-left N] "
+                  "[--peak-right N] [--peak-tolerance N] "
+                  "[--require-empty-metadata] | --self-test\n");
     return 2;
   }
 }

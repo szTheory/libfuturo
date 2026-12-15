@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 #import "LFDisplayAdapter.h"
+#import "LFHostVideoProbe.h"
 #import "LFHostVideoRecorder.h"
 #import "LFHostVideoWriter.h"
 
-#import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
 
@@ -263,119 +263,51 @@ static BOOL lf_wait_finished(LFHostVideoRecorder *recorder,
   }, timeout);
 }
 
+/* Post-finalize evidence comes from the shared independent decoder. */
+static BOOL lf_probe_published(
+    NSURL *url, const LFHostVideoProbeExpectation *expectation,
+    LFHostVideoProbeResult *result) {
+  NSError *error = nil;
+  if (url == nil ||
+      !LFHostVideoProbeFile(url, expectation, result, &error)) {
+    (void)fprintf(stderr, "host_video_recorder: probe %s: %s\n",
+                  LFHostVideoProbeFailureName(error.code),
+                  error.localizedDescription.UTF8String);
+    return NO;
+  }
+  return YES;
+}
+
+static LFHostVideoProbeExpectation lf_expectation(NSUInteger channels) {
+  LFHostVideoProbeExpectation expectation =
+      LFHostVideoProbeDefaultExpectation();
+  expectation.width = kWidth;
+  expectation.height = kHeight;
+  expectation.expectedChannels = channels;
+  expectation.parityToleranceSeconds = 1.0 / 60.0 + 1.0e-6;
+  expectation.requireEmptyMetadata = YES;
+  return expectation;
+}
+
 static BOOL lf_read_media(NSURL *url, NSUInteger expectedChannels,
                           LFMediaInfo *info) {
   *info = (LFMediaInfo){0};
-  NSError *error = nil;
-  AVURLAsset *asset = [AVURLAsset
-      URLAssetWithURL:url
-              options:@{AVURLAssetPreferPreciseDurationAndTimingKey : @YES}];
-  if (asset == nil) {
+  const LFHostVideoProbeExpectation expectation =
+      lf_expectation(expectedChannels);
+  LFHostVideoProbeResult result;
+  if (!lf_probe_published(url, &expectation, &result)) {
     return NO;
   }
-  NSArray<AVAssetTrack *> *videoTracks =
-      [asset tracksWithMediaType:AVMediaTypeVideo];
-  NSArray<AVAssetTrack *> *audioTracks =
-      [asset tracksWithMediaType:AVMediaTypeAudio];
-  info->videoTracks = videoTracks.count;
-  info->audioTracks = audioTracks.count;
-  if (videoTracks.count == 0U) {
-    return NO;
-  }
-  AVAssetTrack *videoTrack = videoTracks.firstObject;
-  info->videoDuration = CMTimeGetSeconds(videoTrack.timeRange.duration);
-  if (audioTracks.count > 0U) {
-    info->audioDuration =
-        CMTimeGetSeconds(audioTracks.firstObject.timeRange.duration);
-  }
-
-  AVAssetReader *reader = [[AVAssetReader alloc] initWithAsset:asset
-                                                        error:&error];
-  if (reader == nil) {
-    return NO;
-  }
-
-  AVAssetReaderTrackOutput *videoOutput = [[AVAssetReaderTrackOutput alloc]
-      initWithTrack:videoTrack
-      outputSettings:@{
-        (id)kCVPixelBufferPixelFormatTypeKey :
-            @(kCVPixelFormatType_32BGRA)
-      }];
-  videoOutput.alwaysCopiesSampleData = NO;
-  if (![reader canAddOutput:videoOutput]) {
-    return NO;
-  }
-  [reader addOutput:videoOutput];
-
-  AVAssetReaderTrackOutput *audioOutput = nil;
-  if (audioTracks.count > 0U && expectedChannels > 0U) {
-    audioOutput = [[AVAssetReaderTrackOutput alloc]
-        initWithTrack:audioTracks.firstObject
-        outputSettings:@{
-          AVFormatIDKey : @(kAudioFormatLinearPCM),
-          AVLinearPCMBitDepthKey : @(16),
-          AVLinearPCMIsFloatKey : @NO,
-          AVLinearPCMIsBigEndianKey : @NO,
-          AVLinearPCMIsNonInterleaved : @NO,
-          AVSampleRateKey : @(48000),
-          AVNumberOfChannelsKey : @(expectedChannels),
-        }];
-    audioOutput.alwaysCopiesSampleData = NO;
-    if (![reader canAddOutput:audioOutput]) {
-      return NO;
-    }
-    [reader addOutput:audioOutput];
-  }
-
-  if (![reader startReading]) {
-    return NO;
-  }
-
-  info->firstVideoPTS = NAN;
-  info->lastVideoPTS = NAN;
-  while (YES) {
-    CMSampleBufferRef sample = [videoOutput copyNextSampleBuffer];
-    if (sample == NULL) {
-      break;
-    }
-    const double seconds =
-        CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample));
-    if (info->frames == 0U) {
-      info->firstVideoPTS = seconds;
-    }
-    info->lastVideoPTS = seconds;
-    info->frames += 1U;
-    CFRelease(sample);
-  }
-  if (reader.status == AVAssetReaderStatusFailed) {
-    return NO;
-  }
-
-  if (audioOutput != nil) {
-    info->firstAudioPTS = NAN;
-    while (YES) {
-      CMSampleBufferRef sample = [audioOutput copyNextSampleBuffer];
-      if (sample == NULL) {
-        break;
-      }
-      if (info->samples == 0U) {
-        info->firstAudioPTS =
-            CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample));
-      }
-      info->samples += (NSUInteger)CMSampleBufferGetNumSamples(sample);
-      CFRelease(sample);
-    }
-    if (reader.status == AVAssetReaderStatusFailed) {
-      return NO;
-    }
-    CMFormatDescriptionRef format = (__bridge CMFormatDescriptionRef)
-        audioTracks.firstObject.formatDescriptions.firstObject;
-    const AudioStreamBasicDescription *asbd =
-        format != NULL
-            ? CMAudioFormatDescriptionGetStreamBasicDescription(format)
-            : NULL;
-    info->audioChannels = asbd != NULL ? asbd->mChannelsPerFrame : 0U;
-  }
+  info->videoTracks = result.videoTracks;
+  info->audioTracks = result.audioTracks;
+  info->frames = result.frames;
+  info->samples = result.samples;
+  info->audioChannels = result.channels;
+  info->firstVideoPTS = result.firstVideoPTS;
+  info->lastVideoPTS = result.lastVideoPTS;
+  info->videoDuration = result.videoDuration;
+  info->firstAudioPTS = result.firstAudioPTS;
+  info->audioDuration = result.audioDuration;
   return YES;
 }
 
@@ -916,12 +848,15 @@ static BOOL lf_test_finalize_audio_backpressure(NSString *root) {
   LF_CHECK(sink.terminalURL != nil,
            "finalize-audio-backpressure: published URL");
   LF_CHECK(!lf_has_partial(root), "finalize-audio-backpressure: no partial");
-  LFMediaInfo media = {0};
-  LF_CHECK(lf_read_media(sink.terminalURL, 1U, &media),
-           "finalize-audio-backpressure: probe");
-  LF_CHECK(media.frames == 2U, "finalize-audio-backpressure: two frames");
-  LF_CHECK(media.samples == 800U,
-           "finalize-audio-backpressure: one packet short");
+  /* The missing packet leaves audio one nominal frame short, so this case
+     alone allows two: that gap plus the ordinary parity allowance. */
+  LFHostVideoProbeExpectation expectation = lf_expectation(1U);
+  expectation.expectedFrames = 2U;
+  expectation.expectedSamples = 800U;
+  expectation.parityToleranceSeconds = 2.0 / 60.0 + 1.0e-6;
+  LFHostVideoProbeResult result;
+  LF_CHECK(lf_probe_published(sink.terminalURL, &expectation, &result),
+           "finalize-audio-backpressure: two frames, one packet short");
   return YES;
 }
 
