@@ -579,7 +579,8 @@ Opening other content, closing the window, and an orderly quit finalize an
 active recording silently within about ten seconds and offer no Reveal; on
 timeout the writer is cancelled, the partial is deleted, and teardown proceeds.
 If playback stops because of an error, the recording is finalized and reports
-saved or failed as after Stop.
+saved or failed as after Stop. A recording that is still starting is cancelled
+with no status.
 Reveal is offered only for an interactive Stop, a limit, or a playback error.
 
 Video recording and diagnostics capture are mutually exclusive. Each Game menu

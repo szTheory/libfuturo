@@ -329,6 +329,7 @@ check_docs() {
     'Every outcome is a non-modal footer status with an accessibility announcement; there is no modal alert, HUD, notification, or permission, and a Reveal failure is not a save failure.'
     'Opening other content, closing the window, and an orderly quit finalize an active recording silently within about ten seconds and offer no Reveal; on timeout the writer is cancelled, the partial is deleted, and teardown proceeds.'
     'If playback stops because of an error, the recording is finalized and reports saved or failed as after Stop.'
+    'A recording that is still starting is cancelled with no status.'
     'Reveal is offered only for an interactive Stop, a limit, or a playback error.'
     'Video recording and diagnostics capture are mutually exclusive.'
     'Each Game menu item is dimmed, not hidden, while the other capture is active, with help text `Stop diagnostics before recording video` on the disabled video item and `Stop video recording before starting diagnostics` on the disabled diagnostics item.'
