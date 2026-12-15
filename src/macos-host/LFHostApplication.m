@@ -212,6 +212,7 @@ typedef NS_ENUM(NSUInteger, LFHostTestVideoMode) {
   LFHostTestVideoModeReplacementSuperseded = 15,
   LFHostTestVideoModeClose = 16,
   LFHostTestVideoModeFinalizeTimeout = 17,
+  LFHostTestVideoModeStopReplace = 18,
 };
 #endif
 
@@ -5201,6 +5202,13 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     _videoFinalizeSilent = YES;
     [_videoElapsedTimer invalidate];
     _videoElapsedTimer = nil;
+    /* An earlier Stop may still be saving. That status has no clear timer and
+       the silent terminal path publishes nothing over it (D-15). */
+    if (_transientStatusKind == LFHostTransientStatusKindVideo) {
+      _transientStatusText = nil;
+      _transientStatusKind = LFHostTransientStatusKindNone;
+      [self updateAudioMuteControl];
+    }
   }
   if (active && !pending) {
     /* Flip the menu to a disabled Start immediately for the whole finalize
@@ -9246,6 +9254,56 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                              announcedHigh ? @"high" : @"other",
                              revealHidden ? @"hidden" : @"shown",
                              _transientStatusText]);
+        [self finishVideoTestWithSuccess:YES];
+        return;
+      }
+      return;
+    }
+    case LFHostTestVideoModeStopReplace: {
+      if (_videoTestPhase == 0U) {
+        if (![self canStartVideoRecording]) {
+          return;
+        }
+        [self toggleVideoRecording:nil];
+        _videoTestPhase = 1U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 1U) {
+        if (!_videoRecordingActive ||
+            ![self videoRecordingSnapshotAtLeastFrames:3U seconds:1U]) {
+          return;
+        }
+        [self toggleVideoRecording:nil];
+        if (![_transientStatusText isEqualToString:@"Saving recording…"]) {
+          [self failVideoTestAtPhase:1U detail:@"stop-status"];
+          return;
+        }
+        /* Same main-queue turn, so the stop's finalize cannot have ended. */
+        [self beginOpenContentAtPath:self.testReplacementContentPath];
+        _videoTestPhase = 2U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 2U) {
+        if (_recordingOpenPending || _videoRecorder != nil ||
+            _contentFeedbackState != LFHostContentFeedbackReady) {
+          return;
+        }
+        if ([_statusLabel.stringValue containsString:@"Saving recording"] ||
+            [self videoMP4NamesInRoot].count != 1U ||
+            [self videoRootHasPartialFile]) {
+          [self failVideoTestAtPhase:2U
+                              detail:[NSString
+                                         stringWithFormat:
+                                             @"stale-saving text=%@ files=%lu",
+                                             _statusLabel.stringValue,
+                                             (unsigned long)[self
+                                                 videoMP4NamesInRoot].count]];
+          return;
+        }
+        lf_append_test_progress(
+            @"video-test: stop-replace ready=1 saving=cleared files=1\n");
         [self finishVideoTestWithSuccess:YES];
         return;
       }
@@ -15827,6 +15885,8 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testVideoMode = LFHostTestVideoModeClose;
       } else if (strcmp(mode, "finalize-timeout") == 0) {
         *testVideoMode = LFHostTestVideoModeFinalizeTimeout;
+      } else if (strcmp(mode, "stop-replace") == 0) {
+        *testVideoMode = LFHostTestVideoModeStopReplace;
       } else {
         return NO;
       }
@@ -16621,6 +16681,8 @@ static NSString *lf_video_test_mode_name(LFHostTestVideoMode mode) {
       return @"close";
     case LFHostTestVideoModeFinalizeTimeout:
       return @"finalize-timeout";
+    case LFHostTestVideoModeStopReplace:
+      return @"stop-replace";
     case LFHostTestVideoModeNone:
       return @"none";
   }

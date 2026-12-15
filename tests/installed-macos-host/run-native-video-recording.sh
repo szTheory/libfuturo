@@ -665,6 +665,22 @@ run_replacement_superseded() {
   fi
 }
 
+run_stop_replace() {
+  count_journey
+  begin_mode stop-replace
+  launch_mode stop-replace "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT" \
+    --test-video-replacement-content "$A78_FIXTURE"
+  finish_mode
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 1 ] ||
+    fail_mode "stop-replace wrote $(mp4_count "$ROOT") MP4(s), expected 1"
+  NAME=$(mp4_names "$ROOT")
+  assert_video_name "$(basename "$NAME")"
+  assert_file_mode "$NAME" 600
+  probe_dmg "$NAME"
+  assert_progress 'video-test: stop-replace ready=1 saving=cleared files=1'
+}
+
 run_start_stop() {
   count_journey
   MODE=start-stop
@@ -800,9 +816,10 @@ run_replacement
 run_replacement_starting
 run_replacement_failure
 run_replacement_superseded
+run_stop_replace
 run_leak_controls
 
-[ "$JOURNEYS_RUN" -eq 17 ] ||
-  fail_mode "executed $JOURNEYS_RUN journeys, expected 17"
-printf 'native_video: journeys=%s expected=17\n' "$JOURNEYS_RUN"
+[ "$JOURNEYS_RUN" -eq 18 ] ||
+  fail_mode "executed $JOURNEYS_RUN journeys, expected 18"
+printf 'native_video: journeys=%s expected=18\n' "$JOURNEYS_RUN"
 printf 'native_video: result=pass\n'
