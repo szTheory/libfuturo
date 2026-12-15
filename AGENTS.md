@@ -20,7 +20,7 @@ Explicit current user decisions govern. After initialization, `.planning/PROJECT
 - Continue through authorized phases and, when the maintainer's standing rolling-progress authorization applies, select and pursue the next in-scope milestone without an acknowledgment loop. Stop only for a consequential decision or real authority, risk, resource, or irreversible-action gate, or an explicit user stop. At a genuine handoff, name who acts next and give the exact command.
 - Give progress updates when new information arrives.
 - For meaningful browser or native UI work, periodically use the Impeccable skill to critique or polish the interface and inspect rendered output when the relevant route is safe to run. Keep this preference durable across milestones; do not rerun an unchanged review during backend-only work.
-- For authorized lightweight delegation in Codex, prefer GPT-6 Luna (`gpt-6-luna`) at extra-high (`xhigh`) reasoning effort. Use stronger synthesis/review when the tradeoff warrants it. Follow installed GSD model-resolution rules; do not invent config keys or treat a model preference as permission to spawn.
+- The maintainer authorizes scoped subagents in Codex whenever they help with the active task, including OpenGSD planning, execution and independent checks. For lightweight delegation, prefer GPT-6 Luna (`gpt-6-luna`) at extra-high (`xhigh`) reasoning effort. Use stronger synthesis or review when the tradeoff warrants it. Follow installed GSD model-resolution rules.
 
 ## Product and architecture
 
