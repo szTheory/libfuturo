@@ -1044,6 +1044,99 @@ static BOOL lf_test_finish_failure(NSString *root) {
   return YES;
 }
 
+/* A failure raised inside the writer's own completion, after the recorder has
+   claimed the resolution, still delivers one terminal result and leaves
+   nothing behind. */
+static BOOL lf_test_writer_completion_failure(NSString *root) {
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
+  configuration.finalizeTimeoutSeconds = 2.0;
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "completion-failure: recorder");
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0), "completion-failure: start");
+  lf_feed_frames(recorder, 0U, 10U, 800U, 1U);
+  [LFHostVideoWriter setFinishFailureForTesting:YES];
+  LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 10.0),
+           "completion-failure: terminal result delivered");
+  LF_CHECK(lf_wait_finished(recorder, 10.0), "completion-failure: finished");
+  /* Outlive the finalize timeout so a second delivery would be seen. */
+  (void)lf_wait_until(^BOOL {
+    return NO;
+  }, 2.5);
+  [LFHostVideoWriter setFinishFailureForTesting:NO];
+  LF_CHECK(sink.terminalCount == 1U, "completion-failure: one terminal");
+  LF_CHECK(sink.stopCount == 1U, "completion-failure: one stop completion");
+  LF_CHECK(sink.terminalURL == nil, "completion-failure: nil URL");
+  LF_CHECK([sink.terminalError.domain
+               isEqualToString:LFHostVideoWriterErrorDomain] &&
+               sink.terminalError.code == LFHostVideoWriterErrorFinishFailed,
+           "completion-failure: writer error delivered");
+  LF_CHECK(!lf_has_partial(root), "completion-failure: no partial");
+  NSArray<NSString *> *contents = [[NSFileManager defaultManager]
+      contentsOfDirectoryAtPath:root
+                          error:nil];
+  LF_CHECK(contents.count == 0U, "completion-failure: no published file");
+  return YES;
+}
+
+/* The exclusive rename fails because another file took the chosen name while
+   recording. That file is not the recorder's and must be left untouched. */
+static BOOL lf_test_publish_failure(NSString *root) {
+  LFHostVideoRecorderConfiguration *configuration =
+      lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
+  configuration.finalizeTimeoutSeconds = 2.0;
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder =
+      [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
+                                                   error:&error];
+  LF_CHECK(recorder != nil, "publish-failure: recorder");
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0), "publish-failure: start");
+  lf_feed_frames(recorder, 0U, 10U, 800U, 1U);
+
+  NSString *staging = nil;
+  for (NSString *name in [[NSFileManager defaultManager]
+           contentsOfDirectoryAtPath:root
+                               error:nil]) {
+    if ([name hasSuffix:@".partial"]) {
+      staging = name;
+    }
+  }
+  LF_CHECK(staging.length > 9U, "publish-failure: staging file");
+  NSString *blocker = [root
+      stringByAppendingPathComponent:
+          [staging substringWithRange:NSMakeRange(1U, staging.length - 9U)]];
+  NSData *blockerBytes = [@"blocker" dataUsingEncoding:NSUTF8StringEncoding];
+  LF_CHECK([blockerBytes writeToFile:blocker atomically:NO],
+           "publish-failure: blocker");
+
+  LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 10.0),
+           "publish-failure: terminal result delivered");
+  LF_CHECK(lf_wait_finished(recorder, 10.0), "publish-failure: finished");
+  (void)lf_wait_until(^BOOL {
+    return NO;
+  }, 2.5);
+  LF_CHECK(sink.terminalCount == 1U, "publish-failure: one terminal");
+  LF_CHECK(sink.stopCount == 1U, "publish-failure: one stop completion");
+  LF_CHECK(sink.terminalURL == nil, "publish-failure: nil URL");
+  LF_CHECK(sink.terminalError.code == LFHostVideoRecorderErrorWriteFailed,
+           "publish-failure: write-failed error");
+  LF_CHECK(!lf_has_partial(root), "publish-failure: no partial");
+  NSArray<NSString *> *contents = [[NSFileManager defaultManager]
+      contentsOfDirectoryAtPath:root
+                          error:nil];
+  LF_CHECK(contents.count == 1U, "publish-failure: nothing published");
+  LF_CHECK([[NSData dataWithContentsOfFile:blocker] isEqualToData:blockerBytes],
+           "publish-failure: other file untouched");
+  return YES;
+}
+
 static BOOL lf_test_timeout_and_late(NSString *root) {
   LFHostVideoRecorderConfiguration *configuration =
       lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
@@ -1487,6 +1580,8 @@ static BOOL lf_run_all(void) {
   LF_RUN(lf_test_unwritable_destination(caseRoot));
   LF_RUN(lf_test_writer_start_failure(caseRoot));
   LF_RUN(lf_test_finish_failure(caseRoot));
+  LF_RUN(lf_test_writer_completion_failure(caseRoot));
+  LF_RUN(lf_test_publish_failure(caseRoot));
   LF_RUN(lf_test_timeout_and_late(caseRoot));
   LF_RUN(lf_test_stop_limit_race(caseRoot));
   LF_RUN(lf_test_pending_start(caseRoot, LFHostVideoRecordingStopReasonQuit,
@@ -1524,6 +1619,7 @@ int main(void) {
                   "stale-pts=pass "
                   "duration=pass size=pass "
                   "destination=pass start-failure=pass finish-failure=pass "
+                  "completion-failure=pass publish-failure=pass "
                   "timeout=pass race=pass pending-quit=pass "
                   "pending-replacement=pass empty=pass disk-full=pass "
                   "write-failure=pass off-main=pass terminal-matrix=pass "

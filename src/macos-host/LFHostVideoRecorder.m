@@ -1080,11 +1080,11 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     return;
   }
   if (error != nil) {
-    [self lf_resolveFailureWithError:error];
+    [self lf_failResolvedWithError:error];
     return;
   }
   if (_stagingPath.length == 0U || _finalPath.length == 0U) {
-    [self lf_resolveFailureWithError:
+    [self lf_failResolvedWithError:
               lf_video_recorder_error(LFHostVideoRecorderErrorWriteFailed)];
     return;
   }
@@ -1100,7 +1100,7 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
   const int result =
       LFHostCaptureFilesPublishStaging(_stagingPath, _finalPath);
   if (result != LFHostCaptureFilesPublishSuccess) {
-    [self lf_resolveFailureWithError:
+    [self lf_failResolvedWithError:
               lf_video_recorder_error(
                   result == LFHostCaptureFilesPublishNotEnoughSpace
                       ? LFHostVideoRecorderErrorNotEnoughSpace
@@ -1115,6 +1115,12 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
   if (![self lf_beginResolve]) {
     return;
   }
+  [self lf_failResolvedWithError:error];
+}
+
+/* Discards the recording and delivers the failure. The caller has already
+   claimed the resolution. */
+- (void)lf_failResolvedWithError:(NSError *)error {
   @synchronized(self) {
     _finalizeError = error;
   }
