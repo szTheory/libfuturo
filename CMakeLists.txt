@@ -2373,6 +2373,66 @@ set_tests_properties(instrumentation_scope PROPERTIES
   # 19.87 seconds locally but exceeded 30 seconds on a loaded CI runner.
   TIMEOUT 90
 )
+# Upstream license texts for the pinned cores plus the LibFuturo provenance note.
+# A non-default component: nothing links these cores yet, so a default install
+# must not claim them. Phases 24 and 26 attach this component to real packages;
+# core_notices proves it through a staged install.
+install(FILES
+    notices/cogmaster/LICENSE
+    notices/cogmaster/THIRD-PARTY-NOTICES.md
+    notices/cogmaster/PROVENANCE-NOTE.md
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/cogmaster"
+  COMPONENT lf_core_notices
+  EXCLUDE_FROM_ALL)
+install(FILES
+    notices/genewhip/LICENSE
+    notices/genewhip/SingleStepTests-LICENSE
+    notices/genewhip/THIRD-PARTY-ymfm.txt
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/genewhip"
+  COMPONENT lf_core_notices
+  EXCLUDE_FROM_ALL)
+add_test(
+  NAME core_pins
+  COMMAND "${CMAKE_COMMAND}"
+    "-DMODE=verify"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckCorePins.cmake"
+)
+file(APPEND "${_required_tests}" "core_pins\n")
+set_tests_properties(core_pins PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "core_pins: pins=cogmaster,genewhip formats=checked receipt=cogmaster-bound notices=digest-bound result=pass"
+  # Pure CMake format and comparison checks; measured 0.02 seconds locally; 30 leaves ample loaded-runner margin.
+  TIMEOUT 30
+)
+add_test(
+  NAME core_pins_controls
+  COMMAND "${CMAKE_COMMAND}"
+    "-DMODE=controls"
+    "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckCorePins.cmake"
+)
+file(APPEND "${_required_tests}" "core_pins_controls\n")
+set_tests_properties(core_pins_controls PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "core_pins_controls: controls=13 tag,commit,digest=rejected cores=cogmaster,genewhip malformed=observed,pinned receipt=tuple,commit,digest result=pass"
+  # Thirteen isolated cmake -P sub-invocations measured 0.2 seconds locally;
+  # 60 leaves margin for a loaded runner.
+  TIMEOUT 60
+)
+add_test(
+  NAME core_notices
+  COMMAND "${CMAKE_COMMAND}"
+    "-DMODE=install"
+    "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckCorePins.cmake"
+)
+file(APPEND "${_required_tests}" "core_notices\n")
+set_tests_properties(core_notices PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "core_notices: staged-install=cogmaster,genewhip files=6 digests=pinned anchors=mit,emu2413,bsd3-ymfm controls=2 result=pass"
+  # A staged component install plus two controls measured 0.13 seconds locally; 60 leaves loaded-runner margin.
+  TIMEOUT 60
+)
 add_test(
   NAME nesturbator_save_restart
   COMMAND "${CMAKE_COMMAND}"

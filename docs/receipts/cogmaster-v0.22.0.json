@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "receipt_kind": "libfuturo-authored-identity-receipt",
+  "authored_by": "LibFuturo",
+  "core": "cogmaster",
+  "release": {
+    "tag": "v0.22.0",
+    "commit": "7a5bb696a76ed99ac884d094f76f92f6e4f2cd96",
+    "prerelease": false
+  },
+  "archive": {
+    "name": "cogmaster-library-macos-arm64.zip",
+    "size_bytes": 146692,
+    "sha256": "4ece1fe0075836b71c959ab405a2037282e7d086c47df2630db0ffbfca876b0c"
+  },
+  "checksums_asset_sha256": "259cc679d66783d7bff4acb33d6b72ab6ba5f1e6d9749dbc72d208c3e73236d9",
+  "version_tuple": {
+    "library": "0.22.0",
+    "api": 16,
+    "abi": 1,
+    "behaviour": 22,
+    "state": 19
+  },
+  "observation": {
+    "method": "runtime probe of cogmaster_get_versions linked against the pinned library archive",
+    "platform": "macos-arm64",
+    "observed_on": "2026-12-15",
+    "probe_source_sha256": "7cc84de84d3f6871e9cb63344dd477d9d18ed5c91af8fa882c12f614d6e6c5aa"
+  },
+  "license_digests": {
+    "license_sha256": "7fab3464f2469a1510eb082b2c7de713aa0bcd4219e8ccca223313ce2857fdfe",
+    "third_party_notices_sha256": "576fb261d7670e888add7ad036a692ab65ff0c70aab88d7d7feb06c87843b1cc"
+  },
+  "upstream_urls": {
+    "release": "https://github.com/szTheory/cogmaster/releases/tag/v0.22.0",
+    "commit": "https://github.com/szTheory/cogmaster/commit/7a5bb696a76ed99ac884d094f76f92f6e4f2cd96"
+  },
+  "claims": {
+    "binds": "source identity, archive identity and the observed version tuple only",
+    "does_not_prove": "gameplay, emulation accuracy, performance, save or snapshot behaviour, or the behaviour of any ROM"
+  }
+}
