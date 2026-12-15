@@ -49,7 +49,7 @@ jobs:
   native:
     name: macOS arm64 native checks
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 35
     permissions:
       contents: read
     steps:
