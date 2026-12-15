@@ -1022,6 +1022,16 @@ PY
         printf 'replay_report: status=fail stage=consumer app=skipped\n' >&2
       fi
     fi
+    if [[ "$consumer_status" -ne 0 && -f "$consumer_log" ]]; then
+      # Bounded, redacted tail so a hosted failure explains itself in the job log.
+      printf 'replay_consumer: status=%s tail=40\n' "$consumer_status" >&2
+      tail -n 40 "$consumer_log" | cut -c1-300 |
+        grep -Evi 'authorization|token|secret|password|cookie' |
+        sed -e "s|$ROOT_DIR|<checkout>|g" -e "s|${HOME:-/nonexistent-home}|<home>|g" \
+            -e "s|${RUNNER_TEMP:-/nonexistent-temp}|<runner-temp>|g" \
+            -e 's|/Users/[^/ ]*|<home>|g' -e 's|/private/tmp/[^ ]*|<tmp>|g' \
+            -e 's|^|replay_consumer: |' >&2 || true
+    fi
     python3 "$report_helper" retain-failure "$report_path" "$replay_scratch" || true
     rm -rf -- "$replay_scratch"
     [[ "$report_status" -eq 0 ]] || return "$report_status"

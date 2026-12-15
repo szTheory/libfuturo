@@ -85,6 +85,8 @@ jobs:
 
       - name: Replay generated NROM and retain failure diagnostics
         id: phase14_replay
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           report_root=$(mktemp -d "${RUNNER_TEMP:-/tmp}/libfuturo-replay.XXXXXX")

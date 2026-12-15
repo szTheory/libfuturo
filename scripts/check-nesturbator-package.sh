@@ -127,6 +127,14 @@ fi
 
 umask 077
 SCRATCH=$(mktemp -d /private/tmp/libfuturo-nesturbator-package.XXXXXX)
+# Unauthenticated api.github.com calls share a per-IP rate limit that hosted
+# runners exhaust; send the job token when one is supplied. The header lives in
+# a private file so it never appears in a command line or log.
+GITHUB_API_AUTH=()
+if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+  printf 'Authorization: Bearer %s\n' "$GITHUB_TOKEN" > "$SCRATCH/github-api-header"
+  GITHUB_API_AUTH=(-H "@$SCRATCH/github-api-header")
+fi
 BUILD_DIR="$SCRATCH/package-build"
 STAGE_ROOT="$BUILD_DIR/stage"
 STAGE_PREFIX="$STAGE_ROOT/prefix"
@@ -186,6 +194,10 @@ cleanup() {
   if [[ "$cleanup_status" == 0 && "$RUN_READY" == 1 ]]; then
     printf 'nesturbator_exact_package: mode=%s result=pass\n' "$MODE"
   fi
+  if [[ "$cleanup_status" != 0 ]]; then
+    printf 'nesturbator_exact_package: mode=%s result=fail status=%s ready=%s\n' \
+      "$MODE" "$cleanup_status" "$RUN_READY" >&2
+  fi
   exit "$cleanup_status"
 }
 trap cleanup EXIT
@@ -206,6 +218,13 @@ run_stage() {
   local status=0
   run_bounded "$label" "$timeout_seconds" "$@" 2>"$error_file" || status=$?
   [[ "$status" == 0 ]] && return 0
+  local http_code=none
+  if [[ -s "$error_file" ]]; then
+    http_code=$(sed -n 's/.*returned error: \([0-9][0-9][0-9]\).*/\1/p' "$error_file" | head -1)
+    [[ -n "$http_code" ]] || http_code=none
+  fi
+  printf 'nesturbator_exact_package: stage=%s result=fail status=%s http=%s authenticated=%s\n' \
+    "$label" "$status" "$http_code" "$([[ -n "${GITHUB_TOKEN:-}" ]] && echo yes || echo no)" >&2
   if [[ -f "$SCRATCH/$label.log" ]]; then
     redact_text "$SCRATCH/$label.log" >&2
   fi
@@ -660,18 +679,21 @@ verify_public_release_metadata() {
     --retry 0 --connect-timeout 15 --max-time 30 \
     -H 'Accept: application/vnd.github+json' \
     -H 'X-GitHub-Api-Version: 2022-11-28' \
+    ${GITHUB_API_AUTH[@]+"${GITHUB_API_AUTH[@]}"} \
     'https://api.github.com/repos/szTheory/nesturbator/releases/tags/v0.1.20' \
     --output "$SCRATCH/release-api.json"
   run_stage release-source-run 45 curl --fail --silent --show-error --location \
     --retry 0 --connect-timeout 15 --max-time 30 \
     -H 'Accept: application/vnd.github+json' \
     -H 'X-GitHub-Api-Version: 2022-11-28' \
+    ${GITHUB_API_AUTH[@]+"${GITHUB_API_AUTH[@]}"} \
     "https://api.github.com/repos/szTheory/nesturbator/actions/runs/$EXPECTED_RELEASE_RUN" \
     --output "$SCRATCH/release-run-api.json"
   run_stage release-source-jobs 45 curl --fail --silent --show-error --location \
     --retry 0 --connect-timeout 15 --max-time 30 \
     -H 'Accept: application/vnd.github+json' \
     -H 'X-GitHub-Api-Version: 2022-11-28' \
+    ${GITHUB_API_AUTH[@]+"${GITHUB_API_AUTH[@]}"} \
     "https://api.github.com/repos/szTheory/nesturbator/actions/runs/$EXPECTED_RELEASE_RUN/jobs?per_page=100" \
     --output "$SCRATCH/release-jobs-api.json"
   validate_release_metadata "$SCRATCH/release-api.json"
