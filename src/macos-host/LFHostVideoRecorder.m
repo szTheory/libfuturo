@@ -438,6 +438,8 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
                    completion:completion];
     return;
   }
+  /* AVAssetWriter creates the staging file with the process umask. */
+  (void)chmod(chosenStagingPath.fileSystemRepresentation, (mode_t)0600);
 
   BOOL cancelled = NO;
   @synchronized(self) {

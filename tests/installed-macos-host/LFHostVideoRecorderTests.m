@@ -812,6 +812,10 @@ static BOOL lf_test_live_audio_backpressure(NSString *root) {
 static BOOL lf_test_finalize_audio_backpressure(NSString *root) {
   LFHostVideoRecorderConfiguration *configuration =
       lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U, 60);
+  /* This case tests the attempt budget. On a loaded machine 600 retries can
+     outlast half of the default 10 s timeout, after which appends get one
+     attempt and the closing silence is refused. */
+  configuration.finalizeTimeoutSeconds = 60.0;
   NSError *error = nil;
   LFHostVideoRecorder *recorder =
       [[LFHostVideoRecorder alloc] initWithConfiguration:configuration
@@ -1095,6 +1099,104 @@ static BOOL lf_test_unwritable_destination(NSString *root) {
   }, 0.2);
   LF_CHECK(sink.terminalCount == 0U, "unwritable: no terminal handler");
   LF_CHECK(!lf_has_partial(root), "unwritable: no partial");
+  return YES;
+}
+
+/* A folder that group or others can reach is refused before any file exists;
+   the same folder at 0700 is the control. */
+static BOOL lf_test_shared_destination(NSString *root) {
+  NSString *shared = [root stringByAppendingPathComponent:@"shared"];
+  LF_CHECK(mkdir(shared.fileSystemRepresentation, 0700) == 0,
+           "shared: seed directory");
+  const mode_t modes[] = {0755, 0750, 0707, 0700};
+  for (size_t index = 0U; index < 4U; ++index) {
+    const BOOL private = modes[index] == 0700;
+    (void)chmod(shared.fileSystemRepresentation, modes[index]);
+    NSError *error = nil;
+    LFHostVideoRecorder *recorder = [[LFHostVideoRecorder alloc]
+        initWithConfiguration:lf_config(shared, 1U, LFHostProfileKindA78, 60U,
+                                        1U, 60)
+                        error:&error];
+    LF_CHECK(recorder != nil, "shared: recorder");
+    LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+    lf_install_observers(recorder, sink);
+    LF_CHECK(lf_start(recorder, sink, 30.0), "shared: start completion");
+    if (!private) {
+      LF_CHECK(!sink.startSuccess &&
+                   sink.startError.code ==
+                       LFHostVideoRecorderErrorDestinationInvalid,
+               "shared: group or other accessible directory rejected");
+      LF_CHECK([[NSFileManager defaultManager]
+                   contentsOfDirectoryAtPath:shared
+                                       error:nil]
+                       .count == 0U,
+               "shared: rejected directory left empty");
+      continue;
+    }
+    LF_CHECK(sink.startSuccess, "shared: same directory at 0700 accepted");
+    lf_feed_frames(recorder, 0U, 3U, 800U, 1U);
+    LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 60.0),
+             "shared: stop");
+    LF_CHECK(lf_wait_finished(recorder, 60.0), "shared: finished");
+    LF_CHECK(lf_only_published_file(shared) != nil, "shared: control file");
+  }
+  return YES;
+}
+
+/* Every staging file in root exists with mode 0600, and there is at least one. */
+static BOOL lf_partials_are_private(NSString *root, const char *when) {
+  NSUInteger partials = 0U;
+  BOOL private = YES;
+  for (NSString *name in [[NSFileManager defaultManager]
+           contentsOfDirectoryAtPath:root
+                               error:nil]) {
+    if (![name hasSuffix:@".partial"]) {
+      continue;
+    }
+    struct stat info = {0};
+    if (lstat([root stringByAppendingPathComponent:name]
+                  .fileSystemRepresentation,
+              &info) != 0) {
+      return NO;
+    }
+    ++partials;
+    if ((info.st_mode & 0777) != 0600) {
+      (void)fprintf(stderr, "host_video_recorder: staging mode %o %s\n",
+                    (unsigned)(info.st_mode & 0777), when);
+      private = NO;
+    }
+  }
+  return partials > 0U && private;
+}
+
+/* CAP-02: the staging file is private while the recording is being written,
+   not only after publication. */
+static BOOL lf_test_staging_private(NSString *root) {
+  NSError *error = nil;
+  LFHostVideoRecorder *recorder = [[LFHostVideoRecorder alloc]
+      initWithConfiguration:lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U,
+                                      60)
+                      error:&error];
+  LF_CHECK(recorder != nil, "staging: recorder");
+  LFRecorderSink *sink = [[LFRecorderSink alloc] init];
+  lf_install_observers(recorder, sink);
+  LF_CHECK(lf_start(recorder, sink, 30.0), "staging: start completion");
+  LF_CHECK(sink.startSuccess, "staging: start success");
+  const BOOL privateAtStart = lf_partials_are_private(root, "after start");
+  lf_feed_frames(recorder, 0U, 60U, 800U, 1U);
+  const BOOL privateRecording =
+      lf_partials_are_private(root, "while recording");
+  LF_CHECK(lf_stop(recorder, sink, LFHostVideoRecordingStopReasonUser, 60.0),
+           "staging: stop");
+  LF_CHECK(lf_wait_finished(recorder, 60.0), "staging: finished");
+  NSURL *published = lf_only_published_file(root);
+  struct stat info = {0};
+  LF_CHECK(published != nil &&
+               stat(published.path.fileSystemRepresentation, &info) == 0 &&
+               (info.st_mode & 0777) == 0600,
+           "staging: published file 0600");
+  LF_CHECK(privateAtStart, "staging: 0600 after start");
+  LF_CHECK(privateRecording, "staging: 0600 while recording");
   return YES;
 }
 
@@ -1919,6 +2021,7 @@ static BOOL lf_run_all(void) {
   LF_RUN(lf_test_duration_limit(caseRoot));
   LF_RUN(lf_test_size_limit(caseRoot));
   LF_RUN(lf_test_unwritable_destination(caseRoot));
+  LF_RUN(lf_test_shared_destination(caseRoot));
   LF_RUN(lf_test_writer_start_failure(caseRoot));
   LF_RUN(lf_test_finish_failure(caseRoot));
   LF_RUN(lf_test_writer_completion_failure(caseRoot));
@@ -1949,8 +2052,25 @@ static BOOL lf_run_all(void) {
   return YES;
 }
 
-int main(void) {
+static BOOL lf_run_staging_private(void) {
+  LF_RUN(lf_test_staging_private(caseRoot));
+  return YES;
+}
+
+int main(int argc, const char *argv[]) {
   @autoreleasepool {
+    /* Registered as its own CTest so the file-mode requirement reports apart
+       from the lifecycle cases. */
+    if (argc == 2 && strcmp(argv[1], "--staging-private") == 0) {
+      if (!lf_run_staging_private()) {
+        (void)fprintf(stderr, "host_video_recorder: %s failed\n",
+                      gFailure != NULL ? gFailure : "unknown");
+        return 1;
+      }
+      (void)fprintf(stdout,
+                    "host_video_recorder: staging-private=pass result=pass\n");
+      return 0;
+    }
     if (!lf_run_all()) {
       (void)fprintf(stderr, "host_video_recorder: %s failed\n",
                     gFailure != NULL ? gFailure : "unknown");
@@ -1966,7 +2086,8 @@ int main(void) {
                   "first-audio-drop=pass "
                   "stale-pts=pass "
                   "duration=pass size=pass "
-                  "destination=pass start-failure=pass finish-failure=pass "
+                  "destination=pass shared-destination=pass "
+                  "start-failure=pass finish-failure=pass "
                   "completion-failure=pass publish-failure=pass "
                   "timeout=pass busy-queue=pass stalled-stop=pass race=pass late-stop=pass "
                   "pending-quit=pass "

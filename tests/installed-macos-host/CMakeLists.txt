@@ -878,6 +878,12 @@ if(BUILD_TESTING)
     PASS_REGULAR_EXPRESSION "result=pass"
     TIMEOUT 300)
 
+  add_test(NAME host_video_staging_private
+    COMMAND "$<TARGET_FILE:host_video_recorder>" --staging-private)
+  set_tests_properties(host_video_staging_private PROPERTIES
+    PASS_REGULAR_EXPRESSION "result=pass"
+    TIMEOUT 60)
+
   add_test(NAME video_media_probe
     COMMAND "$<TARGET_FILE:video_media_probe>" --self-test)
   set_tests_properties(video_media_probe PROPERTIES

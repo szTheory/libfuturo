@@ -491,6 +491,34 @@ static BOOL lf_test_destination_invalid(NSString *root) {
   LF_CHECK(!success && error.code == LFHostCaptureErrorDestinationInvalid,
            "destination: 0500 directory rejected");
 
+  /* A folder that group or others can reach is refused, not written into. */
+  NSString *shared = [root stringByAppendingPathComponent:@"shared"];
+  LF_CHECK(mkdir(shared.fileSystemRepresentation, 0700) == 0,
+           "destination: seed shared directory");
+  const mode_t sharedModes[] = {0755, 0750, 0707};
+  for (size_t index = 0U; index < 3U; ++index) {
+    (void)chmod(shared.fileSystemRepresentation, sharedModes[index]);
+    success = YES;
+    error = nil;
+    LF_CHECK(lf_test_save_once(capture, surface, shared, &success, NULL,
+                               &error),
+             "destination: shared completion");
+    LF_CHECK(!success && error.code == LFHostCaptureErrorDestinationInvalid,
+             "destination: group or other accessible directory rejected");
+    LF_CHECK([[NSFileManager defaultManager]
+                 contentsOfDirectoryAtPath:shared
+                                     error:nil]
+                     .count == 0U,
+             "destination: shared directory left empty");
+  }
+  (void)chmod(shared.fileSystemRepresentation, 0700);
+  success = NO;
+  NSError *controlError = nil;
+  LF_CHECK(lf_test_save_once(capture, surface, shared, &success, NULL,
+                             &controlError),
+           "destination: private control completion");
+  LF_CHECK(success, "destination: same directory at 0700 accepted");
+
   LF_CHECK(error.localizedDescription.length > 0U &&
                [error.localizedDescription rangeOfString:root].location ==
                    NSNotFound &&
