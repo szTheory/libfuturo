@@ -155,6 +155,8 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
   NSString *_destinationPath;
   NSString *_basename;
   NSString *_stagingPath;
+  /* Shared destination lock that keeps the sweep off _stagingPath. */
+  int _stagingLock;
   NSString *_finalPath;
   NSURL *_fileURL;
 
@@ -233,6 +235,7 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
       DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0);
   _queue = dispatch_queue_create("org.libfuturo.host.video", attributes);
   _configuration = configuration;
+  _stagingLock = -1;
   _ring = [NSMutableArray arrayWithCapacity:kLFHostVideoRecorderRingCapacity];
   _state = LFHostVideoRecordingStateIdle;
   _terminalReason = LFHostVideoRecordingStopReasonNone;
@@ -283,6 +286,7 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
   if (_stagingPath.length > 0U) {
     (void)unlink(_stagingPath.fileSystemRepresentation);
   }
+  LFHostCaptureFilesUnlockStaging(_stagingLock);
 }
 
 #pragma mark - Start
@@ -365,6 +369,11 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
     return;
   }
   LFHostCaptureFilesSweepStalePartials(directory);
+  [self lf_releaseStagingLock];
+  const int stagingLock = LFHostCaptureFilesLockStaging(directory);
+  @synchronized(self) {
+    _stagingLock = stagingLock;
+  }
 
   NSDate *date = [NSDate date];
 #if defined(LF_MACOS_HOST_TESTING)
@@ -388,11 +397,18 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
     if ([[NSFileManager defaultManager] fileExistsAtPath:finalPath]) {
       continue;
     }
-    chosenBasename = candidate;
-    chosenFinalPath = finalPath;
-    chosenStagingPath =
+    NSString *stagingPath =
         [directory stringByAppendingPathComponent:
                        [NSString stringWithFormat:@".%@.partial", candidate]];
+    /* A regular file the sweep left may be another instance's live partial. */
+    struct stat staged = {0};
+    if (lstat(stagingPath.fileSystemRepresentation, &staged) == 0 &&
+        S_ISREG(staged.st_mode)) {
+      continue;
+    }
+    chosenBasename = candidate;
+    chosenFinalPath = finalPath;
+    chosenStagingPath = stagingPath;
     break;
   }
   if (chosenBasename == nil || chosenStagingPath == nil) {
@@ -401,7 +417,7 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
     return;
   }
 
-  if (![self lf_clearStagingPath:chosenStagingPath]) {
+  if (![self lf_stagingPathIsFree:chosenStagingPath]) {
     [self lf_failStartWithCode:LFHostVideoRecorderErrorDestinationInvalid
                    completion:completion];
     return;
@@ -491,6 +507,7 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
     stopCompletion = _stopCompletion;
     _stopCompletion = nil;
   }
+  [self lf_releaseStagingLock];
   NSError *error = lf_video_recorder_error(code);
   if (completion != nil) {
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -506,6 +523,7 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
 
 - (void)lf_deliverPendingStartCancellationWithCompletion:
     (void (^_Nullable)(BOOL success, NSError *_Nullable error))completion {
+  [self lf_releaseStagingLock];
   LFHostVideoRecorderStopCompletion stopCompletion = nil;
   @synchronized(self) {
     _startPending = NO;
@@ -527,15 +545,19 @@ void LFHostVideoRecorderResampleNESForTesting(const int16_t *samples,
   });
 }
 
-- (BOOL)lf_clearStagingPath:(NSString *)stagingPath {
+- (void)lf_releaseStagingLock {
+  int descriptor = -1;
+  @synchronized(self) {
+    descriptor = _stagingLock;
+    _stagingLock = -1;
+  }
+  LFHostCaptureFilesUnlockStaging(descriptor);
+}
+
+- (BOOL)lf_stagingPathIsFree:(NSString *)stagingPath {
   struct stat info = {0};
-  if (lstat(stagingPath.fileSystemRepresentation, &info) != 0) {
-    return errno == ENOENT;
-  }
-  if (!S_ISREG(info.st_mode) || info.st_uid != getuid()) {
-    return NO;
-  }
-  return unlink(stagingPath.fileSystemRepresentation) == 0;
+  return lstat(stagingPath.fileSystemRepresentation, &info) != 0 &&
+         errno == ENOENT;
 }
 
 #pragma mark - Append
@@ -1289,6 +1311,8 @@ audioCapacitySamples:(NSUInteger)audioCapacitySamples {
     _terminalError = error;
     _state = LFHostVideoRecordingStateFinished;
   }
+  /* The partial has been published or unlinked by now. */
+  [self lf_releaseStagingLock];
   dispatch_async(dispatch_get_main_queue(), ^{
     if (invokeHandler && handler != nil) {
       handler(reason, fileURL, error);

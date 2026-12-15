@@ -88,6 +88,10 @@ static BOOL lf_capture_surface_is_valid(LFDisplaySurface *surface) {
 
 /* Stages, fsyncs, and publishes one PNG under the first free neutral name.
    Never overwrites an existing file and never leaves staging behind. */
+static void lf_capture_unlock_staging(const int *descriptor) {
+  LFHostCaptureFilesUnlockStaging(*descriptor);
+}
+
 static BOOL lf_capture_publish(NSData *pngData, NSString *directoryPath,
                                NSString *profileToken, BOOL failWithNoSpace,
                                BOOL failWithWrite,
@@ -126,6 +130,11 @@ static BOOL lf_capture_publish(NSData *pngData, NSString *directoryPath,
     captureDate = gLFHostCaptureFixedDate;
   }
 #endif
+
+  /* Held until return, so no sweep takes this save's partial. */
+  const int stagingLock __attribute__((cleanup(lf_capture_unlock_staging),
+                                       unused)) =
+      LFHostCaptureFilesLockStaging(directoryPath);
 
   for (NSUInteger suffix = 1U; suffix <= kLFHostCaptureMaximumSuffix;
        ++suffix) {

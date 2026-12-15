@@ -2,6 +2,7 @@
 #import "LFDisplayAdapter.h"
 #import "LFHostVideoFixtures.h"
 #import "LFHostVideoProbe.h"
+#import "LFHostCaptureFiles.h"
 #import "LFHostVideoRecorder.h"
 #import "LFHostVideoWriter.h"
 
@@ -1143,6 +1144,74 @@ static BOOL lf_test_shared_destination(NSString *root) {
   return YES;
 }
 
+/* A recording's staging file belongs to a live owner. Neither another
+   instance's sweep nor its same-second start may unlink it; once the owner is
+   gone a leftover partial is stale again. */
+static BOOL lf_test_live_partial_survives(NSString *root) {
+  NSDate *date = [NSDate dateWithTimeIntervalSince1970:1700000000];
+  NSError *error = nil;
+  LFHostVideoRecorder *first = [[LFHostVideoRecorder alloc]
+      initWithConfiguration:lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U,
+                                      60)
+                      error:&error];
+  LFHostVideoRecorder *second = [[LFHostVideoRecorder alloc]
+      initWithConfiguration:lf_config(root, 1U, LFHostProfileKindA78, 60U, 1U,
+                                      60)
+                      error:&error];
+  LF_CHECK(first != nil && second != nil, "live-partial: recorders");
+  [first setCaptureDateForTesting:date];
+  [second setCaptureDateForTesting:date];
+  LFRecorderSink *firstSink = [[LFRecorderSink alloc] init];
+  LFRecorderSink *secondSink = [[LFRecorderSink alloc] init];
+  lf_install_observers(first, firstSink);
+  lf_install_observers(second, secondSink);
+  LF_CHECK(lf_start(first, firstSink, 30.0) && firstSink.startSuccess,
+           "live-partial: first start");
+  lf_feed_frames(first, 0U, 3U, 800U, 1U);
+  NSString *firstPartial = nil;
+  for (NSString *name in [[NSFileManager defaultManager]
+           contentsOfDirectoryAtPath:root
+                               error:nil]) {
+    if ([name hasSuffix:@".partial"]) {
+      firstPartial = [root stringByAppendingPathComponent:name];
+    }
+  }
+  LF_CHECK(firstPartial != nil, "live-partial: first partial");
+  struct stat before = {0};
+  LF_CHECK(lstat(firstPartial.fileSystemRepresentation, &before) == 0,
+           "live-partial: first partial stat");
+
+  LFHostCaptureFilesSweepStalePartials(root);
+  LF_CHECK(lf_has_partial(root), "live-partial: sweep kept a live partial");
+
+  LF_CHECK(lf_start(second, secondSink, 30.0) && secondSink.startSuccess,
+           "live-partial: second start");
+  struct stat after = {0};
+  LF_CHECK(lstat(firstPartial.fileSystemRepresentation, &after) == 0 &&
+               after.st_ino == before.st_ino,
+           "live-partial: same-second start kept the first partial");
+  lf_feed_frames(second, 0U, 3U, 800U, 1U);
+  LF_CHECK(lf_stop(first, firstSink, LFHostVideoRecordingStopReasonUser, 60.0),
+           "live-partial: first stop");
+  LF_CHECK(lf_wait_finished(first, 60.0), "live-partial: first finished");
+  LFHostCaptureFilesSweepStalePartials(root);
+  LF_CHECK(lf_has_partial(root), "live-partial: second still protected");
+  LF_CHECK(lf_stop(second, secondSink, LFHostVideoRecordingStopReasonUser,
+                   60.0),
+           "live-partial: second stop");
+  LF_CHECK(lf_wait_finished(second, 60.0), "live-partial: second finished");
+  LF_CHECK(firstSink.terminalError == nil && secondSink.terminalError == nil &&
+               firstSink.terminalURL != nil && secondSink.terminalURL != nil &&
+               ![firstSink.terminalURL isEqual:secondSink.terminalURL],
+           "live-partial: both published");
+
+  LF_CHECK([[NSData data] writeToFile:firstPartial atomically:NO],
+           "live-partial: seed stale partial");
+  LFHostCaptureFilesSweepStalePartials(root);
+  LF_CHECK(!lf_has_partial(root), "live-partial: stale partial removed");
+  return YES;
+}
+
 /* Every staging file in root exists with mode 0600, and there is at least one. */
 static BOOL lf_partials_are_private(NSString *root, const char *when) {
   NSUInteger partials = 0U;
@@ -2022,6 +2091,7 @@ static BOOL lf_run_all(void) {
   LF_RUN(lf_test_size_limit(caseRoot));
   LF_RUN(lf_test_unwritable_destination(caseRoot));
   LF_RUN(lf_test_shared_destination(caseRoot));
+  LF_RUN(lf_test_live_partial_survives(caseRoot));
   LF_RUN(lf_test_writer_start_failure(caseRoot));
   LF_RUN(lf_test_finish_failure(caseRoot));
   LF_RUN(lf_test_writer_completion_failure(caseRoot));

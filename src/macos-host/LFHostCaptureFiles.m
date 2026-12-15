@@ -8,6 +8,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -37,9 +38,37 @@ BOOL LFHostCaptureFilesEnsurePrivateDirectory(NSString *path) {
   return access(path.fileSystemRepresentation, W_OK | X_OK) == 0;
 }
 
+int LFHostCaptureFilesLockStaging(NSString *directory) {
+  const int descriptor =
+      open(directory.fileSystemRepresentation, O_RDONLY | O_CLOEXEC);
+  if (descriptor < 0) {
+    return -1;
+  }
+  while (flock(descriptor, LOCK_SH) != 0) {
+    if (errno != EINTR) {
+      (void)close(descriptor);
+      return -1;
+    }
+  }
+  return descriptor;
+}
+
+void LFHostCaptureFilesUnlockStaging(int descriptor) {
+  if (descriptor >= 0) {
+    (void)close(descriptor);
+  }
+}
+
 void LFHostCaptureFilesSweepStalePartials(NSString *directory) {
   DIR *handle = opendir(directory.fileSystemRepresentation);
   if (handle == NULL) {
+    return;
+  }
+  /* Every writer, in this process or another, holds the shared lock while its
+     partial exists, and the kernel drops it if that owner dies. Without the
+     exclusive lock some partial may still be live, so sweep nothing. */
+  if (flock(dirfd(handle), LOCK_EX | LOCK_NB) != 0) {
+    (void)closedir(handle);
     return;
   }
   struct dirent *entry = NULL;

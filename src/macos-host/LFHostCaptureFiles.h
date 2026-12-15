@@ -23,8 +23,15 @@ typedef NS_ENUM(int, LFHostCaptureFilesPublishResult) {
    private and writable directory. An existing directory is never chmod'ed. */
 FOUNDATION_EXPORT BOOL LFHostCaptureFilesEnsurePrivateDirectory(NSString *path);
 
-/* Removes stale hidden staging files owned by this user. Symlinks, foreign
-   files, directories, and unrelated names are never touched. */
+/* Takes the shared advisory lock that marks a staging file in directory as
+   live. Returns a descriptor for LFHostCaptureFilesUnlockStaging, or -1 when
+   the folder cannot be locked (the sweep cannot lock it then either). */
+FOUNDATION_EXPORT int LFHostCaptureFilesLockStaging(NSString *directory);
+FOUNDATION_EXPORT void LFHostCaptureFilesUnlockStaging(int descriptor);
+
+/* Removes stale hidden staging files owned by this user. Does nothing while any
+   process holds the staging lock. Symlinks, foreign files, directories, and
+   unrelated names are never touched. */
 FOUNDATION_EXPORT void LFHostCaptureFilesSweepStalePartials(
     NSString *directory);
 
