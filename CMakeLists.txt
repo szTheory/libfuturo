@@ -2374,6 +2374,19 @@ set_tests_properties(instrumentation_scope PROPERTIES
   TIMEOUT 90
 )
 add_test(
+  NAME core_pins
+  COMMAND "${CMAKE_COMMAND}"
+    "-DMODE=verify"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckCorePins.cmake"
+)
+file(APPEND "${_required_tests}" "core_pins\n")
+set_tests_properties(core_pins PROPERTIES
+  PASS_REGULAR_EXPRESSION
+    "core_pins: pins=cogmaster,genewhip formats=checked result=pass"
+  # Pure CMake format and comparison checks; measured 0.02 seconds locally; 30 leaves ample loaded-runner margin.
+  TIMEOUT 30
+)
+add_test(
   NAME nesturbator_save_restart
   COMMAND "${CMAKE_COMMAND}"
     "-DNESTURBATOR_SESSION_EXE=$<TARGET_FILE:nesturbator_session>"
