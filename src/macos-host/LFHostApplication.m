@@ -3110,6 +3110,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                                     [base substringToIndex:audio.location],
                                     [base substringFromIndex:audio.location]];
 }
+- (NSString *)footerTextWithLiveSegment:(NSString *)segment
+                                 status:(NSString *)status {
+  return [NSString stringWithFormat:@"%@   %@", segment, status];
+}
 - (NSString *)audioFooterTextByInsertingSegment:(NSString *)segment {
   NSString *base = [self audioFooterTextForMutedState:_audioMuted recording:NO];
   const NSRange audio = [base rangeOfString:@"Audio: "
@@ -3199,6 +3203,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       @"Screenshot saved as LibFuturo-muhtari-ntsc-v1-20261212-153045.png";
   _statusLabel.stringValue = _transientStatusText;
   const CGFloat screenshotWidth = ceil(_statusLabel.fittingSize.width);
+  _statusLabel.stringValue =
+      [self footerTextWithLiveSegment:@"● Recording Paused 10:00"
+                               status:_transientStatusText];
+  const CGFloat videoScreenshotWidth = ceil(_statusLabel.fittingSize.width);
   _statusLabel.stringValue = [self
       audioFooterTextByInsertingSegment:@"● Recording 10:00"];
   const CGFloat videoRecordingWidth = ceil(_statusLabel.fittingSize.width);
@@ -3211,7 +3219,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   const CGFloat videoSavedWidth = ceil(_statusLabel.fittingSize.width);
   _transientStatusText = savedKindText;
   _statusLabel.stringValue = savedText;
-  return MAX(MAX(MAX(onWidth, mutedWidth), recordingWidth),
+  return MAX(MAX(MAX(onWidth, mutedWidth),
+                 MAX(recordingWidth, videoScreenshotWidth)),
              MAX(MAX(MAX(mutedRecordingWidth, screenshotWidth),
                      videoRecordingWidth),
                  MAX(videoPausedWidth, videoSavedWidth)));
@@ -3270,19 +3279,23 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           ? @"Audio is muted. Click to restore output; gameplay and audio generation continue."
           : @"Audio is on. Click to mute output; gameplay and audio generation continue.";
   if (_statusLabel != nil) {
-    /* One transient slot wins first, then the battery warning, then the live
-       recording segment, then diagnostics, then the base footer (D-09/D-11). */
+    /* The live recording segment stays up, beside any transient status
+       (D-09/D-11). Otherwise: transient status, then the battery warning, then
+       diagnostics, then the base footer. */
     NSString *liveSegment = [self videoRecordingIndicatorText];
     NSString *plain = nil;
     NSString *spokenLabel = nil;
     BOOL hasRedDot = NO;
-    if (_transientStatusText != nil) {
-      plain = _transientStatusText;
-    } else if (liveSegment != nil) {
-      plain = [self audioFooterTextByInsertingSegment:liveSegment];
+    if (liveSegment != nil) {
+      plain = _transientStatusText != nil
+                  ? [self footerTextWithLiveSegment:liveSegment
+                                             status:_transientStatusText]
+                  : [self audioFooterTextByInsertingSegment:liveSegment];
       hasRedDot = YES;
       spokenLabel = _videoRecordingPaused ? @"Video recording paused"
                                           : @"Video recording";
+    } else if (_transientStatusText != nil) {
+      plain = _transientStatusText;
     } else if (_batterySaveWarningText != nil) {
       plain = _batterySaveWarningText;
       if (_diagnosticsRecording) {
@@ -3315,8 +3328,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     /* NSTextField ignores an accessibility value set on the control, so set it
        on the cell. That override cannot be removed (nil reads back as nil), so
        whenever the footer is not showing the live segment the value is the
-       footer text, as by default. A finished recorder is still set while its
-       saved or failed status is published, so liveSegment would be stale. */
+       footer text, as by default. */
     _statusLabel.cell.accessibilityValue =
         spokenLabel != nil
             ? [NSString stringWithFormat:@"%@ elapsed",
@@ -4727,7 +4739,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 }
 - (NSString *)videoRecordingIndicatorText {
   LFHostVideoRecorder *recorder = _videoRecorder;
-  if (recorder == nil) {
+  /* A stopping or finished recorder is still set while its status is
+     published; the status replaces the segment (D-09). */
+  if (recorder == nil || !_videoRecordingActive || _videoRecordingFinalizing) {
     return nil;
   }
   LFHostVideoRecorderSnapshot *snapshot = [recorder snapshot];
@@ -4881,6 +4895,13 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   if (recorder == nil) {
     [self presentVideoRecordingFailure:error];
     return;
+  }
+  if (_transientStatusKind == LFHostTransientStatusKindVideo) {
+    /* The previous recording's status is too long to sit beside the new
+       indicator. */
+    _transientStatusText = nil;
+    _transientStatusKind = LFHostTransientStatusKindNone;
+    _screenshotRevealButton.hidden = YES;
   }
   _videoRecorder = recorder;
   _videoRecordingStarting = YES;
@@ -8425,6 +8446,44 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                        paused ? @"paused" : @"started"]);
   return YES;
 }
+/* A screenshot result arriving while a recording is live must share the
+   footer with the indicator, inside the width the window reserves. */
+- (BOOL)checkVideoTestTransientKeepsIndicatorPaused:(BOOL)paused {
+  NSString *segment = paused ? @"● Recording Paused " : @"● Recording ";
+  NSString *label = paused ? @"Video recording paused" : @"Video recording";
+  for (NSUInteger failure = 0U; failure < 2U; ++failure) {
+    if (failure == 0U) {
+      [self publishScreenshotSavedStatusForFileURL:
+          [NSURL fileURLWithPath:
+                     @"/LibFuturo-muhtari-ntsc-v1-20261212-153045-2.png"]];
+    } else {
+      [self presentScreenshotFailure:
+          [NSError errorWithDomain:LFHostCaptureErrorDomain
+                              code:LFHostCaptureErrorDestinationInvalid
+                          userInfo:nil]];
+    }
+    NSString *footer = _statusLabel.stringValue;
+    const BOOL indicator = [footer containsString:segment];
+    const BOOL message = _transientStatusText != nil &&
+                         [footer containsString:_transientStatusText];
+    const BOOL spoken =
+        [_statusLabel.accessibilityLabel isEqualToString:label] &&
+        [_statusLabel.accessibilityValue hasSuffix:@" elapsed"];
+    const BOOL fits = ceil(_statusLabel.fittingSize.width) <=
+                      _statusLabel.frame.size.width + 1.0;
+    if (!indicator || !message || !spoken || !fits) {
+      lf_append_test_progress([NSString
+          stringWithFormat:@"video-test: transient-mismatch indicator=%d "
+                           @"message=%d spoken=%d fits=%d text=%@\n",
+                           indicator, message, spoken, fits, footer]);
+      return NO;
+    }
+  }
+  lf_append_test_progress([NSString
+      stringWithFormat:@"video-test: transient-with-indicator state=%@\n",
+                       paused ? @"paused" : @"recording"]);
+  return YES;
+}
 - (void)videoTestTick:(NSTimer *)timer {
   (void)timer;
   if (_videoTestFinished) {
@@ -8672,7 +8731,17 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         }
         _videoTestSequenceBefore =
             _latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U;
+        /* A previous recording's saved status gives way to the next one. */
+        [self publishVideoSavedStatusForFileURL:
+                  [NSURL fileURLWithPath:@"/LibFuturo-earlier.mp4"]
+                                         reason:
+                  LFHostVideoRecordingStopReasonUser];
         [self toggleVideoRecording:nil];
+        if (_transientStatusText != nil || !_screenshotRevealButton.hidden) {
+          [self failVideoTestAtPhase:0U detail:@"stale-saved-status"];
+          return;
+        }
+        lf_append_test_progress(@"video-test: stale-saved-status=cleared\n");
         _videoTestPhase = 1U;
         _videoTestPhaseStartNS = now;
         return;
@@ -8680,6 +8749,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       if (_videoTestPhase == 1U) {
         if (!_videoRecordingActive ||
             ![self videoRecordingSnapshotAtLeastFrames:3U seconds:2U]) {
+          return;
+        }
+        if (![self checkVideoTestTransientKeepsIndicatorPaused:NO]) {
+          [self failVideoTestAtPhase:1U detail:@"transient-recording"];
           return;
         }
         _videoTestElapsedBefore = [_videoRecorder snapshot].elapsedSeconds;
@@ -8712,6 +8785,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                              [self videoElapsedClockString]]);
         if (![self checkVideoTestLiveAccessibilityPaused:YES]) {
           [self failVideoTestAtPhase:2U detail:@"a11y-paused"];
+          return;
+        }
+        if (![self checkVideoTestTransientKeepsIndicatorPaused:YES]) {
+          [self failVideoTestAtPhase:2U detail:@"transient-paused"];
           return;
         }
         _videoTestTickCount = 0U;

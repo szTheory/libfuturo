@@ -542,7 +542,8 @@ An active recording keeps the same file across a Pause: Pause suspends frame
 and audio submission, and Resume continues the same file with no timeline gap.
 While running the footer shows `● Recording MM:SS`; while paused it shows
 `● Recording Paused MM:SS`, frozen at the recorded media time and never the
-wall clock. The elapsed value is derived from recorded media time, so it never
+wall clock. A screenshot result shown during a recording sits beside this
+indicator instead of replacing it. The elapsed value is derived from recorded media time, so it never
 moves while media time is frozen.
 Assistive technology reads the footer label as `Video recording` or
 `Video recording paused` while a recording is live, with the elapsed time as its

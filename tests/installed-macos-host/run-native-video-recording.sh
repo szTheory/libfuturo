@@ -444,6 +444,9 @@ run_paused() {
   assert_progress 'video-test: paused saved name='
   assert_progress 'video-test: a11y state=paused label=Video recording paused value='
   assert_progress 'menu=Stop Video Recording announcement=paused priority=medium'
+  assert_progress 'video-test: stale-saved-status=cleared'
+  assert_progress 'video-test: transient-with-indicator state=recording'
+  assert_progress 'video-test: transient-with-indicator state=paused'
   BEFORE=$(/usr/bin/sed -n 's/.*paused elapsed-before=\([0-9]*\).*/\1/p' "$RESULT.progress")
   AFTER=$(/usr/bin/sed -n 's/.*paused elapsed-after=\([0-9]*\).*/\1/p' "$RESULT.progress")
   [ "$BEFORE" = "$AFTER" ] || fail_mode 'elapsed advanced while paused'
