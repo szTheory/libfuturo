@@ -153,12 +153,12 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
   endif()
 
   set(_expected_tests macos_host_experimental_nes_requires_dual_profile
-    product_documentation product_launch_smoke
-    product_bundle_boundary product_bundle_boundary_controls
-    diagnostics_evidence_contract host_tracer host_diagnostics
-    host_dmg_battery_save host_content host_input
-    host_input_session host_timing host_display
-    host_audio native_window_smoke native_smoke_cleanup_controls
+    product_documentation product_launch_smoke product_bundle_boundary
+    product_bundle_boundary_controls diagnostics_evidence_contract host_tracer
+    host_diagnostics host_capture host_video_writer host_video_recorder
+    host_video_staging_private video_media_probe host_dmg_battery_save
+    host_content host_input host_input_session host_timing native_screenshot
+    host_display host_audio native_window_smoke native_smoke_cleanup_controls
     native_smoke_protocol_controls native_open_retry native_lifecycle)
   set(_reported_tests)
   string(REPLACE "\r" "" _normalized "${report}")
@@ -251,7 +251,7 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
     endif()
   endforeach()
   macos_host_line_present("${report}"
-    "native_launch_stage=native_window_smoke,native_open_retry,native_lifecycle caller=unsandboxed reason=LaunchServices-arguments result=passed"
+    "native_launch_stage=native_window_smoke,native_open_retry,native_lifecycle,native_screenshot caller=unsandboxed reason=LaunchServices-arguments result=passed"
     _native_launch_stage_present)
   if(NOT _native_launch_stage_present)
     set("${output_proof}" FALSE PARENT_SCOPE)
@@ -787,11 +787,12 @@ function(macos_host_control_report root output_report)
   file(MAKE_DIRECTORY "${root}")
   set(_names macos_host_experimental_nes_requires_dual_profile
     product_documentation product_launch_smoke product_bundle_boundary
-    product_bundle_boundary_controls diagnostics_evidence_contract
-    host_tracer host_diagnostics host_dmg_battery_save host_content host_input
-    host_input_session host_timing host_display host_audio native_window_smoke
-    native_smoke_cleanup_controls native_smoke_protocol_controls native_open_retry
-    native_lifecycle)
+    product_bundle_boundary_controls diagnostics_evidence_contract host_tracer
+    host_diagnostics host_capture host_video_writer host_video_recorder
+    host_video_staging_private video_media_probe host_dmg_battery_save
+    host_content host_input host_input_session host_timing native_screenshot
+    host_display host_audio native_window_smoke native_smoke_cleanup_controls
+    native_smoke_protocol_controls native_open_retry native_lifecycle)
   set(_inventory_tests "")
   set(_junit_cases "")
   set(_log "")
@@ -844,7 +845,7 @@ function(macos_host_control_report root output_report)
     "macos-host-ctest-exit=0\n"
     "macos-host-ctest-signal=none\n"
     "macos-host-ctest-timed-out=no\n"
-    "native_launch_stage=native_window_smoke,native_open_retry,native_lifecycle caller=unsandboxed reason=LaunchServices-arguments result=passed\n"
+    "native_launch_stage=native_window_smoke,native_open_retry,native_lifecycle,native_screenshot caller=unsandboxed reason=LaunchServices-arguments result=passed\n"
     "macos-host-ctest-inventory-ref=relocation-reports/host-artifacts/control/ctest-inventory.json\n"
     "macos-host-ctest-junit-ref=relocation-reports/host-artifacts/control/ctest-junit.xml\n"
     "macos-host-ctest-log-ref=relocation-reports/host-artifacts/control/ctest-log.txt\n"

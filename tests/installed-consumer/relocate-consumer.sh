@@ -761,6 +761,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
       libfuturo_player sign_libfuturo_player product_app_supervisor \
       host_tracer host_diagnostics host_content host_input host_input_session \
       host_timing host_display host_audio host_dmg_battery_save \
+      host_capture host_video_writer host_video_recorder video_media_probe \
       native_smoke_supervisor native_smoke_protocol_controls \
       --parallel 2; then
     :
@@ -863,7 +864,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
   if run_isolated_stage macos-host-non-launchservices 180 ctest \
       --test-dir "$HOST_CONSUMER_BUILD" --output-on-failure --verbose \
       --no-tests=error --stop-on-failure \
-      -E '^(native_window_smoke|native_open_retry|native_lifecycle)$' \
+      -E '^(native_window_smoke|native_open_retry|native_lifecycle|native_screenshot)$' \
       --output-junit "$SCRATCH/macos-host-non-launchservices.junit.xml"; then
     :
   else
@@ -872,7 +873,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
   if run_bounded macos-host-launchservices 210 ctest \
       --test-dir "$HOST_CONSUMER_BUILD" --output-on-failure --verbose \
       --no-tests=error --stop-on-failure \
-      -R '^(native_window_smoke|native_open_retry|native_lifecycle)$' \
+      -R '^(native_window_smoke|native_open_retry|native_lifecycle|native_screenshot)$' \
       --output-junit "$SCRATCH/macos-host-launchservices.junit.xml"; then
     :
   else
@@ -895,7 +896,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
     printf '%s\n' '--- unsandboxed LaunchServices app test ---'
     /bin/cat "$SCRATCH/macos-host-launchservices.log"
   } > "$SCRATCH/macos-host.log"
-  printf 'native_launch_stage=native_window_smoke,native_open_retry,native_lifecycle caller=unsandboxed reason=LaunchServices-arguments result=passed\n' \
+  printf 'native_launch_stage=native_window_smoke,native_open_retry,native_lifecycle,native_screenshot caller=unsandboxed reason=LaunchServices-arguments result=passed\n' \
     >> "$REPORT_TMP"
   if grep -Eq '<(skipped|failure|error)([[:space:]>]|/)' \
       "$SCRATCH/macos-host.junit.xml"; then
@@ -903,11 +904,12 @@ if [ "$HOST_MODE" -eq 1 ]; then
     exit 1
   fi
   for host_test in macos_host_experimental_nes_requires_dual_profile \
-      product_documentation product_launch_smoke \
-      product_bundle_boundary product_bundle_boundary_controls \
-      diagnostics_evidence_contract host_tracer host_diagnostics \
-      host_dmg_battery_save host_content host_input \
-      host_input_session host_timing host_display host_audio \
+      product_documentation product_launch_smoke product_bundle_boundary \
+      product_bundle_boundary_controls diagnostics_evidence_contract \
+      host_tracer host_diagnostics host_capture host_video_writer \
+      host_video_recorder host_video_staging_private video_media_probe \
+      host_dmg_battery_save host_content host_input host_input_session \
+      host_timing native_screenshot host_display host_audio \
       native_window_smoke native_smoke_cleanup_controls \
       native_smoke_protocol_controls native_open_retry native_lifecycle; do
     if ! grep -Eq "\"name\"[[:space:]]*:[[:space:]]*\"$host_test\"" \
@@ -1037,11 +1039,12 @@ if [ "$HOST_MODE" -eq 1 ]; then
   printf 'macos-host-ctest-exit=0\nmacos-host-ctest-signal=none\nmacos-host-ctest-timed-out=no\n' \
     >> "$REPORT_TMP"
   for host_test in macos_host_experimental_nes_requires_dual_profile \
-      product_documentation product_launch_smoke \
-      product_bundle_boundary product_bundle_boundary_controls \
-      diagnostics_evidence_contract host_tracer host_diagnostics \
-      host_dmg_battery_save host_content host_input \
-      host_input_session host_timing host_display host_audio \
+      product_documentation product_launch_smoke product_bundle_boundary \
+      product_bundle_boundary_controls diagnostics_evidence_contract \
+      host_tracer host_diagnostics host_capture host_video_writer \
+      host_video_recorder host_video_staging_private video_media_probe \
+      host_dmg_battery_save host_content host_input host_input_session \
+      host_timing native_screenshot host_display host_audio \
       native_window_smoke native_smoke_cleanup_controls \
       native_smoke_protocol_controls native_open_retry native_lifecycle; do
     printf 'macos-host-ctest-test=%s|passed\n' "$host_test" >> "$REPORT_TMP"

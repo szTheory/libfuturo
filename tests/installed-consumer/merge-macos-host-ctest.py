@@ -59,6 +59,7 @@ def main(argv: list[str]) -> int:
             "native_window_smoke",
             "native_open_retry",
             "native_lifecycle",
+            "native_screenshot",
         }
         isolated_names = [name for name in expected_names if name not in launchservices_names]
         launch_names = [name for name in expected_names if name in launchservices_names]
