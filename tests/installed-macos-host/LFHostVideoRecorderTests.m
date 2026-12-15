@@ -859,15 +859,6 @@ static BOOL lf_test_finalize_audio_backpressure(NSString *root) {
   return YES;
 }
 
-static void lf_append_marked_record(LFHostVideoRecorder *recorder,
-                                    NSUInteger frame, BOOL tone) {
-  [recorder appendFrame:lf_frame(frame, 800U)
-           audioSamples:tone ? lf_pcm(frame, 800U, 1U)
-                             : [NSMutableData
-                                   dataWithLength:800U * sizeof(int16_t)]
-   audioCapacitySamples:800U];
-}
-
 /* Packets dropped from the middle of a recording must not pull later audio
    earlier. AAC closes timestamp gaps, so the tone's position is read from the
    decoded samples, never from the presentation times that were submitted. */
