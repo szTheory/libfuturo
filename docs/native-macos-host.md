@@ -701,7 +701,9 @@ promise.
 qualification. The focused player helper also supports
 `./scripts/check-macos-player.sh --docs` for the user guide contract and
 `./scripts/check-macos-player.sh --tests '<CTest regex>'` for selected checks
-after `--build`. Automated checks cover the shared host
+after `--build`; adding `--repeat N` (1 to 500) reruns the selected checks with
+`ctest --repeat until-fail:N` and is for windowless `host_*` tests, never `native_*`
+window journeys. Automated checks cover the shared host
 implementation and local product bundle, including the generated diagnostic,
 view pixels, keyboard/focus handling, content/retry behavior, cadence, audio,
 and shutdown.

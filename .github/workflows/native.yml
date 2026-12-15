@@ -47,6 +47,9 @@ jobs:
           ./scripts/check-macos-player.sh --tests 'product_bundle_boundary|product_bundle_boundary_controls'
           ./scripts/check-macos-player.sh --docs
 
+      - name: Repeat the DMG audio check
+        run: ./scripts/check-macos-player.sh --tests '^host_dmg_audio$' --repeat 100
+
       - name: Build the experimental NES replay host
         run: LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 ./scripts/check-macos-player.sh --build
 

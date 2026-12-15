@@ -36,6 +36,7 @@ REQUIRED_NATIVE_COMMANDS = (
     "bash tests/installed-macos-host/check-product-archive-controls.sh",
     "./scripts/check-macos-player.sh --tests 'product_bundle_boundary|product_bundle_boundary_controls'",
     "./scripts/check-macos-player.sh --docs",
+    "./scripts/check-macos-player.sh --tests '^host_dmg_audio$' --repeat 100",
 )
 
 

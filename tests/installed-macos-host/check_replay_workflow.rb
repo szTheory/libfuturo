@@ -8,6 +8,8 @@ EXPECTED_BUILD =
   'LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 ./scripts/check-macos-player.sh --build'
 EXPECTED_VERIFY =
   'python3 -B tests/installed-macos-host/replay_evidence.py verify "$report_root/replay.json" --expect-app-checkpoints 3 --require-fixed-consumer'
+EXPECTED_REPEAT =
+  "./scripts/check-macos-player.sh --tests '^host_dmg_audio$' --repeat 100"
 EXPECTED_ACTION = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
 EXPECTED_CHECKER = "/usr/bin/ruby tests/installed-macos-host/check_replay_workflow.rb .github/workflows/native.yml"
 EXPECTED_OUTPUT = 'echo "diagnostics_dir=$diagnostics_dir" >> "$GITHUB_OUTPUT"'
@@ -31,6 +33,12 @@ end
 def build_step(workflow)
   steps_for(workflow).find do |step|
     step.fetch("run", "").strip == EXPECTED_BUILD
+  end
+end
+
+def repeat_step(workflow)
+  steps_for(workflow).find do |step|
+    step.fetch("run", "").strip == EXPECTED_REPEAT
   end
 end
 
@@ -59,6 +67,11 @@ def contract_errors(native, linux = nil)
   errors << "native workflow must build the experimental NES replay host before replay" unless
     build && package_index && build_index &&
     package_index < build_index && build_index < replay_index
+  repeat = repeat_step(native)
+  repeat_index = steps.index(repeat) if repeat
+  errors << "native workflow must repeat host_dmg_audio 100 times after the package step and before the experimental build" unless
+    repeat && package_index && build_index && repeat_index &&
+    package_index < repeat_index && repeat_index < build_index
   errors << "replay step must follow package checks and precede PAL qualification" unless
     package_index && pal_index && package_index < replay_index && replay_index < pal_index
   errors << "replay step must use a private report_root under RUNNER_TEMP" unless
@@ -117,6 +130,12 @@ def run_negative_controls(native, linux)
     changed_linux = Marshal.load(Marshal.dump(linux))
     block.call(changed_native, changed_linux)
     assert_rejected(label, changed_native, changed_linux)
+  end
+  mutation.call("removed DMG audio repeat step") do |candidate, _|
+    steps_for(candidate).delete(repeat_step(candidate))
+  end
+  mutation.call("weakened DMG audio repeat count") do |candidate, _|
+    repeat_step(candidate)["run"] = repeat_step(candidate)["run"].sub("--repeat 100", "--repeat 1")
   end
   mutation.call("replay command") do |candidate, _|
     replay_step(candidate)["run"] = replay_step(candidate)["run"].sub("--replay", "--replay-broken")
@@ -189,7 +208,7 @@ def main
       return 1
     end
     run_negative_controls(native, linux)
-    puts "replay_workflow_contract: status=pass negative_controls=15"
+    puts "replay_workflow_contract: status=pass negative_controls=17"
     0
   rescue Psych::Exception, KeyError, TypeError, NoMethodError, RuntimeError => error
     warn "replay workflow contract: invalid workflow structure (#{error.class}: #{error.message})"

@@ -41,6 +41,23 @@ test("native workflow contract accepts the recurring, unconditional qualificatio
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
 });
 
+test("native workflow contract rejects a removed or weakened DMG audio repeat step", () => {
+  const source = readFileSync(nativePath, "utf8");
+  const step = "      - name: Repeat the DMG audio check\n        run: ./scripts/check-macos-player.sh --tests '^host_dmg_audio$' --repeat 100\n\n";
+  assert.equal(source.split(step).length - 1, 1, "authored native workflow has the repeat step once");
+  assert.equal(checkWorkflow(source).status, 0);
+  const mutations = [
+    [source.replace(step, ""), "removed repeat step"],
+    [source.replace("--repeat 100", "--repeat 1"), "weakened repeat count"],
+  ];
+  for (const [content, label] of mutations) {
+    assert.notEqual(content, source, `${label} mutation did not match the authored workflow`);
+    const result = checkWorkflow(content);
+    assert.notEqual(result.status, 0, `${label} mutation was accepted`);
+    assert.match(`${result.stdout}\n${result.stderr}`, /authored native workflow differs/, label);
+  }
+});
+
 test("native PAL workflow contract rejects missing, masked, or weakly identified qualification", () => {
   const source = readFileSync(nativePath, "utf8");
   const palTests = "./scripts/check-macos-player-pal.sh --relocated-tests '^(pal_product_bundle_boundary|pal_product_launch_smoke|host_pal_session|host_pal_timing|host_audio_pal|host_display|host_pal_controls|host_pal_view|native_lifecycle)$'";

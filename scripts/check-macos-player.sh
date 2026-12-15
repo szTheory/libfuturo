@@ -23,7 +23,7 @@ usage() {
 Usage:
   ./scripts/check-macos-player.sh --build
   ./scripts/check-macos-player.sh --package [--skip-launch]
-  ./scripts/check-macos-player.sh --tests REGEX
+  ./scripts/check-macos-player.sh --tests REGEX [--repeat N]
   ./scripts/check-macos-player.sh --replay REPORT_PATH [--scenario PATH]
   ./scripts/check-macos-player.sh --docs
 USAGE
@@ -1358,14 +1358,28 @@ case "$mode" in
     "$ROOT_DIR/scripts/package-macos-player.sh" "$@"
     ;;
   --tests)
-    [[ $# -eq 1 && -n "$1" ]] || { usage >&2; exit 2; }
+    [[ ( $# -eq 1 || $# -eq 3 ) && -n "$1" ]] || { usage >&2; exit 2; }
+    tests_regex="$1"
+    repeat_count=''
+    if [[ $# -eq 3 ]]; then
+      [[ "$2" = --repeat && "$3" =~ ^[1-9][0-9]{0,2}$ && "$3" -le 500 ]] ||
+        { usage >&2; exit 2; }
+      repeat_count="$3"
+    fi
     selected_host_build="$HOST_BUILD"
     if [[ "${LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES:-}" = 1 ]]; then
       selected_host_build="$NES_HOST_BUILD"
     fi
     [[ -d "$selected_host_build" ]] || fail "build output is unavailable; run --build first"
-    ctest --test-dir "$selected_host_build" --no-tests=error \
-      -R "$1" --output-on-failure
+    if [[ -n "$repeat_count" ]]; then
+      ctest --test-dir "$selected_host_build" --no-tests=error \
+        -R "$tests_regex" --output-on-failure --repeat "until-fail:$repeat_count"
+      printf 'host repeat: regex=%s iterations=%s result=pass\n' \
+        "$tests_regex" "$repeat_count"
+    else
+      ctest --test-dir "$selected_host_build" --no-tests=error \
+        -R "$tests_regex" --output-on-failure
+    fi
     ;;
   --docs)
     [[ $# -eq 0 ]] || { usage >&2; exit 2; }
