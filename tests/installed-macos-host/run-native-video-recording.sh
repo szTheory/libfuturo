@@ -480,6 +480,34 @@ run_quit_starting() {
   assert_progress 'video-test: quit-starting finalized files=0'
 }
 
+run_close() {
+  count_journey
+  begin_mode close
+  launch_mode close "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT"
+  finish_mode
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 1 ] ||
+    fail_mode "close wrote $(mp4_count "$ROOT") MP4(s), expected 1"
+  NAME=$(mp4_names "$ROOT")
+  assert_video_name "$(basename "$NAME")"
+  assert_file_mode "$NAME" 600
+  probe_dmg "$NAME"
+  assert_progress 'video-test: close-request'
+  assert_progress 'video-test: close-finalized files=1 announcement=none reveal=none'
+}
+
+run_finalize_timeout() {
+  count_journey
+  begin_mode finalize-timeout
+  launch_mode finalize-timeout "$DMG_AUDIO_FIXTURE" "$ROOT" "$RESULT"
+  finish_mode
+  assert_no_partial "$ROOT"
+  [ "$(mp4_count "$ROOT")" -eq 0 ] ||
+    fail_mode 'finalize-timeout published an MP4 despite the failure'
+  assert_progress \
+    'video-test: finalize-timeout announcement=high reveal=hidden partial=none message=Recording could not be saved'
+}
+
 run_replacement() {
   count_journey
   begin_mode replacement
@@ -630,10 +658,14 @@ run_failure_mode write-failure
 run_exclusivity
 run_quit
 run_quit_starting
+run_close
+run_finalize_timeout
 run_replacement
 run_replacement_starting
 run_replacement_failure
 run_replacement_superseded
 
-printf 'native_video: journeys=%s expected=15\n' "$JOURNEYS_RUN"
+[ "$JOURNEYS_RUN" -eq 17 ] ||
+  fail_mode "executed $JOURNEYS_RUN journeys, expected 17"
+printf 'native_video: journeys=%s expected=17\n' "$JOURNEYS_RUN"
 printf 'native_video: result=pass\n'

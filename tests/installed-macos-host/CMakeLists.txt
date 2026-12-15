@@ -1065,7 +1065,7 @@ if(BUILD_TESTING)
   # Supervised video-recording journeys: two start/stop cycles, pause, limits,
   # and failure feedback through the Game menu, verified by the independent
   # decoder probe. Each journey launches the installed bundle through the exact
-  # LaunchServices supervisor. Thirteen of fifteen journeys open the DMG audio
+  # LaunchServices supervisor. Fifteen of seventeen journeys open the DMG audio
   # fixture, which only exists in a dual-profile build, so a single-profile
   # suite must not register this test.
   if(LF_HOST_DUAL_PROFILE)

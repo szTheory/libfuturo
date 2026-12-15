@@ -210,6 +210,8 @@ typedef NS_ENUM(NSUInteger, LFHostTestVideoMode) {
   LFHostTestVideoModeWriteFailure = 13,
   LFHostTestVideoModeReplacementFailure = 14,
   LFHostTestVideoModeReplacementSuperseded = 15,
+  LFHostTestVideoModeClose = 16,
+  LFHostTestVideoModeFinalizeTimeout = 17,
 };
 #endif
 
@@ -4878,6 +4880,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     case LFHostTestVideoModeWriteFailure:
       [recorder setWriteFailureForTesting:YES];
       break;
+    case LFHostTestVideoModeFinalizeTimeout:
+      [recorder setFinalizeTimeoutForTesting:YES];
+      break;
     case LFHostTestVideoModeReplacementFailure:
     case LFHostTestVideoModeReplacementSuperseded:
       [recorder setFinishFailureForTesting:YES];
@@ -8324,6 +8329,20 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     ok = ok && names.count == 0U;
     lf_append_test_progress(
         @"video-test: quit-starting finalized files=0 partial=none\n");
+  } else if (self.testVideoMode == LFHostTestVideoModeClose) {
+    /* A window close is silent: nothing announced since the close request and
+       no Reveal. Phase 2 is reached only after that request. */
+    const BOOL silent =
+        _testAccessibilityAnnouncements == _videoTestAnnouncementBaseline;
+    const BOOL revealHidden = _screenshotRevealButton.hidden;
+    ok = ok && _videoTestPhase == 2U && names.count == 1U && silent &&
+         revealHidden;
+    lf_append_test_progress([NSString
+        stringWithFormat:@"video-test: close-finalized files=%lu "
+                         @"announcement=%@ reveal=%@\n",
+                         (unsigned long)names.count,
+                         silent ? @"none" : @"posted",
+                         revealHidden ? @"none" : @"shown"]);
   } else {
     ok = ok && names.count == 1U;
     lf_append_test_progress([NSString
@@ -8952,6 +8971,97 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         [NSApp terminate:nil];
         _videoTestPhase = 2U;
         _videoTestPhaseStartNS = now;
+        return;
+      }
+      return;
+    }
+    case LFHostTestVideoModeClose: {
+      if (_videoTestPhase == 0U) {
+        if (![self canStartVideoRecording]) {
+          return;
+        }
+        [self toggleVideoRecording:nil];
+        _videoTestPhase = 1U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 1U) {
+        if (!_videoRecordingActive ||
+            ![self videoRecordingSnapshotAtLeastFrames:3U seconds:1U]) {
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"video-test: close-request files=%lu\n",
+                             (unsigned long)[self videoMP4NamesInRoot].count]);
+        _videoTestAnnouncementBaseline = _testAccessibilityAnnouncements;
+        /* The phase advances first because the close drains from inside this
+           call. The termination path writes the result; this driver never
+           reports success for a close. */
+        _videoTestPhase = 2U;
+        _videoTestPhaseStartNS = now;
+        [self->_window performClose:nil];
+        return;
+      }
+      return;
+    }
+    case LFHostTestVideoModeFinalizeTimeout: {
+      if (_videoTestPhase == 0U) {
+        if (![self canStartVideoRecording]) {
+          return;
+        }
+        _videoTestFileCountBefore = [self videoMP4NamesInRoot].count;
+        [self toggleVideoRecording:nil];
+        _videoTestPhase = 1U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 1U) {
+        if (!_videoRecordingActive ||
+            ![self videoRecordingSnapshotAtLeastFrames:3U seconds:1U]) {
+          return;
+        }
+        _videoTestPhase = 2U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 2U) {
+        [self toggleVideoRecording:nil];
+        _videoTestPhase = 3U;
+        _videoTestPhaseStartNS = now;
+        return;
+      }
+      if (_videoTestPhase == 3U) {
+        if (_videoRecordingStarting || _videoRecordingActive ||
+            _videoRecordingFinalizing) {
+          return;
+        }
+        NSString *expected = @"Recording could not be saved";
+        const BOOL announcedHigh =
+            [_testLastAccessibilityAnnouncement isEqualToString:expected] &&
+            _testLastAccessibilityAnnouncementPriority ==
+                NSAccessibilityPriorityHigh;
+        const BOOL revealHidden = _screenshotRevealButton.hidden;
+        const BOOL partial = [self videoRootHasPartialFile];
+        if (![_transientStatusText isEqualToString:expected] ||
+            !revealHidden || partial || !announcedHigh ||
+            [self videoMP4NamesInRoot].count != _videoTestFileCountBefore) {
+          [self failVideoTestAtPhase:3U
+                              detail:[NSString
+                                         stringWithFormat:
+                                             @"finalize-timeout text=%@ "
+                                             @"reveal-hidden=%d partial=%d "
+                                             @"announced-high=%d",
+                                             _transientStatusText, revealHidden,
+                                             partial, announcedHigh]];
+          return;
+        }
+        lf_append_test_progress([NSString
+            stringWithFormat:@"video-test: finalize-timeout announcement=%@ "
+                             @"reveal=%@ partial=none message=%@\n",
+                             announcedHigh ? @"high" : @"other",
+                             revealHidden ? @"hidden" : @"shown",
+                             _transientStatusText]);
+        [self finishVideoTestWithSuccess:YES];
         return;
       }
       return;
@@ -14426,7 +14536,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #if defined(LF_MACOS_HOST_TESTING)
   if (!_videoTestFinished &&
       (self.testVideoMode == LFHostTestVideoModeQuit ||
-       self.testVideoMode == LFHostTestVideoModeQuitStarting)) {
+       self.testVideoMode == LFHostTestVideoModeQuitStarting ||
+       self.testVideoMode == LFHostTestVideoModeClose)) {
     [self finishVideoQuitTest];
   }
 #endif
@@ -15490,6 +15601,10 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testVideoMode = LFHostTestVideoModeReplacementFailure;
       } else if (strcmp(mode, "replacement-superseded") == 0) {
         *testVideoMode = LFHostTestVideoModeReplacementSuperseded;
+      } else if (strcmp(mode, "close") == 0) {
+        *testVideoMode = LFHostTestVideoModeClose;
+      } else if (strcmp(mode, "finalize-timeout") == 0) {
+        *testVideoMode = LFHostTestVideoModeFinalizeTimeout;
       } else {
         return NO;
       }
@@ -16280,6 +16395,10 @@ static NSString *lf_video_test_mode_name(LFHostTestVideoMode mode) {
       return @"replacement-failure";
     case LFHostTestVideoModeReplacementSuperseded:
       return @"replacement-superseded";
+    case LFHostTestVideoModeClose:
+      return @"close";
+    case LFHostTestVideoModeFinalizeTimeout:
+      return @"finalize-timeout";
     case LFHostTestVideoModeNone:
       return @"none";
   }
