@@ -13,6 +13,8 @@ option(LIBFUTURO_ENABLE_MUHTARI
   "Build and install the optional Muhtari profile" OFF)
 option(LIBFUTURO_ENABLE_GABBABOY
   "Build and install the optional GabbaBoy DMG profile" OFF)
+option(LIBFUTURO_ENABLE_COGMASTER
+  "Build the optional Cogmaster SMS II profile on macOS arm64" OFF)
 option(LIBFUTURO_BUILD_WEB
   "Build the opt-in Emscripten package for the exact selected Muhtari API profiles" OFF)
 # Keep native-only options out of the browser configure graph: the product
@@ -25,6 +27,98 @@ if(NOT LIBFUTURO_BUILD_WEB)
   # FILEPATH cache conversion can open a FIFO before the bounded receipt reader.
   set(LIBFUTURO_NESTURBATOR_PACKAGE_RECEIPT "" CACHE STRING
     "Paired immutable Nesturbator v0.1.20 provider release receipt")
+endif()
+
+if(LIBFUTURO_ENABLE_COGMASTER)
+  if(LIBFUTURO_BUILD_WEB)
+    message(FATAL_ERROR
+      "LIBFUTURO_ENABLE_COGMASTER is native-only and cannot be combined with LIBFUTURO_BUILD_WEB")
+  endif()
+  if(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE)
+    message(FATAL_ERROR
+      "LIBFUTURO_ENABLE_COGMASTER cannot be combined with the Nesturbator experimental package route")
+  endif()
+  if(NOT APPLE OR NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    message(FATAL_ERROR
+      "LIBFUTURO_ENABLE_COGMASTER requires a Darwin target")
+  endif()
+  if(CMAKE_OSX_ARCHITECTURES)
+    if(NOT CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
+      message(FATAL_ERROR
+        "LIBFUTURO_ENABLE_COGMASTER requires CMAKE_OSX_ARCHITECTURES=arm64 (got '${CMAKE_OSX_ARCHITECTURES}')")
+    endif()
+  elseif(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
+    message(FATAL_ERROR
+      "LIBFUTURO_ENABLE_COGMASTER requires a Darwin arm64 target (got '${CMAKE_SYSTEM_PROCESSOR}')")
+  endif()
+
+  include(cmake/CorePins.cmake)
+  string(LENGTH "${LF_COGMASTER_ARCHIVE_SHA256}" _cogmaster_sha256_length)
+  if(NOT LF_COGMASTER_TAG STREQUAL "v0.22.0" OR
+     NOT LF_COGMASTER_ARCHIVE_NAME STREQUAL
+       "cogmaster-library-macos-arm64.zip" OR
+     NOT LF_COGMASTER_ARCHIVE_SIZE STREQUAL "146692" OR
+     NOT _cogmaster_sha256_length EQUAL 64 OR
+     NOT LF_COGMASTER_ARCHIVE_SHA256 MATCHES "^[0-9a-f]+$" OR
+     NOT LF_COGMASTER_LIBRARY_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
+    message(FATAL_ERROR
+      "Cogmaster pin inputs are malformed; verify cmake/CorePins.cmake before enabling the profile")
+  endif()
+  string(REPLACE "." ";" _cogmaster_version_parts
+    "${LF_COGMASTER_LIBRARY_VERSION}")
+  list(LENGTH _cogmaster_version_parts _cogmaster_version_part_count)
+  if(NOT _cogmaster_version_part_count EQUAL 3)
+    message(FATAL_ERROR "Cogmaster library version must be major.minor.patch")
+  endif()
+  list(GET _cogmaster_version_parts 0 LF_COGMASTER_LIBRARY_MAJOR)
+  list(GET _cogmaster_version_parts 1 LF_COGMASTER_LIBRARY_MINOR)
+  list(GET _cogmaster_version_parts 2 LF_COGMASTER_LIBRARY_PATCH)
+
+  set(_cogmaster_root "${CMAKE_BINARY_DIR}/_deps/cogmaster-${LF_COGMASTER_TAG}")
+  set(_cogmaster_archive "${_cogmaster_root}/${LF_COGMASTER_ARCHIVE_NAME}")
+  set(_cogmaster_extract "${_cogmaster_root}/verified")
+  file(MAKE_DIRECTORY "${_cogmaster_root}")
+  if(EXISTS "${_cogmaster_archive}")
+    file(SHA256 "${_cogmaster_archive}" _cogmaster_existing_sha256)
+    if(NOT _cogmaster_existing_sha256 STREQUAL LF_COGMASTER_ARCHIVE_SHA256)
+      message(FATAL_ERROR
+        "Existing Cogmaster archive at ${_cogmaster_archive} does not match the pinned SHA-256")
+    endif()
+  else()
+    set(_cogmaster_url
+      "https://github.com/szTheory/cogmaster/releases/download/${LF_COGMASTER_TAG}/${LF_COGMASTER_ARCHIVE_NAME}")
+    file(DOWNLOAD "${_cogmaster_url}" "${_cogmaster_archive}"
+      EXPECTED_HASH "SHA256=${LF_COGMASTER_ARCHIVE_SHA256}"
+      TLS_VERIFY ON STATUS _cogmaster_download_status)
+    list(GET _cogmaster_download_status 0 _cogmaster_download_result)
+    if(NOT _cogmaster_download_result EQUAL 0)
+      list(GET _cogmaster_download_status 1 _cogmaster_download_error)
+      message(FATAL_ERROR
+        "Could not download the pinned Cogmaster archive: ${_cogmaster_download_error}")
+    endif()
+  endif()
+  file(SIZE "${_cogmaster_archive}" _cogmaster_archive_size)
+  file(SHA256 "${_cogmaster_archive}" _cogmaster_archive_sha256)
+  if(NOT _cogmaster_archive_size EQUAL LF_COGMASTER_ARCHIVE_SIZE OR
+     NOT _cogmaster_archive_sha256 STREQUAL LF_COGMASTER_ARCHIVE_SHA256)
+    message(FATAL_ERROR
+      "Cogmaster archive size or SHA-256 differs from cmake/CorePins.cmake")
+  endif()
+  if(NOT EXISTS "${_cogmaster_extract}/include/cogmaster.h" OR
+     NOT EXISTS "${_cogmaster_extract}/lib/libcogmaster.a")
+    file(REMOVE_RECURSE "${_cogmaster_extract}")
+    file(ARCHIVE_EXTRACT INPUT "${_cogmaster_archive}"
+      DESTINATION "${_cogmaster_extract}")
+  endif()
+  if(NOT EXISTS "${_cogmaster_extract}/include/cogmaster.h" OR
+     NOT EXISTS "${_cogmaster_extract}/lib/libcogmaster.a")
+    message(FATAL_ERROR
+      "Verified Cogmaster archive is missing its pinned public header or static library")
+  endif()
+  add_library(cogmaster::cogmaster STATIC IMPORTED GLOBAL)
+  set_target_properties(cogmaster::cogmaster PROPERTIES
+    IMPORTED_LOCATION "${_cogmaster_extract}/lib/libcogmaster.a"
+    INTERFACE_INCLUDE_DIRECTORIES "${_cogmaster_extract}/include")
 endif()
 set(LIBFUTURO_WEB_SDK_IMAGE "" CACHE STRING
   "Pinned SDK image identity included in the browser package fingerprint")
@@ -747,6 +841,21 @@ function(lf_compute_build_fingerprint target_name result_var)
      "src/gabbaboy_adapter.c" IN_LIST _source_labels)
     list(APPEND _fingerprint_files cmake/GabbaBoyProbe.cmake)
   endif()
+  if(LIBFUTURO_ENABLE_COGMASTER AND
+     "src/cogmaster_adapter.c" IN_LIST _source_labels)
+    list(APPEND _fingerprint_files
+      cmake/CorePins.cmake
+      src/cogmaster_adapter.c
+      tests/installed-consumer/cogmaster_sms.c)
+    foreach(_cogmaster_fixture_file
+        tests/installed-consumer/cogmaster_sms_fixture.h
+        tests/installed-consumer/cogmaster_sms_oracle.h
+        tests/cogmaster_sms_reference.c)
+      if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_cogmaster_fixture_file}")
+        list(APPEND _fingerprint_files "${_cogmaster_fixture_file}")
+      endif()
+    endforeach()
+  endif()
   list(REMOVE_DUPLICATES _fingerprint_files)
   list(SORT _fingerprint_files)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
@@ -825,6 +934,13 @@ function(lf_compute_build_fingerprint target_name result_var)
     endforeach()
   else()
     lf_build_fingerprint_record(_records "selection/gabbaboy" "omitted")
+  endif()
+
+  if("src/cogmaster_adapter.c" IN_LIST _source_labels)
+    lf_build_fingerprint_record(_records "selection/cogmaster"
+      "enabled;tag=${LF_COGMASTER_TAG};commit=${LF_COGMASTER_COMMIT};archive=${_cogmaster_archive_sha256};library=${LF_COGMASTER_LIBRARY_VERSION};api=${LF_COGMASTER_API_VERSION};abi=${LF_COGMASTER_ABI_VERSION};behaviour=${LF_COGMASTER_BEHAVIOUR_REVISION};state=${LF_COGMASTER_STATE_VERSION};profile=cogmaster-sms-ntsc-v1;configuration=sms2-export-ntsc-fm-off;adapter-api=1;adapter-behavior=1")
+  else()
+    lf_build_fingerprint_record(_records "selection/cogmaster" "omitted")
   endif()
 
   foreach(_variable CMAKE_BUILD_TYPE CMAKE_CONFIGURATION_TYPES CMAKE_C_STANDARD
@@ -1002,6 +1118,20 @@ else()
   set(LIBFUTURO_GABBABOY_PACKAGE_VERSION "")
   set(LIBFUTURO_GABBABOY_PACKAGE_SOURCE_REVISION "")
 endif()
+if(LIBFUTURO_ENABLE_COGMASTER)
+  target_sources(libfuturo PRIVATE src/cogmaster_adapter.c)
+  target_link_libraries(libfuturo PRIVATE
+    "$<BUILD_INTERFACE:cogmaster::cogmaster>")
+  target_compile_definitions(libfuturo PRIVATE
+    LF_HAS_COGMASTER=1
+    "LF_COGMASTER_PIN_LIBRARY_MAJOR=${LF_COGMASTER_LIBRARY_MAJOR}"
+    "LF_COGMASTER_PIN_LIBRARY_MINOR=${LF_COGMASTER_LIBRARY_MINOR}"
+    "LF_COGMASTER_PIN_LIBRARY_PATCH=${LF_COGMASTER_LIBRARY_PATCH}"
+    "LF_COGMASTER_PIN_API_VERSION=${LF_COGMASTER_API_VERSION}"
+    "LF_COGMASTER_PIN_ABI_VERSION=${LF_COGMASTER_ABI_VERSION}"
+    "LF_COGMASTER_PIN_BEHAVIOUR_REVISION=${LF_COGMASTER_BEHAVIOUR_REVISION}"
+    "LF_COGMASTER_PIN_STATE_VERSION=${LF_COGMASTER_STATE_VERSION}")
+endif()
 set(LIBFUTURO_GABBABOY_CONFIGURED_VERSION
   "${LIBFUTURO_GABBABOY_PACKAGE_VERSION}" CACHE INTERNAL
   "Verified GabbaBoy version selected for this configured build" FORCE)
@@ -1157,6 +1287,86 @@ add_required_consumer_test(synthetic_tracer synthetic_host)
 add_executable(synthetic_session tests/synthetic_session.c)
 target_link_libraries(synthetic_session PRIVATE libfuturo_test)
 add_required_consumer_test(synthetic_session synthetic_session)
+
+if(BUILD_TESTING AND LIBFUTURO_ENABLE_COGMASTER)
+  add_executable(cogmaster_sms_source_consumer
+    tests/installed-consumer/cogmaster_sms.c
+    src/sha256.c)
+  target_link_libraries(cogmaster_sms_source_consumer PRIVATE libfuturo)
+  target_include_directories(cogmaster_sms_source_consumer PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer")
+  target_compile_options(cogmaster_sms_source_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME cogmaster_sms_source COMMAND cogmaster_sms_source_consumer)
+  set_tests_properties(cogmaster_sms_source PROPERTIES TIMEOUT 30)
+
+  add_test(NAME cogmaster_sms_oracle_controls
+    COMMAND cogmaster_sms_source_consumer --oracle-controls)
+  set_tests_properties(cogmaster_sms_oracle_controls PROPERTIES TIMEOUT 30)
+
+  add_library(libfuturo_cogmaster_version_mismatch STATIC
+    src/synthetic.c
+    src/nesturbator_adapter.c
+    src/cogmaster_adapter.c
+    src/sha256.c)
+  target_link_libraries(libfuturo_cogmaster_version_mismatch PRIVATE
+    nesturbator::nesturbator
+    "$<BUILD_INTERFACE:cogmaster::cogmaster>")
+  target_include_directories(libfuturo_cogmaster_version_mismatch PUBLIC
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
+  target_include_directories(libfuturo_cogmaster_version_mismatch PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  target_compile_definitions(libfuturo_cogmaster_version_mismatch PRIVATE
+    LF_HAS_COGMASTER=1
+    LF_COGMASTER_TEST_RUNTIME_VERSION_MISMATCH=1
+    "LF_COGMASTER_PIN_LIBRARY_MAJOR=${LF_COGMASTER_LIBRARY_MAJOR}"
+    "LF_COGMASTER_PIN_LIBRARY_MINOR=${LF_COGMASTER_LIBRARY_MINOR}"
+    "LF_COGMASTER_PIN_LIBRARY_PATCH=${LF_COGMASTER_LIBRARY_PATCH}"
+    "LF_COGMASTER_PIN_API_VERSION=${LF_COGMASTER_API_VERSION}"
+    "LF_COGMASTER_PIN_ABI_VERSION=${LF_COGMASTER_ABI_VERSION}"
+    "LF_COGMASTER_PIN_BEHAVIOUR_REVISION=${LF_COGMASTER_BEHAVIOUR_REVISION}"
+    "LF_COGMASTER_PIN_STATE_VERSION=${LF_COGMASTER_STATE_VERSION}")
+  target_compile_options(libfuturo_cogmaster_version_mismatch PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_executable(cogmaster_version_mismatch
+    tests/cogmaster_sms_reference.c)
+  target_compile_definitions(cogmaster_version_mismatch PRIVATE
+    LF_COGMASTER_TEST_VERSION_MISMATCH=1)
+  target_link_libraries(cogmaster_version_mismatch PRIVATE
+    libfuturo_cogmaster_version_mismatch)
+  target_compile_options(cogmaster_version_mismatch PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME cogmaster_version_mismatch COMMAND cogmaster_version_mismatch)
+  set_tests_properties(cogmaster_version_mismatch PROPERTIES TIMEOUT 30)
+
+  add_executable(cogmaster_sms_reference
+    tests/cogmaster_sms_reference.c
+    src/sha256.c)
+  target_link_libraries(cogmaster_sms_reference PRIVATE cogmaster::cogmaster)
+  target_include_directories(cogmaster_sms_reference PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests")
+  target_compile_options(cogmaster_sms_reference PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME cogmaster_sms_reference COMMAND cogmaster_sms_reference)
+  set_tests_properties(cogmaster_sms_reference PROPERTIES TIMEOUT 30)
+endif()
+
+if(BUILD_TESTING AND NOT LIBFUTURO_ENABLE_COGMASTER)
+  add_executable(cogmaster_disabled
+    tests/installed-consumer/cogmaster_sms.c)
+  target_compile_definitions(cogmaster_disabled PRIVATE
+    LF_COGMASTER_EXPECT_DISABLED=1)
+  target_link_libraries(cogmaster_disabled PRIVATE libfuturo)
+  target_include_directories(cogmaster_disabled PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer")
+  target_compile_options(cogmaster_disabled PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME cogmaster_disabled COMMAND cogmaster_disabled)
+  set_tests_properties(cogmaster_disabled PROPERTIES TIMEOUT 30)
+endif()
 
 if(NOT LIBFUTURO_ENABLE_GABBABOY)
   add_executable(gabbaboy_disabled tests/gabbaboy_disabled.c)

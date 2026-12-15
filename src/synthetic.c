@@ -39,6 +39,9 @@ static const char k_muhtari_ntsc_profile_id[] = "muhtari-ntsc-v1";
 static const char k_gabbaboy_profile_id[] = "gabbaboy-dmg-v1";
 static const char k_gabbaboy_cgb_profile_id[] = "gabbaboy-cgb-v1";
 #endif
+#if defined(LF_HAS_COGMASTER)
+static const char k_cogmaster_sms_profile_id[] = "cogmaster-sms-ntsc-v1";
+#endif
 
 typedef enum lf_owner_kind {
   LF_OWNER_SYNTHETIC = 1,
@@ -46,7 +49,8 @@ typedef enum lf_owner_kind {
   LF_OWNER_NESTURBATOR = 2,
 #endif
   LF_OWNER_MUHTARI = 3,
-  LF_OWNER_GABBABOY = 4
+  LF_OWNER_GABBABOY = 4,
+  LF_OWNER_COGMASTER = 5
 } lf_owner_kind;
 
 /* One row per profile id. Public entry points validate their arguments in a
@@ -74,6 +78,9 @@ struct lf_instance {
   lf_muhtari_state *muhtari;
 #if defined(LF_HAS_GABBABOY)
   lf_gabbaboy_state *gabbaboy;
+#endif
+#if defined(LF_HAS_COGMASTER)
+  lf_cogmaster_state *cogmaster;
 #endif
 };
 
@@ -766,6 +773,62 @@ static lf_status gabbaboy_restore_snapshot(lf_instance *instance,
 }
 #endif
 
+#if defined(LF_HAS_COGMASTER)
+static lf_status cogmaster_sms_capability(
+    const char *profile_id, const char *configuration_id,
+    lf_capability capability, uint32_t *supported) {
+  const lf_status status =
+      lf_cogmaster_validate_configuration(profile_id, configuration_id);
+  if (status != LF_OK) {
+    return status;
+  }
+  switch (capability) {
+    case LF_CAP_LOGICAL_INPUT:
+    case LF_CAP_BOUNDED_EXECUTION:
+    case LF_CAP_SOFTWARE_VIDEO:
+    case LF_CAP_AUDIO:
+      *supported = 1U;
+      return LF_OK;
+    case LF_CAP_IN_MEMORY_MEDIA_COPY:
+    case LF_CAP_SNAPSHOT:
+    case LF_CAP_HARDWARE_VIDEO:
+    case LF_CAP_CONCURRENT_USE:
+      return LF_UNSUPPORTED;
+    default:
+      return LF_INVALID_ARGUMENT;
+  }
+}
+
+static lf_status cogmaster_sms_create(const char *profile_id,
+                                      lf_instance *instance) {
+  return lf_cogmaster_create(profile_id, instance->allocate,
+                             instance->deallocate,
+                             instance->allocator_context,
+                             &instance->cogmaster);
+}
+
+static void cogmaster_sms_release(lf_instance *instance) {
+  lf_cogmaster_destroy(&instance->cogmaster);
+}
+
+static lf_status cogmaster_sms_set_input(lf_instance *instance,
+                                         const lf_input *input) {
+  return lf_cogmaster_set_input(instance->cogmaster, input);
+}
+
+static lf_status cogmaster_sms_load(lf_instance *instance,
+                                    const lf_load_request *request,
+                                    lf_load_result *out) {
+  return lf_cogmaster_load(instance->cogmaster, request, out);
+}
+
+static lf_status cogmaster_sms_advance(lf_instance *instance,
+                                       const lf_run_request *request,
+                                       lf_run_result *out) {
+  return lf_cogmaster_advance(instance->cogmaster, request, out);
+}
+#endif
+
 /* The profile table. Each row is compiled under the guard its profile id
    constant has. A new core adds its wrappers above and one row here. */
 static const lf_profile_descriptor k_profile_descriptors[] = {
@@ -870,6 +933,19 @@ static const lf_profile_descriptor k_profile_descriptors[] = {
         .snapshot_size = gabbaboy_snapshot_size,
         .capture_snapshot = gabbaboy_capture_snapshot,
         .restore_snapshot = gabbaboy_restore_snapshot,
+    },
+#endif
+#if defined(LF_HAS_COGMASTER)
+    {
+        .profile_id = k_cogmaster_sms_profile_id,
+        .owner_kind = LF_OWNER_COGMASTER,
+        .query_profile = lf_cogmaster_query_profile,
+        .capability = cogmaster_sms_capability,
+        .create = cogmaster_sms_create,
+        .release = cogmaster_sms_release,
+        .set_input = cogmaster_sms_set_input,
+        .load = cogmaster_sms_load,
+        .advance = cogmaster_sms_advance,
     },
 #endif
 };

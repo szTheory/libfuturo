@@ -9,6 +9,10 @@ typedef struct lf_muhtari_state lf_muhtari_state;
 typedef struct lf_gabbaboy_state lf_gabbaboy_state;
 #endif
 
+#if defined(LF_HAS_COGMASTER)
+typedef struct lf_cogmaster_state lf_cogmaster_state;
+#endif
+
 typedef enum lf_muhtari_profile {
   LF_MUHTARI_PROFILE_NTSC = 0,
   LF_MUHTARI_PROFILE_PAL = 1
@@ -142,6 +146,28 @@ void lf_gabbaboy_set_cumulative_frames_for_testing(
 lf_status lf_test_set_gabbaboy_cumulative_frames(
     lf_instance *instance, uint64_t cumulative_frames);
 #endif
+#endif
+
+#if defined(LF_HAS_COGMASTER)
+lf_status lf_cogmaster_validate_configuration(const char *profile_id,
+                                               const char *configuration_id);
+lf_status lf_cogmaster_query_profile(const char *profile_id,
+                                     const char *configuration_id,
+                                     lf_profile *out);
+lf_status lf_cogmaster_create(const char *profile_id,
+                              lf_allocate_fn allocate,
+                              lf_deallocate_fn deallocate,
+                              void *allocator_context,
+                              lf_cogmaster_state **out);
+void lf_cogmaster_destroy(lf_cogmaster_state **owned);
+lf_status lf_cogmaster_load(lf_cogmaster_state *state,
+                            const lf_load_request *request,
+                            lf_load_result *out);
+lf_status lf_cogmaster_set_input(lf_cogmaster_state *state,
+                                 const lf_input *input);
+lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
+                               const lf_run_request *request,
+                               lf_run_result *out);
 #endif
 #if defined(LF_MUHTARI_API_REVISION) && LF_MUHTARI_API_REVISION == 8
 lf_status lf_muhtari_get_snapshot_size(lf_muhtari_state *state,
