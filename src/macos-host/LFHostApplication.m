@@ -2089,6 +2089,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   NSUInteger _screenshotTestFileCountBefore;
   uint64_t _screenshotTestSequenceBefore;
   LFDisplaySurface *_screenshotTestExpectedSurface;
+  NSArray<NSString *> *_screenshotTestNamesBefore;
   void (^_screenshotRevealRecorder)(NSString *path);
   NSTimeInterval _screenshotStatusClearDuration;
   NSString *_videoTestModeName;
@@ -9814,6 +9815,30 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   return [attributes[NSFilePosixPermissions] unsignedIntegerValue] == expected;
 }
 
+- (BOOL)screenshotFileHasSurfaceDimensions:(NSString *)name {
+  if (_screenshotTestExpectedSurface == nil) {
+    return NO;
+  }
+  NSURL *root = [self screenshotDestinationDirectoryURL];
+  NSData *data = [NSData
+      dataWithContentsOfFile:[root.path stringByAppendingPathComponent:name]];
+  if (data == nil) {
+    return NO;
+  }
+  CGImageSourceRef source =
+      CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL);
+  if (source == NULL) {
+    return NO;
+  }
+  NSDictionary *properties = CFBridgingRelease(
+      CGImageSourceCopyPropertiesAtIndex(source, 0U, NULL));
+  CFRelease(source);
+  return [properties[(__bridge NSString *)kCGImagePropertyPixelWidth]
+             unsignedIntegerValue] == _screenshotTestExpectedSurface.width &&
+         [properties[(__bridge NSString *)kCGImagePropertyPixelHeight]
+             unsignedIntegerValue] == _screenshotTestExpectedSurface.height;
+}
+
 - (BOOL)screenshotFileMatchesRetainedSurface:(NSString *)name {
   if (_screenshotTestExpectedSurface == nil) {
     return NO;
@@ -9975,6 +10000,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           [self failScreenshotTestAtPhase:2U detail:@"menu-action-missing"];
           return;
         }
+        _screenshotTestNamesBefore = [self screenshotPNGNamesInRoot];
         [NSApp sendAction:take.action to:take.target from:take];
         _screenshotTestPhase = 3U;
         _screenshotTestPhaseStartNS = now;
@@ -9986,9 +10012,18 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
             _transientStatusText == nil) {
           return;
         }
-        NSString *name = pngs.lastObject;
-        if (![self screenshotFileNameIsNeutral:name] ||
-            ![self screenshotFileMatchesRetainedSurface:name]) {
+        /* The running game keeps presenting new frames, so the second file's
+           pixels legitimately differ from the first shot's surface. Check the
+           new file by name, mode and dimensions instead. */
+        NSString *name = nil;
+        for (NSString *candidate in pngs) {
+          if (![_screenshotTestNamesBefore containsObject:candidate]) {
+            name = candidate;
+          }
+        }
+        if (name == nil || ![self screenshotFileNameIsNeutral:name] ||
+            ![self screenshotFileHasPrivateModes:name directory:NO] ||
+            ![self screenshotFileHasSurfaceDimensions:name]) {
           [self failScreenshotTestAtPhase:3U detail:@"second-file"];
           return;
         }
