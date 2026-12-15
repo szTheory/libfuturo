@@ -478,8 +478,9 @@ and both work while the guest is paused.
 
 The saved image is the player's own presented profile raster at its native
 dimensions, for example 320 by 242: it is not the scaled or letterboxed window
-and not a Retina-scaled copy. The PNG is sRGB-tagged with no ancillary metadata
-and alpha 255.
+and not a Retina-scaled copy. The PNG is sRGB-tagged with alpha 255 and carries
+no text chunk (`tEXt`, `iTXt`, or `zTXt`). ImageIO adds an `eXIf` chunk that holds
+the color space and pixel dimensions.
 
 The destination folder is created on demand with mode `0700`, and every file is
 written with mode `0600`. Names take the form
@@ -497,6 +498,12 @@ seconds and is never a modal alert. If the folder cannot be written, the PNG
 cannot be encoded, or the disk is full, the failure is reported with a
 non-modal footer message while gameplay continues and no destination file is
 left behind.
+
+Automated checks reopen published PNG files with ImageIO and require exact
+pixels, sRGB, alpha 255, and four distinct corner blocks in their corners; a
+mirrored image must fail that check. The native journeys scan each published
+PNG for path, home-directory, content-name, and text-chunk markers, and scan
+app result files for those markers and the account name.
 
 The host uses AVFoundation's offline AVAssetWriter only to encode the player's
 own presented raster and generated audio; it uses no AVFoundation capture input,
@@ -528,8 +535,8 @@ identifier, and neither does the MP4.
 One recording is bounded at 10 minutes of recorded media time or 2 GiB
 (2,147,483,648 bytes, displayed as `2 GB`). When either bound is reached the
 recording stops automatically, finalizes the file, and names the limit in the
-status. Both bounds are injectable in tests, so no test waits in real time, and
-a recording never auto-splits.
+status. The duration test runs with a reduced duration bound, the size bound is
+injectable in tests, and a recording never auto-splits.
 
 An active recording keeps the same file across a Pause: Pause suspends frame
 and audio submission, and Resume continues the same file with no timeline gap.
@@ -537,6 +544,9 @@ While running the footer shows `● Recording MM:SS`; while paused it shows
 `● Recording Paused MM:SS`, frozen at the recorded media time and never the
 wall clock. The elapsed value is derived from recorded media time, so it never
 moves while media time is frozen.
+Assistive technology reads the footer label as `Video recording` or
+`Video recording paused` while a recording is live. The elapsed time is read as
+part of the footer text; a separate `MM:SS elapsed` value is not yet exposed.
 
 Timing uses the audio sample clock. Audio presentation timestamps are
 cumulative 48 kHz sample frames, and a video frame's timestamp is the cumulative
@@ -582,7 +592,35 @@ player did not render. This is the
 encoder-versus-capture boundary: the encoder accepts only app-owned buffers and
 has no capture input.
 
-The remaining limits are deliberate. Control is menu-only with no shortcut, each
+Automated verification covers these endings and checks:
+
+- negative controls for quit, window close, content replacement, write failure,
+  disk-full, and finalize timeout, each ending with one valid file or none;
+- independent decode of published MP4 files with AVAssetReader, and of PNG
+  files with ImageIO;
+- non-silent asymmetric fixtures with a stereo tone and corner-block
+  orientation;
+- mutation controls for dropped audio, swapped channels, wrong rate,
+  mistagged color, flipped images, exceeded bounds, and failed writes.
+
+The privacy facts checked for capture are these. Capture puts no content name,
+source path, home path, or account identifier into its files, logs, or
+metadata. Files are written `0600` inside `0700` directories under neutral
+`LibFuturo-` names. The video writer adds no metadata, and the native journeys
+scan the bytes of published artifacts.
+
+The remaining limits are these:
+
+- unsandboxed native subset: the native capture checks run outside a restricted
+  sandbox, because that sandbox breaks AudioToolbox and AppKit;
+- native raster only, with no scaled or window-sized output;
+- pre-mute audio;
+- no screen or system capture, and no TCC permission;
+- no network, no upload, and no telemetry;
+- in-process encoder;
+- no crash recovery of a recording that is in progress.
+
+Other limits are deliberate. Control is menu-only with no shortcut, each
 start produces exactly one file, encoding runs in-process so a core failure can
 affect the host, and there is no HUD, no Save Video As…, no integer upscale, no
 replay buffer, and no lossless engineering export.
@@ -667,6 +705,8 @@ It must link no upload, network, screen-capture, or crash-handler surface.
 It must reference `startDiagnosticsCapture` only from the user's `toggleDiagnostics:` action,
 so an ordinary launch starts no capture.
 The `--test-diagnostics` route and every `LF_MACOS_HOST_TESTING` seam are excluded from the product build.
+Capture verification and privacy are checked the same way: the boundary checker scans the capture sources and the signed product binary,
+and the native journeys scan published MP4 and PNG files for path, home-directory, and content-name markers.
 The installed launch smoke proves the signed bundle opens its picker and terminates cleanly.
 
 After `--build`, create and launch a local ZIP through isolated staging with:

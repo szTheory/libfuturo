@@ -340,6 +340,31 @@ check_docs() {
     'Recording could not be saved'
     'Stop diagnostics before recording video'
     'Stop video recording before starting diagnostics'
+    'Video recording'
+    'Video recording paused'
+    'elapsed'
+    'AVAssetReader'
+    'ImageIO'
+    'independent decode'
+    'negative controls'
+    'window close'
+    'finalize timeout'
+    'flipped'
+    'stereo'
+    'The duration test runs with a reduced duration bound'
+    'no content name'
+    'home path'
+    'account identifier'
+    'metadata'
+    'unsandboxed'
+    'native raster'
+    'pre-mute audio'
+    'no screen or system capture'
+    'TCC'
+    'no network'
+    'no telemetry'
+    'in-process'
+    'crash recovery'
   )
   for video_recording_pin in "${video_recording_pins[@]}"; do
     require_video_recording_text "$video_recording_pin"
@@ -352,6 +377,7 @@ check_docs() {
     '`--test-diagnostics` route'
     'LF_MACOS_HOST_TESTING` seam are excluded'
     'opens its picker and terminates cleanly'
+    'boundary checker scans the capture sources and the signed product binary'
   )
   for status_pin in "${status_limits_pins[@]}"; do
     require_status_limits_text "$status_pin"
