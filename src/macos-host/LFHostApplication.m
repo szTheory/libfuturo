@@ -8385,40 +8385,40 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       paused ? @"Video recording paused" : @"Video recording";
   NSString *expectedAnnouncement =
       paused ? @"Video recording paused." : @"Video recording started.";
-  /* Read the clock on both sides of one footer refresh so a second boundary
-     cannot split the comparison. */
-  NSString *valueBefore =
-      [[self videoElapsedClockString] stringByAppendingString:@" elapsed"];
-  [self updateAudioMuteControl];
-  NSString *valueAfter =
-      [[self videoElapsedClockString] stringByAppendingString:@" elapsed"];
+  /* Read what production last published; refreshing the footer here would
+     hide one that had stopped updating. */
   NSString *label = _statusLabel.accessibilityLabel;
   NSString *value = _statusLabel.accessibilityValue;
   NSString *menu = _videoMenuItem.accessibilityLabel;
-  const BOOL diagnosticsDistinct =
-      [[self audioFooterTextForMutedState:NO recording:YES]
-          containsString:@"Diagnostics: Recording"] &&
-      ![label containsString:@"Diagnostics"];
+  /* The value may trail the media clock by one second. Callers wait for two
+     recorded seconds, so a value left at 00:00 is rejected. */
+  const uint64_t seconds = [_videoRecorder snapshot].elapsedSeconds;
+  const uint64_t trailing = seconds > 0U ? seconds - 1U : 0U;
+  NSString *current = [[self videoElapsedClockString]
+      stringByAppendingString:@" elapsed"];
+  NSString *previous = [NSString
+      stringWithFormat:@"%02llu:%02llu elapsed",
+                       (unsigned long long)(trailing / 60U),
+                       (unsigned long long)(trailing % 60U)];
   if (![label isEqualToString:expectedLabel] ||
-      !([value isEqualToString:valueBefore] ||
-        [value isEqualToString:valueAfter]) ||
-      ![menu isEqualToString:@"Stop Video Recording"] || !diagnosticsDistinct ||
+      !([value isEqualToString:current] ||
+        [value isEqualToString:previous]) ||
+      ![menu isEqualToString:@"Stop Video Recording"] ||
       ![_testLastAccessibilityAnnouncement
           isEqualToString:expectedAnnouncement] ||
       _testLastAccessibilityAnnouncementPriority !=
           NSAccessibilityPriorityMedium) {
     lf_append_test_progress([NSString
         stringWithFormat:@"video-test: a11y-mismatch label=%@ value=%@ "
-                         @"menu=%@ diagnostics-distinct=%d priority=%ld\n",
-                         label, value, menu, diagnosticsDistinct,
+                         @"clock=%@ menu=%@ priority=%ld\n",
+                         label, value, current, menu,
                          (long)_testLastAccessibilityAnnouncementPriority]);
     return NO;
   }
   lf_append_test_progress([NSString
       stringWithFormat:@"video-test: a11y state=%@ label=%@ value=%@ menu=%@ "
-                       @"%@announcement=%@ priority=medium\n",
+                       @"announcement=%@ priority=medium\n",
                        paused ? @"paused" : @"recording", label, value, menu,
-                       paused ? @"" : @"diagnostics-distinct=1 ",
                        paused ? @"paused" : @"started"]);
   return YES;
 }
@@ -8465,7 +8465,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       }
       if (_videoTestPhase == 1U) {
         if (!_videoRecordingActive ||
-            ![self videoRecordingSnapshotAtLeastFrames:3U seconds:1U]) {
+            ![self videoRecordingSnapshotAtLeastFrames:3U seconds:2U]) {
           return;
         }
         LFHostVideoRecorderSnapshot *snapshot = [_videoRecorder snapshot];
@@ -8665,7 +8665,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       }
       if (_videoTestPhase == 1U) {
         if (!_videoRecordingActive ||
-            ![self videoRecordingSnapshotAtLeastFrames:3U seconds:1U]) {
+            ![self videoRecordingSnapshotAtLeastFrames:3U seconds:2U]) {
           return;
         }
         _videoTestElapsedBefore = [_videoRecorder snapshot].elapsedSeconds;

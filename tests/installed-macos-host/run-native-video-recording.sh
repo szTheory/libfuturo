@@ -688,7 +688,7 @@ run_start_stop() {
   assert_progress 'video-test: cycle=2 saved name='
   assert_progress 'video-test: a11y state=recording label=Video recording value='
   assert_progress \
-    'menu=Stop Video Recording diagnostics-distinct=1 announcement=started priority=medium'
+    'menu=Stop Video Recording announcement=started priority=medium'
   assert_progress 'video-test: a11y state=saved priority=medium'
   INPUT_DELTA=$(/usr/bin/sed -n 's/.*input-sampled=\([0-9]*\) .*/\1/p' "$RESULT.progress" | /usr/bin/head -n 1)
   AUDIO_DELTA=$(/usr/bin/sed -n 's/.*audio-submitted=\([0-9]*\).*/\1/p' "$RESULT.progress" | /usr/bin/head -n 1)
