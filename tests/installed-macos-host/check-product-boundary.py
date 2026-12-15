@@ -95,6 +95,11 @@ REQUIRED_DIAGNOSTICS_COPY = (
     "Stop video recording before starting diagnostics",
     "(10-minute limit reached)",
     "(2 GB limit reached)",
+    "Video recording",
+    "Video recording paused",
+    "elapsed",
+    "● Recording",
+    "● Diagnostics: Recording",
 )
 REQUIRED_DIAGNOSTICS_SELECTORS = (
     "toggleDiagnostics:",
@@ -254,6 +259,47 @@ PRODUCT_SOURCES = (
     "LFHostVideoWriter.m",
     "LFHostVideoRecorder.m",
 )
+# Capture privacy contract. The four capture sources must not log, read an
+# account identity, or write media metadata. The application delegate is large
+# and logs elsewhere, so only its capture status and start methods are checked.
+CAPTURE_SOURCES = (
+    "LFHostCapture.m",
+    "LFHostCaptureFiles.m",
+    "LFHostVideoWriter.m",
+    "LFHostVideoRecorder.m",
+)
+CAPTURE_APPLICATION_SOURCE = "LFHostApplication.m"
+CAPTURE_SOURCE_FORBIDDEN = (
+    ("capture-privacy-log",
+     re.compile(r"\b(?:NSLog|NSLogv|os_log\w*|fprintf|printf)\b")),
+    ("capture-privacy-account",
+     re.compile(r"\b(?:NSUserName|NSFullUserName|getpwuid\w*)\b")),
+    ("capture-privacy-metadata",
+     re.compile(r"\b(?:AVMetadataItem|AVMutableMetadataItem|setMetadata)\b|"
+                r"\.metadata\s*=(?!=)")),
+)
+CAPTURE_STATUS_METHODS = (
+    ("publishScreenshotSavedStatusForFileURL:", True),
+    ("presentScreenshotFailure:", False),
+    ("publishVideoSavedStatusForFileURL:", True),
+    ("presentVideoRecordingFailure:", False),
+)
+PATH_BEARING_USE = re.compile(
+    r"\.path\b|\bpath\s*\]|\babsoluteString\b|\brelativePath\b|"
+    r"\bfileSystemRepresentation\b|\blocalizedDescription\b"
+)
+CONTENT_IDENTITY_USES = ("contentBasename", "contentPath")
+PATH_LITERALS = ("/Users/", "/home/", "/private/var/folders/")
+ACCOUNT_SYMBOLS = re.compile(
+    r"(?<![A-Za-z0-9_])_(?:NSUserName|NSFullUserName|getpwuid|getpwuid_r|"
+    r"getlogin)(?![A-Za-z0-9_])"
+)
+METADATA_MARKERS = (
+    "_OBJC_CLASS_$_AVMetadataItem",
+    "_OBJC_CLASS_$_AVMutableMetadataItem",
+    "setMetadata:",
+    "metadataItems",
+)
 
 
 def require(condition: bool, category: str, detail: str) -> None:
@@ -410,6 +456,131 @@ def require_launch_idle(disassembly: str) -> None:
             f"{video_start_symbol} is not referenced from toggleVideoRecording:")
 
 
+def source_code(path: Path) -> str:
+    """Source text with comments removed, so a comment cannot satisfy a check."""
+    return re.sub(
+        r"""("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|//[^\n]*|/\*.*?\*/""",
+        lambda match: match.group(1) or " ",
+        path.read_text(encoding="utf-8"),
+        flags=re.DOTALL,
+    )
+
+
+def method_definition(selector: str) -> re.Pattern[str]:
+    """Match a method header up to its opening brace, not a declaration."""
+    boundary = "" if selector.endswith(":") else r"(?![A-Za-z0-9_:])"
+    return re.compile(
+        r"(?m)^- \([^)]*\)" + re.escape(selector) + boundary + r"[^;{]*\{"
+    )
+
+
+def method_source(code: str, selector: str, category: str) -> str:
+    match = method_definition(selector).search(code)
+    require(match is not None, category,
+            f"{CAPTURE_APPLICATION_SOURCE}: method not found: {selector}")
+    end = re.compile(r"(?m)^\}").search(code, match.end())
+    require(end is not None, category,
+            f"{CAPTURE_APPLICATION_SOURCE}: method has no end: {selector}")
+    return code[match.start():end.end()]
+
+
+def inspect_capture_application(path: Path) -> None:
+    code = source_code(path)
+    for selector, names_file in CAPTURE_STATUS_METHODS:
+        body = method_source(code, selector, "capture-privacy-user-string")
+        require(PATH_BEARING_USE.search(body) is None,
+                "capture-privacy-user-string",
+                f"{CAPTURE_APPLICATION_SOURCE}: {selector} uses a path-bearing value")
+        require(not names_file or "lastPathComponent" in body,
+                "capture-privacy-user-string",
+                f"{CAPTURE_APPLICATION_SOURCE}: {selector} does not name the file "
+                "by its basename")
+    # Checked in source: ivar names never appear in disassembly.
+    start = method_source(code, "startVideoRecording",
+                          "capture-content-dependence")
+    require("captureProfileToken" in start
+            and not any(use in start for use in CONTENT_IDENTITY_USES),
+            "capture-content-dependence",
+            f"{CAPTURE_APPLICATION_SOURCE}: startVideoRecording must configure "
+            "capture from the profile token, not the content identity")
+
+
+def inspect_capture_privacy(sources: dict[str, Path]) -> None:
+    """Check each capture source present in the basename-to-path mapping."""
+    for name in CAPTURE_SOURCES:
+        if name not in sources:
+            continue
+        code = source_code(sources[name])
+        for category, pattern in CAPTURE_SOURCE_FORBIDDEN:
+            require(pattern.search(code) is None, category,
+                    f"{name}: forbidden use in a capture source")
+        if name == "LFHostCaptureFiles.m":
+            require("LibFuturo-" in code, "capture-name",
+                    f"{name}: neutral LibFuturo- naming prefix is missing")
+            for mode in ("0600", "0700"):
+                require(re.search(rf"\b{mode}\b", code) is not None,
+                        "capture-permissions",
+                        f"{name}: private mode {mode} is missing")
+        if name == "LFHostVideoRecorder.m":
+            require(re.search(r"\b0600\b", code) is not None,
+                    "capture-permissions",
+                    f"{name}: private mode 0600 is missing")
+    if CAPTURE_APPLICATION_SOURCE in sources:
+        inspect_capture_application(sources[CAPTURE_APPLICATION_SOURCE])
+
+
+def capture_source_paths(
+        product_records: list[tuple[Path, str]]) -> dict[str, Path]:
+    paths = {}
+    for name in CAPTURE_SOURCES + (CAPTURE_APPLICATION_SOURCE,):
+        path = next((source for source, _ in product_records
+                     if source.name == name), None)
+        require(path is not None and path.is_file(), "compile-records",
+                f"product capture source is missing from the record: {name}")
+        paths[name] = path
+    return paths
+
+
+def product_compile_records(entries: list[dict[str, object]],
+                            target: str) -> list[tuple[Path, str]]:
+    records = []
+    for entry in entries:
+        command = compile_command_text(entry)
+        target_record = str(entry.get("output", "")) or command
+        if f"CMakeFiles/{target}.dir" in target_record:
+            source = (Path(str(entry.get("directory", ""))) /
+                      str(entry.get("file", "")))
+            records.append((source, command))
+    return records
+
+
+def require_no_path_literal(strings_output: bytes,
+                            literal_bytes: bytes) -> None:
+    """Reject home and temporary path literals.
+
+    UTF-8 is matched in strings(1) output only: the whole file also holds the
+    linker's debug-map paths. UTF-16 literals are matched in the file bytes.
+    """
+    for literal in PATH_LITERALS:
+        require(literal.encode("utf-8") not in strings_output
+                and literal.encode("utf-16-le") not in literal_bytes
+                and literal.encode("utf-16-be") not in literal_bytes,
+                "capture-privacy-path",
+                f"product binary holds a path literal: {literal}")
+
+
+def require_no_capture_identity(symbols_text: str,
+                                binary_strings: bytes) -> None:
+    require(ACCOUNT_SYMBOLS.search(symbols_text) is None,
+            "capture-privacy-account",
+            "product imports an account identity symbol")
+    strings = binary_strings.decode("utf-8", errors="replace")
+    for marker in METADATA_MARKERS:
+        require(marker not in symbols_text and marker not in strings,
+                "capture-privacy-metadata",
+                f"product references media metadata: {marker}")
+
+
 def require_video_method(disassembly: str) -> None:
     """The video menu/reveal methods are compiled with the product behaviour."""
     reveal = method_disassembly(disassembly, "revealLastVideoRecording:")
@@ -425,6 +596,11 @@ def require_video_method(disassembly: str) -> None:
                  "validateMenuItem: does not validate the Start Video item")
     require_call(menu, "canStopVideoRecording", "binary-video-method",
                  "validateMenuItem: does not validate the Stop Video item")
+    saved = method_disassembly(disassembly,
+                               "publishVideoSavedStatusForFileURL:reason:")
+    require_call(saved, "lastPathComponent", "capture-privacy-user-string",
+                 "publishVideoSavedStatusForFileURL:reason: does not name the "
+                 "file by its basename")
 
 
 def require_video_lifecycle(disassembly: str) -> None:
@@ -595,7 +771,8 @@ def inspect_product_behavior(executable: Path, binary_strings: bytes,
 
 
 def inspect_bundle(bundle: Path, profile: str = "api7",
-                   binary_strings_override: bytes | None = None) -> None:
+                   binary_strings_override: bytes | None = None, *,
+                   path_strings_override: bytes | None = None) -> None:
     expected = PRODUCT_PROFILES[profile]
     contents = bundle / "Contents"
     plist_path = contents / "Info.plist"
@@ -697,6 +874,14 @@ def inspect_bundle(bundle: Path, profile: str = "api7",
     require(symbols_result.returncode == 0,
             "binary-inspection",
             "could not inspect product imported symbols")
+    require_no_capture_identity(symbols_result.stdout, binary_strings)
+    # A whole-file override carries debug-map paths, so the path check runs only
+    # on real strings(1) output or an explicit strings-shaped override.
+    if path_strings_override is not None or binary_strings_override is None:
+        require_no_path_literal(
+            binary_strings if path_strings_override is None
+            else path_strings_override,
+            executable.read_bytes())
 
     inspect_product_behavior(executable, binary_strings, dual_profile,
                              experimental_nes, literal_bytes,
@@ -800,6 +985,9 @@ def inspect_compile_commands(path: Path, profile: str,
         else:
             require("LF_HOST_EXPERIMENTAL_NES" not in record,
                     "compile-profile", "non-experimental product compile record enables NES")
+
+    inspect_capture_privacy(capture_source_paths(
+        product_compile_records(entries, expected["target"])))
 
     if product_only:
         return
@@ -1070,6 +1258,9 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
             "0000000000000000\t_objc_msgSend$canStopVideoRecording\n"
             "-[LFHostApplicationDelegate revealLastVideoRecording:]:\n"
             "0000000000000000\t_objc_msgSend$activateFileViewerSelectingURLs:\n"
+            "-[LFHostApplicationDelegate "
+            "publishVideoSavedStatusForFileURL:reason:]:\n"
+            "0000000000000000\t_objc_msgSend$lastPathComponent\n"
         )
         require_video_method(video_method_disassembly)
         expect_check_failure(
@@ -1266,6 +1457,98 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
             "compile-boundary",
             lambda: inspect_compile_commands(mutated_recorder_commands, profile,
                                              dual_profile, product_only))
+        mutation_count += 1
+
+        # Capture privacy: one violation per case, in a copy of one source, with
+        # the unmodified copy as the control.
+        sources = capture_source_paths(
+            product_compile_records(entries, expected["target"]))
+
+        def inject_into_method(selector: str, statement: str):
+            def inject(text: str) -> str:
+                match = method_definition(selector).search(text)
+                require(match is not None, "calibration",
+                        f"method to mutate is missing: {selector}")
+                return text[:match.end()] + statement + text[match.end():]
+            return inject
+
+        source_cases = (
+            ("capture log call", "capture-privacy-log", "LFHostCapture.m",
+             lambda text: text + '\nstatic void lf_m(void) { NSLog(@"m"); }\n'),
+            ("capture account API", "capture-privacy-account",
+             "LFHostCaptureFiles.m",
+             lambda text: text +
+             "\nstatic void lf_m(void) { (void)NSUserName(); }\n"),
+            ("capture metadata class", "capture-privacy-metadata",
+             "LFHostVideoWriter.m",
+             lambda text: text + "\nstatic AVMetadataItem *lf_m;\n"),
+            ("renamed capture file", "capture-name", "LFHostCaptureFiles.m",
+             lambda text: text.replace("LibFuturo-", "")),
+            ("widened capture permissions", "capture-permissions",
+             "LFHostCaptureFiles.m",
+             lambda text: text.replace("0600", "0644")),
+            ("path-bearing saved status", "capture-privacy-user-string",
+             CAPTURE_APPLICATION_SOURCE,
+             inject_into_method("publishVideoSavedStatusForFileURL:",
+                                "\n  (void)fileURL.path;")),
+            ("content-dependent capture configuration",
+             "capture-content-dependence", CAPTURE_APPLICATION_SOURCE,
+             inject_into_method("startVideoRecording",
+                                "\n  (void)_contentBasename;")),
+        )
+        for index, (label, category, name, mutate) in enumerate(source_cases):
+            copy_directory = root / f"capture-source-{index}"
+            copy_directory.mkdir()
+            source_copy = copy_directory / name
+            shutil.copyfile(sources[name], source_copy)
+            inspect_capture_privacy({name: source_copy})
+            original = source_copy.read_text(encoding="utf-8")
+            mutated = mutate(original)
+            require(mutated != original, "calibration",
+                    f"{label} mutation changed nothing")
+            source_copy.write_text(mutated, encoding="utf-8")
+            expect_check_failure(
+                label, category,
+                lambda: inspect_capture_privacy({name: source_copy}))
+            mutation_count += 1
+
+        real_strings_result = subprocess.run(
+            ["/usr/bin/strings", "-a", str(executable)],
+            capture_output=True,
+            check=False,
+        )
+        require(real_strings_result.returncode == 0, "calibration",
+                "could not read product strings for calibration")
+        real_strings = real_strings_result.stdout
+        inspect_bundle(bundle, profile, path_strings_override=real_strings)
+        for literal in PATH_LITERALS:
+            injected_path = real_strings + f"\n{literal}example\n".encode()
+            expect_check_failure(
+                f"path literal {literal}", "capture-privacy-path",
+                lambda: inspect_bundle(bundle, profile,
+                                       path_strings_override=injected_path))
+            mutation_count += 1
+        expect_check_failure(
+            "UTF-16 path literal", "capture-privacy-path",
+            lambda: require_no_path_literal(
+                real_strings, "/Users/".encode("utf-16-le")))
+        mutation_count += 1
+
+        require_no_capture_identity(symbols_text, real_strings)
+        expect_check_failure(
+            "account identity symbol", "capture-privacy-account",
+            lambda: require_no_capture_identity(
+                symbols_text + "\n_NSUserName\n", real_strings))
+        mutation_count += 1
+        expect_mutation(bundle, profile, "media metadata selector",
+                        "capture-privacy-metadata",
+                        product_binary + b"\0setMetadata:\0")
+        mutation_count += 1
+
+        expect_check_failure(
+            "saved status without the basename", "capture-privacy-user-string",
+            lambda: require_video_method(video_method_disassembly.replace(
+                "_objc_msgSend$lastPathComponent", "nop")))
         mutation_count += 1
     return mutation_count
 
