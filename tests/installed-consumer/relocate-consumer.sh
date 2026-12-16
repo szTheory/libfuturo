@@ -1587,20 +1587,6 @@ if [ "$HOST_MODE" -eq 1 ]; then
     "$MOVED_PREFIX/$CORE_WAVE_COGMASTER_REL" core-wave-cogmaster.a
   copy_macos_host_artifact core_wave_genewhip_archive \
     "$MOVED_PREFIX/$CORE_WAVE_GENEWHIP_REL" core-wave-genewhip.a
-  copy_macos_host_artifact core_wave_package_resolution \
-    "$CORE_WAVE_EVIDENCE_TMP/package-resolution.txt" core-wave-package-resolution.txt
-  copy_macos_host_artifact core_wave_link_commands \
-    "$CORE_WAVE_EVIDENCE_TMP/link-commands.txt" core-wave-link-commands.txt
-  copy_macos_host_artifact core_wave_inputs \
-    "$CORE_WAVE_EVIDENCE_TMP/inputs.txt" core-wave-inputs.txt
-  copy_macos_host_artifact core_wave_ctest_inventory \
-    "$CORE_WAVE_EVIDENCE_TMP/ctest-inventory.json" core-wave-ctest-inventory.json
-  copy_macos_host_artifact core_wave_ctest_junit \
-    "$CORE_WAVE_EVIDENCE_TMP/ctest-junit.xml" core-wave-ctest-junit.xml
-  copy_macos_host_artifact core_wave_ctest_log \
-    "$CORE_WAVE_EVIDENCE_TMP/ctest-log.txt" core-wave-ctest-log.txt
-  copy_macos_host_artifact core_wave_ctest_process_facts \
-    "$CORE_WAVE_EVIDENCE_TMP/ctest-process-facts.txt" core-wave-ctest-process-facts.txt
   copy_macos_host_artifact core_wave_native_summary \
     "$CORE_WAVE_NATIVE_DIR/summary.txt" core-wave-native-summary.txt
   for image_file in sms.png gg.png genesis-linear.png genesis-sram.png; do
@@ -1613,35 +1599,26 @@ if [ "$HOST_MODE" -eq 1 ]; then
     copy_macos_host_artifact "$artifact_kind" \
       "$CORE_WAVE_NATIVE_DIR/$image_file" "$artifact_name"
   done
-  for evidence_kind in ctest_inventory ctest_junit ctest_log ctest_process_facts \
-      package_resolution link_commands inputs; do
-    case "$evidence_kind" in
-      ctest_inventory) file=ctest-inventory.json; evidence_label=ctest-inventory ;;
-      ctest_junit) file=ctest-junit.xml; evidence_label=ctest-junit ;;
-      ctest_log) file=ctest-log.txt; evidence_label=ctest-log ;;
-      ctest_process_facts) file=ctest-process-facts.txt; evidence_label=ctest-process-facts ;;
-      package_resolution) file=package-resolution.txt; evidence_label=package-resolution ;;
-      link_commands) file=link-commands.txt; evidence_label=link-commands ;;
-      inputs) file=inputs.txt; evidence_label=inputs ;;
-    esac
-    evidence_digest=$(/usr/bin/shasum -a 256 \
-      "$CORE_WAVE_EVIDENCE_TMP/$file" | awk '{print $1}')
-    printf 'macos-host-core-wave-%s-sha256=sha256:%s\n' \
-      "$evidence_label" "$evidence_digest" >> "$REPORT_TMP"
-  done
   for evidence_pair in \
-      'core_wave_ctest_inventory|ctest-inventory.json' \
-      'core_wave_ctest_junit|ctest-junit.xml' \
-      'core_wave_ctest_log|ctest-log.txt' \
-      'core_wave_ctest_process_facts|ctest-process-facts.txt' \
-      'core_wave_package_resolution|core-wave-package-resolution.txt' \
-      'core_wave_link_commands|core-wave-link-commands.txt' \
-      'core_wave_inputs|core-wave-inputs.txt'; do
+      'ctest_inventory|ctest-inventory.json' \
+      'ctest_junit|ctest-junit.xml' \
+      'ctest_log|ctest-log.txt' \
+      'ctest_process_facts|ctest-process-facts.txt' \
+      'package_resolution|package-resolution.txt' \
+      'link_commands|link-commands.txt' \
+      'inputs|inputs.txt'; do
     evidence_kind=${evidence_pair%%|*}
     evidence_file=${evidence_pair#*|}
-    evidence_label=$(printf '%s' "${evidence_kind#core_wave_}" | tr '_' '-')
+    evidence_label=$(printf '%s' "$evidence_kind" | tr '_' '-')
+    artifact_name="core-wave-$evidence_file"
+    copy_macos_host_artifact "core_wave_$evidence_kind" \
+      "$CORE_WAVE_EVIDENCE_TMP/$evidence_file" "$artifact_name"
+    evidence_digest=$(/usr/bin/shasum -a 256 \
+      "$CORE_WAVE_EVIDENCE_TMP/$evidence_file" | awk '{print $1}')
     printf 'macos-host-core-wave-%s-ref=relocation-reports/host-artifacts/%s/%s\n' \
-      "$evidence_label" "$NONCE" "$evidence_file" >> "$REPORT_TMP"
+      "$evidence_label" "$NONCE" "$artifact_name" >> "$REPORT_TMP"
+    printf 'macos-host-core-wave-%s-sha256=sha256:%s\n' \
+      "$evidence_label" "$evidence_digest" >> "$REPORT_TMP"
   done
   for native_pair in \
       'native-summary|core-wave-native-summary.txt' \

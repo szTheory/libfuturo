@@ -1001,13 +1001,22 @@ function(macos_host_core_wave_report_proof report artifact_root output_proof out
     set("${output_detail}" "core-wave-junit-incomplete" PARENT_SCOPE)
     return()
   endif()
-  foreach(_name IN LISTS _expected_tests)
-    if(NOT _junit MATCHES "<testcase name=\"${_name}\" status=\"run\"")
+  string(REGEX MATCHALL "<testcase[ \t\r\n][^>]*>" _junit_cases "${_junit}")
+  set(_junit_names)
+  foreach(_case IN LISTS _junit_cases)
+    if(NOT _case MATCHES "[ \t\r\n]status=\"run\"([ \t\r\n/>])" OR
+       NOT _case MATCHES "[ \t\r\n]name=\"([^\"]+)\"")
       set("${output_proof}" FALSE PARENT_SCOPE)
       set("${output_detail}" "core-wave-junit-test-result-invalid" PARENT_SCOPE)
       return()
     endif()
+    list(APPEND _junit_names "${CMAKE_MATCH_1}")
   endforeach()
+  if(NOT "${_junit_names}" STREQUAL "${_expected_tests}")
+    set("${output_proof}" FALSE PARENT_SCOPE)
+    set("${output_detail}" "core-wave-junit-test-result-invalid" PARENT_SCOPE)
+    return()
+  endif()
   file(READ "${_artifact_path_core_wave_ctest_log}" _log)
   if(NOT _log MATCHES "host_sms_admission: profile=cogmaster-sms-ntsc-v1 .*result=pass" OR
      NOT _log MATCHES "host_core_wave_save_store: tuples=sms,gg,genesis exact-extent=pass .*result=pass" OR
@@ -1188,7 +1197,8 @@ function(macos_host_control_report root output_report)
   list(LENGTH _core_wave_names _core_wave_count)
   foreach(_name IN LISTS _core_wave_names)
     string(APPEND _core_wave_inventory_tests "{\"name\":\"${_name}\",\"properties\":[]},")
-    string(APPEND _core_wave_junit_cases "<testcase name=\"${_name}\" status=\"run\" time=\"0.1\"/>\n")
+    string(APPEND _core_wave_junit_cases
+      "<testcase name=\"${_name}\" classname=\"${_name}\" time=\"0.1\" status=\"run\"/>\n")
   endforeach()
   string(REGEX REPLACE ",$" "" _core_wave_inventory_tests "${_core_wave_inventory_tests}")
   set(_core_wave_inventory "{\"kind\":\"ctestInfo\",\"tests\":[${_core_wave_inventory_tests}]}\n")
@@ -1456,8 +1466,8 @@ function(macos_host_run_controls)
   file(READ "${_root}/relocation-reports/host-artifacts/control/core-wave-ctest-junit.xml"
     _core_wave_junit)
   string(REPLACE
-    "name=\"native_core_wave_admission\" status=\"run\""
-    "name=\"native_core_wave_admission\" status=\"skipped\""
+    "name=\"native_core_wave_admission\" classname=\"native_core_wave_admission\" time=\"0.1\" status=\"run\""
+    "name=\"native_core_wave_admission\" classname=\"native_core_wave_admission\" time=\"0.1\" status=\"skipped\""
     _skipped_core_wave_native "${_core_wave_junit}")
   macos_host_replace_control_artifact("${_root}" "${_valid_report}"
     core_wave_ctest_junit "${_skipped_core_wave_native}" _skipped_core_wave_report)
