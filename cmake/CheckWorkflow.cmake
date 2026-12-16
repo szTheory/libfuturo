@@ -26,7 +26,8 @@ set(_expected_events [=[on:
 set(_expected_checkout [=[      - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false]=])
+          persist-credentials: false
+          submodules: false]=])
 
 if(_workflow_kind STREQUAL "native")
   set(_expected_name "Native validation")
@@ -57,6 +58,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: false
+      - name: Verify the public planning boundary
+        run: python3 scripts/check-public-boundary.py tree HEAD
       - name: Preflight PAL checks
         run: |
           bash -n scripts/check-macos-player-pal.sh scripts/check-macos-player.sh
@@ -158,6 +162,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: false
       - name: Run canonical browser qualification
         run: ./scripts/check-browser-package.sh
 ]=])

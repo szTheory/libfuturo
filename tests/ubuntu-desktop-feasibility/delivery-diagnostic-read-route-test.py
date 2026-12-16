@@ -21,9 +21,9 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/check-ubuntu-desktop-feasibility.py"
-PHASE = ROOT / ".planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility"
+PHASE = ROOT / ".local/ubuntu-desktop-feasibility"
 EVIDENCE_RELATIVE = Path(
-    ".planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility"
+    ".local/ubuntu-desktop-feasibility"
     "/evidence/desktop-feasibility-delivery-diagnostic-authorized-read.json"
 )
 RETRY_2_EVIDENCE_RELATIVE = EVIDENCE_RELATIVE.with_name(
@@ -448,11 +448,11 @@ class DeliveryDiagnostic0808SequenceTests(unittest.TestCase):
             )
             self.assertEqual(recorded.returncode, 0, recorded.stderr)
 
-            phases = checkout / ".planning/workstreams/macos-player/phases"
+            local = checkout / ".local"
             outside = temporary_path / "outside-checkout"
-            shutil.copytree(phases / "08-ubuntu-window-picker-audio-feasibility", outside / "08-ubuntu-window-picker-audio-feasibility")
-            shutil.rmtree(phases)
-            phases.symlink_to(outside, target_is_directory=True)
+            shutil.copytree(local, outside)
+            shutil.rmtree(local)
+            local.symlink_to(outside, target_is_directory=True)
 
             base = run_cli(checkout, "--validate-authorized-delivery-diagnostic-08-08-evidence")
             followups = run_cli(checkout, "--validate-authorized-delivery-diagnostic-08-08-follow-ups")

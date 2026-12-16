@@ -12,7 +12,7 @@ usage() {
 
 script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 root_dir=$(CDPATH= cd -- "$script_dir/.." && pwd)
-phase_dir="$root_dir/.planning/workstreams/macos-player/phases/07-exact-a78-and-dmg-consumer-qualification"
+phase_dir="$root_dir/.local/linux-api7-profile-consumers"
 evidence_dir="$phase_dir/evidence"
 evidence_file="$evidence_dir/07-01-linux-target-preflight.json"
 base_image_id=sha256:7da97f743f397971f35dd21cd2d19a7da070a150e0cfa3eda559e71891ec7533

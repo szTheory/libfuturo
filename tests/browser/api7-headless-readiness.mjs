@@ -46,8 +46,8 @@ const API7_TUPLE = Object.freeze({
 });
 const FIXTURE_SHA256 = "783bcf1c6dd15433451c4d05f03bf8b7cd4d1923fb24cc50ee80548a5a904256";
 const FIXTURE_BYTES = 16512;
-const UI_READINESS_REPORT_RELATIVE = ".planning/workstreams/browser-host/phases/11-mac-browser-player-and-qualification/evidence/11-current-source-api7-headless-readiness.json";
-const UI_CAPTURE_REPORT_RELATIVE = ".planning/workstreams/browser-host/phases/11-mac-browser-player-and-qualification/evidence/11-06-linux-ui-capture.json";
+const UI_READINESS_REPORT_RELATIVE = ".local/browser-host/phase-11/evidence/11-current-source-api7-headless-readiness.json";
+const UI_CAPTURE_REPORT_RELATIVE = ".local/browser-host/phase-11/evidence/11-06-linux-ui-capture.json";
 export const UI_CAPTURE_VIEWPORTS = Object.freeze([
   { id: "desktop", width: 1200, height: 900, file: "11-06-linux-ui-1200x900.png" },
   { id: "narrow", width: 320, height: 900, file: "11-06-linux-ui-320x900.png" },

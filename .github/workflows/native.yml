@@ -24,6 +24,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: false
+      - name: Verify the public planning boundary
+        run: python3 scripts/check-public-boundary.py tree HEAD
       - name: Preflight PAL checks
         run: |
           bash -n scripts/check-macos-player-pal.sh scripts/check-macos-player.sh

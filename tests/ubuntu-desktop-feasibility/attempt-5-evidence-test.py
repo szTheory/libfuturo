@@ -35,7 +35,7 @@ def load_checker(directory: Path):
     _copy(SCRIPT, checkout / "scripts/check-ubuntu-desktop-feasibility.py")
     for name in PAYLOAD_NAMES:
         _copy(PROBE / name, checkout / "tests/ubuntu-desktop-feasibility" / name)
-    phase = checkout / ".planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility"
+    phase = checkout / ".local/ubuntu-desktop-feasibility"
     evidence = phase / "evidence"
     evidence.mkdir(parents=True)
     spec = importlib.util.spec_from_file_location("phase8_attempt5_checker", checkout / "scripts/check-ubuntu-desktop-feasibility.py")
@@ -47,7 +47,7 @@ def load_checker(directory: Path):
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     preserved = {}
-    real_evidence = ROOT / ".planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility/evidence"
+    real_evidence = ROOT / ".local/ubuntu-desktop-feasibility/evidence"
     source_names = {
         "attempt4_result": "desktop-feasibility-replacement-attempt-4.json",
         "delivery_follow_up_01": "desktop-feasibility-delivery-diagnostic-08-08-follow-up-01.json",

@@ -79,7 +79,7 @@ the builder, checker, oracle, license provenance, and staged artifact hashes.
 
 Qualification covers generated software fixtures through public source and
 relocated installed consumers on local macOS arm64 with pinned GabbaBoy v0.3.0.
-The [Phase 7 qualification record](../../.planning/workstreams/gabbaboy/phases/07-cgb-mbc1-battery-save-and-restart/07-QUALIFICATION.md)
+The [Phase 7 qualification record](gabbaboy-cgb-qualification.md#phase-7-cgb-mbc1-persistence)
 contains the final MBC1 route outcome, tested identities, artifacts, and
 timings. Phase 7 passed for the selected generated fixture: the canonical
 source/installed route accepted 103/103 required results, and the sequential
@@ -87,8 +87,8 @@ API 8 compatibility route passed its source and installed checks on the same
 source identity. This qualification remains limited to local macOS arm64 and
 the exact generated fixture. Phase 6 qualification passed for its earlier CGB
 MBC5 scope;
-the [Phase 6 record](../../.planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-QUALIFICATION.md)
-contains the exact tested identities and result. The [Phase 5 record](../../.planning/workstreams/gabbaboy/milestones/v1.4-phases/05-cgb-profile-current-baseline-requalification/05-06-QUALIFICATION.md)
+the [Phase 6 record](gabbaboy-cgb-qualification.md#phase-6-cgb-mbc5-persistence)
+contains the exact tested identities and result. The [Phase 5 record](gabbaboy-cgb-qualification.md#phase-5-cgb-playback)
 is historical playback evidence and does not qualify battery persistence.
 
 The CGB profile remains optional and default-off. The canonical local check
@@ -105,7 +105,7 @@ generated fixture identity and installed package artifacts. Qualification is
 limited to local macOS arm64 source-built and relocated-installed consumer
 evidence. Phase 5 remains the historical CGB playback baseline. Phase 6's
 current-source MBC5 battery evidence is recorded in the
-[Phase 6 qualification record](../../.planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-QUALIFICATION.md).
+[Phase 6 qualification record](gabbaboy-cgb-qualification.md#phase-6-cgb-mbc5-persistence).
 
 This record does not claim physical hardware accuracy, perceptual color,
 other mapper or bank geometries, compatibility-mode battery, RTC or rumble

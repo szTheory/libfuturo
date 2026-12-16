@@ -23,7 +23,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/check-ubuntu-desktop-feasibility.py"
-PHASE = ROOT / ".planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility"
+PHASE = ROOT / ".local/ubuntu-desktop-feasibility"
 ATTEMPT3_SHA256 = "9c3bf461f26573ede372ba727d52c6ce3dc06fd67a5a17c8f67bc05531b97433"
 PRIOR_EVIDENCE_SHA256 = {
     "desktop-feasibility.json": "2040ded31f602861da2286df6cc38f3fb23d621b37095983512078c8ad0a1f6a",
@@ -32,7 +32,7 @@ PRIOR_EVIDENCE_SHA256 = {
     "desktop-feasibility-replacement-attempt-3.json": ATTEMPT3_SHA256,
 }
 DIAGNOSTIC_RELATIVE = Path(
-    ".planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility"
+    ".local/ubuntu-desktop-feasibility"
     "/evidence/desktop-feasibility-delivery-diagnostic.json"
 )
 

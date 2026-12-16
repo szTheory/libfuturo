@@ -276,6 +276,7 @@ test("browser workflow contract rejects execution, timeout, pin, permission, and
     [source.replace("actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "actions/checkout@v7"), "weak checkout pin"],
     [source.replace("contents: read", "contents: write"), "write permission"],
     [source.replace("persist-credentials: false", "persist-credentials: true"), "persisted checkout credentials"],
+    [source.replace("submodules: false", "submodules: recursive"), "recursive private submodule checkout"],
     [source.replace("        run: ./scripts/check-browser-package.sh", "        run: ./scripts/check-browser-package.sh\n        continue-on-error: true"), "success masking"],
     [source.replace("  browser:\n", "  browser:\n    strategy:\n      matrix:\n        os: [ubuntu-24.04]\n"), "matrix expansion"],
   ];

@@ -44,6 +44,7 @@ set(_expected_lines
   "        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
   "        with:"
   "          persist-credentials: false"
+  "          submodules: false"
   "      - name: Run canonical API 8 qualification"
   "        run: ./scripts/check-muhtari-api8.sh"
 )
@@ -53,7 +54,7 @@ set(_expected_reasons
   "permissions" "permissions"
   "jobs" "jobs"
   "jobs" "runner" "timeout" "steps"
-  "steps" "checkout" "checkout" "checkout"
+  "steps" "checkout" "checkout" "checkout" "checkout"
   "steps" "command"
 )
 list(LENGTH _expected_lines _expected_count)
@@ -141,7 +142,7 @@ while(TRUE)
     elseif(_line MATCHES "^[ ]*timeout-minutes:")
       workflow_fail(timeout
         "unexpected timeout at line ${_line_number}: ${_line}")
-    elseif(_line MATCHES "^[ ]*(uses|with|persist-credentials):")
+    elseif(_line MATCHES "^[ ]*(uses|with|persist-credentials|submodules):")
       workflow_fail(checkout
         "unexpected checkout or credential setting at line ${_line_number}: ${_line}")
     elseif(_line MATCHES "^[ ]*run:")

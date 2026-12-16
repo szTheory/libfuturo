@@ -1,0 +1,5 @@
+[submodule "planning"]
+	path = .planning
+	url = https://github.com/szTheory/libfuturo-planning.git
+	branch = main
+	ignore = all
