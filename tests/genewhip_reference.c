@@ -339,6 +339,347 @@ done:
   return succeeded;
 }
 
+static int load_native_rom(gw_machine **machine, const uint8_t *rom,
+                           size_t rom_size) {
+  gw_config config = {0};
+  if (machine == NULL || rom == NULL || rom_size == 0U) {
+    return 0;
+  }
+  *machine = NULL;
+  config.struct_size = (uint32_t)sizeof(config);
+  config.version = GW_API_VERSION;
+  config.profile = GW_PROFILE_VA3_NTSC_U;
+  config.reset_policy = GW_RESET_DETERMINISTIC_ZERO;
+  config.port_device[0] = GW_DEVICE_PAD3;
+  config.port_device[1] = GW_DEVICE_PAD3;
+  config.audio_rate_hz = UINT32_C(48000);
+  config.save_profile = GW_SAVE_PROFILE_NONE;
+  config.mapper_profile = GW_MAPPER_PROFILE_NONE;
+  return gw_create(&config, machine) == GW_OK && *machine != NULL &&
+         gw_load_rom(*machine, rom, rom_size) == GW_OK;
+}
+
+static int run_native_halt_probes(lf_genewhip_tap *tap, int measure) {
+  const uint64_t first_field_target =
+      (uint64_t)GW_ACTIVE_LINES * (uint64_t)GW_LINE_TICKS;
+  const uint64_t second_field_target =
+      (uint64_t)GW_FIELD_TICKS + first_field_target;
+  uint8_t immediate_rom[516] = {0};
+  uint8_t unsupported_rom[514] = {0};
+  uint8_t *delayed_rom = NULL;
+  gw_machine *machine = NULL;
+  gw_video_field field = {0};
+  const uint32_t *pixels = NULL;
+  gw_run_result immediate = {0};
+  gw_run_result repeated = {0};
+  gw_run_result unsupported = {0};
+  gw_run_result unsupported_repeated = {0};
+  gw_run_result delayed_field = {0};
+  gw_run_result delayed_stop = {0};
+  gw_diagnostic_record immediate_diagnostic = {0};
+  gw_diagnostic_record unsupported_diagnostic = {0};
+  gw_diagnostic_record delayed_diagnostic = {0};
+  size_t delayed_rom_size = 0U;
+  size_t stop_tests = 0U;
+  char name[128];
+  lf_genewhip_tap local_tap = {0};
+  if (tap == NULL) {
+    tap = &local_tap;
+  }
+
+  if (lf_build_genewhip_halt_fixture(immediate_rom, sizeof(immediate_rom),
+                                     0U, 0) != sizeof(immediate_rom) ||
+      lf_build_genewhip_halt_fixture(unsupported_rom, sizeof(unsupported_rom),
+                                     0U, 1) != sizeof(unsupported_rom)) {
+    return 0;
+  }
+  delayed_rom = (uint8_t *)malloc((size_t)65536U);
+  if (delayed_rom == NULL) {
+    return 0;
+  }
+  delayed_rom_size = lf_build_genewhip_halt_fixture(
+      delayed_rom, (size_t)65536U, (size_t)32510U, 0);
+  if (delayed_rom_size != (size_t)65536U) {
+    free(delayed_rom);
+    return 0;
+  }
+
+  if (!load_native_rom(&machine, immediate_rom, sizeof(immediate_rom))) {
+    free(delayed_rom);
+    if (machine != NULL) {
+      gw_destroy(machine);
+    }
+    return 0;
+  }
+  field.struct_size = (uint32_t)sizeof(field);
+  field.version = GW_API_VERSION;
+  pixels = NULL;
+  const gw_status empty_before_immediate =
+      gw_get_video_field(machine, &field, &pixels);
+  snprintf(name, sizeof(name), "immediate STOP has no completed video field");
+  check(tap, empty_before_immediate == GW_ERROR_EMPTY && pixels == NULL, name);
+  ++stop_tests;
+  immediate.struct_size = (uint32_t)sizeof(immediate);
+  immediate.version = GW_API_VERSION;
+  immediate.flags = 0U;
+  const gw_status immediate_status =
+      gw_run_until(machine, first_field_target, &immediate);
+  repeated.struct_size = (uint32_t)sizeof(repeated);
+  repeated.version = GW_API_VERSION;
+  repeated.flags = 0U;
+  const gw_status repeated_status =
+      gw_run_until(machine, second_field_target, &repeated);
+  immediate_diagnostic.struct_size =
+      (uint32_t)sizeof(immediate_diagnostic);
+  immediate_diagnostic.version = GW_API_VERSION;
+  const gw_status immediate_diagnostic_status =
+      gw_get_diagnostics(machine, &immediate_diagnostic);
+  snprintf(name, sizeof(name), "immediate STOP latches native CPU stop");
+  check(tap, immediate_status == GW_OK &&
+                 immediate_diagnostic_status == GW_OK &&
+                 immediate_diagnostic.stop_reason == GW_STOP_CPU_STOPPED &&
+                 immediate_diagnostic.pc >=
+                     (uint32_t)LF_GENEWHIP_FIXTURE_HALT_ENTRY_OFFSET &&
+                 immediate.opcode == UINT32_C(0x4e72),
+        name);
+  ++stop_tests;
+  snprintf(name, sizeof(name), "immediate STOP remains latched without progress");
+  check(tap, repeated_status == GW_OK &&
+                 repeated.stop_reason == GW_STOP_FIELD_COMPLETE &&
+                 immediate_diagnostic_status == GW_OK &&
+                 immediate_diagnostic.stop_reason == GW_STOP_CPU_STOPPED &&
+                 repeated.actual_tick > immediate.actual_tick,
+        name);
+  ++stop_tests;
+  if (measure != 0) {
+    (void)printf("STOP immediate status=%u run_reason=%u diag_reason=%u diag_pc=%06x opcode=%04x run_tick=%llu repeated_tick=%llu empty_field=%u\n",
+                 immediate_status, immediate.stop_reason,
+                 immediate_diagnostic.stop_reason, immediate_diagnostic.pc,
+                 immediate.opcode,
+                 (unsigned long long)immediate.actual_tick,
+                 (unsigned long long)repeated.actual_tick,
+                 empty_before_immediate);
+  }
+  gw_destroy(machine);
+  machine = NULL;
+
+  if (!load_native_rom(&machine, unsupported_rom, sizeof(unsupported_rom))) {
+    free(delayed_rom);
+    if (machine != NULL) {
+      gw_destroy(machine);
+    }
+    return 0;
+  }
+  unsupported.struct_size = (uint32_t)sizeof(unsupported);
+  unsupported.version = GW_API_VERSION;
+  unsupported.flags = 0U;
+  const gw_status unsupported_status =
+      gw_run_until(machine, first_field_target, &unsupported);
+  unsupported_repeated.struct_size = (uint32_t)sizeof(unsupported_repeated);
+  unsupported_repeated.version = GW_API_VERSION;
+  unsupported_repeated.flags = 0U;
+  const gw_status unsupported_repeated_status =
+      gw_run_until(machine, second_field_target, &unsupported_repeated);
+  unsupported_diagnostic.struct_size =
+      (uint32_t)sizeof(unsupported_diagnostic);
+  unsupported_diagnostic.version = GW_API_VERSION;
+  const gw_status unsupported_diagnostic_status =
+      gw_get_diagnostics(machine, &unsupported_diagnostic);
+  snprintf(name, sizeof(name), "unsupported opcode reports native stop and PC");
+  check(tap, unsupported_status == GW_OK &&
+                 unsupported_diagnostic_status == GW_OK &&
+                 unsupported_diagnostic.stop_reason ==
+                     GW_STOP_UNSUPPORTED_INSTRUCTION &&
+                 unsupported.stop_reason == GW_STOP_UNSUPPORTED_INSTRUCTION &&
+                 unsupported.instruction_address ==
+                     (uint32_t)LF_GENEWHIP_FIXTURE_HALT_ENTRY_OFFSET &&
+                 unsupported.opcode == UINT32_C(0xffff),
+        name);
+  ++stop_tests;
+  snprintf(name, sizeof(name), "unsupported opcode remains sticky");
+  check(tap, unsupported_repeated_status == GW_OK &&
+                 unsupported_repeated.stop_reason == GW_STOP_UNSUPPORTED_INSTRUCTION &&
+                 unsupported_diagnostic_status == GW_OK &&
+                 unsupported_diagnostic.stop_reason ==
+                     GW_STOP_UNSUPPORTED_INSTRUCTION &&
+                 unsupported_repeated.actual_tick == unsupported.actual_tick,
+        name);
+  ++stop_tests;
+  if (measure != 0) {
+    (void)printf("STOP unsupported status=%u run_reason=%u diag_reason=%u pc=%06x opcode=%04x run_tick=%llu repeated_tick=%llu\n",
+                 unsupported_status, unsupported.stop_reason,
+                 unsupported_diagnostic.stop_reason,
+                 unsupported.instruction_address, unsupported.opcode,
+                 (unsigned long long)unsupported.actual_tick,
+                 (unsigned long long)unsupported_repeated.actual_tick);
+  }
+  gw_destroy(machine);
+  machine = NULL;
+
+  if (!load_native_rom(&machine, delayed_rom, delayed_rom_size)) {
+    free(delayed_rom);
+    if (machine != NULL) {
+      gw_destroy(machine);
+    }
+    return 0;
+  }
+  free(delayed_rom);
+  field = (gw_video_field){
+      .struct_size = (uint32_t)sizeof(field),
+      .version = GW_API_VERSION,
+  };
+  pixels = NULL;
+  const gw_status empty_before_delayed =
+      gw_get_video_field(machine, &field, &pixels);
+  snprintf(name, sizeof(name), "delayed fixture starts without a field");
+  check(tap, empty_before_delayed == GW_ERROR_EMPTY && pixels == NULL, name);
+  ++stop_tests;
+  delayed_field.struct_size = (uint32_t)sizeof(delayed_field);
+  delayed_field.version = GW_API_VERSION;
+  delayed_field.flags = 0U;
+  const gw_status delayed_field_status =
+      gw_run_until(machine, first_field_target, &delayed_field);
+  field = (gw_video_field){
+      .struct_size = (uint32_t)sizeof(field),
+      .version = GW_API_VERSION,
+  };
+  pixels = NULL;
+  const gw_status completed_field_status =
+      gw_get_video_field(machine, &field, &pixels);
+  snprintf(name, sizeof(name), "delayed fixture first reaches a full field");
+  check(tap, delayed_field_status == GW_OK &&
+                 delayed_field.stop_reason == GW_STOP_FIELD_COMPLETE &&
+                 delayed_field.actual_tick >= first_field_target &&
+                 completed_field_status == GW_OK && pixels != NULL &&
+                 field.sequence == 0U,
+        name);
+  ++stop_tests;
+  delayed_stop.struct_size = (uint32_t)sizeof(delayed_stop);
+  delayed_stop.version = GW_API_VERSION;
+  delayed_stop.flags = 0U;
+  const gw_status delayed_stop_status =
+      gw_run_until(machine, second_field_target, &delayed_stop);
+  delayed_diagnostic.struct_size = (uint32_t)sizeof(delayed_diagnostic);
+  delayed_diagnostic.version = GW_API_VERSION;
+  const gw_status delayed_diagnostic_status =
+      gw_get_diagnostics(machine, &delayed_diagnostic);
+  snprintf(name, sizeof(name), "delayed STOP follows one clean field");
+  check(tap, delayed_stop_status == GW_OK &&
+                 delayed_diagnostic_status == GW_OK &&
+                 delayed_diagnostic.stop_reason == GW_STOP_CPU_STOPPED &&
+                 delayed_stop.instruction_address >=
+                     (uint32_t)LF_GENEWHIP_FIXTURE_HALT_ENTRY_OFFSET &&
+                 delayed_stop.opcode == UINT32_C(0x4e72) &&
+                 delayed_stop.actual_tick == second_field_target &&
+                 delayed_diagnostic.tick == second_field_target,
+        name);
+  ++stop_tests;
+  field = (gw_video_field){
+      .struct_size = (uint32_t)sizeof(field),
+      .version = GW_API_VERSION,
+  };
+  pixels = NULL;
+  const gw_status retained_field_status =
+      gw_get_video_field(machine, &field, &pixels);
+  snprintf(name, sizeof(name),
+           "stopped VDP field is observable only to native reference");
+  check(tap, retained_field_status == GW_OK && pixels != NULL &&
+                 field.sequence == 1U && field.end_tick == second_field_target,
+        name);
+  ++stop_tests;
+  if (measure != 0) {
+    (void)printf("STOP delayed first_status=%u first_reason=%u first_tick=%llu second_status=%u second_run_reason=%u diag_reason=%u pc=%06x opcode=%04x stop_tick=%llu retained_sequence=%llu\n",
+                 delayed_field_status, delayed_field.stop_reason,
+                 (unsigned long long)delayed_field.actual_tick,
+                 delayed_stop_status, delayed_stop.stop_reason,
+                 delayed_diagnostic.stop_reason,
+                 delayed_stop.instruction_address, delayed_stop.opcode,
+                 (unsigned long long)delayed_stop.actual_tick,
+                 (unsigned long long)field.sequence);
+  }
+  gw_destroy(machine);
+
+  return tap->failures == 0U && stop_tests == 9U;
+}
+
+static int run_native_loss_probe(lf_genewhip_tap *tap, int measure) {
+  const uint64_t target_tick =
+      UINT64_C(11) * (uint64_t)GW_FIELD_TICKS +
+      (uint64_t)GW_ACTIVE_LINES * (uint64_t)GW_LINE_TICKS;
+  uint8_t rom[LF_GENEWHIP_FIXTURE_ROM_BYTES];
+  int16_t pcm[(size_t)GW_AUDIO_QUEUE_FRAMES * (size_t)2U];
+  gw_machine *machine = NULL;
+  gw_video_field field = {
+      .struct_size = (uint32_t)sizeof(field),
+      .version = GW_API_VERSION,
+  };
+  gw_run_result run = {
+      .struct_size = (uint32_t)sizeof(run),
+      .version = GW_API_VERSION,
+      .flags = GW_RUN_CONTINUE_PAST_FIELD,
+  };
+  gw_audio_read_result audio = {
+      .struct_size = (uint32_t)sizeof(audio),
+      .version = GW_API_VERSION,
+  };
+  const uint32_t *pixels = NULL;
+  const size_t rom_size = lf_build_genewhip_fixture(
+      rom, sizeof(rom), 0U);
+  const gw_status load_status =
+      rom_size == sizeof(rom) && load_native_rom(&machine, rom, rom_size)
+          ? GW_OK
+          : GW_ERROR_ROM;
+  lf_genewhip_tap local_tap = {0};
+  if (tap == NULL) {
+    tap = &local_tap;
+  }
+  char name[128];
+  if (load_status != GW_OK) {
+    if (machine != NULL) {
+      gw_destroy(machine);
+    }
+    return 0;
+  }
+  const gw_status empty_status = gw_get_video_field(machine, &field, &pixels);
+  snprintf(name, sizeof(name), "native loss probe starts without a field");
+  check(tap, empty_status == GW_ERROR_EMPTY && pixels == NULL, name);
+  run.requested_tick = target_tick;
+  const gw_status run_status = gw_run_until(machine, target_tick, &run);
+  snprintf(name, sizeof(name), "native continue-past-field run reaches target");
+  check(tap, run_status == GW_OK && run.stop_reason == GW_STOP_TARGET &&
+                 run.actual_tick >= target_tick,
+        name);
+  field = (gw_video_field){
+      .struct_size = (uint32_t)sizeof(field),
+      .version = GW_API_VERSION,
+  };
+  pixels = NULL;
+  const gw_status field_status =
+      gw_get_video_field(machine, &field, &pixels);
+  snprintf(name, sizeof(name), "direct native run reports overwritten fields");
+  check(tap, field_status == GW_OK && pixels != NULL && field.sequence >= 10U &&
+                 field.dropped > 0U && field.flags == 0U,
+        name);
+  const gw_status audio_status =
+      gw_audio_read(machine, pcm, GW_AUDIO_QUEUE_FRAMES, &audio);
+  snprintf(name, sizeof(name), "undrained native run reports PCM loss");
+  check(tap, audio_status == GW_OK && audio.produced > 0U &&
+                 audio.produced <= GW_AUDIO_QUEUE_FRAMES && audio.lost > 0U,
+        name);
+  if (measure != 0) {
+    (void)printf("LOSS direct status=%u reason=%u target=%llu actual=%llu field_status=%u sequence=%llu dropped=%llu audio_status=%u produced=%u lost=%llu first_index=%llu\n",
+                 run_status, run.stop_reason,
+                 (unsigned long long)target_tick,
+                 (unsigned long long)run.actual_tick, field_status,
+                 (unsigned long long)field.sequence,
+                 (unsigned long long)field.dropped, audio_status,
+                 audio.produced, (unsigned long long)audio.lost,
+                 (unsigned long long)audio.first_index);
+  }
+  gw_destroy(machine);
+  return tap->failures == 0U;
+}
+
 static int run_measurement(void) {
   uint8_t rom[LF_GENEWHIP_FIXTURE_ROM_BYTES];
   uint8_t rom_digest[32];
@@ -378,7 +719,7 @@ static int run_reference_tests(void) {
   lf_genewhip_tap tap = {0};
   const size_t total_tests =
       (size_t)LF_GENEWHIP_VISIBLE_PORTS *
-      (1U + (size_t)LF_GENEWHIP_ORACLE_FIELDS * 5U + 5U);
+      (1U + (size_t)LF_GENEWHIP_ORACLE_FIELDS * 5U + 5U) + 9U + 4U;
   (void)printf("1..%zu\n", total_tests);
   tap.index = 0U;
   tap.failures = 0U;
@@ -489,10 +830,22 @@ static int run_reference_tests(void) {
             name);
     }
   }
+  if (!run_native_halt_probes(&tap, 0)) {
+    return 1;
+  }
+  if (!run_native_loss_probe(&tap, 0)) {
+    return 1;
+  }
   return tap.failures == 0U && tap.index == total_tests ? 0 : 1;
 }
 
 int main(int argc, char **argv) {
+  if (argc == 2 && strcmp(argv[1], "--stop-measure") == 0) {
+    return run_native_halt_probes(NULL, 1) ? 0 : 1;
+  }
+  if (argc == 2 && strcmp(argv[1], "--loss-measure") == 0) {
+    return run_native_loss_probe(NULL, 1) ? 0 : 1;
+  }
   if (argc == 2 && strcmp(argv[1], "--measure") == 0) {
     return run_measurement();
   }

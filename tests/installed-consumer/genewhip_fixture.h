@@ -11,6 +11,7 @@
 #define LF_GENEWHIP_FIXTURE_PAD1_OBSERVATION ((uint32_t)0x00ff0001U)
 #define LF_GENEWHIP_FIXTURE_PAD0_TH_LOW ((uint32_t)0x00ff0002U)
 #define LF_GENEWHIP_FIXTURE_PAD1_TH_LOW ((uint32_t)0x00ff0003U)
+#define LF_GENEWHIP_FIXTURE_HALT_ENTRY_OFFSET ((size_t)0x0200U)
 
 typedef struct lf_genewhip_fixture_emitter {
   uint8_t *bytes;
@@ -263,6 +264,52 @@ static size_t lf_build_genewhip_fixture(uint8_t *destination,
     return 0U;
   }
   return LF_GENEWHIP_FIXTURE_ROM_BYTES;
+}
+
+/* Small original 68000 stop fixtures. A linear MOVEQ delay stays within the
+ * exact pinned instruction subset, crosses a real field, and then executes
+ * STOP without timing helpers or commercial ROM bytes. */
+static size_t lf_build_genewhip_halt_fixture(uint8_t *destination,
+                                             size_t capacity,
+                                             size_t delay_moveq_count,
+                                             int unsupported) {
+  const size_t terminal_bytes = unsupported != 0 ? (size_t)2U : (size_t)4U;
+  size_t rom_size = 0U;
+  lf_genewhip_fixture_emitter emitter = {0};
+  if (destination == NULL ||
+      delay_moveq_count >
+          (SIZE_MAX - LF_GENEWHIP_FIXTURE_HALT_ENTRY_OFFSET - terminal_bytes) /
+              (size_t)2U) {
+    return 0U;
+  }
+  rom_size = LF_GENEWHIP_FIXTURE_HALT_ENTRY_OFFSET +
+             delay_moveq_count * (size_t)2U + terminal_bytes;
+  if (rom_size < (size_t)514U || rom_size > capacity ||
+      (rom_size & (size_t)1U) != 0U) {
+    return 0U;
+  }
+  memset(destination, 0, rom_size);
+  destination[0] = UINT8_C(0x00);
+  destination[1] = UINT8_C(0xff);
+  destination[2] = UINT8_C(0xff);
+  destination[3] = UINT8_C(0x00); /* SSP = 0x00ffff00 */
+  destination[4] = UINT8_C(0x00);
+  destination[5] = UINT8_C(0x00);
+  destination[6] = UINT8_C(0x02);
+  destination[7] = UINT8_C(0x00); /* PC = 0x00000200 */
+  emitter.bytes = destination;
+  emitter.capacity = rom_size;
+  emitter.used = LF_GENEWHIP_FIXTURE_HALT_ENTRY_OFFSET;
+  for (size_t index = 0U; index < delay_moveq_count; ++index) {
+    lf_genewhip_fixture_moveq(&emitter, 0U, UINT8_C(0x00));
+  }
+  if (unsupported != 0) {
+    lf_genewhip_fixture_emit16(&emitter, UINT16_C(0xffff));
+  } else {
+    lf_genewhip_fixture_emit16(&emitter, UINT16_C(0x4e72));
+    lf_genewhip_fixture_emit16(&emitter, UINT16_C(0x2700));
+  }
+  return emitter.failed == 0 && emitter.used == rom_size ? rom_size : 0U;
 }
 
 #endif

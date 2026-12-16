@@ -19,8 +19,10 @@
   (LF_GENEWHIP_VIDEO_ROW_BYTES * (size_t)LF_GENEWHIP_VIDEO_HEIGHT)
 #define LF_GENEWHIP_AUDIO_CHANNELS 2U
 #define LF_GENEWHIP_MAX_WORK_UNITS 4U
-#define LF_GENEWHIP_MAX_AUDIO_SCALARS \
+#define LF_GENEWHIP_MAX_FIELD_AUDIO_SCALARS \
   ((size_t)GW_AUDIO_QUEUE_FRAMES * (size_t)LF_GENEWHIP_AUDIO_CHANNELS)
+#define LF_GENEWHIP_MAX_AUDIO_SCALARS \
+  (LF_GENEWHIP_MAX_FIELD_AUDIO_SCALARS * (size_t)LF_GENEWHIP_MAX_WORK_UNITS)
 #define LF_GENEWHIP_PROFILE_ID "genewhip-ntsc-v1"
 #define LF_GENEWHIP_CONFIGURATION_ID "genewhip-va3-ntsc-u-linear"
 #define LF_GENEWHIP_CORE_ID "genewhip"
@@ -36,11 +38,50 @@ struct lf_genewhip_state {
   uint64_t current_tick;
   uint64_t next_field_sequence;
   uint64_t cumulative_fields;
+  uint64_t next_audio_first_index;
   uint32_t pending_buttons;
   uint32_t scheduled_buttons;
   int loaded;
+  int halted;
   int poisoned;
+#if defined(LF_GENEWHIP_TEST_OUTPUT_FAULTS)
+  uint32_t output_fault;
+  uint32_t output_fault_after_fields;
+#endif
 };
+
+#if defined(LF_GENEWHIP_TEST_OUTPUT_FAULTS)
+static lf_genewhip_state *lf_genewhip_fault_state;
+
+void lf_genewhip_set_output_fault_for_testing(lf_genewhip_state *state,
+                                               uint32_t fault,
+                                               uint32_t after_fields) {
+  if (state == NULL || fault < LF_GENEWHIP_TEST_FAULT_MISSING_VIDEO ||
+      fault > LF_GENEWHIP_TEST_FAULT_LOST_AUDIO) {
+    lf_genewhip_fault_state = NULL;
+    return;
+  }
+  state->output_fault = fault;
+  state->output_fault_after_fields = after_fields;
+  lf_genewhip_fault_state = state;
+}
+
+static uint32_t take_output_fault(lf_genewhip_state *state) {
+  uint32_t fault = LF_GENEWHIP_TEST_FAULT_NONE;
+  if (state == NULL || lf_genewhip_fault_state != state ||
+      state->output_fault == LF_GENEWHIP_TEST_FAULT_NONE) {
+    return LF_GENEWHIP_TEST_FAULT_NONE;
+  }
+  if (state->output_fault_after_fields != 0U) {
+    --state->output_fault_after_fields;
+    return LF_GENEWHIP_TEST_FAULT_NONE;
+  }
+  fault = state->output_fault;
+  state->output_fault = LF_GENEWHIP_TEST_FAULT_NONE;
+  lf_genewhip_fault_state = NULL;
+  return fault;
+}
+#endif
 
 static lf_status map_genewhip_status(gw_status status) {
   switch (status) {
@@ -116,21 +157,35 @@ static int checked_video_extent(size_t stride_bytes, size_t *extent_bytes) {
   return 1;
 }
 
+static lf_status read_diagnostics(gw_machine *machine,
+                                  gw_diagnostic_record *record) {
+  gw_status status = GW_OK;
+  if (machine == NULL || record == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  *record = (gw_diagnostic_record){
+      .struct_size = (uint32_t)sizeof(*record),
+      .version = GW_API_VERSION,
+  };
+  status = gw_get_diagnostics(machine, record);
+  if (status != GW_OK) {
+    return map_genewhip_status(status);
+  }
+  return record->profile == GW_PROFILE_VA3_NTSC_U ? LF_OK : LF_UNSUPPORTED;
+}
+
 static lf_status read_current_tick(gw_machine *machine, uint64_t *tick) {
   gw_diagnostic_record record = {
       .struct_size = (uint32_t)sizeof(record),
       .version = GW_API_VERSION,
   };
-  gw_status status = GW_OK;
+  lf_status status = LF_OK;
   if (machine == NULL || tick == NULL) {
     return LF_INVALID_ARGUMENT;
   }
-  status = gw_get_diagnostics(machine, &record);
-  if (status != GW_OK) {
-    return map_genewhip_status(status);
-  }
-  if (record.profile != GW_PROFILE_VA3_NTSC_U) {
-    return LF_UNSUPPORTED;
+  status = read_diagnostics(machine, &record);
+  if (status != LF_OK) {
+    return status;
   }
   *tick = record.tick;
   return LF_OK;
@@ -306,7 +361,8 @@ lf_status lf_genewhip_create(lf_allocate_fn allocate,
   state->staged_audio = (int16_t *)allocate(
       allocator_context, LF_GENEWHIP_MAX_AUDIO_SCALARS * sizeof(int16_t));
   state->native_audio = (int16_t *)allocate(
-      allocator_context, LF_GENEWHIP_MAX_AUDIO_SCALARS * sizeof(int16_t));
+      allocator_context,
+      LF_GENEWHIP_MAX_FIELD_AUDIO_SCALARS * sizeof(int16_t));
   if (state->staged_video == NULL || state->staged_audio == NULL ||
       state->native_audio == NULL) {
     lf_genewhip_destroy(&state);
@@ -329,6 +385,11 @@ void lf_genewhip_destroy(lf_genewhip_state **owned) {
   }
   state = *owned;
   *owned = NULL;
+#if defined(LF_GENEWHIP_TEST_OUTPUT_FAULTS)
+  if (lf_genewhip_fault_state == state) {
+    lf_genewhip_fault_state = NULL;
+  }
+#endif
   if (state->machine != NULL) {
     gw_destroy(state->machine);
     state->machine = NULL;
@@ -366,7 +427,7 @@ lf_status lf_genewhip_load(lf_genewhip_state *state,
   if (status != LF_OK) {
     return status;
   }
-  if (state->poisoned != 0 || !pinned_runtime_matches()) {
+  if (!pinned_runtime_matches()) {
     return LF_UNSUPPORTED;
   }
   if (request->content_size_bytes > (size_t)GW_MAX_ROM_SIZE) {
@@ -392,8 +453,11 @@ lf_status lf_genewhip_load(lf_genewhip_state *state,
   state->current_tick = candidate_tick;
   state->next_field_sequence = 0U;
   state->cumulative_fields = 0U;
+  state->next_audio_first_index = 0U;
   state->pending_buttons = 0U;
   state->scheduled_buttons = 0U;
+  state->halted = 0;
+  state->poisoned = 0;
   state->loaded = 1;
   fill_load_result(out, 1U, request->content_size_bytes);
   return LF_OK;
@@ -440,38 +504,56 @@ static lf_status schedule_pending_inputs(lf_genewhip_state *state) {
   return LF_OK;
 }
 
-static int field_matches_expected(const lf_genewhip_state *state,
-                                  const gw_video_field *field,
-                                  const uint32_t *pixels) {
+static int field_matches_expected(const gw_video_field *field,
+                                  const uint32_t *pixels,
+                                  uint64_t expected_sequence) {
   uint64_t expected_end = 0U;
+  if (field != NULL) {
+    for (size_t index = 0U;
+         index < sizeof(field->reserved) / sizeof(field->reserved[0]);
+         ++index) {
+      if (field->reserved[index] != 0U) {
+        return 0;
+      }
+    }
+  }
   if (field == NULL || pixels == NULL ||
       field->struct_size != (uint32_t)sizeof(*field) ||
       field->version != GW_API_VERSION || field->pixel_format != GW_PIXEL_XRGB8888 ||
       (field->width != 256U && field->width != LF_GENEWHIP_VIDEO_WIDTH) ||
       field->height != LF_GENEWHIP_VIDEO_HEIGHT ||
       field->pitch_bytes < field->width * (uint32_t)sizeof(uint32_t) ||
-      field->dropped != 0U || field->flags != 0U || field->sequence != state->next_field_sequence ||
-      state->next_field_sequence >
+      (size_t)field->pitch_bytes >
+          SIZE_MAX / (size_t)LF_GENEWHIP_VIDEO_HEIGHT ||
+      (field->pitch_bytes & (uint32_t)(sizeof(uint32_t) - 1U)) != 0U ||
+      field->dropped != 0U || field->flags != 0U || field->sequence != expected_sequence ||
+      expected_sequence >
           (UINT64_MAX - (uint64_t)GW_ACTIVE_LINES * (uint64_t)GW_LINE_TICKS) /
               (uint64_t)GW_FIELD_TICKS) {
     return 0;
   }
-  expected_end = state->next_field_sequence * (uint64_t)GW_FIELD_TICKS +
+  expected_end = expected_sequence * (uint64_t)GW_FIELD_TICKS +
                  (uint64_t)GW_ACTIVE_LINES * (uint64_t)GW_LINE_TICKS;
-  return field->end_tick == expected_end;
+  return field->start_tick ==
+             expected_sequence * (uint64_t)GW_FIELD_TICKS &&
+         field->end_tick == expected_end;
 }
 
-static int checked_next_field_tick(const lf_genewhip_state *state,
-                                   uint64_t *target_tick) {
+static int checked_field_tick(const lf_genewhip_state *state,
+                              uint64_t offset,
+                              uint64_t *target_tick) {
   const uint64_t active_ticks =
       (uint64_t)GW_ACTIVE_LINES * (uint64_t)GW_LINE_TICKS;
+  uint64_t sequence = 0U;
   if (state == NULL || target_tick == NULL ||
-      state->next_field_sequence >
-          (UINT64_MAX - active_ticks) / (uint64_t)GW_FIELD_TICKS) {
+      offset > UINT64_MAX - state->next_field_sequence) {
     return 0;
   }
-  *target_tick = state->next_field_sequence * (uint64_t)GW_FIELD_TICKS +
-                 active_ticks;
+  sequence = state->next_field_sequence + offset;
+  if (sequence > (UINT64_MAX - active_ticks) / (uint64_t)GW_FIELD_TICKS) {
+    return 0;
+  }
+  *target_tick = sequence * (uint64_t)GW_FIELD_TICKS + active_ticks;
   return *target_tick >= state->current_tick &&
          *target_tick <= GW_MAX_TARGET_TICK;
 }
@@ -481,9 +563,11 @@ lf_status lf_genewhip_advance(lf_genewhip_state *state,
                               lf_run_result *out) {
   size_t video_extent_bytes = 0U;
   size_t audio_samples = 0U;
+  size_t required_audio_samples = 0U;
   uint32_t completed = 0U;
   uint32_t stop_reason = LF_STOP_BUDGET_REACHED;
   lf_status status = LF_OK;
+  gw_diagnostic_record before = {0};
   if (out == NULL || out->struct_size != sizeof(*out)) {
     return LF_INVALID_ARGUMENT;
   }
@@ -497,15 +581,28 @@ lf_status lf_genewhip_advance(lf_genewhip_state *state,
   if (state->loaded == 0) {
     return LF_INVALID_ARGUMENT;
   }
+  if (request->work_units == 0U) {
+    out->stop_reason = state->halted != 0 ? LF_STOP_CORE_HALTED
+                                          : LF_STOP_BUDGET_REACHED;
+    return LF_OK;
+  }
+  if (state->halted != 0) {
+    out->stop_reason = LF_STOP_CORE_HALTED;
+    return LF_OK;
+  }
   if (state->poisoned != 0 || !pinned_runtime_matches()) {
     return LF_UNSUPPORTED;
   }
-  if (request->work_units == 0U) {
-    out->stop_reason = LF_STOP_BUDGET_REACHED;
-    return LF_OK;
-  }
   if (request->work_units > LF_GENEWHIP_MAX_WORK_UNITS ||
-      state->cumulative_fields > UINT64_MAX - request->work_units) {
+      state->cumulative_fields >
+          (uint64_t)UINT32_MAX - (uint64_t)request->work_units ||
+      (size_t)request->work_units >
+          SIZE_MAX / LF_GENEWHIP_MAX_FIELD_AUDIO_SCALARS) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  required_audio_samples =
+      (size_t)request->work_units * LF_GENEWHIP_MAX_FIELD_AUDIO_SCALARS;
+  if (required_audio_samples > LF_GENEWHIP_MAX_AUDIO_SCALARS) {
     return LF_LIMIT_EXCEEDED;
   }
   if (request->video_data == NULL || request->audio_data == NULL) {
@@ -516,16 +613,35 @@ lf_status lf_genewhip_advance(lf_genewhip_state *state,
     return LF_INVALID_ARGUMENT;
   }
   if (request->video_capacity_bytes < video_extent_bytes ||
-      request->audio_capacity_samples < LF_GENEWHIP_MAX_AUDIO_SCALARS) {
+      request->audio_capacity_samples < required_audio_samples) {
     return LF_BUFFER_TOO_SMALL;
   }
-  status = read_current_tick(state->machine, &state->current_tick);
-  if (status != LF_OK) {
+  {
+    uint64_t first_target_tick = 0U;
+    uint64_t last_target_tick = 0U;
+    if (!checked_field_tick(state, (uint64_t)request->work_units - 1U,
+                            &last_target_tick) ||
+        !checked_field_tick(state, 0U, &first_target_tick) ||
+        first_target_tick > last_target_tick) {
+      return LF_LIMIT_EXCEEDED;
+    }
+  }
+  status = read_diagnostics(state->machine, &before);
+  if (status != LF_OK || before.tick != state->current_tick) {
     state->poisoned = 1;
-    return status;
+    return LF_UNSUPPORTED;
+  }
+  if (before.stop_reason == GW_STOP_CPU_STOPPED ||
+      before.stop_reason == GW_STOP_UNSUPPORTED_INSTRUCTION ||
+      before.stop_reason == GW_STOP_UNSUPPORTED_ADDRESS ||
+      before.stop_reason == GW_STOP_UNSUPPORTED_STATE) {
+    state->halted = 1;
+    out->stop_reason = LF_STOP_CORE_HALTED;
+    return LF_OK;
   }
   status = schedule_pending_inputs(state);
   if (status != LF_OK) {
+    state->poisoned = 1;
     return status;
   }
 
@@ -534,11 +650,16 @@ lf_status lf_genewhip_advance(lf_genewhip_state *state,
     gw_run_result native_result = {0};
     gw_video_field field = {0};
     gw_audio_read_result audio_result = {0};
+    gw_diagnostic_record after = {0};
     const uint32_t *pixels = NULL;
     size_t field_audio_samples = 0U;
     gw_status core_status = GW_OK;
-    uint64_t observed_tick = 0U;
-    if (!checked_next_field_tick(state, &target_tick)) {
+    uint64_t previous_tick = state->current_tick;
+    const uint64_t expected_sequence = state->next_field_sequence;
+#if defined(LF_GENEWHIP_TEST_OUTPUT_FAULTS)
+    uint32_t test_fault = LF_GENEWHIP_TEST_FAULT_NONE;
+#endif
+    if (!checked_field_tick(state, 0U, &target_tick)) {
       state->poisoned = 1;
       status = LF_LIMIT_EXCEEDED;
       break;
@@ -549,22 +670,27 @@ lf_status lf_genewhip_advance(lf_genewhip_state *state,
     core_status = gw_run_until(state->machine, target_tick, &native_result);
     if (core_status != GW_OK) {
       status = map_genewhip_status(core_status);
-      if (core_status == GW_ERROR_TIME || core_status == GW_ERROR_CAPACITY) {
-        state->poisoned = 1;
-      }
+      state->poisoned = 1;
       break;
     }
-    state->current_tick = native_result.actual_tick;
-    status = read_current_tick(state->machine, &observed_tick);
-    if (status != LF_OK || observed_tick != native_result.actual_tick) {
+    status = read_diagnostics(state->machine, &after);
+    if (status != LF_OK || after.tick != native_result.actual_tick ||
+        native_result.requested_tick != target_tick ||
+        native_result.actual_tick < previous_tick) {
       state->poisoned = 1;
       status = LF_UNSUPPORTED;
       break;
     }
+    state->current_tick = native_result.actual_tick;
     if (native_result.stop_reason == GW_STOP_CPU_STOPPED ||
         native_result.stop_reason == GW_STOP_UNSUPPORTED_INSTRUCTION ||
         native_result.stop_reason == GW_STOP_UNSUPPORTED_ADDRESS ||
-        native_result.stop_reason == GW_STOP_UNSUPPORTED_STATE) {
+        native_result.stop_reason == GW_STOP_UNSUPPORTED_STATE ||
+        after.stop_reason == GW_STOP_CPU_STOPPED ||
+        after.stop_reason == GW_STOP_UNSUPPORTED_INSTRUCTION ||
+        after.stop_reason == GW_STOP_UNSUPPORTED_ADDRESS ||
+        after.stop_reason == GW_STOP_UNSUPPORTED_STATE) {
+      state->halted = 1;
       stop_reason = LF_STOP_CORE_HALTED;
       break;
     }
@@ -579,11 +705,22 @@ lf_status lf_genewhip_advance(lf_genewhip_state *state,
     field.struct_size = (uint32_t)sizeof(field);
     field.version = GW_API_VERSION;
     core_status = gw_get_video_field(state->machine, &field, &pixels);
+#if defined(LF_GENEWHIP_TEST_OUTPUT_FAULTS)
+    test_fault = take_output_fault(state);
+    if (test_fault == LF_GENEWHIP_TEST_FAULT_MISSING_VIDEO) {
+      core_status = GW_ERROR_EMPTY;
+      pixels = NULL;
+    } else if (test_fault == LF_GENEWHIP_TEST_FAULT_DROPPED_VIDEO) {
+      field.dropped = UINT64_C(1);
+    }
+#endif
     if (core_status != GW_OK ||
-        !field_matches_expected(state, &field, pixels)) {
+        !field_matches_expected(&field, pixels, expected_sequence)) {
+      ++state->next_field_sequence;
+      ++state->cumulative_fields;
+      ++completed;
       state->poisoned = 1;
-      status = core_status == GW_OK ? LF_UNSUPPORTED
-                                    : map_genewhip_status(core_status);
+      status = LF_UNSUPPORTED;
       break;
     }
     fill_video_canvas(state, &field, pixels);
@@ -592,26 +729,61 @@ lf_status lf_genewhip_advance(lf_genewhip_state *state,
     audio_result.version = GW_API_VERSION;
     core_status = gw_audio_read(state->machine, state->native_audio,
                                 GW_AUDIO_QUEUE_FRAMES, &audio_result);
-    if (core_status != GW_OK || audio_result.lost != 0U ||
+#if defined(LF_GENEWHIP_TEST_OUTPUT_FAULTS)
+    if (test_fault == LF_GENEWHIP_TEST_FAULT_MISSING_AUDIO) {
+      core_status = GW_ERROR_EMPTY;
+    } else if (test_fault == LF_GENEWHIP_TEST_FAULT_LOST_AUDIO) {
+      audio_result.lost = UINT64_C(1);
+    }
+#endif
+    if (core_status != GW_OK ||
+        audio_result.struct_size != (uint32_t)sizeof(audio_result) ||
+        audio_result.version != GW_API_VERSION ||
+        audio_result.lost != 0U || audio_result.produced == 0U ||
+        audio_result.produced > GW_AUDIO_QUEUE_FRAMES ||
+        audio_result.first_index != state->next_audio_first_index ||
         audio_result.flags != 0U ||
         audio_result.mix_id != GW_AUDIO_MIX_V1 ||
         audio_result.filter_id != GW_AUDIO_FILTER_BLEP_V1) {
+      ++state->next_field_sequence;
+      ++state->cumulative_fields;
+      ++completed;
       state->poisoned = 1;
-      status = core_status == GW_OK ? LF_LIMIT_EXCEEDED
-                                    : map_genewhip_status(core_status);
+      status = LF_UNSUPPORTED;
+      break;
+    }
+    for (size_t index = 0U;
+         index < sizeof(audio_result.reserved) / sizeof(audio_result.reserved[0]);
+         ++index) {
+      if (audio_result.reserved[index] != 0U) {
+        ++state->next_field_sequence;
+        ++state->cumulative_fields;
+        ++completed;
+        state->poisoned = 1;
+        status = LF_UNSUPPORTED;
+        break;
+      }
+    }
+    if (status != LF_OK) {
       break;
     }
     field_audio_samples =
         (size_t)audio_result.produced * (size_t)LF_GENEWHIP_AUDIO_CHANNELS;
     if (field_audio_samples >
-        LF_GENEWHIP_MAX_AUDIO_SCALARS - audio_samples) {
+            LF_GENEWHIP_MAX_FIELD_AUDIO_SCALARS ||
+        field_audio_samples > required_audio_samples - audio_samples ||
+        audio_result.produced > UINT64_MAX - state->next_audio_first_index) {
+      ++state->next_field_sequence;
+      ++state->cumulative_fields;
+      ++completed;
       state->poisoned = 1;
-      status = LF_LIMIT_EXCEEDED;
+      status = LF_UNSUPPORTED;
       break;
     }
     memcpy(state->staged_audio + audio_samples, state->native_audio,
            field_audio_samples * sizeof(state->staged_audio[0]));
     audio_samples += field_audio_samples;
+    state->next_audio_first_index += (uint64_t)audio_result.produced;
     ++state->next_field_sequence;
     ++state->cumulative_fields;
     ++completed;

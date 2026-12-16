@@ -203,6 +203,18 @@ lf_status lf_genewhip_set_input(lf_genewhip_state *state,
 lf_status lf_genewhip_advance(lf_genewhip_state *state,
                               const lf_run_request *request,
                               lf_run_result *out);
+#if defined(LF_GENEWHIP_TEST_OUTPUT_FAULTS)
+enum {
+  LF_GENEWHIP_TEST_FAULT_NONE = 0U,
+  LF_GENEWHIP_TEST_FAULT_MISSING_VIDEO = 1U,
+  LF_GENEWHIP_TEST_FAULT_DROPPED_VIDEO = 2U,
+  LF_GENEWHIP_TEST_FAULT_MISSING_AUDIO = 3U,
+  LF_GENEWHIP_TEST_FAULT_LOST_AUDIO = 4U
+};
+void lf_genewhip_set_output_fault_for_testing(lf_genewhip_state *state,
+                                               uint32_t fault,
+                                               uint32_t after_fields);
+#endif
 #endif
 #if defined(LF_MUHTARI_API_REVISION) && LF_MUHTARI_API_REVISION == 8
 lf_status lf_muhtari_get_snapshot_size(lf_muhtari_state *state,

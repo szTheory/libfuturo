@@ -1166,7 +1166,7 @@ function(lf_compute_build_fingerprint target_name result_var)
 
   if("src/genewhip_adapter.c" IN_LIST _source_labels)
     lf_build_fingerprint_record(_records "selection/genewhip"
-      "enabled;tag=${LF_GENEWHIP_TAG};commit=${LF_GENEWHIP_COMMIT};archive=${LF_GENEWHIP_ARCHIVE_SHA256};qualification=${LF_GENEWHIP_QUALIFICATION_SHA256};installed-library=${_genewhip_library_sha256};api=${LF_GENEWHIP_API_VERSION};profile=genewhip-ntsc-v1;configuration=genewhip-va3-ntsc-u-linear;adapter-api=1;adapter-behavior=1")
+      "enabled;tag=${LF_GENEWHIP_TAG};commit=${LF_GENEWHIP_COMMIT};archive=${LF_GENEWHIP_ARCHIVE_SHA256};qualification=${LF_GENEWHIP_QUALIFICATION_SHA256};installed-library=${_genewhip_library_sha256};api=${LF_GENEWHIP_API_VERSION};profile=genewhip-ntsc-v1;configuration=genewhip-va3-ntsc-u-linear;adapter-api=1;adapter-behavior=2")
     list(APPEND _fingerprint_files
       cmake/CorePins.cmake
       tests/installed-consumer/genewhip.c
@@ -1772,6 +1772,43 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_GENEWHIP)
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
   add_required_consumer_test(genewhip_reference genewhip_reference)
   set_tests_properties(genewhip_reference PROPERTIES
+    LABELS "genewhip-profile")
+
+  add_library(libfuturo_genewhip_output_faults STATIC
+    src/synthetic.c
+    src/nesturbator_adapter.c
+    src/sha256.c
+    src/genewhip_adapter.c)
+  target_link_libraries(libfuturo_genewhip_output_faults PRIVATE
+    nesturbator::nesturbator Genewhip::core)
+  target_include_directories(libfuturo_genewhip_output_faults PUBLIC
+    "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
+  target_include_directories(libfuturo_genewhip_output_faults PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src")
+  target_compile_definitions(libfuturo_genewhip_output_faults PRIVATE
+    LF_HAS_GENEWHIP=1
+    LF_GENEWHIP_TEST_OUTPUT_FAULTS=1
+    "LF_GENEWHIP_PIN_API_VERSION=${LF_GENEWHIP_API_VERSION}"
+    "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
+  target_compile_options(libfuturo_genewhip_output_faults PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+
+  add_executable(genewhip_output_faults
+    tests/installed-consumer/genewhip.c
+    src/sha256.c)
+  target_link_libraries(genewhip_output_faults PRIVATE
+    libfuturo_genewhip_output_faults)
+  target_include_directories(genewhip_output_faults PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer")
+  target_compile_definitions(genewhip_output_faults PRIVATE
+    LF_HAS_GENEWHIP=1
+    LF_GENEWHIP_OUTPUT_FAULT_TEST=1
+    LF_GENEWHIP_TEST_OUTPUT_FAULTS=1)
+  target_compile_options(genewhip_output_faults PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_required_consumer_test(genewhip_output_faults genewhip_output_faults)
+  set_tests_properties(genewhip_output_faults PROPERTIES
     LABELS "genewhip-profile")
 endif()
 
