@@ -509,5 +509,73 @@ elseif(libfuturo_GENEWHIP_TAG OR libfuturo_GENEWHIP_COMMIT OR
 endif()
 unset(_libfuturo_genewhip_cmake_dir)
 
+function(_libfuturo_load_wave2_provider core tag commit source_digest version
+    versions pinned_files out_message)
+  set(record_path
+    "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_DATADIR@/libfuturo/providers/${core}.txt")
+  if(NOT EXISTS "${record_path}" OR IS_SYMLINK "${record_path}" OR
+     IS_DIRECTORY "${record_path}")
+    set("${out_message}" "Missing ${core} package record" PARENT_SCOPE)
+    return()
+  endif()
+  file(READ "${record_path}" record LIMIT 2048)
+  set(expected_record "release=${tag}\ncommit=${commit}\nsource-sha256=${source_digest}\nversion=${version}\n${versions}\nlicense=Apache-2.0\n")
+  string(REGEX MATCH "archive-sha256=([0-9a-f]+)\n$" archive_record "${record}")
+  set(archive_digest "${CMAKE_MATCH_1}")
+  string(LENGTH "${archive_digest}" digest_length)
+  if(NOT digest_length EQUAL 64 OR
+     NOT record STREQUAL "${expected_record}${archive_record}")
+    set("${out_message}" "Installed ${core} package identity differs from the selected release"
+      PARENT_SCOPE)
+    return()
+  endif()
+  set(archive "@CMAKE_INSTALL_LIBDIR@/${CMAKE_STATIC_LIBRARY_PREFIX}${core}${CMAKE_STATIC_LIBRARY_SUFFIX}")
+  list(APPEND pinned_files "${archive}|${archive_digest}")
+  foreach(item IN LISTS pinned_files)
+    string(REPLACE "|" ";" parts "${item}")
+    list(GET parts 0 path)
+    list(GET parts 1 digest)
+    _libfuturo_validate_pinned_file("${PACKAGE_PREFIX_DIR}" "${path}" "${digest}"
+      valid message)
+    if(NOT valid)
+      set("${out_message}" "${message}" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+  if(NOT TARGET "libfuturo::${core}")
+    add_library("libfuturo::${core}" STATIC IMPORTED GLOBAL)
+    set_target_properties("libfuturo::${core}" PROPERTIES
+      IMPORTED_LOCATION "${PACKAGE_PREFIX_DIR}/${archive}"
+      INTERFACE_INCLUDE_DIRECTORIES "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_INCLUDEDIR@")
+  endif()
+  _libfuturo_validate_colocated_archive("libfuturo::${core}"
+    "${CMAKE_CURRENT_LIST_DIR}" "${core}" valid message)
+  set("${out_message}" "${message}" PARENT_SCOPE)
+endfunction()
+
+set(libfuturo_TWENTYSIXHUNDO_ENABLED "@LIBFUTURO_ENABLE_TWENTYSIXHUNDO@")
+set(libfuturo_COLECOLOCO_ENABLED "@LIBFUTURO_ENABLE_COLECOLOCO@")
+if(libfuturo_TWENTYSIXHUNDO_ENABLED)
+  _libfuturo_load_wave2_provider(twentysixhundo "@LF_TWENTYSIXHUNDO_TAG@"
+    "@LF_TWENTYSIXHUNDO_COMMIT@" "@LF_TWENTYSIXHUNDO_SOURCE_SHA256@"
+    "@LF_TWENTYSIXHUNDO_VERSION@" "@LF_TWENTYSIXHUNDO_VERSIONS@"
+    "@LF_TWENTYSIXHUNDO_INSTALLED_FILES@" _wave2_error)
+  if(_wave2_error)
+    set(libfuturo_FOUND FALSE)
+    set(libfuturo_NOT_FOUND_MESSAGE "${_wave2_error}")
+    return()
+  endif()
+endif()
+if(libfuturo_COLECOLOCO_ENABLED)
+  _libfuturo_load_wave2_provider(colecoloco "@LF_COLECOLOCO_TAG@"
+    "@LF_COLECOLOCO_COMMIT@" "@LF_COLECOLOCO_SOURCE_SHA256@"
+    "@LF_COLECOLOCO_VERSION@" "@LF_COLECOLOCO_VERSIONS@"
+    "@LF_COLECOLOCO_INSTALLED_FILES@" _wave2_error)
+  if(_wave2_error)
+    set(libfuturo_FOUND FALSE)
+    set(libfuturo_NOT_FOUND_MESSAGE "${_wave2_error}")
+    return()
+  endif()
+endif()
 include("${CMAKE_CURRENT_LIST_DIR}/libfuturoTargets.cmake")
 check_required_components(libfuturo)

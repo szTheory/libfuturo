@@ -17,6 +17,10 @@ option(LIBFUTURO_ENABLE_COGMASTER
   "Build the optional Cogmaster SMS II profile on macOS arm64" OFF)
 option(LIBFUTURO_ENABLE_GENEWHIP
   "Build the optional Genewhip Genesis profile on macOS arm64" OFF)
+option(LIBFUTURO_ENABLE_TWENTYSIXHUNDO
+  "Build the optional twentysixhundo provider on macOS arm64" OFF)
+option(LIBFUTURO_ENABLE_COLECOLOCO
+  "Build the optional ColecoLoco provider on macOS arm64" OFF)
 option(LIBFUTURO_BUILD_WEB
   "Build the opt-in Emscripten package for the exact selected Muhtari API profiles" OFF)
 # Keep native-only options out of the browser configure graph: the product
@@ -29,6 +33,15 @@ if(NOT LIBFUTURO_BUILD_WEB)
   # FILEPATH cache conversion can open a FIFO before the bounded receipt reader.
   set(LIBFUTURO_NESTURBATOR_PACKAGE_RECEIPT "" CACHE STRING
     "Paired immutable Nesturbator v0.1.20 provider release receipt")
+endif()
+
+if(LIBFUTURO_ENABLE_TWENTYSIXHUNDO OR LIBFUTURO_ENABLE_COLECOLOCO)
+  if(LIBFUTURO_BUILD_WEB OR LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE OR
+     NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin" OR
+     (CMAKE_OSX_ARCHITECTURES AND NOT CMAKE_OSX_ARCHITECTURES STREQUAL "arm64") OR
+     (NOT CMAKE_OSX_ARCHITECTURES AND NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64"))
+    message(FATAL_ERROR "The Wave 2 providers require the ordinary Darwin arm64 SDK build")
+  endif()
 endif()
 
 if(LIBFUTURO_ENABLE_COGMASTER)
@@ -1204,6 +1217,15 @@ function(lf_compute_build_fingerprint target_name result_var)
     lf_build_fingerprint_record(_records "selection/genewhip" "omitted")
   endif()
 
+  if(target_name STREQUAL "libfuturo")
+    foreach(_provider TWENTYSIXHUNDO COLECOLOCO)
+      if(LIBFUTURO_ENABLE_${_provider})
+        lf_build_fingerprint_record(_records "selection/${_provider}"
+          "${LF_${_provider}_COMMIT};${LF_${_provider}_SOURCE_SHA256};${LF_${_provider}_VERSIONS}")
+      endif()
+    endforeach()
+  endif()
+
   foreach(_variable CMAKE_BUILD_TYPE CMAKE_CONFIGURATION_TYPES CMAKE_C_STANDARD
       CMAKE_C_STANDARD_REQUIRED CMAKE_C_EXTENSIONS CMAKE_C_COMPILER_ID
       CMAKE_C_COMPILER_VERSION CMAKE_C_COMPILER_TARGET
@@ -1398,6 +1420,18 @@ if(LIBFUTURO_ENABLE_GENEWHIP)
   target_compile_definitions(libfuturo PRIVATE
     LF_HAS_GENEWHIP=1
     "LF_GENEWHIP_PIN_API_VERSION=${LF_GENEWHIP_API_VERSION}")
+endif()
+if(LIBFUTURO_ENABLE_TWENTYSIXHUNDO OR LIBFUTURO_ENABLE_COLECOLOCO)
+  include(cmake/CorePins.cmake)
+  include(cmake/Wave2Providers.cmake)
+endif()
+if(LIBFUTURO_ENABLE_TWENTYSIXHUNDO)
+  lf_add_wave2_provider(twentysixhundo twentysixhundo twentysixhundo/twentysixhundo.h
+    LICENSE NOTICE)
+endif()
+if(LIBFUTURO_ENABLE_COLECOLOCO)
+  lf_add_wave2_provider(colecoloco colecoloco_core colecoloco.h
+    LICENSE NOTICE THIRD-PARTY-NOTICES.md third_party/NOTICE.z80)
 endif()
 set(LIBFUTURO_GABBABOY_CONFIGURED_VERSION
   "${LIBFUTURO_GABBABOY_PACKAGE_VERSION}" CACHE INTERNAL
