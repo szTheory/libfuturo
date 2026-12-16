@@ -29,7 +29,7 @@ except ImportError:  # Some Python builds omit the optional stdlib extension.
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PHASE_DIR = ROOT / ".planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility"
+PHASE_DIR = ROOT / ".local/ubuntu-desktop-feasibility"
 EVIDENCE_PATH = PHASE_DIR / "evidence/desktop-feasibility.json"
 ORIGINAL_RECOVERY_EVIDENCE_PATH = PHASE_DIR / "evidence/desktop-feasibility-replacement.json"
 REPLACEMENT_EVIDENCE_PATH = PHASE_DIR / "evidence/desktop-feasibility-replacement-attempt-2.json"

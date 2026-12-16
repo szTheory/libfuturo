@@ -6,5 +6,4 @@ __pycache__/
 .claude/
 gabbaboy-result-controls-*/
 macos-host-evidence-controls/
-.planning/research/.cache/
-.planning/sessions/
+/.local/

@@ -203,23 +203,20 @@ foreach(_obligation IN ITEMS
     "GabbaBoy CGB support record ${_obligation}")
 endforeach()
 require_file(
-  ".planning/workstreams/gabbaboy/milestones/v1.4-phases/05-cgb-profile-current-baseline-requalification/05-06-QUALIFICATION.md"
+  "docs/support/gabbaboy-cgb-qualification.md"
   "passing CGB qualification evidence")
 require_text("docs/support/gabbaboy-cgb-v1.md"
-  "[Phase 5 record](../../.planning/workstreams/gabbaboy/milestones/v1.4-phases/05-cgb-profile-current-baseline-requalification/05-06-QUALIFICATION.md)"
+  "[Phase 5 record](gabbaboy-cgb-qualification.md#phase-5-cgb-playback)"
   "historical CGB playback qualification link")
-require_file(
-  ".planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-QUALIFICATION.md"
-  "current CGB battery qualification record")
 require_text("docs/support/gabbaboy-cgb-v1.md"
-  "[Phase 6 qualification record](../../.planning/workstreams/gabbaboy/milestones/v1.5-phases/06-cgb-mbc5-battery-save-and-restart/06-QUALIFICATION.md)"
+  "[Phase 6 qualification record](gabbaboy-cgb-qualification.md#phase-6-cgb-mbc5-persistence)"
   "exact CGB battery qualification record link")
-require_file(
-  ".planning/workstreams/gabbaboy/phases/07-cgb-mbc1-battery-save-and-restart/07-QUALIFICATION.md"
-  "Phase 7 CGB MBC1 qualification record")
 require_text("docs/support/gabbaboy-cgb-v1.md"
-  "[Phase 7 qualification record](../../.planning/workstreams/gabbaboy/phases/07-cgb-mbc1-battery-save-and-restart/07-QUALIFICATION.md)"
+  "[Phase 7 qualification record](gabbaboy-cgb-qualification.md#phase-7-cgb-mbc1-persistence)"
   "exact current CGB MBC1 qualification link")
+foreach(_heading IN ITEMS "Phase 5 CGB playback" "Phase 6 CGB MBC5 persistence" "Phase 7 CGB MBC1 persistence")
+  require_text("docs/support/gabbaboy-cgb-qualification.md" "## ${_heading}" "qualification section")
+endforeach()
 foreach(_obligation IN ITEMS
     "Native CGB MBC1 battery fixture"
     "650f7d8d7782862ea07db1bcdf0c4c48ca72c096051af3d8ef51f266473d4fc2"

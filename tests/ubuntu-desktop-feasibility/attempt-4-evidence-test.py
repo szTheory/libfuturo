@@ -18,7 +18,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/check-ubuntu-desktop-feasibility.py"
-PHASE = ROOT / ".planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility"
+PHASE = ROOT / ".local/ubuntu-desktop-feasibility"
 EVIDENCE_NAMES = (
     "desktop-feasibility.json",
     "desktop-feasibility-replacement.json",
@@ -48,7 +48,7 @@ def disposable_checkout(directory: Path) -> Path:
         _copy(ROOT / "tests/ubuntu-desktop-feasibility" / name,
               checkout / "tests/ubuntu-desktop-feasibility" / name)
     _copy(Path(__file__), checkout / "tests/ubuntu-desktop-feasibility/attempt-4-evidence-test.py")
-    evidence_dir = checkout / ".planning/workstreams/macos-player/phases/08-ubuntu-window-picker-audio-feasibility/evidence"
+    evidence_dir = checkout / ".local/ubuntu-desktop-feasibility/evidence"
     for name in EVIDENCE_NAMES:
         _copy(PHASE / "evidence" / name, evidence_dir / name)
     # The final slot is a synthetic but byte-preserved eligible copy of the

@@ -25,7 +25,7 @@ behavior covers two exact tuples: native CGB MBC5 `$80/$1B/$00/$02` and native C
 identities are `gabbaboy-cgb-mbc5-battery-v1` and
 `gabbaboy-cgb-mbc1-battery-v1`; the profile-level media extent remains zero
 because the loaded cartridge selects the span. The Phase 7 CGB MBC1 qualification record contains the result and exact tested identities:
-[CGB MBC1 qualification record](../.planning/workstreams/gabbaboy/phases/07-cgb-mbc1-battery-save-and-restart/07-QUALIFICATION.md).
+[CGB MBC1 qualification record](support/gabbaboy-cgb-qualification.md#phase-7-cgb-mbc1-persistence).
 See the [CGB support record](support/gabbaboy-cgb-v1.md) for host ownership,
 restore ordering, recovery limits, and the full compatibility boundary.
 

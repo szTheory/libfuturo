@@ -411,7 +411,7 @@ def main() -> int:
     parser.add_argument("--source-gate", action="store_true")
     parser.add_argument("--gate-controls", action="store_true")
     parser.add_argument("--mapping", type=Path,
-                        default=root / ".planning/workstreams/macos-player/release-source-mapping.json")
+                        default=root / ".local/macos-player/release-source-mapping.json")
     args = parser.parse_args()
     try:
         if args.gate_controls:

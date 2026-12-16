@@ -200,7 +200,7 @@ The published release-source workflow run `47748491756` completed successfully
 and reported both asset attestations verified. A local Sigstore verification
 separately verified the archive and receipt; an earlier local attempt could
 not initialize Sigstore. Upstream and local attestation results are recorded separately
-in the [final package-consumer evidence](../.planning/workstreams/macos-player/phases/12-experimental-nes-playback-in-the-macos-player/evidence/nesturbator-v0120-consumer-postreview.json).
+in the private planning package-consumer record.
 LibFuturo's exact public consumer, native playback path, and local installation
 have now passed their qualification checks. The player remains explicitly
 experimental: this proves the generated test cartridge through the exact

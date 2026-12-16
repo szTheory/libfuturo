@@ -32,6 +32,8 @@ profile rules, formats, ownership, errors, and literal session are in
 
 ## Compatibility and evidence
 
+Maintainers with private-repository access can [enable OpenGSD planning](docs/private-planning.md). A normal public clone can build and run the verification gates as-is.
+
 The API is experimental. Source declarations may change; no stable binary or
 plugin ABI is promised. `synthetic-v1` defines its own behavior and in-memory
 media identity; it does not establish compatibility with real cores, durable

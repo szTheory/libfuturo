@@ -55,7 +55,7 @@ That prevents queue drift and changes pitch by at most 0.25% relative to the
 provider packet; the provider's public format remains 48 kHz mono PCM.
 
 The package identity and relocated-consumer result are recorded in the
-[final Plan 12-04 run record](../.planning/workstreams/macos-player/phases/12-experimental-nes-playback-in-the-macos-player/evidence/nesturbator-v0120-consumer-postreview.json).
+private planning package-consumer record.
 It keeps the upstream workflow attestation result and local Sigstore verifier
 result in separate fields, along with package digests, profile values, and
 refusal controls. The exact relocated consumer, generated-cartridge player

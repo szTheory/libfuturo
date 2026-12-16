@@ -1330,7 +1330,7 @@ b[0x14D]=c; pathlib.Path(sys.argv[2]).write_bytes(b)' "$dmg_fixture" "$cgb_fixtu
   ctest --test-dir "$NES_HOST_BUILD" --no-tests=error --output-on-failure
   verify_experimental_installer_staging "$product_only_app"
   # The separate package verifier moves the prefix and denies access to the original paths.
-  printf '%s\n' 'macos_player_nes_relocation_evidence: .planning/workstreams/macos-player/phases/12-experimental-nes-playback-in-the-macos-player/evidence/nesturbator-v0120-consumer.json'
+  printf '%s\n' 'macos_player_nes_relocation_evidence: docs/nesturbator-profile.md'
   printf '%s\n' 'macos_player_experimental_nes: package=v0.1.20 source=939bfbed1c72586fa101959794b60039f31754e8 profile=nesturbator-ntsc-v1 receipt=verified installed-prefix-consumer=pass product-only=pass controls=pass notices=exact content-free=pass tests=pass installer-staging=pass'
   run_experimental_local_install
 }

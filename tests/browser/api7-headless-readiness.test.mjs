@@ -152,7 +152,7 @@ test("reads PNG viewport dimensions and rejects a malformed header", () => {
 
 test("finalizer accepts only the exact report and run ID and refuses unsafe evidence state", () => {
   const runId = "run-20261122T011837795Z-171862e5";
-  const reportPath = ".planning/workstreams/browser-host/phases/11-mac-browser-player-and-qualification/evidence/11-06-linux-ui-capture.json";
+  const reportPath = ".local/browser-host/phase-11/evidence/11-06-linux-ui-capture.json";
   assert.equal(validateFinalizeUiCaptureRequest(runId, reportPath).runId, runId);
   assert.throws(() => validateFinalizeUiCaptureRequest("run-wrong", reportPath), /exact run ID/);
   assert.throws(() => validateFinalizeUiCaptureRequest(runId, "build/other.json"), /exact Phase 11 evidence path/);
@@ -179,7 +179,7 @@ test("finalizer accepts only the exact report and run ID and refuses unsafe evid
 test("refuses symlinked Phase 11 evidence parents", async () => {
   const scratch = await mkdtemp(path.join(os.tmpdir(), "lf-ui-evidence-"));
   const root = await realpath(scratch);
-  const evidenceRelative = path.dirname(".planning/workstreams/browser-host/phases/11-mac-browser-player-and-qualification/evidence/11-06-linux-ui-capture.json");
+  const evidenceRelative = path.dirname(".local/browser-host/phase-11/evidence/11-06-linux-ui-capture.json");
   const evidence = path.join(root, evidenceRelative);
   const outside = path.join(root, "outside-evidence");
   try {
