@@ -383,6 +383,37 @@ function(gabbaboy_validate_package_resolution resolution output_ok output_reason
     "gabbaboy-header|include/gabbaboy/gabbaboy.h"
     "gabbaboy-license|share/licenses/gabbaboy/LICENSE"
     "gabbaboy-notices|share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md")
+  # Older GabbaBoy reports predate these providers. When a newer report
+  # declares either provider, validate its complete enabled or disabled tuple.
+  if(resolution MATCHES "(^|\n)cogmaster-")
+    if(resolution MATCHES "(^|\n)cogmaster-enabled=TRUE(\r?\n|$)")
+      list(APPEND _expected
+        "cogmaster-enabled|TRUE"
+        "cogmaster-tag|v0.22.0"
+        "cogmaster-commit|7a5bb696a76ed99ac884d094f76f92f6e4f2cd96"
+        "cogmaster-library|lib/libcogmaster.a"
+        "cogmaster-library-sha256|85923f8659e761db8bc2d42d96ead5a3373eddd00c566cab005c3a27ef96c16d"
+        "cogmaster-receipt-sha256|2a77ca6490e4ca5c6baa17567f4d9eb8989ecbdcc263e5a385a1481d9138b274"
+        "cogmaster-notices|3")
+    else()
+      list(APPEND _expected "cogmaster-enabled|FALSE")
+    endif()
+  endif()
+  if(resolution MATCHES "(^|\n)genewhip-")
+    if(resolution MATCHES "(^|\n)genewhip-enabled=TRUE(\r?\n|$)")
+      list(APPEND _expected
+        "genewhip-enabled|TRUE"
+        "genewhip-tag|v0.4.0"
+        "genewhip-commit|089ee7caddb5231df26bae07ba3a0513c9785652"
+        "genewhip-library|lib/libgenewhip_core.a"
+        "genewhip-library-sha256|256bf043641195600c174f9f0f1e4792a7170e67d4c8c345544e6af7db6d4dbf"
+        "genewhip-qualification|share/libfuturo/genewhip/genewhip-0.4.0-sdk-diagnostic-darwin-arm64.tar.gz.qualification.json"
+        "genewhip-qualification-sha256|312ac6a5f8e2d86ea9b65242a9a923d79278211827a6ded655da07c250bbfde4"
+        "genewhip-notices|3")
+    else()
+      list(APPEND _expected "genewhip-enabled|FALSE")
+    endif()
+  endif()
   set(_actual)
   set(_seen)
   set(_ok TRUE)

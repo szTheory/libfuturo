@@ -16729,7 +16729,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
 #endif
 #if defined(LF_MACOS_HOST_TESTING)
-  if ((self.closeAfterPresentations > 0U ||
+  if ((self.closeAfterPresentations > 0U || self.testCoreWaveAdmission ||
        self.testDMGBatteryStage != LFHostTestDMGBatteryStageNone) &&
       _testCloseCompleted) {
     if (self.testPanelFlow || self.testCliRetry || self.testSchedulerRetry) {
@@ -17968,7 +17968,7 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
         *testPlayerFullScreen || foundDrainMode || foundProductionView ||
         *testDMGBatteryStage != LFHostTestDMGBatteryStageNone ||
         foundRetryPath || failurePaths.count != 0U ||
-        !foundBatterySaveRoot || !foundResultPath || closeCount == 0U ||
+        !foundBatterySaveRoot || !foundResultPath || closeCount != 0U ||
         ![(*testCoreWaveInvalidPath).pathExtension.lowercaseString
             isEqualToString:@"sms"] ||
         ![(*testCoreWaveSMSPath).pathExtension.lowercaseString
@@ -18178,6 +18178,7 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   *testFailurePaths = [failurePaths copy];
   *closeAfterPresentations = closeCount;
   if ((foundResultPath && closeCount == 0U && !foundDrainMode &&
+       !foundCoreWaveAdmission &&
        *testDMGBatteryStage == LFHostTestDMGBatteryStageNone &&
        *testDiagnosticsMode == LFHostTestDiagnosticsModeNone &&
        *testScreenshotMode == LFHostTestScreenshotModeNone &&
@@ -18911,6 +18912,9 @@ int LFHostTestMain(int argc, const char *argv[]) {
     }
     if (testSteadyFailure) {
       lf_append_test_progress(@"app-start: arguments=accepted mode=steady-failure\n");
+    }
+    if (testCoreWaveAdmission) {
+      lf_append_test_progress(@"app-start: arguments=accepted mode=core-wave\n");
     }
     if (testProductionView) {
       lf_append_test_progress(@"app-start: arguments=accepted mode=production-view\n");

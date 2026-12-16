@@ -338,6 +338,7 @@ EXPECTED_REQUIRED_TESTS=(
   core_pins
   core_pins_controls
   core_notices
+  cogmaster_version_mismatch
   cogmaster_gg_source
   cogmaster_gg_reference
   cogmaster_battery_reference
@@ -394,6 +395,7 @@ EXPECTED_REQUIRED_TARGETS=(
   cogmaster_sms_source_consumer
   cogmaster_gg_source_consumer
   cogmaster_battery_source_consumer
+  cogmaster_version_mismatch
   cogmaster_sms_reference
   genewhip_source_consumer
   genewhip_reference
@@ -984,10 +986,11 @@ gabbaboy_package_controls|gabbaboy_package_controls: missing-archive,missing-con
 gabbaboy_result_controls|gabbaboy_result_controls: valid and reindexed pairs accepted; unrelated full-suite test failure isolated; inconsistent, malformed, missing, failed and substituted evidence rejected result=pass
 verification_identity_fields|verification_identity_fields_controls: missing,duplicate,malformed-battery,malformed-gabbaboy=rejected result=pass
 nesturbator_load_corpus|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass
-instrumentation_scope|instrumentation_scope: controls=10 actual_units=24 normal_libfuturo_units=6 normal_archives=clean assertion-complete=true result=pass
+instrumentation_scope|instrumentation_scope: controls=10 actual_units=24 normal_libfuturo_units=7 normal_archives=clean assertion-complete=true result=pass
 core_pins|core_pins: pins=cogmaster,genewhip formats=checked receipt=cogmaster-bound notices=digest-bound result=pass
 core_pins_controls|core_pins_controls: controls=13 tag,commit,digest=rejected cores=cogmaster,genewhip malformed=observed,pinned receipt=tuple,commit,digest result=pass
 core_notices|core_notices: staged-install=cogmaster,genewhip files=6 digests=pinned anchors=mit,emu2413,bsd3-ymfm controls=2 result=pass
+cogmaster_version_mismatch|cogmaster_sms_reference: version mismatch rejected before core create
 cogmaster_gg_source|cogmaster_gg: profile=cogmaster-gg-ntsc-v1 crop=160x144 stereo=start-guest result=pass
 cogmaster_gg_reference|cogmaster_gg_reference: fixture bytes=16384 cart=6/11/1 info crop=160x144 field=256x192 audio=2 rom_sha256=7356da171996c9eead717a4b8e77ee51499e8c64780ba42bbf7cc8e1538c03b1
 cogmaster_battery_reference|cogmaster_battery_reference: fixture_bytes=65536 sha256=bebe7dd486c9e0f4c903d0f2b83ddba312b5bf8c1ef1d199d372e50f4845c7fb sha1=d9f9fbc463a136cdd5349da772abd0b4347787cb board=2 persistence=2 geometry=1 extent=32768

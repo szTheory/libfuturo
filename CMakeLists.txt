@@ -1780,7 +1780,8 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_COGMASTER)
     libfuturo_cogmaster_version_mismatch)
   target_compile_options(cogmaster_version_mismatch PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
-  add_test(NAME cogmaster_version_mismatch COMMAND cogmaster_version_mismatch)
+  add_required_consumer_test(cogmaster_version_mismatch
+    cogmaster_version_mismatch)
   set_tests_properties(cogmaster_version_mismatch PROPERTIES TIMEOUT 30)
 
   add_executable(cogmaster_sms_reference

@@ -484,6 +484,15 @@ if [ "$HOST_MODE" -eq 1 ]; then
     "$HOST_CONSUMER_SOURCE/muhtari_select_fixture.h"
   /bin/cp "$ROOT_DIR/tests/installed-consumer/muhtari_select_oracle.h" \
     "$HOST_CONSUMER_SOURCE/muhtari_select_oracle.h"
+  for dual_profile_input in gabbaboy_fixture.h gabbaboy_oracle.h; do
+    /bin/cp "$ROOT_DIR/tests/installed-consumer/$dual_profile_input" \
+      "$HOST_CONSUMER_SOURCE/$dual_profile_input"
+    if ! cmp -s "$ROOT_DIR/tests/installed-consumer/$dual_profile_input" \
+        "$HOST_CONSUMER_SOURCE/$dual_profile_input"; then
+      echo "relocation consumer: staged dual-profile fixture/oracle differs: $dual_profile_input" >&2
+      exit 1
+    fi
+  done
   for core_wave_input in cogmaster_sms_fixture.h cogmaster_sms_oracle.h \
       cogmaster_gg_fixture.h cogmaster_gg_oracle.h genewhip_fixture.h \
       genewhip_sram_fixture.h genewhip_oracle.h; do
@@ -775,6 +784,195 @@ if [ "$HOST_MODE" -eq 1 ]; then
     echo 'relocation consumer: generated dual-profile fixture provenance is invalid' >&2
     exit 1
   fi
+  prepare_core_wave_host() {
+    CORE_WAVE_TEST_NAMES='product_bundle_boundary,product_bundle_boundary_controls,host_core_wave_save_store,host_sms_admission,host_core_wave_open_request,host_core_wave_input,host_core_wave_presentation,host_core_wave_save_restart,host_core_wave_keyboard,native_core_wave_admission'
+    CORE_WAVE_HEADLESS_REGEX='^(product_bundle_boundary|product_bundle_boundary_controls|host_core_wave_save_store|host_sms_admission|host_core_wave_open_request|host_core_wave_input|host_core_wave_presentation|host_core_wave_save_restart|host_core_wave_keyboard)$'
+
+    if run_isolated_stage macos-host-core-wave-configure 90 /usr/bin/env -i \
+        "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+        "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
+        -S "$HOST_CONSUMER_SOURCE" -B "$HOST_CORE_WAVE_BUILD" \
+        -DLF_MACOS_HOST_SOURCE_ROOT="$HOST_CONSUMER_SOURCE/src/macos-host" \
+        -DLF_MACOS_HOST_PROJECT_ROOT="$HOST_CONSUMER_SOURCE" \
+        -DLF_MACOS_HOST_FORBIDDEN_CHECKOUT_ROOT="$ROOT_DIR" \
+        -DEXPECTED_INSTALL_PREFIX="$MOVED_PREFIX" \
+        -DMUHTARI_FIXTURE_PATH="$MUHTARI_FIXTURE_PATH" \
+        -DDMG_FIXTURE_PATH="$CORE_WAVE_DMG_FIXTURE" \
+        -DDMG_STOP_FIXTURE_PATH="$CORE_WAVE_DMG_FIXTURE" \
+        -DDMG_CGB_ONLY_FIXTURE_PATH="$CORE_WAVE_DMG_FIXTURE" \
+        -DDMG_AUDIO_FIXTURE_PATH="$CORE_WAVE_DMG_FIXTURE" \
+        -DMUHTARI_ORACLE_INCLUDE_DIR="$HOST_CONSUMER_SOURCE" \
+        -DLF_HOST_DUAL_PROFILE=ON \
+        -DLF_HOST_CORE_WAVE=ON \
+        -DLF_HOST_EXPERIMENTAL_NES=OFF \
+        -Dnesturbator_DIR="$AMBIENT_NESTURBATOR_DIR" \
+        -Dmuhtari_DIR="$AMBIENT_MUHTARI_DIR" \
+        -DCMAKE_PREFIX_PATH="$MOVED_PREFIX" \
+        -DCMAKE_FIND_ROOT_PATH="$MOVED_PREFIX" \
+        -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
+        -DCMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH=FALSE \
+        -DCMAKE_FIND_USE_PACKAGE_ROOT_PATH=FALSE \
+        -DCMAKE_FIND_USE_PACKAGE_REGISTRY=FALSE \
+        -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=FALSE \
+        -DCMAKE_FIND_PACKAGE_NO_PACKAGE_REGISTRY=TRUE \
+        -DCMAKE_FIND_PACKAGE_NO_SYSTEM_PACKAGE_REGISTRY=TRUE \
+        -DCMAKE_BUILD_TYPE=Debug \
+        -DCMAKE_C_COMPILER="$CLANG_PATH" \
+        -DCMAKE_OBJC_COMPILER="$CLANG_PATH" \
+        -DCMAKE_OSX_ARCHITECTURES=arm64 \
+        -DCMAKE_OSX_SYSROOT="$SDK_PATH"; then
+      :
+    else
+      exit "$?"
+    fi
+    if run_isolated_stage macos-host-core-wave-build 300 /usr/bin/env -i \
+        "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
+        "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
+        --build "$HOST_CORE_WAVE_BUILD" --target installed_macos_host \
+        sign_libfuturo_player product_app_supervisor host_tracer host_input \
+        host_dmg_battery_save native_smoke_supervisor --parallel 2; then
+      :
+    else
+      exit "$?"
+    fi
+    if ! /usr/bin/codesign --verify --deep --strict \
+        "$HOST_CORE_WAVE_BUILD/libfuturo_player.app"; then
+      echo 'relocation consumer: core-wave product bundle signature did not verify' >&2
+      exit 1
+    fi
+    if run_isolated_stage macos-host-core-wave-bundle-preflight 30 \
+        /usr/bin/env -i "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" \
+        "TMPDIR=$SCRATCH" "DEVELOPER_DIR=$DEVELOPER_DIR" /bin/sh \
+        "$HOST_CONSUMER_SOURCE/native-app-bundle-preflight.sh" \
+        "$HOST_CORE_WAVE_APP_BUNDLE" \
+        "$SCRATCH/macos-host-core-wave-bundle-preflight.txt"; then
+      :
+    else
+      exit "$?"
+    fi
+    if ! grep -Fqx 'cfbundle-identifier=org.libfuturo.installed-host' \
+        "$SCRATCH/macos-host-core-wave-bundle-preflight.txt" ||
+       ! grep -Fqx 'codesign-verification=passed' \
+        "$SCRATCH/macos-host-core-wave-bundle-preflight.txt" ||
+       ! grep -Fqx 'result=pass' \
+        "$SCRATCH/macos-host-core-wave-bundle-preflight.txt"; then
+      echo 'relocation consumer: core-wave test app preflight did not prove signed bundle identity' >&2
+      exit 1
+    fi
+    for notice in \
+        'Cogmaster|LICENSE' \
+        'Cogmaster|THIRD-PARTY-NOTICES.md' \
+        'Cogmaster|PROVENANCE-NOTE.md' \
+        'Genewhip|LICENSE' \
+        'Genewhip|SingleStepTests-LICENSE' \
+        'Genewhip|THIRD-PARTY-ymfm.txt'; do
+      notice_group=${notice%%|*}
+      notice_name=${notice#*|}
+      if ! cmp -s \
+          "$MOVED_PREFIX/share/licenses/$(printf '%s' "$notice_group" | tr '[:upper:]' '[:lower:]')/$notice_name" \
+          "$HOST_CORE_WAVE_BUILD/libfuturo_player.app/Contents/Resources/Notices/$notice_group/$notice_name"; then
+        echo "relocation consumer: signed product notice differs from moved SDK: $notice" >&2
+        exit 1
+      fi
+    done
+
+    CORE_WAVE_RESOLUTION="$HOST_CORE_WAVE_BUILD/core-wave-package-resolution.txt"
+    if [ ! -f "$CORE_WAVE_RESOLUTION" ] ||
+       ! grep -Fqx 'format=libfuturo-core-wave-resolution-v1' "$CORE_WAVE_RESOLUTION" ||
+       ! grep -Fqx 'cogmaster_target=cogmaster::cogmaster' "$CORE_WAVE_RESOLUTION" ||
+       ! grep -Fqx 'cogmaster_tag=v0.22.0' "$CORE_WAVE_RESOLUTION" ||
+       ! grep -Fqx 'cogmaster_commit=7a5bb696a76ed99ac884d094f76f92f6e4f2cd96' "$CORE_WAVE_RESOLUTION" ||
+       ! grep -Fqx 'genewhip_target=Genewhip::core' "$CORE_WAVE_RESOLUTION" ||
+       ! grep -Fqx 'genewhip_tag=v0.4.0' "$CORE_WAVE_RESOLUTION" ||
+       ! grep -Fqx 'genewhip_commit=089ee7caddb5231df26bae07ba3a0513c9785652' "$CORE_WAVE_RESOLUTION"; then
+      echo 'relocation consumer: exact core-wave package identity evidence is missing' >&2
+      exit 1
+    fi
+    CORE_WAVE_COGMASTER_REL=$(sed -n 's/^cogmaster_archive=//p' "$CORE_WAVE_RESOLUTION")
+    CORE_WAVE_GENEWHIP_REL=$(sed -n 's/^genewhip_archive=//p' "$CORE_WAVE_RESOLUTION")
+    case "$CORE_WAVE_COGMASTER_REL:$CORE_WAVE_GENEWHIP_REL" in
+      lib/*.a:lib/*.a) ;;
+      *) echo 'relocation consumer: package resolution emitted unsafe archive paths' >&2; exit 1 ;;
+    esac
+    CORE_WAVE_LINK_EVIDENCE="$SCRATCH/macos-host-core-wave-link-commands.txt"
+    : > "$CORE_WAVE_LINK_EVIDENCE"
+    for target in installed_macos_host libfuturo_player host_tracer; do
+      link_file="$HOST_CORE_WAVE_BUILD/CMakeFiles/$target.dir/link.txt"
+      if [ ! -f "$link_file" ] ||
+         ! grep -Fq "$MOVED_PREFIX/$CORE_WAVE_COGMASTER_REL" "$link_file" ||
+         ! grep -Fq "$MOVED_PREFIX/$CORE_WAVE_GENEWHIP_REL" "$link_file" ||
+         grep -Fq "$ROOT_DIR" "$link_file" ||
+         grep -Fq "$BUILD_DIR" "$link_file"; then
+        echo "relocation consumer: $target did not link both providers from the moved prefix only" >&2
+        exit 1
+      fi
+      printf 'target=%s\n' "$target" >> "$CORE_WAVE_LINK_EVIDENCE"
+      sed "s|$MOVED_PREFIX|<moved-prefix>|g" "$link_file" \
+        >> "$CORE_WAVE_LINK_EVIDENCE"
+    done
+    CORE_WAVE_INPUTS="$SCRATCH/macos-host-core-wave-inputs.txt"
+    printf 'format=libfuturo-core-wave-inputs-v1\n' > "$CORE_WAVE_INPUTS"
+    for input in muhtari_oracle.h muhtari_pal_oracle.h \
+        muhtari_select_fixture.h muhtari_select_oracle.h \
+        muhtari_two_button_fixture.h gabbaboy_fixture.h gabbaboy_oracle.h \
+        cogmaster_sms_fixture.h cogmaster_sms_oracle.h \
+        cogmaster_gg_fixture.h cogmaster_gg_oracle.h genewhip_fixture.h \
+        genewhip_sram_fixture.h genewhip_oracle.h; do
+      if ! cmp -s "$ROOT_DIR/tests/installed-consumer/$input" \
+          "$HOST_CONSUMER_SOURCE/$input"; then
+        echo "relocation consumer: staged source fixture/oracle differs: $input" >&2
+        exit 1
+      fi
+      printf 'header=%s sha256:%s\n' "$input" \
+        "$(/usr/bin/shasum -a 256 "$HOST_CONSUMER_SOURCE/$input" | awk '{print $1}')" \
+        >> "$CORE_WAVE_INPUTS"
+    done
+    for input in cogmaster-v0.22.0-battery.sms cogmaster-v0.22.0-eeprom.gg; do
+      staged_input="$SCRATCH/installed-consumer/fixtures/$input"
+      if ! cmp -s "$ROOT_DIR/tests/installed-consumer/fixtures/$input" "$staged_input"; then
+        echo "relocation consumer: staged authentic core-wave fixture differs: $input" >&2
+        exit 1
+      fi
+      printf 'fixture=%s bytes=%s sha256:%s\n' "$input" \
+        "$(wc -c < "$staged_input" | tr -d '[:space:]')" \
+        "$(/usr/bin/shasum -a 256 "$staged_input" | awk '{print $1}')" \
+        >> "$CORE_WAVE_INPUTS"
+    done
+    fixture_hash=$(/usr/bin/shasum -a 256 "$CORE_WAVE_DMG_FIXTURE" | awk '{print $1}')
+    printf 'fixture=generated-dmg-mbc1.gb bytes=32768 sha256:%s\n' \
+      "$fixture_hash" >> "$CORE_WAVE_INPUTS"
+    if run_isolated_stage macos-host-core-wave-inventory 30 ctest \
+        --test-dir "$HOST_CORE_WAVE_BUILD" --show-only=json-v1; then
+      /bin/cp "$SCRATCH/macos-host-core-wave-inventory.log" \
+        "$SCRATCH/macos-host-core-wave-inventory.json"
+    else
+      exit "$?"
+    fi
+    if run_isolated_stage macos-host-core-wave-headless 240 ctest \
+        --test-dir "$HOST_CORE_WAVE_BUILD" --output-on-failure --verbose \
+        --no-tests=error --stop-on-failure -R "$CORE_WAVE_HEADLESS_REGEX" \
+        --output-junit "$SCRATCH/macos-host-core-wave-headless.junit.xml"; then
+      :
+    else
+      exit "$?"
+    fi
+    CORE_WAVE_HEADLESS_EXPECTED=(product_bundle_boundary
+      product_bundle_boundary_controls host_core_wave_save_store
+      host_sms_admission host_core_wave_open_request host_core_wave_input
+      host_core_wave_presentation host_core_wave_save_restart
+      host_core_wave_keyboard)
+    for host_test in "${CORE_WAVE_HEADLESS_EXPECTED[@]}"; do
+      if ! grep -Eq "\"name\"[[:space:]]*:[[:space:]]*\"$host_test\"" \
+          "$SCRATCH/macos-host-core-wave-inventory.json" ||
+         ! grep -Fq "name=\"$host_test\"" \
+          "$SCRATCH/macos-host-core-wave-headless.junit.xml" ||
+         ! grep -F "$host_test" "$SCRATCH/macos-host-core-wave-headless.log" \
+          | grep -Fq 'Passed'; then
+        echo "relocation consumer: core-wave headless result is missing or not passed: $host_test" >&2
+        exit 1
+      fi
+    done
+  }
   if run_isolated_stage macos-host-configure 60 /usr/bin/env -i \
       "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
       "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
@@ -845,6 +1043,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
   else
     exit "$?"
   fi
+  prepare_core_wave_host
   if [ "$MODE" = "--macos-host-preflight" ]; then
     host_preflight_dir="$REPORT_ROOT/host-preflights/$NONCE"
     /bin/mkdir -p "$host_preflight_dir"
@@ -865,6 +1064,76 @@ if [ "$HOST_MODE" -eq 1 ]; then
       "$host_preflight_dir/native-smoke-cleanup.sh"
     /bin/cp "$HOST_CONSUMER_SOURCE/test-native-smoke-cleanup.sh" \
       "$host_preflight_dir/test-native-smoke-cleanup.sh"
+    core_wave_preflight_dir="$host_preflight_dir/core-wave"
+    /bin/mkdir -p "$core_wave_preflight_dir"
+    /usr/bin/ditto "$HOST_CORE_WAVE_BUILD/libfuturo_player.app" \
+      "$core_wave_preflight_dir/libfuturo_player.app"
+    /usr/bin/ditto "$HOST_CORE_WAVE_APP_BUNDLE" \
+      "$core_wave_preflight_dir/installed_macos_host.app"
+    for core_wave_artifact in host_tracer native_smoke_supervisor; do
+      /bin/cp "$HOST_CORE_WAVE_BUILD/$core_wave_artifact" \
+        "$core_wave_preflight_dir/$core_wave_artifact"
+    done
+    for core_wave_script in run-native-core-wave.sh \
+        native-app-bundle-preflight.sh native-smoke-cleanup.sh \
+        test-native-smoke-cleanup.sh; do
+      /bin/cp "$HOST_CONSUMER_SOURCE/$core_wave_script" \
+        "$core_wave_preflight_dir/$core_wave_script"
+    done
+    for core_wave_evidence in macos-host-core-wave-inventory.json \
+        macos-host-core-wave-headless.junit.xml \
+        macos-host-core-wave-headless.log \
+        macos-host-core-wave-headless.process-facts.txt \
+        macos-host-core-wave-bundle-preflight.txt; do
+      if [ ! -f "$SCRATCH/$core_wave_evidence" ]; then
+        echo "relocation consumer: core-wave preflight evidence is missing: $core_wave_evidence" >&2
+        exit 1
+      fi
+      sanitize_macos_host_evidence "$SCRATCH/$core_wave_evidence" \
+        "$core_wave_preflight_dir/$core_wave_evidence"
+    done
+    sanitize_macos_host_evidence "$CORE_WAVE_RESOLUTION" \
+      "$core_wave_preflight_dir/package-resolution.txt"
+    sanitize_macos_host_evidence "$CORE_WAVE_LINK_EVIDENCE" \
+      "$core_wave_preflight_dir/link-commands.txt"
+    sanitize_macos_host_evidence "$CORE_WAVE_INPUTS" \
+      "$core_wave_preflight_dir/inputs.txt"
+    if ! /usr/bin/codesign --verify --deep --strict \
+        "$core_wave_preflight_dir/libfuturo_player.app"; then
+      echo 'relocation consumer: copied core-wave preflight bundle no longer verifies' >&2
+      exit 1
+    fi
+    if ! /usr/bin/codesign --verify --deep --strict \
+        "$core_wave_preflight_dir/installed_macos_host.app"; then
+      echo 'relocation consumer: copied core-wave test bundle no longer verifies' >&2
+      exit 1
+    fi
+    core_wave_executable_name=$(/usr/libexec/PlistBuddy \
+      -c 'Print :CFBundleExecutable' \
+      "$core_wave_preflight_dir/libfuturo_player.app/Contents/Info.plist")
+    core_wave_executable_hash=$(/usr/bin/shasum -a 256 \
+      "$core_wave_preflight_dir/libfuturo_player.app/Contents/MacOS/$core_wave_executable_name" \
+      | awk '{print $1}')
+    core_wave_host_executable_name=$(/usr/libexec/PlistBuddy \
+      -c 'Print :CFBundleExecutable' \
+      "$core_wave_preflight_dir/installed_macos_host.app/Contents/Info.plist")
+    core_wave_host_executable_hash=$(/usr/bin/shasum -a 256 \
+      "$core_wave_preflight_dir/installed_macos_host.app/Contents/MacOS/$core_wave_host_executable_name" \
+      | awk '{print $1}')
+    printf 'format=libfuturo-core-wave-macos-host-preflight-v1\n' \
+      > "$core_wave_preflight_dir/summary.txt"
+    printf 'product=libfuturo_player.app\nexecutable=%s\nexecutable_sha256=sha256:%s\n' \
+      "$core_wave_executable_name" "$core_wave_executable_hash" \
+      >> "$core_wave_preflight_dir/summary.txt"
+    printf 'test_host=installed_macos_host.app\ntest_executable=%s\ntest_executable_sha256=sha256:%s\n' \
+      "$core_wave_host_executable_name" "$core_wave_host_executable_hash" \
+      >> "$core_wave_preflight_dir/summary.txt"
+    printf 'signature=valid\nrunner=run-native-core-wave.sh\nhost_tracer=host_tracer\nsupervisor=native_smoke_supervisor\n' \
+      >> "$core_wave_preflight_dir/summary.txt"
+    printf 'bundle_preflight=macos-host-core-wave-bundle-preflight.txt\n' \
+      >> "$core_wave_preflight_dir/summary.txt"
+    printf 'headless_tests=9/9-passed\npackage_resolution=package-resolution.txt\n' \
+      >> "$core_wave_preflight_dir/summary.txt"
     host_executable_name=$(/usr/libexec/PlistBuddy \
       -c 'Print :CFBundleExecutable' \
       "$host_preflight_dir/installed_macos_host.app/Contents/Info.plist")
@@ -890,8 +1159,11 @@ if [ "$HOST_MODE" -eq 1 ]; then
       >> "$host_preflight_dir/summary.txt"
     printf 'focused_smoke=/bin/sh run-native-smoke.sh installed_macos_host.app muhtari-fixture.a78 native_smoke_supervisor\n' \
       >> "$host_preflight_dir/summary.txt"
+    printf 'core_wave_preflight=core-wave/summary.txt\n' \
+      >> "$host_preflight_dir/summary.txt"
     printf 'retained_scratch=%s\n' "$SCRATCH" \
       >> "$host_preflight_dir/summary.txt"
+    printf 'macos-host-core-wave-preflight=passed\n' >> "$REPORT_TMP"
     HOST_REPORT_PUBLISHED=1
     KEEP_SCRATCH=1
     printf 'relocation consumer: no-launch macOS host preflight passed; evidence=%s/summary.txt\n' \
@@ -899,6 +1171,10 @@ if [ "$HOST_MODE" -eq 1 ]; then
     printf 'relocation consumer: one-smoke command: /bin/sh "%s/run-native-smoke.sh" "%s" "%s" "%s"\n' \
       "$HOST_CONSUMER_SOURCE" "$HOST_APP_BUNDLE" "$MUHTARI_FIXTURE_PATH" \
       "$HOST_CONSUMER_BUILD/native_smoke_supervisor"
+    printf 'relocation consumer: one core-wave journey: /bin/sh "%s/run-native-core-wave.sh" "%s/installed_macos_host.app" "%s/host_tracer" "%s/native_smoke_supervisor" "%s/native-core-wave-evidence"\n' \
+      "$core_wave_preflight_dir" "$core_wave_preflight_dir" \
+      "$core_wave_preflight_dir" "$core_wave_preflight_dir" \
+      "$core_wave_preflight_dir"
     exit 0
   fi
   if run_isolated_stage macos-host-inventory 30 ctest \
@@ -1161,144 +1437,6 @@ if [ "$HOST_MODE" -eq 1 ]; then
     "$(/usr/bin/shasum -a 256 "$HOST_EVIDENCE_TMP/ctest-process-facts.txt" | awk '{print $1}')" \
     >> "$REPORT_TMP"
 
-  CORE_WAVE_TEST_NAMES='product_bundle_boundary,product_bundle_boundary_controls,host_core_wave_save_store,host_sms_admission,host_core_wave_open_request,host_core_wave_input,host_core_wave_presentation,host_core_wave_save_restart,host_core_wave_keyboard,native_core_wave_admission'
-  CORE_WAVE_HEADLESS_REGEX='^(product_bundle_boundary|product_bundle_boundary_controls|host_core_wave_save_store|host_sms_admission|host_core_wave_open_request|host_core_wave_input|host_core_wave_presentation|host_core_wave_save_restart|host_core_wave_keyboard)$'
-  if run_isolated_stage macos-host-core-wave-configure 90 /usr/bin/env -i \
-      "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
-      "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
-      -S "$HOST_CONSUMER_SOURCE" -B "$HOST_CORE_WAVE_BUILD" \
-      -DLF_MACOS_HOST_SOURCE_ROOT="$HOST_CONSUMER_SOURCE/src/macos-host" \
-      -DLF_MACOS_HOST_PROJECT_ROOT="$HOST_CONSUMER_SOURCE" \
-      -DLF_MACOS_HOST_FORBIDDEN_CHECKOUT_ROOT="$ROOT_DIR" \
-      -DEXPECTED_INSTALL_PREFIX="$MOVED_PREFIX" \
-      -DMUHTARI_FIXTURE_PATH="$MUHTARI_FIXTURE_PATH" \
-      -DDMG_FIXTURE_PATH="$CORE_WAVE_DMG_FIXTURE" \
-      -DDMG_STOP_FIXTURE_PATH="$CORE_WAVE_DMG_FIXTURE" \
-      -DDMG_CGB_ONLY_FIXTURE_PATH="$CORE_WAVE_DMG_FIXTURE" \
-      -DDMG_AUDIO_FIXTURE_PATH="$CORE_WAVE_DMG_FIXTURE" \
-      -DMUHTARI_ORACLE_INCLUDE_DIR="$HOST_CONSUMER_SOURCE" \
-      -DLF_HOST_DUAL_PROFILE=ON \
-      -DLF_HOST_CORE_WAVE=ON \
-      -DLF_HOST_EXPERIMENTAL_NES=OFF \
-      -Dnesturbator_DIR="$AMBIENT_NESTURBATOR_DIR" \
-      -Dmuhtari_DIR="$AMBIENT_MUHTARI_DIR" \
-      -DCMAKE_PREFIX_PATH="$MOVED_PREFIX" \
-      -DCMAKE_FIND_ROOT_PATH="$MOVED_PREFIX" \
-      -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \
-      -DCMAKE_FIND_USE_CMAKE_ENVIRONMENT_PATH=FALSE \
-      -DCMAKE_FIND_USE_PACKAGE_ROOT_PATH=FALSE \
-      -DCMAKE_FIND_USE_PACKAGE_REGISTRY=FALSE \
-      -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=FALSE \
-      -DCMAKE_FIND_PACKAGE_NO_PACKAGE_REGISTRY=TRUE \
-      -DCMAKE_FIND_PACKAGE_NO_SYSTEM_PACKAGE_REGISTRY=TRUE \
-      -DCMAKE_BUILD_TYPE=Debug \
-      -DCMAKE_C_COMPILER="$CLANG_PATH" \
-      -DCMAKE_OBJC_COMPILER="$CLANG_PATH" \
-      -DCMAKE_OSX_ARCHITECTURES=arm64 \
-      -DCMAKE_OSX_SYSROOT="$SDK_PATH"; then
-    :
-  else
-    exit "$?"
-  fi
-  if run_isolated_stage macos-host-core-wave-build 300 /usr/bin/env -i \
-      "PATH=$TOOL_PATH" "HOME=$SCRATCH/home" "TMPDIR=$SCRATCH" \
-      "DEVELOPER_DIR=$DEVELOPER_DIR" "$CMAKE_BIN" \
-      --build "$HOST_CORE_WAVE_BUILD" --target installed_macos_host \
-      libfuturo_player product_app_supervisor host_tracer host_input \
-      host_dmg_battery_save native_smoke_supervisor --parallel 2; then
-    :
-  else
-    exit "$?"
-  fi
-  for notice in \
-      'Cogmaster|LICENSE' \
-      'Cogmaster|THIRD-PARTY-NOTICES.md' \
-      'Cogmaster|PROVENANCE-NOTE.md' \
-      'Genewhip|LICENSE' \
-      'Genewhip|SingleStepTests-LICENSE' \
-      'Genewhip|THIRD-PARTY-ymfm.txt'; do
-    notice_group=${notice%%|*}
-    notice_name=${notice#*|}
-    if ! cmp -s \
-        "$MOVED_PREFIX/share/licenses/$(printf '%s' "$notice_group" | tr '[:upper:]' '[:lower:]')/$notice_name" \
-        "$HOST_CORE_WAVE_BUILD/libfuturo_player.app/Contents/Resources/Notices/$notice_group/$notice_name"; then
-      echo "relocation consumer: signed product notice differs from moved SDK: $notice" >&2
-      exit 1
-    fi
-  done
-  CORE_WAVE_RESOLUTION="$HOST_CORE_WAVE_BUILD/core-wave-package-resolution.txt"
-  if [ ! -f "$CORE_WAVE_RESOLUTION" ] ||
-     ! grep -Fqx 'format=libfuturo-core-wave-resolution-v1' "$CORE_WAVE_RESOLUTION" ||
-     ! grep -Fqx 'cogmaster_target=cogmaster::cogmaster' "$CORE_WAVE_RESOLUTION" ||
-     ! grep -Fqx 'cogmaster_tag=v0.22.0' "$CORE_WAVE_RESOLUTION" ||
-     ! grep -Fqx 'cogmaster_commit=7a5bb696a76ed99ac884d094f76f92f6e4f2cd96' "$CORE_WAVE_RESOLUTION" ||
-     ! grep -Fqx 'genewhip_target=Genewhip::core' "$CORE_WAVE_RESOLUTION" ||
-     ! grep -Fqx 'genewhip_tag=v0.4.0' "$CORE_WAVE_RESOLUTION" ||
-     ! grep -Fqx 'genewhip_commit=089ee7caddb5231df26bae07ba3a0513c9785652' "$CORE_WAVE_RESOLUTION"; then
-    echo 'relocation consumer: exact core-wave package identity evidence is missing' >&2
-    exit 1
-  fi
-  CORE_WAVE_COGMASTER_REL=$(sed -n 's/^cogmaster_archive=//p' "$CORE_WAVE_RESOLUTION")
-  CORE_WAVE_GENEWHIP_REL=$(sed -n 's/^genewhip_archive=//p' "$CORE_WAVE_RESOLUTION")
-  case "$CORE_WAVE_COGMASTER_REL:$CORE_WAVE_GENEWHIP_REL" in
-    lib/*.a:lib/*.a) ;;
-    *) echo 'relocation consumer: package resolution emitted unsafe archive paths' >&2; exit 1 ;;
-  esac
-  CORE_WAVE_LINK_EVIDENCE="$SCRATCH/macos-host-core-wave-link-commands.txt"
-  : > "$CORE_WAVE_LINK_EVIDENCE"
-  for target in installed_macos_host libfuturo_player host_tracer; do
-    link_file="$HOST_CORE_WAVE_BUILD/CMakeFiles/$target.dir/link.txt"
-    if [ ! -f "$link_file" ] ||
-       ! grep -Fq "$MOVED_PREFIX/$CORE_WAVE_COGMASTER_REL" "$link_file" ||
-       ! grep -Fq "$MOVED_PREFIX/$CORE_WAVE_GENEWHIP_REL" "$link_file" ||
-       grep -Fq "$ROOT_DIR" "$link_file" ||
-       grep -Fq "$BUILD_DIR" "$link_file"; then
-      echo "relocation consumer: $target did not link both providers from the moved prefix only" >&2
-      exit 1
-    fi
-    printf 'target=%s\n' "$target" >> "$CORE_WAVE_LINK_EVIDENCE"
-    sed "s|$MOVED_PREFIX|<moved-prefix>|g" "$link_file" \
-      >> "$CORE_WAVE_LINK_EVIDENCE"
-  done
-  CORE_WAVE_INPUTS="$SCRATCH/macos-host-core-wave-inputs.txt"
-  printf 'format=libfuturo-core-wave-inputs-v1\n' > "$CORE_WAVE_INPUTS"
-  for input in cogmaster_sms_fixture.h cogmaster_sms_oracle.h \
-      cogmaster_gg_fixture.h cogmaster_gg_oracle.h genewhip_fixture.h \
-      genewhip_sram_fixture.h genewhip_oracle.h; do
-    if ! cmp -s "$ROOT_DIR/tests/installed-consumer/$input" \
-        "$HOST_CONSUMER_SOURCE/$input"; then
-      echo "relocation consumer: staged source fixture/oracle differs: $input" >&2
-      exit 1
-    fi
-    printf 'header=%s sha256:%s\n' "$input" \
-      "$(/usr/bin/shasum -a 256 "$HOST_CONSUMER_SOURCE/$input" | awk '{print $1}')" \
-      >> "$CORE_WAVE_INPUTS"
-  done
-  for input in cogmaster-v0.22.0-battery.sms cogmaster-v0.22.0-eeprom.gg; do
-    staged_input="$SCRATCH/installed-consumer/fixtures/$input"
-    printf 'fixture=%s bytes=%s sha256:%s\n' "$input" \
-      "$(wc -c < "$staged_input" | tr -d '[:space:]')" \
-      "$(/usr/bin/shasum -a 256 "$staged_input" | awk '{print $1}')" \
-      >> "$CORE_WAVE_INPUTS"
-  done
-  fixture_hash=$(/usr/bin/shasum -a 256 "$CORE_WAVE_DMG_FIXTURE" | awk '{print $1}')
-  printf 'fixture=generated-dmg-mbc1.gb bytes=32768 sha256:%s\n' \
-    "$fixture_hash" >> "$CORE_WAVE_INPUTS"
-  if run_isolated_stage macos-host-core-wave-inventory 30 ctest \
-      --test-dir "$HOST_CORE_WAVE_BUILD" --show-only=json-v1; then
-    /bin/cp "$SCRATCH/macos-host-core-wave-inventory.log" \
-      "$SCRATCH/macos-host-core-wave-inventory.json"
-  else
-    exit "$?"
-  fi
-  if run_isolated_stage macos-host-core-wave-headless 240 ctest \
-      --test-dir "$HOST_CORE_WAVE_BUILD" --output-on-failure --verbose \
-      --no-tests=error --stop-on-failure -R "$CORE_WAVE_HEADLESS_REGEX" \
-      --output-junit "$SCRATCH/macos-host-core-wave-headless.junit.xml"; then
-    :
-  else
-    exit "$?"
-  fi
   if run_bounded macos-host-core-wave-native 170 ctest \
       --test-dir "$HOST_CORE_WAVE_BUILD" --output-on-failure --verbose \
       --no-tests=error --stop-on-failure -R '^native_core_wave_admission$' \

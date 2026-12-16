@@ -188,6 +188,8 @@ done
 if ! /bin/sh "$SCRIPT_DIR/native-app-bundle-preflight.sh" \
     "$APP_BUNDLE" "$SCRATCH/bundle-preflight.txt"; then
   echo 'native core-wave admission: app bundle failed its no-launch preflight' >&2
+  /usr/bin/sed -n 's/^reason=/bundle-preflight-reason=/p' \
+    "$SCRATCH/bundle-preflight.txt" >&2
   exit 1
 fi
 /bin/sh "$SCRIPT_DIR/test-native-smoke-cleanup.sh" --protocol-only
@@ -197,7 +199,6 @@ exec 3<> "$SUPERVISOR_CONTROL"
 "$SUPERVISOR" "$SUPERVISOR_STATUS" "$APP_BUNDLE" -- \
   --test-core-wave-admission "$INVALID_FIXTURE" "$SMS_FIXTURE" \
   "$GG_FIXTURE" "$GENESIS_FIXTURE" "$SAVE_ROOT" "$CAPTURE_ACK_ROOT" \
-  --test-close-after-presentations 999999 \
   --test-result-file "$RESULT_FILE" <&3 &
 SUPERVISOR_PID=$!
 
@@ -250,6 +251,9 @@ while [ "$wait_attempt" -lt 1100 ] && [ ! -f "$RESULT_FILE" ]; do
       case "$smoke_supervisor_state" in
         terminated)
           echo 'native core-wave admission: app terminated without its result marker' >&2
+          if [ -f "$PROGRESS_FILE" ]; then
+            /usr/bin/grep -E '^(app-start:|core-wave-admission:)' "$PROGRESS_FILE" >&2 || true
+          fi
           exit 1
           ;;
         unknown)
