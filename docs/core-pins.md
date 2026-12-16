@@ -6,8 +6,9 @@ pin for Genesis. Both acquisition routes verify the release bytes and fail
 closed on a mismatch.
 
 Pin values live in `cmake/CorePins.cmake` (data only). When a profile is enabled,
-its pin, installed archive, receipt and notices contribute to the LibFuturo
-build identity because they determine the shipped package.
+its pin, installed archive, source receipt or publisher qualification, and
+notices contribute to the LibFuturo build identity because they determine the
+shipped package.
 
 | Core | Tag | Source commit | Archive | Archive sha256 |
 |------|-----|---------------|---------|----------------|
@@ -29,6 +30,18 @@ and is not needed: the commit pins source.
 The enabled Cogmaster package pins the extracted static library separately from
 the ZIP container: `lib/libcogmaster.a` has SHA-256
 `85923f8659e761db8bc2d42d96ead5a3373eddd00c566cab005c3a27ef96c16d`.
+
+The enabled Genewhip package likewise pins its extracted `libgenewhip_core.a`
+(`256bf043641195600c174f9f0f1e4792a7170e67d4c8c345544e6af7db6d4dbf`) and
+preserves the publisher's qualification JSON byte-for-byte
+(`312ac6a5f8e2d86ea9b65242a9a923d79278211827a6ded655da07c250bbfde4`). That
+receipt describes a local, clean-source SDK qualification for the pinned
+runtime content identity
+`ee27b28ad13665de641eb30cb51c55072358e1bea7c20e06be279a675f78bbd5`; it is
+not a hosted CI attestation, signature or notarization. The archive is a
+diagnostic release and the SDK install intentionally ships only the library,
+qualification bytes and required notices, not upstream diagnostic programs or
+ROM content.
 
 ## The Cogmaster receipt
 
@@ -56,6 +69,10 @@ The offline core identity tests run in `./scripts/check.sh`:
   `cogmaster_sms_oracle_controls`, and `cogmaster_sms_relocated`: the generated
   SMS fixture, independent upstream observations, three oracle mutations, and
   the same public suite through the moved installed package.
+- `genewhip_source`, `genewhip_reference`, `genewhip_output_faults`, and
+  `genewhip_relocated`: generated two-port Genesis playback and independent
+  direct-core observations, source-only output-loss controls, and the same
+  public suite through the moved installed package with active path denial.
 
 These prove internal consistency and rejection of wrong values. They do not
 prove upstream bytes. Only `scripts/verify-core-pins-online.sh` (manual, needs
@@ -78,7 +95,10 @@ and ymfm BSD-3-Clause texts byte-for-byte, plus the LibFuturo-authored
 `share/licenses/<core>` through the `lf_core_notices` component, which remains
 available for its independent notice check. An enabled Cogmaster install also
 includes its three notices in the ordinary default install beside the colocated
-archive and receipt. Disabled installs remain independent of Cogmaster.
+archive and receipt. An enabled Genewhip install carries its three notices,
+library and publisher qualification through the ordinary SDK install.
+Disabled packages expose neither optional core's target, identity metadata nor
+artifacts.
 
 ## Assumption A1 (unconfirmed)
 

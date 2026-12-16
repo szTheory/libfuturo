@@ -43,6 +43,17 @@ else()
   set(_package_gabbaboy_SOURCE_REVISION "")
 endif()
 
+set(_enabled_core_expectations "")
+foreach(_core IN ITEMS COGMASTER GENEWHIP)
+  file(STRINGS "${PACKAGE_SOURCE_BUILD}/CMakeCache.txt" _core_option
+    REGEX "^LIBFUTURO_ENABLE_${_core}:BOOL=ON$")
+  if(_core_option)
+    list(APPEND _enabled_core_expectations "-DEXPECTED_${_core}_ENABLED=ON")
+  else()
+    list(APPEND _enabled_core_expectations "-DEXPECTED_${_core}_ENABLED=OFF")
+  endif()
+endforeach()
+
 function(run_checked label timeout_seconds)
   execute_process(
     COMMAND ${ARGN}
@@ -68,6 +79,9 @@ function(run_core_identity_conflict core_name install_prefix expected_muhtari
     list(APPEND _gabbaboy_expected_args
       "-DEXPECTED_GABBABOY_VERSION=${_package_gabbaboy_VERSION}"
       "-DEXPECTED_GABBABOY_SOURCE_REVISION=${_package_gabbaboy_SOURCE_REVISION}")
+  endif()
+  if(expected_muhtari)
+    list(APPEND _gabbaboy_expected_args ${_enabled_core_expectations})
   endif()
   execute_process(
     COMMAND "${CMAKE_COMMAND}" -S "${_consumer_source}" -B "${_conflict_build}"
@@ -219,6 +233,7 @@ run_checked("enabled package configure from a pipe-containing prefix" 60
   "-DEXPECTED_GABBABOY_ENABLED=${_package_gabbaboy_enabled}"
   "-DEXPECTED_GABBABOY_VERSION=${_package_gabbaboy_VERSION}"
   "-DEXPECTED_GABBABOY_SOURCE_REVISION=${_package_gabbaboy_SOURCE_REVISION}"
+  ${_enabled_core_expectations}
   "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
   "-DCMAKE_OSX_ARCHITECTURES=${PACKAGE_OSX_ARCHITECTURES}"
   "-DCMAKE_OSX_SYSROOT=${PACKAGE_OSX_SYSROOT}")

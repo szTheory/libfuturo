@@ -391,5 +391,123 @@ if(libfuturo_COGMASTER_ENABLED)
   unset(_libfuturo_cogmaster_cmake_dir)
 endif()
 
+set(libfuturo_GENEWHIP_ENABLED "@LIBFUTURO_GENEWHIP_ENABLED@")
+set(libfuturo_GENEWHIP_TAG "@LIBFUTURO_GENEWHIP_TAG@")
+set(libfuturo_GENEWHIP_COMMIT "@LIBFUTURO_GENEWHIP_COMMIT@")
+set(libfuturo_GENEWHIP_ARCHIVE_NAME "@LIBFUTURO_GENEWHIP_ARCHIVE_NAME@")
+set(libfuturo_GENEWHIP_ARCHIVE_SHA256
+  "@LIBFUTURO_GENEWHIP_ARCHIVE_SHA256@")
+set(libfuturo_GENEWHIP_CHECKSUMS_SHA256
+  "@LIBFUTURO_GENEWHIP_CHECKSUMS_SHA256@")
+set(libfuturo_GENEWHIP_LIBRARY_SHA256
+  "@LIBFUTURO_GENEWHIP_LIBRARY_SHA256@")
+set(libfuturo_GENEWHIP_QUALIFICATION_SHA256
+  "@LIBFUTURO_GENEWHIP_QUALIFICATION_SHA256@")
+set(libfuturo_GENEWHIP_RUNTIME_CONTENT_IDENTITY
+  "@LIBFUTURO_GENEWHIP_RUNTIME_CONTENT_IDENTITY@")
+set(libfuturo_GENEWHIP_API_VERSION "@LIBFUTURO_GENEWHIP_API_VERSION@")
+set(libfuturo_GENEWHIP_ARCHIVE_RELATIVE_PATH
+  "@LIBFUTURO_GENEWHIP_ARCHIVE_RELATIVE_PATH@")
+set(libfuturo_GENEWHIP_QUALIFICATION_RELATIVE_PATH
+  "@LIBFUTURO_GENEWHIP_QUALIFICATION_RELATIVE_PATH@")
+set(libfuturo_GENEWHIP_LICENSE_RELATIVE_PATH
+  "@LIBFUTURO_GENEWHIP_LICENSE_RELATIVE_PATH@")
+set(libfuturo_GENEWHIP_SINGLESTEPTESTS_LICENSE_RELATIVE_PATH
+  "@LIBFUTURO_GENEWHIP_SINGLESTEPTESTS_LICENSE_RELATIVE_PATH@")
+set(libfuturo_GENEWHIP_YMFM_NOTICE_RELATIVE_PATH
+  "@LIBFUTURO_GENEWHIP_YMFM_NOTICE_RELATIVE_PATH@")
+set(_libfuturo_genewhip_cmake_dir
+  "@PACKAGE_LIBFUTURO_GENEWHIP_PACKAGE_CMAKE_DIR@")
+if(libfuturo_GENEWHIP_ENABLED)
+  if(NOT libfuturo_GENEWHIP_TAG STREQUAL "v0.4.0" OR
+     NOT libfuturo_GENEWHIP_COMMIT STREQUAL
+       "089ee7caddb5231df26bae07ba3a0513c9785652" OR
+     NOT libfuturo_GENEWHIP_ARCHIVE_NAME STREQUAL
+       "genewhip-0.4.0-sdk-diagnostic-darwin-arm64.tar.gz" OR
+     NOT libfuturo_GENEWHIP_ARCHIVE_SHA256 STREQUAL
+       "0c82b6fcff7bf2320913b1d9c0af2586775f841a05efa4d82c2eb8d1a7610b9f" OR
+     NOT libfuturo_GENEWHIP_CHECKSUMS_SHA256 STREQUAL
+       "db7c5a580c963f13e1d3142d43286fd25b0c0bb189f04eb6d2efc3c65d0612cb" OR
+     NOT libfuturo_GENEWHIP_LIBRARY_SHA256 STREQUAL
+       "256bf043641195600c174f9f0f1e4792a7170e67d4c8c345544e6af7db6d4dbf" OR
+     NOT libfuturo_GENEWHIP_QUALIFICATION_SHA256 STREQUAL
+       "312ac6a5f8e2d86ea9b65242a9a923d79278211827a6ded655da07c250bbfde4" OR
+     NOT libfuturo_GENEWHIP_RUNTIME_CONTENT_IDENTITY STREQUAL
+       "ee27b28ad13665de641eb30cb51c55072358e1bea7c20e06be279a675f78bbd5" OR
+     NOT libfuturo_GENEWHIP_API_VERSION STREQUAL "6" OR
+     NOT libfuturo_GENEWHIP_ARCHIVE_RELATIVE_PATH STREQUAL
+       "@LIBFUTURO_GENEWHIP_ARCHIVE_RELATIVE_PATH@" OR
+     NOT libfuturo_GENEWHIP_QUALIFICATION_RELATIVE_PATH STREQUAL
+       "@LIBFUTURO_GENEWHIP_QUALIFICATION_RELATIVE_PATH@" OR
+     NOT libfuturo_GENEWHIP_LICENSE_RELATIVE_PATH STREQUAL
+       "@LIBFUTURO_GENEWHIP_LICENSE_RELATIVE_PATH@" OR
+     NOT libfuturo_GENEWHIP_SINGLESTEPTESTS_LICENSE_RELATIVE_PATH STREQUAL
+       "@LIBFUTURO_GENEWHIP_SINGLESTEPTESTS_LICENSE_RELATIVE_PATH@" OR
+     NOT libfuturo_GENEWHIP_YMFM_NOTICE_RELATIVE_PATH STREQUAL
+       "@LIBFUTURO_GENEWHIP_YMFM_NOTICE_RELATIVE_PATH@")
+    set(libfuturo_FOUND FALSE)
+    set(libfuturo_NOT_FOUND_MESSAGE
+      "Installed Genewhip identity differs from the exact enabled package")
+    return()
+  endif()
+
+  set(_libfuturo_genewhip_pinned_files
+    "${libfuturo_GENEWHIP_ARCHIVE_RELATIVE_PATH}|${libfuturo_GENEWHIP_LIBRARY_SHA256}"
+    "${libfuturo_GENEWHIP_QUALIFICATION_RELATIVE_PATH}|${libfuturo_GENEWHIP_QUALIFICATION_SHA256}"
+    "${libfuturo_GENEWHIP_LICENSE_RELATIVE_PATH}|@LF_GENEWHIP_LICENSE_SHA256@"
+    "${libfuturo_GENEWHIP_SINGLESTEPTESTS_LICENSE_RELATIVE_PATH}|@LF_GENEWHIP_SINGLESTEPTESTS_LICENSE_SHA256@"
+    "${libfuturo_GENEWHIP_YMFM_NOTICE_RELATIVE_PATH}|@LF_GENEWHIP_YMFM_NOTICE_SHA256@")
+  foreach(_pinned_file IN LISTS _libfuturo_genewhip_pinned_files)
+    string(REPLACE "|" ";" _pinned_parts "${_pinned_file}")
+    list(GET _pinned_parts 0 _pinned_relative_path)
+    list(GET _pinned_parts 1 _pinned_expected_sha256)
+    _libfuturo_validate_pinned_file("${PACKAGE_PREFIX_DIR}"
+      "${_pinned_relative_path}" "${_pinned_expected_sha256}"
+      _pinned_valid _pinned_message)
+    if(NOT _pinned_valid)
+      set(libfuturo_FOUND FALSE)
+      set(libfuturo_NOT_FOUND_MESSAGE "${_pinned_message}")
+      return()
+    endif()
+  endforeach()
+
+  if(NOT TARGET Genewhip::core)
+    add_library(Genewhip::core STATIC IMPORTED GLOBAL)
+    set_target_properties(Genewhip::core PROPERTIES
+      IMPORTED_LOCATION
+        "${PACKAGE_PREFIX_DIR}/${libfuturo_GENEWHIP_ARCHIVE_RELATIVE_PATH}")
+  endif()
+  set(Genewhip_FOUND TRUE)
+  set(Genewhip_API_VERSION "6")
+  set(Genewhip_SOURCE_REVISION "${libfuturo_GENEWHIP_COMMIT}")
+  _libfuturo_validate_colocated_archive(Genewhip::core
+    "${_libfuturo_genewhip_cmake_dir}" genewhip_core
+    _libfuturo_genewhip_identity_valid _libfuturo_genewhip_identity_message)
+  if(NOT _libfuturo_genewhip_identity_valid)
+    set(libfuturo_FOUND FALSE)
+    set(libfuturo_NOT_FOUND_MESSAGE
+      "${_libfuturo_genewhip_identity_message}")
+    return()
+  endif()
+elseif(libfuturo_GENEWHIP_TAG OR libfuturo_GENEWHIP_COMMIT OR
+       libfuturo_GENEWHIP_ARCHIVE_NAME OR
+       libfuturo_GENEWHIP_ARCHIVE_SHA256 OR
+       libfuturo_GENEWHIP_CHECKSUMS_SHA256 OR
+       libfuturo_GENEWHIP_LIBRARY_SHA256 OR
+       libfuturo_GENEWHIP_QUALIFICATION_SHA256 OR
+       libfuturo_GENEWHIP_RUNTIME_CONTENT_IDENTITY OR
+       libfuturo_GENEWHIP_API_VERSION OR
+       libfuturo_GENEWHIP_ARCHIVE_RELATIVE_PATH OR
+       libfuturo_GENEWHIP_QUALIFICATION_RELATIVE_PATH OR
+       libfuturo_GENEWHIP_LICENSE_RELATIVE_PATH OR
+       libfuturo_GENEWHIP_SINGLESTEPTESTS_LICENSE_RELATIVE_PATH OR
+       libfuturo_GENEWHIP_YMFM_NOTICE_RELATIVE_PATH)
+  set(libfuturo_FOUND FALSE)
+  set(libfuturo_NOT_FOUND_MESSAGE
+    "Disabled installed package exposes a Genewhip profile or dependency")
+  return()
+endif()
+unset(_libfuturo_genewhip_cmake_dir)
+
 include("${CMAKE_CURRENT_LIST_DIR}/libfuturoTargets.cmake")
 check_required_components(libfuturo)

@@ -238,6 +238,12 @@ if(LIBFUTURO_ENABLE_GENEWHIP)
   string(JSON _genewhip_qualification_source ERROR_VARIABLE
     _genewhip_qualification_source_error GET
     "${_genewhip_qualification_json}" source_revision)
+  string(JSON _genewhip_qualification_source_state ERROR_VARIABLE
+    _genewhip_qualification_source_state_error GET
+    "${_genewhip_qualification_json}" source_state)
+  string(JSON _genewhip_qualification_runtime_identity ERROR_VARIABLE
+    _genewhip_qualification_runtime_identity_error GET
+    "${_genewhip_qualification_json}" runtime_content_identity)
   string(JSON _genewhip_qualification_publication ERROR_VARIABLE
     _genewhip_qualification_publication_error GET
     "${_genewhip_qualification_json}" publication)
@@ -250,6 +256,9 @@ if(LIBFUTURO_ENABLE_GENEWHIP)
   string(JSON _genewhip_qualification_smoke_source ERROR_VARIABLE
     _genewhip_qualification_smoke_source_error GET
     "${_genewhip_qualification_json}" smoke source_revision)
+  string(JSON _genewhip_qualification_smoke_source_state ERROR_VARIABLE
+    _genewhip_qualification_smoke_source_state_error GET
+    "${_genewhip_qualification_json}" smoke source_state)
   string(JSON _genewhip_qualification_smoke_inventory ERROR_VARIABLE
     _genewhip_qualification_smoke_inventory_error GET
     "${_genewhip_qualification_json}" smoke inventory)
@@ -262,10 +271,13 @@ if(LIBFUTURO_ENABLE_GENEWHIP)
      _genewhip_qualification_archive_sha_error OR
      _genewhip_qualification_version_error OR
      _genewhip_qualification_source_error OR
+     _genewhip_qualification_source_state_error OR
+     _genewhip_qualification_runtime_identity_error OR
      _genewhip_qualification_publication_error OR
      _genewhip_qualification_smoke_outcome_error OR
      _genewhip_qualification_smoke_digest_error OR
      _genewhip_qualification_smoke_source_error OR
+     _genewhip_qualification_smoke_source_state_error OR
      _genewhip_qualification_smoke_inventory_error OR
      _genewhip_qualification_smoke_relocated_error OR
      NOT _genewhip_qualification_api STREQUAL LF_GENEWHIP_API_VERSION OR
@@ -274,11 +286,15 @@ if(LIBFUTURO_ENABLE_GENEWHIP)
      NOT _genewhip_qualification_archive_sha STREQUAL LF_GENEWHIP_ARCHIVE_SHA256 OR
      NOT _genewhip_qualification_version STREQUAL "0.4.0" OR
      NOT _genewhip_qualification_source STREQUAL LF_GENEWHIP_COMMIT OR
+     NOT _genewhip_qualification_source_state STREQUAL "clean" OR
+     NOT _genewhip_qualification_runtime_identity STREQUAL
+       "ee27b28ad13665de641eb30cb51c55072358e1bea7c20e06be279a675f78bbd5" OR
      NOT _genewhip_qualification_publication STREQUAL
        "not published; local exact-byte 0.4.0 qualification" OR
      NOT _genewhip_qualification_smoke_outcome STREQUAL "pass" OR
      NOT _genewhip_qualification_smoke_digest STREQUAL LF_GENEWHIP_ARCHIVE_SHA256 OR
      NOT _genewhip_qualification_smoke_source STREQUAL LF_GENEWHIP_COMMIT OR
+     NOT _genewhip_qualification_smoke_source_state STREQUAL "clean" OR
      NOT _genewhip_qualification_smoke_inventory STREQUAL "exact" OR
      NOT _genewhip_qualification_smoke_relocated)
     message(FATAL_ERROR
@@ -308,6 +324,12 @@ if(LIBFUTURO_ENABLE_GENEWHIP)
   string(JSON _genewhip_metadata_source ERROR_VARIABLE
     _genewhip_metadata_source_error GET "${_genewhip_metadata_json}"
     source_revision)
+  string(JSON _genewhip_metadata_source_state ERROR_VARIABLE
+    _genewhip_metadata_source_state_error GET "${_genewhip_metadata_json}"
+    source_state)
+  string(JSON _genewhip_metadata_runtime_identity ERROR_VARIABLE
+    _genewhip_metadata_runtime_identity_error GET "${_genewhip_metadata_json}"
+    runtime_content_identity)
   string(JSON _genewhip_metadata_architecture ERROR_VARIABLE
     _genewhip_metadata_architecture_error GET "${_genewhip_metadata_json}"
     architecture)
@@ -316,10 +338,15 @@ if(LIBFUTURO_ENABLE_GENEWHIP)
   if(NOT _genewhip_library_sha256 STREQUAL LF_GENEWHIP_LIBRARY_SHA256 OR
      _genewhip_metadata_api_error OR _genewhip_metadata_version_error OR
      _genewhip_metadata_source_error OR
+     _genewhip_metadata_source_state_error OR
+     _genewhip_metadata_runtime_identity_error OR
      _genewhip_metadata_architecture_error OR _genewhip_metadata_system_error OR
      NOT _genewhip_metadata_api STREQUAL LF_GENEWHIP_API_VERSION OR
      NOT _genewhip_metadata_version STREQUAL "0.4.0" OR
      NOT _genewhip_metadata_source STREQUAL LF_GENEWHIP_COMMIT OR
+     NOT _genewhip_metadata_source_state STREQUAL "clean" OR
+     NOT _genewhip_metadata_runtime_identity STREQUAL
+       _genewhip_qualification_runtime_identity OR
      NOT _genewhip_metadata_architecture STREQUAL "arm64" OR
      NOT _genewhip_metadata_system STREQUAL "Darwin")
     message(FATAL_ERROR
@@ -1166,7 +1193,7 @@ function(lf_compute_build_fingerprint target_name result_var)
 
   if("src/genewhip_adapter.c" IN_LIST _source_labels)
     lf_build_fingerprint_record(_records "selection/genewhip"
-      "enabled;tag=${LF_GENEWHIP_TAG};commit=${LF_GENEWHIP_COMMIT};archive=${LF_GENEWHIP_ARCHIVE_SHA256};qualification=${LF_GENEWHIP_QUALIFICATION_SHA256};installed-library=${_genewhip_library_sha256};api=${LF_GENEWHIP_API_VERSION};profile=genewhip-ntsc-v1;configuration=genewhip-va3-ntsc-u-linear;adapter-api=1;adapter-behavior=2")
+      "enabled;tag=${LF_GENEWHIP_TAG};commit=${LF_GENEWHIP_COMMIT};archive=${LF_GENEWHIP_ARCHIVE_SHA256};checksums=${LF_GENEWHIP_CHECKSUMS_SHA256};qualification=${LF_GENEWHIP_QUALIFICATION_SHA256};installed-library=${_genewhip_library_sha256};runtime=${_genewhip_qualification_runtime_identity};license=${LF_GENEWHIP_LICENSE_SHA256};singlestep-tests=${LF_GENEWHIP_SINGLESTEPTESTS_LICENSE_SHA256};ymfm=${LF_GENEWHIP_YMFM_NOTICE_SHA256};api=${LF_GENEWHIP_API_VERSION};profile=genewhip-ntsc-v1;configuration=genewhip-va3-ntsc-u-linear;adapter-api=1;adapter-behavior=2")
     list(APPEND _fingerprint_files
       cmake/CorePins.cmake
       tests/installed-consumer/genewhip.c
@@ -1381,6 +1408,8 @@ set(LIBFUTURO_GABBABOY_CONFIGURED_SOURCE_REVISION
 
 set(LIBFUTURO_COGMASTER_PACKAGE_CMAKE_DIR
   "${CMAKE_INSTALL_LIBDIR}/cmake/cogmaster")
+set(LIBFUTURO_GENEWHIP_PACKAGE_CMAKE_DIR
+  "${CMAKE_INSTALL_LIBDIR}/cmake/genewhip")
 if(LIBFUTURO_ENABLE_COGMASTER)
   set(LIBFUTURO_COGMASTER_ENABLED TRUE)
   set(LIBFUTURO_COGMASTER_TAG "${LF_COGMASTER_TAG}")
@@ -1422,6 +1451,41 @@ else()
       RECEIPT_RELATIVE_PATH LICENSE_RELATIVE_PATH NOTICES_RELATIVE_PATH
       PROVENANCE_RELATIVE_PATH RECEIPT_SHA256)
     set("LIBFUTURO_COGMASTER_${_cogmaster_package_value}" "")
+  endforeach()
+endif()
+if(LIBFUTURO_ENABLE_GENEWHIP)
+  set(LIBFUTURO_GENEWHIP_ENABLED TRUE)
+  set(LIBFUTURO_GENEWHIP_TAG "${LF_GENEWHIP_TAG}")
+  set(LIBFUTURO_GENEWHIP_COMMIT "${LF_GENEWHIP_COMMIT}")
+  set(LIBFUTURO_GENEWHIP_ARCHIVE_NAME "${LF_GENEWHIP_ARCHIVE_NAME}")
+  set(LIBFUTURO_GENEWHIP_ARCHIVE_SHA256 "${LF_GENEWHIP_ARCHIVE_SHA256}")
+  set(LIBFUTURO_GENEWHIP_CHECKSUMS_SHA256
+    "${LF_GENEWHIP_CHECKSUMS_SHA256}")
+  set(LIBFUTURO_GENEWHIP_LIBRARY_SHA256 "${_genewhip_library_sha256}")
+  set(LIBFUTURO_GENEWHIP_QUALIFICATION_SHA256
+    "${LF_GENEWHIP_QUALIFICATION_SHA256}")
+  set(LIBFUTURO_GENEWHIP_RUNTIME_CONTENT_IDENTITY
+    "${_genewhip_qualification_runtime_identity}")
+  set(LIBFUTURO_GENEWHIP_API_VERSION "${LF_GENEWHIP_API_VERSION}")
+  set(LIBFUTURO_GENEWHIP_ARCHIVE_RELATIVE_PATH
+    "${CMAKE_INSTALL_LIBDIR}/libgenewhip_core.a")
+  set(LIBFUTURO_GENEWHIP_QUALIFICATION_RELATIVE_PATH
+    "${CMAKE_INSTALL_DATADIR}/libfuturo/genewhip/${LF_GENEWHIP_QUALIFICATION_NAME}")
+  set(LIBFUTURO_GENEWHIP_LICENSE_RELATIVE_PATH
+    "${CMAKE_INSTALL_DATADIR}/licenses/genewhip/LICENSE")
+  set(LIBFUTURO_GENEWHIP_SINGLESTEPTESTS_LICENSE_RELATIVE_PATH
+    "${CMAKE_INSTALL_DATADIR}/licenses/genewhip/SingleStepTests-LICENSE")
+  set(LIBFUTURO_GENEWHIP_YMFM_NOTICE_RELATIVE_PATH
+    "${CMAKE_INSTALL_DATADIR}/licenses/genewhip/THIRD-PARTY-ymfm.txt")
+else()
+  set(LIBFUTURO_GENEWHIP_ENABLED FALSE)
+  foreach(_genewhip_package_value IN ITEMS TAG COMMIT ARCHIVE_SHA256
+      ARCHIVE_NAME CHECKSUMS_SHA256 LIBRARY_SHA256 QUALIFICATION_SHA256
+      RUNTIME_CONTENT_IDENTITY API_VERSION
+      ARCHIVE_RELATIVE_PATH QUALIFICATION_RELATIVE_PATH
+      LICENSE_RELATIVE_PATH SINGLESTEPTESTS_LICENSE_RELATIVE_PATH
+      YMFM_NOTICE_RELATIVE_PATH)
+    set("LIBFUTURO_GENEWHIP_${_genewhip_package_value}" "")
   endforeach()
 endif()
 set(LIBFUTURO_MUHTARI_CONFIGURED_API_REVISION
@@ -1484,6 +1548,7 @@ configure_package_config_file(
   INSTALL_DESTINATION "${_libfuturo_cmake_dir}"
   PATH_VARS LIBFUTURO_NESTURBATOR_CMAKE_DIR LIBFUTURO_MUHTARI_CMAKE_DIR
     LIBFUTURO_GABBABOY_CMAKE_DIR LIBFUTURO_COGMASTER_PACKAGE_CMAKE_DIR
+    LIBFUTURO_GENEWHIP_PACKAGE_CMAKE_DIR
 )
 write_basic_package_version_file(
   "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfigVersion.cmake"
@@ -1524,6 +1589,18 @@ if(LIBFUTURO_ENABLE_COGMASTER)
       notices/cogmaster/THIRD-PARTY-NOTICES.md
       notices/cogmaster/PROVENANCE-NOTE.md
     DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/cogmaster")
+endif()
+
+if(LIBFUTURO_ENABLE_GENEWHIP)
+  install(FILES "${_genewhip_sdk_root}/lib/libgenewhip_core.a"
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+  install(FILES "${_genewhip_qualification}"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/libfuturo/genewhip")
+  install(FILES
+      notices/genewhip/LICENSE
+      notices/genewhip/SingleStepTests-LICENSE
+      notices/genewhip/THIRD-PARTY-ymfm.txt
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/genewhip")
 endif()
 
 if(LIBFUTURO_ENABLE_MUHTARI)
@@ -1759,7 +1836,8 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_GENEWHIP)
   target_compile_options(genewhip_source_consumer PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
   add_required_consumer_test(genewhip_source genewhip_source_consumer)
-  set_tests_properties(genewhip_source PROPERTIES LABELS "genewhip-profile")
+  set_tests_properties(genewhip_source PROPERTIES
+    LABELS "genewhip-profile")
 
   add_executable(genewhip_reference
     tests/genewhip_reference.c
@@ -1810,6 +1888,20 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_GENEWHIP)
   add_required_consumer_test(genewhip_output_faults genewhip_output_faults)
   set_tests_properties(genewhip_output_faults PROPERTIES
     LABELS "genewhip-profile")
+
+  add_test(
+    NAME genewhip_relocated
+    COMMAND /bin/bash
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer/relocate-genewhip.sh"
+      "${CMAKE_BINARY_DIR}")
+  file(APPEND "${_required_tests}" "genewhip_relocated\n")
+  file(APPEND "${_required_targets}" "libfuturo\n")
+  set_tests_properties(genewhip_relocated PROPERTIES
+    LABELS "genewhip-profile;genewhip-installed"
+    # The isolated stage shares the existing bounded 480s supervisor window,
+    # leaving time for its process-tree cleanup and final report.
+    TIMEOUT 600
+    RUN_SERIAL TRUE)
 endif()
 
 if(BUILD_TESTING AND NOT LIBFUTURO_ENABLE_GENEWHIP)
@@ -3033,6 +3125,7 @@ add_test(
     "-DMUHTARI_ARCHIVE=${_muhtari_archive_argument}"
     "-DLIBFUTURO_GABBABOY_ENABLED=${LIBFUTURO_ENABLE_GABBABOY}"
     "-DLIBFUTURO_COGMASTER_ENABLED=${LIBFUTURO_ENABLE_COGMASTER}"
+    "-DLIBFUTURO_GENEWHIP_ENABLED=${LIBFUTURO_ENABLE_GENEWHIP}"
     "-DGABBABOY_SOURCE_DIR=${gabbaboy_SOURCE_DIR}"
     "-DGABBABOY_REVISION=${_gabbaboy_verified_revision}"
     "-DGABBABOY_ARCHIVE=${_gabbaboy_archive_argument}"
@@ -3050,7 +3143,7 @@ endif()
 set(_normal_libfuturo_expected_units 3)
 foreach(_normal_adapter_enabled IN ITEMS
     LIBFUTURO_ENABLE_MUHTARI LIBFUTURO_ENABLE_GABBABOY
-    LIBFUTURO_ENABLE_COGMASTER)
+    LIBFUTURO_ENABLE_COGMASTER LIBFUTURO_ENABLE_GENEWHIP)
   if(${_normal_adapter_enabled})
     math(EXPR _normal_libfuturo_expected_units
       "${_normal_libfuturo_expected_units} + 1")

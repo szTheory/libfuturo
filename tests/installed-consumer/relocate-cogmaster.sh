@@ -18,6 +18,7 @@ if [[ "${1:-}" == --consumer-stage ]]; then
   scratch=${13}
   install_libdir=${14}
   install_datadir=${15}
+  genewhip_enabled=${16}
   start_total=$(date +%s)
   clean_path="$(dirname "$cmake_bin"):$(dirname "$compiler"):/usr/bin:/bin:/usr/sbin:/sbin"
   generator_args=()
@@ -57,6 +58,7 @@ if [[ "${1:-}" == --consumer-stage ]]; then
     -DEXPECTED_MUHTARI_API_REVISION=7
     -DEXPECTED_GABBABOY_ENABLED=ON
     -DEXPECTED_COGMASTER_ENABLED=ON
+    "-DEXPECTED_GENEWHIP_ENABLED=$genewhip_enabled"
     "${install_layout_args[@]}"
     -DLIBFUTURO_COGMASTER_SMS_ONLY=ON
     -DCMAKE_BUILD_TYPE=Debug
@@ -322,6 +324,8 @@ for expected in \
 done
 
 archive="$build_dir/_deps/cogmaster-v0.22.0/cogmaster-library-macos-arm64.zip"
+genewhip_enabled=$(sed -n 's/^LIBFUTURO_ENABLE_GENEWHIP:BOOL=//p' \
+  "$build_dir/CMakeCache.txt")
 library="$build_dir/_deps/cogmaster-v0.22.0/verified/lib/libcogmaster.a"
 receipt="$build_dir/cogmaster-v0.22.0-receipt.json"
 install_libdir=$(sed -n 's/^CMAKE_INSTALL_LIBDIR:[^=]*=//p' \
@@ -515,7 +519,7 @@ if run_isolated_stage cogmaster-relocated 480 /bin/bash "$stage_script" \
     --consumer-stage "$consumer_source" "$consumer_build" "$moved_prefix" \
     "$original_prefix" "$compiler" "$sdk" "$cmake_bin" "$ctest_bin" \
     "$generator" "$make_program" "$root_dir" "$build_dir" "$scratch" \
-    "$install_libdir" "$install_datadir"; then
+    "$install_libdir" "$install_datadir" "${genewhip_enabled:-OFF}"; then
   :
 else
   stage_status=$?

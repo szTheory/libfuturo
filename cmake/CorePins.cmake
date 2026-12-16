@@ -1,9 +1,9 @@
 # Pinned upstream core identities for Cogmaster and Genewhip. Data only: plain
 # set() lines, no logic. cmake/CheckCorePins.cmake validates and compares them.
 #
-# This file is not part of the build fingerprint on purpose: it is pin data, not
-# a core input, and nothing links either core yet. Phases 24 and 26 consume it
-# to fetch, verify and link the cores. Bump a pin with scripts/verify-core-pins-online.sh
+# Pin data itself is not fingerprinted. Enabled profiles fingerprint the exact
+# release container, extracted library, qualification and notices they consume.
+# Phases 24 and 26 fetch, verify and link these cores. Bump a pin with scripts/verify-core-pins-online.sh
 # and the steps in docs/core-pins.md, updating this file, the receipt and the
 # notice digests together.
 #
@@ -46,7 +46,9 @@ set(LF_GENEWHIP_LIBRARY_SHA256
   "256bf043641195600c174f9f0f1e4792a7170e67d4c8c345544e6af7db6d4dbf")
 set(LF_GENEWHIP_CHECKSUMS_SHA256
   "db7c5a580c963f13e1d3142d43286fd25b0c0bb189f04eb6d2efc3c65d0612cb")
-# Genewhip publishes its own qualification asset; LibFuturo authors no receipt for it.
+# Genewhip publishes its own qualification asset; LibFuturo preserves its bytes
+# and authors no replacement receipt. The extracted static-library digest is
+# pinned because that exact derivative is linked and shipped.
 set(LF_GENEWHIP_QUALIFICATION_NAME
   "genewhip-0.4.0-sdk-diagnostic-darwin-arm64.tar.gz.qualification.json")
 set(LF_GENEWHIP_QUALIFICATION_SHA256

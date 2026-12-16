@@ -123,6 +123,17 @@ if(DEFINED LIBFUTURO_PRELOADED_CORE_CONFLICT)
     set_target_properties(cogmaster::cogmaster PROPERTIES
       IMPORTED_CONFIGURATIONS DEBUG
       IMPORTED_LOCATION_DEBUG "${_foreign_core_archive}")
+  elseif(LIBFUTURO_PRELOADED_CORE_CONFLICT STREQUAL "genewhip")
+    if(NOT EXPECTED_GENEWHIP_ENABLED)
+      message(FATAL_ERROR
+        "Genewhip target conflict requires an enabled installed package")
+    endif()
+    set(_foreign_core_archive "${_foreign_core_dir}/libgenewhip_core.a")
+    file(WRITE "${_foreign_core_archive}" "foreign Genewhip archive\n")
+    add_library(Genewhip::core STATIC IMPORTED GLOBAL)
+    set_target_properties(Genewhip::core PROPERTIES
+      IMPORTED_CONFIGURATIONS DEBUG
+      IMPORTED_LOCATION_DEBUG "${_foreign_core_archive}")
   else()
     message(FATAL_ERROR
       "unsupported preloaded core conflict '${LIBFUTURO_PRELOADED_CORE_CONFLICT}'")
@@ -142,6 +153,8 @@ if(DEFINED LIBFUTURO_PRELOADED_CORE_CONFLICT)
   endif()
   if(LIBFUTURO_PRELOADED_CORE_CONFLICT STREQUAL "cogmaster")
     set(_expected_conflicting_target "cogmaster::cogmaster")
+  elseif(LIBFUTURO_PRELOADED_CORE_CONFLICT STREQUAL "genewhip")
+    set(_expected_conflicting_target "Genewhip::core")
   elseif(LIBFUTURO_PRELOADED_CORE_CONFLICT MATCHES "^gabbaboy-")
     set(_expected_conflicting_target "GabbaBoy::core")
   else()
@@ -166,6 +179,8 @@ file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/muhtari-config.cmake"
   "message(FATAL_ERROR \"Muhtari package redirect was incorrectly selected\")\n")
 file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/gabbaboy-config.cmake"
   "message(FATAL_ERROR \"GabbaBoy package redirect was incorrectly selected\")\n")
+file(WRITE "${CMAKE_FIND_PACKAGE_REDIRECTS_DIR}/genewhip-config.cmake"
+  "message(FATAL_ERROR \"Genewhip package redirect was incorrectly selected\")\n")
 if(DEFINED LIBFUTURO_FOREIGN_GABBABOY_DIR)
   set(GabbaBoy_DIR "${LIBFUTURO_FOREIGN_GABBABOY_DIR}")
 endif()
@@ -183,8 +198,12 @@ if(DEFINED LIBFUTURO_EXPECTED_PACKAGE_REJECTION)
     message(FATAL_ERROR
       "package mutation was rejected by the wrong check: '${libfuturo_NOT_FOUND_MESSAGE}', expected '${LIBFUTURO_EXPECTED_PACKAGE_REJECTION}'")
   endif()
+  if(NOT DEFINED LIBFUTURO_PACKAGE_MUTATION_MARKER OR
+     LIBFUTURO_PACKAGE_MUTATION_MARKER STREQUAL "")
+    set(LIBFUTURO_PACKAGE_MUTATION_MARKER cogmaster_package_mutation)
+  endif()
   message(STATUS
-    "cogmaster_package_mutation: rejected='${LIBFUTURO_EXPECTED_PACKAGE_REJECTION}' result=pass")
+    "${LIBFUTURO_PACKAGE_MUTATION_MARKER}: rejected='${LIBFUTURO_EXPECTED_PACKAGE_REJECTION}' result=pass")
   return()
 else()
   find_package(libfuturo CONFIG REQUIRED
@@ -413,6 +432,82 @@ elseif(libfuturo_COGMASTER_ENABLED OR TARGET cogmaster::cogmaster OR
     "disabled installed package exposed a Cogmaster profile or dependency")
 endif()
 
+set(_genewhip_resolution
+  "genewhip-enabled=${libfuturo_GENEWHIP_ENABLED}\n")
+if(libfuturo_GENEWHIP_ENABLED)
+  if(DEFINED EXPECTED_GENEWHIP_ENABLED AND NOT EXPECTED_GENEWHIP_ENABLED)
+    message(FATAL_ERROR
+      "installed package enabled Genewhip unexpectedly")
+  endif()
+  if(NOT TARGET Genewhip::core OR NOT Genewhip_FOUND OR
+     NOT libfuturo_GENEWHIP_TAG STREQUAL "v0.4.0" OR
+     NOT libfuturo_GENEWHIP_COMMIT STREQUAL
+       "089ee7caddb5231df26bae07ba3a0513c9785652" OR
+     NOT libfuturo_GENEWHIP_ARCHIVE_NAME STREQUAL
+       "genewhip-0.4.0-sdk-diagnostic-darwin-arm64.tar.gz" OR
+     NOT libfuturo_GENEWHIP_ARCHIVE_SHA256 STREQUAL
+       "0c82b6fcff7bf2320913b1d9c0af2586775f841a05efa4d82c2eb8d1a7610b9f" OR
+     NOT libfuturo_GENEWHIP_LIBRARY_SHA256 STREQUAL
+       "256bf043641195600c174f9f0f1e4792a7170e67d4c8c345544e6af7db6d4dbf" OR
+     NOT libfuturo_GENEWHIP_QUALIFICATION_SHA256 STREQUAL
+       "312ac6a5f8e2d86ea9b65242a9a923d79278211827a6ded655da07c250bbfde4" OR
+     NOT libfuturo_GENEWHIP_RUNTIME_CONTENT_IDENTITY STREQUAL
+       "ee27b28ad13665de641eb30cb51c55072358e1bea7c20e06be279a675f78bbd5" OR
+     NOT Genewhip_API_VERSION STREQUAL "6" OR
+     NOT Genewhip_SOURCE_REVISION STREQUAL
+       "089ee7caddb5231df26bae07ba3a0513c9785652")
+    message(FATAL_ERROR
+      "installed Genewhip publisher, archive, runtime or target identity differs")
+  endif()
+  imported_location(Genewhip::core _genewhip_archive)
+  assert_under_prefix("${_genewhip_archive}" "Genewhip archive")
+  file(SHA256 "${_genewhip_archive}" _genewhip_archive_sha256)
+  if(NOT _genewhip_archive_sha256 STREQUAL
+     libfuturo_GENEWHIP_LIBRARY_SHA256)
+    message(FATAL_ERROR "installed Genewhip archive digest differs")
+  endif()
+  foreach(_genewhip_relative_path IN ITEMS
+      "${libfuturo_GENEWHIP_QUALIFICATION_RELATIVE_PATH}"
+      "${libfuturo_GENEWHIP_LICENSE_RELATIVE_PATH}"
+      "${libfuturo_GENEWHIP_SINGLESTEPTESTS_LICENSE_RELATIVE_PATH}"
+      "${libfuturo_GENEWHIP_YMFM_NOTICE_RELATIVE_PATH}")
+    assert_under_prefix("${_expected_prefix}/${_genewhip_relative_path}"
+      "Genewhip qualification or notice")
+  endforeach()
+  file(SHA256
+    "${_expected_prefix}/${libfuturo_GENEWHIP_QUALIFICATION_RELATIVE_PATH}"
+    _genewhip_qualification_sha256)
+  if(NOT _genewhip_qualification_sha256 STREQUAL
+     libfuturo_GENEWHIP_QUALIFICATION_SHA256)
+    message(FATAL_ERROR "installed Genewhip publisher qualification digest differs")
+  endif()
+  file(READ
+    "${_expected_prefix}/${libfuturo_GENEWHIP_QUALIFICATION_RELATIVE_PATH}"
+    _genewhip_qualification_json)
+  string(JSON _genewhip_installed_release GET
+    "${_genewhip_qualification_json}" release_version)
+  string(JSON _genewhip_installed_source GET
+    "${_genewhip_qualification_json}" source_revision)
+  string(JSON _genewhip_installed_api GET
+    "${_genewhip_qualification_json}" api_version)
+  string(JSON _genewhip_installed_runtime GET
+    "${_genewhip_qualification_json}" runtime_content_identity)
+  if(NOT _genewhip_installed_release STREQUAL "0.4.0" OR
+     NOT _genewhip_installed_source STREQUAL libfuturo_GENEWHIP_COMMIT OR
+     NOT _genewhip_installed_api STREQUAL "6" OR
+     NOT _genewhip_installed_runtime STREQUAL
+       libfuturo_GENEWHIP_RUNTIME_CONTENT_IDENTITY)
+    message(FATAL_ERROR
+      "installed Genewhip publisher qualification fields differ")
+  endif()
+  file(RELATIVE_PATH _genewhip_archive_relative "${_expected_prefix}"
+    "${_genewhip_archive}")
+  set(_genewhip_resolution
+    "${_genewhip_resolution}genewhip-tag=${libfuturo_GENEWHIP_TAG}\ngenewhip-commit=${libfuturo_GENEWHIP_COMMIT}\ngenewhip-library=${_genewhip_archive_relative}\ngenewhip-library-sha256=${_genewhip_archive_sha256}\ngenewhip-qualification=${libfuturo_GENEWHIP_QUALIFICATION_RELATIVE_PATH}\ngenewhip-qualification-sha256=${_genewhip_qualification_sha256}\ngenewhip-notices=3\n")
+elseif(DEFINED EXPECTED_GENEWHIP_ENABLED AND EXPECTED_GENEWHIP_ENABLED)
+  message(FATAL_ERROR "installed package did not enable Genewhip as expected")
+endif()
+
 get_target_property(_public_includes libfuturo::libfuturo
   INTERFACE_INCLUDE_DIRECTORIES)
 set(_public_include "")
@@ -443,7 +538,28 @@ file(WRITE "${CMAKE_BINARY_DIR}/package-resolution.txt"
   "public-include=${_public_include_relative}\n"
   "${_muhtari_resolution}"
   "${_gabbaboy_resolution}"
-  "${_cogmaster_resolution}")
+  "${_cogmaster_resolution}"
+  "${_genewhip_resolution}")
+
+option(LIBFUTURO_GENEWHIP_ONLY
+  "Build only the public relocated Genewhip proof" OFF)
+if(LIBFUTURO_GENEWHIP_ONLY)
+  if(NOT EXPECTED_GENEWHIP_ENABLED OR NOT libfuturo_GENEWHIP_ENABLED OR
+     NOT TARGET Genewhip::core)
+    message(FATAL_ERROR
+      "Genewhip installed consumer requires the exact enabled package")
+  endif()
+  add_executable(genewhip_installed_consumer genewhip.c sha256.c)
+  target_link_libraries(genewhip_installed_consumer PRIVATE
+    libfuturo::libfuturo)
+  target_compile_options(genewhip_installed_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME genewhip_installed
+    COMMAND "$<TARGET_FILE:genewhip_installed_consumer>")
+  set_tests_properties(genewhip_installed PROPERTIES
+    TIMEOUT 60)
+  return()
+endif()
 
 option(LIBFUTURO_COGMASTER_SMS_ONLY
   "Build only the public relocated Cogmaster SMS, Game Gear, and battery proofs" OFF)
@@ -521,6 +637,11 @@ if(LIBFUTURO_CONSUMER_PACKAGE_ONLY)
     message(FATAL_ERROR
       "default installed package exposed a Cogmaster target or profile")
   endif()
+  if(EXPECTED_GENEWHIP_ENABLED OR libfuturo_GENEWHIP_ENABLED OR
+     TARGET Genewhip::core OR Genewhip_FOUND)
+    message(FATAL_ERROR
+      "default installed package exposed a Genewhip target or profile")
+  endif()
   foreach(_forbidden IN ITEMS
       "${_expected_prefix}/include/muhtari.h"
       "${_expected_prefix}/${EXPECTED_INSTALL_LIBDIR}/libmuhtari.a"
@@ -532,7 +653,10 @@ if(LIBFUTURO_CONSUMER_PACKAGE_ONLY)
       "${_expected_prefix}/${EXPECTED_INSTALL_DATADIR}/licenses/gabbaboy"
       "${_expected_prefix}/${EXPECTED_INSTALL_LIBDIR}/libcogmaster.a"
       "${_expected_prefix}/${EXPECTED_INSTALL_DATADIR}/libfuturo/cogmaster"
-      "${_expected_prefix}/${EXPECTED_INSTALL_DATADIR}/licenses/cogmaster")
+      "${_expected_prefix}/${EXPECTED_INSTALL_DATADIR}/licenses/cogmaster"
+      "${_expected_prefix}/${EXPECTED_INSTALL_LIBDIR}/libgenewhip_core.a"
+      "${_expected_prefix}/${EXPECTED_INSTALL_DATADIR}/libfuturo/genewhip"
+      "${_expected_prefix}/${EXPECTED_INSTALL_DATADIR}/licenses/genewhip")
     if(EXISTS "${_forbidden}")
       message(FATAL_ERROR
         "default installed package contains an optional core artifact: ${_forbidden}")
@@ -540,7 +664,7 @@ if(LIBFUTURO_CONSUMER_PACKAGE_ONLY)
   endforeach()
   get_target_property(_base_link_requirements libfuturo::libfuturo
     INTERFACE_LINK_LIBRARIES)
-  if(_base_link_requirements MATCHES "[Mm]uhtari|[Gg]abba[Bb]oy|[Cc]ogmaster")
+  if(_base_link_requirements MATCHES "[Mm]uhtari|[Gg]abba[Bb]oy|[Cc]ogmaster|[Gg]enewhip")
     message(FATAL_ERROR
       "default installed package links an optional core dependency: ${_base_link_requirements}")
   endif()

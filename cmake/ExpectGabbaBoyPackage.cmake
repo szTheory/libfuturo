@@ -84,6 +84,7 @@ function(configure_consumer label prefix build)
     "-DEXPECTED_MUHTARI_VERSION=${_package_muhtari_VERSION}"
     "-DEXPECTED_MUHTARI_SOURCE_REVISION=${_package_muhtari_SOURCE_REVISION}"
     -DEXPECTED_GABBABOY_ENABLED=ON
+    ${_enabled_core_expectations}
     -DEXPECTED_GABBABOY_VERSION=0.3.0
     -DEXPECTED_GABBABOY_SOURCE_REVISION=a3f3390451f9a893aa47475f15a722ada86daaa6
     -DLIBFUTURO_CONSUMER_GABBABOY_ONLY=ON
@@ -129,6 +130,17 @@ else()
   set(_package_muhtari_VERSION "")
   set(_package_muhtari_SOURCE_REVISION "")
 endif()
+
+set(_enabled_core_expectations "")
+foreach(_core IN ITEMS COGMASTER GENEWHIP)
+  file(STRINGS "${PACKAGE_SOURCE_BUILD}/CMakeCache.txt" _core_option
+    REGEX "^LIBFUTURO_ENABLE_${_core}:BOOL=ON$")
+  if(_core_option)
+    list(APPEND _enabled_core_expectations "-DEXPECTED_${_core}_ENABLED=ON")
+  else()
+    list(APPEND _enabled_core_expectations "-DEXPECTED_${_core}_ENABLED=OFF")
+  endif()
+endforeach()
 
 file(STRINGS "${PACKAGE_SOURCE_BUILD}/CMakeCache.txt" _gabbaboy_source_line
   REGEX "^GabbaBoy_SOURCE_DIR:STATIC=")
@@ -228,6 +240,8 @@ if(MODE STREQUAL "modes")
     "-DEXPECTED_INSTALL_PREFIX=${_default_prefix}"
     -DEXPECTED_MUHTARI_ENABLED=OFF
     -DEXPECTED_GABBABOY_ENABLED=OFF
+    -DEXPECTED_COGMASTER_ENABLED=OFF
+    -DEXPECTED_GENEWHIP_ENABLED=OFF
     -DLIBFUTURO_CONSUMER_PACKAGE_ONLY=ON
     "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
     "-DCMAKE_OSX_ARCHITECTURES=${PACKAGE_OSX_ARCHITECTURES}"
@@ -281,6 +295,7 @@ if(MODE STREQUAL "modes")
       "-DEXPECTED_MUHTARI_VERSION=${_package_muhtari_VERSION}"
       "-DEXPECTED_MUHTARI_SOURCE_REVISION=${_package_muhtari_SOURCE_REVISION}"
       -DEXPECTED_GABBABOY_ENABLED=ON
+      ${_enabled_core_expectations}
       "-DLIBFUTURO_PRELOADED_CORE_CONFLICT=${_conflict}"
       -DCMAKE_BUILD_TYPE=Debug
       "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
@@ -324,6 +339,7 @@ foreach(_missing IN ITEMS archive config)
     "-DEXPECTED_MUHTARI_VERSION=${_package_muhtari_VERSION}"
     "-DEXPECTED_MUHTARI_SOURCE_REVISION=${_package_muhtari_SOURCE_REVISION}"
     -DEXPECTED_GABBABOY_ENABLED=ON
+    ${_enabled_core_expectations}
     -DEXPECTED_GABBABOY_VERSION=0.3.0
     -DEXPECTED_GABBABOY_SOURCE_REVISION=a3f3390451f9a893aa47475f15a722ada86daaa6
     -DLIBFUTURO_CONSUMER_GABBABOY_ONLY=ON

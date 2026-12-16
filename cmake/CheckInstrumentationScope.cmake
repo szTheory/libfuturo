@@ -549,6 +549,11 @@ function(run_actual)
       src/cogmaster_adapter.c "${PROJECT_SOURCE_DIR}" FALSE)
     math(EXPR _libfuturo_units "${_libfuturo_units} + 1")
   endif()
+  if(LIBFUTURO_GENEWHIP_ENABLED)
+    assert_unit_record("${_json}" "${_record_count}" libfuturo
+      src/genewhip_adapter.c "${PROJECT_SOURCE_DIR}" FALSE)
+    math(EXPR _libfuturo_units "${_libfuturo_units} + 1")
+  endif()
   assert_target_record_count("${_json}" "${_record_count}" libfuturo
     "${_libfuturo_units}")
   assert_no_normal_compile_sanitizers("${_json}" "${_record_count}")

@@ -321,6 +321,10 @@ osx_sysroot=$(sed -n 's/^CMAKE_OSX_SYSROOT:[^=]*=//p' \
   "$build_dir/CMakeCache.txt" | head -n 1)
 osx_deployment_target=$(sed -n 's/^CMAKE_OSX_DEPLOYMENT_TARGET:[^=]*=//p' \
   "$build_dir/CMakeCache.txt" | head -n 1)
+cogmaster_enabled=$(sed -n 's/^LIBFUTURO_ENABLE_COGMASTER:BOOL=//p' \
+  "$build_dir/CMakeCache.txt")
+genewhip_enabled=$(sed -n 's/^LIBFUTURO_ENABLE_GENEWHIP:BOOL=//p' \
+  "$build_dir/CMakeCache.txt")
 compiler_version=$("$c_compiler" --version | head -n 1)
 for cache_key in CMAKE_TOOLCHAIN_FILE CMAKE_C_COMPILER_TARGET \
     CMAKE_CROSSCOMPILING_EMULATOR; do
@@ -566,6 +570,7 @@ cmake_bin=$1; ctest_bin=$2; consumer_source=$3; consumer_build=$4
 moved_prefix=$5; ambient_prefix=$6; c_compiler=$7
 osx_architectures=$8; osx_sysroot=$9; deployment_target=${10}
 route_mode=${11}
+cogmaster_enabled=${12}; genewhip_enabled=${13}
 "$cmake_bin" -S "$consumer_source" -B "$consumer_build" \
   -DEXPECTED_MUHTARI_ENABLED=ON \
   -DEXPECTED_MUHTARI_API_REVISION=7 \
@@ -574,6 +579,8 @@ route_mode=${11}
   -DEXPECTED_GABBABOY_ENABLED=ON \
   -DEXPECTED_GABBABOY_VERSION=0.3.0 \
   -DEXPECTED_GABBABOY_SOURCE_REVISION=a3f3390451f9a893aa47475f15a722ada86daaa6 \
+  "-DEXPECTED_COGMASTER_ENABLED=$cogmaster_enabled" \
+  "-DEXPECTED_GENEWHIP_ENABLED=$genewhip_enabled" \
   -DLIBFUTURO_CONSUMER_GABBABOY_ONLY=ON \
   "-DEXPECTED_INSTALL_PREFIX=$moved_prefix" \
   "-DLIBFUTURO_FOREIGN_GABBABOY_DIR=$ambient_prefix/lib/cmake/GabbaBoy" \
@@ -743,7 +750,8 @@ run_isolated_stage gabbaboy-downstream 1200 /bin/sh \
   "$scratch/downstream-stage.sh" "$cmake_bin" "$ctest_bin" \
   "$consumer_source" "$consumer_build" "$moved_prefix" \
   "$ambient_prefix" "$c_compiler" "$osx_architectures" \
-  "$osx_sysroot" "$osx_deployment_target" "$route_mode"
+  "$osx_sysroot" "$osx_deployment_target" "$route_mode" \
+  "${cogmaster_enabled:-OFF}" "${genewhip_enabled:-OFF}"
 stage_elapsed=$(( $(date +%s) - stage_started ))
 
 normalized_log="$scratch/normalized-ctest.log"
