@@ -121,16 +121,18 @@ if [[ "${1:-}" == --consumer-stage ]]; then
   fi
   ctest_elapsed=$(( $(date +%s) - ctest_start ))
   expected_installed_tests=(
-    'Test #1: cogmaster_sms_installed'
-    'Test #2: cogmaster_sms_installed_oracle_controls'
-    'Test #3: cogmaster_gg_installed'
-    'Test #4: cogmaster_battery_installed_contract'
-    'Test #5: cogmaster_battery_installed'
+    cogmaster_sms_installed
+    cogmaster_sms_installed_oracle_controls
+    cogmaster_gg_installed
+    cogmaster_battery_installed_contract
+    cogmaster_battery_installed
   )
   for expected_test in "${expected_installed_tests[@]}"; do
-    if ! grep -Fq "$expected_test" "$scratch/consumer-ctest.log"; then
+    result_pattern="^[[:space:]]*[0-9]+/5[[:space:]]+Test[[:space:]]+#[[:space:]]*[0-9]+:[[:space:]]+${expected_test}[[:space:]]+\.+[[:space:]]+Passed([[:space:]]|$)"
+    passed_count=$(grep -Ec "$result_pattern" "$scratch/consumer-ctest.log" || true)
+    if [[ "$passed_count" != 1 ]]; then
       cat "$scratch/consumer-ctest.log" >&2
-      echo "relocated consumer: installed test was missing: $expected_test" >&2
+      echo "relocated consumer: expected one passed result for $expected_test" >&2
       exit 28
     fi
   done
