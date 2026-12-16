@@ -30,6 +30,8 @@ int main(void) {
 #include <time.h>
 
 #include "sha256.h"
+#include "installed-consumer/cogmaster_gg_fixture.h"
+#include "installed-consumer/cogmaster_gg_oracle.h"
 #include "installed-consumer/cogmaster_sms_fixture.h"
 
 #define LF_COGMASTER_REFERENCE_FRAMES 14U
@@ -619,7 +621,288 @@ done:
   return success;
 }
 
-int main(void) {
+enum {
+  gg_reference_width = 160,
+  gg_reference_height = 144,
+  gg_reference_audio_frames = 802,
+  gg_reference_observations = 5,
+};
+
+typedef struct gg_reference_observation {
+  const char *name;
+  uint32_t start;
+  uint32_t frames;
+} gg_reference_observation;
+
+static int run_gg_direct_frame(cogmaster *machine, uint32_t start,
+                               uint16_t pixels[gg_reference_width *
+                                               gg_reference_height],
+                               int16_t samples[gg_reference_audio_frames * 2],
+                               cogmaster_frame *frame_out,
+                               cogmaster_audio *audio_out) {
+  cogmaster_input input = {.size = (uint32_t)sizeof(input), .start = start};
+  cogmaster_run_result run = {.size = (uint32_t)sizeof(run)};
+  cogmaster_frame frame = {.size = (uint32_t)sizeof(frame),
+                           .pixels = pixels,
+                           .pitch_bytes =
+                               gg_reference_width * (uint32_t)sizeof(pixels[0]),
+                           .flags = 0U};
+  cogmaster_audio audio = {.size = (uint32_t)sizeof(audio),
+                           .samples = samples,
+                           .capacity = gg_reference_audio_frames};
+  if (cogmaster_set_input(machine, &input) != COGMASTER_STATUS_OK ||
+      cogmaster_run_frame(machine, &run) != COGMASTER_STATUS_OK ||
+      run.stop != COGMASTER_STOP_FRAME ||
+      cogmaster_get_frame(machine, &frame) != COGMASTER_STATUS_OK ||
+      cogmaster_get_audio(machine, &audio) != COGMASTER_STATUS_OK ||
+      audio.channels != 2U || audio.dropped != 0U ||
+      (audio.written != 801U && audio.written != 802U)) {
+    return 0;
+  }
+  *frame_out = frame;
+  *audio_out = audio;
+  return 1;
+}
+
+static int run_game_gear_reference(void) {
+  static const gg_reference_observation schedule[gg_reference_observations] = {
+      {"released", 0U, 1U}, {"pressed", 1U, 2U}, {"held", 1U, 1U},
+      {"released-again", 0U, 2U}, {"repressed", 1U, 2U}};
+  uint8_t rom[LF_COGMASTER_GG_FIXTURE_ROM_BYTES];
+  uint8_t rom_digest[32];
+  uint8_t video[gg_reference_width * gg_reference_height * 3U];
+  uint8_t video_digest[32];
+  uint8_t pcm_digest[32];
+  uint16_t pixels[gg_reference_width * gg_reference_height];
+  int16_t samples[gg_reference_audio_frames * 2];
+  cogmaster *machine = NULL;
+  cogmaster_config config = {.size = (uint32_t)sizeof(config)};
+  cogmaster_media media = {.size = (uint32_t)sizeof(media)};
+  cogmaster_info info = {.size = (uint32_t)sizeof(info)};
+  cogmaster_cart_info cart = {.size = (uint32_t)sizeof(cart)};
+  cogmaster_frame frame = {0};
+  cogmaster_audio audio = {0};
+  uint64_t started_ns = 0U;
+  uint64_t finished_ns = 0U;
+  const size_t rom_size =
+      lf_build_cogmaster_gg_fixture(rom, sizeof(rom));
+  if (rom_size != sizeof(rom) ||
+      !lf_sha256_bytes(rom, rom_size, rom_digest) ||
+      memcmp(rom_digest, lf_cogmaster_gg_oracle_rom_sha256,
+             sizeof(rom_digest)) != 0 ||
+      cogmaster_probe(rom, rom_size, &cart) != COGMASTER_STATUS_OK ||
+      cart.image_size != sizeof(rom) ||
+      cart.header_at != LF_COGMASTER_GG_FIXTURE_HEADER_OFFSET ||
+      cart.checksum_ok != 1U || cart.region_code != 6U ||
+      cart.rom_size_code != 11U) {
+    (void)fprintf(stderr,
+                  "cogmaster_gg_reference: generated cartridge check failed "
+                  "header=%x checksum=%u expected=%04x stored=%02x%02x "
+                  "region=%u size=%u\n",
+                  cart.header_at, (unsigned int)cart.checksum_ok,
+                  (unsigned int)cart.checksum,
+                  (unsigned int)rom[LF_COGMASTER_GG_FIXTURE_HEADER_OFFSET + 11U],
+                  (unsigned int)rom[LF_COGMASTER_GG_FIXTURE_HEADER_OFFSET + 10U],
+                  (unsigned int)cart.region_code,
+                  (unsigned int)cart.rom_size_code);
+    return 0;
+  }
+  config.allocator.alloc = reference_allocate;
+  config.allocator.free = reference_deallocate;
+  if (cogmaster_create(&config, &machine) != COGMASTER_STATUS_OK ||
+      machine == NULL) {
+    (void)fprintf(stderr, "cogmaster_gg_reference: create failed\n");
+    return 0;
+  }
+  media.image = rom;
+  media.image_size = rom_size;
+  media.machine = COGMASTER_MACHINE_GG;
+  media.region = COGMASTER_REGION_EXPORT;
+  media.tv = COGMASTER_TV_NTSC;
+  media.video_mode = COGMASTER_VIDEO_GG;
+  media.fm = COGMASTER_FM_OFF;
+  if (cogmaster_load(machine, &media) != COGMASTER_STATUS_OK ||
+      cogmaster_get_info(machine, &info) != COGMASTER_STATUS_OK ||
+      info.machine != COGMASTER_MACHINE_GG ||
+      info.region != COGMASTER_REGION_EXPORT ||
+      info.tv != COGMASTER_TV_NTSC ||
+      info.video_mode != COGMASTER_VIDEO_GG || info.fm != COGMASTER_FM_OFF ||
+      info.crop_w != gg_reference_width ||
+      info.crop_h != gg_reference_height || info.field_w != 256U ||
+      info.field_h != 192U || info.audio_channels != 2U ||
+      info.fps_num != UINT32_C(1640625) ||
+      info.fps_den != UINT32_C(27379)) {
+    (void)cogmaster_destroy(machine);
+    (void)fprintf(stderr, "cogmaster_gg_reference: load/info failed\n");
+    return 0;
+  }
+  (void)printf("cogmaster_gg_reference: fixture bytes=%zu cart=%u/%u/%u "
+               "info crop=%ux%u field=%ux%u audio=%u rom_sha256=",
+               rom_size, (unsigned int)cart.region_code,
+               (unsigned int)cart.rom_size_code,
+               (unsigned int)cart.checksum_ok, info.crop_w, info.crop_h,
+               info.field_w, info.field_h, info.audio_channels);
+  print_digest(rom_digest);
+  (void)putchar('\n');
+
+  started_ns = monotonic_nanoseconds();
+  if (started_ns == 0U) {
+    (void)cogmaster_destroy(machine);
+    return 0;
+  }
+  for (uint32_t warmup = 0U; warmup < 6U; ++warmup) {
+    if (!run_gg_direct_frame(machine, 0U, pixels, samples, &frame, &audio)) {
+      (void)cogmaster_destroy(machine);
+      (void)fprintf(stderr,
+                    "cogmaster_gg_reference: warmup frame %u failed\n",
+                    warmup);
+      return 0;
+    }
+  }
+  for (size_t observation = 0U; observation < gg_reference_observations;
+       ++observation) {
+    uint8_t canonical_pcm[gg_reference_audio_frames * 2U * sizeof(int16_t)];
+    size_t pcm_bytes = 0U;
+    for (uint32_t repeat = 0U; repeat < schedule[observation].frames; ++repeat) {
+      if (!run_gg_direct_frame(machine, schedule[observation].start, pixels,
+                               samples, &frame, &audio)) {
+        (void)cogmaster_destroy(machine);
+        (void)fprintf(stderr,
+                      "cogmaster_gg_reference: observation %s frame failed\n",
+                      schedule[observation].name);
+        return 0;
+      }
+    }
+    if (frame.x != 48U || frame.y != 24U || frame.w != 160U ||
+        frame.h != 144U || frame.field_h != 192U) {
+      (void)cogmaster_destroy(machine);
+      (void)fprintf(stderr,
+                    "cogmaster_gg_reference: crop mismatch observation=%s "
+                    "rect=%u,%u %ux%u field=%u\n",
+                    schedule[observation].name, frame.x, frame.y, frame.w,
+                    frame.h, frame.field_h);
+      return 0;
+    }
+    if (pixels[0] != UINT16_C(0x00F0) ||
+        pixels[gg_reference_width - 1U] != UINT16_C(0x0F00) ||
+        pixels[64U * gg_reference_width + 80U] !=
+            (schedule[observation].start != 0U ? UINT16_C(0x00F0)
+                                                : UINT16_C(0x000F))) {
+      (void)cogmaster_destroy(machine);
+      (void)fprintf(stderr,
+                    "cogmaster_gg_reference: Start guest marker mismatch "
+                    "observation=%s\n",
+                    schedule[observation].name);
+      return 0;
+    }
+    for (size_t pixel = 0U; pixel < (size_t)gg_reference_width *
+                                    (size_t)gg_reference_height;
+         ++pixel) {
+      const uint16_t value = pixels[pixel];
+      video[pixel * 3U] = (uint8_t)((value & UINT16_C(0x000F)) * 17U);
+      video[pixel * 3U + 1U] =
+          (uint8_t)(((value >> 4U) & UINT16_C(0x000F)) * 17U);
+      video[pixel * 3U + 2U] =
+          (uint8_t)(((value >> 8U) & UINT16_C(0x000F)) * 17U);
+    }
+    if (!lf_sha256_bytes(video, sizeof(video), video_digest)) {
+      (void)cogmaster_destroy(machine);
+      return 0;
+    }
+    for (size_t scalar = 0U; scalar < (size_t)audio.written * 2U;
+         ++scalar) {
+      const uint16_t bits = (uint16_t)samples[scalar];
+      canonical_pcm[pcm_bytes++] = (uint8_t)(bits & UINT16_C(0x00FF));
+      canonical_pcm[pcm_bytes++] = (uint8_t)(bits >> 8U);
+    }
+    if (!lf_sha256_bytes(canonical_pcm, pcm_bytes, pcm_digest)) {
+      (void)cogmaster_destroy(machine);
+      return 0;
+    }
+    if ((size_t)audio.written * 2U !=
+            lf_cogmaster_gg_oracle_audio_sample_counts[observation]) {
+      (void)cogmaster_destroy(machine);
+      (void)fprintf(stderr,
+                    "cogmaster_gg_reference: sample-count mismatch "
+                    "observation=%s actual=%zu expected=%u\n",
+                    schedule[observation].name,
+                    (size_t)audio.written * 2U,
+                    (unsigned int)lf_cogmaster_gg_oracle_audio_sample_counts[
+                        observation]);
+      return 0;
+    }
+    if (memcmp(video_digest,
+               lf_cogmaster_gg_oracle_video_sha256[observation],
+               sizeof(video_digest)) != 0) {
+      (void)cogmaster_destroy(machine);
+      (void)fprintf(stderr,
+                    "cogmaster_gg_reference: video SHA-256 mismatch "
+                    "observation=%s\n",
+                    schedule[observation].name);
+      return 0;
+    }
+    if (memcmp(pcm_digest, lf_cogmaster_gg_oracle_pcm_sha256[observation],
+               sizeof(pcm_digest)) != 0) {
+      (void)cogmaster_destroy(machine);
+      (void)fprintf(stderr,
+                    "cogmaster_gg_reference: PCM SHA-256 mismatch "
+                    "observation=%s\n",
+                    schedule[observation].name);
+      return 0;
+    }
+    {
+      int channels_differ = 0;
+      for (size_t scalar = 0U; scalar < (size_t)audio.written * 2U;
+           scalar += 2U) {
+        if (samples[scalar] != samples[scalar + 1U]) {
+          channels_differ = 1;
+          break;
+        }
+      }
+      if (channels_differ == 0) {
+        (void)cogmaster_destroy(machine);
+        (void)fprintf(stderr,
+                      "cogmaster_gg_reference: stereo channels are identical "
+                      "observation=%s\n",
+                      schedule[observation].name);
+        return 0;
+      }
+    }
+    (void)printf("cogmaster_gg_reference: observation=%s start=%u "
+                 "samples=%zu left=%d right=%d markers=%04x,%04x,%04x "
+                 "video_sha256=",
+                 schedule[observation].name,
+                 (unsigned int)schedule[observation].start,
+                 (size_t)audio.written * 2U, samples[0], samples[1],
+                 (unsigned int)pixels[0],
+                 (unsigned int)pixels[gg_reference_width - 1U],
+                 (unsigned int)pixels[64U * gg_reference_width + 80U]);
+    print_digest(video_digest);
+    (void)printf(" pcm_sha256=");
+    print_digest(pcm_digest);
+    (void)putchar('\n');
+  }
+  finished_ns = monotonic_nanoseconds();
+  if (finished_ns <= started_ns) {
+    (void)cogmaster_destroy(machine);
+    return 0;
+  }
+  (void)printf("cogmaster_gg_reference: direct_observations=%u "
+               "elapsed_ns=%llu result=pass\n",
+               (unsigned int)gg_reference_observations,
+               (unsigned long long)(finished_ns - started_ns));
+  (void)cogmaster_destroy(machine);
+  return 1;
+}
+
+int main(int argc, char **argv) {
+  if (argc == 2 && strcmp(argv[1], "--gg") == 0) {
+    return run_game_gear_reference() ? EXIT_SUCCESS : EXIT_FAILURE;
+  }
+  if (argc != 1) {
+    (void)fprintf(stderr, "cogmaster_sms_reference: unexpected arguments\n");
+    return EXIT_FAILURE;
+  }
   uint8_t unsupported_gg_rom[LF_COGMASTER_SMS_UNSUPPORTED_GG_BYTES];
   uint8_t rom[LF_COGMASTER_SMS_FIXTURE_ROM_BYTES];
   uint8_t video[LF_COGMASTER_REFERENCE_VIDEO_BYTES];

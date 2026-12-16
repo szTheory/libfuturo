@@ -38,31 +38,78 @@
 #define LF_COGMASTER_EXPECTED_LIBRARY_PATCH LF_COGMASTER_PIN_LIBRARY_PATCH
 #endif
 
-#define LF_COGMASTER_VIDEO_WIDTH 256U
-#define LF_COGMASTER_VIDEO_HEIGHT 192U
+#define LF_COGMASTER_MAX_VIDEO_WIDTH 256U
+#define LF_COGMASTER_MAX_VIDEO_HEIGHT 192U
 #define LF_COGMASTER_MAX_FIELD_HEIGHT 240U
 #define LF_COGMASTER_AUDIO_RATE 48000U
 #define LF_COGMASTER_MAX_AUDIO_FRAMES 802U
 #define LF_COGMASTER_FIRST_AUDIO_FRAMES 801U
+#define LF_COGMASTER_MAX_AUDIO_CHANNELS 2U
+#define LF_COGMASTER_MAX_AUDIO_SCALARS \
+  (LF_COGMASTER_MAX_AUDIO_FRAMES * LF_COGMASTER_MAX_AUDIO_CHANNELS)
 #define LF_COGMASTER_MAX_ROM_BODY_BYTES ((size_t)1024U * 1024U)
 #define LF_COGMASTER_COPIER_HEADER_BYTES ((size_t)512U)
 #define LF_COGMASTER_MAX_CONTENT_BYTES \
   (LF_COGMASTER_MAX_ROM_BODY_BYTES + LF_COGMASTER_COPIER_HEADER_BYTES)
-#define LF_COGMASTER_VIDEO_ROW_BYTES \
-  ((size_t)LF_COGMASTER_VIDEO_WIDTH * (size_t)3U)
-#define LF_COGMASTER_VIDEO_BYTES \
-  (LF_COGMASTER_VIDEO_ROW_BYTES * (size_t)LF_COGMASTER_VIDEO_HEIGHT)
 #define LF_COGMASTER_NATIVE_FRAME_BYTES \
-  ((size_t)LF_COGMASTER_VIDEO_WIDTH * \
+  ((size_t)LF_COGMASTER_MAX_VIDEO_WIDTH * \
    (size_t)LF_COGMASTER_MAX_FIELD_HEIGHT * sizeof(uint16_t))
-#define LF_COGMASTER_INPUT_MASK UINT32_C(0x0003F3F3)
+#define LF_COGMASTER_MAX_VIDEO_BYTES \
+  ((size_t)LF_COGMASTER_MAX_VIDEO_WIDTH * \
+   (size_t)LF_COGMASTER_MAX_VIDEO_HEIGHT * (size_t)3U)
 
 static const char k_cogmaster_sms_profile_id[] = "cogmaster-sms-ntsc-v1";
 static const char k_cogmaster_sms_configuration_id[] =
     "sms2-export-ntsc-fm-off";
+static const char k_cogmaster_gg_profile_id[] = "cogmaster-gg-ntsc-v1";
+static const char k_cogmaster_gg_configuration_id[] =
+    "gg-export-ntsc-native-fm-off";
 static const char k_cogmaster_core_id[] = "cogmaster";
 
+typedef struct lf_cogmaster_profile_spec {
+  const char *profile_id;
+  const char *configuration_id;
+  uint32_t machine;
+  uint32_t video_mode;
+  uint32_t crop_x;
+  uint32_t crop_y;
+  uint32_t video_width;
+  uint32_t video_height;
+  uint32_t field_width;
+  uint32_t field_height;
+  uint32_t audio_channels;
+  uint32_t input_mask;
+} lf_cogmaster_profile_spec;
+
+static const lf_cogmaster_profile_spec k_cogmaster_profiles[] = {
+    {k_cogmaster_sms_profile_id,
+     k_cogmaster_sms_configuration_id,
+     COGMASTER_MACHINE_SMS2,
+     COGMASTER_VIDEO_SMS,
+     0U,
+     0U,
+     256U,
+     192U,
+     256U,
+     192U,
+     1U,
+     UINT32_C(0x0003F3F3)},
+    {k_cogmaster_gg_profile_id,
+     k_cogmaster_gg_configuration_id,
+     COGMASTER_MACHINE_GG,
+     COGMASTER_VIDEO_GG,
+     48U,
+     24U,
+     160U,
+     144U,
+     256U,
+     192U,
+     2U,
+     UINT32_C(0x00020000)},
+};
+
 struct lf_cogmaster_state {
+  const lf_cogmaster_profile_spec *profile;
   lf_allocate_fn allocate;
   lf_deallocate_fn deallocate;
   void *allocator_context;
@@ -150,29 +197,60 @@ static cogmaster_status create_core(lf_cogmaster_state *state,
   return cogmaster_create(&config, out);
 }
 
-static int info_matches_configuration(const cogmaster_info *info) {
+static const lf_cogmaster_profile_spec *profile_spec_for_id(
+    const char *profile_id) {
+  if (profile_id == NULL) {
+    return NULL;
+  }
+  for (size_t index = 0U;
+       index < sizeof(k_cogmaster_profiles) / sizeof(k_cogmaster_profiles[0]);
+       ++index) {
+    if (strcmp(profile_id, k_cogmaster_profiles[index].profile_id) == 0) {
+      return &k_cogmaster_profiles[index];
+    }
+  }
+  return NULL;
+}
+
+static size_t profile_video_row_bytes(
+    const lf_cogmaster_profile_spec *profile) {
+  return profile == NULL ? 0U : (size_t)profile->video_width * (size_t)3U;
+}
+
+static int info_matches_configuration(
+    const lf_cogmaster_profile_spec *profile, const cogmaster_info *info) {
   return info != NULL && info->size == (uint32_t)sizeof(*info) &&
-         info->machine == COGMASTER_MACHINE_SMS2 &&
+         profile != NULL && info->machine == profile->machine &&
          info->region == COGMASTER_REGION_EXPORT &&
          info->tv == COGMASTER_TV_NTSC &&
          info->fps_num == UINT32_C(1640625) &&
          info->fps_den == UINT32_C(27379) &&
-         info->video_mode == COGMASTER_VIDEO_SMS &&
-         info->fm == COGMASTER_FM_OFF && info->audio_channels == 1U;
+         info->video_mode == profile->video_mode &&
+         info->crop_w == profile->video_width &&
+         info->crop_h == profile->video_height &&
+         info->field_w == profile->field_width &&
+         info->field_h == profile->field_height &&
+         info->fm == COGMASTER_FM_OFF &&
+         info->audio_channels == profile->audio_channels;
 }
 
-static int checked_video_extent(size_t stride_bytes, size_t *extent_bytes) {
-  const size_t preceding_rows = (size_t)LF_COGMASTER_VIDEO_HEIGHT - 1U;
+static int checked_video_extent(
+    const lf_cogmaster_profile_spec *profile, size_t stride_bytes,
+    size_t *extent_bytes) {
+  const size_t row_bytes = profile_video_row_bytes(profile);
+  const size_t preceding_rows =
+      profile == NULL ? 0U : (size_t)profile->video_height - 1U;
   size_t row_offset = 0U;
-  if (extent_bytes == NULL || stride_bytes < LF_COGMASTER_VIDEO_ROW_BYTES ||
+  if (extent_bytes == NULL || row_bytes == 0U ||
+      stride_bytes < row_bytes ||
       (preceding_rows != 0U && stride_bytes > SIZE_MAX / preceding_rows)) {
     return 0;
   }
   row_offset = preceding_rows * stride_bytes;
-  if (LF_COGMASTER_VIDEO_ROW_BYTES > SIZE_MAX - row_offset) {
+  if (row_bytes > SIZE_MAX - row_offset) {
     return 0;
   }
-  *extent_bytes = row_offset + LF_COGMASTER_VIDEO_ROW_BYTES;
+  *extent_bytes = row_offset + row_bytes;
   return 1;
 }
 
@@ -187,7 +265,7 @@ static void fill_load_result(const lf_cogmaster_state *state,
       .loaded = state->loaded != 0 ? 1U : 0U,
       .content_size_bytes = state->loaded != 0 ? state->content_size_bytes : 0U,
       .effective_configuration_id = state->loaded != 0
-                                        ? k_cogmaster_sms_configuration_id
+                                        ? state->profile->configuration_id
                                         : NULL,
   };
 }
@@ -204,11 +282,12 @@ static void fill_run_metadata(const lf_cogmaster_state *state,
       .video_format = LF_VIDEO_RGB24,
       .audio_encoding = LF_AUDIO_S16_NATIVE,
       .audio_layout = LF_AUDIO_INTERLEAVED,
-      .video_width = LF_COGMASTER_VIDEO_WIDTH,
-      .video_height = LF_COGMASTER_VIDEO_HEIGHT,
+      .video_width = state != NULL ? state->profile->video_width : 0U,
+      .video_height = state != NULL ? state->profile->video_height : 0U,
       .audio_rate_numerator = LF_COGMASTER_AUDIO_RATE,
       .audio_rate_denominator = 1U,
-      .audio_channels = 1U,
+      .audio_channels =
+          state != NULL ? state->profile->audio_channels : 0U,
       .cumulative_units = state != NULL ? state->cumulative_frames : 0U,
   };
 }
@@ -270,13 +349,13 @@ static uint32_t map_input_port(uint32_t buttons, unsigned int source_shift) {
 
 lf_status lf_cogmaster_validate_configuration(const char *profile_id,
                                                const char *configuration_id) {
-  if (profile_id == NULL ||
-      strcmp(profile_id, k_cogmaster_sms_profile_id) != 0) {
+  const lf_cogmaster_profile_spec *profile =
+      profile_spec_for_id(profile_id);
+  if (profile == NULL) {
     return LF_INVALID_ARGUMENT;
   }
   return configuration_id == NULL ||
-                 strcmp(configuration_id,
-                        k_cogmaster_sms_configuration_id) == 0
+                 strcmp(configuration_id, profile->configuration_id) == 0
              ? LF_OK
              : LF_UNSUPPORTED;
 }
@@ -288,6 +367,8 @@ lf_status lf_cogmaster_query_profile(const char *profile_id,
     return LF_INVALID_ARGUMENT;
   }
   *out = (lf_profile){.struct_size = sizeof(*out)};
+  const lf_cogmaster_profile_spec *profile =
+      profile_spec_for_id(profile_id);
   {
     const lf_status status =
         lf_cogmaster_validate_configuration(profile_id, configuration_id);
@@ -297,12 +378,12 @@ lf_status lf_cogmaster_query_profile(const char *profile_id,
   }
   *out = (lf_profile){
       .struct_size = sizeof(*out),
-      .profile_id = k_cogmaster_sms_profile_id,
+      .profile_id = profile->profile_id,
       .core_id = k_cogmaster_core_id,
       .build_id = LF_BUILD_ID,
       .api_revision = 1U,
       .behavior_revision = 1U,
-      .input_mask = LF_COGMASTER_INPUT_MASK,
+      .input_mask = profile->input_mask,
       .max_work_units = 1U,
       .max_guest_units = UINT32_MAX,
       .atomic_quantum_units = 1U,
@@ -312,17 +393,18 @@ lf_status lf_cogmaster_query_profile(const char *profile_id,
       .video_format = LF_VIDEO_RGB24,
       .audio_encoding = LF_AUDIO_S16_NATIVE,
       .audio_layout = LF_AUDIO_INTERLEAVED,
-      .video_width = LF_COGMASTER_VIDEO_WIDTH,
-      .video_height = LF_COGMASTER_VIDEO_HEIGHT,
+      .video_width = profile->video_width,
+      .video_height = profile->video_height,
       .video_bytes_per_pixel = 3U,
       .audio_rate_numerator = LF_COGMASTER_AUDIO_RATE,
       .audio_rate_denominator = 1U,
-      .audio_channels = 1U,
-      .min_video_stride_bytes = LF_COGMASTER_VIDEO_ROW_BYTES,
-      .max_audio_samples_per_call = LF_COGMASTER_MAX_AUDIO_FRAMES,
+      .audio_channels = profile->audio_channels,
+      .min_video_stride_bytes = profile_video_row_bytes(profile),
+      .max_audio_samples_per_call =
+          LF_COGMASTER_MAX_AUDIO_FRAMES * profile->audio_channels,
       .media_extent_bytes = 0U,
       .max_content_bytes = LF_COGMASTER_MAX_CONTENT_BYTES,
-      .effective_configuration_id = k_cogmaster_sms_configuration_id,
+      .effective_configuration_id = profile->configuration_id,
       .frame_rate_numerator = UINT32_C(1640625),
       .frame_rate_denominator = UINT32_C(27379),
   };
@@ -334,14 +416,14 @@ lf_status lf_cogmaster_create(const char *profile_id,
                               lf_deallocate_fn deallocate,
                               void *allocator_context,
                               lf_cogmaster_state **out) {
+  const lf_cogmaster_profile_spec *profile =
+      profile_spec_for_id(profile_id);
   lf_cogmaster_state *state = NULL;
   if (out == NULL) {
     return LF_INVALID_ARGUMENT;
   }
   *out = NULL;
-  if (profile_id == NULL ||
-      strcmp(profile_id, k_cogmaster_sms_profile_id) != 0 ||
-      allocate == NULL || deallocate == NULL) {
+  if (profile == NULL || allocate == NULL || deallocate == NULL) {
     return LF_INVALID_ARGUMENT;
   }
   if (!pinned_runtime_matches()) {
@@ -352,16 +434,17 @@ lf_status lf_cogmaster_create(const char *profile_id,
     return LF_RESOURCE_EXHAUSTED;
   }
   memset(state, 0, sizeof(*state));
+  state->profile = profile;
   state->allocate = allocate;
   state->deallocate = deallocate;
   state->allocator_context = allocator_context;
   state->native_pixels = (uint16_t *)allocate(
       allocator_context, LF_COGMASTER_NATIVE_FRAME_BYTES);
   state->staged_video = (uint8_t *)allocate(
-      allocator_context, LF_COGMASTER_VIDEO_BYTES);
+      allocator_context, LF_COGMASTER_MAX_VIDEO_BYTES);
   state->staged_audio = (int16_t *)allocate(
-      allocator_context,
-      (size_t)LF_COGMASTER_MAX_AUDIO_FRAMES * sizeof(int16_t));
+      allocator_context, (size_t)LF_COGMASTER_MAX_AUDIO_SCALARS *
+                              sizeof(int16_t));
   if (state->native_pixels == NULL || state->staged_video == NULL ||
       state->staged_audio == NULL) {
     lf_cogmaster_destroy(&state);
@@ -426,7 +509,7 @@ lf_status lf_cogmaster_load(lf_cogmaster_state *state,
     return LF_INVALID_ARGUMENT;
   }
   status = lf_cogmaster_validate_configuration(
-      k_cogmaster_sms_profile_id, request->configuration_id);
+      state->profile->profile_id, request->configuration_id);
   if (status != LF_OK) {
     return status;
   }
@@ -448,10 +531,10 @@ lf_status lf_cogmaster_load(lf_cogmaster_state *state,
   media.size = (uint32_t)sizeof(media);
   media.image = candidate_content;
   media.image_size = request->content_size_bytes;
-  media.machine = COGMASTER_MACHINE_SMS2;
+  media.machine = state->profile->machine;
   media.region = COGMASTER_REGION_EXPORT;
   media.tv = COGMASTER_TV_NTSC;
-  media.video_mode = COGMASTER_VIDEO_SMS;
+  media.video_mode = state->profile->video_mode;
   media.fm = COGMASTER_FM_OFF;
   core_status = cogmaster_load(candidate_core, &media);
   if (core_status != COGMASTER_STATUS_OK) {
@@ -461,7 +544,7 @@ lf_status lf_cogmaster_load(lf_cogmaster_state *state,
   }
   core_status = cogmaster_get_info(candidate_core, &info);
   if (core_status != COGMASTER_STATUS_OK ||
-      !info_matches_configuration(&info)) {
+      !info_matches_configuration(state->profile, &info)) {
     release_candidate(state, &candidate_core, &candidate_content, NULL);
     return core_status == COGMASTER_STATUS_OK
                ? LF_UNSUPPORTED
@@ -501,7 +584,7 @@ lf_status lf_cogmaster_load(lf_cogmaster_state *state,
       .struct_size = sizeof(*out),
       .loaded = 1U,
       .content_size_bytes = state->content_size_bytes,
-      .effective_configuration_id = k_cogmaster_sms_configuration_id,
+      .effective_configuration_id = state->profile->configuration_id,
   };
   return LF_OK;
 }
@@ -510,7 +593,8 @@ lf_status lf_cogmaster_set_input(lf_cogmaster_state *state,
                                  const lf_input *input) {
   if (state == NULL || input == NULL ||
       input->struct_size != sizeof(*input) ||
-      (input->buttons & ~LF_COGMASTER_INPUT_MASK) != 0U) {
+      state->profile == NULL ||
+      (input->buttons & ~state->profile->input_mask) != 0U) {
     return LF_INVALID_ARGUMENT;
   }
   state->pending_buttons = input->buttons;
@@ -551,12 +635,13 @@ lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
   if (request->video_data == NULL || request->audio_data == NULL) {
     return LF_INVALID_ARGUMENT;
   }
-  if (!checked_video_extent(request->video_stride_bytes,
+  if (!checked_video_extent(state->profile, request->video_stride_bytes,
                             &video_extent_bytes)) {
     return LF_INVALID_ARGUMENT;
   }
   if (request->video_capacity_bytes < video_extent_bytes ||
-      request->audio_capacity_samples < LF_COGMASTER_MAX_AUDIO_FRAMES) {
+      request->audio_capacity_samples <
+          LF_COGMASTER_MAX_AUDIO_FRAMES * state->profile->audio_channels) {
     return LF_BUFFER_TOO_SMALL;
   }
   core_status = cogmaster_state_save(state->core, state->rollback_state,
@@ -564,7 +649,8 @@ lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
   if (core_status != COGMASTER_STATUS_OK) {
     return map_cogmaster_status(core_status);
   }
-  if ((state->pending_buttons & (UINT32_C(1) << 16U)) != 0U &&
+  if (state->profile->machine == COGMASTER_MACHINE_SMS2 &&
+      (state->pending_buttons & (UINT32_C(1) << 16U)) != 0U &&
       (state->delivered_buttons & (UINT32_C(1) << 16U)) == 0U) {
     core_status = cogmaster_reset(state->core, COGMASTER_RESET_SOFT);
     if (core_status != COGMASTER_STATUS_OK) {
@@ -572,11 +658,16 @@ lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
     }
   }
   input.size = (uint32_t)sizeof(input);
-  input.p1 = map_input_port(state->pending_buttons, 0U);
-  input.p2 = map_input_port(state->pending_buttons, 8U);
-  input.pause = (state->pending_buttons & (UINT32_C(1) << 17U)) != 0U
-                    ? 1U
-                    : 0U;
+  if (state->profile->machine == COGMASTER_MACHINE_GG) {
+    input.start =
+        (state->pending_buttons & (UINT32_C(1) << 17U)) != 0U ? 1U : 0U;
+  } else {
+    input.p1 = map_input_port(state->pending_buttons, 0U);
+    input.p2 = map_input_port(state->pending_buttons, 8U);
+    input.pause = (state->pending_buttons & (UINT32_C(1) << 17U)) != 0U
+                      ? 1U
+                      : 0U;
+  }
   core_status = cogmaster_set_input(state->core, &input);
   if (core_status != COGMASTER_STATUS_OK) {
     return restore_after_refusal(state, map_cogmaster_status(core_status));
@@ -592,7 +683,7 @@ lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
 
   core_status = cogmaster_get_info(state->core, &info);
   if (core_status != COGMASTER_STATUS_OK ||
-      !info_matches_configuration(&info)) {
+      !info_matches_configuration(state->profile, &info)) {
     return restore_after_refusal(
         state, core_status == COGMASTER_STATUS_OK
                    ? LF_UNSUPPORTED
@@ -600,18 +691,22 @@ lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
   }
   frame.size = (uint32_t)sizeof(frame);
   frame.pixels = state->native_pixels;
-  frame.pitch_bytes = LF_COGMASTER_VIDEO_WIDTH * (uint32_t)sizeof(uint16_t);
-  frame.flags = COGMASTER_FRAME_FULL_FIELD;
+  frame.pitch_bytes =
+      state->profile->video_width * (uint32_t)sizeof(uint16_t);
+  frame.flags = state->profile->machine == COGMASTER_MACHINE_GG
+                    ? 0U
+                    : COGMASTER_FRAME_FULL_FIELD;
   core_status = cogmaster_get_frame(state->core, &frame);
   if (core_status != COGMASTER_STATUS_OK) {
     return restore_after_refusal(state, map_cogmaster_status(core_status));
   }
-  if (frame.x != 0U || frame.y != 0U ||
-      frame.w != LF_COGMASTER_VIDEO_WIDTH ||
-      frame.h != LF_COGMASTER_VIDEO_HEIGHT ||
-      frame.field_h != LF_COGMASTER_VIDEO_HEIGHT ||
-      info.field_w != LF_COGMASTER_VIDEO_WIDTH ||
-      info.field_h != LF_COGMASTER_VIDEO_HEIGHT) {
+  if (frame.x != state->profile->crop_x ||
+      frame.y != state->profile->crop_y ||
+      frame.w != state->profile->video_width ||
+      frame.h != state->profile->video_height ||
+      frame.field_h != state->profile->field_height ||
+      info.field_w != state->profile->field_width ||
+      info.field_h != state->profile->field_height) {
     return restore_after_refusal(state, LF_UNSUPPORTED);
   }
 
@@ -622,31 +717,33 @@ lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
   if (core_status != COGMASTER_STATUS_OK) {
     return restore_after_refusal(state, map_cogmaster_status(core_status));
   }
-  if (audio.channels != 1U || audio.dropped != 0U ||
+  if (audio.channels != state->profile->audio_channels ||
+      audio.dropped != 0U ||
       (audio.written != LF_COGMASTER_FIRST_AUDIO_FRAMES &&
        audio.written != LF_COGMASTER_MAX_AUDIO_FRAMES)) {
     return restore_after_refusal(state, LF_UNSUPPORTED);
   }
   audio_samples = (size_t)audio.written * (size_t)audio.channels;
-  if (audio_samples > (size_t)LF_COGMASTER_MAX_AUDIO_FRAMES) {
+  if (audio_samples >
+      (size_t)LF_COGMASTER_MAX_AUDIO_FRAMES *
+          (size_t)state->profile->audio_channels) {
     return restore_after_refusal(state, LF_UNSUPPORTED);
   }
 
-  for (size_t y = 0U; y < (size_t)LF_COGMASTER_VIDEO_HEIGHT; ++y) {
-    for (size_t x = 0U; x < (size_t)LF_COGMASTER_VIDEO_WIDTH; ++x) {
+  const size_t video_row_bytes = profile_video_row_bytes(state->profile);
+  for (size_t y = 0U; y < (size_t)state->profile->video_height; ++y) {
+    for (size_t x = 0U; x < (size_t)state->profile->video_width; ++x) {
       const uint16_t pixel =
-          state->native_pixels[y * (size_t)LF_COGMASTER_VIDEO_WIDTH + x];
-      const size_t offset =
-          y * LF_COGMASTER_VIDEO_ROW_BYTES + x * (size_t)3U;
+          state->native_pixels[y * (size_t)state->profile->video_width + x];
+      const size_t offset = y * video_row_bytes + x * (size_t)3U;
       state->staged_video[offset] = expand_rgb444(pixel, 0U);
       state->staged_video[offset + 1U] = expand_rgb444(pixel, 4U);
       state->staged_video[offset + 2U] = expand_rgb444(pixel, 8U);
     }
   }
-  for (size_t y = 0U; y < (size_t)LF_COGMASTER_VIDEO_HEIGHT; ++y) {
+  for (size_t y = 0U; y < (size_t)state->profile->video_height; ++y) {
     memcpy(request->video_data + y * request->video_stride_bytes,
-           state->staged_video + y * LF_COGMASTER_VIDEO_ROW_BYTES,
-           LF_COGMASTER_VIDEO_ROW_BYTES);
+           state->staged_video + y * video_row_bytes, video_row_bytes);
   }
   memcpy(request->audio_data, state->staged_audio,
          audio_samples * sizeof(state->staged_audio[0]));

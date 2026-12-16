@@ -41,6 +41,7 @@ static const char k_gabbaboy_cgb_profile_id[] = "gabbaboy-cgb-v1";
 #endif
 #if defined(LF_HAS_COGMASTER)
 static const char k_cogmaster_sms_profile_id[] = "cogmaster-sms-ntsc-v1";
+static const char k_cogmaster_gg_profile_id[] = "cogmaster-gg-ntsc-v1";
 #endif
 
 typedef enum lf_owner_kind {
@@ -938,6 +939,17 @@ static const lf_profile_descriptor k_profile_descriptors[] = {
 #if defined(LF_HAS_COGMASTER)
     {
         .profile_id = k_cogmaster_sms_profile_id,
+        .owner_kind = LF_OWNER_COGMASTER,
+        .query_profile = lf_cogmaster_query_profile,
+        .capability = cogmaster_sms_capability,
+        .create = cogmaster_sms_create,
+        .release = cogmaster_sms_release,
+        .set_input = cogmaster_sms_set_input,
+        .load = cogmaster_sms_load,
+        .advance = cogmaster_sms_advance,
+    },
+    {
+        .profile_id = k_cogmaster_gg_profile_id,
         .owner_kind = LF_OWNER_COGMASTER,
         .query_profile = lf_cogmaster_query_profile,
         .capability = cogmaster_sms_capability,

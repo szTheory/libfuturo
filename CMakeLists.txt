@@ -858,9 +858,13 @@ function(lf_compute_build_fingerprint target_name result_var)
       src/cogmaster_adapter.c
       tests/installed-consumer/cogmaster_sms.c)
     foreach(_cogmaster_fixture_file
+        tests/installed-consumer/cogmaster_gg.c
+        tests/installed-consumer/cogmaster_gg_fixture.h
+        tests/installed-consumer/cogmaster_gg_oracle.h
+        tests/cogmaster_sms_reference.c
+        tests/installed-consumer/cogmaster_sms.c
         tests/installed-consumer/cogmaster_sms_fixture.h
-        tests/installed-consumer/cogmaster_sms_oracle.h
-        tests/cogmaster_sms_reference.c)
+        tests/installed-consumer/cogmaster_sms_oracle.h)
       if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_cogmaster_fixture_file}")
         list(APPEND _fingerprint_files "${_cogmaster_fixture_file}")
       endif()
@@ -948,7 +952,7 @@ function(lf_compute_build_fingerprint target_name result_var)
 
   if("src/cogmaster_adapter.c" IN_LIST _source_labels)
     lf_build_fingerprint_record(_records "selection/cogmaster"
-      "enabled;tag=${LF_COGMASTER_TAG};commit=${LF_COGMASTER_COMMIT};archive=${_cogmaster_archive_sha256};installed-library=${_cogmaster_library_sha256};receipt=${LIBFUTURO_COGMASTER_RECEIPT_SHA256};license=${LF_COGMASTER_LICENSE_SHA256};notices=${LF_COGMASTER_THIRD_PARTY_NOTICES_SHA256};provenance=${LF_COGMASTER_PROVENANCE_NOTE_SHA256};library=${LF_COGMASTER_LIBRARY_VERSION};api=${LF_COGMASTER_API_VERSION};abi=${LF_COGMASTER_ABI_VERSION};behaviour=${LF_COGMASTER_BEHAVIOUR_REVISION};state=${LF_COGMASTER_STATE_VERSION};profile=cogmaster-sms-ntsc-v1;configuration=sms2-export-ntsc-fm-off;adapter-api=1;adapter-behavior=1")
+      "enabled;tag=${LF_COGMASTER_TAG};commit=${LF_COGMASTER_COMMIT};archive=${_cogmaster_archive_sha256};installed-library=${_cogmaster_library_sha256};receipt=${LIBFUTURO_COGMASTER_RECEIPT_SHA256};license=${LF_COGMASTER_LICENSE_SHA256};notices=${LF_COGMASTER_THIRD_PARTY_NOTICES_SHA256};provenance=${LF_COGMASTER_PROVENANCE_NOTE_SHA256};library=${LF_COGMASTER_LIBRARY_VERSION};api=${LF_COGMASTER_API_VERSION};abi=${LF_COGMASTER_ABI_VERSION};behaviour=${LF_COGMASTER_BEHAVIOUR_REVISION};state=${LF_COGMASTER_STATE_VERSION};profile=cogmaster-sms-ntsc-v1;configuration=sms2-export-ntsc-fm-off;profile=cogmaster-gg-ntsc-v1;configuration=gg-export-ntsc-native-fm-off;adapter-api=1;adapter-behavior=1")
   else()
     lf_build_fingerprint_record(_records "selection/cogmaster" "omitted")
   endif()
@@ -1359,6 +1363,26 @@ target_link_libraries(synthetic_session PRIVATE libfuturo_test)
 add_required_consumer_test(synthetic_session synthetic_session)
 
 if(BUILD_TESTING AND LIBFUTURO_ENABLE_COGMASTER)
+  add_executable(cogmaster_gg_source_consumer
+    tests/installed-consumer/cogmaster_gg.c
+    src/sha256.c)
+  target_link_libraries(cogmaster_gg_source_consumer PRIVATE libfuturo)
+  target_include_directories(cogmaster_gg_source_consumer PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer")
+  target_compile_options(cogmaster_gg_source_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME cogmaster_gg_source COMMAND cogmaster_gg_source_consumer)
+  set_tests_properties(cogmaster_gg_source PROPERTIES
+    LABELS "cogmaster-profile"
+    TIMEOUT 30)
+
+  add_test(NAME cogmaster_gg_oracle_controls
+    COMMAND cogmaster_gg_source_consumer --oracle-controls)
+  set_tests_properties(cogmaster_gg_oracle_controls PROPERTIES
+    LABELS "cogmaster-profile"
+    TIMEOUT 30)
+
   add_executable(cogmaster_sms_source_consumer
     tests/installed-consumer/cogmaster_sms.c
     src/sha256.c)
@@ -1431,6 +1455,12 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_COGMASTER)
   file(APPEND "${_required_tests}" "cogmaster_sms_reference\n")
   file(APPEND "${_required_targets}" "cogmaster_sms_reference\n")
   set_tests_properties(cogmaster_sms_reference PROPERTIES
+    LABELS "cogmaster-profile"
+    TIMEOUT 30)
+
+  add_test(NAME cogmaster_gg_reference
+    COMMAND cogmaster_sms_reference --gg)
+  set_tests_properties(cogmaster_gg_reference PROPERTIES
     LABELS "cogmaster-profile"
     TIMEOUT 30)
 
