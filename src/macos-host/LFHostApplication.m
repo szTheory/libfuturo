@@ -6466,7 +6466,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
               isARepeat:NO
                 keyCode:6U];
     [NSApp sendEvent:heldKey];
-    if (_inputState.buttons != UINT32_C(0x00000001)) {
+    const uint32_t expectedHeldButton = _testCoreWaveSystemIndex < 2U
+        ? UINT32_C(0x00000001)
+        : UINT32_C(0x00000010);
+    if (_inputState.buttons != expectedHeldButton) {
       [self failCoreWaveAdmission:@"focus-held-input-seam"];
       return;
     }
