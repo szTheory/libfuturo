@@ -236,8 +236,9 @@ static BOOL run_pool_checks(void) {
   lf_audio_buffer_pool pool;
   if (!pool_accepts_exact_capacity(801U, 802U) ||
       !pool_accepts_exact_capacity(962U, 963U) ||
+      !pool_accepts_exact_capacity(32768U, 32769U) ||
       lf_audio_buffer_pool_init(&pool, 0U) ||
-      lf_audio_buffer_pool_init(&pool, 963U) ||
+      lf_audio_buffer_pool_init(&pool, 32769U) ||
       !lf_audio_buffer_pool_init(&pool, LF_AUDIO_PROFILE_MAX_FRAMES)) {
     return NO;
   }
@@ -1103,6 +1104,25 @@ static BOOL run_dmg_stereo_checks(void) {
   return YES;
 }
 
+static BOOL run_genesis_audio_capacity_check(void) {
+  const size_t maximumSamples = 65536U;
+  LFAudioOutput *output = [[LFAudioOutput alloc]
+      initWithManualRendering:YES
+      requirePlaybackEvidence:NO
+      lockFreeCheckOverride:nil
+      channelCount:2U
+      maximumScalarCapacity:maximumSamples];
+  NSMutableData *packet =
+      [NSMutableData dataWithLength:maximumSamples * sizeof(int16_t)];
+  const BOOL accepted = output.maximumSampleCount == maximumSamples &&
+      output.channelCount == 2U &&
+      [output scheduleSamples:packet.bytes count:maximumSamples] &&
+      output.evidence.outstandingBuffers == 1U &&
+      ![output scheduleSamples:packet.bytes count:maximumSamples + 2U];
+  const BOOL stopped = [output stop];
+  return accepted && stopped && output.evidence.callbacksQuiescent;
+}
+
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
     if (argc == 2 && argv[1] != NULL && strcmp(argv[1], "--nes") == 0) {
@@ -1129,6 +1149,9 @@ int main(int argc, const char *argv[]) {
     }
     if (!run_pool_checks()) {
       return fail("pool bounds, tokens, generation and concurrent retirement");
+    }
+    if (!run_genesis_audio_capacity_check()) {
+      return fail("Genesis stereo capacity, oversized packet refusal or stop");
     }
     if (!run_manual_render_checks()) {
       return fail("manual rendering, lock-free gate or callback controls");

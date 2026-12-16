@@ -15855,6 +15855,18 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       }
 #endif
 #if defined(LF_MACOS_HOST_TESTING)
+      if (completedSelf.testCoreWaveAdmission &&
+          completedSelf->_testCoreWaveStep !=
+              LFCoreWaveAdmissionStepInvalidAlert) {
+        const BOOL sessionError =
+            [error.domain isEqualToString:LFHostSessionErrorDomain];
+        lf_append_test_progress([NSString stringWithFormat:
+            @"core-wave-admission: open-failed index=%lu session-error=%d code=%ld\n",
+            (unsigned long)completedSelf->_testCoreWaveSystemIndex,
+            sessionError, sessionError ? (long)error.code : 0L]);
+        [completedSelf failCoreWaveAdmission:@"unexpected-open-failure"];
+        return;
+      }
       if (completedSelf.testDMGBatteryStage !=
           LFHostTestDMGBatteryStageNone) {
         [completedSelf failDMGBatteryRestartTest:

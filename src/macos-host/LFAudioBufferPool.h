@@ -12,7 +12,8 @@ extern "C" {
 #endif
 
 #define LF_AUDIO_BUFFER_POOL_CAPACITY 5U
-#define LF_AUDIO_BUFFER_POOL_MAX_SUPPORTED_FRAMES 962U
+/* Genesis advertises up to 65,536 interleaved stereo samples per call. */
+#define LF_AUDIO_BUFFER_POOL_MAX_SUPPORTED_FRAMES 32768U
 #if defined(LF_HOST_PROFILE_PAL)
 #define LF_AUDIO_PROFILE_MAX_FRAMES 962U
 #define LF_AUDIO_PROFILE_PREVIOUS_FRAMES 961U
