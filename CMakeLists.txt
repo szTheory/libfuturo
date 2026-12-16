@@ -1376,6 +1376,8 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_COGMASTER)
   target_compile_options(cogmaster_gg_source_consumer PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
   add_test(NAME cogmaster_gg_source COMMAND cogmaster_gg_source_consumer)
+  file(APPEND "${_required_tests}" "cogmaster_gg_source\n")
+  file(APPEND "${_required_targets}" "cogmaster_gg_source_consumer\n")
   set_tests_properties(cogmaster_gg_source PROPERTIES
     LABELS "cogmaster-profile"
     TIMEOUT 30)
@@ -1502,6 +1504,8 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_COGMASTER)
 
   add_test(NAME cogmaster_gg_reference
     COMMAND cogmaster_sms_reference --gg)
+  file(APPEND "${_required_tests}" "cogmaster_gg_reference\n")
+  file(APPEND "${_required_targets}" "cogmaster_sms_reference\n")
   set_tests_properties(cogmaster_gg_reference PROPERTIES
     LABELS "cogmaster-profile"
     TIMEOUT 30)

@@ -446,11 +446,11 @@ file(WRITE "${CMAKE_BINARY_DIR}/package-resolution.txt"
   "${_cogmaster_resolution}")
 
 option(LIBFUTURO_COGMASTER_SMS_ONLY
-  "Build only the public relocated Cogmaster SMS proof" OFF)
+  "Build only the public relocated Cogmaster SMS, Game Gear, and battery proofs" OFF)
 if(LIBFUTURO_COGMASTER_SMS_ONLY)
   if(NOT EXPECTED_COGMASTER_ENABLED)
     message(FATAL_ERROR
-      "Cogmaster SMS consumer requires EXPECTED_COGMASTER_ENABLED=ON")
+      "Cogmaster installed consumers require EXPECTED_COGMASTER_ENABLED=ON")
   endif()
   add_executable(cogmaster_sms_consumer cogmaster_sms.c sha256.c)
   target_link_libraries(cogmaster_sms_consumer PRIVATE libfuturo::libfuturo)
@@ -461,6 +461,42 @@ if(LIBFUTURO_COGMASTER_SMS_ONLY)
     COMMAND cogmaster_sms_consumer --oracle-controls)
   set_tests_properties(cogmaster_sms_installed
     cogmaster_sms_installed_oracle_controls PROPERTIES TIMEOUT 60)
+
+  add_executable(cogmaster_gg_consumer cogmaster_gg.c sha256.c)
+  target_link_libraries(cogmaster_gg_consumer PRIVATE libfuturo::libfuturo)
+  target_compile_options(cogmaster_gg_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME cogmaster_gg_installed COMMAND /bin/bash -c
+    "\"\$1\" && \"\$1\" --oracle-controls"
+    _ "$<TARGET_FILE:cogmaster_gg_consumer>")
+  set_tests_properties(cogmaster_gg_installed PROPERTIES TIMEOUT 60)
+
+  set(_cogmaster_battery_fixture
+    "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/cogmaster-v0.22.0-battery.sms")
+  set(_cogmaster_battery_runner
+    "${CMAKE_CURRENT_SOURCE_DIR}/ExpectCogmasterBatteryRestart.cmake")
+  if(NOT EXISTS "${_cogmaster_battery_fixture}" OR
+     NOT EXISTS "${_cogmaster_battery_runner}")
+    message(FATAL_ERROR
+      "Cogmaster installed battery proof is missing its stage-local fixture or runner")
+  endif()
+  add_executable(cogmaster_battery_consumer cogmaster_battery.c sha256.c)
+  target_link_libraries(cogmaster_battery_consumer PRIVATE libfuturo::libfuturo)
+  target_compile_options(cogmaster_battery_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME cogmaster_battery_installed_contract
+    COMMAND cogmaster_battery_consumer --contract
+      "${_cogmaster_battery_fixture}")
+  set_tests_properties(cogmaster_battery_installed_contract PROPERTIES
+    TIMEOUT 60)
+  add_test(NAME cogmaster_battery_installed
+    COMMAND "${CMAKE_COMMAND}"
+      "-DEXECUTABLE=$<TARGET_FILE:cogmaster_battery_consumer>"
+      "-DFIXTURE=${_cogmaster_battery_fixture}"
+      -P "${_cogmaster_battery_runner}")
+  set_tests_properties(cogmaster_battery_installed PROPERTIES
+    TIMEOUT 90
+    RUN_SERIAL TRUE)
   return()
 endif()
 

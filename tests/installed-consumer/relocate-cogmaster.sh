@@ -86,7 +86,8 @@ if [[ "${1:-}" == --consumer-stage ]]; then
   build_start=$(date +%s)
   if env -i PATH="$clean_path" HOME="$scratch/home" TMPDIR="$scratch/tmp" \
       LANG=C LC_ALL=C TZ=UTC "$cmake_bin" --build "$consumer_build" \
-      --target cogmaster_sms_consumer --parallel 2 \
+      --target cogmaster_sms_consumer cogmaster_gg_consumer \
+      cogmaster_battery_consumer --parallel 2 \
       > "$scratch/consumer-build.log" 2>&1; then
     :
   else
@@ -95,18 +96,23 @@ if [[ "${1:-}" == --consumer-stage ]]; then
   fi
   build_elapsed=$(( $(date +%s) - build_start ))
 
-  link_file="$consumer_build/CMakeFiles/cogmaster_sms_consumer.dir/link.txt"
-  if [[ ! -r "$link_file" ]] || ! grep -Fq "$moved_prefix/$install_libdir/libcogmaster.a" "$link_file" ||
-     ! grep -Fq "$moved_prefix/$install_libdir/liblibfuturo.a" "$link_file" ||
-     grep -Fq "$root_dir" "$link_file" || grep -Fq "$build_dir" "$link_file"; then
-    echo 'relocated consumer: link did not use only the moved package artifacts' >&2
-    exit 26
-  fi
+  for target in cogmaster_sms_consumer cogmaster_gg_consumer \
+      cogmaster_battery_consumer; do
+    link_file="$consumer_build/CMakeFiles/$target.dir/link.txt"
+    if [[ ! -r "$link_file" ]] ||
+       ! grep -Fq "$moved_prefix/$install_libdir/libcogmaster.a" "$link_file" ||
+       ! grep -Fq "$moved_prefix/$install_libdir/liblibfuturo.a" "$link_file" ||
+       grep -Fq "$root_dir" "$link_file" ||
+       grep -Fq "$build_dir" "$link_file"; then
+      echo "relocated consumer: $target did not link only moved package artifacts" >&2
+      exit 26
+    fi
+  done
 
   ctest_start=$(date +%s)
   if env -i PATH="$clean_path" HOME="$scratch/home" TMPDIR="$scratch/tmp" \
       LANG=C LC_ALL=C TZ=UTC "$ctest_bin" --test-dir "$consumer_build" \
-      --no-tests=error --output-on-failure \
+      --no-tests=error --verbose \
       > "$scratch/consumer-ctest.log" 2>&1; then
     :
   else
@@ -114,11 +120,36 @@ if [[ "${1:-}" == --consumer-stage ]]; then
     exit 27
   fi
   ctest_elapsed=$(( $(date +%s) - ctest_start ))
-  if ! grep -Fq 'Test #1: cogmaster_sms_installed' "$scratch/consumer-ctest.log" ||
-     ! grep -Fq 'Test #2: cogmaster_sms_installed_oracle_controls' "$scratch/consumer-ctest.log" ||
-     ! grep -Eq '100% tests passed(, 0 tests failed)? out of 2' "$scratch/consumer-ctest.log"; then
+  expected_installed_tests=(
+    'Test #1: cogmaster_sms_installed'
+    'Test #2: cogmaster_sms_installed_oracle_controls'
+    'Test #3: cogmaster_gg_installed'
+    'Test #4: cogmaster_battery_installed_contract'
+    'Test #5: cogmaster_battery_installed'
+  )
+  for expected_test in "${expected_installed_tests[@]}"; do
+    if ! grep -Fq "$expected_test" "$scratch/consumer-ctest.log"; then
+      cat "$scratch/consumer-ctest.log" >&2
+      echo "relocated consumer: installed test was missing: $expected_test" >&2
+      exit 28
+    fi
+  done
+  if ! grep -Eq '100% tests passed(, 0 tests failed)? out of 5' \
+      "$scratch/consumer-ctest.log" ||
+     ! grep -Fq \
+      'cogmaster_gg: profile=cogmaster-gg-ntsc-v1 crop=160x144 stereo=start-guest result=pass' \
+      "$scratch/consumer-ctest.log" ||
+     ! grep -Fq \
+      'cogmaster_gg: video,PCM,Start oracle mutations rejected result=pass' \
+      "$scratch/consumer-ctest.log" ||
+     ! grep -Fq \
+      'cogmaster_battery_contract: classified-copy-import=pass unknown-media-refusal=pass guard-and-continuation=pass' \
+      "$scratch/consumer-ctest.log" ||
+     ! grep -Fq \
+      'cogmaster_battery_source_save_restart: fixture_sha256=bebe7dd486c9e0f4c903d0f2b83ddba312b5bf8c1ef1d199d372e50f4845c7fb children=5 unique_pids=pass import_diverged=pass no_import=pass partial_stage=97 preserved_bytes=32768 recovery=pass' \
+      "$scratch/consumer-ctest.log"; then
     cat "$scratch/consumer-ctest.log" >&2
-    echo 'relocated consumer: public consumer inventory or result was incomplete' >&2
+    echo 'relocated consumer: installed journey results or proof markers were incomplete' >&2
     exit 28
   fi
 
@@ -247,7 +278,7 @@ if [[ "${1:-}" == --consumer-stage ]]; then
   fi
   mutation_elapsed=$(( $(date +%s) - mutation_start ))
   total_elapsed=$(( $(date +%s) - start_total ))
-  printf 'consumer_configure_seconds=%s\nconsumer_build_seconds=%s\nconsumer_ctest_seconds=%s\npackage_mutation_controls=%s\npackage_mutations_seconds=%s\n' \
+  printf 'consumer_configure_seconds=%s\nconsumer_build_seconds=%s\nconsumer_ctest_seconds=%s\nconsumer_ctest_cases=5\npackage_mutation_controls=%s\npackage_mutations_seconds=%s\n' \
     "$configure_elapsed" "$build_elapsed" "$ctest_elapsed" \
     "$((mutation_count * 2 + 2))" "$mutation_elapsed" > "$scratch/consumer-report.txt"
   printf 'consumer_total_seconds=%s\n' "$total_elapsed" >> "$scratch/consumer-report.txt"
@@ -356,19 +387,35 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-mkdir -p "$original_prefix" "$consumer_source"
+mkdir -p "$original_prefix" "$consumer_source/fixtures"
 cp "$script_dir/CMakeLists.txt" "$consumer_source/CMakeLists.txt"
 cp "$script_dir/cogmaster_sms.c" \
   "$script_dir/cogmaster_sms_fixture.h" \
-  "$script_dir/cogmaster_sms_oracle.h" "$consumer_source/"
+  "$script_dir/cogmaster_sms_oracle.h" \
+  "$script_dir/cogmaster_gg.c" \
+  "$script_dir/cogmaster_gg_fixture.h" \
+  "$script_dir/cogmaster_gg_oracle.h" \
+  "$script_dir/cogmaster_battery.c" "$consumer_source/"
+cp "$script_dir/fixtures/cogmaster-v0.22.0-battery.sms" \
+  "$consumer_source/fixtures/"
+cp "$root_dir/cmake/ExpectCogmasterBatteryRestart.cmake" \
+  "$consumer_source/ExpectCogmasterBatteryRestart.cmake"
 cp "$root_dir/src/sha256.c" "$root_dir/src/sha256.h" "$consumer_source/"
 for input in CMakeLists.txt cogmaster_sms.c cogmaster_sms_fixture.h \
-    cogmaster_sms_oracle.h; do
+    cogmaster_sms_oracle.h cogmaster_gg.c cogmaster_gg_fixture.h \
+    cogmaster_gg_oracle.h cogmaster_battery.c; do
   if ! cmp -s "$consumer_source/$input" "$script_dir/$input"; then
     echo "relocated consumer: staged consumer input differs from source: $input" >&2
     exit 4
   fi
 done
+if ! cmp -s "$consumer_source/ExpectCogmasterBatteryRestart.cmake" \
+    "$root_dir/cmake/ExpectCogmasterBatteryRestart.cmake" ||
+   ! cmp -s "$consumer_source/fixtures/cogmaster-v0.22.0-battery.sms" \
+    "$script_dir/fixtures/cogmaster-v0.22.0-battery.sms"; then
+  echo 'relocated consumer: staged battery runner or fixture differs from source' >&2
+  exit 4
+fi
 for input in sha256.c sha256.h; do
   if ! cmp -s "$consumer_source/$input" "$root_dir/src/$input"; then
     echo "relocated consumer: staged hash helper differs from source: $input" >&2
@@ -480,3 +527,5 @@ if [[ -r "$scratch/consumer-report.txt" ]]; then
 fi
 cat "$report_tmp"
 printf 'cogmaster_sms_relocated: source=public consumer=relocated denial=verified mutations=complete result=pass\n'
+printf 'cogmaster_gg_installed: package=relocated profile=cogmaster-gg-ntsc-v1 crop=160x144 stereo=interleaved Start=guest oracle=pass denial=verified result=pass\n'
+printf 'cogmaster_battery_installed: package=relocated fixture=cogmaster-v0.22.0-battery.sms bytes=65536 sram=32768 children=5 unique-pids=pass failed-replacement=97-byte prior=preserved recovery=pass denial=verified result=pass\n'

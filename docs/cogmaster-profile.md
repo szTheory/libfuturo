@@ -1,4 +1,4 @@
-# Cogmaster SMS II profile
+# Cogmaster SMS II and Game Gear profiles
 
 LibFuturo exposes one narrowly qualified Cogmaster configuration:
 
@@ -95,6 +95,53 @@ The pinned inputs are recorded in
 [`CorePins.cmake`](../cmake/CorePins.cmake) and the
 [`v0.22.0 identity receipt`](receipts/cogmaster-v0.22.0.json).
 
+## Game Gear profile
+
+The second qualified configuration is `cogmaster-gg-ntsc-v1`, with default
+configuration `gg-export-ntsc-native-fm-off`. It selects the export NTSC Game
+Gear mode with native FM disabled. The public image is RGB24 at 160 × 144,
+cropped from field coordinates (48, 24) in a 256 × 192 field. Input is sampled
+at the start of each one-frame advance; logical Start is bit 17. Audio is
+48,000 Hz, native-endian signed 16-bit interleaved stereo. The caller provides
+capacity for 802 stereo frames (1,604 scalar values); a completed frame
+produces 801 stereo frames (1,602 scalar values). Other core mode or timing
+tuples are refused.
+
+The source and installed consumer checks use the generated 16,384-byte Game
+Gear fixture and checked-in video, PCM, and Start observations. The oracle
+controls mutate expected observations and confirm those mismatches are
+rejected. The fixture ROM SHA-256 is
+`7356da171996c9eead717a4b8e77ee51499e8c64780ba42bbf7cc8e1538c03b1`. It is
+test-only and is staged beside the consumers rather than installed in the
+SDK.
+
+## Qualified SMS battery media
+
+For the classified Sega battery board in the SMS II profile, the public media
+identity is `cogmaster-sms-sega-sram-v1` and its exact extent is 32,768 bytes.
+The adapter exposes it only when both the pinned core's probe and live battery
+report identify the supported board and exact extent. An unclassified image
+and unsupported persistence geometry return `LF_UNSUPPORTED` for media copy
+and import. A short copy destination returns `LF_BUFFER_TOO_SMALL`; wrong
+identity returns `LF_UNSUPPORTED`; an incorrect extent or import after the
+first positive guest advance returns `LF_INVALID_ARGUMENT`.
+
+`lf_copy_media` makes an independent copy into caller-owned storage. Its
+`guest_generation` reports profile-defined guest media changes; it is not a
+host save revision or durability acknowledgment. `lf_import_media` borrows the
+source only for the call, is allowed after load and before positive guest
+work, and does not count as a guest write. Serialize calls on an instance.
+The host owns save-file replacement, staging, verification, and its own
+durability decisions; these in-memory API calls do not promise filesystem or
+power-loss durability.
+
+The public contract test covers the supported fixture and an unclassified
+image. The separate-process consumer exercises import, continued guest writes,
+and recovery after a deliberately failed 97-byte staged replacement. That
+test demonstrates preservation of the prior complete 32 KiB file and a later
+fresh-process recovery on the tested macOS arm64 build; it does not extend the
+API's durability guarantees.
+
 The fixture was reproduced with the WLA-DX v10.7 source tarball from
 [`https://api.github.com/repos/vhelin/wla-dx/tarball/v10.7`](https://api.github.com/repos/vhelin/wla-dx/tarball/v10.7),
 whose SHA-256 is
@@ -156,20 +203,22 @@ runner removes and verifies removal of its unique scratch directory.
 
 ## Qualification boundary
 
-The local SMS proof uses only a generated 16 KiB fixture and synthetic test
-inputs. It verifies deterministic video and PCM observations, pad and Pause
-input, rising-edge Reset behavior, output bounds, and selected refusal paths
-against checked-in observation hashes and independent upstream observations.
-The same public consumer runs from the relocated installed package while the
-checkout and source build are denied. Package mutation controls reject missing
-and altered installed artifacts and foreign targets.
+The local Cogmaster proofs use generated fixtures and synthetic test inputs.
+SMS II verifies deterministic video and PCM observations, pad and Pause
+input, rising-edge Reset behavior, output bounds, and selected refusal paths.
+Game Gear verifies its crop, interleaved stereo PCM, and Start input. The
+classified SMS battery fixture verifies the media-copy/import contract and a
+separate-process failed-replacement recovery case. Each public consumer path
+runs from the relocated installed package while the checkout and source build
+are denied. Package mutation controls reject missing and altered installed
+artifacts and foreign targets.
 
 This is a windowless macOS arm64 profile qualification. It is not a claim of
-general SMS compatibility, commercial game coverage, ROM or BIOS distribution,
-performance, or native-player acceptance. Phase 23's hosted run covered its
-then-current source. Phase 24's local checks are registered in the canonical
-`./scripts/check.sh` route; hosted and native acceptance remain pending the
-existing final milestone gate.
+general SMS or Game Gear compatibility, commercial game coverage, ROM or BIOS
+distribution, performance, crash containment, or native-player acceptance.
+Phase 23's hosted run covered its then-current source. Phase 24 and 25 local
+checks are registered in the canonical `./scripts/check.sh` route; hosted and
+native acceptance remain pending the existing Phase 28 milestone gate.
 
 ## Local verification record
 
@@ -181,12 +230,15 @@ install and consumer completed in 4 seconds; its final CTest run reported 4.39
 seconds. It ran both installed public tests and 22 package mutation and denial
 controls.
 
-The final targeted CTest run passed all nine cases: the four SMS tests,
-`instrumentation_scope`, `core_pins`, `core_pins_controls`, `core_notices`, and
-`required_result_controls` (17.04 seconds total). The enabled build produced
-the required test, target, and route-result manifests, which matched the
-expected lists in `scripts/check.sh`. Shell syntax checks, the native workflow
-contract check, and all 14 tests in
-`node --test tests/browser/workflow-contract.test.mjs` passed. The canonical
-`./scripts/check.sh` route was not run locally because it launches native
-windows; no hosted or native acceptance run was started in this plan.
+The Phase 24 targeted run passed its nine SMS and workflow cases (17.04 seconds
+total). Phase 25 configured the disposable macOS arm64 build with Muhtari,
+GabbaBoy, and Cogmaster enabled. Its nine source-side SMS, Game Gear, and
+battery checks passed. The moved-package run passed all five installed
+consumer cases from the relocated SDK, verified both new journey markers, and
+completed all 22 package denial and mutation controls. The enabled build's
+required test, target, and route-result manifests were compared with the
+canonical inventories in `scripts/check.sh`. The final focused results,
+workflow-contract checks, syntax/hash checks, and cleanup are recorded with
+this plan's execution evidence. The canonical `./scripts/check.sh` route was
+not run locally because it launches native windows; no hosted or native
+acceptance run was started in this plan.
