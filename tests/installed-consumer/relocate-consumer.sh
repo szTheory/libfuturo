@@ -572,6 +572,12 @@ preserve_failed_macos_host_evidence() {
       macos-host-launchservices.log \
       macos-host-non-launchservices.process-facts.txt \
       macos-host-launchservices.process-facts.txt \
+      macos-host-core-wave-headless.junit.xml \
+      macos-host-core-wave-headless.log \
+      macos-host-core-wave-headless.process-facts.txt \
+      macos-host-core-wave-native.junit.xml \
+      macos-host-core-wave-native.log \
+      macos-host-core-wave-native.process-facts.txt \
       macos-host-bundle-preflight.txt macos-host-report.txt; do
     case "$evidence_name" in
       macos-host-report.txt) evidence_source="$REPORT_TMP" ;;

@@ -136,6 +136,7 @@ typedef struct {
   CGRect bounds;
   CGRect videoFrame;
   CGFloat backingScale;
+  CGFloat layoutBackingScale;
   NSUInteger sourceWidth;
   NSUInteger sourceHeight;
   size_t pixelWidth;
@@ -1165,6 +1166,7 @@ static NSDictionary *lf_nes_replay_checkpoint_record(
   capture->bounds = bounds;
   capture->videoFrame = _videoLayer.frame;
   capture->backingScale = rasterScale;
+  capture->layoutBackingScale = backingScale;
   capture->sourceWidth = frame.displaySurface.width;
   capture->sourceHeight = frame.displaySurface.height;
   capture->pixelWidth = pixelWidth;
@@ -1546,19 +1548,27 @@ static LFProductionViewResult lf_compare_production_geometry(
   if (capture == NULL || capture->rgbaBytes == nil || !nearestFilters ||
       capture->sourceWidth != expectedWidth ||
       capture->sourceHeight != expectedHeight ||
+      capture->pixelWidth == 0U || capture->pixelHeight == 0U ||
       !isfinite(capture->backingScale) || capture->backingScale <= 0.0 ||
+      !isfinite(capture->layoutBackingScale) ||
+      capture->layoutBackingScale <= 0.0 ||
       !isfinite(capture->bounds.size.width) ||
       !isfinite(capture->bounds.size.height)) {
     return LFProductionViewGeometryMismatch;
   }
-  const CGFloat scale = capture->backingScale;
+  // The player fits the picture in physical backing pixels, even when
+  // evidence capture rasterizes the same layer at a smaller scale.
+  const CGFloat scale = capture->layoutBackingScale;
   const CGFloat availableWidth =
       floor(capture->bounds.size.width * scale + 0.5);
   const CGFloat availableHeight =
       floor(capture->bounds.size.height * scale + 0.5);
+  const CGFloat rasterWidth = capture->bounds.size.width * capture->backingScale;
+  const CGFloat rasterHeight = capture->bounds.size.height * capture->backingScale;
   if (availableWidth < 1.0 || availableHeight < 1.0 ||
-      fabs(availableWidth - (CGFloat)capture->pixelWidth) > 1.0 ||
-      fabs(availableHeight - (CGFloat)capture->pixelHeight) > 1.0) {
+      rasterWidth < 1.0 || rasterHeight < 1.0 ||
+      fabs(floor(rasterWidth + 0.5) - (CGFloat)capture->pixelWidth) > 1.0 ||
+      fabs(floor(rasterHeight + 0.5) - (CGFloat)capture->pixelHeight) > 1.0) {
     return LFProductionViewGeometryMismatch;
   }
 
@@ -1608,16 +1618,19 @@ static LFProductionViewResult lf_compare_production_geometry(
   const uint8_t *pixels = capture->rgbaBytes.bytes;
   const size_t horizontalMid = capture->pixelHeight / 2U;
   const size_t verticalMid = capture->pixelWidth / 2U;
+  const size_t lastFullColumn =
+      MIN(capture->pixelWidth, (size_t)floor(rasterWidth)) - 1U;
+  const size_t lastFullRow =
+      MIN(capture->pixelHeight, (size_t)floor(rasterHeight)) - 1U;
   if ((expectedX > 0.0 &&
        (!lf_production_pixel_is(capture, pixels, 0U, horizontalMid,
                                 0U, 0U, 0U, 255U) ||
-        !lf_production_pixel_is(capture, pixels, capture->pixelWidth - 1U,
+        !lf_production_pixel_is(capture, pixels, lastFullColumn,
                                 horizontalMid, 0U, 0U, 0U, 255U))) ||
       (expectedY > 0.0 &&
        (!lf_production_pixel_is(capture, pixels, verticalMid, 0U,
                                 0U, 0U, 0U, 255U) ||
-        !lf_production_pixel_is(capture, pixels, verticalMid,
-                                capture->pixelHeight - 1U,
+        !lf_production_pixel_is(capture, pixels, verticalMid, lastFullRow,
                                 0U, 0U, 0U, 255U)))) {
     return LFProductionViewGeometryMismatch;
   }
@@ -3475,8 +3488,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     _gameView.accessibilityHelp =
         @"The Sega Genesis display is 320 by 224 pixels. Arrow keys move; Z or Space is B, X is C, C is A, and Return is port 1 Start. W, A, S, D move player 2; F, G, H are B, C, A; T is port 2 Start. Game > Pause pauses the host scheduler and audio. Game > Reset restarts the current cartridge with its active configuration. Held input is sampled at each guest advance; key release and app or window focus loss clear held input.";
     _statusLabel.accessibilityHelp = _gameView.accessibilityHelp;
-  }
-  [self updateGenesisRouteMenu];
+  } else
 #endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   if (profileKind == LFHostProfileKindNES) {
@@ -3504,6 +3516,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         @"Player 1 uses Arrow keys, Z for right fire (Space is an equivalent alias), and X for left fire. Player 2 uses W, A, S, D for directions, F for right fire, and G for left fire. Z, X, G, W, A, S, D, F, and R are recognized by typed letter and matching US keyboard physical position; if one key event maps differently by those interpretations, typed letter wins. Hold R for console Reset or use Game > Reset. Other keys in the game view are ignored. Held-key input is sampled at the start of each guest advance; a tap shorter than one frame can be missed. Display colors use a warm NTSC emulator palette approximation, not calibrated Atari hardware or CRT output. A78 keyboard controls are available only while an A78 session is active.";
 #endif
   }
+#if defined(LF_HOST_CORE_WAVE)
+  [self updateGenesisRouteMenu];
+#endif
   [self updateAudioMuteControl];
   [self updateMinimumWindowWidthForCurrentPresentation];
   [self updateOpenAction];
@@ -4832,7 +4847,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       @{NSAccessibilityAnnouncementKey : announcement,
         NSAccessibilityPriorityKey : @(priority)});
 #if defined(LF_MACOS_HOST_TESTING)
-  if (self.testPanelFlow || self.testProfilePlayer || self.testPlayerFullScreen ||
+  if (self.testCoreWaveAdmission || self.testPanelFlow ||
+      self.testProfilePlayer || self.testPlayerFullScreen ||
       self.testNESPlayback || self.testNESInteraction || self.testCliRetry ||
       self.testSchedulerRetry || self.testSteadyFailure ||
       self.testDiagnosticsMode != LFHostTestDiagnosticsModeNone ||
@@ -6271,16 +6287,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     return;
   }
   if (_testCoreWaveActivationAttempted &&
-      _testCoreWaveActionStep >= 1U && _testCoreWaveActionStep <= 5U) {
-    NSRunningApplication *frontmost =
-        NSWorkspace.sharedWorkspace.frontmostApplication;
-    if (frontmost.processIdentifier ==
-        NSProcessInfo.processInfo.processIdentifier) {
-      _testCoreWaveActivationAttempted = YES;
-    } else if (now >= _testCoreWaveFocusDeadlineNS) {
-      [self failCoreWaveAdmission:@"focus-window-deadline-or-user-switch"];
-      return;
-    }
+      _testCoreWaveActionStep >= 1U && _testCoreWaveActionStep <= 5U &&
+      now >= _testCoreWaveFocusDeadlineNS) {
+    [self failCoreWaveAdmission:@"focus-window-deadline"];
+    return;
   }
 
   if (_testCoreWaveActionStep == 0U) {
@@ -6332,11 +6342,6 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       [self restoreGameViewFocus];
       lf_append_test_progress(
           @"core-wave-admission: focus-interval=started bound-ms=5000\n");
-    }
-    if (now >= _testCoreWaveFocusDeadlineNS &&
-        (!_window.isKeyWindow || _window.firstResponder != _gameView)) {
-      [self failCoreWaveAdmission:@"focus-window-not-key"];
-      return;
     }
     if (!_window.isKeyWindow || _window.firstResponder != _gameView) {
       return;
@@ -6453,7 +6458,6 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     }
     [_testCoreWaveFocusPanel close];
     _testCoreWaveFocusPanel = nil;
-    [NSApp activate];
     [_window makeKeyAndOrderFront:nil];
     [self restoreGameViewFocus];
     _testCoreWaveFocusPassed = _window.isKeyWindow &&
@@ -6530,7 +6534,6 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       _testCoreWaveAudioFrameValid = NO;
       _testCoreWaveAwaitingResetPulse =
           _testCoreWaveSystemIndex == 0U;
-      _testCoreWaveResetPulseSamples = 0U;
       const BOOL sent = [NSApp sendAction:_resetMenuItem.action
                                       to:_resetMenuItem.target
                                     from:_resetMenuItem];
@@ -6730,16 +6733,18 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       captureProductionViewForFrame:frame
                boundedLogicalRaster:YES
                             result:&capture];
-  const BOOL renderedViewMatches = viewCaptured &&
+  const BOOL renderedRGBMatches = viewCaptured &&
       lf_compare_production_rgb(&capture, capture.rgbaBytes.bytes, frame,
-                                expectedProfile) == LFProductionViewMatch &&
+                                expectedProfile) == LFProductionViewMatch;
+  const BOOL renderedGeometryMatches = viewCaptured &&
       lf_compare_production_geometry(&capture, capture.videoFrame,
                                      capture.nearestFilters,
                                      expectedProfile) ==
           LFProductionViewMatch;
   const BOOL presentationPassed = profileMatches && frameMatches &&
       routeMatches && helpMatches && footerMatches && actionsMatch &&
-      audioSourceMatches && audioFrameMatches && renderedViewMatches;
+      audioSourceMatches && audioFrameMatches && renderedRGBMatches &&
+      renderedGeometryMatches;
   BOOL captureWritten = YES;
   if (presentationPassed && _testCoreWaveActionStep == 0U &&
       !_testCoreWaveCaptureRequested) {
@@ -6764,12 +6769,13 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
   lf_append_test_progress([NSString
       stringWithFormat:
-          @"core-wave-admission: presentation index=%lu geometry=%lux%lu profile=%d input=%d route=%d help=%d footer=%d actions=%d audio=%d rendered=%d result=%@\n",
+          @"core-wave-admission: presentation index=%lu geometry=%lux%lu profile=%d input=%d route=%d help=%d footer=%d actions=%d audio=%d rendered-rgb=%d rendered-geometry=%d result=%@\n",
           (unsigned long)_testCoreWaveSystemIndex,
           (unsigned long)frame.displaySurface.width,
           (unsigned long)frame.displaySurface.height, profileMatches,
           frameMatches, routeMatches, helpMatches, footerMatches, actionsMatch,
-          audioSourceMatches && audioFrameMatches, renderedViewMatches,
+          audioSourceMatches && audioFrameMatches, renderedRGBMatches,
+          renderedGeometryMatches,
           passed ? @"pass" : @"fail"]);
   return passed;
 #else
@@ -6812,7 +6818,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 }
 
 - (void)failCoreWaveAdmission:(NSString *)reason {
-  if (_testFlowFailed || _testCloseCompleted) {
+  if (_closeRequested || _testCloseCompleted) {
     return;
   }
   _testFlowFailed = YES;

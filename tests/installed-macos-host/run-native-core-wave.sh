@@ -61,6 +61,7 @@ SAVE_ROOT=$SCRATCH/isolated-battery-saves
 CAPTURE_ACK_ROOT=$SCRATCH/capture-acknowledgements
 SUPERVISOR_PID=
 SUPERVISOR_SEQUENCE=0
+WATCHDOG_PID=
 
 remove_scratch() {
   scratch_path=$1
@@ -143,6 +144,10 @@ stop_supervised_app() {
 cleanup() {
   status=$?
   trap - EXIT
+  if [ -n "$WATCHDOG_PID" ]; then
+    kill -TERM "$WATCHDOG_PID" 2>/dev/null || true
+    wait "$WATCHDOG_PID" 2>/dev/null || true
+  fi
   if [ -z "$SUPERVISOR_PID" ]; then
     if [ -d "$SCRATCH" ]; then
       if ! remove_scratch "$SCRATCH"; then
@@ -163,10 +168,22 @@ cleanup() {
   exec 3>&- 2>/dev/null || true
   exit "$status"
 }
+report_progress() {
+  if [ -f "$PROGRESS_FILE" ]; then
+    /usr/bin/awk '/^(app-start:|core-wave-admission:)/ && !seen[$0]++' \
+      "$PROGRESS_FILE" >&2
+  fi
+}
+journey_deadline() {
+  echo 'native core-wave admission: journey exceeded the 110-second harness deadline' >&2
+  report_progress
+  exit 1
+}
 trap cleanup EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
+trap journey_deadline ALRM
 
 /bin/mkdir -m 700 -p "$FIXTURE_DIR" "$SAVE_ROOT" "$CAPTURE_ACK_ROOT"
 INVALID_FIXTURE=$FIXTURE_DIR/invalid-content.sms
@@ -196,6 +213,11 @@ fi
 
 /usr/bin/mkfifo "$SUPERVISOR_CONTROL"
 exec 3<> "$SUPERVISOR_CONTROL"
+# Bound elapsed time independently of capture and supervisor polling work,
+# so the exit trap stops the exact app before CTest's outer timeout.
+/usr/bin/perl -e 'sleep 110; kill "ALRM", $ARGV[0] if getppid() == $ARGV[0]' \
+  "$$" 3>&- &
+WATCHDOG_PID=$!
 "$SUPERVISOR" "$SUPERVISOR_STATUS" "$APP_BUNDLE" -- \
   --test-core-wave-admission "$INVALID_FIXTURE" "$SMS_FIXTURE" \
   "$GG_FIXTURE" "$GENESIS_FIXTURE" "$SAVE_ROOT" "$CAPTURE_ACK_ROOT" \
@@ -241,8 +263,7 @@ capture_requested_window() {
   /usr/bin/printf 'captured\n' > "$capture_ack"
 }
 
-wait_attempt=0
-while [ "$wait_attempt" -lt 1100 ] && [ ! -f "$RESULT_FILE" ]; do
+while [ ! -f "$RESULT_FILE" ]; do
   for capture_label in sms gg genesis-linear genesis-sram; do
     capture_requested_window "$capture_label"
   done
@@ -251,9 +272,7 @@ while [ "$wait_attempt" -lt 1100 ] && [ ! -f "$RESULT_FILE" ]; do
       case "$smoke_supervisor_state" in
         terminated)
           echo 'native core-wave admission: app terminated without its result marker' >&2
-          if [ -f "$PROGRESS_FILE" ]; then
-            /usr/bin/grep -E '^(app-start:|core-wave-admission:)' "$PROGRESS_FILE" >&2 || true
-          fi
+          report_progress
           exit 1
           ;;
         unknown)
@@ -267,12 +286,7 @@ while [ "$wait_attempt" -lt 1100 ] && [ ! -f "$RESULT_FILE" ]; do
     fi
   fi
   /bin/sleep 0.1
-  wait_attempt=$((wait_attempt + 1))
 done
-if [ ! -f "$RESULT_FILE" ]; then
-  echo 'native core-wave admission: journey exceeded the 110-second harness deadline' >&2
-  exit 1
-fi
 
 EXPECTED_RESULT='installed_macos_host: native_core_wave_admission=picker,cancel,retry,sms,gg,genesis-linear,genesis-sram,keyboard,focus,pause,reset,audio,geometry,cleanup result=pass'
 if [ "$(/usr/bin/grep -Fxc "$EXPECTED_RESULT" "$RESULT_FILE" || true)" -ne 1 ]; then
