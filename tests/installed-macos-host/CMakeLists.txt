@@ -159,6 +159,20 @@ if(LF_HOST_CORE_WAVE)
   endif()
   assert_imported_archive(cogmaster::cogmaster Cogmaster _cogmaster_archive)
   assert_imported_archive(Genewhip::core Genewhip _genewhip_archive)
+  file(RELATIVE_PATH _cogmaster_archive_relative
+    "${_expected_prefix}" "${_cogmaster_archive}")
+  file(RELATIVE_PATH _genewhip_archive_relative
+    "${_expected_prefix}" "${_genewhip_archive}")
+  file(WRITE "${CMAKE_BINARY_DIR}/core-wave-package-resolution.txt"
+    "format=libfuturo-core-wave-resolution-v1\n"
+    "cogmaster_target=cogmaster::cogmaster\n"
+    "cogmaster_tag=${libfuturo_COGMASTER_TAG}\n"
+    "cogmaster_commit=${libfuturo_COGMASTER_COMMIT}\n"
+    "cogmaster_archive=${_cogmaster_archive_relative}\n"
+    "genewhip_target=Genewhip::core\n"
+    "genewhip_tag=${libfuturo_GENEWHIP_TAG}\n"
+    "genewhip_commit=${libfuturo_GENEWHIP_COMMIT}\n"
+    "genewhip_archive=${_genewhip_archive_relative}\n")
 endif()
 assert_target_include_paths(libfuturo::libfuturo libfuturo)
 assert_target_include_paths(nesturbator::nesturbator Nesturbator)
@@ -815,6 +829,12 @@ if(BUILD_TESTING)
     COMMAND /bin/bash
       "${LF_MACOS_HOST_PROJECT_ROOT}/scripts/check-macos-player.sh" --docs
   )
+  set(_lf_checkout_root_arg)
+  if(DEFINED LF_MACOS_HOST_FORBIDDEN_CHECKOUT_ROOT AND
+     NOT LF_MACOS_HOST_FORBIDDEN_CHECKOUT_ROOT STREQUAL "")
+    list(APPEND _lf_checkout_root_arg
+      --checkout-root "${LF_MACOS_HOST_FORBIDDEN_CHECKOUT_ROOT}")
+  endif()
   if(LF_HOST_PAL_PROFILE)
     add_test(NAME pal_product_launch_smoke
       COMMAND "$<TARGET_FILE:product_app_supervisor>"
@@ -827,6 +847,7 @@ if(BUILD_TESTING)
         --profile pal
         --bundle "$<TARGET_BUNDLE_DIR:libfuturo_pal_player>"
         --compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json"
+        ${_lf_checkout_root_arg}
         --controls
         --supervisor "$<TARGET_FILE:product_app_supervisor>"
         --product-executable "$<TARGET_FILE:libfuturo_pal_player>"
@@ -850,6 +871,7 @@ if(BUILD_TESTING)
         --profile "$<IF:$<BOOL:${LF_HOST_CORE_WAVE}>,core-wave,$<IF:$<BOOL:${LF_HOST_EXPERIMENTAL_NES}>,nes-experimental,api7>>"
         --bundle "$<TARGET_BUNDLE_DIR:libfuturo_player>"
         --compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json"
+        ${_lf_checkout_root_arg}
     )
     add_test(NAME product_bundle_boundary_controls
       COMMAND "${Python3_EXECUTABLE}"
@@ -857,6 +879,7 @@ if(BUILD_TESTING)
         --profile "$<IF:$<BOOL:${LF_HOST_CORE_WAVE}>,core-wave,$<IF:$<BOOL:${LF_HOST_EXPERIMENTAL_NES}>,nes-experimental,api7>>"
         --bundle "$<TARGET_BUNDLE_DIR:libfuturo_player>"
         --compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json"
+        ${_lf_checkout_root_arg}
         --controls
         --supervisor "$<TARGET_FILE:product_app_supervisor>"
         --product-executable "$<TARGET_FILE:libfuturo_player>"
@@ -1085,6 +1108,17 @@ if(BUILD_TESTING)
       COMMAND "$<TARGET_FILE:host_input>" --core-wave)
     set_tests_properties(host_core_wave_keyboard PROPERTIES
       TIMEOUT 15)
+    add_test(NAME native_core_wave_admission
+      COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/run-native-core-wave.sh"
+        "$<TARGET_BUNDLE_DIR:installed_macos_host>"
+        "$<TARGET_FILE:host_tracer>"
+        "$<TARGET_FILE:native_smoke_supervisor>"
+        "${CMAKE_BINARY_DIR}/native-core-wave-evidence")
+    # The journey has its own 90-second monotonic deadline; allow startup and
+    # bounded cleanup without making this a long-running UI test.
+    set_tests_properties(native_core_wave_admission PROPERTIES
+      TIMEOUT 150
+      RESOURCE_LOCK native_app)
   endif()
 
   if(LF_HOST_DUAL_PROFILE)

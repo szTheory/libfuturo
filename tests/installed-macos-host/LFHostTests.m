@@ -5386,10 +5386,51 @@ static int run_core_wave_save_restart(NSString *ggFixturePath,
 }
 #endif
 
+#if defined(LF_HOST_CORE_WAVE)
+static int emit_core_wave_fixture(const char *profile, const char *outputPath) {
+  NSString *path = [NSString stringWithUTF8String:outputPath];
+  if (!path.isAbsolutePath) {
+    return fail("core-wave fixture output requires an absolute path");
+  }
+  NSUInteger size = 0U;
+  if (strcmp(profile, "sms") == 0) {
+    size = LF_COGMASTER_SMS_FIXTURE_ROM_BYTES;
+  } else if (strcmp(profile, "gg") == 0) {
+    size = LF_COGMASTER_GG_FIXTURE_ROM_BYTES;
+  } else if (strcmp(profile, "genesis") == 0) {
+    size = LF_GENEWHIP_FIXTURE_ROM_BYTES;
+  } else {
+    return fail("unknown core-wave fixture profile");
+  }
+  NSMutableData *fixture = [NSMutableData dataWithLength:size];
+  size_t emitted = 0U;
+  if (strcmp(profile, "sms") == 0) {
+    emitted = lf_build_cogmaster_sms_fixture(fixture.mutableBytes, size);
+  } else if (strcmp(profile, "gg") == 0) {
+    emitted = lf_build_cogmaster_gg_fixture(fixture.mutableBytes, size);
+  } else {
+    emitted = lf_build_genewhip_fixture(fixture.mutableBytes, size, 0U);
+  }
+  if (emitted != size ||
+      ![fixture writeToFile:path options:NSDataWritingWithoutOverwriting error:nil]) {
+    return fail("core-wave fixture could not be emitted");
+  }
+  (void)printf("host_core_wave_fixture: profile=%s bytes=%zu result=pass\n",
+               profile, emitted);
+  return EXIT_SUCCESS;
+}
+#endif
+
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
 #if defined(LF_HOST_DUAL_PROFILE)
 #if defined(LF_HOST_CORE_WAVE)
+    if (argc == 4 && strcmp(argv[1], "--emit-core-wave-fixture") == 0) {
+      return emit_core_wave_fixture(argv[2], argv[3]);
+    }
+    if (argc == 3 && strcmp(argv[1], "--emit-core-wave-smoke-fixture") == 0) {
+      return emit_core_wave_fixture("sms", argv[2]);
+    }
     if (argc == 3 && argv[1] != NULL &&
         strcmp(argv[1], "--sms-admission") == 0) {
       return run_sms_admission(argv[2]);

@@ -194,7 +194,7 @@ def load_info_plist(bundle: Path) -> dict[str, object]:
     return info
 
 
-def inspect_bundle(bundle: Path) -> None:
+def inspect_bundle(bundle: Path, profile: str | None = None) -> None:
     require(bundle.is_dir() and not bundle.is_symlink(),
             "bundle-layout", "extracted product app is missing or is not a directory")
     require(bundle.name == APP_NAME,
@@ -222,6 +222,10 @@ def inspect_bundle(bundle: Path) -> None:
             "bundle-architecture", "product executable is not arm64-only")
 
     contents = bundle / "Contents"
+    if profile is None:
+        profile = "core-wave" if any(
+            (contents / notice).exists() for notice in PRODUCT_BOUNDARY.CORE_WAVE_NOTICES
+        ) else "api7"
     dual_profile = any(
         (contents / notice).exists() for notice in DUAL_PROFILE_NOTICES
     )
@@ -248,7 +252,7 @@ def inspect_bundle(bundle: Path) -> None:
             "bundle-linkage", "required linked framework is missing")
 
     try:
-        PRODUCT_BOUNDARY.inspect_bundle(bundle)
+        PRODUCT_BOUNDARY.inspect_bundle(bundle, profile)
     except PRODUCT_BOUNDARY.BoundaryFailure as error:
         raise ArchiveFailure(error.category, str(error)) from error
 
@@ -262,7 +266,8 @@ def inspect_bundle(bundle: Path) -> None:
             "bundle-signature", "local code signature integrity check failed")
 
 
-def inspect_archive(archive: Path, scratch_root: Path | None = None) -> tuple[int, int]:
+def inspect_archive(archive: Path, scratch_root: Path | None = None,
+                    profile: str | None = None) -> tuple[int, int]:
     entries, expanded = preflight_archive(archive)
     scratch_context = tempfile.TemporaryDirectory(
         prefix="libfuturo-product-archive-",
@@ -281,7 +286,7 @@ def inspect_archive(archive: Path, scratch_root: Path | None = None) -> tuple[in
         children = sorted(extraction_root.iterdir(), key=lambda child: child.name)
         require(len(children) == 1 and children[0].name == APP_NAME,
                 "archive-layout", "extraction did not produce only LibFuturo.app")
-        inspect_bundle(children[0])
+        inspect_bundle(children[0], profile)
     return entries, expanded
 
 
@@ -320,7 +325,7 @@ def with_member_change(name: str, replacement: bytes | None):
 
 
 def add_binary_control_marker(binary: bytes, scratch: Path) -> bytes:
-    marker = b"--content"
+    marker = b"--test-panel-flow"
     probe = scratch / "binary-string-offsets"
     probe.write_bytes(binary)
     result = subprocess.run(
@@ -350,25 +355,33 @@ def add_binary_control_marker(binary: bytes, scratch: Path) -> bytes:
     raise ArchiveFailure("controls-fixture", "no same-length binary string was found")
 
 
-def check_archive_controls(candidate: Path, work_dir: Path) -> int:
+def check_archive_controls(candidate: Path, work_dir: Path,
+                           profile: str | None = None) -> int:
     work_dir.mkdir(parents=True, exist_ok=True)
     scratch = work_dir / "validation-scratch"
     scratch.mkdir()
-    entries, _ = inspect_archive(candidate, scratch)
+    entries, _ = inspect_archive(candidate, scratch, profile)
     require(not list(scratch.iterdir()),
             "controls-cleanup", "valid archive validation left temporary files behind")
 
     mutations: list[tuple[str, Path, str]] = []
 
     with zipfile.ZipFile(candidate, "r") as source:
+        if profile is None:
+            profile = "core-wave" if any(
+                f"{APP_NAME}/Contents/{notice}" in source.namelist()
+                for notice in PRODUCT_BOUNDARY.CORE_WAVE_NOTICES
+            ) else "api7"
         dual_profile = any(
             f"{APP_NAME}/Contents/{notice}" in source.namelist()
             for notice in DUAL_PROFILE_NOTICES
         )
         notices = REQUIRED_NOTICES + (DUAL_PROFILE_NOTICES if dual_profile else ())
+        if profile == "core-wave":
+            notices += PRODUCT_BOUNDARY.CORE_WAVE_NOTICES
         for notice in notices:
             member = f"{APP_NAME}/Contents/{notice}"
-            output = work_dir / f"missing-{Path(notice).name}.zip"
+            output = work_dir / f"missing-notice-{len(mutations)}.zip"
             replace_archive_member(candidate, output, with_member_change(member, None))
             mutations.append((f"missing notice {notice}", output, "bundle-notice"))
 
@@ -439,6 +452,15 @@ def check_archive_controls(candidate: Path, work_dir: Path) -> int:
         )
         mutations.append(("generated DMG content", dmg_content_archive, "bundle-content"))
 
+        if profile == "core-wave":
+            gg_content_archive = work_dir / "generated-gg-content.zip"
+            replace_archive_member(
+                candidate, gg_content_archive, lambda info, data: (info, data),
+                (f"{APP_NAME}/Contents/Resources/diagnostic.gg", b"generated GG content",
+                 stat.S_IFREG | 0o644),
+            )
+            mutations.append(("generated GG content", gg_content_archive, "bundle-content"))
+
         symlink_archive = work_dir / "symlink-entry.zip"
         replace_archive_member(
             candidate, symlink_archive, lambda info, data: (info, data),
@@ -492,7 +514,7 @@ def check_archive_controls(candidate: Path, work_dir: Path) -> int:
 
     for label, mutation, expected_category in mutations:
         try:
-            inspect_archive(mutation, scratch)
+            inspect_archive(mutation, scratch, profile)
         except ArchiveFailure as error:
             require(error.category == expected_category,
                     "controls-calibration",
@@ -522,6 +544,8 @@ def main() -> int:
                         help="parent for short-lived archive inspection extraction")
     parser.add_argument("--work-dir", type=Path,
                         help="temporary work area for archive mutation controls")
+    parser.add_argument("--profile", choices=("api7", "core-wave"),
+                        help="require an explicit product profile instead of selecting by notices")
     args = parser.parse_args()
 
     try:
@@ -530,13 +554,14 @@ def main() -> int:
             print(f"product_archive_preflight: top_level={APP_NAME} entries={entries} "
                   f"expanded_bytes={expanded} result=pass")
         elif args.bundle is not None:
-            inspect_bundle(args.bundle)
+            inspect_bundle(args.bundle, args.profile)
             print("product_archive_bundle: identity=org.libfuturo.player version=0.2.0 "
                   "architecture=arm64 notices=complete linked-artifacts=complete "
                   "test-surface=absent signature=integrity-only "
                   "evidence=local-development distribution=not-qualified result=pass")
         elif args.archive is not None:
-            entries, expanded = inspect_archive(args.archive, args.scratch_root)
+            entries, expanded = inspect_archive(args.archive, args.scratch_root,
+                                                args.profile)
             print(f"product_archive: top_level={APP_NAME} entries={entries} "
                   f"expanded_bytes={expanded} identity=org.libfuturo.player version=0.2.0 "
                   "architecture=arm64 notices=complete linked-artifacts=complete "
@@ -545,7 +570,7 @@ def main() -> int:
         else:
             require(args.work_dir is not None,
                     "controls-usage", "--controls requires --work-dir")
-            check_archive_controls(args.controls, args.work_dir)
+            check_archive_controls(args.controls, args.work_dir, args.profile)
     except ArchiveFailure as error:
         print(f"product_archive: {error.category}: {error} result=fail", file=sys.stderr)
         return 1

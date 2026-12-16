@@ -38,11 +38,11 @@ def read_process_facts(path: Path) -> dict[str, str]:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 8:
+    if len(argv) not in {8, 10} or (len(argv) == 10 and argv[8] != "--only"):
         print(
             "usage: merge-macos-host-ctest.py inventory isolated-junit "
             "launchservices-junit isolated-facts launchservices-facts "
-            "output-junit output-process-facts",
+            "output-junit output-process-facts [--only comma,separated,names]",
             file=sys.stderr,
         )
         return 2
@@ -54,12 +54,29 @@ def main(argv: list[str]) -> int:
     try:
         inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
         expected_names = [item["name"] for item in inventory["tests"]]
+        if len(argv) == 10:
+            requested_names = argv[9].split(",")
+            if not requested_names or any(not name for name in requested_names):
+                raise ValueError("--only requires a nonempty comma-separated test list")
+            if len(set(requested_names)) != len(requested_names):
+                raise ValueError("--only contains duplicate test names")
+            missing_names = set(requested_names) - set(expected_names)
+            if missing_names:
+                raise ValueError(
+                    "--only tests are absent from the CTest inventory: "
+                    + ", ".join(sorted(missing_names))
+                )
+            requested_set = set(requested_names)
+            expected_names = [name for name in expected_names if name in requested_set]
+            if set(expected_names) != requested_set:
+                raise ValueError("--only test set does not match the CTest inventory")
         suites = [read_suite(Path(path)) for path in (isolated_junit_path, launch_junit_path)]
         launchservices_names = {
             "native_window_smoke",
             "native_open_retry",
             "native_lifecycle",
             "native_screenshot",
+            "native_core_wave_admission",
         }
         isolated_names = [name for name in expected_names if name not in launchservices_names]
         launch_names = [name for name in expected_names if name in launchservices_names]

@@ -32,6 +32,7 @@ TEST_DEFINITIONS = (
 CORE_WAVE_OPEN_ARGUMENTS = ("--content", "--genesis-sram")
 FORBIDDEN_ARGUMENTS = (
     "--test-core-wave-open-request",
+    "--test-core-wave-admission",
     "--test-panel-flow",
     "--test-cli-retry",
     "--test-scheduler-retry",
@@ -55,6 +56,13 @@ FORBIDDEN_ARGUMENTS = (
     "--test-video-replacement-content",
 )
 FORBIDDEN_SELECTORS = (
+    "startCoreWaveAdmissionJourney",
+    "coreWaveAdmissionTick:",
+    "finishCoreWaveAdmission:",
+    "failCoreWaveAdmission:",
+    "restoreCoreWaveTestForegroundIfOwned",
+    "verifyCoreWavePresentationForSession:frame:",
+    "lf_write_core_wave_production_capture",
     "initWithManualRendering:requirePlaybackEvidence:lockFreeCheckOverride:",
     "startManualRendering",
     "renderManualFrames:toBuffer:error:",
@@ -63,6 +71,7 @@ FORBIDDEN_SELECTORS = (
     "initWithFrameHandler:callbackQueue:clock:observer:outputAllocator:audioOutput:",
 )
 FORBIDDEN_WRITER_MARKERS = (
+    "lf_test_core_wave_admission",
     "lf_test_result_path",
     "lf_test_progress_path",
     "could not write native host smoke result",
@@ -212,6 +221,8 @@ FORBIDDEN_TEST_PROGRESS_MARKERS = (
     "native-screenshot",
     "video-test: ",
     "native-video-recording",
+    "core-wave-admission:",
+    "core-wave-capture-request:",
 )
 REQUIRED_NOTICES = (
     "Resources/Notices/LibFuturo/LICENSE",
@@ -223,11 +234,23 @@ DUAL_PROFILE_NOTICES = (
     "Resources/Notices/GabbaBoy/LICENSE",
     "Resources/Notices/GabbaBoy/THIRD_PARTY_NOTICES.md",
 )
+CORE_WAVE_NOTICES = (
+    "Resources/Notices/Cogmaster/LICENSE",
+    "Resources/Notices/Cogmaster/THIRD-PARTY-NOTICES.md",
+    "Resources/Notices/Cogmaster/PROVENANCE-NOTE.md",
+    "Resources/Notices/Genewhip/LICENSE",
+    "Resources/Notices/Genewhip/SingleStepTests-LICENSE",
+    "Resources/Notices/Genewhip/THIRD-PARTY-ymfm.txt",
+)
 EXPERIMENTAL_NES_NOTICES = (
     "Resources/Notices/Nesturbator/LICENSE",
     "Resources/Notices/Nesturbator/THIRD-PARTY-NOTICES.md",
     "Resources/Notices/Nesturbator/DABG-ZLIB-LICENSE.txt",
 )
+ACCEPTED_ROM_SUFFIXES = frozenset({
+    ".a78", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen", ".bin",
+    ".nes", ".rom",
+})
 PRODUCT_PROFILES = {
     "api7": {
         "bundle_name": "LibFuturo",
@@ -782,7 +805,8 @@ def inspect_product_behavior(executable: Path, binary_strings: bytes,
 
 def inspect_bundle(bundle: Path, profile: str = "api7",
                    binary_strings_override: bytes | None = None, *,
-                   path_strings_override: bytes | None = None) -> None:
+                   path_strings_override: bytes | None = None,
+                   checkout_root: Path | None = None) -> None:
     expected = PRODUCT_PROFILES[profile]
     contents = bundle / "Contents"
     plist_path = contents / "Info.plist"
@@ -818,7 +842,14 @@ def inspect_bundle(bundle: Path, profile: str = "api7",
     experimental_nes = profile == "nes-experimental"
     notices = REQUIRED_NOTICES + (DUAL_PROFILE_NOTICES if dual_profile else ()) + (
         EXPERIMENTAL_NES_NOTICES if experimental_nes else ()
-    )
+    ) + (CORE_WAVE_NOTICES if profile == "core-wave" else ())
+    require(profile != "core-wave" or dual_profile,
+            "bundle-notice", "core-wave product is missing its dual-profile notices")
+    if profile != "core-wave":
+        require(not any((contents / notice).exists()
+                        for notice in CORE_WAVE_NOTICES),
+                "bundle-notice",
+                "non-core-wave product contains Cogmaster or Genewhip notices")
     for notice in notices:
         require((contents / notice).is_file(), "bundle-notice", "required notice is missing")
 
@@ -835,8 +866,9 @@ def inspect_bundle(bundle: Path, profile: str = "api7",
         *(f"Contents/{notice}" for notice in notices),
     }
     inventory = {path.relative_to(bundle).as_posix() for path in paths}
-    content = [path for path in paths if path.suffix.lower() in
-               {".a78", ".nes", ".rom", ".gb", ".gbc"}]
+    content = [path for path in paths
+               if path.suffix.lower() in ACCEPTED_ROM_SUFFIXES and
+               path.relative_to(bundle).as_posix() not in allowed_inventory]
     require(not content, "bundle-content", "game content entered the product bundle")
     require(inventory <= allowed_inventory, "bundle-content",
             "unexpected resource entered the content-free product bundle")
@@ -854,6 +886,10 @@ def inspect_bundle(bundle: Path, profile: str = "api7",
     else:
         binary_strings = binary_strings_override
         literal_bytes = binary_strings_override
+    if checkout_root is not None:
+        require(str(checkout_root.resolve()).encode("utf-8") not in binary_strings,
+                "checkout-path",
+                "product binary contains the LibFuturo checkout path")
     forbidden_arguments = FORBIDDEN_ARGUMENTS
     if profile == "core-wave":
         if binary_strings_override is None:
@@ -1043,9 +1079,11 @@ def inspect_compile_commands(path: Path, profile: str,
 
 
 def expect_mutation(bundle: Path, profile: str, label: str, category: str,
-                    binary_strings_override: bytes | None = None) -> None:
+                    binary_strings_override: bytes | None = None,
+                    checkout_root: Path | None = None) -> None:
     try:
-        inspect_bundle(bundle, profile, binary_strings_override)
+        inspect_bundle(bundle, profile, binary_strings_override,
+                       checkout_root=checkout_root)
     except BoundaryFailure as error:
         require(error.category == category, "calibration", "mutation failed in the wrong diagnostic category")
         return
@@ -1064,7 +1102,8 @@ def expect_check_failure(label: str, category: str, check) -> None:
 
 
 def calibrate(bundle: Path, profile: str, compile_commands: Path,
-              dual_profile: bool = False, product_only: bool = False) -> int:
+              dual_profile: bool = False, product_only: bool = False,
+              checkout_root: Path | None = None) -> int:
     expected = PRODUCT_PROFILES[profile]
     mutation_count = 0
     with tempfile.TemporaryDirectory(prefix="libfuturo-product-boundary-") as temporary:
@@ -1106,6 +1145,16 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
         expect_mutation(missing_notice, profile, "missing notice", "bundle-notice")
         mutation_count += 1
 
+        if profile == "core-wave":
+            for index, notice in enumerate(CORE_WAVE_NOTICES):
+                missing_core_notice = root / f"missing-core-wave-notice-{index}.app"
+                shutil.copytree(bundle, missing_core_notice)
+                (missing_core_notice / "Contents" / notice).unlink()
+                expect_mutation(missing_core_notice, profile,
+                                f"missing core-wave notice {notice}",
+                                "bundle-notice")
+                mutation_count += 1
+
         injected_surface = root / "injected-surface.app"
         shutil.copytree(bundle, injected_surface)
         injected_strings = (
@@ -1118,6 +1167,19 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
 
         expect_mutation(bundle, profile, "injected core-wave test flag",
                         "binary-argument-control", b"--test-core-wave-open-request")
+        mutation_count += 1
+
+        expect_mutation(bundle, profile, "injected native core-wave test flag",
+                        "binary-argument-control", b"--test-core-wave-admission")
+        mutation_count += 1
+
+        expect_mutation(bundle, profile, "injected core-wave test state flag",
+                        "binary-test-writer", b"lf_test_core_wave_admission")
+        mutation_count += 1
+
+        expect_mutation(bundle, profile, "injected core-wave capture helper",
+                        "binary-test-selector",
+                        b"lf_write_core_wave_production_capture")
         mutation_count += 1
 
         expect_mutation(
@@ -1138,6 +1200,15 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
         )
         mutation_count += 1
 
+        expect_mutation(bundle, profile, "core-wave test property",
+                        "binary-host-test-property",
+                        b"TB,N,V_testCoreWaveAdmission\0setTestCoreWaveAdmission:")
+        mutation_count += 1
+
+        expect_mutation(bundle, profile, "core-wave test ivar",
+                        "binary-host-test-ivar", b"_testCoreWaveAdmission")
+        mutation_count += 1
+
         expect_mutation(
             bundle,
             profile,
@@ -1146,6 +1217,11 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
             b"announcement: count=%lu text=%@",
         )
         mutation_count += 1
+
+        for marker in (b"core-wave-admission:", b"core-wave-capture-request:"):
+            expect_mutation(bundle, profile, "core-wave test progress marker",
+                            "binary-test-progress", marker)
+            mutation_count += 1
 
         extra_harness = root / "extra-harness.app"
         shutil.copytree(bundle, extra_harness)
@@ -1156,19 +1232,15 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
 
         generated_content = root / "generated-content.app"
         shutil.copytree(bundle, generated_content)
-        resource = generated_content / "Contents" / "Resources" / "diagnostic.a78"
-        resource.parent.mkdir(parents=True, exist_ok=True)
-        resource.write_bytes(b"generated diagnostic")
-        expect_mutation(generated_content, profile, "generated content", "bundle-content")
-        mutation_count += 1
-
-        generated_dmg = root / "generated-dmg-content.app"
-        shutil.copytree(bundle, generated_dmg)
-        resource = generated_dmg / "Contents" / "Resources" / "diagnostic.gb"
-        resource.parent.mkdir(parents=True, exist_ok=True)
-        resource.write_bytes(b"generated DMG content")
-        expect_mutation(generated_dmg, profile, "generated DMG content", "bundle-content")
-        mutation_count += 1
+        resource_root = generated_content / "Contents" / "Resources"
+        resource_root.mkdir(parents=True, exist_ok=True)
+        for suffix in sorted(ACCEPTED_ROM_SUFFIXES):
+            resource = resource_root / f"diagnostic{suffix}"
+            resource.write_bytes(b"generated diagnostic")
+            expect_mutation(generated_content, profile,
+                            f"generated {suffix} content", "bundle-content")
+            resource.unlink()
+            mutation_count += 1
 
         executable = bundle / "Contents" / "MacOS" / expected["executable"]
         product_binary = executable.read_bytes()
@@ -1368,6 +1440,44 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
                                              dual_profile, product_only))
         mutation_count += 1
 
+        if profile == "nes-experimental":
+            mixed_core_wave_entries = copy.deepcopy(entries)
+            mixed_core_wave_record = False
+            for entry in mixed_core_wave_entries:
+                command = compile_command_text(entry)
+                target_record = str(entry.get("output", "")) or command
+                if (f"CMakeFiles/{expected['target']}.dir" in target_record and
+                        Path(str(entry.get("file", ""))).name == "LFHostApplication.m"):
+                    if isinstance(entry.get("command"), str):
+                        entry["command"] += " -DLF_HOST_CORE_WAVE=1"
+                    else:
+                        entry.setdefault("arguments", []).append(
+                            "-DLF_HOST_CORE_WAVE=1")
+                    mixed_core_wave_record = True
+                    break
+            require(mixed_core_wave_record, "calibration",
+                    "could not locate the NES product application compile record")
+            mixed_core_wave_commands = root / "compile_commands_mixed_core_wave.json"
+            mixed_core_wave_commands.write_text(
+                json.dumps(mixed_core_wave_entries), encoding="utf-8")
+            expect_check_failure(
+                "mixed NES and core-wave providers", "compile-profile",
+                lambda: inspect_compile_commands(
+                    mixed_core_wave_commands, profile, dual_profile,
+                    product_only))
+            mutation_count += 1
+
+            mixed_notice_bundle = root / "nes-with-core-wave-notice.app"
+            shutil.copytree(bundle, mixed_notice_bundle)
+            mixed_notice = (mixed_notice_bundle / "Contents" /
+                            CORE_WAVE_NOTICES[0])
+            mixed_notice.parent.mkdir(parents=True, exist_ok=True)
+            mixed_notice.write_bytes(b"not a qualified provider notice")
+            expect_mutation(mixed_notice_bundle, profile,
+                            "mixed NES and core-wave notices",
+                            "bundle-notice")
+            mutation_count += 1
+
         # The same test-only macro injected into the screenshot component's
         # product record must fail the compile-boundary check.
         capture_entries = copy.deepcopy(entries)
@@ -1563,6 +1673,15 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
                 lambda: inspect_bundle(bundle, profile,
                                        path_strings_override=injected_path))
             mutation_count += 1
+        if checkout_root is not None:
+            checkout_mutation = (real_strings + b"\n" +
+                                 str(checkout_root.resolve()).encode("utf-8") +
+                                 b"/tests/installed-consumer/fixtures/content.sms\n")
+            expect_check_failure(
+                "checkout path literal", "checkout-path",
+                lambda: inspect_bundle(bundle, profile, checkout_mutation,
+                                       checkout_root=checkout_root))
+            mutation_count += 1
         expect_check_failure(
             "UTF-16 path literal", "capture-privacy-path",
             lambda: require_no_path_literal(
@@ -1609,13 +1728,15 @@ def main() -> int:
     parser.add_argument("--supervisor", type=Path)
     parser.add_argument("--product-executable", type=Path)
     parser.add_argument("--product-only", action="store_true")
+    parser.add_argument("--checkout-root", type=Path)
     args = parser.parse_args()
 
     try:
         expected = PRODUCT_PROFILES[args.profile]
         require(args.bundle.name == expected["bundle_directory"],
                 "bundle-identity", "unexpected application bundle directory name")
-        inspect_bundle(args.bundle, args.profile)
+        inspect_bundle(args.bundle, args.profile,
+                       checkout_root=args.checkout_root)
         dual_profile = any(
             (args.bundle / "Contents" / notice).exists()
             for notice in DUAL_PROFILE_NOTICES
@@ -1625,7 +1746,7 @@ def main() -> int:
         if args.controls:
             mutations = calibrate(args.bundle, args.profile,
                                   args.compile_commands, dual_profile,
-                                  args.product_only)
+                                  args.product_only, args.checkout_root)
             require(args.supervisor is not None and args.product_executable is not None,
                     "argument-controls", "external argument supervisor inputs are missing")
             run_argument_controls(args.supervisor, args.product_executable)

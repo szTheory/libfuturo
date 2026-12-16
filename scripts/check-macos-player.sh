@@ -22,6 +22,7 @@ usage() {
   cat <<'USAGE'
 Usage:
   ./scripts/check-macos-player.sh --build
+  LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1 ./scripts/check-macos-player.sh --build-only
   ./scripts/check-macos-player.sh --package [--skip-launch]
   ./scripts/check-macos-player.sh --tests REGEX [--repeat N]
   ./scripts/check-macos-player.sh --replay REPORT_PATH [--scenario PATH]
@@ -103,6 +104,14 @@ check_docs() {
   require_doc_text '~/Applications/LibFuturo.app'
   require_doc_text 'caller-selected local A78'
   require_doc_text 'caller-selected local A78 files and DMG cartridges'
+  require_doc_text 'cogmaster-sms-ntsc-v1'
+  require_doc_text 'cogmaster-gg-ntsc-v1'
+  require_doc_text 'genewhip-ntsc-v1'
+  require_doc_text '--args --content'
+  require_doc_text '--genesis-sram'
+  require_doc_text '128-byte Sega EEPROM'
+  require_doc_text 'You can try your own ROMs locally'
+  require_doc_text 'commercial game compatibility'
   require_doc_text 'CGB-only content is not supported'
   require_doc_text 'canceling the initial picker leaves the app idle'
   require_doc_text 'canceling a replacement picker preserves the active session'
@@ -383,9 +392,9 @@ check_docs() {
   require_doc_text 'not a crash report'
   require_doc_text 'one offer per bundle'
   require_doc_text 'Inspect Incomplete Diagnostics'
-  if grep -Eq '^open .*--args.*--content|--args[[:space:]]+--content' \
+  if grep -Eq '^open .*--args .*--test-' \
       "$DOC_PATH"; then
-    fail "product documentation contains a content-argument launch recipe"
+    fail "product documentation uses a test-only flag to launch the shipped app"
   fi
   printf '%s\n' 'product_documentation: result=pass'
 }
@@ -723,6 +732,7 @@ assert data[0x14D] == checksum' "$cgb_fixture" ||
     -DCMAKE_OBJC_COMPILER="$clang_path" \
     -DCMAKE_OSX_SYSROOT="$sdk_path" \
     -DBUILD_TESTING=OFF \
+    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
     -DLF_HOST_DUAL_PROFILE=ON \
     -DLF_HOST_CORE_WAVE=ON \
     -DCMAKE_BUILD_TYPE=Debug \
@@ -766,24 +776,9 @@ assert data[0x14D] == checksum' "$cgb_fixture" ||
     "$HOST_BUILD/dmg-audio-fixture-generation.log" ||
     fail "generated DMG audio fixture provenance is invalid"
 
-  local app_bundle
-  app_bundle="$HOST_BUILD/libfuturo_player.app"
-  [[ -d "$app_bundle" ]] || fail "product app bundle was not built"
-  [[ -f "$app_bundle/Contents/Resources/Notices/LibFuturo/LICENSE" ]] ||
-    fail "project license is missing from the product bundle"
-  [[ -f "$app_bundle/Contents/Resources/Notices/Muhtari/LICENSE" ]] ||
-    fail "Muhtari license is missing from the product bundle"
-  [[ -f "$app_bundle/Contents/Resources/Notices/Muhtari/THIRD-PARTY-NOTICES.md" ]] ||
-    fail "Muhtari third-party notices are missing from the product bundle"
-  [[ -f "$app_bundle/Contents/Resources/Notices/GabbaBoy/LICENSE" ]] ||
-    fail "GabbaBoy license is missing from the product bundle"
-  [[ -f "$app_bundle/Contents/Resources/Notices/GabbaBoy/THIRD_PARTY_NOTICES.md" ]] ||
-    fail "GabbaBoy third-party notices are missing from the product bundle"
-  [[ -f "$app_bundle/Contents/Resources/Notices/MUHTARI-PALETTE-NOTICES.md" ]] ||
-    fail "palette provenance notice is missing from the product bundle"
-  if find "$app_bundle" -type f -name '*.a78' -print -quit | grep -q .; then
-    fail "generated or user A78 content entered the product bundle"
-  fi
+  python3 -B "$ROOT_DIR/tests/installed-macos-host/check-product-boundary.py" \
+    --profile core-wave --bundle "$PRODUCT_ONLY_BUILD/libfuturo_player.app" \
+    --compile-commands "$PRODUCT_ONLY_BUILD/compile_commands.json" --product-only
   "$ROOT_DIR/scripts/install-macos-player-local.sh"
   printf '%s\n' 'macos_player_build: product-only=pass installed-consumer=pass notices=pass content-free=pass'
 }
@@ -1107,6 +1102,7 @@ verify_experimental_notice_rebuild() {
 }
 
 build_experimental_nes_player() {
+  local build_mode="${1:-full}"
   [[ "$(uname -s)" = Darwin && "$(uname -m)" = arm64 ]] ||
     fail "the experimental player build requires native macOS arm64"
   command -v cmake >/dev/null 2>&1 || fail "cmake is unavailable"
@@ -1310,12 +1306,6 @@ b[0x14D]=c; pathlib.Path(sys.argv[2]).write_bytes(b)' "$dmg_fixture" "$cgb_fixtu
     }
   grep -Fq 'product_bundle_boundary: profile=nes-experimental identity=org.libfuturo.player notices=complete test-surface=absent controls=copy,save,delete,inspect exclusions=upload,network,capture,crash-handler launch-capture=idle compile-boundary=pass result=pass' \
     "$boundary_log" || fail "the product-only boundary success marker is missing"
-  "$NES_HOST_BUILD/product_app_supervisor" "$product_only_app" \
-    > "$NES_PACKAGE_SCRATCH_DIR/product-only-launch.log" 2>&1 ||
-    fail "the signed product-only player failed its bounded picker launch and clean termination"
-  grep -Fq 'product_app_supervisor: profile=api7 identity=org.libfuturo.player picker=visible termination=clean result=pass' \
-    "$NES_PACKAGE_SCRATCH_DIR/product-only-launch.log" ||
-    fail "the exact product-only launch success marker is missing"
   python3 "$ROOT_DIR/tests/installed-macos-host/check-product-boundary.py" \
     --profile nes-experimental --bundle "$product_only_app" \
     --compile-commands "$NES_PRODUCT_ONLY_BUILD/compile_commands.json" \
@@ -1325,6 +1315,16 @@ b[0x14D]=c; pathlib.Path(sys.argv[2]).write_bytes(b)' "$dmg_fixture" "$cgb_fixtu
       /bin/cat "$NES_PACKAGE_SCRATCH_DIR/product-only-controls.log" >&2
       fail "the product-only argument and contamination controls failed"
     }
+  if [[ "$build_mode" = build-only ]]; then
+    printf '%s\n' 'macos_player_experimental_nes_build_only: receipt=verified installed-prefix-consumer=pass product-only=pass controls=pass notices=exact launch=skipped install=skipped result=pass'
+    return
+  fi
+  "$NES_HOST_BUILD/product_app_supervisor" "$product_only_app" \
+    > "$NES_PACKAGE_SCRATCH_DIR/product-only-launch.log" 2>&1 ||
+    fail "the signed product-only player failed its bounded picker launch and clean termination"
+  grep -Fq 'product_app_supervisor: profile=api7 identity=org.libfuturo.player picker=visible termination=clean result=pass' \
+    "$NES_PACKAGE_SCRATCH_DIR/product-only-launch.log" ||
+    fail "the exact product-only launch success marker is missing"
   printf '%s\n' 'shipped_support_boundary: controls=copy,save,delete,inspect exclusions=upload,network,capture,crash-handler launch=idle product-only=pass result=pass'
 
   ctest --test-dir "$NES_HOST_BUILD" --no-tests=error --output-on-failure
@@ -1358,6 +1358,12 @@ case "$mode" in
   --build)
     [[ $# -eq 0 ]] || { usage >&2; exit 2; }
     build_player
+    ;;
+  --build-only)
+    [[ $# -eq 0 ]] || { usage >&2; exit 2; }
+    [[ "${LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES:-}" = 1 ]] ||
+      fail '--build-only requires the experimental NES build selector'
+    build_experimental_nes_player build-only
     ;;
   --package)
     [[ "${LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES:-}" != 1 ]] ||

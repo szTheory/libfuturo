@@ -147,6 +147,18 @@ function(lf_macos_host_add_notice_resources target package_prefix)
     "${_lf_install_prefix}/share/licenses/gabbaboy/LICENSE")
   set(_lf_notice_gabbaboy_third_party
     "${_lf_install_prefix}/share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md")
+  set(_lf_notice_cogmaster_license
+    "${_lf_install_prefix}/share/licenses/cogmaster/LICENSE")
+  set(_lf_notice_cogmaster_third_party
+    "${_lf_install_prefix}/share/licenses/cogmaster/THIRD-PARTY-NOTICES.md")
+  set(_lf_notice_cogmaster_provenance
+    "${_lf_install_prefix}/share/licenses/cogmaster/PROVENANCE-NOTE.md")
+  set(_lf_notice_genewhip_license
+    "${_lf_install_prefix}/share/licenses/genewhip/LICENSE")
+  set(_lf_notice_genewhip_singlestep
+    "${_lf_install_prefix}/share/licenses/genewhip/SingleStepTests-LICENSE")
+  set(_lf_notice_genewhip_ymfm
+    "${_lf_install_prefix}/share/licenses/genewhip/THIRD-PARTY-ymfm.txt")
   set(_lf_notice_palette
     "${LF_MACOS_HOST_SOURCE_ROOT}/MUHTARI-PALETTE-NOTICES.md")
   set(_lf_notice_resources
@@ -158,6 +170,15 @@ function(lf_macos_host_add_notice_resources target package_prefix)
     list(APPEND _lf_notice_resources
       "${_lf_notice_gabbaboy}"
       "${_lf_notice_gabbaboy_third_party}")
+  endif()
+  if(LF_HOST_CORE_WAVE)
+    list(APPEND _lf_notice_resources
+      "${_lf_notice_cogmaster_license}"
+      "${_lf_notice_cogmaster_third_party}"
+      "${_lf_notice_cogmaster_provenance}"
+      "${_lf_notice_genewhip_license}"
+      "${_lf_notice_genewhip_singlestep}"
+      "${_lf_notice_genewhip_ymfm}")
   endif()
   if(LF_HOST_EXPERIMENTAL_NES)
     set(_lf_notice_nesturbator_license
@@ -235,6 +256,22 @@ function(lf_macos_host_add_notice_resources target package_prefix)
       MACOSX_PACKAGE_LOCATION Resources/Notices/GabbaBoy)
     set_source_files_properties("${_lf_notice_gabbaboy_third_party}" PROPERTIES
       MACOSX_PACKAGE_LOCATION Resources/Notices/GabbaBoy)
+  endif()
+  if(LF_HOST_CORE_WAVE)
+    foreach(_lf_core_wave_notice
+        "${_lf_notice_cogmaster_license}"
+        "${_lf_notice_cogmaster_third_party}"
+        "${_lf_notice_cogmaster_provenance}")
+      set_source_files_properties("${_lf_core_wave_notice}" PROPERTIES
+        MACOSX_PACKAGE_LOCATION Resources/Notices/Cogmaster)
+    endforeach()
+    foreach(_lf_core_wave_notice
+        "${_lf_notice_genewhip_license}"
+        "${_lf_notice_genewhip_singlestep}"
+        "${_lf_notice_genewhip_ymfm}")
+      set_source_files_properties("${_lf_core_wave_notice}" PROPERTIES
+        MACOSX_PACKAGE_LOCATION Resources/Notices/Genewhip)
+    endforeach()
   endif()
   if(LF_HOST_EXPERIMENTAL_NES)
     foreach(_lf_nesturbator_notice

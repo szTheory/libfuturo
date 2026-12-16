@@ -55,7 +55,8 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
   endif()
 
   set(_repeatable_keys macos-host-artifact macos-host-ctest-test
-    isolation_stage native_launch_stage installed_file_sha256 success-marker)
+    macos-host-core-wave-ctest-test isolation_stage native_launch_stage
+    native_core_wave_stage installed_file_sha256 success-marker)
   set(_seen_keys)
   string(REPLACE "\r" "" _normalized "${report}")
   string(REPLACE "\n" ";" _lines "${_normalized}")
@@ -314,7 +315,13 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
     host_content_executable host_input_executable
     host_input_session_executable host_timing_executable host_display_executable
     host_audio_executable
-    package_resolution ctest_inventory ctest_junit ctest_log ctest_process_facts)
+    package_resolution ctest_inventory ctest_junit ctest_log ctest_process_facts
+    core_wave_cogmaster_archive core_wave_genewhip_archive
+    core_wave_package_resolution core_wave_link_commands core_wave_inputs
+    core_wave_ctest_inventory core_wave_ctest_junit core_wave_ctest_log
+    core_wave_ctest_process_facts core_wave_native_summary
+    core_wave_native_sms_png core_wave_native_gg_png
+    core_wave_native_genesis_linear_png core_wave_native_genesis_sram_png)
   set(_artifact_seen)
   string(REPLACE "\r" "" _normalized "${report}")
   string(REPLACE "\n" ";" _lines "${_normalized}")
@@ -714,8 +721,349 @@ function(macos_host_report_proof report artifact_root output_proof output_detail
     return()
   endif()
 
+  macos_host_core_wave_report_proof("${report}" "${artifact_root}"
+    _core_wave_proof _core_wave_detail)
+  if(NOT _core_wave_proof)
+    set("${output_proof}" FALSE PARENT_SCOPE)
+    set("${output_detail}" "${_core_wave_detail}" PARENT_SCOPE)
+    return()
+  endif()
+
   set("${output_proof}" TRUE PARENT_SCOPE)
   set("${output_detail}" "macos-host-evidence-complete" PARENT_SCOPE)
+endfunction()
+
+function(macos_host_core_wave_report_proof report artifact_root output_proof output_detail)
+  set(_expected_tests product_bundle_boundary product_bundle_boundary_controls
+    host_core_wave_save_store host_sms_admission host_core_wave_open_request
+    host_core_wave_input host_core_wave_presentation host_core_wave_save_restart
+    host_core_wave_keyboard native_core_wave_admission)
+  set(_required_fields
+    macos-host-core-wave macos-host-core-wave-cogmaster
+    macos-host-core-wave-genewhip macos-host-core-wave-notices
+    macos-host-core-wave-ctest-result macos-host-core-wave-ctest-exit
+    macos-host-core-wave-ctest-signal macos-host-core-wave-ctest-timed-out
+    macos-host-core-wave-native-marker
+    macos-host-core-wave-ctest-inventory-ref macos-host-core-wave-ctest-inventory-sha256
+    macos-host-core-wave-ctest-junit-ref macos-host-core-wave-ctest-junit-sha256
+    macos-host-core-wave-ctest-log-ref macos-host-core-wave-ctest-log-sha256
+    macos-host-core-wave-ctest-process-facts-ref macos-host-core-wave-ctest-process-facts-sha256
+    macos-host-core-wave-package-resolution-ref macos-host-core-wave-package-resolution-sha256
+    macos-host-core-wave-link-commands-ref macos-host-core-wave-link-commands-sha256
+    macos-host-core-wave-inputs-ref macos-host-core-wave-inputs-sha256
+    macos-host-core-wave-native-summary-ref macos-host-core-wave-native-summary-sha256
+    macos-host-core-wave-native-sms-capture-ref macos-host-core-wave-native-sms-capture-sha256
+    macos-host-core-wave-native-gg-capture-ref macos-host-core-wave-native-gg-capture-sha256
+    macos-host-core-wave-native-genesis-linear-capture-ref
+    macos-host-core-wave-native-genesis-linear-capture-sha256
+    macos-host-core-wave-native-genesis-sram-capture-ref
+    macos-host-core-wave-native-genesis-sram-capture-sha256)
+  foreach(_field IN LISTS _required_fields)
+    macos_host_value("${report}" "${_field}" _value _count)
+    if(NOT _count EQUAL 1)
+      set("${output_proof}" FALSE PARENT_SCOPE)
+      set("${output_detail}" "core-wave-required-field-missing-or-duplicate" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+
+  foreach(_pair
+      "native-summary|core_wave_native_summary"
+      "native-sms-capture|core_wave_native_sms_png"
+      "native-gg-capture|core_wave_native_gg_png"
+      "native-genesis-linear-capture|core_wave_native_genesis_linear_png"
+      "native-genesis-sram-capture|core_wave_native_genesis_sram_png")
+    string(REPLACE "|" ";" _columns "${_pair}")
+    list(GET _columns 0 _label)
+    list(GET _columns 1 _kind)
+    macos_host_value("${report}" "macos-host-core-wave-${_label}-ref" _ref _unused)
+    macos_host_value("${report}" "macos-host-core-wave-${_label}-sha256" _hash _unused)
+    if(NOT "${artifact_root}/${_ref}" STREQUAL "${_artifact_path_${_kind}}" OR
+       NOT "${_hash}" STREQUAL "${_artifact_hash_${_kind}}")
+      set("${output_proof}" FALSE PARENT_SCOPE)
+      set("${output_detail}" "core-wave-native-artifact-reference-invalid" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+  macos_host_value("${report}" "macos-host-core-wave" _status _unused)
+  macos_host_value("${report}" "macos-host-core-wave-cogmaster" _cogmaster _unused)
+  macos_host_value("${report}" "macos-host-core-wave-genewhip" _genewhip _unused)
+  macos_host_value("${report}" "macos-host-core-wave-notices" _notices _unused)
+  macos_host_value("${report}" "macos-host-core-wave-ctest-result" _result _unused)
+  macos_host_value("${report}" "macos-host-core-wave-ctest-exit" _exit _unused)
+  macos_host_value("${report}" "macos-host-core-wave-ctest-signal" _signal _unused)
+  macos_host_value("${report}" "macos-host-core-wave-ctest-timed-out" _timeout _unused)
+  macos_host_value("${report}" "macos-host-core-wave-native-marker" _native_marker _unused)
+  if(NOT _status STREQUAL "passed" OR
+     NOT _cogmaster STREQUAL "v0.22.0:7a5bb696a76ed99ac884d094f76f92f6e4f2cd96" OR
+     NOT _genewhip STREQUAL "v0.4.0:089ee7caddb5231df26bae07ba3a0513c9785652" OR
+     NOT _notices STREQUAL "installed-sdk-byte-identical:6" OR
+     NOT _result STREQUAL "passed" OR NOT _exit STREQUAL "0" OR
+     NOT _signal STREQUAL "none" OR NOT _timeout STREQUAL "no" OR
+     NOT _native_marker MATCHES "^core-wave-admission:.*result=pass$")
+    set("${output_proof}" FALSE PARENT_SCOPE)
+    set("${output_detail}" "core-wave-status-or-pin-invalid" PARENT_SCOPE)
+    return()
+  endif()
+
+  foreach(_label ctest-inventory ctest-junit ctest-log ctest-process-facts
+      package-resolution link-commands inputs)
+    string(REPLACE "-" "_" _kind "${_label}")
+    set(_ref_field "macos-host-core-wave-${_label}-ref")
+    set(_hash_field "macos-host-core-wave-${_label}-sha256")
+    macos_host_value("${report}" "${_ref_field}" _ref _unused)
+    macos_host_value("${report}" "${_hash_field}" _hash _unused)
+    if(NOT "${artifact_root}/${_ref}" STREQUAL "${_artifact_path_core_wave_${_kind}}" OR
+       NOT "${_hash}" STREQUAL "${_artifact_hash_core_wave_${_kind}}")
+      set("${output_proof}" FALSE PARENT_SCOPE)
+      set("${output_detail}" "core-wave-artifact-reference-or-digest-invalid" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+
+  file(READ "${_artifact_path_core_wave_package_resolution}" _resolution)
+  foreach(_line
+      "format=libfuturo-core-wave-resolution-v1"
+      "cogmaster_target=cogmaster::cogmaster"
+      "cogmaster_tag=v0.22.0"
+      "cogmaster_commit=7a5bb696a76ed99ac884d094f76f92f6e4f2cd96"
+      "genewhip_target=Genewhip::core"
+      "genewhip_tag=v0.4.0"
+      "genewhip_commit=089ee7caddb5231df26bae07ba3a0513c9785652")
+    macos_host_line_present("${_resolution}" "${_line}" _line_present)
+    if(NOT _line_present)
+      set("${output_proof}" FALSE PARENT_SCOPE)
+      set("${output_detail}" "core-wave-package-resolution-invalid" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+  file(READ "${_artifact_path_core_wave_native_summary}" _native_summary)
+  foreach(_line
+      "format=libfuturo-native-core-wave-evidence-v1"
+      "journey=pass"
+      "picker=7 requests,5 selections,2 cancellations,1 retryable-invalid"
+      "presentation=sms:256x192,gg:160x144,genesis-linear:320x224,genesis-sram:320x224"
+      "audio=played-for-all-four"
+      "input=profile-specific-sampled-and-released"
+      "focus=real-window-loss-cleared-input-and-restored-responder"
+      "pause=stopped-advances-and-resumed"
+      "reset=sms-single-pulse,gg-reopen,genesis-linear-reopen,genesis-sram-reopen"
+      "genesis=explicit-sram-choice-and-active-route-verified"
+      "footer=audio-only-without-atari-labels"
+      "lifecycle=all-sessions-released-and-destroyed"
+      "cleanup=exact-app-termination-confirmed"
+      "result=pass")
+    macos_host_line_present("${_native_summary}" "${_line}" _summary_line_present)
+    if(NOT _summary_line_present)
+      set("${output_proof}" FALSE PARENT_SCOPE)
+      set("${output_detail}" "core-wave-native-summary-incomplete" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+  string(REGEX MATCH "cogmaster_archive=(lib/[^\n]+[.]a)" _unused "${_resolution}")
+  set(_cogmaster_archive "${CMAKE_MATCH_1}")
+  string(REGEX MATCH "genewhip_archive=(lib/[^\n]+[.]a)" _unused "${_resolution}")
+  set(_genewhip_archive "${CMAKE_MATCH_1}")
+  if(_cogmaster_archive STREQUAL "" OR _genewhip_archive STREQUAL "" OR
+     NOT _artifact_hash_core_wave_cogmaster_archive MATCHES "^sha256:[0-9a-f]+$" OR
+     NOT _artifact_hash_core_wave_genewhip_archive MATCHES "^sha256:[0-9a-f]+$")
+    set("${output_proof}" FALSE PARENT_SCOPE)
+    set("${output_detail}" "core-wave-provider-archive-identity-invalid" PARENT_SCOPE)
+    return()
+  endif()
+  file(READ "${_artifact_path_core_wave_link_commands}" _links)
+  string(REPLACE "\r" "" _link_lines_text "${_links}")
+  string(REPLACE "\n" ";" _link_lines "${_link_lines_text}")
+  foreach(_target installed_macos_host libfuturo_player host_tracer)
+    set(_target_links 0)
+    list(LENGTH _link_lines _link_line_count)
+    math(EXPR _link_last "${_link_line_count} - 1")
+    foreach(_link_index RANGE 0 ${_link_last})
+      list(GET _link_lines ${_link_index} _link_line)
+      if(_link_line STREQUAL "target=${_target}")
+        math(EXPR _command_index "${_link_index} + 1")
+        if(_command_index LESS _link_line_count)
+          list(GET _link_lines ${_command_index} _command_line)
+          string(FIND "${_command_line}" "<moved-prefix>/${_cogmaster_archive}" _cog_found)
+          string(FIND "${_command_line}" "<moved-prefix>/${_genewhip_archive}" _gen_found)
+          if(NOT _cog_found EQUAL -1 AND NOT _gen_found EQUAL -1)
+            math(EXPR _target_links "${_target_links} + 1")
+          endif()
+        endif()
+      endif()
+    endforeach()
+    if(NOT _target_links EQUAL 1)
+      set("${output_proof}" FALSE PARENT_SCOPE)
+      set("${output_detail}" "core-wave-link-command-provider-missing" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+
+  file(READ "${_artifact_path_core_wave_inputs}" _inputs)
+  foreach(_line
+      "format=libfuturo-core-wave-inputs-v1"
+      "fixture=cogmaster-v0.22.0-battery.sms bytes=65536"
+      "fixture=cogmaster-v0.22.0-eeprom.gg bytes=65536"
+      "fixture=generated-dmg-mbc1.gb bytes=32768")
+    string(FIND "${_inputs}" "${_line}" _line_found)
+    if(_line_found EQUAL -1)
+      set("${output_proof}" FALSE PARENT_SCOPE)
+      set("${output_detail}" "core-wave-input-provenance-invalid" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+  foreach(_header cogmaster_sms_fixture.h cogmaster_sms_oracle.h
+      cogmaster_gg_fixture.h cogmaster_gg_oracle.h genewhip_fixture.h
+      genewhip_sram_fixture.h genewhip_oracle.h)
+    string(FIND "${_inputs}" "header=${_header} sha256:" _header_found)
+    if(_header_found EQUAL -1)
+      set("${output_proof}" FALSE PARENT_SCOPE)
+      set("${output_detail}" "core-wave-input-provenance-invalid" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+
+  file(READ "${_artifact_path_core_wave_ctest_inventory}" _inventory)
+  string(JSON _kind ERROR_VARIABLE _kind_error GET "${_inventory}" kind)
+  string(JSON _count ERROR_VARIABLE _count_error LENGTH "${_inventory}" tests)
+  if(NOT _kind_error STREQUAL "NOTFOUND" OR NOT _kind STREQUAL "ctestInfo" OR
+     NOT _count_error STREQUAL "NOTFOUND")
+    set("${output_proof}" FALSE PARENT_SCOPE)
+    set("${output_detail}" "core-wave-inventory-invalid" PARENT_SCOPE)
+    return()
+  endif()
+  set(_inventory_selected)
+  math(EXPR _last "${_count} - 1")
+  foreach(_index RANGE 0 ${_last})
+    string(JSON _name ERROR_VARIABLE _name_error GET "${_inventory}" tests ${_index} name)
+    if(NOT _name_error STREQUAL "NOTFOUND")
+      set("${output_proof}" FALSE PARENT_SCOPE)
+      set("${output_detail}" "core-wave-inventory-invalid" PARENT_SCOPE)
+      return()
+    endif()
+    list(FIND _expected_tests "${_name}" _test_index)
+    if(NOT _test_index EQUAL -1)
+      string(JSON _property_count ERROR_VARIABLE _properties_error
+        LENGTH "${_inventory}" tests ${_index} properties)
+      if(_properties_error STREQUAL "NOTFOUND" AND _property_count GREATER 0)
+        math(EXPR _property_last "${_property_count} - 1")
+        foreach(_property_index RANGE 0 ${_property_last})
+          string(JSON _property_name ERROR_VARIABLE _property_name_error
+            GET "${_inventory}" tests ${_index} properties ${_property_index} name)
+          if(_property_name_error STREQUAL "NOTFOUND" AND
+             _property_name STREQUAL "DISABLED")
+            string(JSON _disabled ERROR_VARIABLE _disabled_error
+              GET "${_inventory}" tests ${_index} properties ${_property_index} value)
+            if(_disabled_error STREQUAL "NOTFOUND" AND _disabled)
+              set("${output_proof}" FALSE PARENT_SCOPE)
+              set("${output_detail}" "core-wave-inventory-disabled" PARENT_SCOPE)
+              return()
+            endif()
+          endif()
+        endforeach()
+      endif()
+      list(APPEND _inventory_selected "${_name}")
+    endif()
+  endforeach()
+  if(NOT "${_inventory_selected}" STREQUAL "${_expected_tests}")
+    set("${output_proof}" FALSE PARENT_SCOPE)
+    set("${output_detail}" "core-wave-inventory-required-set-or-order-invalid" PARENT_SCOPE)
+    return()
+  endif()
+
+  set(_reported_tests)
+  string(REPLACE "\r" "" _normalized "${report}")
+  string(REPLACE "\n" ";" _lines "${_normalized}")
+  foreach(_line IN LISTS _lines)
+    if(_line MATCHES "^macos-host-core-wave-ctest-test=([^|]+)[|]([^|]+)$")
+      set(_name "${CMAKE_MATCH_1}")
+      if(NOT CMAKE_MATCH_2 STREQUAL "passed")
+        set("${output_proof}" FALSE PARENT_SCOPE)
+        set("${output_detail}" "core-wave-reported-test-invalid" PARENT_SCOPE)
+        return()
+      endif()
+      list(APPEND _reported_tests "${_name}")
+    endif()
+  endforeach()
+  if(NOT "${_reported_tests}" STREQUAL "${_expected_tests}")
+    set("${output_proof}" FALSE PARENT_SCOPE)
+    set("${output_detail}" "core-wave-reported-test-set-or-order-invalid" PARENT_SCOPE)
+    return()
+  endif()
+
+  file(READ "${_artifact_path_core_wave_ctest_junit}" _junit)
+  if(_junit MATCHES "<(failure|error|skipped)" OR
+     NOT _junit MATCHES "tests=\"10\"" OR
+     NOT _junit MATCHES "failures=\"0\"" OR
+     NOT _junit MATCHES "disabled=\"0\"" OR
+     NOT _junit MATCHES "skipped=\"0\"")
+    set("${output_proof}" FALSE PARENT_SCOPE)
+    set("${output_detail}" "core-wave-junit-incomplete" PARENT_SCOPE)
+    return()
+  endif()
+  foreach(_name IN LISTS _expected_tests)
+    if(NOT _junit MATCHES "<testcase name=\"${_name}\" status=\"run\"")
+      set("${output_proof}" FALSE PARENT_SCOPE)
+      set("${output_detail}" "core-wave-junit-test-result-invalid" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+  file(READ "${_artifact_path_core_wave_ctest_log}" _log)
+  if(NOT _log MATCHES "host_sms_admission: profile=cogmaster-sms-ntsc-v1 .*result=pass" OR
+     NOT _log MATCHES "host_core_wave_save_store: tuples=sms,gg,genesis exact-extent=pass .*result=pass" OR
+     NOT _log MATCHES "host_core_wave_input: session=SMS,GameGear,Genesis .*result=pass" OR
+     NOT _log MATCHES "host_core_wave_presentation: session=SMS,GameGear,Genesis .*result=pass" OR
+     NOT _log MATCHES "host_core_wave_save_restart: guest-continuation=SMS,GG,Genesis .*result=pass" OR
+     NOT _log MATCHES "host_core_wave_keyboard: sms=pass gg-pad-and-start=pass genesis=pass focus-release=pass result=pass" OR
+     NOT _log MATCHES "core-wave-admission:.*result=pass" OR
+     NOT _log MATCHES "native_core_wave_admission")
+    set("${output_proof}" FALSE PARENT_SCOPE)
+    set("${output_detail}" "core-wave-native-log-evidence-missing" PARENT_SCOPE)
+    return()
+  endif()
+  foreach(_capture_label sms gg genesis-linear genesis-sram)
+    if(NOT _log MATCHES
+       "core-wave-capture-request: label=${_capture_label} source=app-rgba")
+      set("${output_proof}" FALSE PARENT_SCOPE)
+      set("${output_detail}" "core-wave-native-capture-provenance-missing" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+  file(READ "${_artifact_path_core_wave_ctest_process_facts}" _process)
+  foreach(_fact
+      "format=libfuturo-host-ctest-process-v2"
+      "isolated_exit_status=0" "isolated_signal=none" "isolated_timed_out=no"
+      "launchservices_exit_status=0" "launchservices_signal=none"
+      "launchservices_timed_out=no")
+    macos_host_line_present("${_process}" "${_fact}" _fact_present)
+    if(NOT _fact_present)
+      set("${output_proof}" FALSE PARENT_SCOPE)
+      set("${output_detail}" "core-wave-process-facts-invalid" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+
+  foreach(_stage macos-host-core-wave-configure macos-host-core-wave-build
+      macos-host-core-wave-inventory macos-host-core-wave-headless)
+    macos_host_line_present("${report}"
+      "isolation_stage=${_stage} checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed"
+      _stage_present)
+    if(NOT _stage_present)
+      set("${output_proof}" FALSE PARENT_SCOPE)
+      set("${output_detail}" "core-wave-isolation-stage-missing" PARENT_SCOPE)
+      return()
+    endif()
+  endforeach()
+  macos_host_line_present("${report}"
+    "native_core_wave_stage=native_core_wave_admission caller=unsandboxed reason=LaunchServices-arguments result=passed"
+    _native_stage_present)
+  if(NOT _native_stage_present)
+    set("${output_proof}" FALSE PARENT_SCOPE)
+    set("${output_detail}" "core-wave-native-stage-missing" PARENT_SCOPE)
+    return()
+  endif()
+  set("${output_proof}" TRUE PARENT_SCOPE)
+  set("${output_detail}" "core-wave-evidence-complete" PARENT_SCOPE)
 endfunction()
 
 function(macos_host_assert_control name report artifact_root expected_detail expected_result)
@@ -772,6 +1120,20 @@ function(macos_host_replace_control_artifact root report kind content report_out
     set(_digest_field macos-host-ctest-log-sha256)
   elseif(kind STREQUAL "ctest_process_facts")
     set(_digest_field macos-host-ctest-process-facts-sha256)
+  elseif(kind MATCHES "^core_wave_(ctest_inventory|ctest_junit|ctest_log|ctest_process_facts|package_resolution|link_commands|inputs)$")
+    string(REGEX REPLACE "^core_wave_" "" _label "${kind}")
+    string(REPLACE "_" "-" _label "${_label}")
+    set(_digest_field "macos-host-core-wave-${_label}-sha256")
+  elseif(kind STREQUAL "core_wave_native_summary")
+    set(_digest_field macos-host-core-wave-native-summary-sha256)
+  elseif(kind STREQUAL "core_wave_native_sms_png")
+    set(_digest_field macos-host-core-wave-native-sms-capture-sha256)
+  elseif(kind STREQUAL "core_wave_native_gg_png")
+    set(_digest_field macos-host-core-wave-native-gg-capture-sha256)
+  elseif(kind STREQUAL "core_wave_native_genesis_linear_png")
+    set(_digest_field macos-host-core-wave-native-genesis-linear-capture-sha256)
+  elseif(kind STREQUAL "core_wave_native_genesis_sram_png")
+    set(_digest_field macos-host-core-wave-native-genesis-sram-capture-sha256)
   else()
     set(_digest_field "")
   endif()
@@ -805,6 +1167,39 @@ function(macos_host_control_report root output_report)
   set(_inventory "{\"kind\":\"ctestInfo\",\"tests\":[${_inventory_tests}]}\n")
   set(_junit "<testsuites><testsuite tests=\"${_names_count}\" failures=\"0\" disabled=\"0\" skipped=\"0\">\n${_junit_cases}</testsuite></testsuites>\n")
   set(_process "format=libfuturo-host-ctest-process-v2\nisolated_ctest_pid=1234\nisolated_exit_status=0\nisolated_signal=none\nisolated_timed_out=no\nisolated_elapsed_seconds=45\nlaunchservices_ctest_pid=1235\nlaunchservices_exit_status=0\nlaunchservices_signal=none\nlaunchservices_timed_out=no\nlaunchservices_elapsed_seconds=36\n")
+  set(_core_wave_names product_bundle_boundary product_bundle_boundary_controls
+    host_core_wave_save_store host_sms_admission host_core_wave_open_request
+    host_core_wave_input host_core_wave_presentation host_core_wave_save_restart
+    host_core_wave_keyboard native_core_wave_admission)
+  set(_core_wave_inventory_tests "")
+  set(_core_wave_junit_cases "")
+  string(CONCAT _core_wave_log
+    "1: host_sms_admission: profile=cogmaster-sms-ntsc-v1 suffix=case-insensitive rgb24=oracle pcm=mono-48000-oracle bounded=pass wrong-family=refused result=pass\n"
+    "2: host_core_wave_save_store: tuples=sms,gg,genesis exact-extent=pass crc=bound prior-record=preserved result=pass\n"
+    "3: host_core_wave_input: session=SMS,GameGear,Genesis guest-output=oracle rgb24=verified pcm=stereo-mono-48k scaler=native,H32-centered host-pause=independent reset=SMS-one-frame result=pass\n"
+    "4: host_core_wave_presentation: session=SMS,GameGear,Genesis guest-output=oracle rgb24=verified pcm=stereo-mono-48k scaler=native,H32-centered host-pause=independent reset=SMS-one-frame result=pass\n"
+    "5: host_core_wave_save_restart: guest-continuation=SMS,GG,Genesis import-before-first-advance=pass reset-digest-guard=pass failed-update=prior-record-preserved unknown-media=refused linear-Genesis=no-save result=pass\n"
+    "6: host_core_wave_keyboard: sms=pass gg-pad-and-start=pass genesis=pass focus-release=pass result=pass\n"
+    "7: native_core_wave_admission\n8: core-wave-admission: fixtures=sms,gg,genesis cleanup=pass result=pass\n"
+    "9: core-wave-capture-request: label=sms source=app-rgba\n"
+    "10: core-wave-capture-request: label=gg source=app-rgba\n"
+    "11: core-wave-capture-request: label=genesis-linear source=app-rgba\n"
+    "12: core-wave-capture-request: label=genesis-sram source=app-rgba\n")
+  list(LENGTH _core_wave_names _core_wave_count)
+  foreach(_name IN LISTS _core_wave_names)
+    string(APPEND _core_wave_inventory_tests "{\"name\":\"${_name}\",\"properties\":[]},")
+    string(APPEND _core_wave_junit_cases "<testcase name=\"${_name}\" status=\"run\" time=\"0.1\"/>\n")
+  endforeach()
+  string(REGEX REPLACE ",$" "" _core_wave_inventory_tests "${_core_wave_inventory_tests}")
+  set(_core_wave_inventory "{\"kind\":\"ctestInfo\",\"tests\":[${_core_wave_inventory_tests}]}\n")
+  set(_core_wave_junit "<testsuites><testsuite tests=\"${_core_wave_count}\" failures=\"0\" errors=\"0\" disabled=\"0\" skipped=\"0\">\n${_core_wave_junit_cases}</testsuite></testsuites>\n")
+  set(_core_wave_process "format=libfuturo-host-ctest-process-v2\nisolated_ctest_pid=1240\nisolated_exit_status=0\nisolated_signal=none\nisolated_timed_out=no\nisolated_elapsed_seconds=45\nlaunchservices_ctest_pid=1241\nlaunchservices_exit_status=0\nlaunchservices_signal=none\nlaunchservices_timed_out=no\nlaunchservices_elapsed_seconds=36\n")
+  set(_core_wave_resolution
+    "format=libfuturo-core-wave-resolution-v1\ncogmaster_target=cogmaster::cogmaster\ncogmaster_tag=v0.22.0\ncogmaster_commit=7a5bb696a76ed99ac884d094f76f92f6e4f2cd96\ncogmaster_archive=lib/libcogmaster.a\ngenewhip_target=Genewhip::core\ngenewhip_tag=v0.4.0\ngenewhip_commit=089ee7caddb5231df26bae07ba3a0513c9785652\ngenewhip_archive=lib/libgenewhip_core.a\n")
+  set(_core_wave_links
+    "target=installed_macos_host\nld <moved-prefix>/lib/libcogmaster.a <moved-prefix>/lib/libgenewhip_core.a\ntarget=libfuturo_player\nld <moved-prefix>/lib/libcogmaster.a <moved-prefix>/lib/libgenewhip_core.a\ntarget=host_tracer\nld <moved-prefix>/lib/libcogmaster.a <moved-prefix>/lib/libgenewhip_core.a\n")
+  set(_core_wave_inputs
+    "format=libfuturo-core-wave-inputs-v1\nheader=cogmaster_sms_fixture.h sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nheader=cogmaster_sms_oracle.h sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nheader=cogmaster_gg_fixture.h sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nheader=cogmaster_gg_oracle.h sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nheader=genewhip_fixture.h sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nheader=genewhip_sram_fixture.h sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nheader=genewhip_oracle.h sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nfixture=cogmaster-v0.22.0-battery.sms bytes=65536 sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nfixture=cogmaster-v0.22.0-eeprom.gg bytes=65536 sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\nfixture=generated-dmg-mbc1.gb bytes=32768 sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n")
   set(_resolution "format=libfuturo-host-package-resolution-v1\nlibfuturo=lib/cmake/libfuturo\nnesturbator=lib/cmake/nesturbator\nmuhtari=lib/cmake/muhtari\n")
   set(_markers
     "14: installed_macos_host: profile=muhtari-ntsc-v1 native-window=pass presentation=pass close=pass result=pass\n"
@@ -869,8 +1264,26 @@ function(macos_host_control_report root output_report)
   foreach(_name IN LISTS _names)
     string(APPEND _report "macos-host-ctest-test=${_name}|passed\n")
   endforeach()
+  string(APPEND _report
+    "macos-host-core-wave=passed\n"
+    "macos-host-core-wave-cogmaster=v0.22.0:7a5bb696a76ed99ac884d094f76f92f6e4f2cd96\n"
+    "macos-host-core-wave-genewhip=v0.4.0:089ee7caddb5231df26bae07ba3a0513c9785652\n"
+    "macos-host-core-wave-notices=installed-sdk-byte-identical:6\n"
+    "macos-host-core-wave-ctest-result=passed\n"
+    "macos-host-core-wave-ctest-exit=0\n"
+    "macos-host-core-wave-ctest-signal=none\n"
+    "macos-host-core-wave-ctest-timed-out=no\n"
+    "macos-host-core-wave-native-marker=core-wave-admission: fixtures=sms,gg,genesis cleanup=pass result=pass\n"
+    "native_core_wave_stage=native_core_wave_admission caller=unsandboxed reason=LaunchServices-arguments result=passed\n")
+  foreach(_name IN LISTS _core_wave_names)
+    string(APPEND _report "macos-host-core-wave-ctest-test=${_name}|passed\n")
+  endforeach()
   foreach(_stage macos-host-configure macos-host-evidence-controls
       macos-host-build macos-host-non-launchservices)
+    string(APPEND _report "isolation_stage=${_stage} checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\n")
+  endforeach()
+  foreach(_stage macos-host-core-wave-configure macos-host-core-wave-build
+      macos-host-core-wave-inventory macos-host-core-wave-headless)
     string(APPEND _report "isolation_stage=${_stage} checked_paths=checkout,build,staging availability=unavailable,unavailable,unavailable result=passed\n")
   endforeach()
 
@@ -891,10 +1304,28 @@ function(macos_host_control_report root output_report)
     "ctest_inventory|relocation-reports/host-artifacts/control/ctest-inventory.json|${_inventory}"
     "ctest_junit|relocation-reports/host-artifacts/control/ctest-junit.xml|${_junit}"
     "ctest_log|relocation-reports/host-artifacts/control/ctest-log.txt|${_log}"
-    "ctest_process_facts|relocation-reports/host-artifacts/control/process-facts.txt|${_process}")
+    "ctest_process_facts|relocation-reports/host-artifacts/control/process-facts.txt|${_process}\n"
+    "core_wave_cogmaster_archive|relocation-reports/host-artifacts/control/core-wave-cogmaster.a|fake Cogmaster archive\n"
+    "core_wave_genewhip_archive|relocation-reports/host-artifacts/control/core-wave-genewhip.a|fake Genewhip archive\n"
+    "core_wave_package_resolution|relocation-reports/host-artifacts/control/core-wave-package-resolution.txt|${_core_wave_resolution}"
+    "core_wave_link_commands|relocation-reports/host-artifacts/control/core-wave-link-commands.txt|${_core_wave_links}"
+    "core_wave_inputs|relocation-reports/host-artifacts/control/core-wave-inputs.txt|${_core_wave_inputs}"
+    "core_wave_ctest_inventory|relocation-reports/host-artifacts/control/core-wave-ctest-inventory.json|${_core_wave_inventory}"
+    "core_wave_ctest_junit|relocation-reports/host-artifacts/control/core-wave-ctest-junit.xml|${_core_wave_junit}"
+    "core_wave_ctest_log|relocation-reports/host-artifacts/control/core-wave-ctest-log.txt|${_core_wave_log}"
+    "core_wave_ctest_process_facts|relocation-reports/host-artifacts/control/core-wave-ctest-process-facts.txt|${_core_wave_process}"
+    "core_wave_native_summary|relocation-reports/host-artifacts/control/core-wave-native-summary.txt|format=libfuturo-native-core-wave-evidence-v1\njourney=pass\npicker=7 requests,5 selections,2 cancellations,1 retryable-invalid\npresentation=sms:256x192,gg:160x144,genesis-linear:320x224,genesis-sram:320x224\naudio=played-for-all-four\ninput=profile-specific-sampled-and-released\nfocus=real-window-loss-cleared-input-and-restored-responder\npause=stopped-advances-and-resumed\nreset=sms-single-pulse,gg-reopen,genesis-linear-reopen,genesis-sram-reopen\ngenesis=explicit-sram-choice-and-active-route-verified\nfooter=audio-only-without-atari-labels\nlifecycle=all-sessions-released-and-destroyed\ncleanup=exact-app-termination-confirmed\nresult=pass\n"
+    "core_wave_native_sms_png|relocation-reports/host-artifacts/control/core-wave-native-sms.png|PNG image data control\n"
+    "core_wave_native_gg_png|relocation-reports/host-artifacts/control/core-wave-native-gg.png|PNG image data control\n"
+    "core_wave_native_genesis_linear_png|relocation-reports/host-artifacts/control/core-wave-native-genesis-linear.png|PNG image data control\n"
+    "core_wave_native_genesis_sram_png|relocation-reports/host-artifacts/control/core-wave-native-genesis-sram.png|PNG image data control\n")
   set(_artifact_lines "")
   foreach(_artifact IN LISTS _artifacts)
     string(REPLACE "|" ";" _columns "${_artifact}")
+    list(LENGTH _columns _column_count)
+    if(_column_count LESS 3)
+      message(FATAL_ERROR "macos-host evidence control artifact is malformed: ${_artifact}")
+    endif()
     list(GET _columns 0 _kind)
     list(GET _columns 1 _ref)
     list(GET _columns 2 _content)
@@ -928,9 +1359,42 @@ function(macos_host_control_report root output_report)
     elseif(_kind STREQUAL "ctest_process_facts")
       file(SHA256 "${root}/${_ref}" _hash)
       string(APPEND _report "macos-host-ctest-process-facts-sha256=sha256:${_hash}\n")
+    elseif(_kind MATCHES "^core_wave_(ctest_inventory|ctest_junit|ctest_log|ctest_process_facts|package_resolution|link_commands|inputs)$")
+      file(SHA256 "${root}/${_ref}" _hash)
+      string(REPLACE "_" "-" _label "${CMAKE_MATCH_1}")
+      string(APPEND _report "macos-host-core-wave-${_label}-sha256=sha256:${_hash}\n")
+    elseif(_kind STREQUAL "core_wave_native_summary")
+      file(SHA256 "${root}/${_ref}" _hash)
+      string(APPEND _report "macos-host-core-wave-native-summary-sha256=sha256:${_hash}\n")
+    elseif(_kind STREQUAL "core_wave_native_sms_png")
+      file(SHA256 "${root}/${_ref}" _hash)
+      string(APPEND _report "macos-host-core-wave-native-sms-capture-sha256=sha256:${_hash}\n")
+    elseif(_kind STREQUAL "core_wave_native_gg_png")
+      file(SHA256 "${root}/${_ref}" _hash)
+      string(APPEND _report "macos-host-core-wave-native-gg-capture-sha256=sha256:${_hash}\n")
+    elseif(_kind STREQUAL "core_wave_native_genesis_linear_png")
+      file(SHA256 "${root}/${_ref}" _hash)
+      string(APPEND _report "macos-host-core-wave-native-genesis-linear-capture-sha256=sha256:${_hash}\n")
+    elseif(_kind STREQUAL "core_wave_native_genesis_sram_png")
+      file(SHA256 "${root}/${_ref}" _hash)
+      string(APPEND _report "macos-host-core-wave-native-genesis-sram-capture-sha256=sha256:${_hash}\n")
     endif()
   endforeach()
   string(APPEND _report "${_artifact_lines}")
+  string(APPEND _report
+    "macos-host-core-wave-ctest-inventory-ref=relocation-reports/host-artifacts/control/core-wave-ctest-inventory.json\n"
+    "macos-host-core-wave-ctest-junit-ref=relocation-reports/host-artifacts/control/core-wave-ctest-junit.xml\n"
+    "macos-host-core-wave-ctest-log-ref=relocation-reports/host-artifacts/control/core-wave-ctest-log.txt\n"
+    "macos-host-core-wave-ctest-process-facts-ref=relocation-reports/host-artifacts/control/core-wave-ctest-process-facts.txt\n"
+    "macos-host-core-wave-package-resolution-ref=relocation-reports/host-artifacts/control/core-wave-package-resolution.txt\n"
+    "macos-host-core-wave-link-commands-ref=relocation-reports/host-artifacts/control/core-wave-link-commands.txt\n"
+    "macos-host-core-wave-inputs-ref=relocation-reports/host-artifacts/control/core-wave-inputs.txt\n")
+  string(APPEND _report
+    "macos-host-core-wave-native-summary-ref=relocation-reports/host-artifacts/control/core-wave-native-summary.txt\n"
+    "macos-host-core-wave-native-sms-capture-ref=relocation-reports/host-artifacts/control/core-wave-native-sms.png\n"
+    "macos-host-core-wave-native-gg-capture-ref=relocation-reports/host-artifacts/control/core-wave-native-gg.png\n"
+    "macos-host-core-wave-native-genesis-linear-capture-ref=relocation-reports/host-artifacts/control/core-wave-native-genesis-linear.png\n"
+    "macos-host-core-wave-native-genesis-sram-capture-ref=relocation-reports/host-artifacts/control/core-wave-native-genesis-sram.png\n")
   set("${output_report}" "${_report}" PARENT_SCOPE)
 endfunction()
 
@@ -950,6 +1414,72 @@ function(macos_host_run_controls)
   endmacro()
   macos_host_assert_control("complete-valid-report" "${_valid_report}"
     "${_artifact_root}" "" accept)
+  reset_valid_host_control()
+  string(REPLACE
+    "macos-host-core-wave-ctest-test=native_core_wave_admission|passed\n"
+    "" _missing_core_wave_test "${_valid_report}")
+  macos_host_assert_control("missing-core-wave-test-row" "${_missing_core_wave_test}"
+    "${_artifact_root}" core-wave-reported-test-set-or-order-invalid reject)
+  reset_valid_host_control()
+  file(READ "${_root}/relocation-reports/host-artifacts/control/core-wave-package-resolution.txt"
+    _core_wave_resolution)
+  string(REPLACE
+    "cogmaster_commit=7a5bb696a76ed99ac884d094f76f92f6e4f2cd96"
+    "cogmaster_commit=0000000000000000000000000000000000000000"
+    _wrong_core_wave_pin "${_core_wave_resolution}")
+  macos_host_replace_control_artifact("${_root}" "${_valid_report}"
+    core_wave_package_resolution "${_wrong_core_wave_pin}" _wrong_core_wave_pin_report)
+  macos_host_assert_control("wrong-core-wave-provider-pin" "${_wrong_core_wave_pin_report}"
+    "${_artifact_root}" core-wave-package-resolution-invalid reject)
+  reset_valid_host_control()
+  file(READ "${_root}/relocation-reports/host-artifacts/control/core-wave-link-commands.txt"
+    _core_wave_links)
+  string(REPLACE
+    "target=installed_macos_host\nld <moved-prefix>/lib/libcogmaster.a <moved-prefix>/lib/libgenewhip_core.a"
+    "target=installed_macos_host\nld <moved-prefix>/lib/libcogmaster.a"
+    _missing_genewhip_link "${_core_wave_links}")
+  macos_host_replace_control_artifact("${_root}" "${_valid_report}"
+    core_wave_link_commands "${_missing_genewhip_link}" _missing_genewhip_link_report)
+  macos_host_assert_control("missing-core-wave-provider-link" "${_missing_genewhip_link_report}"
+    "${_artifact_root}" core-wave-link-command-provider-missing reject)
+  reset_valid_host_control()
+  file(READ "${_root}/relocation-reports/host-artifacts/control/core-wave-inputs.txt"
+    _core_wave_inputs)
+  string(REGEX REPLACE "header=cogmaster_gg_fixture[.]h sha256:[^\n]*\n" ""
+    _missing_core_wave_fixture "${_core_wave_inputs}")
+  macos_host_replace_control_artifact("${_root}" "${_valid_report}"
+    core_wave_inputs "${_missing_core_wave_fixture}" _missing_core_wave_fixture_report)
+  macos_host_assert_control("missing-core-wave-fixture-provenance"
+    "${_missing_core_wave_fixture_report}" "${_artifact_root}"
+    core-wave-input-provenance-invalid reject)
+  reset_valid_host_control()
+  file(READ "${_root}/relocation-reports/host-artifacts/control/core-wave-ctest-junit.xml"
+    _core_wave_junit)
+  string(REPLACE
+    "name=\"native_core_wave_admission\" status=\"run\""
+    "name=\"native_core_wave_admission\" status=\"skipped\""
+    _skipped_core_wave_native "${_core_wave_junit}")
+  macos_host_replace_control_artifact("${_root}" "${_valid_report}"
+    core_wave_ctest_junit "${_skipped_core_wave_native}" _skipped_core_wave_report)
+  macos_host_assert_control("skipped-core-wave-native-test" "${_skipped_core_wave_report}"
+    "${_artifact_root}" core-wave-junit-test-result-invalid reject)
+  reset_valid_host_control()
+  string(REGEX REPLACE
+    "macos-host-artifact=core_wave_native_gg_png[^\n]*\n" ""
+    _missing_core_wave_capture "${_valid_report}")
+  macos_host_assert_control("missing-core-wave-native-capture"
+    "${_missing_core_wave_capture}" "${_artifact_root}"
+    host-evidence-artifact-set-incomplete reject)
+  reset_valid_host_control()
+  file(READ "${_root}/relocation-reports/host-artifacts/control/core-wave-native-summary.txt"
+    _core_wave_summary)
+  string(REPLACE "journey=pass" "journey=failed" _failed_core_wave_summary
+    "${_core_wave_summary}")
+  macos_host_replace_control_artifact("${_root}" "${_valid_report}"
+    core_wave_native_summary "${_failed_core_wave_summary}" _failed_core_wave_summary_report)
+  macos_host_assert_control("failed-core-wave-native-summary"
+    "${_failed_core_wave_summary_report}" "${_artifact_root}"
+    core-wave-native-summary-incomplete reject)
   macos_host_assert_control("missing-report" "" "${_artifact_root}"
     host-report-format-invalid reject)
   macos_host_assert_control("headless-only" "format=libfuturo-relocation-save-restart-v1\nsave-restart=pass\n"
@@ -1248,7 +1778,7 @@ function(macos_host_run_controls)
   macos_host_assert_control("duplicate-conflicting-field" "${_valid_report}"
     "${_artifact_root}" host-report-duplicate-field reject)
   message(STATUS
-    "macos_host_evidence_controls: cases=complete,missing-registration,reordered-report-tests,reordered-inventory-tests,reordered-junit-tests,missing-report,native-marker,missing-cleanup-marker,missing-protocol-marker,audio-missing-format-completion-player-stop-engine-stop-identity,nonzero,timeout,cancelled,skipped,disabled,evidence-free,wrong-pin,wrong-source,package-resolution,artifact-identities,isolation-stage,launchservices-stage,headless-only,unsupported,duplicate,absolute-path,pid-trailing-garbage result=pass")
+    "macos_host_evidence_controls: cases=complete,core-wave-missing-row,provider-pin,provider-link,fixture-provenance,native-skipped,capture-missing,summary-failed,four-app-rgba-captures,missing-registration,reordered-report-tests,reordered-inventory-tests,reordered-junit-tests,missing-report,native-marker,missing-cleanup-marker,missing-protocol-marker,audio-missing-format-completion-player-stop-engine-stop-identity,nonzero,timeout,cancelled,skipped,disabled,evidence-free,wrong-pin,wrong-source,package-resolution,artifact-identities,isolation-stage,launchservices-stage,headless-only,unsupported,duplicate,absolute-path,pid-trailing-garbage result=pass")
 endfunction()
 
 if(DEFINED MACOS_HOST_EVIDENCE_MODE AND

@@ -101,14 +101,10 @@ if [[ -z "$PYTHON3" || ! -x "$PYTHON3" ]]; then
   PYTHON3="$(command -v python3 || true)"
 fi
 [[ -n "$PYTHON3" && -x "$PYTHON3" ]] || fail 'Python 3 is unavailable'
-"$PYTHON3" "$ARCHIVE_CHECKER" --preflight "$TEMP_ARCHIVE"
+"$PYTHON3" -B "$ARCHIVE_CHECKER" --preflight "$TEMP_ARCHIVE"
 
 TEMP_SHA256="$(/usr/bin/shasum -a 256 "$TEMP_ARCHIVE" | awk '{print $1}')"
 [[ "$TEMP_SHA256" =~ ^[0-9a-f]{64}$ ]] || fail 'archive digest could not be computed'
-/bin/mv -f "$TEMP_ARCHIVE" "$ARCHIVE"
-ARCHIVE_SHA256="$(/usr/bin/shasum -a 256 "$ARCHIVE" | awk '{print $1}')"
-[[ "$ARCHIVE_SHA256" = "$TEMP_SHA256" ]] ||
-  fail 'archive digest changed while publishing into the local build output'
 
 STAGE_DIR="$(mktemp -d "$STAGING_PARENT_REAL/package.XXXXXX")"
 STAGE_DIR="$(cd "$STAGE_DIR" && pwd -P)"
@@ -117,23 +113,31 @@ case "$STAGE_DIR/" in
   *) fail 'staging directory resolved outside the build tree' ;;
 esac
 
-BEFORE_EXTRACT_SHA256="$(/usr/bin/shasum -a 256 "$ARCHIVE" | awk '{print $1}')"
-[[ "$BEFORE_EXTRACT_SHA256" = "$ARCHIVE_SHA256" ]] ||
-  fail 'local archive changed before staged extraction'
-/usr/bin/ditto -x -k "$ARCHIVE" "$STAGE_DIR" ||
+/usr/bin/ditto -x -k "$TEMP_ARCHIVE" "$STAGE_DIR" ||
   fail 'system ZIP extraction failed after archive preflight'
 STAGED_APP="$STAGE_DIR/LibFuturo.app"
-"$PYTHON3" "$ARCHIVE_CHECKER" --bundle "$STAGED_APP"
+PRODUCT_PROFILE=api7
+if grep -Fqx 'LF_HOST_CORE_WAVE:BOOL=ON' "$PRODUCT_BUILD/CMakeCache.txt"; then
+  PRODUCT_PROFILE=core-wave
+fi
+"$PYTHON3" -B "$ARCHIVE_CHECKER" --profile "$PRODUCT_PROFILE" --bundle "$STAGED_APP"
 
-AFTER_EXTRACT_SHA256="$(/usr/bin/shasum -a 256 "$ARCHIVE" | awk '{print $1}')"
-[[ "$AFTER_EXTRACT_SHA256" = "$ARCHIVE_SHA256" ]] ||
+if [[ "$SKIP_LAUNCH" = false ]]; then
+  "$SUPERVISOR" "$STAGED_APP"
+fi
+AFTER_EXTRACT_SHA256="$(/usr/bin/shasum -a 256 "$TEMP_ARCHIVE" | awk '{print $1}')"
+[[ "$AFTER_EXTRACT_SHA256" = "$TEMP_SHA256" ]] ||
   fail 'local archive bytes changed during staged validation'
+
+/bin/mv -f "$TEMP_ARCHIVE" "$ARCHIVE"
+ARCHIVE_SHA256="$(/usr/bin/shasum -a 256 "$ARCHIVE" | awk '{print $1}')"
+[[ "$ARCHIVE_SHA256" = "$TEMP_SHA256" ]] ||
+  fail 'archive digest changed while publishing into the local build output'
 
 if [[ "$SKIP_LAUNCH" = true ]]; then
   printf 'macos_player_package: archive=%s sha256=%s staging=isolated launch=skipped signature=integrity-only distribution=not-qualified result=pass\n' \
     "$ARCHIVE_NAME" "$ARCHIVE_SHA256"
 else
-  "$SUPERVISOR" "$STAGED_APP"
   printf 'macos_player_package: archive=%s sha256=%s staging=isolated launch=pass signature=integrity-only distribution=not-qualified result=pass\n' \
     "$ARCHIVE_NAME" "$ARCHIVE_SHA256"
 fi

@@ -2,12 +2,24 @@
 # Native macOS player
 
 The LibFuturo player is a local macOS arm64 app built from the installed
-`libfuturo` package. Its native AppKit picker opens caller-selected local A78 files and DMG cartridges through the `muhtari-ntsc-v1` and `gabbaboy-dmg-v1`
-profiles. The `.a78`, `.gb`, and `.gbc` filters are conveniences; the selected
-profile validates the content. CGB-only content is not supported. The picker
-is the product app's only content entry path, with no content-path command-line
-option. The app does not bundle, copy, or log the selected file's contents or
-private path.
+`libfuturo` package. It opens caller-selected local A78 files and DMG cartridges
+through the `muhtari-ntsc-v1` and `gabbaboy-dmg-v1` profiles. The ordinary app
+also opens Master System, Game Gear, and Genesis cartridges through three
+additional profiles. Its AppKit picker and optional command-line file request
+use the same bounded reader. CGB-only content is not supported. The app keeps
+selected ROM contents and private paths out of the bundle and diagnostics.
+
+| System | File suffix | Profile |
+| --- | --- | --- |
+| Atari 7800 | `.a78` | `muhtari-ntsc-v1` |
+| Game Boy | `.gb`, `.gbc` | `gabbaboy-dmg-v1` |
+| Master System | `.sms` | `cogmaster-sms-ntsc-v1` |
+| Game Gear | `.gg` | `cogmaster-gg-ntsc-v1` |
+| Genesis | `.md`, `.gen`, `.bin` | `genewhip-ntsc-v1` |
+
+Suffix matching is case-insensitive. The chosen profile checks the file before
+playback. You can try your own ROMs locally. Qualification uses generated
+fixtures on macOS arm64 and makes no claim about commercial game compatibility.
 
 An explicit macOS arm64 opt-in build also carries the experimental NES profile
 from the receipt-bound Nesturbator v0.1.20 package. LibFuturo's exact public
@@ -55,6 +67,10 @@ follows a floating latest release. A successful experimental build can update th
 only after its package, consumer, product-boundary, native playback, recovery,
 and A78/DMG regression checks pass.
 
+With the same NES selector, `--build-only` checks the signed experimental
+bundle and its pinned SDK without opening a window or installing the app. Use
+`--tests` afterward to select the relevant windowless checks.
+
 This local install is an ad-hoc development build for dogfooding, not a public
 release or release-gate evidence. The release workflow still installs only the
 exact gated, signed and notarized artifact. Launch the local app without
@@ -64,9 +80,8 @@ blocking the terminal or taking foreground focus:
 open -g "$HOME/Applications/LibFuturo.app"
 ```
 
-On launch the app presents the native file picker. Select an A78 or DMG file
-there; the file filters are conveniences and the selected file is still
-validated by the bounded reader. CGB-only content shows **Content not
+On launch without arguments, the app presents the native file picker. Select one
+local file of an eligible type. CGB-only content shows **Content not
 supported** with the message, “This app supports the selected Atari 7800 and
 DMG profiles. CGB-only content is not supported.” Dismiss it to return to the
 picker and retry. Picker cancellation behaves as follows:
@@ -74,9 +89,23 @@ picker and retry. Picker cancellation behaves as follows:
 - canceling the initial picker leaves the app idle
 - canceling a replacement picker preserves the active session
 
+To start a file directly in a new instance of the ordinary app, pass `--content`
+to the same bounded open path:
+
+```sh
+open -g -n "$HOME/Applications/LibFuturo.app" --args --content "/path/to/game.sms"
+```
+
+Genesis uses its linear configuration by default. Choose **Game > Use Genesis
+8 KiB SRAM for Next Open** or add `--genesis-sram` alongside a Genesis content
+argument to select the explicit SRAM configuration. The Game menu shows the
+active Genesis configuration. The menu choice clears after a successful
+Genesis open and survives cancellation, refusal, and opening a different system.
+
 Empty, unreadable, non-regular, truncated, over-limit, or rejected inputs produce bounded
-accessible feedback and allow retry through Open. The selected profile rejects
-inputs over 1,048,704 bytes. Reader/load failures return to a retryable state
+accessible feedback and allow retry through Open. The reader caps Atari 7800
+and Game Boy inputs at 1,048,704 bytes, Master System and Game Gear at
+1,049,088 bytes, and Genesis at 4 MiB. Reader/load failures return to a retryable state
 without echoing the private path or file contents. Replacement and shutdown
 stop new guest work, drain an already reserved call, then destroy the instance
 and release its buffers. A trusted in-process core call that hangs can still
@@ -137,6 +166,22 @@ and Z throws a grenade; in
 
 The standard LibFuturo application menu provides **Quit LibFuturo (⌘Q)** for a
 normal application exit.
+
+### Master System, Game Gear, and Genesis
+
+| System | Player 1 | Player 2 | Picture and audio |
+| --- | --- | --- | --- |
+| Master System | Arrows, Z or Space for Button 1, X for Button 2, Return for guest Pause | W / A / S / D and F / G for Buttons 1 / 2 | 256 × 192, 48 kHz mono |
+| Game Gear | Arrows, Z or Space for Button 1, X for Button 2, Return for guest Start | Single port | 160 × 144, 48 kHz stereo |
+| Genesis | Arrows, Z or Space for B, X for C, C for A, Return for Start | W / A / S / D, F / G / H for B / C / A, T for Start | 320 × 224, 48 kHz stereo |
+
+The Genesis viewport centers 256-pixel-wide frames between 32 black columns
+on each side. **Game > Pause** suspends the host scheduler and audio for all
+three profiles. **Game > Reset (⌘R)** sends one Master System console Reset
+pulse. Game Gear and Genesis restart the same cartridge and active
+configuration. If the cartridge file has changed, Reset shows the normal
+retryable open error. The pending Genesis choice applies to a future open,
+independently of the active configuration reused by Reset.
 
 ## Experimental NES local route
 
@@ -360,6 +405,16 @@ Generated fixture checks do not establish named-game compatibility or support
 for another platform. A staged same-directory replacement preserves the prior
 save on the tested ordinary write failures; this is not a power-loss durability
 guarantee.
+
+The Sega profiles save the exact media the loaded cartridge qualifies for:
+32 KiB Sega SRAM on Master System, 128-byte Sega EEPROM on Game Gear, and
+8 KiB SRAM for the explicit Genesis configuration. Unknown geometry and
+linear Genesis have no battery save. The app restores the matching record
+before guest work and exports it on orderly close, quit, or replacement.
+Reset on Game Gear and Genesis uses the same save path during restart.
+Records include the exact cartridge, profile, configuration and media extent.
+Existing saves remain intact after a failed update. Machine snapshots are
+outside these cartridge-save paths.
 
 ## Local diagnostics
 
@@ -717,7 +772,9 @@ so an ordinary launch starts no capture.
 The `--test-diagnostics` route and every `LF_MACOS_HOST_TESTING` seam are excluded from the product build.
 Capture verification and privacy are checked the same way: the boundary checker scans the capture sources and the signed product binary,
 and the native journeys scan published MP4 and PNG files for path, home-directory, and content-name markers.
-The installed launch smoke proves the signed bundle opens its picker and terminates cleanly.
+The product bundle smoke checks that it opens its picker and terminates cleanly. The local
+Sega player install smoke opens a generated cartridge through `--content`,
+waits for Ready, and checks that the test process exits.
 
 After `--build`, create and launch a local ZIP through isolated staging with:
 

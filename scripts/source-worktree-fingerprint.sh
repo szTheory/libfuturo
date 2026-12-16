@@ -55,7 +55,9 @@ source_worktree_fingerprint() (
     printf '%s\n' 'source-worktree-fingerprint: unmerged input detected' >&2
     exit 1
   fi
-  if ! git -C "$root" ls-files -z --cached --others -- \
+  # Imports can create ignored bytecode beside the Python verification tools.
+  # Keep hashing tracked files and other untracked inputs without hashing caches.
+  if ! git -C "$root" ls-files -z --cached --others --exclude='__pycache__/' -- \
       CMakeLists.txt cmake/ src/ include/ scripts/ tests/ > "$paths"; then
     printf '%s\n' 'source-worktree-fingerprint: input enumeration failed' >&2
     exit 1

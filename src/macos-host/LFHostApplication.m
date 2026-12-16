@@ -63,10 +63,33 @@ static BOOL lf_test_steady_failure = NO;
 static BOOL lf_test_production_view = NO;
 static BOOL lf_test_profile_player = NO;
 static BOOL lf_test_player_full_screen = NO;
+static BOOL lf_test_core_wave_admission = NO;
 static NSUInteger lf_test_dmg_battery_stage = 0U;
 static BOOL lf_test_production_view_passed = NO;
 static BOOL lf_test_nes_playback = NO;
 static BOOL lf_test_nes_interaction = NO;
+#if defined(LF_MACOS_HOST_TESTING)
+typedef NS_ENUM(NSUInteger, LFCoreWaveAdmissionStep) {
+  LFCoreWaveAdmissionStepIdle = 0,
+  LFCoreWaveAdmissionStepInitialCancel,
+  LFCoreWaveAdmissionStepInvalidAlert,
+  LFCoreWaveAdmissionStepSMSReady,
+  LFCoreWaveAdmissionStepReplacementCancel,
+  LFCoreWaveAdmissionStepGGReady,
+  LFCoreWaveAdmissionStepGenesisLinearReady,
+  LFCoreWaveAdmissionStepGenesisSRAMReady,
+};
+
+static uint64_t lf_core_wave_test_now_ns(void) {
+  struct timespec now = {0, 0};
+  if (clock_gettime(CLOCK_MONOTONIC, &now) != 0 || now.tv_sec < 0 ||
+      now.tv_nsec < 0) {
+    return 0U;
+  }
+  return (uint64_t)now.tv_sec * UINT64_C(1000000000) +
+         (uint64_t)now.tv_nsec;
+}
+#endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)
 static BOOL lf_test_nes_replay = NO;
 static NSString *lf_test_nes_replay_result = nil;
@@ -122,6 +145,106 @@ typedef struct {
   BOOL geometryFlipped;
   BOOL nearestFilters;
 } LFProductionViewCapture;
+
+#if defined(LF_MACOS_HOST_TESTING) && defined(LF_HOST_CORE_WAVE)
+static BOOL lf_write_core_wave_production_capture(
+    NSString *directoryPath, NSString *label,
+    const LFProductionViewCapture *capture, uint64_t generation) {
+  static NSSet<NSString *> *allowedLabels = nil;
+  static dispatch_once_t onceToken;
+  dispatch_once(&onceToken, ^{
+    allowedLabels = [NSSet setWithArray:
+        @[@"sms", @"gg", @"genesis-linear", @"genesis-sram"]];
+  });
+  if (directoryPath.length == 0U || !directoryPath.isAbsolutePath ||
+      label == nil || ![allowedLabels containsObject:label] ||
+      capture == NULL ||
+      capture->rgbaBytes == nil || generation == 0U ||
+      capture->pixelWidth == 0U || capture->pixelHeight == 0U ||
+      capture->pixelWidth > 1024U || capture->pixelHeight > 1024U ||
+      capture->pixelWidth > NSUIntegerMax / 4U ||
+      capture->pixelHeight > NSUIntegerMax /
+          (capture->pixelWidth * 4U) ||
+      capture->bytesPerRow != capture->pixelWidth * 4U ||
+      capture->rgbaBytes.length !=
+          capture->bytesPerRow * capture->pixelHeight) {
+    return NO;
+  }
+  struct stat directoryInfo;
+  if (lstat(directoryPath.fileSystemRepresentation, &directoryInfo) != 0 ||
+      !S_ISDIR(directoryInfo.st_mode) || directoryInfo.st_uid != getuid() ||
+      (directoryInfo.st_mode & 0077) != 0) {
+    return NO;
+  }
+
+  const NSUInteger width = capture->pixelWidth;
+  const NSUInteger height = capture->pixelHeight;
+  if (width > NSUIntegerMax / 3U || height > NSUIntegerMax / (width * 3U)) {
+    return NO;
+  }
+  NSMutableData *rgb = [NSMutableData dataWithLength:width * height * 3U];
+  if (rgb == nil) {
+    return NO;
+  }
+  const uint8_t *rgbaBytes = capture->rgbaBytes.bytes;
+  uint8_t *rgbBytes = rgb.mutableBytes;
+  for (NSUInteger pixel = 0U; pixel < width * height; ++pixel) {
+    const NSUInteger rgbaOffset = pixel * 4U;
+    const NSUInteger rgbOffset = pixel * 3U;
+    rgbBytes[rgbOffset] = rgbaBytes[rgbaOffset];
+    rgbBytes[rgbOffset + 1U] = rgbaBytes[rgbaOffset + 1U];
+    rgbBytes[rgbOffset + 2U] = rgbaBytes[rgbaOffset + 2U];
+  }
+  LFDisplaySurface *surface = [LFDisplayAdapter
+      surfaceForRGB24:rgb
+                width:width
+               height:height
+             rowBytes:width * 3U
+           generation:generation];
+  NSError *encodingError = nil;
+  NSData *png = surface != nil
+      ? [LFHostCapture pngDataForSurface:surface error:&encodingError]
+      : nil;
+  if (png == nil ||
+      ![LFHostCapture pngData:png matchesSurface:surface error:&encodingError]) {
+    return NO;
+  }
+
+  NSString *filePath = [directoryPath
+      stringByAppendingPathComponent:[label stringByAppendingString:@".png"]];
+  int descriptor = open(filePath.fileSystemRepresentation,
+                        O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW,
+                        S_IRUSR | S_IWUSR);
+  if (descriptor < 0) {
+    return NO;
+  }
+  const uint8_t *pngBytes = png.bytes;
+  size_t offset = 0U;
+  BOOL written = YES;
+  while (offset < png.length) {
+    const ssize_t count = write(descriptor, pngBytes + offset,
+                                png.length - offset);
+    if (count < 0 && errno == EINTR) {
+      continue;
+    }
+    if (count <= 0) {
+      written = NO;
+      break;
+    }
+    offset += (size_t)count;
+  }
+  if (written && fsync(descriptor) != 0) {
+    written = NO;
+  }
+  if (close(descriptor) != 0) {
+    written = NO;
+  }
+  if (!written) {
+    (void)unlink(filePath.fileSystemRepresentation);
+  }
+  return written;
+}
+#endif
 
 typedef NS_ENUM(NSUInteger, LFHostTestDrainMode) {
   LFHostTestDrainModeNone = 0,
@@ -1169,6 +1292,18 @@ static LFProductionViewResult lf_compare_production_rgb(
     expectedWidth = 160U;
     expectedHeight = 144U;
   }
+#if defined(LF_HOST_CORE_WAVE)
+  else if (profileKind == LFHostProfileKindSMS) {
+    expectedWidth = 256U;
+    expectedHeight = 192U;
+  } else if (profileKind == LFHostProfileKindGameGear) {
+    expectedWidth = 160U;
+    expectedHeight = 144U;
+  } else if (profileKind == LFHostProfileKindGenesis) {
+    expectedWidth = 320U;
+    expectedHeight = 224U;
+  }
+#endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   else if (profileKind == LFHostProfileKindNES) {
     expectedWidth = 256U;
@@ -1203,6 +1338,38 @@ static LFProductionViewResult lf_compare_production_rgb(
             pixels[offset + 1U] != rgb[rgbOffset + 1U] ||
             pixels[offset + 2U] != rgb[rgbOffset + 2U] ||
             pixels[offset + 3U] != UINT8_C(255)) {
+          return LFProductionViewRGBMismatch;
+        }
+      }
+    }
+    return LFProductionViewMatch;
+  }
+#endif
+#if defined(LF_HOST_CORE_WAVE)
+  if (profileKind == LFHostProfileKindSMS ||
+      profileKind == LFHostProfileKindGameGear ||
+      profileKind == LFHostProfileKindGenesis) {
+    const size_t pixelCount = expectedWidth * expectedHeight;
+    if (frame.rawIndices.length != pixelCount * 3U ||
+        frame.displaySurface.width != expectedWidth ||
+        frame.displaySurface.height != expectedHeight ||
+        frame.displaySurface.bytesPerRow != expectedWidth * 4U ||
+        frame.displaySurface.rgbaBytes.length != pixelCount * 4U) {
+      return LFProductionViewRGBMismatch;
+    }
+    const uint8_t *rgba = frame.displaySurface.rgbaBytes.bytes;
+    for (uint32_t sourceY = 0U; sourceY < (uint32_t)expectedHeight;
+         ++sourceY) {
+      for (uint32_t sourceX = 0U; sourceX < (uint32_t)expectedWidth;
+           ++sourceX) {
+        size_t offset = 0U;
+        const size_t rgbaOffset =
+            ((size_t)sourceY * expectedWidth + sourceX) * 4U;
+        if (!lf_production_pixel_offset(capture, sourceX, sourceY, &offset) ||
+            pixels[offset] != rgba[rgbaOffset] ||
+            pixels[offset + 1U] != rgba[rgbaOffset + 1U] ||
+            pixels[offset + 2U] != rgba[rgbaOffset + 2U] ||
+            pixels[offset + 3U] != rgba[rgbaOffset + 3U]) {
           return LFProductionViewRGBMismatch;
         }
       }
@@ -1358,6 +1525,18 @@ static LFProductionViewResult lf_compare_production_geometry(
     expectedWidth = 160U;
     expectedHeight = 144U;
   }
+#if defined(LF_HOST_CORE_WAVE)
+  else if (profileKind == LFHostProfileKindSMS) {
+    expectedWidth = 256U;
+    expectedHeight = 192U;
+  } else if (profileKind == LFHostProfileKindGameGear) {
+    expectedWidth = 160U;
+    expectedHeight = 144U;
+  } else if (profileKind == LFHostProfileKindGenesis) {
+    expectedWidth = 320U;
+    expectedHeight = 224U;
+  }
+#endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   else if (profileKind == LFHostProfileKindNES) {
     expectedWidth = 256U;
@@ -1583,6 +1762,12 @@ static BOOL lf_reset_reopens_content(LFHostProfileKind kind) {
 @property(nonatomic) BOOL testNESPlayback;
 @property(nonatomic) BOOL testNESInteraction;
 @property(nonatomic) BOOL testProfilePlayer;
+@property(nonatomic) BOOL testCoreWaveAdmission;
+@property(nonatomic, copy) NSString *testCoreWaveInvalidPath;
+@property(nonatomic, copy) NSString *testCoreWaveSMSPath;
+@property(nonatomic, copy) NSString *testCoreWaveGGPath;
+@property(nonatomic, copy) NSString *testCoreWaveGenesisPath;
+@property(nonatomic, copy) NSString *testCoreWaveScreenshotRootPath;
 @property(nonatomic) BOOL testPlayerFullScreen;
 @property(nonatomic) LFHostTestDMGBatteryStage testDMGBatteryStage;
 @property(nonatomic, copy) NSString *testBatterySaveRootPath;
@@ -1662,6 +1847,13 @@ static BOOL lf_reset_reopens_content(LFHostProfileKind kind) {
 #endif
 #if defined(LF_MACOS_HOST_TESTING)
 - (BOOL)finishDrainTest;
+- (void)startCoreWaveAdmissionJourney;
+- (void)coreWaveAdmissionTick:(NSTimer *)timer;
+- (void)finishCoreWaveAdmission:(BOOL)success;
+- (void)failCoreWaveAdmission:(NSString *)reason;
+- (void)restoreCoreWaveTestForegroundIfOwned;
+- (BOOL)verifyCoreWavePresentationForSession:(LFHostSession *)session
+                                      frame:(LFHostFrame *)frame;
 - (void)blockGuestCallForDrainTest;
 - (void)requestTestDrain:(NSTimer *)timer;
 - (void)releaseTestGuestBarrier:(NSTimer *)timer;
@@ -2333,6 +2525,44 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   NSUInteger _testContentReleased;
   NSUInteger _testInstancesDestroyed;
   NSUInteger _testAdvancesStarted;
+  NSTimer *_testCoreWaveTimer;
+  NSUInteger _testCoreWaveStep;
+  NSUInteger _testCoreWaveActionStep;
+  NSUInteger _testCoreWaveSystemIndex;
+  NSUInteger _testCoreWaveOpenPanelRequests;
+  NSUInteger _testCoreWaveSelections;
+  NSUInteger _testCoreWaveCancels;
+  NSUInteger _testCoreWaveCaptureCount;
+  NSUInteger _testCoreWaveResetCount;
+  NSUInteger _testCoreWaveResetPulseSamples;
+  NSUInteger _testCoreWaveInputSampleCount;
+  NSUInteger _testCoreWaveInputReleaseCount;
+  NSUInteger _testCoreWavePauseAdvanceBaseline;
+  uint64_t _testCoreWaveDeadlineNS;
+  uint64_t _testCoreWaveFocusDeadlineNS;
+  uint64_t _testCoreWaveResetGeneration;
+  NSUInteger _testCoreWaveResetAdvanceBaseline;
+  uint64_t _testCoreWavePauseStableSinceNS;
+  uint32_t _testCoreWaveExpectedInput;
+  uint32_t _testCoreWaveObservedInput;
+  BOOL _testCoreWaveInputObserved;
+  BOOL _testCoreWaveReleaseObserved;
+  BOOL _testCoreWaveFocusPassed;
+  BOOL _testCoreWavePausePassed;
+  BOOL _testCoreWaveInvalidAlertPassed;
+  BOOL _testCoreWaveReplacementCancelPassed;
+  BOOL _testCoreWaveAwaitingReplacementCancel;
+  BOOL _testCoreWaveAwaitingResetPulse;
+  BOOL _testCoreWaveCaptureRequested;
+  BOOL _testCoreWaveActivationAttempted;
+  BOOL _testCoreWavePreviousAppRestored;
+  BOOL _testCoreWaveAudioFrameValid;
+  BOOL _testCoreWaveGenesisLinearVerified;
+  BOOL _testCoreWaveGenesisSRAMVerified;
+  BOOL _testCoreWaveGenesisSRAMFinalStatePassed;
+  NSPanel *_testCoreWaveFocusPanel;
+  LFHostSession *_testCoreWaveResetSession;
+  NSRunningApplication *_testCoreWavePreviousFrontmostApplication;
   NSUInteger _testOpenCreateCountBefore;
   NSUInteger _testOpenLoadCountBefore;
   NSUInteger _testOpenLoadFinishCountBefore;
@@ -2566,6 +2796,11 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
 #endif
   [self startHost];
+#if defined(LF_MACOS_HOST_TESTING)
+  if (self.testCoreWaveAdmission) {
+    [self startCoreWaveAdmissionJourney];
+  }
+#endif
 }
 #if defined(LF_MACOS_HOST_TESTING)
 - (void)blockGuestCallForDrainTest {
@@ -3014,10 +3249,20 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   size_t transitionOffset = 0U;
   const uint32_t controlX = profileKind == LFHostProfileKindDMG ||
                                     profileKind == LFHostProfileKindNES
+#if defined(LF_HOST_CORE_WAVE)
+                                    || profileKind == LFHostProfileKindSMS ||
+                                    profileKind == LFHostProfileKindGameGear ||
+                                    profileKind == LFHostProfileKindGenesis
+#endif
                                 ? 0U
                                 : 64U;
   const uint32_t controlY = profileKind == LFHostProfileKindDMG ||
                                     profileKind == LFHostProfileKindNES
+#if defined(LF_HOST_CORE_WAVE)
+                                    || profileKind == LFHostProfileKindSMS ||
+                                    profileKind == LFHostProfileKindGameGear ||
+                                    profileKind == LFHostProfileKindGenesis
+#endif
                                 ? 0U
                                 : 224U;
   if (corruptedPixels == nil ||
@@ -3127,6 +3372,14 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     base = [NSString stringWithFormat:
         @"Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.20   Arrows Move · Z A · X B · Return Start · Shift Select   Audio: %@",
         muted ? @"Muted" : @"On"];
+  } else
+#endif
+#if defined(LF_HOST_CORE_WAVE)
+  if (_presentationProfileKind == LFHostProfileKindSMS ||
+      _presentationProfileKind == LFHostProfileKindGameGear ||
+      _presentationProfileKind == LFHostProfileKindGenesis) {
+    base = [NSString stringWithFormat:@"Audio: %@",
+                                      muted ? @"Muted" : @"On"];
   } else
 #endif
   if (_presentationProfileKind == LFHostProfileKindDMG) {
@@ -3724,6 +3977,17 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
   [_window makeFirstResponder:_gameView];
 #if defined(LF_MACOS_HOST_TESTING)
+  if (self.testCoreWaveAdmission) {
+    _testCoreWaveStep = LFCoreWaveAdmissionStepInitialCancel;
+    _testCoreWavePreviousFrontmostApplication =
+        NSWorkspace.sharedWorkspace.frontmostApplication;
+    const uint64_t now = lf_core_wave_test_now_ns();
+    _testCoreWaveDeadlineNS = now > 0U
+        ? now + UINT64_C(90000000000)
+        : 0U;
+  }
+#endif
+#if defined(LF_MACOS_HOST_TESTING)
   if (self.testPanelFlow || self.testProfilePlayer || self.testPlayerFullScreen ||
       self.testCliRetry || self.testSchedulerRetry) {
     lf_append_test_progress([NSString
@@ -4066,6 +4330,57 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       return;
     }
     strongSelf->_latestPresentedFrame = frame;
+#if defined(LF_MACOS_HOST_TESTING)
+    if (strongSelf.testCoreWaveAdmission &&
+        strongSelf->_steadyUpdatesRunning &&
+        strongSelf->_testCoreWaveAudioFrameValid) {
+      if (strongSelf->_testCoreWaveActionStep == 10U &&
+          strongSelf->_testCoreWaveResetSession != nil &&
+          strongSelf->_session != strongSelf->_testCoreWaveResetSession &&
+          frame.generation != strongSelf->_testCoreWaveResetGeneration) {
+        LFHostSession *previous = strongSelf->_testCoreWaveResetSession;
+        const BOOL sameContent =
+            [previous.contentDigest isEqualToString:strongSelf->_session.contentDigest];
+        const BOOL sameConfiguration =
+            [previous.activeConfigurationID
+                isEqualToString:strongSelf->_session.activeConfigurationID];
+        const BOOL verified = sameContent && sameConfiguration &&
+            [strongSelf verifyCoreWavePresentationForSession:strongSelf->_session
+                                                       frame:frame];
+        if (!verified) {
+          [strongSelf failCoreWaveAdmission:@"hard-reset-route-or-presentation"];
+          return;
+        }
+        strongSelf->_testCoreWaveActionStep = 11U;
+        lf_append_test_progress(
+            @"core-wave-admission: hard-reset=profile,configuration,content,presentation-preserved result=pass\n");
+      } else if (strongSelf->_testCoreWaveActionStep == 0U &&
+                 !strongSelf->_testCoreWaveCaptureRequested) {
+        if (![strongSelf verifyCoreWavePresentationForSession:presentedSession
+                                                        frame:frame]) {
+          [strongSelf failCoreWaveAdmission:@"profile-presentation-contract"];
+          return;
+        }
+        NSString *label = nil;
+        switch (strongSelf->_testCoreWaveSystemIndex) {
+          case 0U: label = @"sms"; break;
+          case 1U: label = @"gg"; break;
+          case 2U: label = @"genesis-linear"; break;
+          case 3U: label = @"genesis-sram"; break;
+          default: break;
+        }
+        if (label == nil) {
+          [strongSelf failCoreWaveAdmission:@"capture-window-unavailable"];
+          return;
+        }
+        strongSelf->_testCoreWaveCaptureRequested = YES;
+        lf_append_test_progress([NSString
+            stringWithFormat:
+                @"core-wave-capture-request: label=%@ source=app-rgba\n",
+                label]);
+      }
+    }
+#endif
 #if defined(LF_HOST_DIAGNOSTICS)
     [strongSelf diagnosticsCaptureAppFrameIfNeeded:frame];
 #endif
@@ -5925,6 +6240,612 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   } else {
     _activeGenesisRouteMenuItem.hidden = YES;
   }
+  _activeGenesisRouteMenuItem.accessibilityLabel =
+      _activeGenesisRouteMenuItem.title;
+}
+#endif
+#if defined(LF_MACOS_HOST_TESTING)
+- (void)startCoreWaveAdmissionJourney {
+  if (!self.testCoreWaveAdmission || _testCoreWaveTimer != nil ||
+      _window == nil || _closeRequested) {
+    return;
+  }
+  lf_append_test_progress(
+      @"core-wave-admission: journey=started activation=deferred-until-focus-check\n");
+  _testCoreWaveTimer = [NSTimer scheduledTimerWithTimeInterval:0.025
+                                                        target:self
+                                                      selector:@selector(coreWaveAdmissionTick:)
+                                                      userInfo:nil
+                                                       repeats:YES];
+}
+
+- (void)coreWaveAdmissionTick:(NSTimer *)timer {
+  if (timer != _testCoreWaveTimer || !self.testCoreWaveAdmission ||
+      _closeRequested) {
+    return;
+  }
+  const uint64_t now = lf_core_wave_test_now_ns();
+  if (_testCoreWaveDeadlineNS == 0U || now == 0U ||
+      now >= _testCoreWaveDeadlineNS) {
+    [self failCoreWaveAdmission:@"journey-deadline"];
+    return;
+  }
+  if (_testCoreWaveActivationAttempted &&
+      _testCoreWaveActionStep >= 1U && _testCoreWaveActionStep <= 5U) {
+    NSRunningApplication *frontmost =
+        NSWorkspace.sharedWorkspace.frontmostApplication;
+    if (frontmost.processIdentifier ==
+        NSProcessInfo.processInfo.processIdentifier) {
+      _testCoreWaveActivationAttempted = YES;
+    } else if (now >= _testCoreWaveFocusDeadlineNS) {
+      [self failCoreWaveAdmission:@"focus-window-deadline-or-user-switch"];
+      return;
+    }
+  }
+
+  if (_testCoreWaveActionStep == 0U) {
+    if (!_testCoreWaveCaptureRequested ||
+        _testCoreWaveSystemIndex > 3U) {
+      return;
+    }
+    NSString *label = nil;
+    switch (_testCoreWaveSystemIndex) {
+      case 0U: label = @"sms"; break;
+      case 1U: label = @"gg"; break;
+      case 2U: label = @"genesis-linear"; break;
+      case 3U: label = @"genesis-sram"; break;
+      default: break;
+    }
+    NSString *acknowledgement = [self.testCoreWaveScreenshotRootPath
+        stringByAppendingPathComponent:
+            [label stringByAppendingString:@".captured"]];
+    if (![[NSFileManager defaultManager]
+            fileExistsAtPath:acknowledgement]) {
+      return;
+    }
+    const LFAudioOutputEvidence evidence =
+        lf_live_audio_output != nil ? lf_live_audio_output.evidence
+                                    : (LFAudioOutputEvidence){0};
+    if (!evidence.outputFormatValid || evidence.dataPlayedBackCount == 0U ||
+        !_testCoreWaveAudioFrameValid) {
+      return;
+    }
+    ++_testCoreWaveCaptureCount;
+    _testCoreWaveExpectedInput = _testCoreWaveSystemIndex < 2U
+        ? UINT32_C(0x00020000)
+        : UINT32_C(0x00000040);
+    lf_append_test_progress([NSString
+        stringWithFormat:
+            @"core-wave-admission: capture=%@ dimensions=verified audio=played controls=next\n",
+            label]);
+    _testCoreWaveActionStep = 1U;
+  }
+
+  if (_testCoreWaveActionStep == 1U) {
+    if (!_testCoreWaveActivationAttempted) {
+      _testCoreWaveActivationAttempted = YES;
+      _testCoreWaveFocusDeadlineNS = now + UINT64_C(5000000000);
+      if (!NSApp.isActive) {
+        [NSApp activate];
+      }
+      [_window makeKeyAndOrderFront:nil];
+      [self restoreGameViewFocus];
+      lf_append_test_progress(
+          @"core-wave-admission: focus-interval=started bound-ms=5000\n");
+    }
+    if (now >= _testCoreWaveFocusDeadlineNS &&
+        (!_window.isKeyWindow || _window.firstResponder != _gameView)) {
+      [self failCoreWaveAdmission:@"focus-window-not-key"];
+      return;
+    }
+    if (!_window.isKeyWindow || _window.firstResponder != _gameView) {
+      return;
+    }
+    if (_session == nil || _inputState.buttons != 0U) {
+      [self failCoreWaveAdmission:@"input-focus-precondition"];
+      return;
+    }
+    _testCoreWaveInputObserved = NO;
+    _testCoreWaveReleaseObserved = NO;
+    const BOOL genesis = _testCoreWaveSystemIndex >= 2U;
+    const unsigned short keyCode = genesis ? 8U : 36U;
+    NSString *characters = genesis ? @"c" : @"\r";
+    NSEvent *keyDown = [NSEvent
+        keyEventWithType:NSEventTypeKeyDown
+               location:NSZeroPoint
+          modifierFlags:0U
+              timestamp:NSProcessInfo.processInfo.systemUptime
+           windowNumber:_window.windowNumber
+                context:nil
+             characters:characters
+    charactersIgnoringModifiers:characters
+              isARepeat:NO
+                keyCode:keyCode];
+    [NSApp sendEvent:keyDown];
+    if (_inputState.buttons != _testCoreWaveExpectedInput) {
+      [self failCoreWaveAdmission:@"core-input-mapping"];
+      return;
+    }
+    lf_append_test_progress([NSString
+        stringWithFormat:
+            @"core-wave-admission: input=pressed profile-index=%lu mask=0x%08x\n",
+            (unsigned long)_testCoreWaveSystemIndex,
+            _testCoreWaveExpectedInput]);
+    _testCoreWaveActionStep = 2U;
+  } else if (_testCoreWaveActionStep == 2U) {
+    BOOL sampled = NO;
+    @synchronized(self) {
+      sampled = _testCoreWaveInputObserved;
+    }
+    if (sampled) {
+      const BOOL genesis = _testCoreWaveSystemIndex >= 2U;
+      const unsigned short keyCode = genesis ? 8U : 36U;
+      NSString *characters = genesis ? @"c" : @"\r";
+      NSEvent *keyUp = [NSEvent
+          keyEventWithType:NSEventTypeKeyUp
+                 location:NSZeroPoint
+            modifierFlags:0U
+                timestamp:NSProcessInfo.processInfo.systemUptime
+             windowNumber:_window.windowNumber
+                  context:nil
+               characters:characters
+      charactersIgnoringModifiers:characters
+                isARepeat:NO
+                  keyCode:keyCode];
+      [NSApp sendEvent:keyUp];
+      _testCoreWaveActionStep = 3U;
+    }
+  } else if (_testCoreWaveActionStep == 3U) {
+    BOOL released = NO;
+    @synchronized(self) {
+      released = _testCoreWaveReleaseObserved;
+    }
+    if (released) {
+      lf_append_test_progress(
+          @"core-wave-admission: input=sampled,key-up=sampled result=pass\n");
+      _testCoreWaveActionStep = 4U;
+    }
+  } else if (_testCoreWaveActionStep == 4U) {
+    if (_window.firstResponder != _gameView || !_window.isKeyWindow) {
+      [self failCoreWaveAdmission:@"focus-test-precondition"];
+      return;
+    }
+    NSEvent *heldKey = [NSEvent
+        keyEventWithType:NSEventTypeKeyDown
+               location:NSZeroPoint
+          modifierFlags:0U
+              timestamp:NSProcessInfo.processInfo.systemUptime
+           windowNumber:_window.windowNumber
+                context:nil
+             characters:@"z"
+    charactersIgnoringModifiers:@"z"
+              isARepeat:NO
+                keyCode:6U];
+    [NSApp sendEvent:heldKey];
+    if (_inputState.buttons != UINT32_C(0x00000001)) {
+      [self failCoreWaveAdmission:@"focus-held-input-seam"];
+      return;
+    }
+    _testCoreWaveFocusPanel = [[NSPanel alloc]
+        initWithContentRect:NSMakeRect(40.0, 40.0, 120.0, 60.0)
+                  styleMask:NSWindowStyleMaskTitled
+                    backing:NSBackingStoreBuffered
+                      defer:NO];
+    _testCoreWaveFocusPanel.title = @"Focus check";
+    _testCoreWaveFocusPanel.releasedWhenClosed = NO;
+    [_testCoreWaveFocusPanel makeKeyAndOrderFront:nil];
+    _testCoreWavePauseStableSinceNS = now + UINT64_C(2000000000);
+    _testCoreWaveActionStep = 5U;
+  } else if (_testCoreWaveActionStep == 5U) {
+    if (!_testCoreWaveFocusPanel.isKeyWindow || _window.isKeyWindow) {
+      if (now < _testCoreWavePauseStableSinceNS) {
+        return;
+      }
+      [self failCoreWaveAdmission:@"focus-window-did-not-change"];
+      return;
+    }
+    if (_inputState.buttons != 0U) {
+      if (now < _testCoreWavePauseStableSinceNS) {
+        return;
+      }
+      [self failCoreWaveAdmission:@"focus-loss-did-not-release-input"];
+      return;
+    }
+    [_testCoreWaveFocusPanel close];
+    _testCoreWaveFocusPanel = nil;
+    [NSApp activate];
+    [_window makeKeyAndOrderFront:nil];
+    [self restoreGameViewFocus];
+    _testCoreWaveFocusPassed = _window.isKeyWindow &&
+        _window.firstResponder == _gameView && _inputState.buttons == 0U;
+    if (!_testCoreWaveFocusPassed) {
+      [self failCoreWaveAdmission:@"focus-recovery-failed"];
+      return;
+    }
+    lf_append_test_progress(
+        @"core-wave-admission: focus=real-key-window-loss,input-cleared,responder-restored result=pass\n");
+    [self restoreCoreWaveTestForegroundIfOwned];
+    _testCoreWaveActivationAttempted = NO;
+    lf_append_test_progress(
+        @"core-wave-admission: focus-interval=ended\n");
+    _testCoreWaveActionStep = 6U;
+  } else if (_testCoreWaveActionStep == 6U) {
+    if (![self canPauseGame] || !_pauseMenuItem.isEnabled) {
+      [self failCoreWaveAdmission:@"pause-action-unavailable"];
+      return;
+    }
+    _testCoreWavePauseAdvanceBaseline = _testAdvancesStarted;
+    const BOOL sent = [NSApp sendAction:_pauseMenuItem.action
+                                    to:_pauseMenuItem.target
+                                  from:_pauseMenuItem];
+    if (!sent) {
+      [self failCoreWaveAdmission:@"pause-action-not-dispatched"];
+      return;
+    }
+    _testCoreWaveActionStep = 7U;
+  } else if (_testCoreWaveActionStep == 7U) {
+    if (_sessionPaused) {
+      if (![_pauseMenuItem.title isEqualToString:@"Resume"] ||
+          _pauseMenuItem.isEnabled == NO) {
+        [self failCoreWaveAdmission:@"pause-menu-state"];
+        return;
+      }
+      _testCoreWavePauseAdvanceBaseline = _testAdvancesStarted;
+      _testCoreWavePauseStableSinceNS = now + UINT64_C(150000000);
+      _testCoreWaveActionStep = 8U;
+    }
+  } else if (_testCoreWaveActionStep == 8U) {
+    if (_testAdvancesStarted != _testCoreWavePauseAdvanceBaseline) {
+      [self failCoreWaveAdmission:@"pause-advanced-guest"];
+      return;
+    }
+    if (now >= _testCoreWavePauseStableSinceNS) {
+      _testCoreWavePausePassed = YES;
+      const BOOL sent = [NSApp sendAction:_pauseMenuItem.action
+                                      to:_pauseMenuItem.target
+                                    from:_pauseMenuItem];
+      if (!sent) {
+        [self failCoreWaveAdmission:@"resume-action-not-dispatched"];
+        return;
+      }
+      _testCoreWaveResetAdvanceBaseline = _testAdvancesStarted;
+      _testCoreWaveActionStep = 9U;
+    }
+  } else if (_testCoreWaveActionStep == 9U) {
+    if (!_sessionPaused &&
+        _testAdvancesStarted > _testCoreWaveResetAdvanceBaseline) {
+      if (![_pauseMenuItem.title isEqualToString:@"Pause"]) {
+        [self failCoreWaveAdmission:@"resume-menu-state"];
+        return;
+      }
+      lf_append_test_progress(
+          @"core-wave-admission: app-pause=stopped-advances,resume=continued result=pass\n");
+      if (!_resetMenuItem.isEnabled) {
+        [self failCoreWaveAdmission:@"reset-action-unavailable"];
+        return;
+      }
+      _testCoreWaveResetSession = _session;
+      _testCoreWaveResetGeneration = _activeGeneration;
+      _testCoreWaveResetAdvanceBaseline = _testAdvancesStarted;
+      _testCoreWaveAudioFrameValid = NO;
+      _testCoreWaveAwaitingResetPulse =
+          _testCoreWaveSystemIndex == 0U;
+      _testCoreWaveResetPulseSamples = 0U;
+      const BOOL sent = [NSApp sendAction:_resetMenuItem.action
+                                      to:_resetMenuItem.target
+                                    from:_resetMenuItem];
+      if (!sent) {
+        [self failCoreWaveAdmission:@"reset-action-not-dispatched"];
+        return;
+      }
+      ++_testCoreWaveResetCount;
+      _testCoreWaveActionStep = 10U;
+    }
+  } else if (_testCoreWaveActionStep == 10U) {
+    if (_testCoreWaveSystemIndex == 0U) {
+      if (_testCoreWaveResetPulseSamples == 1U &&
+          _testAdvancesStarted >= _testCoreWaveResetAdvanceBaseline + 2U) {
+        _testCoreWaveAwaitingResetPulse = NO;
+        lf_append_test_progress(
+            @"core-wave-admission: sms-reset=one-sampled-guest-pulse result=pass\n");
+        _testCoreWaveActionStep = 11U;
+      } else if (_testCoreWaveResetPulseSamples > 1U) {
+        [self failCoreWaveAdmission:@"sms-reset-pulse-repeated"];
+      }
+    } else if (_testCoreWaveResetSession != nil &&
+               _session != _testCoreWaveResetSession &&
+               _activeGeneration != _testCoreWaveResetGeneration &&
+               _gameView.hasFrame) {
+      /* The presented-frame callback performs the content/configuration and
+         rendered-view checks before it advances this state. */
+      if (_testCoreWaveActionStep != 11U) {
+        return;
+      }
+    }
+  } else if (_testCoreWaveActionStep == 11U) {
+    _testCoreWaveResetSession = nil;
+    switch (_testCoreWaveSystemIndex) {
+      case 0U:
+        _testCoreWaveAwaitingReplacementCancel = YES;
+        _testCoreWaveStep = LFCoreWaveAdmissionStepReplacementCancel;
+        _testCoreWaveResetSession = _session;
+        _testCoreWaveResetGeneration = _activeGeneration;
+        _testCoreWaveSystemIndex = 1U;
+        _testCoreWaveActionStep = 13U;
+        lf_append_test_progress(
+            @"core-wave-admission: replacement-open=started\n");
+        [self openContent:nil];
+        break;
+      case 1U:
+        _testCoreWaveSystemIndex = 2U;
+        _testCoreWaveStep = LFCoreWaveAdmissionStepGenesisLinearReady;
+        _testCoreWaveActionStep = 0U;
+        _testCoreWaveCaptureRequested = NO;
+        [self openContent:nil];
+        break;
+#if defined(LF_HOST_CORE_WAVE)
+      case 2U: {
+        [NSApp sendAction:_genesisSRAMMenuItem.action
+                       to:_genesisSRAMMenuItem.target
+                     from:_genesisSRAMMenuItem];
+        if (_genesisSRAMMenuItem.state != NSControlStateValueOn) {
+          [self failCoreWaveAdmission:@"genesis-sram-choice-not-selected"];
+          return;
+        }
+        _testCoreWaveSystemIndex = 3U;
+        _testCoreWaveStep = LFCoreWaveAdmissionStepGenesisSRAMReady;
+        _testCoreWaveActionStep = 0U;
+        _testCoreWaveCaptureRequested = NO;
+        [self openContent:nil];
+        break;
+      }
+      case 3U:
+        if (_genesisSRAMMenuItem.state != NSControlStateValueOff) {
+          [self failCoreWaveAdmission:@"genesis-sram-choice-not-consumed"];
+          return;
+        }
+        if (_activeGenesisRouteMenuItem.hidden ||
+            ![_activeGenesisRouteMenuItem.title
+                isEqualToString:@"Active Genesis route: 8 KiB SRAM"] ||
+            ![_activeGenesisRouteMenuItem.accessibilityLabel
+                isEqualToString:@"Active Genesis route: 8 KiB SRAM"]) {
+          [self failCoreWaveAdmission:@"genesis-sram-active-route-missing"];
+          return;
+        }
+        _testCoreWaveGenesisSRAMFinalStatePassed = YES;
+        [self finishCoreWaveAdmission:YES];
+        break;
+#else
+      case 2U:
+      case 3U:
+        [self failCoreWaveAdmission:@"core-wave-route-unavailable"];
+        break;
+#endif
+      default:
+        [self failCoreWaveAdmission:@"unexpected-system-index"];
+        break;
+    }
+  }
+}
+
+- (BOOL)verifyCoreWavePresentationForSession:(LFHostSession *)session
+                                       frame:(LFHostFrame *)frame {
+#if defined(LF_HOST_CORE_WAVE)
+  if (!self.testCoreWaveAdmission || session == nil || session != _session ||
+      frame == nil || frame.generation != _activeGeneration ||
+      !_steadyUpdatesRunning || _sessionPaused || !_gameView.hasFrame) {
+    return NO;
+  }
+  LFHostProfileKind expectedProfile = LFHostProfileKindSMS;
+  LFInputProfileKind expectedInputProfile = LFInputProfileKindSMS;
+  NSUInteger expectedWidth = 256U;
+  NSUInteger expectedHeight = 192U;
+  uint32_t expectedChannels = 1U;
+  uint32_t expectedMask = UINT32_C(0x0003F3F3);
+  NSString *expectedLabel = @"Sega Master System display";
+  NSString *expectedRoute = nil;
+  switch (_testCoreWaveSystemIndex) {
+    case 0U:
+      expectedProfile = LFHostProfileKindSMS;
+      expectedInputProfile = LFInputProfileKindSMS;
+      expectedLabel = @"Sega Master System display";
+      break;
+    case 1U:
+      expectedProfile = LFHostProfileKindGameGear;
+      expectedInputProfile = LFInputProfileKindGameGear;
+      expectedWidth = 160U;
+      expectedHeight = 144U;
+      expectedChannels = 2U;
+      expectedMask = UINT32_C(0x000200F3);
+      expectedLabel = @"Sega Game Gear display";
+      break;
+    case 2U:
+      expectedProfile = LFHostProfileKindGenesis;
+      expectedInputProfile = LFInputProfileKindGenesis;
+      expectedWidth = 320U;
+      expectedHeight = 224U;
+      expectedChannels = 2U;
+      expectedMask = UINT32_C(0x0000FFFF);
+      expectedLabel = @"Sega Genesis display";
+      expectedRoute = @"Active Genesis route: Linear";
+      break;
+    case 3U:
+      expectedProfile = LFHostProfileKindGenesis;
+      expectedInputProfile = LFInputProfileKindGenesis;
+      expectedWidth = 320U;
+      expectedHeight = 224U;
+      expectedChannels = 2U;
+      expectedMask = UINT32_C(0x0000FFFF);
+      expectedLabel = @"Sega Genesis display";
+      expectedRoute = @"Active Genesis route: 8 KiB SRAM";
+      break;
+    default:
+      return NO;
+  }
+  const BOOL profileMatches = session.selectedProfileKind == expectedProfile &&
+      _presentationProfileKind == expectedProfile &&
+      _inputState.profileKind == expectedInputProfile &&
+      _inputState.supportedButtonsMask == expectedMask;
+  const BOOL frameMatches = frame.displaySurface.width == expectedWidth &&
+      frame.displaySurface.height == expectedHeight &&
+      frame.displaySurface.bytesPerRow == expectedWidth * 4U &&
+      frame.rawIndices.length == expectedWidth * expectedHeight * 3U &&
+      frame.displaySurface.rgbaBytes.length ==
+          expectedWidth * expectedHeight * 4U &&
+      frame.audioProducedSamples > 0U &&
+      CGRectGetWidth(_gameView.videoFrame) > 0.0 &&
+      CGRectGetHeight(_gameView.videoFrame) > 0.0;
+  const BOOL routeMatches = expectedRoute != nil
+      ? (!_activeGenesisRouteMenuItem.hidden &&
+         !_activeGenesisRouteMenuItem.isEnabled &&
+         [_activeGenesisRouteMenuItem.title isEqualToString:expectedRoute] &&
+         [_activeGenesisRouteMenuItem.accessibilityLabel
+             isEqualToString:expectedRoute])
+      : _activeGenesisRouteMenuItem.hidden;
+  NSString *help = _gameView.accessibilityHelp;
+  const BOOL helpMatches =
+      [_gameView.accessibilityLabel isEqualToString:expectedLabel] &&
+      [_statusLabel.accessibilityHelp isEqualToString:help] &&
+      (_testCoreWaveSystemIndex == 0U
+           ? [help containsString:@"Return sends the guest SMS Pause input"]
+           : _testCoreWaveSystemIndex == 1U
+                 ? [help containsString:@"Return is guest Start"]
+                 : [help containsString:@"C is A"]);
+  const BOOL footerMatches =
+      [_statusLabel.stringValue hasPrefix:@"Audio: "] &&
+      ![_statusLabel.stringValue containsString:@"Player 1:"] &&
+      ![_statusLabel.stringValue containsString:@"Atari"] &&
+      ![_statusLabel.stringValue containsString:@"A78"];
+  const BOOL actionsMatch = _resetMenuItem.isEnabled &&
+      _pauseMenuItem.isEnabled && _openMenuItem.isEnabled &&
+      _openButton.isEnabled;
+  LFAudioOutput *audio = lf_live_audio_output;
+  const BOOL audioSourceMatches = audio != nil &&
+      audio.channelCount == expectedChannels &&
+      audio.sourceFormat.sampleRate == 48000.0 &&
+      audio.sourceFormat.channelCount == expectedChannels;
+  const BOOL audioFrameMatches = _testCoreWaveAudioFrameValid;
+  LFProductionViewCapture capture = {0};
+  const BOOL viewCaptured = [_gameView
+      captureProductionViewForFrame:frame
+               boundedLogicalRaster:YES
+                            result:&capture];
+  const BOOL renderedViewMatches = viewCaptured &&
+      lf_compare_production_rgb(&capture, capture.rgbaBytes.bytes, frame,
+                                expectedProfile) == LFProductionViewMatch &&
+      lf_compare_production_geometry(&capture, capture.videoFrame,
+                                     capture.nearestFilters,
+                                     expectedProfile) ==
+          LFProductionViewMatch;
+  const BOOL presentationPassed = profileMatches && frameMatches &&
+      routeMatches && helpMatches && footerMatches && actionsMatch &&
+      audioSourceMatches && audioFrameMatches && renderedViewMatches;
+  BOOL captureWritten = YES;
+  if (presentationPassed && _testCoreWaveActionStep == 0U &&
+      !_testCoreWaveCaptureRequested) {
+    NSString *captureLabel = nil;
+    switch (_testCoreWaveSystemIndex) {
+      case 0U: captureLabel = @"sms"; break;
+      case 1U: captureLabel = @"gg"; break;
+      case 2U: captureLabel = @"genesis-linear"; break;
+      case 3U: captureLabel = @"genesis-sram"; break;
+      default: break;
+    }
+    captureWritten = captureLabel != nil &&
+        lf_write_core_wave_production_capture(
+            self.testCoreWaveScreenshotRootPath, captureLabel, &capture,
+            frame.generation);
+  }
+  const BOOL passed = presentationPassed && captureWritten;
+  if (passed && _testCoreWaveSystemIndex == 2U) {
+    _testCoreWaveGenesisLinearVerified = YES;
+  } else if (passed && _testCoreWaveSystemIndex == 3U) {
+    _testCoreWaveGenesisSRAMVerified = YES;
+  }
+  lf_append_test_progress([NSString
+      stringWithFormat:
+          @"core-wave-admission: presentation index=%lu geometry=%lux%lu profile=%d input=%d route=%d help=%d footer=%d actions=%d audio=%d rendered=%d result=%@\n",
+          (unsigned long)_testCoreWaveSystemIndex,
+          (unsigned long)frame.displaySurface.width,
+          (unsigned long)frame.displaySurface.height, profileMatches,
+          frameMatches, routeMatches, helpMatches, footerMatches, actionsMatch,
+          audioSourceMatches && audioFrameMatches, renderedViewMatches,
+          passed ? @"pass" : @"fail"]);
+  return passed;
+#else
+  (void)session;
+  (void)frame;
+  return NO;
+#endif
+}
+
+- (void)finishCoreWaveAdmission:(BOOL)success {
+  if (!self.testCoreWaveAdmission || _testCloseCompleted) {
+    return;
+  }
+  if (_testCoreWaveTimer != nil) {
+    [_testCoreWaveTimer invalidate];
+    _testCoreWaveTimer = nil;
+  }
+  if (_testCoreWaveFocusPanel != nil) {
+    [_testCoreWaveFocusPanel close];
+    _testCoreWaveFocusPanel = nil;
+  }
+  if (!success) {
+    self.exitCode = EXIT_FAILURE;
+    _testFlowFailed = YES;
+  } else {
+    _testCloseCompleted = YES;
+    _printedSuccess = YES;
+  }
+  [self restoreCoreWaveTestForegroundIfOwned];
+  lf_append_test_progress(success
+      ? @"core-wave-admission: journey=complete result=pass\n"
+      : @"core-wave-admission: journey=complete result=fail\n");
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  [self requestDrainWithCompletion:^{
+    LFHostApplicationDelegate *strongSelf = weakSelf;
+    if (strongSelf != nil) {
+      [strongSelf->_window performClose:nil];
+    }
+  }];
+}
+
+- (void)failCoreWaveAdmission:(NSString *)reason {
+  if (_testFlowFailed || _testCloseCompleted) {
+    return;
+  }
+  _testFlowFailed = YES;
+  self.exitCode = EXIT_FAILURE;
+  lf_append_test_progress([NSString
+      stringWithFormat:@"core-wave-admission: failure=%@\n",
+                           reason.length > 0U ? reason : @"unknown"]);
+  [self finishCoreWaveAdmission:NO];
+}
+
+- (void)restoreCoreWaveTestForegroundIfOwned {
+  if (!self.testCoreWaveAdmission ||
+      _testCoreWavePreviousFrontmostApplication == nil ||
+      _testCoreWavePreviousFrontmostApplication.isTerminated ||
+      _testCoreWavePreviousFrontmostApplication.processIdentifier ==
+          NSProcessInfo.processInfo.processIdentifier) {
+    return;
+  }
+  NSRunningApplication *frontmost =
+      NSWorkspace.sharedWorkspace.frontmostApplication;
+  if (frontmost.processIdentifier !=
+      NSProcessInfo.processInfo.processIdentifier) {
+    lf_append_test_progress(
+        @"core-wave-admission: foreground=not-restored-user-switched\n");
+    return;
+  }
+  const BOOL restored =
+      [_testCoreWavePreviousFrontmostApplication
+          activateWithOptions:NSApplicationActivateAllWindows];
+  _testCoreWavePreviousAppRestored = restored;
+  lf_append_test_progress(restored
+      ? @"core-wave-admission: foreground=previous-app-restored\n"
+      : @"core-wave-admission: foreground=restore-unavailable\n");
 }
 #endif
 - (void)openContent:(id)sender {
@@ -12352,6 +13273,23 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #endif
 - (void)configureTestPanelResponseQueue {
   _testPanelResponses = [NSMutableArray array];
+  if (self.testCoreWaveAdmission) {
+    [_testPanelResponses addObjectsFromArray:@[
+      @{ @"response" : @(NSModalResponseCancel), @"url" : [NSNull null] },
+      @{ @"response" : @(NSModalResponseOK),
+         @"url" : [NSURL fileURLWithPath:self.testCoreWaveInvalidPath] },
+      @{ @"response" : @(NSModalResponseOK),
+         @"url" : [NSURL fileURLWithPath:self.testCoreWaveSMSPath] },
+      @{ @"response" : @(NSModalResponseCancel), @"url" : [NSNull null] },
+      @{ @"response" : @(NSModalResponseOK),
+         @"url" : [NSURL fileURLWithPath:self.testCoreWaveGGPath] },
+      @{ @"response" : @(NSModalResponseOK),
+         @"url" : [NSURL fileURLWithPath:self.testCoreWaveGenesisPath] },
+      @{ @"response" : @(NSModalResponseOK),
+         @"url" : [NSURL fileURLWithPath:self.testCoreWaveGenesisPath] },
+    ]];
+    return;
+  }
   if (self.testNESPlayback) {
     [_testPanelResponses addObject:@{
       @"response" : @(NSModalResponseOK),
@@ -12433,6 +13371,26 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 }
 - (void)provideTestPanelResponseForPanel:(NSOpenPanel *)panel {
   NSAssert([NSThread isMainThread], @"test picker responses run on AppKit");
+  if (self.testCoreWaveAdmission) {
+    NSMutableSet<NSString *> *extensions = [NSMutableSet set];
+    for (UTType *type in panel.allowedContentTypes) {
+      if (type.preferredFilenameExtension != nil) {
+        [extensions addObject:type.preferredFilenameExtension.lowercaseString];
+      }
+    }
+    const BOOL pickerReady = panel.canChooseFiles &&
+        !panel.canChooseDirectories && !panel.allowsMultipleSelection &&
+        [extensions containsObject:@"sms"] &&
+        [extensions containsObject:@"gg"] &&
+        [extensions containsObject:@"md"] &&
+        [extensions containsObject:@"gen"] &&
+        [extensions containsObject:@"bin"];
+    if (!pickerReady) {
+      _testFlowFailed = YES;
+      [self failCoreWaveAdmission:@"picker-contract"];
+      return;
+    }
+  }
   if (self.testProfilePlayer) {
     NSMutableSet<NSString *> *extensions = [NSMutableSet set];
     for (UTType *type in panel.allowedContentTypes) {
@@ -12537,11 +13495,13 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       [strongSelf->_window endSheet:panel returnCode:NSModalResponseOK];
       return;
     }
-    if (strongSelf.testPanelFlow && response == NSModalResponseCancel) {
+    if ((strongSelf.testPanelFlow || strongSelf.testCoreWaveAdmission) &&
+        response == NSModalResponseCancel) {
       [panel cancel:nil];
       return;
     }
-    if (strongSelf.testPanelFlow && response == NSModalResponseOK) {
+    if ((strongSelf.testPanelFlow || strongSelf.testCoreWaveAdmission) &&
+        response == NSModalResponseOK) {
       strongSelf->_testSelectedURLForPanelCompletion = selectedURL;
       [strongSelf->_window endSheet:panel returnCode:NSModalResponseOK];
       return;
@@ -12859,6 +13819,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     return;
   }
 #if defined(LF_MACOS_HOST_TESTING)
+  if (self.testCoreWaveAdmission) {
+    ++_testCoreWaveOpenPanelRequests;
+    lf_append_test_progress([NSString
+        stringWithFormat:@"core-wave-admission: picker=requested count=%lu\n",
+                             (unsigned long)_testCoreWaveOpenPanelRequests]);
+  }
   if (self.testPanelFlow || self.testProfilePlayer || self.testNESPlayback ||
       self.testNESInteraction || self.testCliRetry || self.testSchedulerRetry ||
       self.testDrainMode != LFHostTestDrainModeNone) {
@@ -12938,6 +13904,14 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #endif
       NSURL *selectedURL = response == NSModalResponseOK ? panel.URL : nil;
 #if defined(LF_MACOS_HOST_TESTING)
+      if (strongSelf.testCoreWaveAdmission &&
+          response == NSModalResponseOK &&
+          strongSelf->_testSelectedURLForPanelCompletion != nil) {
+        selectedURL = strongSelf->_testSelectedURLForPanelCompletion;
+        strongSelf->_testSelectedURLForPanelCompletion = nil;
+        lf_append_test_progress(
+            @"core-wave-admission: selection=registered-appkit-callback\n");
+      }
       if (strongSelf.testPanelFlow && response == NSModalResponseOK &&
           strongSelf->_testSelectedURLForPanelCompletion != nil) {
         selectedURL = strongSelf->_testSelectedURLForPanelCompletion;
@@ -12988,7 +13962,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     }
   }];
 #if defined(LF_MACOS_HOST_TESTING)
-  if (self.testPanelFlow || self.testProfilePlayer || self.testNESPlayback ||
+  if (self.testCoreWaveAdmission || self.testPanelFlow ||
+      self.testProfilePlayer || self.testNESPlayback ||
       self.testNESInteraction) {
     [self provideTestPanelResponseForPanel:panel];
     return;
@@ -13045,6 +14020,13 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
   _openPanel = nil;
 #if defined(LF_MACOS_HOST_TESTING)
+  if (self.testCoreWaveAdmission) {
+    lf_append_test_progress([NSString
+        stringWithFormat:
+            @"core-wave-admission: picker=completed selected=%d response=%ld\n",
+            response == NSModalResponseOK && selectedURL != nil,
+            (long)response]);
+  }
   if (self.testPanelFlow || self.testProfilePlayer || self.testCliRetry ||
       self.testSchedulerRetry || self.testPlayerFullScreen) {
     lf_append_test_progress([NSString
@@ -13066,6 +14048,44 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
   if (response != NSModalResponseOK || selectedURL == nil) {
 #if defined(LF_MACOS_HOST_TESTING)
+    if (self.testCoreWaveAdmission) {
+      ++_testCoreWaveCancels;
+      [self updateOpenAction];
+      [self restoreGameViewFocus];
+      if (_testCoreWaveStep == LFCoreWaveAdmissionStepInitialCancel) {
+        const BOOL idle = _session == nil && !_gameView.hasFrame &&
+            _contentFeedbackState == LFHostContentFeedbackNoContent &&
+            [_window.title isEqualToString:@"libfuturo — No content"] &&
+            _window.firstResponder == _gameView &&
+            _openButton.enabled && _openMenuItem.isEnabled;
+        _testFlowFailed |= !idle;
+        lf_append_test_progress(idle
+            ? @"core-wave-admission: initial-cancel=idle,focus,open-enabled\n"
+            : @"core-wave-admission: initial-cancel=failed\n");
+        _testCoreWaveStep = LFCoreWaveAdmissionStepInvalidAlert;
+        [self showOpenPanel];
+      } else if (_testCoreWaveAwaitingReplacementCancel) {
+        const BOOL preserved = _session == _testCoreWaveResetSession &&
+            _activeGeneration == _testCoreWaveResetGeneration &&
+            _steadyUpdatesRunning && _gameView.hasFrame &&
+            _window.firstResponder == _gameView &&
+            _contentFeedbackState == LFHostContentFeedbackReady &&
+            _openButton.enabled && _openMenuItem.isEnabled;
+        _testCoreWaveReplacementCancelPassed = preserved;
+        _testFlowFailed |= !preserved;
+        _testCoreWaveAwaitingReplacementCancel = NO;
+        _testCoreWaveStep = LFCoreWaveAdmissionStepGGReady;
+        _testCoreWaveSystemIndex = 1U;
+        _testCoreWaveActionStep = 0U;
+        lf_append_test_progress(preserved
+            ? @"core-wave-admission: replacement-cancel=session,frame,focus=preserved\n"
+            : @"core-wave-admission: replacement-cancel=failed\n");
+        [self showOpenPanel];
+      } else {
+        [self failCoreWaveAdmission:@"unexpected-picker-cancel"];
+      }
+      return;
+    }
     const BOOL replacementCancel =
         self.testPanelFlow && _testReplacementCancelStarted &&
         !_testReplacementCancelCompleted;
@@ -13215,6 +14235,38 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     return;
   }
 #if defined(LF_MACOS_HOST_TESTING)
+  if (self.testCoreWaveAdmission) {
+    ++_testCoreWaveSelections;
+    if ([selectedURL.path isEqualToString:self.testCoreWaveInvalidPath]) {
+      _testCoreWaveStep = LFCoreWaveAdmissionStepInvalidAlert;
+    } else {
+      _testCoreWaveCaptureRequested = NO;
+      _testCoreWaveActionStep = 0U;
+      _testCoreWaveAudioFrameValid = NO;
+      _testCoreWaveInputObserved = NO;
+      _testCoreWaveReleaseObserved = NO;
+      switch (_testCoreWaveSystemIndex) {
+        case 0U:
+          _testCoreWaveStep = LFCoreWaveAdmissionStepSMSReady;
+          break;
+        case 1U:
+          _testCoreWaveStep = LFCoreWaveAdmissionStepGGReady;
+          break;
+        case 2U:
+          _testCoreWaveStep = LFCoreWaveAdmissionStepGenesisLinearReady;
+          break;
+        case 3U:
+          _testCoreWaveStep = LFCoreWaveAdmissionStepGenesisSRAMReady;
+          break;
+        default:
+          [self failCoreWaveAdmission:@"selection-out-of-order"];
+          return;
+      }
+    }
+    lf_append_test_progress([NSString
+        stringWithFormat:@"core-wave-admission: picker=selected count=%lu\n",
+                             (unsigned long)_testCoreWaveSelections]);
+  }
   if (self.testNESInteraction && _testNESInitialCancelCompleted) {
     if (_testNESReplacementCancelCompleted &&
         _testNESFailureIndex < self.testFailurePaths.count) {
@@ -13583,7 +14635,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     BOOL failOutputAllocation = strongSelf->_testFailOutputAllocationOnNextOpen;
     strongSelf->_testFailOutputAllocationOnNextOpen = NO;
     LFHostSessionObserver observer = nil;
-    if (strongSelf.testPanelFlow || strongSelf.testProfilePlayer ||
+    if (strongSelf.testCoreWaveAdmission || strongSelf.testPanelFlow ||
+        strongSelf.testProfilePlayer ||
         strongSelf.testPlayerFullScreen || strongSelf.testCliRetry ||
         strongSelf.testSchedulerRetry || strongSelf.testSteadyFailure ||
         strongSelf.testDMGBatteryStage != LFHostTestDMGBatteryStageNone ||
@@ -13749,6 +14802,33 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
               }
               break;
             case LFHostSessionEventAdvanceFinished:
+              if (observerSelf.testCoreWaveAdmission && frame != nil &&
+                  audioSamples != nil && observerSelf->_session != nil) {
+                const uint32_t sourceChannels =
+                    observerSelf->_session.selectedProfileKind ==
+                            LFHostProfileKindSMS
+                        ? 1U
+                        : 2U;
+                BOOL audioHasSignal = NO;
+                const int16_t *audioScalars = audioSamples.bytes;
+                const NSUInteger scalarCount =
+                    audioSamples.length / sizeof(int16_t);
+                for (NSUInteger sampleIndex = 0U;
+                     sampleIndex < scalarCount; ++sampleIndex) {
+                  if (audioScalars[sampleIndex] != 0) {
+                    audioHasSignal = YES;
+                    break;
+                  }
+                }
+                observerSelf->_testCoreWaveAudioFrameValid =
+                    frame.audioProducedSamples > 0U &&
+                    audioSamples.length >= sizeof(int16_t) * sourceChannels &&
+                    audioSamples.length %
+                            (sizeof(int16_t) * sourceChannels) == 0U &&
+                    frame.audioProducedSamples <=
+                        lf_live_audio_output.maximumSampleCount &&
+                    audioHasSignal;
+              }
               if (observerSelf.testPanelFlow && frame != nil &&
                   frame.generation ==
                       observerSelf->_testReplacementGeneration &&
@@ -13792,6 +14872,25 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
               }
               break;
             case LFHostSessionEventInputSampled:
+              if (observerSelf.testCoreWaveAdmission) {
+                if (inputButtons == observerSelf->_testCoreWaveExpectedInput &&
+                    observerSelf->_testCoreWaveExpectedInput != 0U &&
+                    !observerSelf->_testCoreWaveInputObserved) {
+                  observerSelf->_testCoreWaveInputObserved = YES;
+                  observerSelf->_testCoreWaveObservedInput = inputButtons;
+                  ++observerSelf->_testCoreWaveInputSampleCount;
+                } else if (observerSelf->_testCoreWaveInputObserved &&
+                           !observerSelf->_testCoreWaveReleaseObserved &&
+                           inputButtons == 0U) {
+                  observerSelf->_testCoreWaveReleaseObserved = YES;
+                  ++observerSelf->_testCoreWaveInputReleaseCount;
+                }
+                if (observerSelf->_testCoreWaveAwaitingResetPulse &&
+                    (inputButtons &
+                     LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_RESET) != 0U) {
+                  ++observerSelf->_testCoreWaveResetPulseSamples;
+                }
+              }
               if (observerSelf.testProfilePlayer &&
                   !observerSelf->_productionInputSampled) {
                 observerSelf->_productionInputSampled = YES;
@@ -14459,7 +15558,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #if defined(LF_MACOS_HOST_TESTING)
         LFAudioOutput *created = [[LFAudioOutput alloc]
             initWithManualRendering:NO
-            requirePlaybackEvidence:(strongSelf.testProductionView ||
+            requirePlaybackEvidence:(strongSelf.testCoreWaveAdmission ||
+                                  strongSelf.testProductionView ||
                                   strongSelf.testNESPlayback ||
                                   strongSelf.testNESInteraction)
             lockFreeCheckOverride:nil
@@ -14530,6 +15630,15 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       if (![session setBatterySaveRootURLForTesting:saveRootURL]) {
         [strongSelf failDMGBatteryRestartTest:
             @"test save root was rejected before open"];
+      }
+    }
+    if (strongSelf.testCoreWaveAdmission) {
+      NSURL *saveRootURL = [NSURL
+          fileURLWithPath:strongSelf.testBatterySaveRootPath
+              isDirectory:YES];
+      if (![session setBatterySaveRootURLForTesting:saveRootURL]) {
+        [strongSelf failCoreWaveAdmission:@"isolated-save-root-rejected"];
+        return;
       }
     }
 #endif
@@ -15031,6 +16140,30 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           @"profile-player: cgb-only=refused retryable-alert=exact\n");
     }
   }
+  if (self.testCoreWaveAdmission) {
+    const BOOL exactInvalidContentAlert =
+        _testCoreWaveStep == LFCoreWaveAdmissionStepInvalidAlert &&
+        [error.domain isEqualToString:LFHostSessionErrorDomain] &&
+        (error.code == LFHostSessionErrorReader ||
+         error.code == LFHostSessionErrorLoad) &&
+        [alert.messageText isEqualToString:@"Could not open content"] &&
+        [alert.informativeText isEqualToString:
+            @"The selected content could not be opened. Check that it is supported and try again."] &&
+        alert.buttons.count == 1U &&
+        [alert.buttons.firstObject.title isEqualToString:@"Dismiss Error"] &&
+        !_gameView.hasFrame &&
+        _contentFeedbackState == LFHostContentFeedbackNoContent &&
+        [_window.title isEqualToString:@"libfuturo — No content"] &&
+        [_window.accessibilityTitle isEqualToString:_window.title];
+    _testCoreWaveInvalidAlertPassed = exactInvalidContentAlert;
+    _testFlowFailed |= !exactInvalidContentAlert;
+    if (exactInvalidContentAlert) {
+      ++_testErrorsShown;
+    }
+    lf_append_test_progress(exactInvalidContentAlert
+        ? @"core-wave-admission: invalid-alert=exact,safe,retryable\n"
+        : @"core-wave-admission: invalid-alert=failed\n");
+  }
   if (self.testSteadyFailure) {
     const BOOL exactPlaybackAlert =
         [error.domain isEqualToString:LFHostSessionErrorDomain] &&
@@ -15175,7 +16308,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   [self postAccessibilityAnnouncement:alert.messageText
                               priority:NSAccessibilityPriorityHigh];
 #if defined(LF_MACOS_HOST_TESTING)
-  if (self.testPanelFlow || self.testProfilePlayer || self.testNESInteraction ||
+  if (self.testCoreWaveAdmission || self.testPanelFlow ||
+      self.testProfilePlayer || self.testNESInteraction ||
       self.testCliRetry || self.testSchedulerRetry || self.testSteadyFailure) {
     const BOOL announcementMatches =
         [_testLastAccessibilityAnnouncement isEqualToString:alert.messageText];
@@ -15201,7 +16335,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     if (strongSelf.testSteadyFailure) {
       lf_append_test_progress(@"alert-handling: dismissed\n");
     }
-    if (strongSelf.testPanelFlow || strongSelf.testProfilePlayer ||
+    if (strongSelf.testCoreWaveAdmission || strongSelf.testPanelFlow ||
+        strongSelf.testProfilePlayer ||
         strongSelf.testNESInteraction || strongSelf.testCliRetry ||
         strongSelf.testSchedulerRetry || strongSelf.testSteadyFailure) {
       @synchronized(strongSelf) {
@@ -15280,6 +16415,20 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           ? @"nes-interaction: dismissed=blank,open-enabled,focus-restored\n"
           : @"nes-interaction: dismissal-state=failed\n");
       [strongSelf showOpenPanel];
+    } else if (strongSelf.testCoreWaveAdmission &&
+               strongSelf->_testCoreWaveInvalidAlertPassed) {
+      const BOOL retryReady =
+          strongSelf->_contentFeedbackState == LFHostContentFeedbackNoContent &&
+          !strongSelf->_gameView.hasFrame &&
+          strongSelf->_window.firstResponder == strongSelf->_gameView &&
+          strongSelf->_openButton.enabled &&
+          strongSelf->_openMenuItem.isEnabled;
+      strongSelf->_testFlowFailed |= !retryReady;
+      lf_append_test_progress(retryReady
+          ? @"core-wave-admission: invalid-alert=dismissed,retry-enabled result=pass\n"
+          : @"core-wave-admission: invalid-alert-retry=failed\n");
+      strongSelf->_testCoreWaveStep = LFCoreWaveAdmissionStepSMSReady;
+      [strongSelf showOpenPanel];
     }
 #endif
     [strongSelf restoreGameViewFocus];
@@ -15312,7 +16461,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   [alert beginSheetModalForWindow:_window
                 completionHandler:finishErrorDismissal];
 #if defined(LF_MACOS_HOST_TESTING)
-  if (self.testProfilePlayer || self.testNESInteraction) {
+  if (self.testProfilePlayer || self.testNESInteraction ||
+      self.testCoreWaveAdmission) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
                                  (int64_t)(250U * NSEC_PER_MSEC)),
                    dispatch_get_main_queue(), ^{
@@ -15781,6 +16931,65 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         }
       }
     }
+    if (lf_test_core_wave_admission) {
+      const NSUInteger failedOpenCount =
+          _testReaderFailures + _testLoadFailures;
+      const BOOL lifecyclePassed =
+          _testInstancesCreated == 7U && _testLoadsStarted == 7U &&
+          _testLoadsFinished == 7U && _testLoadsAccepted == 7U &&
+          _testContentReleased == 7U && _testBuffersAllocated == 7U &&
+          _testInstancesDestroyed == 7U && _testAdvancesStarted >= 8U;
+      const BOOL flowPassed =
+          !_testFlowFailed && _testCloseCompleted &&
+          _testCoreWaveOpenPanelRequests == 7U &&
+          _testCoreWaveSelections == 5U && _testCoreWaveCancels == 2U &&
+          _testErrorsShown == 1U && _testErrorsDismissed == 1U &&
+          failedOpenCount == 1U &&
+          _testCoreWaveCaptureCount == 4U &&
+          _testCoreWaveInputSampleCount == 4U &&
+          _testCoreWaveInputReleaseCount == 4U &&
+          _testCoreWaveFocusPassed && _testCoreWavePausePassed &&
+          _testCoreWaveInvalidAlertPassed &&
+          _testCoreWaveReplacementCancelPassed &&
+          _testCoreWaveGenesisLinearVerified &&
+          _testCoreWaveGenesisSRAMVerified &&
+          _testCoreWaveGenesisSRAMFinalStatePassed &&
+          _testCoreWaveResetCount == 4U &&
+          _testCoreWaveResetPulseSamples == 1U &&
+          _inputState.buttons == 0U && _openPanel == nil &&
+          _errorAlert == nil && !_opening && lifecyclePassed;
+      lf_append_test_progress(flowPassed
+          ? @"core-wave-admission: close-oracle=picker,presentations,input,focus,pause,reset,lifecycle pass\n"
+          : @"core-wave-admission: close-oracle=failed\n");
+      if (!flowPassed) {
+        lf_append_test_progress([NSString
+            stringWithFormat:
+                @"core-wave-admission: close-counts panels=%lu selections=%lu cancels=%lu errors=%lu/%lu failures=%lu captures=%lu input=%lu/%lu resets=%lu reset-pulses=%lu lifecycle=%lu/%lu/%lu/%lu/%lu/%lu/%lu advances=%lu flow-failed=%d\n",
+                (unsigned long)_testCoreWaveOpenPanelRequests,
+                (unsigned long)_testCoreWaveSelections,
+                (unsigned long)_testCoreWaveCancels,
+                (unsigned long)_testErrorsShown,
+                (unsigned long)_testErrorsDismissed,
+                (unsigned long)failedOpenCount,
+                (unsigned long)_testCoreWaveCaptureCount,
+                (unsigned long)_testCoreWaveInputSampleCount,
+                (unsigned long)_testCoreWaveInputReleaseCount,
+                (unsigned long)_testCoreWaveResetCount,
+                (unsigned long)_testCoreWaveResetPulseSamples,
+                (unsigned long)_testInstancesCreated,
+                (unsigned long)_testLoadsStarted,
+                (unsigned long)_testLoadsFinished,
+                (unsigned long)_testLoadsAccepted,
+                (unsigned long)_testContentReleased,
+                (unsigned long)_testBuffersAllocated,
+                (unsigned long)_testInstancesDestroyed,
+                (unsigned long)_testAdvancesStarted,
+                _testFlowFailed]);
+        (void)fprintf(stderr,
+                      "native core-wave admission: close oracle failed\n");
+        exit(EXIT_FAILURE);
+      }
+    }
     if (lf_test_result_path != nil && lf_test_dmg_battery_stage == 0U) {
       lf_append_test_progress(@"window-close: result-write=begin\n");
       const BOOL resultWritten =
@@ -16123,6 +17332,12 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
                                BOOL *testSchedulerRetry,
                                BOOL *testSteadyFailure,
                                BOOL *testProfilePlayer,
+                               BOOL *testCoreWaveAdmission,
+                               NSString **testCoreWaveInvalidPath,
+                               NSString **testCoreWaveSMSPath,
+                               NSString **testCoreWaveGGPath,
+                               NSString **testCoreWaveGenesisPath,
+                               NSString **testCoreWaveScreenshotRootPath,
                                BOOL *testPlayerFullScreen,
                                LFHostTestDrainMode *testDrainMode,
                                NSUInteger *closeAfterPresentations,
@@ -16150,6 +17365,7 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
                                 , NSString **testNESReplayPath
 #endif
                                 ) {
+  (void)testCoreWaveAdmission;
   BOOL foundContent = NO;
   BOOL foundResultPath = NO;
   BOOL foundRetryPath = NO;
@@ -16178,6 +17394,7 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
   BOOL foundSaveFailure = NO;
   BOOL foundInspectedBundle = NO;
   BOOL foundDeleteFailure = NO;
+  BOOL foundCoreWaveAdmission = NO;
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   BOOL foundNESReplay = NO;
 #endif
@@ -16270,6 +17487,42 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
       foundRetryPath = YES;
       foundCGBOnlyPath = YES;
       foundDMGPath = YES;
+#if defined(LF_HOST_CORE_WAVE)
+    } else if (strcmp(argv[index], "--test-core-wave-admission") == 0 &&
+               index + 6 < argc) {
+      if (*testCoreWaveAdmission || foundCoreWaveAdmission || foundContent ||
+          *testPanelFlow || *testCliRetry || *testSchedulerRetry ||
+          *testSteadyFailure || *testProfilePlayer || *testPlayerFullScreen ||
+          foundNESPlayback || foundNESInteraction ||
+          foundBatterySaveRoot || foundRetryPath || foundDrainMode ||
+          foundProductionView || *testDMGBatteryStage !=
+                                     LFHostTestDMGBatteryStageNone) {
+        return NO;
+      }
+      *testCoreWaveInvalidPath =
+          [NSString stringWithUTF8String:argv[++index]];
+      *testCoreWaveSMSPath =
+          [NSString stringWithUTF8String:argv[++index]];
+      *testCoreWaveGGPath =
+          [NSString stringWithUTF8String:argv[++index]];
+      *testCoreWaveGenesisPath =
+          [NSString stringWithUTF8String:argv[++index]];
+      *testBatterySaveRootPath =
+          [NSString stringWithUTF8String:argv[++index]];
+      *testCoreWaveScreenshotRootPath =
+          [NSString stringWithUTF8String:argv[++index]];
+      if ((*testCoreWaveInvalidPath).length == 0U ||
+          (*testCoreWaveSMSPath).length == 0U ||
+          (*testCoreWaveGGPath).length == 0U ||
+          (*testCoreWaveGenesisPath).length == 0U ||
+          (*testBatterySaveRootPath).length == 0U ||
+          (*testCoreWaveScreenshotRootPath).length == 0U) {
+        return NO;
+      }
+      *testCoreWaveAdmission = YES;
+      foundCoreWaveAdmission = YES;
+      foundBatterySaveRoot = YES;
+#endif
     } else if (strcmp(argv[index], "--test-player-full-screen") == 0) {
       if (*testPlayerFullScreen) {
         return NO;
@@ -16707,6 +17960,31 @@ static BOOL lf_parse_arguments(int argc, const char *argv[],
        (failurePaths.count != 4U || !foundRetryPath))) {
     return NO;
   }
+  if (foundCoreWaveAdmission) {
+    NSString *genesisExtension =
+        (*testCoreWaveGenesisPath).pathExtension.lowercaseString;
+    if (foundContent || *testPanelFlow || *testCliRetry ||
+        *testSchedulerRetry || *testSteadyFailure || *testProfilePlayer ||
+        *testPlayerFullScreen || foundDrainMode || foundProductionView ||
+        *testDMGBatteryStage != LFHostTestDMGBatteryStageNone ||
+        foundRetryPath || failurePaths.count != 0U ||
+        !foundBatterySaveRoot || !foundResultPath || closeCount == 0U ||
+        ![(*testCoreWaveInvalidPath).pathExtension.lowercaseString
+            isEqualToString:@"sms"] ||
+        ![(*testCoreWaveSMSPath).pathExtension.lowercaseString
+            isEqualToString:@"sms"] ||
+        ![(*testCoreWaveGGPath).pathExtension.lowercaseString
+            isEqualToString:@"gg"] ||
+        ![@[@"md", @"gen", @"bin"] containsObject:genesisExtension] ||
+        !(*testCoreWaveInvalidPath).isAbsolutePath ||
+        !(*testCoreWaveSMSPath).isAbsolutePath ||
+        !(*testCoreWaveGGPath).isAbsolutePath ||
+        !(*testCoreWaveGenesisPath).isAbsolutePath ||
+        !(*testBatterySaveRootPath).isAbsolutePath ||
+        !(*testCoreWaveScreenshotRootPath).isAbsolutePath) {
+      return NO;
+    }
+  }
   if (foundContent && *testPanelFlow) {
     return NO;
   }
@@ -16962,6 +18240,9 @@ static const char *lf_test_result_marker(void) {
   }
   if (lf_test_nes_interaction) {
     return "installed_macos_host: nes-interaction=native-cancel,input-release,errors=4,retry,live-audio result=pass\n";
+  }
+  if (lf_test_core_wave_admission) {
+    return "installed_macos_host: native_core_wave_admission=picker,cancel,retry,sms,gg,genesis-linear,genesis-sram,keyboard,focus,pause,reset,audio,geometry,cleanup result=pass\n";
   }
   if (lf_test_profile_player) {
     return "installed_macos_host: profile-player=picker,cgb-retry,dmg,a78,dmg replacement-cancel=preserved controls=pass result=pass\n";
@@ -17388,6 +18669,7 @@ static void lf_configure_early_test_progress(int argc,
     if (strcmp(argv[index], "--test-production-view") == 0 ||
         strcmp(argv[index], "--test-profile-player") == 0 ||
         strcmp(argv[index], "--test-player-full-screen") == 0 ||
+        strcmp(argv[index], "--test-core-wave-admission") == 0 ||
         strcmp(argv[index], "--test-steady-failure") == 0 ||
         strcmp(argv[index], "--test-dmg-save-first") == 0 ||
         strcmp(argv[index], "--test-dmg-save-restart") == 0 ||
@@ -17523,11 +18805,17 @@ int LFHostTestMain(int argc, const char *argv[]) {
     NSString *testReplacementContentPath = nil;
     NSString *testResultPath = nil;
     NSString *testBatterySaveRootPath = nil;
+    NSString *testCoreWaveInvalidPath = nil;
+    NSString *testCoreWaveSMSPath = nil;
+    NSString *testCoreWaveGGPath = nil;
+    NSString *testCoreWaveGenesisPath = nil;
+    NSString *testCoreWaveScreenshotRootPath = nil;
     BOOL testPanelFlow = NO;
     BOOL testCliRetry = NO;
     BOOL testSchedulerRetry = NO;
     BOOL testSteadyFailure = NO;
     BOOL testProfilePlayer = NO;
+    BOOL testCoreWaveAdmission = NO;
     BOOL testPlayerFullScreen = NO;
     BOOL testProductionView = NO;
     LFHostTestDMGBatteryStage testDMGBatteryStage =
@@ -17561,7 +18849,11 @@ int LFHostTestMain(int argc, const char *argv[]) {
                             &testReplacementContentPath, &testPanelFlow,
                             &testCliRetry, &testSchedulerRetry,
                             &testSteadyFailure,
-                            &testProfilePlayer, &testPlayerFullScreen,
+                            &testProfilePlayer, &testCoreWaveAdmission,
+                            &testCoreWaveInvalidPath, &testCoreWaveSMSPath,
+                            &testCoreWaveGGPath, &testCoreWaveGenesisPath,
+                            &testCoreWaveScreenshotRootPath,
+                            &testPlayerFullScreen,
                             &testDrainMode,
                             &closeAfterPresentations, &testResultPath,
                             &testProductionView, &testDMGBatteryStage,
@@ -17598,6 +18890,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
     lf_test_scheduler_retry = testSchedulerRetry;
     lf_test_steady_failure = testSteadyFailure;
     lf_test_profile_player = testProfilePlayer;
+    lf_test_core_wave_admission = testCoreWaveAdmission;
     lf_test_player_full_screen = testPlayerFullScreen;
     lf_test_production_view = testProductionView ||
         lf_test_nes_playback || lf_test_nes_interaction;
@@ -17605,7 +18898,7 @@ int LFHostTestMain(int argc, const char *argv[]) {
     lf_test_dmg_battery_stage = (NSUInteger)testDMGBatteryStage;
     if ((testPanelFlow || testCliRetry || testSchedulerRetry ||
          testSteadyFailure ||
-         testProfilePlayer || testPlayerFullScreen || testProductionView ||
+         testProfilePlayer || testCoreWaveAdmission || testPlayerFullScreen || testProductionView ||
          lf_test_nes_playback || lf_test_nes_interaction ||
          testDMGBatteryStage != LFHostTestDMGBatteryStageNone ||
          testDrainMode != LFHostTestDrainModeNone ||
@@ -17683,6 +18976,12 @@ int LFHostTestMain(int argc, const char *argv[]) {
     delegate.testSchedulerRetry = testSchedulerRetry;
     delegate.testSteadyFailure = testSteadyFailure;
     delegate.testProfilePlayer = testProfilePlayer;
+    delegate.testCoreWaveAdmission = testCoreWaveAdmission;
+    delegate.testCoreWaveInvalidPath = testCoreWaveInvalidPath;
+    delegate.testCoreWaveSMSPath = testCoreWaveSMSPath;
+    delegate.testCoreWaveGGPath = testCoreWaveGGPath;
+    delegate.testCoreWaveGenesisPath = testCoreWaveGenesisPath;
+    delegate.testCoreWaveScreenshotRootPath = testCoreWaveScreenshotRootPath;
     delegate.testPlayerFullScreen = testPlayerFullScreen;
     delegate.testDMGBatteryStage = testDMGBatteryStage;
     delegate.testBatterySaveRootPath = testBatterySaveRootPath;

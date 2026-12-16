@@ -2842,9 +2842,19 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
       --macos-host
   )
   file(APPEND "${_required_tests}" "installed_macos_host\n")
+  if(LIBFUTURO_ENABLE_COGMASTER AND LIBFUTURO_ENABLE_GENEWHIP)
+    # Keep the original 300-second baseline for provider-off builds. The
+    # combined provider route adds a 90-second native journey after a baseline
+    # that has taken 250 seconds in the hosted gate, plus cold configure/build
+    # work. Leave 480 seconds so the outer CTest watchdog does not preempt the
+    # route's more specific inner bounds.
+    set(_installed_macos_host_timeout 480)
+  else()
+    set(_installed_macos_host_timeout 300)
+  endif()
   set_tests_properties(installed_macos_host PROPERTIES
     RUN_SERIAL TRUE
-    TIMEOUT 300)
+    TIMEOUT "${_installed_macos_host_timeout}")
 
   # The cumulative guest-limit seam is compiled into this private adapter
   # archive only; neither it nor its test symbol is installed or exported.

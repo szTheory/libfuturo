@@ -157,6 +157,24 @@ if [[ "${1:-}" == --consumer-stage ]]; then
     exit 28
   fi
 
+  if env -i PATH="$clean_path" HOME="$scratch/home" TMPDIR="$scratch/tmp" \
+      LANG=C LC_ALL=C TZ=UTC \
+      "$consumer_build/cogmaster_gg_consumer" --source \
+      "$consumer_source/fixtures/cogmaster-v0.22.0-eeprom.gg" \
+      > "$scratch/consumer-gg-eeprom.log" 2>&1; then
+    :
+  else
+    cat "$scratch/consumer-gg-eeprom.log" >&2
+    echo 'relocated consumer: real GG EEPROM journey failed' >&2
+    exit 28
+  fi
+  gg_eeprom_marker='cogmaster_gg: verified 128-byte EEPROM fresh=1 restored=2 disabled-write=preserved result=pass'
+  if ! grep -Fqx "$gg_eeprom_marker" "$scratch/consumer-gg-eeprom.log"; then
+    cat "$scratch/consumer-gg-eeprom.log" >&2
+    echo 'relocated consumer: exact GG EEPROM lifecycle evidence is missing' >&2
+    exit 28
+  fi
+
   mutation_start=$(date +%s)
   expected_paths=(
     "$install_libdir/libcogmaster.a"
@@ -286,6 +304,8 @@ if [[ "${1:-}" == --consumer-stage ]]; then
     "$configure_elapsed" "$build_elapsed" "$ctest_elapsed" \
     "$((mutation_count * 2 + 2))" "$mutation_elapsed" > "$scratch/consumer-report.txt"
   printf 'consumer_total_seconds=%s\n' "$total_elapsed" >> "$scratch/consumer-report.txt"
+  printf 'cogmaster_gg_eeprom=%s\n' "$gg_eeprom_marker" \
+    >> "$scratch/consumer-report.txt"
   exit 0
 fi
 
@@ -404,6 +424,8 @@ cp "$script_dir/cogmaster_sms.c" \
   "$script_dir/cogmaster_battery.c" "$consumer_source/"
 cp "$script_dir/fixtures/cogmaster-v0.22.0-battery.sms" \
   "$consumer_source/fixtures/"
+cp "$script_dir/fixtures/cogmaster-v0.22.0-eeprom.gg" \
+  "$consumer_source/fixtures/"
 cp "$root_dir/cmake/ExpectCogmasterBatteryRestart.cmake" \
   "$consumer_source/ExpectCogmasterBatteryRestart.cmake"
 cp "$root_dir/src/sha256.c" "$root_dir/src/sha256.h" "$consumer_source/"
@@ -418,7 +440,9 @@ done
 if ! cmp -s "$consumer_source/ExpectCogmasterBatteryRestart.cmake" \
     "$root_dir/cmake/ExpectCogmasterBatteryRestart.cmake" ||
    ! cmp -s "$consumer_source/fixtures/cogmaster-v0.22.0-battery.sms" \
-    "$script_dir/fixtures/cogmaster-v0.22.0-battery.sms"; then
+    "$script_dir/fixtures/cogmaster-v0.22.0-battery.sms" ||
+   ! cmp -s "$consumer_source/fixtures/cogmaster-v0.22.0-eeprom.gg" \
+    "$script_dir/fixtures/cogmaster-v0.22.0-eeprom.gg"; then
   echo 'relocated consumer: staged battery runner or fixture differs from source' >&2
   exit 4
 fi
@@ -534,4 +558,5 @@ fi
 cat "$report_tmp"
 printf 'cogmaster_sms_relocated: source=public consumer=relocated denial=verified mutations=complete result=pass\n'
 printf 'cogmaster_gg_installed: package=relocated profile=cogmaster-gg-ntsc-v1 crop=160x144 stereo=interleaved Start=guest oracle=pass denial=verified result=pass\n'
+printf 'cogmaster_gg_eeprom: verified 128-byte EEPROM fresh=1 restored=2 disabled-write=preserved result=pass\n'
 printf 'cogmaster_battery_installed: package=relocated fixture=cogmaster-v0.22.0-battery.sms bytes=65536 sram=32768 children=5 unique-pids=pass failed-replacement=97-byte prior=preserved recovery=pass denial=verified result=pass\n'

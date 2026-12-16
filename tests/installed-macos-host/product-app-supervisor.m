@@ -10,9 +10,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-static BOOL lf_process_has_window(pid_t pid, BOOL *openPanelVisible) {
-  if (openPanelVisible != NULL) {
-    *openPanelVisible = NO;
+static BOOL lf_process_has_window(pid_t pid, NSString *readyTitle,
+                                  BOOL *expectedWindowVisible) {
+  if (expectedWindowVisible != NULL) {
+    *expectedWindowVisible = NO;
   }
   CFArrayRef windows = CGWindowListCopyWindowInfo(
       kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements,
@@ -29,10 +30,14 @@ static BOOL lf_process_has_window(pid_t pid, BOOL *openPanelVisible) {
     }
     foundWindow = YES;
     NSString *name = window[(id)kCGWindowName];
-    if (openPanelVisible != NULL &&
-        ([name localizedCaseInsensitiveContainsString:@"open"] ||
-         [name localizedCaseInsensitiveContainsString:@"choose a file"])) {
-      *openPanelVisible = YES;
+    if (expectedWindowVisible != NULL) {
+      const BOOL matches = readyTitle != nil
+          ? [name isEqualToString:readyTitle]
+          : ([name localizedCaseInsensitiveContainsString:@"open"] ||
+             [name localizedCaseInsensitiveContainsString:@"choose a file"]);
+      if (matches) {
+        *expectedWindowVisible = YES;
+      }
     }
   }
   CFRelease(windows);
@@ -217,8 +222,14 @@ int main(int argc, char **argv) {
     }
     BOOL palProfile = NO;
     const char *bundlePathArgument = NULL;
+    NSString *contentPath = nil;
     if (argc == 2) {
       bundlePathArgument = argv[1];
+    } else if (argc == 4 && strcmp(argv[1], "--content") == 0) {
+      contentPath = [NSString stringWithUTF8String:argv[2]];
+      if (contentPath.length != 0U && [contentPath isAbsolutePath]) {
+        bundlePathArgument = argv[3];
+      }
     } else if (argc == 4 && strcmp(argv[1], "--profile") == 0) {
       if (strcmp(argv[2], "api7") == 0) {
         bundlePathArgument = argv[3];
@@ -229,7 +240,7 @@ int main(int argc, char **argv) {
     }
     if (bundlePathArgument == NULL) {
       (void)fprintf(stderr,
-                    "usage: product_app_supervisor [--profile api7|pal] <app-bundle> | --probe-arguments <executable>\n");
+                    "usage: product_app_supervisor [--profile api7|pal | --content <absolute-fixture>] <app-bundle> | --probe-arguments <executable>\n");
       return 2;
     }
     NSString *expectedBundleIdentifier = palProfile
@@ -245,12 +256,15 @@ int main(int argc, char **argv) {
     NSString *bundlePath = [NSString stringWithUTF8String:bundlePathArgument];
     NSBundle *bundle = [NSBundle bundleWithURL:
         [NSURL fileURLWithPath:bundlePath isDirectory:YES]];
+    NSString *bundleDirectory = bundle.bundleURL.lastPathComponent;
+    const BOOL directoryMatches =
+        [bundleDirectory isEqualToString:expectedBundleDirectory] ||
+        (!palProfile && [bundleDirectory isEqualToString:@"LibFuturo.app"]);
     if (bundle == nil ||
         ![bundle.bundleIdentifier isEqualToString:expectedBundleIdentifier] ||
         ![bundle.infoDictionary[@"CFBundleName"]
             isEqualToString:expectedBundleName] ||
-        ![bundle.bundleURL.lastPathComponent
-            isEqualToString:expectedBundleDirectory] ||
+        !directoryMatches ||
         ![bundle.executableURL.lastPathComponent
             isEqualToString:expectedExecutable]) {
       (void)fprintf(stderr,
@@ -263,6 +277,9 @@ int main(int argc, char **argv) {
     configuration.activates = NO;
     configuration.createsNewApplicationInstance = YES;
     configuration.hidesOthers = NO;
+    if (contentPath != nil) {
+      configuration.arguments = @[@"--content", contentPath];
+    }
     __block NSRunningApplication *application = nil;
     __block NSError *launchError = nil;
     __block BOOL launchCompleted = NO;
@@ -344,25 +361,30 @@ int main(int argc, char **argv) {
       return 1;
     }
 
-    BOOL openPanelVisible = NO;
+    NSString *readyTitle = contentPath != nil
+        ? [NSString stringWithFormat:@"libfuturo — Ready: %@",
+                                     contentPath.lastPathComponent]
+        : nil;
+    BOOL expectedWindowVisible = NO;
     NSDate *windowDeadline = [NSDate dateWithTimeIntervalSinceNow:10.0];
     BOOL hasWindow = NO;
     while ([windowDeadline timeIntervalSinceNow] > 0.0 &&
            !launchedApplication.isTerminated) {
       hasWindow = lf_process_has_window(launchedApplication.processIdentifier,
-                                        &openPanelVisible);
-      if (hasWindow && openPanelVisible) {
+                                        readyTitle, &expectedWindowVisible);
+      if (hasWindow && expectedWindowVisible) {
         break;
       }
       (void)CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.02, true);
       (void)poll(NULL, 0U, 20);
     }
-    if (!hasWindow || !openPanelVisible || launchedApplication.isTerminated) {
+    if (!hasWindow || !expectedWindowVisible || launchedApplication.isTerminated) {
       (void)lf_stop_exact_application(launchedApplication, launchedPID,
                                       expectedBundleIdentifier,
                                       bundle.bundleURL);
       (void)fprintf(stderr,
-                    "product_app_supervisor: app window or initial picker was not observed\n");
+                    "product_app_supervisor: expected %s was not observed\n",
+                    contentPath != nil ? "ready content window" : "initial picker");
       return 1;
     }
 
@@ -370,14 +392,15 @@ int main(int argc, char **argv) {
         launchedApplication, launchedPID, expectedBundleIdentifier,
         bundle.bundleURL);
     if (!terminated ||
-        lf_process_has_window(launchedApplication.processIdentifier, NULL)) {
+        lf_process_has_window(launchedApplication.processIdentifier, nil, NULL)) {
       (void)fprintf(stderr,
                     "product_app_supervisor: launched process or window survived cleanup\n");
       return 1;
     }
-    (void)printf("product_app_supervisor: profile=%s identity=%s picker=visible termination=clean result=pass\n",
-                  palProfile ? "pal" : "api7",
-                  expectedBundleIdentifier.UTF8String);
+    (void)printf("product_app_supervisor: profile=%s identity=%s %s termination=clean result=pass\n",
+                 contentPath != nil ? "core-wave" : (palProfile ? "pal" : "api7"),
+                 expectedBundleIdentifier.UTF8String,
+                 contentPath != nil ? "content=ready" : "picker=visible");
     return 0;
   }
 }
