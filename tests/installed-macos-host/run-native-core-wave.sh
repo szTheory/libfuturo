@@ -379,4 +379,10 @@ if ! remove_scratch "$SCRATCH"; then
   exit 1
 fi
 
+# Publish only the capture provenance and success facts already verified above.
+# The relocated SDK checks CTest output after the private progress file is gone.
+for label in sms gg genesis-linear genesis-sram; do
+  printf 'core-wave-capture-request: label=%s source=app-rgba\n' "$label"
+done
+printf '%s\n' 'core-wave-admission: journey=complete result=pass'
 echo 'native_core_wave_admission: screenshots=4 fixtures=generated scratch=removed termination=confirmed result=pass'
