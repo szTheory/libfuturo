@@ -2569,6 +2569,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   BOOL _testCoreWaveCaptureRequested;
   BOOL _testCoreWaveActivationAttempted;
   BOOL _testCoreWavePreviousAppRestored;
+  BOOL _testCoreWaveKeyWindowRequested;
   BOOL _testCoreWaveAudioFrameValid;
   BOOL _testCoreWaveGenesisLinearVerified;
   BOOL _testCoreWaveGenesisSRAMVerified;
@@ -6289,6 +6290,11 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   if (_testCoreWaveActivationAttempted &&
       _testCoreWaveActionStep >= 1U && _testCoreWaveActionStep <= 5U &&
       now >= _testCoreWaveFocusDeadlineNS) {
+    lf_append_test_progress([NSString stringWithFormat:
+        @"core-wave-admission: focus-deadline step=%lu app-active=%d key-requested=%d key-window=%d game-responder=%d sheet-attached=%d\n",
+        (unsigned long)_testCoreWaveActionStep, NSApp.isActive,
+        _testCoreWaveKeyWindowRequested, _window.isKeyWindow,
+        _window.firstResponder == _gameView, _window.attachedSheet != nil]);
     [self failCoreWaveAdmission:@"focus-window-deadline"];
     return;
   }
@@ -6336,12 +6342,22 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       _testCoreWaveActivationAttempted = YES;
       _testCoreWaveFocusDeadlineNS = now + UINT64_C(5000000000);
       if (!NSApp.isActive) {
+        _testCoreWavePreviousFrontmostApplication =
+            NSWorkspace.sharedWorkspace.frontmostApplication;
         [NSApp activate];
       }
-      [_window makeKeyAndOrderFront:nil];
-      [self restoreGameViewFocus];
       lf_append_test_progress(
           @"core-wave-admission: focus-interval=started bound-ms=5000\n");
+    }
+    if (!NSApp.isActive || _window.attachedSheet != nil) {
+      return;
+    }
+    // Activation and picker dismissal can finish in later AppKit turns.
+    // Request the keyboard window once both are ready.
+    if (!_testCoreWaveKeyWindowRequested) {
+      _testCoreWaveKeyWindowRequested = YES;
+      [_window makeKeyAndOrderFront:nil];
+      [self restoreGameViewFocus];
     }
     if (!_window.isKeyWindow || _window.firstResponder != _gameView) {
       return;
@@ -6470,6 +6486,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         @"core-wave-admission: focus=real-key-window-loss,input-cleared,responder-restored result=pass\n");
     [self restoreCoreWaveTestForegroundIfOwned];
     _testCoreWaveActivationAttempted = NO;
+    _testCoreWaveKeyWindowRequested = NO;
     lf_append_test_progress(
         @"core-wave-admission: focus-interval=ended\n");
     _testCoreWaveActionStep = 6U;

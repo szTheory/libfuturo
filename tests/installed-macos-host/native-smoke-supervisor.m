@@ -248,6 +248,8 @@ static int lf_write_status(NSString *statusPath, const char *state,
   configuration.arguments = arguments;
   if ([arguments containsObject:@"--test-player-full-screen"]) {
     configuration.activates = YES;
+  } else if ([arguments containsObject:@"--test-core-wave-admission"]) {
+    configuration.activates = NO;
   }
   self.launchCompleted = NO;
   self.launchError = nil;
