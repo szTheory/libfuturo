@@ -655,7 +655,9 @@ build_player() {
     -DBUILD_TESTING=ON \
     -DLIBFUTURO_ENABLE_MUHTARI=ON \
     -DLIBFUTURO_MUHTARI_API_REVISION=7 \
-    -DLIBFUTURO_ENABLE_GABBABOY=ON
+    -DLIBFUTURO_ENABLE_GABBABOY=ON \
+    -DLIBFUTURO_ENABLE_COGMASTER=ON \
+    -DLIBFUTURO_ENABLE_GENEWHIP=ON
   grep -Fqx 'LIBFUTURO_ENABLE_MUHTARI:BOOL=ON' "$SDK_BUILD/CMakeCache.txt" ||
     fail "the SDK build did not enable the Muhtari profile"
   grep -Fqx 'LIBFUTURO_MUHTARI_API_REVISION:STRING=7' \
@@ -664,8 +666,14 @@ build_player() {
   grep -Fqx 'LIBFUTURO_ENABLE_GABBABOY:BOOL=ON' \
     "$SDK_BUILD/CMakeCache.txt" ||
     fail "the SDK build did not enable the selected GabbaBoy profile"
+  grep -Fqx 'LIBFUTURO_ENABLE_COGMASTER:BOOL=ON' \
+    "$SDK_BUILD/CMakeCache.txt" ||
+    fail "the SDK build did not enable the pinned Cogmaster provider"
+  grep -Fqx 'LIBFUTURO_ENABLE_GENEWHIP:BOOL=ON' \
+    "$SDK_BUILD/CMakeCache.txt" ||
+    fail "the SDK build did not enable the pinned Genewhip provider"
   cmake --build "$SDK_BUILD" --target libfuturo muhtari_session \
-    gabbaboy_source_consumer --parallel 2
+    gabbaboy_source_consumer cogmaster_sms_source_consumer --parallel 2
   cmake --install "$SDK_BUILD" --prefix "$PRODUCT_PREFIX"
 
   local fixture fixture_log fixture_bytes fixture_digest dmg_fixture
@@ -716,6 +724,7 @@ assert data[0x14D] == checksum' "$cgb_fixture" ||
     -DCMAKE_OSX_SYSROOT="$sdk_path" \
     -DBUILD_TESTING=OFF \
     -DLF_HOST_DUAL_PROFILE=ON \
+    -DLF_HOST_CORE_WAVE=ON \
     -DCMAKE_BUILD_TYPE=Debug \
     -DCMAKE_OSX_ARCHITECTURES=arm64
   cmake --build "$PRODUCT_ONLY_BUILD" --target sign_libfuturo_player --parallel 2
@@ -734,6 +743,7 @@ assert data[0x14D] == checksum' "$cgb_fixture" ||
     -DDMG_CGB_ONLY_FIXTURE_PATH="$cgb_fixture" \
     -DDMG_AUDIO_FIXTURE_PATH="$dmg_audio_fixture" \
     -DLF_HOST_DUAL_PROFILE=ON \
+    -DLF_HOST_CORE_WAVE=ON \
     -DMUHTARI_ORACLE_INCLUDE_DIR="$ROOT_DIR/tests/installed-consumer" \
     -DCMAKE_PREFIX_PATH="$PRODUCT_PREFIX" \
     -DCMAKE_C_COMPILER="$clang_path" \

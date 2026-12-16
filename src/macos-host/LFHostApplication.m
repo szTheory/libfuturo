@@ -1552,7 +1552,13 @@ cleanup:
 
 #endif
 
+#if defined(LF_HOST_CORE_WAVE)
+static BOOL lf_is_genesis_filename(NSString *path);
+#endif
+
 @interface LFHostApplicationDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation>
+@property(nonatomic, copy, nullable) NSString *launchContentPath;
+@property(nonatomic) BOOL launchGenesisSRAM;
 #if defined(LF_MACOS_HOST_TESTING)
 @property(nonatomic, copy) NSString *contentPath;
 @property(nonatomic, copy) NSString *testNESFixturePath;
@@ -1598,10 +1604,22 @@ cleanup:
 @property(nonatomic, readonly) BOOL testCloseCompleted;
 #endif
 - (void)startHost;
+- (void)beginOpenContentAtPath:(NSString *)path;
+- (void)beginOpenContentAtPath:(NSString *)path
+                   genesisSRAM:(BOOL)genesisSRAM
+                consumePending:(BOOL)consumePending;
+- (void)beginOpenContentAtPath:(NSString *)path
+                   genesisSRAM:(BOOL)genesisSRAM
+                consumePending:(BOOL)consumePending
+          selectionGeneration:(NSUInteger)selectionGeneration;
 - (void)openContent:(nullable id)sender;
 - (void)resetGame:(nullable id)sender;
 - (void)selectGame:(nullable id)sender;
 - (void)toggleGamePause:(nullable id)sender;
+#if defined(LF_HOST_CORE_WAVE)
+- (void)toggleGenesisSRAMForNextOpen:(nullable id)sender;
+- (void)updateGenesisRouteMenu;
+#endif
 - (void)takeScreenshot:(nullable id)sender;
 - (void)copyScreenshot:(nullable id)sender;
 - (void)revealLastScreenshot:(nullable id)sender;
@@ -1934,6 +1952,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   NSMenuItem *_selectMenuItem;
   NSMenuItem *_pauseMenuItem;
   NSMenuItem *_fullScreenMenuItem;
+#if defined(LF_HOST_CORE_WAVE)
+  NSMenuItem *_genesisSRAMMenuItem;
+  NSMenuItem *_activeGenesisRouteMenuItem;
+  BOOL _genesisSRAMPending;
+  NSUInteger _genesisSRAMSelectionGeneration;
+#endif
 #if defined(LF_HOST_DIAGNOSTICS)
   NSMenuItem *_diagnosticsMenuItem;
   LFHostDiagnostics *_diagnostics;
@@ -3151,6 +3175,11 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #if defined(LF_HOST_EXPERIMENTAL_NES)
       && profileKind != LFHostProfileKindNES
 #endif
+#if defined(LF_HOST_CORE_WAVE)
+      && profileKind != LFHostProfileKindSMS &&
+      profileKind != LFHostProfileKindGameGear &&
+      profileKind != LFHostProfileKindGenesis
+#endif
   ) {
     return;
   }
@@ -3161,10 +3190,34 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   [_inputState selectProfileKind:
       profileKind == LFHostProfileKindDMG
           ? LFInputProfileKindDMG
+#if defined(LF_HOST_CORE_WAVE)
+      : profileKind == LFHostProfileKindSMS ? LFInputProfileKindSMS
+      : profileKind == LFHostProfileKindGameGear ? LFInputProfileKindGameGear
+      : profileKind == LFHostProfileKindGenesis ? LFInputProfileKindGenesis
+#endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)
       : profileKind == LFHostProfileKindNES ? LFInputProfileKindNES
 #endif
                                             : LFInputProfileKindA78];
+#if defined(LF_HOST_CORE_WAVE)
+  if (profileKind == LFHostProfileKindSMS) {
+    _gameView.accessibilityLabel = @"Sega Master System display";
+    _gameView.accessibilityHelp =
+        @"The Sega Master System display is 256 by 192 pixels. Player 1 uses Arrow keys, Z or Space for Button 1, and X for Button 2; Return sends the guest SMS Pause input. Player 2 uses W, A, S, D for directions and F/G for Buttons 1/2. Game > Pause pauses the host scheduler and audio. Game > Reset sends one guest console reset pulse. Held input is sampled at each guest advance; key release and app or window focus loss clear held input.";
+    _statusLabel.accessibilityHelp = _gameView.accessibilityHelp;
+  } else if (profileKind == LFHostProfileKindGameGear) {
+    _gameView.accessibilityLabel = @"Sega Game Gear display";
+    _gameView.accessibilityHelp =
+        @"The Sega Game Gear display is 160 by 144 pixels. Return sends guest Start. Direction and button controls are not exposed by this host yet. Game > Pause pauses the host scheduler and audio. Game > Reset is unavailable for this profile. Held input is sampled at each guest advance; key release and app or window focus loss clear held input.";
+    _statusLabel.accessibilityHelp = _gameView.accessibilityHelp;
+  } else if (profileKind == LFHostProfileKindGenesis) {
+    _gameView.accessibilityLabel = @"Sega Genesis display";
+    _gameView.accessibilityHelp =
+        @"The Sega Genesis display is 320 by 224 pixels. Arrow keys move; Z or Space is B, X is C, C is A, and Return is port 1 Start. W, A, S, D move player 2; F, G, H are B, C, A; T is port 2 Start. Game > Pause pauses the host scheduler and audio. Game > Reset is unavailable for this profile. Held input is sampled at each guest advance; key release and app or window focus loss clear held input.";
+    _statusLabel.accessibilityHelp = _gameView.accessibilityHelp;
+  }
+  [self updateGenesisRouteMenu];
+#endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   if (profileKind == LFHostProfileKindNES) {
     _gameView.accessibilityLabel = @"Experimental NES display";
@@ -3745,6 +3798,23 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   pauseItem.target = self;
   _pauseMenuItem = pauseItem;
   [_gameMenu addItem:pauseItem];
+#if defined(LF_HOST_CORE_WAVE)
+  _genesisSRAMMenuItem = [[NSMenuItem alloc]
+      initWithTitle:@"Use Genesis 8 KiB SRAM for Next Open"
+             action:@selector(toggleGenesisSRAMForNextOpen:)
+      keyEquivalent:@""];
+  _genesisSRAMMenuItem.target = self;
+  _genesisSRAMMenuItem.state = NSControlStateValueOff;
+  _genesisSRAMMenuItem.accessibilityLabel = _genesisSRAMMenuItem.title;
+  [_gameMenu addItem:_genesisSRAMMenuItem];
+  _activeGenesisRouteMenuItem = [[NSMenuItem alloc]
+      initWithTitle:@"Active Genesis route: Linear"
+             action:nil
+      keyEquivalent:@""];
+  _activeGenesisRouteMenuItem.enabled = NO;
+  _activeGenesisRouteMenuItem.hidden = YES;
+  [_gameMenu addItem:_activeGenesisRouteMenuItem];
+#endif
   NSMenuItem *screenshotItem = [[NSMenuItem alloc]
       initWithTitle:@"Take Screenshot…"
              action:@selector(takeScreenshot:)
@@ -3807,6 +3877,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #endif
   gameItem.submenu = _gameMenu;
   [mainMenu addItem:gameItem];
+#if defined(LF_HOST_CORE_WAVE)
+  [self updateGenesisRouteMenu];
+#endif
 #if defined(LF_HOST_PROFILE_PAL)
   NSMenuItem *helpMenuItem = [[NSMenuItem alloc] initWithTitle:@"Help"
                                                         action:nil
@@ -4411,13 +4484,19 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
 #endif
 #else
+  if (self.launchContentPath.length > 0U) {
+    [self beginOpenContentAtPath:self.launchContentPath
+                     genesisSRAM:self.launchGenesisSRAM
+                  consumePending:NO];
+  } else {
 #if defined(LF_HOST_DIAGNOSTICS)
-  if (_incompleteDiagnosticsOfferQueue.count > 0U) {
-    [self presentNextIncompleteDiagnosticsOffer];
-  } else
+    if (_incompleteDiagnosticsOfferQueue.count > 0U) {
+      [self presentNextIncompleteDiagnosticsOffer];
+    } else
 #endif
-  {
+    {
     [self showOpenPanel];
+    }
   }
 #endif
 }
@@ -5319,6 +5398,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 - (BOOL)canResetGame {
 #if defined(LF_HOST_PROFILE_PAL)
   return NO;
+#elif defined(LF_HOST_CORE_WAVE)
+  return [self canOperateGame] &&
+      (_session.selectedProfileKind == LFHostProfileKindA78 ||
+       _session.selectedProfileKind == LFHostProfileKindSMS);
 #elif defined(LF_HOST_DUAL_PROFILE)
   return [self canOperateGame] &&
          _session.selectedProfileKind == LFHostProfileKindA78;
@@ -5777,6 +5860,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     }
     [_gameMenu update];
   }
+#if defined(LF_HOST_CORE_WAVE)
+  [self updateGenesisRouteMenu];
+#endif
 #if defined(LF_MACOS_HOST_TESTING)
   if (_pauseMenuItem != nil &&
       (self.testPanelFlow || self.testProfilePlayer || self.testPlayerFullScreen ||
@@ -5796,6 +5882,41 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #endif
   }
 }
+#if defined(LF_HOST_CORE_WAVE)
+- (void)toggleGenesisSRAMForNextOpen:(id)sender {
+  (void)sender;
+  _genesisSRAMPending = !_genesisSRAMPending;
+  ++_genesisSRAMSelectionGeneration;
+  [self updateGenesisRouteMenu];
+}
+- (void)updateGenesisRouteMenu {
+  if (_genesisSRAMMenuItem != nil) {
+    _genesisSRAMMenuItem.state = _genesisSRAMPending
+        ? NSControlStateValueOn
+        : NSControlStateValueOff;
+  }
+  if (_activeGenesisRouteMenuItem == nil) {
+    return;
+  }
+  if (_session == nil ||
+      _session.selectedProfileKind != LFHostProfileKindGenesis) {
+    _activeGenesisRouteMenuItem.hidden = YES;
+    return;
+  }
+  NSString *configurationID = _session.activeConfigurationID;
+  if ([configurationID isEqualToString:@"genewhip-va3-ntsc-u-linear"]) {
+    _activeGenesisRouteMenuItem.title = @"Active Genesis route: Linear";
+    _activeGenesisRouteMenuItem.hidden = NO;
+  } else if ([configurationID
+                 isEqualToString:@"genewhip-va3-ntsc-u-sram8k"]) {
+    _activeGenesisRouteMenuItem.title =
+        @"Active Genesis route: 8 KiB SRAM";
+    _activeGenesisRouteMenuItem.hidden = NO;
+  } else {
+    _activeGenesisRouteMenuItem.hidden = YES;
+  }
+}
+#endif
 - (void)openContent:(id)sender {
   (void)sender;
 #if defined(LF_MACOS_HOST_TESTING)
@@ -12731,6 +12852,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   NSMutableArray<UTType *> *contentTypes = [NSMutableArray array];
   NSMutableArray<NSString *> *extensions = [NSMutableArray
       arrayWithArray:@[@"a78", @"gb", @"gbc"]];
+#if defined(LF_HOST_CORE_WAVE)
+  [extensions addObjectsFromArray:@[@"sms", @"gg", @"md", @"gen", @"bin"]];
+#endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   [extensions addObject:@"nes"];
 #endif
@@ -13176,10 +13300,50 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                     MAX(frameSize.height, minimumFrameRect.size.height));
 }
 - (void)beginOpenContentAtPath:(NSString *)path {
+#if defined(LF_HOST_CORE_WAVE)
+  const BOOL usePendingSRAM = _genesisSRAMPending &&
+      lf_is_genesis_filename(path);
+  [self beginOpenContentAtPath:path
+                  genesisSRAM:usePendingSRAM
+               consumePending:usePendingSRAM
+         selectionGeneration:_genesisSRAMSelectionGeneration];
+#else
+  [self beginOpenContentAtPath:path
+                  genesisSRAM:NO
+               consumePending:NO
+         selectionGeneration:0U];
+#endif
+}
+- (void)beginOpenContentAtPath:(NSString *)path
+                   genesisSRAM:(BOOL)genesisSRAM
+                consumePending:(BOOL)consumePending {
+#if defined(LF_HOST_CORE_WAVE)
+  [self beginOpenContentAtPath:path
+                  genesisSRAM:genesisSRAM
+               consumePending:consumePending
+         selectionGeneration:_genesisSRAMSelectionGeneration];
+#else
+  [self beginOpenContentAtPath:path
+                  genesisSRAM:NO
+               consumePending:NO
+         selectionGeneration:0U];
+#endif
+}
+- (void)beginOpenContentAtPath:(NSString *)path
+                   genesisSRAM:(BOOL)genesisSRAM
+                consumePending:(BOOL)consumePending
+          selectionGeneration:(NSUInteger)selectionGeneration {
   if (_opening || _videoReplacementFinalizePending || _closeRequested ||
       path.length == 0U) {
     return;
   }
+#if defined(LF_HOST_CORE_WAVE)
+  genesisSRAM = genesisSRAM && lf_is_genesis_filename(path);
+#else
+  genesisSRAM = NO;
+  consumePending = NO;
+  (void)selectionGeneration;
+#endif
   /* A released recorder has nothing to finalize, and finalize would call the
      completion, and so this method, again at once. */
   if (!_recordingOpenPending && _videoRecorder != nil &&
@@ -13198,7 +13362,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       strongSelf->_videoReplacementFinalizePending = NO;
       strongSelf->_videoReplacementFinalizeError =
           strongSelf->_videoLastTerminalError;
-      [strongSelf beginOpenContentAtPath:path];
+      [strongSelf beginOpenContentAtPath:path
+                            genesisSRAM:genesisSRAM
+                         consumePending:consumePending
+                   selectionGeneration:selectionGeneration];
     }];
     return;
   }
@@ -14410,6 +14577,15 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       }
       [completedSelf updateOpenAction];
       if (success) {
+#if defined(LF_HOST_CORE_WAVE)
+        if (consumePending && completedSelf->_genesisSRAMPending &&
+            completedSelf->_genesisSRAMSelectionGeneration ==
+                selectionGeneration) {
+          completedSelf->_genesisSRAMPending = NO;
+          ++completedSelf->_genesisSRAMSelectionGeneration;
+          [completedSelf updateGenesisRouteMenu];
+        }
+#endif
 #if defined(LF_MACOS_HOST_TESTING)
         if (completedSelf.testDrainMode ==
                 LFHostTestDrainModeReplacementWindowClose ||
@@ -14488,7 +14664,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       [completedSelf showOpenError:error];
     };
 #if defined(LF_HOST_DUAL_PROFILE) && !defined(LF_HOST_PROFILE_PAL)
-    [session openSelectedContentAtPath:path completion:openCompletion];
+    [session openSelectedContentAtPath:path
+                          genesisSRAM:genesisSRAM
+                            completion:openCompletion];
 #else
     [session openContentAtPath:path completion:openCompletion];
 #endif
@@ -15824,6 +16002,65 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #endif
 @end
 
+#if defined(LF_HOST_CORE_WAVE)
+static BOOL lf_is_genesis_filename(NSString *path) {
+  NSString *extension = path.pathExtension.lowercaseString;
+  return [extension isEqualToString:@"md"] ||
+         [extension isEqualToString:@"gen"] ||
+         [extension isEqualToString:@"bin"];
+}
+
+static BOOL lf_parse_product_open_request(int argc,
+                                          const char *const argv[],
+                                          NSString **contentPath,
+                                          BOOL *useGenesisSRAM) {
+  if (contentPath == NULL || useGenesisSRAM == NULL || argc < 1 ||
+      argv == NULL) {
+    return NO;
+  }
+  *contentPath = nil;
+  *useGenesisSRAM = NO;
+  BOOL foundContent = NO;
+  BOOL foundSRAM = NO;
+  NSString *parsedContentPath = nil;
+  BOOL parsedSRAM = NO;
+  for (int index = 1; index < argc; ++index) {
+    if (argv[index] == NULL) {
+      return NO;
+    }
+    if (strcmp(argv[index], "--content") == 0) {
+      if (foundContent || index + 1 >= argc || argv[index + 1] == NULL) {
+        return NO;
+      }
+      if (strncmp(argv[index + 1], "--", 2U) == 0) {
+        return NO;
+      }
+      NSString *path = [NSString stringWithUTF8String:argv[++index]];
+      if (path == nil || path.length == 0U) {
+        return NO;
+      }
+      parsedContentPath = path;
+      foundContent = YES;
+    } else if (strcmp(argv[index], "--genesis-sram") == 0) {
+      if (foundSRAM) {
+        return NO;
+      }
+      foundSRAM = YES;
+      parsedSRAM = YES;
+    } else {
+      return NO;
+    }
+  }
+  if (foundSRAM &&
+      (!foundContent || !lf_is_genesis_filename(parsedContentPath))) {
+    return NO;
+  }
+  *contentPath = parsedContentPath;
+  *useGenesisSRAM = parsedSRAM;
+  return YES;
+}
+#endif
+
 #if defined(LF_MACOS_HOST_TESTING)
 static BOOL lf_parse_arguments(int argc, const char *argv[],
                                NSString **contentPath,
@@ -17133,8 +17370,89 @@ static void lf_configure_early_test_progress(int argc,
   }
 }
 
+#if defined(LF_HOST_CORE_WAVE)
+static BOOL lf_test_product_open_request(int argc, const char *const argv[],
+                                         BOOL expectedAccepted,
+                                         NSString *expectedPath,
+                                         BOOL expectedSRAM) {
+  NSString *path = nil;
+  BOOL useSRAM = NO;
+  const BOOL accepted = lf_parse_product_open_request(
+      argc, argv, &path, &useSRAM);
+  return accepted == expectedAccepted &&
+      (expectedAccepted
+           ? (((path == nil && expectedPath == nil) ||
+               [path isEqualToString:expectedPath]) &&
+              useSRAM == expectedSRAM)
+           : (path == nil && !useSRAM));
+}
+
+static int lf_run_product_open_request_tests(void) {
+  static const char *const noArguments[] = {"libfuturo", NULL};
+  static const char *const sms[] = {
+      "libfuturo", "--content", "fixtures/Diagnostic.SMS", NULL};
+  static const char *const genesisSRAM[] = {
+      "libfuturo", "--content", "fixtures/diagnostic.BIN",
+      "--genesis-sram", NULL};
+  static const char *const genesisMD[] = {
+      "libfuturo", "--content", "fixtures/diagnostic.MD",
+      "--genesis-sram", NULL};
+  static const char *const genesisGEN[] = {
+      "libfuturo", "--content", "fixtures/diagnostic.GEN",
+      "--genesis-sram", NULL};
+  static const char *const flagAsValue[] = {
+      "libfuturo", "--content", "--test-production-view", NULL};
+  static const char *const duplicateContent[] = {
+      "libfuturo", "--content", "one.sms", "--content", "two.sms", NULL};
+  static const char *const missingContent[] = {
+      "libfuturo", "--content", NULL};
+  static const char *const emptyContent[] = {
+      "libfuturo", "--content", "", NULL};
+  static const char *const sramForSMS[] = {
+      "libfuturo", "--content", "one.sms", "--genesis-sram", NULL};
+  static const char *const duplicateSRAM[] = {
+      "libfuturo", "--content", "one.bin", "--genesis-sram",
+      "--genesis-sram", NULL};
+  static const char *const SRAMWithoutContent[] = {
+      "libfuturo", "--genesis-sram", NULL};
+  static const char *const unknown[] = {"libfuturo", "--unknown", NULL};
+  static const char *const testControl[] = {
+      "libfuturo", "--test-panel-flow", NULL};
+  const BOOL passed =
+      lf_test_product_open_request(1, noArguments, YES, nil, NO) &&
+      lf_test_product_open_request(3, sms, YES, @"fixtures/Diagnostic.SMS", NO) &&
+      lf_test_product_open_request(4, genesisSRAM, YES,
+                                   @"fixtures/diagnostic.BIN", YES) &&
+      lf_test_product_open_request(4, genesisMD, YES,
+                                   @"fixtures/diagnostic.MD", YES) &&
+      lf_test_product_open_request(4, genesisGEN, YES,
+                                   @"fixtures/diagnostic.GEN", YES) &&
+      lf_test_product_open_request(3, flagAsValue, NO, nil, NO) &&
+      lf_test_product_open_request(5, duplicateContent, NO, nil, NO) &&
+      lf_test_product_open_request(2, missingContent, NO, nil, NO) &&
+      lf_test_product_open_request(3, emptyContent, NO, nil, NO) &&
+      lf_test_product_open_request(4, sramForSMS, NO, nil, NO) &&
+      lf_test_product_open_request(5, duplicateSRAM, NO, nil, NO) &&
+      lf_test_product_open_request(2, SRAMWithoutContent, NO, nil, NO) &&
+      lf_test_product_open_request(2, unknown, NO, nil, NO) &&
+      lf_test_product_open_request(2, testControl, NO, nil, NO);
+  if (!passed) {
+    (void)fputs("host_core_wave_open_request: parser=failed\n", stderr);
+    return EXIT_FAILURE;
+  }
+  (void)puts("host_core_wave_open_request: picker=default content=single-path genesis-extensions=md,gen,bin explicit-sram=only-genesis malformed=refused-before-appkit result=pass");
+  return EXIT_SUCCESS;
+}
+#endif
+
 int LFHostTestMain(int argc, const char *argv[]) {
   @autoreleasepool {
+#if defined(LF_HOST_CORE_WAVE)
+    if (argc == 2 &&
+        strcmp(argv[1], "--test-core-wave-open-request") == 0) {
+      return lf_run_product_open_request_tests();
+    }
+#endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)
     if (argc == 3 && strcmp(argv[1],
                             "--test-validate-nes-replay-context") == 0) {
@@ -17370,12 +17688,24 @@ int LFHostTestMain(int argc, const char *argv[]) {
 }
 #elif defined(LF_MACOS_HOST_PRODUCT_ENTRY)
 int main(int argc, const char *argv[]) {
+#if !defined(LF_HOST_CORE_WAVE)
   (void)argv;
   if (argc != 1) {
     (void)fputs("Application-specific arguments are not supported.\n", stderr);
     return EXIT_FAILURE;
   }
+#endif
   @autoreleasepool {
+#if defined(LF_HOST_CORE_WAVE)
+    NSString *launchContentPath = nil;
+    BOOL launchGenesisSRAM = NO;
+    if (!lf_parse_product_open_request(argc, argv, &launchContentPath,
+                                       &launchGenesisSRAM)) {
+      (void)fputs("Invalid command-line arguments. Use --content <file> and optionally --genesis-sram for Genesis content.\n",
+                  stderr);
+      return EXIT_FAILURE;
+    }
+#endif
     if (!NSApplicationLoad()) {
       (void)fprintf(stderr,
                     "The native application environment is unavailable.\n");
@@ -17389,6 +17719,10 @@ int main(int argc, const char *argv[]) {
     }
     LFHostApplicationDelegate *delegate =
         [[LFHostApplicationDelegate alloc] init];
+#if defined(LF_HOST_CORE_WAVE)
+    delegate.launchContentPath = launchContentPath;
+    delegate.launchGenesisSRAM = launchGenesisSRAM;
+#endif
     [application setDelegate:delegate];
     [delegate startHost];
     [application run];

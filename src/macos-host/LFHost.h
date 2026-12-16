@@ -36,6 +36,9 @@ typedef NS_ENUM(NSInteger, LFHostProfileKind) {
   LFHostProfileKindDMG = 2,
   LFHostProfileKindPAL = 3,
   LFHostProfileKindNES = 4,
+  LFHostProfileKindSMS = 5,
+  LFHostProfileKindGameGear = 6,
+  LFHostProfileKindGenesis = 7,
 };
 typedef LFAudioOutput *_Nullable (^LFHostAudioOutputFactory)(
     uint32_t channelCount, size_t maximumScalarCapacity);
@@ -110,6 +113,8 @@ FOUNDATION_EXPORT NSString *_Nullable LFHostFailureStageForOpenError(
 @interface LFHostSession : NSObject
 @property(nonatomic, copy) LFHostFrameHandler frameHandler;
 @property(nonatomic, readonly) LFHostProfileKind selectedProfileKind;
+/* Effective configuration reported by the opened core profile, if any. */
+@property(nonatomic, readonly, copy, nullable) NSString *activeConfigurationID;
 /* Neutral filename token for screenshot capture. Uses the sanitized real
    profile id when the opened profile exposes one, otherwise the selected-kind
    fallback (a78, dmg, pal, nes). Never a path, content name, or the combined
@@ -147,6 +152,9 @@ FOUNDATION_EXPORT NSString *_Nullable LFHostFailureStageForOpenError(
 - (void)openContentAtPath:(NSString *)path completion:(LFHostCompletion)completion;
 /* Select one of the dual-profile routes from a bounded immutable file read. */
 - (void)openSelectedContentAtPath:(NSString *)path
+                       completion:(LFHostCompletion)completion;
+- (void)openSelectedContentAtPath:(NSString *)path
+                     genesisSRAM:(BOOL)genesisSRAM
                        completion:(LFHostCompletion)completion;
 - (void)startSteadyUpdatesWithCompletion:(LFHostCompletion)completion;
 /* Delivered after teardown on a steady-update failure or a terminal halt.

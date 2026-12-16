@@ -3,6 +3,7 @@
 #import "LFHostSessionTesting.h"
 #import "LFHostBatterySave.h"
 #import "LFAudioOutput.h"
+#import "LFDisplayAdapter.h"
 #if defined(LF_HOST_EXPERIMENTAL_NES)
 #include <CommonCrypto/CommonDigest.h>
 #include <libfuturo/libfuturo.h>
@@ -22,6 +23,15 @@
 #if defined(LF_HOST_DUAL_PROFILE)
 #include "gabbaboy_fixture.h"
 #include "gabbaboy_oracle.h"
+#endif
+#if defined(LF_HOST_CORE_WAVE)
+#include <CommonCrypto/CommonDigest.h>
+#include "cogmaster_sms_fixture.h"
+#include "cogmaster_sms_oracle.h"
+#include "cogmaster_gg_fixture.h"
+#include "cogmaster_gg_oracle.h"
+#include "genewhip_fixture.h"
+#include "genewhip_oracle.h"
 #endif
 
 #include <inttypes.h>
@@ -3875,9 +3885,958 @@ static int run_nes_installed_session(const char *emitterArgument) {
 }
 #endif
 
+#if defined(LF_HOST_CORE_WAVE)
+static BOOL sms_digest_matches(NSData *data, const uint8_t expected[32]) {
+  if (data == nil || data.length > (NSUInteger)UINT32_MAX) {
+    return NO;
+  }
+  uint8_t actual[CC_SHA256_DIGEST_LENGTH] = {0};
+  return CC_SHA256(data.bytes, (CC_LONG)data.length, actual) != NULL &&
+         memcmp(actual, expected, sizeof(actual)) == 0;
+}
+
+static int run_sms_admission(const char *dmgFixtureArgument) {
+  if (dmgFixtureArgument == NULL || dmgFixtureArgument[0] == '\0') {
+    return fail("SMS wrong-family control path");
+  }
+  @autoreleasepool {
+    NSError *fileError = nil;
+    NSString *scratchPath = [NSTemporaryDirectory()
+        stringByAppendingPathComponent:[NSUUID UUID].UUIDString];
+    if (![[NSFileManager defaultManager]
+            createDirectoryAtPath:scratchPath
+       withIntermediateDirectories:NO
+                        attributes:nil
+                             error:&fileError]) {
+      return fail("SMS scratch directory");
+    }
+    NSString *smsPath = [scratchPath stringByAppendingPathComponent:@"guest.SmS"];
+    NSString *wrongFamilyPath =
+        [scratchPath stringByAppendingPathComponent:@"wrong-family.SMS"];
+    uint8_t fixtureBytes[LF_COGMASTER_SMS_FIXTURE_ROM_BYTES];
+    const size_t fixtureLength = lf_build_cogmaster_sms_fixture(
+        fixtureBytes, sizeof(fixtureBytes));
+    NSData *fixture = fixtureLength == sizeof(fixtureBytes)
+                          ? [NSData dataWithBytes:fixtureBytes
+                                           length:fixtureLength]
+                          : nil;
+    BOOL fixtureWritten = fixture != nil &&
+        [fixture writeToFile:smsPath options:NSDataWritingAtomic error:&fileError];
+    NSString *dmgFixturePath =
+        [NSString stringWithUTF8String:dmgFixtureArgument];
+    fixtureWritten = fixtureWritten && dmgFixturePath != nil &&
+        [[NSFileManager defaultManager] copyItemAtPath:dmgFixturePath
+                                                toPath:wrongFamilyPath
+                                                 error:&fileError];
+    if (!fixtureWritten) {
+      (void)[[NSFileManager defaultManager] removeItemAtPath:scratchPath
+                                                      error:nil];
+      return fail("SMS generated fixture setup");
+    }
+
+    dispatch_queue_t callbackQueue =
+        dispatch_queue_create("org.libfuturo.host.sms-admission", DISPATCH_QUEUE_SERIAL);
+    dispatch_semaphore_t stopped = dispatch_semaphore_create(0);
+    NSObject *lock = [[NSObject alloc] init];
+    NSMutableData *videoSequence = [NSMutableData data];
+    NSMutableData *audioSequence = [NSMutableData data];
+    __block LFHostSession *session = nil;
+    __block __weak LFHostSession *weakSession = nil;
+    __block NSUInteger frameCount = 0U;
+    __block uint64_t lastPresentedSequence = 0U;
+    __block uint64_t observedSequence = 0U;
+    __block NSUInteger audioCapacity = 0U;
+    __block BOOL outputGeometryValid = YES;
+    __block BOOL opened = NO;
+    __block BOOL steadyStarted = NO;
+    __block BOOL stopRequested = NO;
+    __block BOOL failed = NO;
+    LFHostSessionObserver observer = ^(LFHostSessionEvent event,
+                                       LFHostFrame *frame,
+                                       NSData *audioSamples,
+                                       NSUInteger capacity,
+                                       uint32_t inputButtons) {
+      (void)inputButtons;
+      if (event != LFHostSessionEventAdvanceFinished) {
+        return;
+      }
+      @synchronized(lock) {
+        if (frame == nil || audioSamples == nil || capacity != 802U ||
+            frame.displaySurface.width != 256U ||
+            frame.displaySurface.height != 192U ||
+            frame.rawIndices.length != (NSUInteger)(256U * 192U * 3U) ||
+            frame.displaySurface.rgbaBytes.length !=
+                (NSUInteger)(256U * 192U * 4U) ||
+            frame.audioProducedSamples == 0U ||
+            audioSamples.length !=
+                frame.audioProducedSamples * sizeof(int16_t)) {
+          (void)fprintf(stderr,
+                        "host_sms_admission: output-shape frame=%d audio=%d capacity=%lu width=%lu height=%lu raw=%lu rgba=%lu samples=%lu audio-bytes=%lu\n",
+                        frame != nil, audioSamples != nil,
+                        (unsigned long)capacity,
+                        (unsigned long)frame.displaySurface.width,
+                        (unsigned long)frame.displaySurface.height,
+                        (unsigned long)frame.rawIndices.length,
+                        (unsigned long)frame.displaySurface.rgbaBytes.length,
+                        (unsigned long)frame.audioProducedSamples,
+                        (unsigned long)audioSamples.length);
+          outputGeometryValid = NO;
+          failed = YES;
+          return;
+        }
+        [videoSequence appendData:frame.rawIndices];
+        [audioSequence appendData:audioSamples];
+        audioCapacity = capacity;
+        observedSequence = frame.sequence;
+      }
+    };
+    session = [[LFHostSession alloc]
+        initWithFrameHandler:^(LFHostFrame *frame) {
+          @synchronized(lock) {
+            ++frameCount;
+            if (frame.sequence <= lastPresentedSequence) {
+              failed = YES;
+            }
+            lastPresentedSequence = frame.sequence;
+          }
+          BOOL requestStop = NO;
+          @synchronized(lock) {
+            if (!stopRequested && frame.sequence >=
+                                      LF_COGMASTER_SMS_ORACLE_FRAME_COUNT) {
+              stopRequested = YES;
+              requestStop = YES;
+            }
+          }
+          if (requestStop) {
+            [weakSession stopWithCompletion:^{
+              dispatch_semaphore_signal(stopped);
+            }];
+          }
+        }
+        callbackQueue:callbackQueue
+                clock:nil
+             observer:observer];
+    weakSession = session;
+    [session openSelectedContentAtPath:smsPath
+                            completion:^(BOOL success, NSError *error) {
+      opened = success;
+      if (!success) {
+        (void)fprintf(stderr,
+                      "host_sms_admission: SMS open refused code=%ld\n",
+                      (long)error.code);
+        [weakSession stopWithCompletion:^{
+          dispatch_semaphore_signal(stopped);
+        }];
+        return;
+      }
+      if (weakSession.selectedProfileKind != LFHostProfileKindSMS) {
+        failed = YES;
+      }
+      [weakSession startSteadyUpdatesWithCompletion:^(BOOL success,
+                                                       NSError *startError) {
+        (void)startError;
+        steadyStarted = success;
+        if (!success) {
+          failed = YES;
+          [weakSession stopWithCompletion:^{
+            dispatch_semaphore_signal(stopped);
+          }];
+        }
+      }];
+    }];
+    const dispatch_time_t deadline =
+        dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10U * NSEC_PER_SEC));
+    BOOL completed = dispatch_semaphore_wait(stopped, deadline) == 0;
+    if (!completed && session != nil) {
+      [session stopWithCompletion:^{ dispatch_semaphore_signal(stopped); }];
+      completed = dispatch_semaphore_wait(stopped, deadline) == 0;
+    }
+    dispatch_sync(callbackQueue, ^{});
+
+    BOOL videoOracle = NO;
+    BOOL pcmOracle = NO;
+    BOOL dimensionsAndPCM = NO;
+    BOOL videoColorMarkers = NO;
+    @synchronized(lock) {
+      const NSUInteger videoFrameBytes = (NSUInteger)(256U * 192U * 3U);
+      if (videoSequence.length >= videoFrameBytes) {
+        NSData *lastFrame = [videoSequence subdataWithRange:NSMakeRange(
+            videoSequence.length - videoFrameBytes, videoFrameBytes)];
+        videoOracle = sms_digest_matches(
+            lastFrame, lf_cogmaster_sms_oracle_video_sha256);
+      }
+      pcmOracle = sms_digest_matches(
+          audioSequence, lf_cogmaster_sms_oracle_pcm_sha256);
+      dimensionsAndPCM = outputGeometryValid && frameCount > 0U &&
+          observedSequence == LF_COGMASTER_SMS_ORACLE_FRAME_COUNT &&
+          lastPresentedSequence >= LF_COGMASTER_SMS_ORACLE_FRAME_COUNT &&
+          videoSequence.length ==
+              (NSUInteger)(LF_COGMASTER_SMS_ORACLE_FRAME_COUNT * 256U *
+                           192U * 3U) &&
+          audioSequence.length ==
+              (NSUInteger)(LF_COGMASTER_SMS_ORACLE_AUDIO_SAMPLE_COUNT *
+                           sizeof(int16_t)) &&
+          audioCapacity == 802U;
+      if (videoSequence.length >=
+          (NSUInteger)(LF_COGMASTER_SMS_ORACLE_FRAME_COUNT * 256U * 192U * 3U)) {
+        const NSUInteger lastFrameOffset =
+            (NSUInteger)(LF_COGMASTER_SMS_ORACLE_FRAME_COUNT - 1U) *
+            (NSUInteger)(256U * 192U * 3U);
+        const uint8_t *lastFrame =
+            (const uint8_t *)videoSequence.bytes + lastFrameOffset;
+        const NSUInteger leftMarker =
+            (NSUInteger)32U * 256U * 3U + (NSUInteger)32U * 3U;
+        const NSUInteger rightMarker =
+            (NSUInteger)32U * 256U * 3U + (NSUInteger)224U * 3U;
+        videoColorMarkers =
+            lastFrame[leftMarker] == UINT8_C(0xFF) &&
+            lastFrame[leftMarker + 1U] == 0U &&
+            lastFrame[leftMarker + 2U] == 0U &&
+            lastFrame[rightMarker] == 0U &&
+            lastFrame[rightMarker + 1U] == UINT8_C(0xFF) &&
+            lastFrame[rightMarker + 2U] == 0U;
+      }
+    }
+
+    dispatch_semaphore_t refusal = dispatch_semaphore_create(0);
+    __block BOOL wrongFamilyRefused = NO;
+    LFHostSession *wrongFamilySession = [[LFHostSession alloc]
+        initWithFrameHandler:^(LFHostFrame *frame) { (void)frame; }
+        callbackQueue:callbackQueue
+                clock:nil
+             observer:nil];
+    __weak LFHostSession *weakWrongFamilySession = wrongFamilySession;
+    [wrongFamilySession openSelectedContentAtPath:wrongFamilyPath
+                                       completion:^(BOOL success,
+                                                    NSError *error) {
+      wrongFamilyRefused = !success && error != nil;
+      if (success) {
+        [weakWrongFamilySession stopWithCompletion:^{
+          dispatch_semaphore_signal(refusal);
+        }];
+      } else {
+        dispatch_semaphore_signal(refusal);
+      }
+    }];
+    const BOOL refusalCompleted = dispatch_semaphore_wait(refusal, deadline) == 0;
+    dispatch_sync(callbackQueue, ^{});
+    (void)[[NSFileManager defaultManager] removeItemAtPath:scratchPath
+                                                    error:nil];
+    const BOOL passed = completed && opened && steadyStarted && !failed &&
+        dimensionsAndPCM && videoOracle && videoColorMarkers && pcmOracle &&
+        refusalCompleted && wrongFamilyRefused;
+    if (!passed) {
+      (void)fprintf(stderr,
+                    "host_sms_admission: opened=%d steady=%d frames=%lu "
+                    "geometry=%d video-oracle=%d video-markers=%d pcm-oracle=%d "
+                    "wrong-family-refused=%d\n",
+                    opened, steadyStarted, (unsigned long)frameCount,
+                    dimensionsAndPCM, videoOracle, videoColorMarkers, pcmOracle,
+                    wrongFamilyRefused);
+      return EXIT_FAILURE;
+    }
+    (void)puts("host_sms_admission: profile=cogmaster-sms-ntsc-v1 "
+               "suffix=case-insensitive rgb24=oracle pcm=mono-48000-oracle "
+               "bounded=pass wrong-family=refused result=pass");
+    return EXIT_SUCCESS;
+  }
+}
+
+@interface LFCoreWaveRecord : NSObject
+@property(nonatomic, strong) LFHostFrame *frame;
+@property(nonatomic, strong) NSData *audio;
+@property(nonatomic) NSUInteger capacity;
+@property(nonatomic) uint32_t sampledButtons;
+@end
+
+@implementation LFCoreWaveRecord
+@end
+
+@interface LFCoreWaveTrace : NSObject
+@property(nonatomic, strong) NSMutableArray<LFCoreWaveRecord *> *records;
+@property(nonatomic) NSUInteger presentedFrameCount;
+@property(nonatomic) uint64_t lastPresentedSequence;
+- (void)recordFrame:(LFHostFrame *)frame
+              audio:(NSData *)audio
+           capacity:(NSUInteger)capacity
+            buttons:(uint32_t)buttons;
+- (void)recordPresentedFrame:(LFHostFrame *)frame;
+- (LFCoreWaveRecord *)recordAtIndex:(NSUInteger)index;
+@end
+
+@implementation LFCoreWaveTrace
+- (instancetype)init {
+  self = [super init];
+  if (self != nil) {
+    _records = [NSMutableArray array];
+  }
+  return self;
+}
+- (void)recordFrame:(LFHostFrame *)frame
+              audio:(NSData *)audio
+           capacity:(NSUInteger)capacity
+            buttons:(uint32_t)buttons {
+  LFCoreWaveRecord *record = [[LFCoreWaveRecord alloc] init];
+  record.frame = frame;
+  record.audio = audio;
+  record.capacity = capacity;
+  record.sampledButtons = buttons;
+  @synchronized(self) {
+    [_records addObject:record];
+  }
+}
+- (void)recordPresentedFrame:(LFHostFrame *)frame {
+  @synchronized(self) {
+    ++_presentedFrameCount;
+    _lastPresentedSequence = frame.sequence;
+  }
+}
+- (LFCoreWaveRecord *)recordAtIndex:(NSUInteger)index {
+  @synchronized(self) {
+    return index < _records.count ? _records[index] : nil;
+  }
+}
+@end
+
+static BOOL core_wave_wait(dispatch_semaphore_t semaphore) {
+  return dispatch_semaphore_wait(
+             semaphore,
+             dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8U * NSEC_PER_SEC))) ==
+         0;
+}
+
+static LFHostSession *core_wave_open_session(
+    NSString *path, BOOL genesisSRAM, LFHostProfileKind expectedKind,
+    NSString *expectedConfiguration, dispatch_queue_t callbackQueue,
+    LFCoreWaveTrace *trace) {
+  LFHostSession *session = [[LFHostSession alloc]
+      initWithFrameHandler:^(LFHostFrame *frame) {
+        [trace recordPresentedFrame:frame];
+      }
+      callbackQueue:callbackQueue
+              clock:nil
+           observer:^(LFHostSessionEvent event, LFHostFrame *frame,
+                      NSData *audio, NSUInteger capacity,
+                      uint32_t inputButtons) {
+        if (event == LFHostSessionEventAdvanceFinished) {
+          [trace recordFrame:frame audio:audio capacity:capacity
+                     buttons:inputButtons];
+        }
+      }];
+  if (session == nil || ![session enableManualTimerDeliveryForTesting]) {
+    return nil;
+  }
+  __block __weak LFHostSession *weakSession = session;
+  dispatch_semaphore_t completed = dispatch_semaphore_create(0);
+  __block BOOL opened = NO;
+  __block BOOL started = NO;
+  __block NSString *openDescription = nil;
+  __block NSString *observedConfiguration = nil;
+  __block LFHostProfileKind observedKind = LFHostProfileKindUnknown;
+  [session openSelectedContentAtPath:path
+                        genesisSRAM:genesisSRAM
+                          completion:^(BOOL success, NSError *error) {
+    LFHostSession *activeSession = weakSession;
+    openDescription = error.localizedDescription;
+    opened = success && activeSession != nil &&
+             activeSession.selectedProfileKind == expectedKind &&
+             [activeSession.activeConfigurationID
+                 isEqualToString:expectedConfiguration];
+    if (activeSession != nil) {
+      observedKind = activeSession.selectedProfileKind;
+      observedConfiguration = activeSession.activeConfigurationID;
+    }
+    if (!opened || activeSession == nil) {
+      dispatch_semaphore_signal(completed);
+      return;
+    }
+    [activeSession startSteadyUpdatesWithCompletion:^(BOOL didStart,
+                                                      NSError *startError) {
+      openDescription = startError.localizedDescription;
+      started = didStart;
+      dispatch_semaphore_signal(completed);
+    }];
+  }];
+  const BOOL completedInTime = core_wave_wait(completed);
+  if (!completedInTime || !opened || !started) {
+    (void)fprintf(stderr,
+                  "core-wave-open: suffix=%s completed=%d opened=%d "
+                  "started=%d kind=%lu config=%s expected-config=%s error=%s\n",
+                  path.pathExtension.UTF8String != NULL
+                      ? path.pathExtension.UTF8String
+                      : "(none)",
+                  completedInTime,
+                  opened, started, (unsigned long)observedKind,
+                  observedConfiguration.UTF8String != NULL
+                      ? observedConfiguration.UTF8String
+                      : "(none)",
+                  expectedConfiguration.UTF8String != NULL
+                      ? expectedConfiguration.UTF8String
+                      : "(none)",
+                  openDescription.UTF8String != NULL
+                      ? openDescription.UTF8String
+                      : "(none)");
+    (void)stop_metadata_test_session(session, callbackQueue);
+    return nil;
+  }
+  return session;
+}
+
+static BOOL core_wave_attempt(LFHostSession *session, uint32_t buttons,
+                              BOOL *advanced, lf_run_result *result,
+                              uint32_t *sampledButtons) {
+  [session setInputButtons:buttons];
+  dispatch_semaphore_t completed = dispatch_semaphore_create(0);
+  __block BOOL didAdvance = NO;
+  __block lf_run_result observed = {.struct_size = sizeof(observed)};
+  __block uint32_t sampled = 0U;
+  [session attemptAdvanceForTestingWithRequestMutation:nil
+      completion:^(BOOL didComplete, lf_status inputStatus,
+                   lf_status advanceStatus, lf_run_result runResult,
+                   uint32_t inputButtons, BOOL selectPending) {
+        (void)inputStatus;
+        (void)advanceStatus;
+        (void)selectPending;
+        didAdvance = didComplete;
+        observed = runResult;
+        sampled = inputButtons;
+        dispatch_semaphore_signal(completed);
+      }];
+  if (!core_wave_wait(completed)) {
+    return NO;
+  }
+  if (advanced != NULL) {
+    *advanced = didAdvance;
+  }
+  if (result != NULL) {
+    *result = observed;
+  }
+  if (sampledButtons != NULL) {
+    *sampledButtons = sampled;
+  }
+  return YES;
+}
+
+static BOOL core_wave_pause(LFHostSession *session, BOOL paused) {
+  dispatch_semaphore_t completed = dispatch_semaphore_create(0);
+  __block BOOL success = NO;
+  [session setSteadyUpdatesPaused:paused
+                       completion:^(BOOL didSucceed, NSError *error) {
+    (void)error;
+    success = didSucceed;
+    dispatch_semaphore_signal(completed);
+  }];
+  return core_wave_wait(completed) && success;
+}
+
+static BOOL core_wave_digest_matches(NSData *data,
+                                    const uint8_t expected[32]) {
+  if (data == nil || data.length > (NSUInteger)UINT32_MAX) {
+    return NO;
+  }
+  uint8_t actual[CC_SHA256_DIGEST_LENGTH] = {0};
+  return CC_SHA256(data.bytes, (CC_LONG)data.length, actual) != NULL &&
+         memcmp(actual, expected, sizeof(actual)) == 0;
+}
+
+static BOOL core_wave_pcm_digest_matches(NSData *audio, NSUInteger samples,
+                                         const uint8_t expected[32]) {
+  if (audio == nil || audio.length != samples * sizeof(int16_t) ||
+      samples > (NSUInteger)UINT32_MAX / 2U) {
+    return NO;
+  }
+  const int16_t *nativeSamples = (const int16_t *)audio.bytes;
+  NSMutableData *canonical = [NSMutableData dataWithLength:samples * 2U];
+  uint8_t *bytes = canonical.mutableBytes;
+  for (NSUInteger index = 0U; index < samples; ++index) {
+    const uint16_t bits = (uint16_t)nativeSamples[index];
+    bytes[index * 2U] = (uint8_t)(bits & UINT16_C(0x00FF));
+    bytes[index * 2U + 1U] = (uint8_t)(bits >> 8U);
+  }
+  return core_wave_digest_matches(canonical, expected);
+}
+
+static BOOL core_wave_rgba_matches_rgb(LFCoreWaveRecord *record,
+                                      NSUInteger width,
+                                      NSUInteger height) {
+  if (record.frame == nil || record.frame.rawIndices.length != width * height * 3U ||
+      record.frame.displaySurface.width != width ||
+      record.frame.displaySurface.height != height ||
+      record.frame.displaySurface.rgbaBytes.length != width * height * 4U) {
+    return NO;
+  }
+  const uint8_t *rgb = record.frame.rawIndices.bytes;
+  const uint8_t *rgba = record.frame.displaySurface.rgbaBytes.bytes;
+  for (NSUInteger pixel = 0U; pixel < width * height; ++pixel) {
+    if (rgba[pixel * 4U] != rgb[pixel * 3U] ||
+        rgba[pixel * 4U + 1U] != rgb[pixel * 3U + 1U] ||
+        rgba[pixel * 4U + 2U] != rgb[pixel * 3U + 2U] ||
+        rgba[pixel * 4U + 3U] != UINT8_MAX) {
+      return NO;
+    }
+  }
+  return YES;
+}
+
+static BOOL core_wave_audio_shape(LFCoreWaveRecord *record,
+                                  NSUInteger channels,
+                                  NSUInteger expectedSamples,
+                                  NSUInteger expectedCapacity,
+                                  const uint8_t *expectedDigest) {
+  if (record.frame == nil || record.audio == nil ||
+      record.capacity != expectedCapacity ||
+      record.frame.audioProducedSamples == 0U ||
+      record.frame.audioProducedSamples % channels != 0U ||
+      (expectedSamples != 0U &&
+       record.frame.audioProducedSamples != expectedSamples) ||
+      record.audio.length != record.frame.audioProducedSamples * sizeof(int16_t)) {
+    return NO;
+  }
+  return expectedDigest == NULL ||
+         core_wave_pcm_digest_matches(record.audio,
+                                      record.frame.audioProducedSamples,
+                                      expectedDigest);
+}
+
+static BOOL core_wave_write_fixture(NSString *directory, NSString *name,
+                                    const uint8_t *bytes, size_t length,
+                                    NSString **pathOut) {
+  if (bytes == NULL || length == 0U || directory == nil || name == nil) {
+    return NO;
+  }
+  NSString *path = [directory stringByAppendingPathComponent:name];
+  NSData *data = [NSData dataWithBytes:bytes length:length];
+  if (![data writeToFile:path options:NSDataWritingAtomic error:nil]) {
+    return NO;
+  }
+  if (pathOut != NULL) {
+    *pathOut = path;
+  }
+  return YES;
+}
+
+static BOOL core_wave_native_rect(NSUInteger width, NSUInteger height) {
+  const CGRect rect = [LFDisplayAdapter
+      destinationRectForBounds:CGRectMake(0.0, 0.0, (CGFloat)width,
+                                          (CGFloat)height)
+                  backingScale:1.0
+                         width:width
+                        height:height];
+  return CGRectEqualToRect(rect,
+                           CGRectMake(0.0, 0.0, (CGFloat)width,
+                                      (CGFloat)height));
+}
+
+static BOOL core_wave_record_expected(
+    LFCoreWaveTrace *trace, NSUInteger index, uint32_t buttons,
+    NSUInteger width, NSUInteger height, const uint8_t expectedVideo[32],
+    NSUInteger expectedSamples, NSUInteger audioCapacity,
+    const uint8_t expectedPCM[32]) {
+  LFCoreWaveRecord *record = [trace recordAtIndex:index];
+  const BOOL present = record != nil && record.frame != nil;
+  const BOOL sequence = present && record.frame.sequence == index + 1U;
+  const BOOL buttonsMatch = record != nil && record.sampledButtons == buttons;
+  const BOOL rgba = core_wave_rgba_matches_rgb(record, width, height);
+  const BOOL rect = core_wave_native_rect(width, height);
+  const BOOL video = expectedVideo == NULL ||
+      (present && core_wave_digest_matches(record.frame.rawIndices,
+                                           expectedVideo));
+  const BOOL audio = core_wave_audio_shape(
+      record, width == 256U ? 1U : 2U, expectedSamples, audioCapacity,
+      expectedPCM);
+  if (!(present && sequence && buttonsMatch && rgba && rect && video && audio)) {
+    (void)fprintf(stderr,
+                  "core-wave-record: index=%lu present=%d seq=%d buttons=%d "
+                  "rgba=%d rect=%d video=%d audio=%d got-seq=%llu "
+                  "got-buttons=0x%08x samples=%lu capacity=%lu\n",
+                  (unsigned long)index, present, sequence, buttonsMatch, rgba,
+                  rect, video, audio,
+                  (unsigned long long)(present ? record.frame.sequence : 0U),
+                  (unsigned int)(record != nil ? record.sampledButtons : 0U),
+                  (unsigned long)(present ? record.frame.audioProducedSamples
+                                           : 0U),
+                  (unsigned long)(record != nil ? record.capacity : 0U));
+  }
+  return present && sequence && buttonsMatch && rgba && rect && video && audio;
+}
+
+static BOOL core_wave_advance_expected_with_sampled(
+    LFHostSession *session, LFCoreWaveTrace *trace, NSUInteger index,
+    uint32_t buttons, uint32_t expectedSampledButtons, NSUInteger width,
+    NSUInteger height,
+    const uint8_t expectedVideo[32], NSUInteger expectedSamples,
+    NSUInteger audioCapacity, const uint8_t expectedPCM[32]) {
+  BOOL advanced = NO;
+  lf_run_result result = {.struct_size = sizeof(result)};
+  uint32_t sampled = 0U;
+  if (!core_wave_attempt(session, buttons, &advanced, &result, &sampled) ||
+      !advanced || sampled != expectedSampledButtons ||
+      result.sampled_buttons != expectedSampledButtons ||
+      result.actual_units != 1U || result.cumulative_units != index + 1U) {
+    (void)fprintf(stderr,
+                  "core-wave-advance: index=%lu advanced=%d "
+                  "sampled=0x%08x expected=0x%08x result-sampled=0x%08x "
+                  "actual=%u cumulative=%llu\n",
+                  (unsigned long)index, advanced, (unsigned int)sampled,
+                  (unsigned int)expectedSampledButtons,
+                  (unsigned int)result.sampled_buttons,
+                  (unsigned int)result.actual_units,
+                  (unsigned long long)result.cumulative_units);
+    return NO;
+  }
+  return core_wave_record_expected(trace, index, expectedSampledButtons,
+                                   width, height,
+                                   expectedVideo, expectedSamples,
+                                   audioCapacity, expectedPCM);
+}
+
+static BOOL core_wave_advance_expected(
+    LFHostSession *session, LFCoreWaveTrace *trace, NSUInteger index,
+    uint32_t buttons, NSUInteger width, NSUInteger height,
+    const uint8_t expectedVideo[32], NSUInteger expectedSamples,
+    NSUInteger audioCapacity, const uint8_t expectedPCM[32]) {
+  return core_wave_advance_expected_with_sampled(
+      session, trace, index, buttons, buttons, width, height, expectedVideo,
+      expectedSamples, audioCapacity, expectedPCM);
+}
+
+static BOOL run_core_wave_game_gear(NSString *directory) {
+  uint8_t bytes[LF_COGMASTER_GG_FIXTURE_ROM_BYTES];
+  NSString *path = nil;
+  if (lf_build_cogmaster_gg_fixture(bytes, sizeof(bytes)) != sizeof(bytes) ||
+      !core_wave_write_fixture(directory, @"core-wave.gg", bytes,
+                               sizeof(bytes), &path)) {
+    return NO;
+  }
+  dispatch_queue_t queue = dispatch_queue_create(
+      "org.libfuturo.host.core-wave.gg", DISPATCH_QUEUE_SERIAL);
+  LFCoreWaveTrace *trace = [[LFCoreWaveTrace alloc] init];
+  LFHostSession *session = core_wave_open_session(
+      path, NO, LFHostProfileKindGameGear,
+      @"gg-export-ntsc-native-fm-off", queue, trace);
+  if (session == nil) {
+    return NO;
+  }
+  BOOL passed = core_wave_record_expected(
+      trace, 0U, 0U, 160U, 144U, NULL,
+      LF_COGMASTER_GG_ORACLE_AUDIO_SAMPLES, 1604U, NULL);
+  static const uint32_t inputs[14] = {
+      0U, 0U, 0U, 0U, 0U, 0U, 0U, 0x00020000U, 0x00020000U,
+      0x00020000U, 0U, 0U, 0x00020000U, 0x00020000U};
+  static const NSUInteger observationSequence[5] = {7U, 9U, 10U, 12U, 14U};
+  for (NSUInteger sequence = 2U; sequence <= 14U && passed; ++sequence) {
+    const NSUInteger frame = sequence - 1U;
+    BOOL advanced = NO;
+    lf_run_result result = {.struct_size = sizeof(result)};
+    uint32_t sampled = 0U;
+    passed = core_wave_attempt(session, inputs[frame], &advanced, &result,
+                               &sampled) && advanced &&
+             sampled == inputs[frame] && result.sampled_buttons == inputs[frame] &&
+             result.actual_units == 1U && result.cumulative_units == sequence;
+    if (!passed) {
+      break;
+    }
+    LFCoreWaveRecord *record = [trace recordAtIndex:frame];
+    NSUInteger observation = 0U;
+    while (observation < 5U &&
+           observationSequence[observation] != sequence) {
+      ++observation;
+    }
+    if (observation < 5U) {
+      passed = record != nil && record.frame.sequence == sequence &&
+          record.sampledButtons == inputs[frame] &&
+          core_wave_rgba_matches_rgb(record, 160U, 144U) &&
+          core_wave_native_rect(160U, 144U) &&
+          core_wave_digest_matches(
+              record.frame.rawIndices,
+              lf_cogmaster_gg_oracle_video_sha256[observation]) &&
+          core_wave_audio_shape(
+              record, 2U,
+              lf_cogmaster_gg_oracle_audio_sample_counts[observation],
+              1604U,
+              lf_cogmaster_gg_oracle_pcm_sha256[observation]);
+    }
+  }
+  const BOOL stopped = stop_metadata_test_session(session, queue);
+  return passed && stopped && trace.records.count == 14U &&
+         trace.presentedFrameCount == 14U &&
+         trace.lastPresentedSequence == 14U;
+}
+
+static BOOL run_core_wave_genesis_h40(NSString *directory,
+                                      uint32_t visiblePort) {
+  uint8_t bytes[LF_GENEWHIP_FIXTURE_ROM_BYTES];
+  NSString *path = nil;
+  if (lf_build_genewhip_fixture(bytes, sizeof(bytes), visiblePort) !=
+          sizeof(bytes) ||
+      !core_wave_write_fixture(directory,
+                               visiblePort == 0U ? @"core-wave-p0.md"
+                                                 : @"core-wave-p1.gen",
+                               bytes, sizeof(bytes), &path)) {
+    return NO;
+  }
+  dispatch_queue_t queue = dispatch_queue_create(
+      visiblePort == 0U ? "org.libfuturo.host.core-wave.genesis.p0"
+                        : "org.libfuturo.host.core-wave.genesis.p1",
+      DISPATCH_QUEUE_SERIAL);
+  LFCoreWaveTrace *trace = [[LFCoreWaveTrace alloc] init];
+  LFHostSession *session = core_wave_open_session(
+      path, NO, LFHostProfileKindGenesis, @"genewhip-va3-ntsc-u-linear",
+      queue, trace);
+  if (session == nil) {
+    return NO;
+  }
+  static const uint32_t inputs[LF_GENEWHIP_ORACLE_FIELDS] = {
+      0x0000U, 0x0000U, 0x1111U, 0xC224U, 0x0004U, 0x24C2U, 0x0000U};
+  BOOL passed = core_wave_record_expected(
+      trace, 0U, inputs[0], 320U, 224U,
+      lf_genewhip_oracle_video_sha256[visiblePort][0],
+      lf_genewhip_oracle_audio_samples[visiblePort][0], 65536U,
+      lf_genewhip_oracle_pcm_sha256[visiblePort][0]);
+  for (NSUInteger field = 1U;
+       field < LF_GENEWHIP_ORACLE_FIELDS && passed; ++field) {
+    passed = core_wave_advance_expected(
+        session, trace, field, inputs[field], 320U, 224U,
+        lf_genewhip_oracle_video_sha256[visiblePort][field],
+        lf_genewhip_oracle_audio_samples[visiblePort][field], 65536U,
+        lf_genewhip_oracle_pcm_sha256[visiblePort][field]);
+  }
+  const BOOL stopped = stop_metadata_test_session(session, queue);
+  return passed && stopped && trace.records.count == LF_GENEWHIP_ORACLE_FIELDS &&
+         trace.presentedFrameCount == LF_GENEWHIP_ORACLE_FIELDS &&
+         trace.lastPresentedSequence == LF_GENEWHIP_ORACLE_FIELDS;
+}
+
+static BOOL core_wave_h32_sidebands_are_black(LFCoreWaveRecord *record) {
+  if (record.frame == nil || record.frame.rawIndices.length != 320U * 224U * 3U) {
+    return NO;
+  }
+  const uint8_t *bytes = record.frame.rawIndices.bytes;
+  for (NSUInteger row = 0U; row < 224U; ++row) {
+    for (NSUInteger column = 0U; column < 32U; ++column) {
+      const NSUInteger left = (row * 320U + column) * 3U;
+      const NSUInteger right = (row * 320U + 288U + column) * 3U;
+      if (bytes[left] != 0U || bytes[left + 1U] != 0U ||
+          bytes[left + 2U] != 0U || bytes[right] != 0U ||
+          bytes[right + 1U] != 0U || bytes[right + 2U] != 0U) {
+        return NO;
+      }
+    }
+  }
+  return YES;
+}
+
+static BOOL core_wave_h32_active_digest_matches(
+    LFCoreWaveRecord *record, NSUInteger field, uint32_t visiblePort) {
+  if (record.frame == nil || field >= LF_GENEWHIP_H32_ORACLE_FIELDS) {
+    return NO;
+  }
+  const uint8_t *source = record.frame.rawIndices.bytes;
+  NSMutableData *active = [NSMutableData dataWithLength:256U * 224U * 3U];
+  uint8_t *destination = active.mutableBytes;
+  for (NSUInteger row = 0U; row < 224U; ++row) {
+    memcpy(destination + row * 256U * 3U,
+           source + (row * 320U + 32U) * 3U, 256U * 3U);
+  }
+  return core_wave_digest_matches(
+      active, lf_genewhip_h32_oracle_active_sha256[visiblePort][field]);
+}
+
+static BOOL run_core_wave_genesis_h32(NSString *directory) {
+  uint8_t bytes[LF_GENEWHIP_FIXTURE_ROM_BYTES];
+  NSString *path = nil;
+  if (lf_build_genewhip_h32_fixture(bytes, sizeof(bytes), 0U) !=
+          sizeof(bytes) ||
+      !core_wave_write_fixture(directory, @"core-wave-h32.bin", bytes,
+                               sizeof(bytes), &path)) {
+    return NO;
+  }
+  dispatch_queue_t queue = dispatch_queue_create(
+      "org.libfuturo.host.core-wave.genesis.h32", DISPATCH_QUEUE_SERIAL);
+  LFCoreWaveTrace *trace = [[LFCoreWaveTrace alloc] init];
+  LFHostSession *session = core_wave_open_session(
+      path, YES, LFHostProfileKindGenesis,
+      @"genewhip-va3-ntsc-u-sram8k", queue, trace);
+  if (session == nil) {
+    return NO;
+  }
+  BOOL passed = core_wave_record_expected(trace, 0U, 0U, 320U, 224U,
+                                          NULL, 0U, 65536U, NULL);
+  LFCoreWaveRecord *initial = [trace recordAtIndex:0U];
+  if (passed) {
+    passed = core_wave_h32_sidebands_are_black(initial);
+    if (!passed) {
+      (void)fprintf(stderr, "core-wave-h32: initial-sidebands-black=0\n");
+    }
+  }
+  for (NSUInteger field = 1U; field < 3U && passed; ++field) {
+    passed = core_wave_advance_expected(session, trace, field, 0U, 320U,
+                                        224U, NULL, 0U, 65536U, NULL);
+    LFCoreWaveRecord *record = [trace recordAtIndex:field];
+    const BOOL blackBands = core_wave_h32_sidebands_are_black(record);
+    if (!passed || record == nil || !blackBands) {
+      (void)fprintf(stderr,
+                    "core-wave-h32: field=%lu passed=%d black-bands=%d\n",
+                    (unsigned long)field, passed, blackBands);
+      passed = NO;
+      break;
+    }
+    if (field > 0U) {
+      passed = core_wave_h32_active_digest_matches(record, field - 1U, 0U);
+      if (!passed) {
+        (void)fprintf(stderr,
+                      "core-wave-h32: field=%lu active-area-oracle=0\n",
+                      (unsigned long)field);
+      }
+    }
+  }
+  const BOOL stopped = stop_metadata_test_session(session, queue);
+  return passed && stopped && trace.records.count == 3U &&
+         trace.presentedFrameCount == 3U && trace.lastPresentedSequence == 3U;
+}
+
+static BOOL run_core_wave_sms_controls(NSString *directory) {
+  uint8_t bytes[LF_COGMASTER_SMS_FIXTURE_ROM_BYTES];
+  NSString *path = nil;
+  if (lf_build_cogmaster_sms_input_fixture(bytes, sizeof(bytes)) !=
+          sizeof(bytes) ||
+      !core_wave_write_fixture(directory, @"core-wave-controls.sms", bytes,
+                               sizeof(bytes), &path)) {
+    return NO;
+  }
+  dispatch_queue_t queue = dispatch_queue_create(
+      "org.libfuturo.host.core-wave.sms-controls", DISPATCH_QUEUE_SERIAL);
+  LFCoreWaveTrace *trace = [[LFCoreWaveTrace alloc] init];
+  LFHostSession *session = core_wave_open_session(
+      path, NO, LFHostProfileKindSMS, @"sms2-export-ntsc-fm-off", queue,
+      trace);
+  if (session == nil) {
+    return NO;
+  }
+  static const uint32_t inputs[12] = {
+      0U, 0x000000F3U, 0x0000F300U, 0x00020000U, 0x00020000U,
+      0U, 0x00020000U, 0x00020000U, 0x00010000U, 0U, 0U,
+      0x00010000U};
+  static const uint8_t *const pcmDigests[12] = {
+      lf_cogmaster_sms_input_neutral_sha256,
+      lf_cogmaster_sms_input_port1_sha256,
+      lf_cogmaster_sms_input_port2_sha256,
+      NULL,
+      lf_cogmaster_sms_input_pause1_sha256,
+      NULL,
+      NULL,
+      lf_cogmaster_sms_input_pause2_sha256,
+      lf_cogmaster_sms_input_reset1_sha256,
+      NULL,
+      NULL,
+      lf_cogmaster_sms_input_reset2_sha256};
+  BOOL passed = core_wave_record_expected(
+      trace, 0U, 0U, 256U, 192U, NULL, 0U, 802U,
+      lf_cogmaster_sms_input_neutral_sha256);
+  for (NSUInteger index = 1U; index < 5U && passed; ++index) {
+    passed = core_wave_advance_expected(
+        session, trace, index, inputs[index], 256U, 192U, NULL, 0U, 802U,
+        pcmDigests[index]);
+  }
+  if (passed) {
+    const NSUInteger beforePause = trace.records.count;
+    passed = core_wave_pause(session, YES);
+    [session setInputButtons:0U];
+    BOOL advancedDuringHostPause = YES;
+    lf_run_result pausedResult = {.struct_size = sizeof(pausedResult)};
+    uint32_t pausedSample = UINT32_MAX;
+    passed = passed &&
+        core_wave_attempt(session, 0U, &advancedDuringHostPause,
+                          &pausedResult, &pausedSample) &&
+        !advancedDuringHostPause && pausedSample == 0U &&
+        trace.records.count == beforePause;
+    if (passed) {
+      passed = core_wave_pause(session, NO) &&
+          core_wave_advance_expected(session, trace, 5U, 0U, 256U, 192U,
+                                     NULL, 0U, 802U, pcmDigests[5]);
+    }
+  }
+  for (NSUInteger index = 6U; index < 8U && passed; ++index) {
+    passed = core_wave_advance_expected(
+        session, trace, index, inputs[index], 256U, 192U, NULL, 0U, 802U,
+        pcmDigests[index]);
+  }
+  if (passed) {
+    [session queueConsoleResetPulse];
+    passed = core_wave_advance_expected_with_sampled(
+        session, trace, 8U, 0U, LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_RESET,
+        256U, 192U, NULL, 0U, 802U, pcmDigests[8]);
+  }
+  if (passed) {
+      passed = core_wave_advance_expected(session, trace, 9U, 0U, 256U, 192U,
+                                          NULL, 0U, 802U, pcmDigests[9]);
+  }
+  if (passed) {
+    passed = core_wave_advance_expected(
+        session, trace, 10U, 0U,
+        256U, 192U, NULL, 0U, 802U, pcmDigests[10]);
+  }
+  if (passed) {
+    [session queueConsoleResetPulse];
+    passed = core_wave_advance_expected_with_sampled(
+        session, trace, 11U, 0U, LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_RESET,
+        256U, 192U, NULL, 0U, 802U, pcmDigests[11]);
+  }
+  const BOOL stopped = stop_metadata_test_session(session, queue);
+  return passed && stopped && trace.records.count == 12U &&
+         trace.presentedFrameCount == 12U && trace.lastPresentedSequence == 12U;
+}
+
+static int run_core_wave_session_suite(NSString *mode) {
+  NSFileManager *fileManager = [NSFileManager defaultManager];
+  NSString *directory = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[NSUUID UUID].UUIDString];
+  if (![fileManager createDirectoryAtPath:directory
+              withIntermediateDirectories:NO
+                               attributes:nil
+                                    error:nil]) {
+    return fail("core-wave scratch directory");
+  }
+  const BOOL inputMode = [mode isEqualToString:@"input"];
+  const BOOL sms = inputMode ? run_core_wave_sms_controls(directory) : YES;
+  const BOOL gg = run_core_wave_game_gear(directory);
+  const BOOL genesisPort0 = run_core_wave_genesis_h40(directory, 0U);
+  const BOOL genesisPort1 = run_core_wave_genesis_h40(directory, 1U);
+  const BOOL genesisH32 = inputMode ? YES : run_core_wave_genesis_h32(directory);
+  const BOOL passed = sms && gg && genesisPort0 && genesisPort1 && genesisH32;
+  const BOOL removed = [fileManager removeItemAtPath:directory error:nil];
+  if (!passed || !removed) {
+    (void)fprintf(stderr,
+                  "host_core_wave_%s: sms=%d gg=%d genesis-port0=%d "
+                  "genesis-port1=%d genesis-h32=%d scratch-removed=%d\n",
+                  mode.UTF8String, sms, gg, genesisPort0, genesisPort1,
+                  genesisH32, removed);
+    return EXIT_FAILURE;
+  }
+  (void)printf(
+      "host_core_wave_%s: session=SMS,GameGear,Genesis guest-output=oracle "
+      "rgb24=verified pcm=stereo-mono-48k scaler=native,H32-centered "
+      "host-pause=independent reset=SMS-one-frame result=pass\n",
+      mode.UTF8String);
+  return EXIT_SUCCESS;
+}
+#endif
+
 int main(int argc, const char *argv[]) {
   @autoreleasepool {
 #if defined(LF_HOST_DUAL_PROFILE)
+#if defined(LF_HOST_CORE_WAVE)
+    if (argc == 3 && argv[1] != NULL &&
+        strcmp(argv[1], "--sms-admission") == 0) {
+      return run_sms_admission(argv[2]);
+    }
+    if (argc == 2 && strcmp(argv[1], "--core-wave-input") == 0) {
+      return run_core_wave_session_suite(@"input");
+    }
+    if (argc == 2 && strcmp(argv[1], "--core-wave-presentation") == 0) {
+      return run_core_wave_session_suite(@"presentation");
+    }
+#endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)
     if (argc == 3 && argv[1] != NULL &&
         strcmp(argv[1], "--nes-session") == 0) {

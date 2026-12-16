@@ -8,6 +8,8 @@ option(LF_HOST_DUAL_PROFILE
   "Enable the selected A78 and DMG session route in dual-profile tests" OFF)
 option(LF_HOST_EXPERIMENTAL_NES
   "Enable the exact locally selected experimental Nesturbator session route" OFF)
+option(LF_HOST_CORE_WAVE
+  "Enable the exact pinned Cogmaster and Genewhip player routes" OFF)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -128,6 +130,26 @@ assert_under_prefix("${muhtari_DIR}/muhtariConfig.cmake"
 assert_imported_archive(libfuturo::libfuturo libfuturo _libfuturo_archive)
 assert_imported_archive(nesturbator::nesturbator Nesturbator _nesturbator_archive)
 assert_imported_archive(muhtari::muhtari Muhtari _muhtari_archive)
+if(LF_HOST_CORE_WAVE)
+  if(NOT LF_HOST_DUAL_PROFILE OR LF_HOST_PAL_PROFILE OR
+     LF_HOST_EXPERIMENTAL_NES OR
+     NOT libfuturo_MUHTARI_API_REVISION STREQUAL "7" OR
+     NOT libfuturo_COGMASTER_ENABLED OR
+     NOT libfuturo_COGMASTER_TAG STREQUAL "v0.22.0" OR
+     NOT libfuturo_COGMASTER_COMMIT STREQUAL
+       "7a5bb696a76ed99ac884d094f76f92f6e4f2cd96" OR
+     NOT TARGET cogmaster::cogmaster OR
+     NOT libfuturo_GENEWHIP_ENABLED OR
+     NOT libfuturo_GENEWHIP_TAG STREQUAL "v0.4.0" OR
+     NOT libfuturo_GENEWHIP_COMMIT STREQUAL
+       "089ee7caddb5231df26bae07ba3a0513c9785652" OR
+     NOT TARGET Genewhip::core)
+    message(FATAL_ERROR
+      "core-wave tests require exact colocated Cogmaster and Genewhip providers and exclude experimental NES")
+  endif()
+  assert_imported_archive(cogmaster::cogmaster Cogmaster _cogmaster_archive)
+  assert_imported_archive(Genewhip::core Genewhip _genewhip_archive)
+endif()
 assert_target_include_paths(libfuturo::libfuturo libfuturo)
 assert_target_include_paths(nesturbator::nesturbator Nesturbator)
 assert_target_include_paths(muhtari::muhtari Muhtari)
@@ -256,6 +278,9 @@ target_compile_definitions(installed_macos_host PRIVATE
   LF_HOST_DIAGNOSTICS=1
   LF_AUDIO_OUTPUT_TESTING=1
   ${LF_HOST_BUILD_REVISION_DEFINITION})
+if(LF_HOST_CORE_WAVE)
+  target_compile_definitions(installed_macos_host PRIVATE LF_HOST_CORE_WAVE=1)
+endif()
 lf_macos_host_enable_experimental_nes(installed_macos_host)
 if(LF_HOST_DUAL_PROFILE)
   target_compile_definitions(installed_macos_host PRIVATE
@@ -316,6 +341,9 @@ target_compile_definitions(${_lf_product_target} PRIVATE
   LF_MACOS_HOST_PRODUCT_ENTRY=1
   LF_HOST_DIAGNOSTICS=1
   ${LF_HOST_BUILD_REVISION_DEFINITION})
+if(LF_HOST_CORE_WAVE)
+  target_compile_definitions(${_lf_product_target} PRIVATE LF_HOST_CORE_WAVE=1)
+endif()
 lf_macos_host_enable_experimental_nes(${_lf_product_target})
 if(LF_HOST_DUAL_PROFILE)
   target_compile_definitions(${_lf_product_target} PRIVATE
@@ -351,6 +379,9 @@ add_executable(host_tracer
 target_compile_definitions(host_tracer PRIVATE
   LF_HOST_SESSION_TESTING=1 LF_AUDIO_OUTPUT_TESTING=1
   LF_HOST_BATTERY_SAVE_TESTING=1)
+if(LF_HOST_CORE_WAVE)
+  target_compile_definitions(host_tracer PRIVATE LF_HOST_CORE_WAVE=1)
+endif()
 lf_macos_host_enable_experimental_nes(host_tracer)
 if(LF_HOST_DUAL_PROFILE)
   target_compile_definitions(host_tracer PRIVATE LF_HOST_DUAL_PROFILE=1)
@@ -806,14 +837,14 @@ if(BUILD_TESTING)
     add_test(NAME product_bundle_boundary
       COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/check-product-boundary.py"
-        --profile "$<IF:$<BOOL:${LF_HOST_EXPERIMENTAL_NES}>,nes-experimental,api7>"
+        --profile "$<IF:$<BOOL:${LF_HOST_CORE_WAVE}>,core-wave,$<IF:$<BOOL:${LF_HOST_EXPERIMENTAL_NES}>,nes-experimental,api7>>"
         --bundle "$<TARGET_BUNDLE_DIR:libfuturo_player>"
         --compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json"
     )
     add_test(NAME product_bundle_boundary_controls
       COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/check-product-boundary.py"
-        --profile "$<IF:$<BOOL:${LF_HOST_EXPERIMENTAL_NES}>,nes-experimental,api7>"
+        --profile "$<IF:$<BOOL:${LF_HOST_CORE_WAVE}>,core-wave,$<IF:$<BOOL:${LF_HOST_EXPERIMENTAL_NES}>,nes-experimental,api7>>"
         --bundle "$<TARGET_BUNDLE_DIR:libfuturo_player>"
         --compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json"
         --controls
@@ -927,6 +958,24 @@ if(BUILD_TESTING)
       PASS_REGULAR_EXPRESSION
         "host_dmg_audio: capacity=1608 scalar frames=804 channels=2 graph=s16-interleaved-stereo,float32-planar-stereo-48000 signed=boundaries,independent zero=noop malformed=odd,oversized rejected mute=stereo-silent,restored pool=capacity5,drop-newest,drained result=pass"
       TIMEOUT 30)
+    if(LF_HOST_CORE_WAVE)
+      add_test(NAME host_sms_admission
+        COMMAND "$<TARGET_FILE:host_tracer>" --sms-admission
+          "${DMG_FIXTURE_PATH}")
+      set_tests_properties(host_sms_admission PROPERTIES
+        TIMEOUT 30)
+      add_test(NAME host_core_wave_open_request
+        COMMAND "$<TARGET_FILE:installed_macos_host>"
+          --test-core-wave-open-request)
+      set_tests_properties(host_core_wave_open_request PROPERTIES
+        TIMEOUT 15)
+      add_test(NAME host_core_wave_input
+        COMMAND "$<TARGET_FILE:host_tracer>" --core-wave-input)
+      set_tests_properties(host_core_wave_input PROPERTIES TIMEOUT 60)
+      add_test(NAME host_core_wave_presentation
+        COMMAND "$<TARGET_FILE:host_tracer>" --core-wave-presentation)
+      set_tests_properties(host_core_wave_presentation PROPERTIES TIMEOUT 60)
+    endif()
   endif()
 
   if(LF_HOST_PAL_PROFILE)
@@ -1009,6 +1058,13 @@ if(BUILD_TESTING)
       "host_input: mappings=12 layout=letters-and-US-position aliases=independent unmapped=consumed repeats=pass focus=first-responder,window,app lost result=pass"
     TIMEOUT 15
   )
+
+  if(LF_HOST_CORE_WAVE)
+    add_test(NAME host_core_wave_keyboard
+      COMMAND "$<TARGET_FILE:host_input>" --core-wave)
+    set_tests_properties(host_core_wave_keyboard PROPERTIES
+      TIMEOUT 15)
+  endif()
 
   if(LF_HOST_DUAL_PROFILE)
     add_test(NAME host_dmg_input_controls

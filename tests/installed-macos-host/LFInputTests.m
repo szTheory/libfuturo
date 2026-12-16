@@ -500,6 +500,121 @@ static BOOL test_focus_notifications_and_teardown(void) {
 }
 #endif
 
+#if !defined(LF_HOST_PROFILE_PAL)
+static BOOL test_core_wave_keyboard_controls(void) {
+  static const LFInputMappingCase sms[] = {
+      {126U, @"\uF700", UINT32_C(0x0010)},
+      {49U, @" ", UINT32_C(0x0001)},
+      {7U, @"x", UINT32_C(0x0002)},
+      {13U, @"w", UINT32_C(0x1000)},
+      {5U, @"g", UINT32_C(0x0200)},
+      {36U, @"\r", UINT32_C(0x00020000)},
+      {15U, @"r", 0U},
+  };
+  static const LFInputMappingCase gameGear[] = {
+      {36U, @"\r", UINT32_C(0x00020000)},
+      {15U, @"r", 0U},
+  };
+  static const LFInputMappingCase genesis[] = {
+      {126U, @"\uF700", UINT32_C(0x0001)},
+      {125U, @"\uF701", UINT32_C(0x0002)},
+      {123U, @"\uF702", UINT32_C(0x0004)},
+      {124U, @"\uF703", UINT32_C(0x0008)},
+      {49U, @" ", UINT32_C(0x0010)},
+      {6U, @"z", UINT32_C(0x0010)},
+      {7U, @"x", UINT32_C(0x0020)},
+      {8U, @"c", UINT32_C(0x0040)},
+      {36U, @"\r", UINT32_C(0x0080)},
+      {13U, @"w", UINT32_C(0x0100)},
+      {1U, @"s", UINT32_C(0x0200)},
+      {0U, @"a", UINT32_C(0x0400)},
+      {2U, @"d", UINT32_C(0x0800)},
+      {3U, @"f", UINT32_C(0x1000)},
+      {5U, @"g", UINT32_C(0x2000)},
+      {4U, @"h", UINT32_C(0x4000)},
+      {17U, @"t", UINT32_C(0x8000)},
+      {99U, @"C", UINT32_C(0x0040)},
+      {4U, @"?", UINT32_C(0x4000)},
+      {15U, @"r", 0U},
+  };
+  static const struct {
+    LFInputProfileKind kind;
+    uint32_t mask;
+    const LFInputMappingCase *mappings;
+    size_t count;
+  } profiles[] = {
+      {LFInputProfileKindSMS, UINT32_C(0x0003F3F3), sms,
+       sizeof(sms) / sizeof(sms[0])},
+      {LFInputProfileKindGameGear, UINT32_C(0x00020000), gameGear,
+       sizeof(gameGear) / sizeof(gameGear[0])},
+      {LFInputProfileKindGenesis, UINT32_C(0x0000FFFF), genesis,
+       sizeof(genesis) / sizeof(genesis[0])},
+  };
+  LFInputState *state = [[LFInputState alloc] initWithButtonsHandler:nil];
+  LFInputView *view = [[LFInputView alloc] initWithFrame:NSZeroRect];
+  view.inputState = state;
+  for (size_t index = 0U; index < sizeof(profiles) / sizeof(profiles[0]); ++index) {
+    [state selectProfileKind:profiles[index].kind];
+    if (state.profileKind != profiles[index].kind ||
+        state.supportedButtonsMask != profiles[index].mask) {
+      return NO;
+    }
+    for (size_t key = 0U; key < profiles[index].count; ++key) {
+      const LFInputMappingCase mapping = profiles[index].mappings[key];
+      send_key(view, mapping.keyCode, mapping.characters, YES, NO);
+      if (!input_state_has(state, mapping.buttons)) {
+        return NO;
+      }
+      send_key(view, mapping.keyCode, mapping.characters, YES, YES);
+      if (!input_state_has(state, mapping.buttons)) {
+        return NO;
+      }
+      send_key(view, mapping.keyCode, mapping.characters, NO, NO);
+      if (!input_state_has(state, 0U)) {
+        return NO;
+      }
+    }
+  }
+
+  send_key(view, 49U, @" ", YES, NO);
+  send_key(view, 6U, @"z", YES, NO);
+  send_key(view, 17U, @"t", YES, NO);
+  send_key(view, 49U, @" ", NO, NO);
+  if (!input_state_has(state, UINT32_C(0x8010))) {
+    return NO;
+  }
+  [state selectProfileKind:LFInputProfileKindSMS];
+  if (!input_state_has(state, 0U)) {
+    return NO;
+  }
+  NSEvent *commandReturn = [NSEvent keyEventWithType:NSEventTypeKeyDown
+                                           location:NSZeroPoint
+                                      modifierFlags:NSEventModifierFlagCommand
+                                          timestamp:0.0
+                                       windowNumber:0
+                                            context:nil
+                                         characters:@"\r"
+                        charactersIgnoringModifiers:@"\r"
+                                          isARepeat:NO
+                                            keyCode:36U];
+  [view keyDown:commandReturn];
+  if (!input_state_has(state, 0U)) {
+    return NO;
+  }
+  [state observeWindow:nil application:NSApp];
+  send_key(view, 36U, @"\r", YES, NO);
+  if (!input_state_has(state, UINT32_C(0x00020000))) {
+    return NO;
+  }
+  [[NSNotificationCenter defaultCenter]
+      postNotificationName:NSApplicationDidResignActiveNotification
+                    object:NSApp];
+  const BOOL focusReleased = input_state_has(state, 0U);
+  [state stopObserving];
+  return focusReleased;
+}
+#endif
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     (void)[NSApplication sharedApplication];
@@ -513,6 +628,12 @@ int main(int argc, char **argv) {
                  passed ? "pass" : "fail");
     return passed ? EXIT_SUCCESS : EXIT_FAILURE;
 #else
+    if (argc == 2 && strcmp(argv[1], "--core-wave") == 0) {
+      const BOOL passed = test_core_wave_keyboard_controls();
+      (void)puts(passed ? "# host_core_wave_keyboard: sms=pass gg-start=pass genesis=pass focus-release=pass result=pass"
+                        : "# host_core_wave_keyboard: result=fail");
+      return passed ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
     if (argc == 2 && strcmp(argv[1], "--dmg") == 0) {
       const BOOL passed = test_dmg_fixed_keyboard_map();
       (void)printf("# host_dmg_input_controls: buttons=arrows,z,x,return,shift shift=both-independent repeat=pass release=pass command-combo=inert focus-loss=pass transition-clear=pass result=%s\n",
@@ -520,7 +641,7 @@ int main(int argc, char **argv) {
       return passed ? EXIT_SUCCESS : EXIT_FAILURE;
     }
     if (argc != 1) {
-      (void)fprintf(stderr, "usage: host_input [--dmg]\n");
+      (void)fprintf(stderr, "usage: host_input [--dmg|--core-wave]\n");
       return EXIT_FAILURE;
     }
     static const struct {

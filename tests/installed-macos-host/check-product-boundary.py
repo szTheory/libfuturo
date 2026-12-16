@@ -29,8 +29,9 @@ TEST_DEFINITIONS = (
     "LF_CONTENT_READER_TESTING",
     "LF_AUDIO_OUTPUT_TESTING",
 )
+CORE_WAVE_OPEN_ARGUMENTS = ("--content", "--genesis-sram")
 FORBIDDEN_ARGUMENTS = (
-    "--content",
+    "--test-core-wave-open-request",
     "--test-panel-flow",
     "--test-cli-retry",
     "--test-scheduler-retry",
@@ -250,6 +251,7 @@ PRODUCT_PROFILES = {
         "target": "libfuturo_player",
     },
 }
+PRODUCT_PROFILES["core-wave"] = PRODUCT_PROFILES["api7"]
 PRODUCT_SOURCES = (
     "LFHostApplication.m",
     "LFHostSession.m",
@@ -852,7 +854,15 @@ def inspect_bundle(bundle: Path, profile: str = "api7",
     else:
         binary_strings = binary_strings_override
         literal_bytes = binary_strings_override
-    for marker in FORBIDDEN_ARGUMENTS:
+    forbidden_arguments = FORBIDDEN_ARGUMENTS
+    if profile == "core-wave":
+        if binary_strings_override is None:
+            for argument in CORE_WAVE_OPEN_ARGUMENTS:
+                require(argument.encode() in binary_strings,
+                        "binary-argument-control", "core-wave product lacks a public open argument")
+    else:
+        forbidden_arguments += CORE_WAVE_OPEN_ARGUMENTS
+    for marker in forbidden_arguments:
         require(marker.encode() not in binary_strings,
                 "binary-argument-control", "product binary contains an application-specific argument")
     for selector in FORBIDDEN_SELECTORS:
@@ -974,6 +984,8 @@ def inspect_compile_commands(path: Path, profile: str,
         for definition in TEST_DEFINITIONS:
             require(definition not in record,
                     "compile-boundary", "product compile record enables a test-only definition")
+        require(("LF_HOST_CORE_WAVE" in record) == (profile == "core-wave"),
+                "compile-profile", "product compile record has the wrong core-wave definition")
         if source == "LFHostDiagnostics.m":
             require("LF_HOST_DIAGNOSTICS" in record,
                     "compile-diagnostics",
@@ -1102,6 +1114,10 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
         )
         expect_mutation(injected_surface, profile, "injected test surface", "binary-test-selector",
                         injected_strings)
+        mutation_count += 1
+
+        expect_mutation(bundle, profile, "injected core-wave test flag",
+                        "binary-argument-control", b"--test-core-wave-open-request")
         mutation_count += 1
 
         expect_mutation(

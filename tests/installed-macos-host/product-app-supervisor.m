@@ -131,9 +131,8 @@ static BOOL lf_run_argument_probe(NSString *executable,
   NSData *stderrBytes = [[standardError.fileHandleForReading readDataToEndOfFile] copy];
   NSMutableData *combined = [stdoutBytes mutableCopy];
   [combined appendData:stderrBytes];
-  NSData *genericBytes = [NSData
-      dataWithBytes:"Application-specific arguments are not supported."
-             length:sizeof("Application-specific arguments are not supported.") - 1U];
+  NSString *stderrText = [[NSString alloc] initWithData:stderrBytes
+                                              encoding:NSUTF8StringEncoding];
   BOOL leaksPath = NO;
   BOOL noSideEffects = YES;
   for (NSString *privatePath in privatePaths) {
@@ -149,9 +148,8 @@ static BOOL lf_run_argument_probe(NSString *executable,
     }
   }
   const BOOL genericRejection =
-      [stderrBytes rangeOfData:genericBytes
-                        options:0U
-                          range:NSMakeRange(0U, stderrBytes.length)].location != NSNotFound;
+      [stderrText isEqualToString:@"Application-specific arguments are not supported.\n"] ||
+      [stderrText isEqualToString:@"Invalid command-line arguments. Use --content <file> and optionally --genesis-sram for Genesis content.\n"];
   return completed && task.terminationStatus != 0 && genericRejection &&
          !leaksPath && noSideEffects;
 }
@@ -179,7 +177,7 @@ static int lf_probe_product_arguments(NSString *executable) {
     [progressTarget stringByAppendingString:@".progress"], shutdownPath,
   ];
   NSArray<NSArray<NSString *> *> *probes = @[
-    @[@"--content", contentPath],
+    @[@"--content", contentPath, @"--genesis-sram"],
     @[@"--test-scheduler-retry", faultPath],
     @[@"--test-result-file", resultPath],
     @[@"--test-production-view", @"--content", contentPath,

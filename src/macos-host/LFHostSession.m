@@ -248,37 +248,83 @@ static uint32_t lf_host_rate_denominator(LFHostProfileKind kind,
   return profile->frame_rate_denominator;
 }
 
-static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
-                                                      NSString *path,
-                                                      BOOL *cgbOnly) {
-  if (cgbOnly != NULL) {
-    *cgbOnly = NO;
+static BOOL lf_path_has_suffix(NSString *path, NSString *suffix) {
+  return [path.pathExtension caseInsensitiveCompare:suffix] ==
+         NSOrderedSame;
+}
+
+#if defined(LF_HOST_CORE_WAVE)
+typedef struct LFHostCoreWaveProfileContract {
+  LFHostProfileKind kind;
+  const char *profileID;
+  const char *coreID;
+  const char *configurationID;
+  uint32_t inputMask;
+  uint32_t maxWorkUnits;
+  lf_video_format videoFormat;
+  uint32_t videoWidth;
+  uint32_t videoHeight;
+  uint32_t videoBytesPerPixel;
+  uint32_t audioRateNumerator;
+  uint32_t audioRateDenominator;
+  uint32_t audioChannels;
+  lf_audio_encoding audioEncoding;
+  lf_audio_layout audioLayout;
+  uint32_t maxAudioSamples;
+  uint32_t frameRateNumerator;
+  uint32_t frameRateDenominator;
+  size_t maxContentBytes;
+} LFHostCoreWaveProfileContract;
+
+static const LFHostCoreWaveProfileContract kLFHostCoreWaveContracts[] = {
+    {LFHostProfileKindSMS, "cogmaster-sms-ntsc-v1", "cogmaster",
+     "sms2-export-ntsc-fm-off", UINT32_C(0x0003F3F3), 1U, LF_VIDEO_RGB24,
+     256U, 192U, 3U, 48000U, 1U, 1U, LF_AUDIO_S16_NATIVE,
+     LF_AUDIO_INTERLEAVED, 802U, 1640625U, 27379U, (size_t)1049088U},
+    {LFHostProfileKindGameGear, "cogmaster-gg-ntsc-v1", "cogmaster",
+     "gg-export-ntsc-native-fm-off", UINT32_C(0x00020000), 1U,
+     LF_VIDEO_RGB24, 160U, 144U, 3U, 48000U, 1U, 2U,
+     LF_AUDIO_S16_NATIVE, LF_AUDIO_INTERLEAVED, 1604U, 1640625U, 27379U,
+     (size_t)1049088U},
+    {LFHostProfileKindGenesis, "genewhip-ntsc-v1", "genewhip",
+     "genewhip-va3-ntsc-u-linear", UINT32_C(0x0000FFFF), 4U,
+     LF_VIDEO_RGB24, 320U, 224U, 3U, 48000U, 1U, 2U,
+     LF_AUDIO_S16_NATIVE, LF_AUDIO_INTERLEAVED, 65536U, 53693175U, 896040U,
+     (size_t)4194304U},
+};
+
+static const LFHostCoreWaveProfileContract *
+lf_host_core_wave_contract(LFHostProfileKind kind) {
+  for (size_t index = 0U;
+       index < sizeof(kLFHostCoreWaveContracts) /
+                   sizeof(kLFHostCoreWaveContracts[0]);
+       ++index) {
+    if (kLFHostCoreWaveContracts[index].kind == kind) {
+      return &kLFHostCoreWaveContracts[index];
+    }
   }
+  return NULL;
+}
+
+#endif
+
+static BOOL lf_is_known_a78(NSData *content) {
+  return content.length >= 128U &&
+         memcmp((const uint8_t *)content.bytes + 1U, "ATARI7800", 9U) == 0;
+}
+
+static BOOL lf_is_valid_dmg(NSData *content, BOOL *cgbOnly) {
   const uint8_t *bytes = (const uint8_t *)content.bytes;
   const size_t size = content.length;
-  const BOOL nesExtension =
-      [path.pathExtension caseInsensitiveCompare:@"nes"] == NSOrderedSame;
-  if (nesExtension) {
-#if defined(LF_HOST_EXPERIMENTAL_NES)
-    return size >= 4U && memcmp(bytes, "NES\x1a", 4U) == 0
-               ? LFHostProfileKindNES
-               : LFHostProfileKindUnknown;
-#else
-    return LFHostProfileKindUnknown;
-#endif
-  }
-  if (size >= 128U && memcmp(bytes + 1U, "ATARI7800", 9U) == 0) {
-    return LFHostProfileKindA78;
-  }
   if (size < 0x150U) {
-    return LFHostProfileKindUnknown;
+    return NO;
   }
   uint8_t checksum = 0U;
   for (size_t index = 0x134U; index <= 0x14CU; ++index) {
     checksum = (uint8_t)(checksum - bytes[index] - 1U);
   }
   if (checksum != bytes[0x14DU]) {
-    return LFHostProfileKindUnknown;
+    return NO;
   }
   size_t declaredBytes = 0U;
   const uint8_t romSizeCode = bytes[0x148U];
@@ -292,18 +338,115 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
     declaredBytes = (size_t)96U * 16384U;
   }
   if (declaredBytes != size) {
-    return LFHostProfileKindUnknown;
+    return NO;
   }
   const uint8_t cgbFlag = bytes[0x143U];
   if (cgbFlag == 0xC0U) {
     if (cgbOnly != NULL) {
       *cgbOnly = YES;
     }
+    return YES;
+  }
+  return cgbFlag == 0x00U || cgbFlag == 0x80U;
+}
+
+#if defined(LF_HOST_CORE_WAVE)
+static BOOL lf_is_bounded_z80_image(NSData *content) {
+  const size_t size = content.length;
+  const BOOL plainROM = size >= 8192U && size <= (size_t)1049088U &&
+      (size % 8192U == 0U || size % 8192U == 512U);
+  return plainROM && !lf_is_known_a78(content) &&
+         !lf_is_valid_dmg(content, NULL);
+}
+
+static uint32_t lf_read_be32(const uint8_t *bytes) {
+  return ((uint32_t)bytes[0] << 24U) | ((uint32_t)bytes[1] << 16U) |
+         ((uint32_t)bytes[2] << 8U) | (uint32_t)bytes[3];
+}
+
+static BOOL lf_is_bounded_68000_image(NSData *content) {
+  const uint8_t *bytes = (const uint8_t *)content.bytes;
+  const size_t size = content.length;
+  if (size < 512U || size > (size_t)4194304U || (size & 1U) != 0U ||
+      lf_is_known_a78(content) || lf_is_valid_dmg(content, NULL) ||
+      (size >= 4U && memcmp(bytes, "NES\x1a", 4U) == 0)) {
+    return NO;
+  }
+  const uint32_t initialStack = lf_read_be32(bytes);
+  const uint32_t initialPC = lf_read_be32(bytes + 4U);
+  return initialStack >= UINT32_C(0x00001000) &&
+         initialStack <= UINT32_C(0x00FFFFFF) && (initialStack & 1U) == 0U &&
+         initialPC >= UINT32_C(0x00000200) && (initialPC & 1U) == 0U &&
+         (uint64_t)initialPC < (uint64_t)size;
+}
+
+static size_t lf_selected_content_limit(NSString *path) {
+  if (lf_path_has_suffix(path, @"md") ||
+      lf_path_has_suffix(path, @"gen") ||
+      lf_path_has_suffix(path, @"bin")) {
+    return (size_t)4194304U;
+  }
+  if (lf_path_has_suffix(path, @"sms") || lf_path_has_suffix(path, @"gg")) {
+    return (size_t)1049088U;
+  }
+  return (size_t)1048704U;
+}
+#endif
+
+static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
+                                                      NSString *path,
+                                                      BOOL *cgbOnly) {
+  if (cgbOnly != NULL) {
+    *cgbOnly = NO;
+  }
+  const BOOL nesExtension =
+      [path.pathExtension caseInsensitiveCompare:@"nes"] == NSOrderedSame;
+  if (nesExtension) {
+#if defined(LF_HOST_EXPERIMENTAL_NES)
+    const uint8_t *bytes = (const uint8_t *)content.bytes;
+    const size_t size = content.length;
+    return size >= 4U && memcmp(bytes, "NES\x1a", 4U) == 0
+               ? LFHostProfileKindNES
+               : LFHostProfileKindUnknown;
+#else
+    return LFHostProfileKindUnknown;
+#endif
+  }
+  /* The new suffixes bind a single candidate. Structural checks reject empty,
+     wrong-family and malformed images before a core instance exists. The
+     native loader remains the final authority for each selected cartridge. */
+  if (lf_path_has_suffix(path, @"sms")) {
+#if defined(LF_HOST_CORE_WAVE)
+    return lf_is_bounded_z80_image(content) ? LFHostProfileKindSMS
+                                            : LFHostProfileKindUnknown;
+#else
+    return LFHostProfileKindUnknown;
+#endif
+  }
+  if (lf_path_has_suffix(path, @"gg")) {
+#if defined(LF_HOST_CORE_WAVE)
+    return lf_is_bounded_z80_image(content) ? LFHostProfileKindGameGear
+                                            : LFHostProfileKindUnknown;
+#else
+    return LFHostProfileKindUnknown;
+#endif
+  }
+  if (lf_path_has_suffix(path, @"md") || lf_path_has_suffix(path, @"gen") ||
+      lf_path_has_suffix(path, @"bin")) {
+#if defined(LF_HOST_CORE_WAVE)
+    return lf_is_bounded_68000_image(content) ? LFHostProfileKindGenesis
+                                               : LFHostProfileKindUnknown;
+#else
+    return LFHostProfileKindUnknown;
+#endif
+  }
+  if (lf_is_known_a78(content)) {
+    return LFHostProfileKindA78;
+  }
+  if (lf_is_valid_dmg(content, cgbOnly)) {
     return LFHostProfileKindDMG;
   }
-  return cgbFlag == 0x00U || cgbFlag == 0x80U
-             ? LFHostProfileKindDMG
-             : LFHostProfileKindUnknown;
+  return LFHostProfileKindUnknown;
 }
 
 
@@ -357,6 +500,7 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
   LFAudioOutput *_audioOutput;
   LFHostAudioOutputFactory _audioOutputFactory;
   LFHostProfileKind _selectedProfileKind;
+  BOOL _genesisSRAMForOpen;
   dispatch_source_t _timer;
   lf_instance *_instance;
   lf_profile _profile;
@@ -578,6 +722,12 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
       return @"muhtari-pal-v1";
     case LFHostProfileKindA78:
       return @"muhtari-ntsc-v1";
+    case LFHostProfileKindSMS:
+      return @"cogmaster-sms-ntsc-v1";
+    case LFHostProfileKindGameGear:
+      return @"cogmaster-gg-ntsc-v1";
+    case LFHostProfileKindGenesis:
+      return @"genewhip-ntsc-v1";
     default:
       return @"auto";
   }
@@ -736,6 +886,16 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
   }
 }
 
+- (NSString *)activeConfigurationID {
+  @synchronized(self) {
+    if (!_opened || _profile.effective_configuration_id == NULL) {
+      return nil;
+    }
+    return [NSString stringWithUTF8String:
+                _profile.effective_configuration_id];
+  }
+}
+
 - (BOOL)isOpened {
   @synchronized(self) {
     return _opened;
@@ -859,6 +1019,69 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
           _audioOutput.channelCount == 1U));
     if (!supported) {
       *message = @"The installed Nesturbator profile does not match the experimental host contract.";
+    }
+    return supported;
+  }
+#endif
+#if defined(LF_HOST_CORE_WAVE)
+  const LFHostCoreWaveProfileContract *coreWaveContract =
+      lf_host_core_wave_contract(_selectedProfileKind);
+  if (coreWaveContract != NULL) {
+    const BOOL genesisSRAM =
+        _selectedProfileKind == LFHostProfileKindGenesis &&
+        _genesisSRAMForOpen;
+    const char *expectedConfigurationID =
+        genesisSRAM ? "genewhip-va3-ntsc-u-sram8k"
+                    : coreWaveContract->configurationID;
+    const size_t expectedMediaExtent = genesisSRAM ? 8192U : 0U;
+    const BOOL supported =
+        _profile.profile_id != NULL &&
+        strcmp(_profile.profile_id, coreWaveContract->profileID) == 0 &&
+        _profile.core_id != NULL &&
+        strcmp(_profile.core_id, coreWaveContract->coreID) == 0 &&
+        _profile.effective_configuration_id != NULL &&
+        strcmp(_profile.effective_configuration_id,
+               expectedConfigurationID) == 0 &&
+        _profile.api_revision == 1U && _profile.behavior_revision == 1U &&
+        _profile.input_mask == coreWaveContract->inputMask &&
+        _profile.max_work_units == coreWaveContract->maxWorkUnits &&
+        _profile.max_guest_units == UINT32_MAX &&
+        _profile.atomic_quantum_units == 1U &&
+        _profile.max_overshoot_units == 0U &&
+        _profile.time_unit == LF_TIME_FRAME &&
+        _profile.input_sampling == LF_INPUT_AT_ADVANCE_START &&
+        _profile.video_format == coreWaveContract->videoFormat &&
+        _profile.video_width == coreWaveContract->videoWidth &&
+        _profile.video_height == coreWaveContract->videoHeight &&
+        _profile.video_bytes_per_pixel ==
+            coreWaveContract->videoBytesPerPixel &&
+        _profile.min_video_stride_bytes ==
+            coreWaveContract->videoWidth *
+                coreWaveContract->videoBytesPerPixel &&
+        lf_host_profile_audio_is_supported(
+            &_profile, coreWaveContract->audioChannels) &&
+        _profile.audio_encoding == coreWaveContract->audioEncoding &&
+        _profile.audio_layout == coreWaveContract->audioLayout &&
+        _profile.audio_rate_numerator ==
+            coreWaveContract->audioRateNumerator &&
+        _profile.audio_rate_denominator ==
+            coreWaveContract->audioRateDenominator &&
+        _profile.audio_channels == coreWaveContract->audioChannels &&
+        _profile.max_audio_samples_per_call ==
+            coreWaveContract->maxAudioSamples &&
+        _profile.media_extent_bytes == expectedMediaExtent &&
+        _profile.max_content_bytes == coreWaveContract->maxContentBytes &&
+        _profile.frame_rate_numerator ==
+            coreWaveContract->frameRateNumerator &&
+        _profile.frame_rate_denominator ==
+            coreWaveContract->frameRateDenominator &&
+        (_audioOutput == nil ||
+         (_audioOutput.maximumSampleCount ==
+              coreWaveContract->maxAudioSamples &&
+          _audioOutput.channelCount == coreWaveContract->audioChannels));
+    if (!supported) {
+      *message =
+          @"The installed core-wave profile does not match the host contract.";
     }
     return supported;
   }
@@ -1046,7 +1269,19 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
   BOOL selectPulsePending = NO;
   @synchronized(self) {
     latestButtons = _inputButtons & _profile.input_mask;
+#if defined(LF_HOST_CORE_WAVE)
+    /* Cogmaster reuses the host Select bit for SMS guest Pause and Game Gear
+       guest Start. Preserve the key state for those profiles; the native Game
+       > Select command remains limited to the original Atari route. */
+    const BOOL selectBitIsGuestInput =
+        _selectedProfileKind == LFHostProfileKindSMS ||
+        _selectedProfileKind == LFHostProfileKindGameGear;
+    if (!selectBitIsGuestInput) {
+      latestButtons &= ~LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT;
+    }
+#else
     latestButtons &= ~LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT;
+#endif
     resetPulseGeneration = _queuedResetPulseGeneration;
     resetPulsePending =
         resetPulseGeneration != _consumedResetPulseGeneration &&
@@ -1155,7 +1390,9 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
       result.stop_reason == LF_STOP_BUDGET_REACHED ||
       (isDMG && result.stop_reason == LF_STOP_CORE_HALTED);
   const BOOL videoFormatSupported =
-      result.video_format == (isNES ? LF_VIDEO_RGB24 : LF_VIDEO_INDEX8);
+      result.video_format == (_profile.video_format == LF_VIDEO_RGB24
+                                  ? LF_VIDEO_RGB24
+                                  : LF_VIDEO_INDEX8);
   const BOOL coreTicksSupported =
       isNES ? (result.core_ticks_valid == 1U &&
                result.core_tick_time_unit == LF_TIME_NES_HALF_MASTER_TICK &&
@@ -1218,7 +1455,7 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
 #endif
   NSData *raw = [NSData dataWithBytes:_video length:_videoBytes];
   LFDisplaySurface *displaySurface = nil;
-  if (isNES) {
+  if (_profile.video_format == LF_VIDEO_RGB24) {
     displaySurface = [LFDisplayAdapter surfaceForRGB24:raw
                                                  width:(NSUInteger)_profile.video_width
                                                 height:(NSUInteger)_profile.video_height
@@ -1769,11 +2006,22 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
 - (void)openContentAtPath:(NSString *)path
    selectProfileFromContent:(BOOL)selectProfileFromContent
                 completion:(LFHostCompletion)completion {
+  [self openContentAtPath:path
+      selectProfileFromContent:selectProfileFromContent
+                 genesisSRAM:NO
+                   completion:completion];
+}
+
+- (void)openContentAtPath:(NSString *)path
+   selectProfileFromContent:(BOOL)selectProfileFromContent
+              genesisSRAM:(BOOL)genesisSRAM
+                completion:(LFHostCompletion)completion {
   BOOL canOpen = NO;
   @synchronized(self) {
     canOpen = path.length > 0U && !_stopping && !_opening && !_opened;
     if (canOpen) {
       _opening = YES;
+      _genesisSRAMForOpen = genesisSRAM;
       _batterySaveStore = nil;
       _batterySaveIdentity = nil;
       _batterySaveExpectedRecordVersion = nil;
@@ -1822,7 +2070,12 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
           [path.pathExtension caseInsensitiveCompare:@"nes"] == NSOrderedSame;
 #if defined(LF_HOST_EXPERIMENTAL_NES)
       const size_t maximumContentBytes =
-          nesExtension ? (size_t)67108864U : (size_t)1048704U;
+          nesExtension ? (size_t)67108864U
+#if defined(LF_HOST_CORE_WAVE)
+                       : lf_selected_content_limit(path);
+#else
+                       : (size_t)1048704U;
+#endif
 #else
       if (nesExtension) {
         [self stopWithCompletion:^{
@@ -1834,7 +2087,11 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
         }];
         return;
       }
+#if defined(LF_HOST_CORE_WAVE)
+      const size_t maximumContentBytes = lf_selected_content_limit(path);
+#else
       const size_t maximumContentBytes = 1048704U;
+#endif
 #endif
       contentBytes = [self->_contentReader
           readAtPath:path
@@ -1931,7 +2188,20 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
     } else if (self->_selectedProfileKind == LFHostProfileKindPAL) {
       profileID = "muhtari-pal-v1";
       configurationID = "muhtari-pal-joystick-default";
-    } else {
+    }
+#if defined(LF_HOST_CORE_WAVE)
+    else if (lf_host_core_wave_contract(self->_selectedProfileKind) != NULL) {
+      const LFHostCoreWaveProfileContract *contract =
+          lf_host_core_wave_contract(self->_selectedProfileKind);
+      profileID = contract->profileID;
+      configurationID =
+          self->_selectedProfileKind == LFHostProfileKindGenesis &&
+                  self->_genesisSRAMForOpen
+              ? "genewhip-va3-ntsc-u-sram8k"
+              : contract->configurationID;
+    }
+#endif
+    else {
       profileID = "muhtari-ntsc-v1";
       configurationID = "muhtari-ntsc-joystick-default";
     }
@@ -2212,14 +2482,48 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
 }
 
 - (void)openSelectedContentAtPath:(NSString *)path
+                     genesisSRAM:(BOOL)genesisSRAM
                        completion:(LFHostCompletion)completion {
+#if defined(LF_HOST_CORE_WAVE)
+  const BOOL genesisExtension =
+      lf_path_has_suffix(path, @"md") || lf_path_has_suffix(path, @"gen") ||
+      lf_path_has_suffix(path, @"bin");
+  if (genesisSRAM && !genesisExtension) {
+    [self deliverOpenCompletion:completion
+                        success:NO
+                          error:lf_session_error(
+                                    LFHostSessionErrorInvalidRequest,
+                                    @"The Genesis SRAM choice requires Genesis content.",
+                                    nil, nil)];
+    return;
+  }
+#else
+  if (genesisSRAM) {
+    [self deliverOpenCompletion:completion
+                        success:NO
+                          error:lf_session_error(
+                                    LFHostSessionErrorInvalidRequest,
+                                    @"The selected content could not be opened.",
+                                    nil, nil)];
+    return;
+  }
+#endif
 #if defined(LF_HOST_DUAL_PROFILE)
   [self openContentAtPath:path
       selectProfileFromContent:YES
+                 genesisSRAM:genesisSRAM
                    completion:completion];
 #else
-  [self openContentAtPath:path completion:completion];
+  [self openContentAtPath:path
+      selectProfileFromContent:NO
+                 genesisSRAM:NO
+                   completion:completion];
 #endif
+}
+
+- (void)openSelectedContentAtPath:(NSString *)path
+                       completion:(LFHostCompletion)completion {
+  [self openSelectedContentAtPath:path genesisSRAM:NO completion:completion];
 }
 
 - (void)startSteadyUpdatesWithCompletion:(LFHostCompletion)completion {

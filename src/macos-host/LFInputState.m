@@ -111,6 +111,55 @@ static uint32_t lf_dmg_buttons_for_characters(NSString *characters) {
   }
 }
 
+static uint32_t lf_genesis_buttons(NSEvent *event) {
+  static const struct {
+    unsigned short keyCode;
+    unichar character;
+    unsigned int button;
+  } mappings[] = {
+      {126U, 0U, 0U}, {125U, 0U, 1U}, {123U, 0U, 2U}, {124U, 0U, 3U},
+      {6U, 'z', 4U},   {49U, ' ', 4U}, {7U, 'x', 5U},  {8U, 'c', 6U},
+      {36U, '\r', 7U},
+      {13U, 'w', 8U}, {1U, 's', 9U},   {0U, 'a', 10U}, {2U, 'd', 11U},
+      {3U, 'f', 12U}, {5U, 'g', 13U},  {4U, 'h', 14U}, {17U, 't', 15U},
+  };
+  NSString *characters = event.charactersIgnoringModifiers.lowercaseString;
+  const unichar character = characters.length == 1U
+                                ? [characters characterAtIndex:0U]
+                                : 0U;
+  uint32_t physicalBit = 0U;
+  for (size_t index = 0U; index < sizeof(mappings) / sizeof(mappings[0]); ++index) {
+    const uint32_t bit = UINT32_C(1) << mappings[index].button;
+    if (character != 0U && character == mappings[index].character) {
+      return bit;
+    }
+    if (event.keyCode == mappings[index].keyCode) {
+      physicalBit = bit;
+    }
+  }
+  return physicalBit;
+}
+
+static uint32_t lf_core_wave_buttons(LFInputProfileKind kind, NSEvent *event) {
+  if (kind == LFInputProfileKindGenesis) {
+    return lf_genesis_buttons(event);
+  }
+  if (event.keyCode == 36U ||
+      [event.charactersIgnoringModifiers isEqualToString:@"\r"]) {
+    // Cogmaster uses this bit for SMS Pause and handheld Start.
+    return UINT32_C(0x00020000);
+  }
+  if (kind == LFInputProfileKindGameGear) {
+    return 0U;
+  }
+  uint32_t bit = lf_buttons_for_characters(event.charactersIgnoringModifiers);
+  if (bit == 0U) {
+    bit = lf_buttons_for_key_code(event.keyCode);
+  }
+  // The Game menu owns SMS Reset. The legacy plain R mapping stays on A78.
+  return bit & ~LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_RESET;
+}
+
 - (instancetype)initWithButtonsHandler:(LFInputButtonsHandler)handler {
   return [self initWithButtonsHandler:handler
                  supportedButtonsMask:UINT32_C(0x0001F3F3)];
@@ -138,16 +187,22 @@ static uint32_t lf_dmg_buttons_for_characters(NSString *characters) {
     return NO;
   }
   uint32_t bit = 0U;
+  const NSEventModifierFlags ignoredModifiers =
+      NSEventModifierFlagCommand | NSEventModifierFlagControl |
+      NSEventModifierFlagOption;
   if (_profileKind == LFInputProfileKindDMG ||
       _profileKind == LFInputProfileKindNES) {
-    const NSEventModifierFlags ignoredModifiers =
-        NSEventModifierFlagCommand | NSEventModifierFlagControl |
-        NSEventModifierFlagOption;
     if (!pressed || (event.modifierFlags & ignoredModifiers) == 0U) {
       bit = lf_dmg_buttons_for_characters(event.charactersIgnoringModifiers);
       if (bit == 0U) {
         bit = lf_dmg_buttons_for_key_code(event.keyCode);
       }
+    }
+  } else if (_profileKind == LFInputProfileKindSMS ||
+             _profileKind == LFInputProfileKindGameGear ||
+             _profileKind == LFInputProfileKindGenesis) {
+    if (pressed && (event.modifierFlags & ignoredModifiers) == 0U) {
+      bit = lf_core_wave_buttons(_profileKind, event);
     }
   } else {
     bit = lf_buttons_for_characters(event.charactersIgnoringModifiers);
@@ -225,7 +280,10 @@ static uint32_t lf_dmg_buttons_for_characters(NSString *characters) {
   if (profileKind != LFInputProfileKindA78 &&
       profileKind != LFInputProfileKindDMG &&
       profileKind != LFInputProfileKindPAL &&
-      profileKind != LFInputProfileKindNES) {
+      profileKind != LFInputProfileKindNES &&
+      profileKind != LFInputProfileKindSMS &&
+      profileKind != LFInputProfileKindGameGear &&
+      profileKind != LFInputProfileKindGenesis) {
     return;
   }
   if (_profileKind == profileKind) {
@@ -239,7 +297,14 @@ static uint32_t lf_dmg_buttons_for_characters(NSString *characters) {
         _supportedButtonsMask = UINT32_C(0x000000FF);
         break;
       case LFInputProfileKindNES:
+      case LFInputProfileKindGenesis:
         _supportedButtonsMask = UINT32_C(0x0000FFFF);
+        break;
+      case LFInputProfileKindSMS:
+        _supportedButtonsMask = UINT32_C(0x0003F3F3);
+        break;
+      case LFInputProfileKindGameGear:
+        _supportedButtonsMask = UINT32_C(0x00020000);
         break;
       case LFInputProfileKindPAL:
         _supportedButtonsMask = UINT32_C(0x0000F1F1);

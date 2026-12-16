@@ -80,6 +80,8 @@ set(LF_MACOS_HOST_PRODUCTION_SOURCES
 
 option(LF_HOST_EXPERIMENTAL_NES
   "Enable the exact locally selected experimental Nesturbator session route" OFF)
+option(LF_HOST_CORE_WAVE
+  "Enable the exact pinned Cogmaster and Genewhip player routes" OFF)
 
 function(lf_macos_host_enable_experimental_nes target)
   if(NOT LF_HOST_EXPERIMENTAL_NES)
@@ -275,6 +277,36 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_LIST_DIR)
      NOT TARGET muhtari::muhtari)
     message(FATAL_ERROR "installed LibFuturo package is missing public targets")
   endif()
+  if(LF_HOST_CORE_WAVE)
+    if(NOT LF_HOST_DUAL_PROFILE OR LF_HOST_EXPERIMENTAL_NES OR
+       NOT libfuturo_MUHTARI_API_REVISION STREQUAL "7" OR
+       NOT libfuturo_COGMASTER_ENABLED OR
+       NOT libfuturo_COGMASTER_TAG STREQUAL "v0.22.0" OR
+       NOT libfuturo_COGMASTER_COMMIT STREQUAL
+         "7a5bb696a76ed99ac884d094f76f92f6e4f2cd96" OR
+       NOT TARGET cogmaster::cogmaster OR
+       NOT libfuturo_GENEWHIP_ENABLED OR
+       NOT libfuturo_GENEWHIP_TAG STREQUAL "v0.4.0" OR
+       NOT libfuturo_GENEWHIP_COMMIT STREQUAL
+         "089ee7caddb5231df26bae07ba3a0513c9785652" OR
+       NOT TARGET Genewhip::core)
+      message(FATAL_ERROR
+        "core-wave player requires the exact colocated Cogmaster and Genewhip providers and excludes experimental NES")
+    endif()
+    foreach(_lf_core_target cogmaster::cogmaster Genewhip::core)
+      get_target_property(_lf_core_archive "${_lf_core_target}"
+        IMPORTED_LOCATION)
+      if(NOT _lf_core_archive OR NOT EXISTS "${_lf_core_archive}")
+        message(FATAL_ERROR "${_lf_core_target} archive is missing")
+      endif()
+      file(REAL_PATH "${_lf_core_archive}" _lf_core_real_archive)
+      string(FIND "${_lf_core_real_archive}" "${_lf_install_prefix}/"
+        _lf_core_prefix_index)
+      if(NOT _lf_core_prefix_index EQUAL 0)
+        message(FATAL_ERROR "${_lf_core_target} archive escaped its prefix")
+      endif()
+    endforeach()
+  endif()
   if(LF_HOST_DUAL_PROFILE)
     if(NOT TARGET GabbaBoy::core OR NOT libfuturo_GABBABOY_ENABLED OR
        NOT libfuturo_GABBABOY_VERSION STREQUAL "0.3.0" OR
@@ -376,6 +408,10 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_LIST_DIR)
     LF_MACOS_HOST_PRODUCT_ENTRY=1
     LF_HOST_DIAGNOSTICS=1
     ${LF_HOST_BUILD_REVISION_DEFINITION})
+  if(LF_HOST_CORE_WAVE)
+    target_compile_definitions(${LF_MACOS_HOST_PRODUCT_TARGET} PRIVATE
+      LF_HOST_CORE_WAVE=1)
+  endif()
   lf_macos_host_enable_experimental_nes(${LF_MACOS_HOST_PRODUCT_TARGET})
   if(LF_HOST_DUAL_PROFILE)
     target_compile_definitions(${LF_MACOS_HOST_PRODUCT_TARGET} PRIVATE
