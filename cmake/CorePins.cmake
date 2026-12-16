@@ -42,6 +42,8 @@ set(LF_GENEWHIP_ARCHIVE_NAME "genewhip-0.4.0-sdk-diagnostic-darwin-arm64.tar.gz"
 set(LF_GENEWHIP_ARCHIVE_SIZE "148471")
 set(LF_GENEWHIP_ARCHIVE_SHA256
   "0c82b6fcff7bf2320913b1d9c0af2586775f841a05efa4d82c2eb8d1a7610b9f")
+set(LF_GENEWHIP_LIBRARY_SHA256
+  "256bf043641195600c174f9f0f1e4792a7170e67d4c8c345544e6af7db6d4dbf")
 set(LF_GENEWHIP_CHECKSUMS_SHA256
   "db7c5a580c963f13e1d3142d43286fd25b0c0bb189f04eb6d2efc3c65d0612cb")
 # Genewhip publishes its own qualification asset; LibFuturo authors no receipt for it.

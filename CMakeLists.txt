@@ -15,6 +15,8 @@ option(LIBFUTURO_ENABLE_GABBABOY
   "Build and install the optional GabbaBoy DMG profile" OFF)
 option(LIBFUTURO_ENABLE_COGMASTER
   "Build the optional Cogmaster SMS II profile on macOS arm64" OFF)
+option(LIBFUTURO_ENABLE_GENEWHIP
+  "Build the optional Genewhip Genesis profile on macOS arm64" OFF)
 option(LIBFUTURO_BUILD_WEB
   "Build the opt-in Emscripten package for the exact selected Muhtari API profiles" OFF)
 # Keep native-only options out of the browser configure graph: the product
@@ -125,6 +127,208 @@ if(LIBFUTURO_ENABLE_COGMASTER)
   set_target_properties(cogmaster::cogmaster PROPERTIES
     IMPORTED_LOCATION "${_cogmaster_extract}/lib/libcogmaster.a"
     INTERFACE_INCLUDE_DIRECTORIES "${_cogmaster_extract}/include")
+endif()
+
+if(LIBFUTURO_ENABLE_GENEWHIP)
+  if(LIBFUTURO_BUILD_WEB)
+    message(FATAL_ERROR
+      "LIBFUTURO_ENABLE_GENEWHIP is native-only and cannot be combined with LIBFUTURO_BUILD_WEB")
+  endif()
+  if(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE)
+    message(FATAL_ERROR
+      "LIBFUTURO_ENABLE_GENEWHIP cannot be combined with the Nesturbator experimental package route")
+  endif()
+  if(NOT APPLE OR NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    message(FATAL_ERROR
+      "LIBFUTURO_ENABLE_GENEWHIP requires a Darwin target")
+  endif()
+  if(CMAKE_OSX_ARCHITECTURES)
+    if(NOT CMAKE_OSX_ARCHITECTURES STREQUAL "arm64")
+      message(FATAL_ERROR
+        "LIBFUTURO_ENABLE_GENEWHIP requires CMAKE_OSX_ARCHITECTURES=arm64 (got '${CMAKE_OSX_ARCHITECTURES}')")
+    endif()
+  elseif(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
+    message(FATAL_ERROR
+      "LIBFUTURO_ENABLE_GENEWHIP requires a Darwin arm64 target (got '${CMAKE_SYSTEM_PROCESSOR}')")
+  endif()
+
+  include(cmake/CorePins.cmake)
+  string(LENGTH "${LF_GENEWHIP_ARCHIVE_SHA256}" _genewhip_archive_sha256_length)
+  string(LENGTH "${LF_GENEWHIP_QUALIFICATION_SHA256}"
+    _genewhip_qualification_sha256_length)
+  string(LENGTH "${LF_GENEWHIP_LIBRARY_SHA256}"
+    _genewhip_library_sha256_length)
+  if(NOT LF_GENEWHIP_TAG STREQUAL "v0.4.0" OR
+     NOT LF_GENEWHIP_ARCHIVE_NAME STREQUAL
+       "genewhip-0.4.0-sdk-diagnostic-darwin-arm64.tar.gz" OR
+     NOT LF_GENEWHIP_ARCHIVE_SIZE STREQUAL "148471" OR
+     NOT _genewhip_archive_sha256_length EQUAL 64 OR
+     NOT LF_GENEWHIP_ARCHIVE_SHA256 MATCHES "^[0-9a-f]+$" OR
+     NOT _genewhip_qualification_sha256_length EQUAL 64 OR
+     NOT LF_GENEWHIP_QUALIFICATION_SHA256 MATCHES "^[0-9a-f]+$" OR
+     NOT _genewhip_library_sha256_length EQUAL 64 OR
+     NOT LF_GENEWHIP_LIBRARY_SHA256 MATCHES "^[0-9a-f]+$" OR
+     NOT LF_GENEWHIP_API_VERSION STREQUAL "6")
+    message(FATAL_ERROR
+      "Genewhip pin inputs are malformed; verify cmake/CorePins.cmake before enabling the profile")
+  endif()
+
+  set(_genewhip_root "${CMAKE_BINARY_DIR}/_deps/genewhip-${LF_GENEWHIP_TAG}")
+  set(_genewhip_archive "${_genewhip_root}/${LF_GENEWHIP_ARCHIVE_NAME}")
+  set(_genewhip_qualification
+    "${_genewhip_root}/${LF_GENEWHIP_QUALIFICATION_NAME}")
+  set(_genewhip_extract "${_genewhip_root}/verified")
+  file(MAKE_DIRECTORY "${_genewhip_root}")
+  foreach(_asset IN ITEMS archive qualification)
+    if(_asset STREQUAL "archive")
+      set(_asset_path "${_genewhip_archive}")
+      set(_asset_name "${LF_GENEWHIP_ARCHIVE_NAME}")
+      set(_asset_hash "${LF_GENEWHIP_ARCHIVE_SHA256}")
+    else()
+      set(_asset_path "${_genewhip_qualification}")
+      set(_asset_name "${LF_GENEWHIP_QUALIFICATION_NAME}")
+      set(_asset_hash "${LF_GENEWHIP_QUALIFICATION_SHA256}")
+    endif()
+    if(EXISTS "${_asset_path}")
+      file(SHA256 "${_asset_path}" _existing_asset_hash)
+      if(NOT _existing_asset_hash STREQUAL _asset_hash)
+        message(FATAL_ERROR
+          "Existing Genewhip ${_asset} at ${_asset_path} does not match its pinned SHA-256")
+      endif()
+    else()
+      set(_asset_url
+        "https://github.com/szTheory/genewhip/releases/download/${LF_GENEWHIP_TAG}/${_asset_name}")
+      file(DOWNLOAD "${_asset_url}" "${_asset_path}"
+        EXPECTED_HASH "SHA256=${_asset_hash}"
+        TLS_VERIFY ON STATUS _asset_download_status)
+      list(GET _asset_download_status 0 _asset_download_result)
+      if(NOT _asset_download_result EQUAL 0)
+        list(GET _asset_download_status 1 _asset_download_error)
+        message(FATAL_ERROR
+          "Could not download the pinned Genewhip ${_asset}: ${_asset_download_error}")
+      endif()
+    endif()
+    file(SHA256 "${_asset_path}" _verified_asset_hash)
+    if(NOT _verified_asset_hash STREQUAL _asset_hash)
+      message(FATAL_ERROR
+        "Genewhip ${_asset} SHA-256 differs from cmake/CorePins.cmake")
+    endif()
+  endforeach()
+  file(SIZE "${_genewhip_archive}" _genewhip_archive_size)
+  if(NOT _genewhip_archive_size EQUAL LF_GENEWHIP_ARCHIVE_SIZE)
+    message(FATAL_ERROR
+      "Genewhip SDK archive size differs from cmake/CorePins.cmake")
+  endif()
+  file(READ "${_genewhip_qualification}" _genewhip_qualification_json)
+  string(JSON _genewhip_qualification_api ERROR_VARIABLE
+    _genewhip_qualification_api_error GET "${_genewhip_qualification_json}"
+    api_version)
+  string(JSON _genewhip_qualification_outcome ERROR_VARIABLE
+    _genewhip_qualification_outcome_error GET "${_genewhip_qualification_json}"
+    outcome)
+  string(JSON _genewhip_qualification_archive ERROR_VARIABLE
+    _genewhip_qualification_archive_error GET
+    "${_genewhip_qualification_json}" archive)
+  string(JSON _genewhip_qualification_archive_sha ERROR_VARIABLE
+    _genewhip_qualification_archive_sha_error GET
+    "${_genewhip_qualification_json}" archive_sha256)
+  string(JSON _genewhip_qualification_version ERROR_VARIABLE
+    _genewhip_qualification_version_error GET
+    "${_genewhip_qualification_json}" release_version)
+  string(JSON _genewhip_qualification_source ERROR_VARIABLE
+    _genewhip_qualification_source_error GET
+    "${_genewhip_qualification_json}" source_revision)
+  string(JSON _genewhip_qualification_publication ERROR_VARIABLE
+    _genewhip_qualification_publication_error GET
+    "${_genewhip_qualification_json}" publication)
+  string(JSON _genewhip_qualification_smoke_outcome ERROR_VARIABLE
+    _genewhip_qualification_smoke_outcome_error GET
+    "${_genewhip_qualification_json}" smoke outcome)
+  string(JSON _genewhip_qualification_smoke_digest ERROR_VARIABLE
+    _genewhip_qualification_smoke_digest_error GET
+    "${_genewhip_qualification_json}" smoke package_digest)
+  string(JSON _genewhip_qualification_smoke_source ERROR_VARIABLE
+    _genewhip_qualification_smoke_source_error GET
+    "${_genewhip_qualification_json}" smoke source_revision)
+  string(JSON _genewhip_qualification_smoke_inventory ERROR_VARIABLE
+    _genewhip_qualification_smoke_inventory_error GET
+    "${_genewhip_qualification_json}" smoke inventory)
+  string(JSON _genewhip_qualification_smoke_relocated ERROR_VARIABLE
+    _genewhip_qualification_smoke_relocated_error GET
+    "${_genewhip_qualification_json}" smoke relocated)
+  if(_genewhip_qualification_api_error OR
+     _genewhip_qualification_outcome_error OR
+     _genewhip_qualification_archive_error OR
+     _genewhip_qualification_archive_sha_error OR
+     _genewhip_qualification_version_error OR
+     _genewhip_qualification_source_error OR
+     _genewhip_qualification_publication_error OR
+     _genewhip_qualification_smoke_outcome_error OR
+     _genewhip_qualification_smoke_digest_error OR
+     _genewhip_qualification_smoke_source_error OR
+     _genewhip_qualification_smoke_inventory_error OR
+     _genewhip_qualification_smoke_relocated_error OR
+     NOT _genewhip_qualification_api STREQUAL LF_GENEWHIP_API_VERSION OR
+     NOT _genewhip_qualification_outcome STREQUAL "pass" OR
+     NOT _genewhip_qualification_archive STREQUAL LF_GENEWHIP_ARCHIVE_NAME OR
+     NOT _genewhip_qualification_archive_sha STREQUAL LF_GENEWHIP_ARCHIVE_SHA256 OR
+     NOT _genewhip_qualification_version STREQUAL "0.4.0" OR
+     NOT _genewhip_qualification_source STREQUAL LF_GENEWHIP_COMMIT OR
+     NOT _genewhip_qualification_publication STREQUAL
+       "not published; local exact-byte 0.4.0 qualification" OR
+     NOT _genewhip_qualification_smoke_outcome STREQUAL "pass" OR
+     NOT _genewhip_qualification_smoke_digest STREQUAL LF_GENEWHIP_ARCHIVE_SHA256 OR
+     NOT _genewhip_qualification_smoke_source STREQUAL LF_GENEWHIP_COMMIT OR
+     NOT _genewhip_qualification_smoke_inventory STREQUAL "exact" OR
+     NOT _genewhip_qualification_smoke_relocated)
+    message(FATAL_ERROR
+      "Pinned Genewhip publisher qualification does not match the exact API, source, archive and passing relocated-consumer identity")
+  endif()
+
+  # The verified release bytes are the trust root. Rebuild this task-owned
+  # extracted tree every configure so stale headers cannot outlive the pin.
+  file(REMOVE_RECURSE "${_genewhip_extract}")
+  file(ARCHIVE_EXTRACT INPUT "${_genewhip_archive}"
+    DESTINATION "${_genewhip_extract}")
+  set(_genewhip_sdk_root
+    "${_genewhip_extract}/genewhip-0.4.0-sdk-diagnostic-darwin-arm64")
+  if(NOT EXISTS "${_genewhip_sdk_root}/include/genewhip/genewhip.h" OR
+     NOT EXISTS "${_genewhip_sdk_root}/lib/libgenewhip_core.a" OR
+     NOT EXISTS "${_genewhip_sdk_root}/metadata.json")
+    message(FATAL_ERROR
+      "Verified Genewhip archive is missing its pinned public header, static library or metadata")
+  endif()
+  file(SHA256 "${_genewhip_sdk_root}/lib/libgenewhip_core.a"
+    _genewhip_library_sha256)
+  file(READ "${_genewhip_sdk_root}/metadata.json" _genewhip_metadata_json)
+  string(JSON _genewhip_metadata_api ERROR_VARIABLE
+    _genewhip_metadata_api_error GET "${_genewhip_metadata_json}" api_version)
+  string(JSON _genewhip_metadata_version ERROR_VARIABLE
+    _genewhip_metadata_version_error GET "${_genewhip_metadata_json}" version)
+  string(JSON _genewhip_metadata_source ERROR_VARIABLE
+    _genewhip_metadata_source_error GET "${_genewhip_metadata_json}"
+    source_revision)
+  string(JSON _genewhip_metadata_architecture ERROR_VARIABLE
+    _genewhip_metadata_architecture_error GET "${_genewhip_metadata_json}"
+    architecture)
+  string(JSON _genewhip_metadata_system ERROR_VARIABLE
+    _genewhip_metadata_system_error GET "${_genewhip_metadata_json}" system)
+  if(NOT _genewhip_library_sha256 STREQUAL LF_GENEWHIP_LIBRARY_SHA256 OR
+     _genewhip_metadata_api_error OR _genewhip_metadata_version_error OR
+     _genewhip_metadata_source_error OR
+     _genewhip_metadata_architecture_error OR _genewhip_metadata_system_error OR
+     NOT _genewhip_metadata_api STREQUAL LF_GENEWHIP_API_VERSION OR
+     NOT _genewhip_metadata_version STREQUAL "0.4.0" OR
+     NOT _genewhip_metadata_source STREQUAL LF_GENEWHIP_COMMIT OR
+     NOT _genewhip_metadata_architecture STREQUAL "arm64" OR
+     NOT _genewhip_metadata_system STREQUAL "Darwin")
+    message(FATAL_ERROR
+      "Extracted Genewhip library or SDK metadata differs from the pinned release identity")
+  endif()
+  add_library(Genewhip::core STATIC IMPORTED GLOBAL)
+  set_target_properties(Genewhip::core PROPERTIES
+    IMPORTED_LOCATION "${_genewhip_sdk_root}/lib/libgenewhip_core.a"
+    INTERFACE_INCLUDE_DIRECTORIES "${_genewhip_sdk_root}/include")
 endif()
 set(LIBFUTURO_WEB_SDK_IMAGE "" CACHE STRING
   "Pinned SDK image identity included in the browser package fingerprint")
@@ -960,6 +1164,19 @@ function(lf_compute_build_fingerprint target_name result_var)
     lf_build_fingerprint_record(_records "selection/cogmaster" "omitted")
   endif()
 
+  if("src/genewhip_adapter.c" IN_LIST _source_labels)
+    lf_build_fingerprint_record(_records "selection/genewhip"
+      "enabled;tag=${LF_GENEWHIP_TAG};commit=${LF_GENEWHIP_COMMIT};archive=${LF_GENEWHIP_ARCHIVE_SHA256};qualification=${LF_GENEWHIP_QUALIFICATION_SHA256};installed-library=${_genewhip_library_sha256};api=${LF_GENEWHIP_API_VERSION};profile=genewhip-ntsc-v1;configuration=genewhip-va3-ntsc-u-linear;adapter-api=1;adapter-behavior=1")
+    list(APPEND _fingerprint_files
+      cmake/CorePins.cmake
+      tests/installed-consumer/genewhip.c
+      tests/installed-consumer/genewhip_fixture.h
+      tests/installed-consumer/genewhip_oracle.h
+      tests/genewhip_reference.c)
+  else()
+    lf_build_fingerprint_record(_records "selection/genewhip" "omitted")
+  endif()
+
   foreach(_variable CMAKE_BUILD_TYPE CMAKE_CONFIGURATION_TYPES CMAKE_C_STANDARD
       CMAKE_C_STANDARD_REQUIRED CMAKE_C_EXTENSIONS CMAKE_C_COMPILER_ID
       CMAKE_C_COMPILER_VERSION CMAKE_C_COMPILER_TARGET
@@ -1147,6 +1364,13 @@ if(LIBFUTURO_ENABLE_COGMASTER)
     "LF_COGMASTER_PIN_ABI_VERSION=${LF_COGMASTER_ABI_VERSION}"
     "LF_COGMASTER_PIN_BEHAVIOUR_REVISION=${LF_COGMASTER_BEHAVIOUR_REVISION}"
     "LF_COGMASTER_PIN_STATE_VERSION=${LF_COGMASTER_STATE_VERSION}")
+endif()
+if(LIBFUTURO_ENABLE_GENEWHIP)
+  target_sources(libfuturo PRIVATE src/genewhip_adapter.c)
+  target_link_libraries(libfuturo PRIVATE Genewhip::core)
+  target_compile_definitions(libfuturo PRIVATE
+    LF_HAS_GENEWHIP=1
+    "LF_GENEWHIP_PIN_API_VERSION=${LF_GENEWHIP_API_VERSION}")
 endif()
 set(LIBFUTURO_GABBABOY_CONFIGURED_VERSION
   "${LIBFUTURO_GABBABOY_PACKAGE_VERSION}" CACHE INTERNAL
@@ -1522,6 +1746,44 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_COGMASTER)
     # for install, report writing, and its bounded process-group cleanup.
     TIMEOUT 600
     RUN_SERIAL TRUE)
+endif()
+
+if(BUILD_TESTING AND LIBFUTURO_ENABLE_GENEWHIP)
+  add_executable(genewhip_source_consumer
+    tests/installed-consumer/genewhip.c
+    src/sha256.c)
+  target_link_libraries(genewhip_source_consumer PRIVATE libfuturo)
+  target_include_directories(genewhip_source_consumer PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer")
+  target_compile_options(genewhip_source_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_required_consumer_test(genewhip_source genewhip_source_consumer)
+  set_tests_properties(genewhip_source PROPERTIES LABELS "genewhip-profile")
+
+  add_executable(genewhip_reference
+    tests/genewhip_reference.c
+    src/sha256.c)
+  target_link_libraries(genewhip_reference PRIVATE Genewhip::core)
+  target_include_directories(genewhip_reference PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer")
+  target_compile_options(genewhip_reference PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_required_consumer_test(genewhip_reference genewhip_reference)
+  set_tests_properties(genewhip_reference PROPERTIES
+    LABELS "genewhip-profile")
+endif()
+
+if(BUILD_TESTING AND NOT LIBFUTURO_ENABLE_GENEWHIP)
+  add_executable(genewhip_disabled tests/installed-consumer/genewhip.c)
+  target_compile_definitions(genewhip_disabled PRIVATE
+    LF_GENEWHIP_EXPECT_DISABLED=1)
+  target_link_libraries(genewhip_disabled PRIVATE libfuturo)
+  target_compile_options(genewhip_disabled PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_required_consumer_test(genewhip_disabled genewhip_disabled)
+  set_tests_properties(genewhip_disabled PROPERTIES LABELS "genewhip-profile")
 endif()
 
 if(BUILD_TESTING AND NOT LIBFUTURO_ENABLE_COGMASTER)

@@ -43,6 +43,9 @@ static const char k_gabbaboy_cgb_profile_id[] = "gabbaboy-cgb-v1";
 static const char k_cogmaster_sms_profile_id[] = "cogmaster-sms-ntsc-v1";
 static const char k_cogmaster_gg_profile_id[] = "cogmaster-gg-ntsc-v1";
 #endif
+#if defined(LF_HAS_GENEWHIP)
+static const char k_genewhip_profile_id[] = "genewhip-ntsc-v1";
+#endif
 
 typedef enum lf_owner_kind {
   LF_OWNER_SYNTHETIC = 1,
@@ -51,7 +54,8 @@ typedef enum lf_owner_kind {
 #endif
   LF_OWNER_MUHTARI = 3,
   LF_OWNER_GABBABOY = 4,
-  LF_OWNER_COGMASTER = 5
+  LF_OWNER_COGMASTER = 5,
+  LF_OWNER_GENEWHIP = 6
 } lf_owner_kind;
 
 /* One row per profile id. Public entry points validate their arguments in a
@@ -82,6 +86,9 @@ struct lf_instance {
 #endif
 #if defined(LF_HAS_COGMASTER)
   lf_cogmaster_state *cogmaster;
+#endif
+#if defined(LF_HAS_GENEWHIP)
+  lf_genewhip_state *genewhip;
 #endif
 };
 
@@ -774,6 +781,42 @@ static lf_status gabbaboy_restore_snapshot(lf_instance *instance,
 }
 #endif
 
+#if defined(LF_HAS_GENEWHIP)
+static lf_status genewhip_create(const char *profile_id,
+                                 lf_instance *instance) {
+  (void)profile_id;
+  if (instance->allocate != default_allocate ||
+      instance->deallocate != default_deallocate ||
+      instance->allocator_context != NULL) {
+    return LF_UNSUPPORTED;
+  }
+  return lf_genewhip_create(instance->allocate, instance->deallocate,
+                            instance->allocator_context,
+                            &instance->genewhip);
+}
+
+static void genewhip_release(lf_instance *instance) {
+  lf_genewhip_destroy(&instance->genewhip);
+}
+
+static lf_status genewhip_set_input(lf_instance *instance,
+                                    const lf_input *input) {
+  return lf_genewhip_set_input(instance->genewhip, input);
+}
+
+static lf_status genewhip_load(lf_instance *instance,
+                               const lf_load_request *request,
+                               lf_load_result *out) {
+  return lf_genewhip_load(instance->genewhip, request, out);
+}
+
+static lf_status genewhip_advance(lf_instance *instance,
+                                  const lf_run_request *request,
+                                  lf_run_result *out) {
+  return lf_genewhip_advance(instance->genewhip, request, out);
+}
+#endif
+
 #if defined(LF_HAS_COGMASTER)
 static lf_status cogmaster_sms_capability(
     const char *profile_id, const char *configuration_id,
@@ -981,6 +1024,19 @@ static const lf_profile_descriptor k_profile_descriptors[] = {
         .set_input = cogmaster_sms_set_input,
         .load = cogmaster_sms_load,
         .advance = cogmaster_sms_advance,
+    },
+#endif
+#if defined(LF_HAS_GENEWHIP)
+    {
+        .profile_id = k_genewhip_profile_id,
+        .owner_kind = LF_OWNER_GENEWHIP,
+        .query_profile = lf_genewhip_query_profile,
+        .capability = lf_genewhip_capability,
+        .create = genewhip_create,
+        .release = genewhip_release,
+        .set_input = genewhip_set_input,
+        .load = genewhip_load,
+        .advance = genewhip_advance,
     },
 #endif
 };

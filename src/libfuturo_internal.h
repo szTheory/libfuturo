@@ -13,6 +13,10 @@ typedef struct lf_gabbaboy_state lf_gabbaboy_state;
 typedef struct lf_cogmaster_state lf_cogmaster_state;
 #endif
 
+#if defined(LF_HAS_GENEWHIP)
+typedef struct lf_genewhip_state lf_genewhip_state;
+#endif
+
 typedef enum lf_muhtari_profile {
   LF_MUHTARI_PROFILE_NTSC = 0,
   LF_MUHTARI_PROFILE_PAL = 1
@@ -176,6 +180,29 @@ lf_status lf_cogmaster_import_media(lf_cogmaster_state *state,
                                     const char *identity,
                                     const uint8_t *source,
                                     size_t extent_bytes);
+#endif
+
+#if defined(LF_HAS_GENEWHIP)
+lf_status lf_genewhip_query_profile(const char *profile_id,
+                                    const char *configuration_id,
+                                    lf_profile *out);
+lf_status lf_genewhip_capability(const char *profile_id,
+                                 const char *configuration_id,
+                                 lf_capability capability,
+                                 uint32_t *supported);
+lf_status lf_genewhip_create(lf_allocate_fn allocate,
+                             lf_deallocate_fn deallocate,
+                             void *allocator_context,
+                             lf_genewhip_state **out);
+void lf_genewhip_destroy(lf_genewhip_state **owned);
+lf_status lf_genewhip_load(lf_genewhip_state *state,
+                           const lf_load_request *request,
+                           lf_load_result *out);
+lf_status lf_genewhip_set_input(lf_genewhip_state *state,
+                                const lf_input *input);
+lf_status lf_genewhip_advance(lf_genewhip_state *state,
+                              const lf_run_request *request,
+                              lf_run_result *out);
 #endif
 #if defined(LF_MUHTARI_API_REVISION) && LF_MUHTARI_API_REVISION == 8
 lf_status lf_muhtari_get_snapshot_size(lf_muhtari_state *state,
