@@ -15995,7 +15995,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                       basename:nil
                    announcement:NO];
 #if defined(LF_MACOS_HOST_TESTING)
-  if (self.testPanelFlow || self.testCliRetry) {
+  if (self.testPanelFlow || self.testCliRetry || self.testCoreWaveAdmission) {
     @synchronized(self) {
       const NSUInteger createDelta =
           _testInstancesCreated - _testOpenCreateCountBefore;
@@ -16233,9 +16233,6 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         [_window.accessibilityTitle isEqualToString:_window.title];
     _testCoreWaveInvalidAlertPassed = exactInvalidContentAlert;
     _testFlowFailed |= !exactInvalidContentAlert;
-    if (exactInvalidContentAlert) {
-      ++_testErrorsShown;
-    }
     lf_append_test_progress(exactInvalidContentAlert
         ? @"core-wave-admission: invalid-alert=exact,safe,retryable\n"
         : @"core-wave-admission: invalid-alert=failed\n");
