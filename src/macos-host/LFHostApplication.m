@@ -6773,9 +6773,11 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       audio.sourceFormat.channelCount == expectedChannels;
   const BOOL audioFrameMatches = _testCoreWaveAudioFrameValid;
   LFProductionViewCapture capture = {0};
+  // Check exact pixels at the display scale. Reducing the raster to fit the
+  // evidence image can blend a source row with the adjacent letterbox.
   const BOOL viewCaptured = [_gameView
       captureProductionViewForFrame:frame
-               boundedLogicalRaster:YES
+               boundedLogicalRaster:NO
                             result:&capture];
   const BOOL renderedRGBMatches = viewCaptured &&
       lf_compare_production_rgb(&capture, capture.rgbaBytes.bytes, frame,
@@ -6800,9 +6802,13 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       case 3U: captureLabel = @"genesis-sram"; break;
       default: break;
     }
+    LFProductionViewCapture evidenceCapture = {0};
     captureWritten = captureLabel != nil &&
+        [_gameView captureProductionViewForFrame:frame
+                             boundedLogicalRaster:YES
+                                          result:&evidenceCapture] &&
         lf_write_core_wave_production_capture(
-            self.testCoreWaveScreenshotRootPath, captureLabel, &capture,
+            self.testCoreWaveScreenshotRootPath, captureLabel, &evidenceCapture,
             frame.generation);
   }
   const BOOL passed = presentationPassed && captureWritten;
