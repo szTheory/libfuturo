@@ -144,13 +144,14 @@ static void lf_genewhip_fixture_fill_map_band(
                                       UINT32_C(0x00c00000));
 }
 
-/* Emits a lawful original 68000 cartridge: H40 VDP setup, palette probes
+/* Emits a lawful original 68000 cartridge: the selected mode, palette probes
  * driven by both pads' high/low TH reads, and a PSG tone. The selected pad
  * drives the visible backdrop color so either public input port has an
  * independently observable output. The program remains in a polling loop. */
-static size_t lf_build_genewhip_fixture(uint8_t *destination,
-                                        size_t capacity,
-                                        uint32_t visible_port) {
+static size_t lf_build_genewhip_fixture_mode(uint8_t *destination,
+                                             size_t capacity,
+                                             uint32_t visible_port,
+                                             int h32) {
   static const uint16_t map_starts[4] = {
       UINT16_C(0xc000), UINT16_C(0xc380), UINT16_C(0xc700), UINT16_C(0xca80)};
   static const uint16_t map_words[4] = {
@@ -170,7 +171,7 @@ static size_t lf_build_genewhip_fixture(uint8_t *destination,
   int32_t branch_displacement = 0;
 
   if (destination == NULL || capacity < LF_GENEWHIP_FIXTURE_ROM_BYTES ||
-      visible_port > 1U) {
+      visible_port > 1U || (h32 != 0 && h32 != 1)) {
     return 0U;
   }
   memset(destination, 0, capacity);
@@ -192,7 +193,8 @@ static size_t lf_build_genewhip_fixture(uint8_t *destination,
   lf_genewhip_fixture_emit_vdp_register(&emitter, 5U, UINT8_C(0x00));
   lf_genewhip_fixture_emit_vdp_register(
       &emitter, 7U, (uint8_t)(UINT8_C(0x01) | (uint8_t)(visible_port << 4U)));
-  lf_genewhip_fixture_emit_vdp_register(&emitter, 12U, UINT8_C(0x81));
+  lf_genewhip_fixture_emit_vdp_register(
+      &emitter, 12U, h32 != 0 ? UINT8_C(0x00) : UINT8_C(0x81));
   lf_genewhip_fixture_emit_vdp_register(&emitter, 13U, UINT8_C(0x00));
   lf_genewhip_fixture_emit_vdp_register(&emitter, 16U, UINT8_C(0x01));
 
@@ -209,6 +211,27 @@ static size_t lf_build_genewhip_fixture(uint8_t *destination,
       lf_genewhip_fixture_move_w_imm_abs(&emitter, 0U,
                                           UINT32_C(0x00c00000));
     }
+  }
+  if (h32 != 0) {
+    /* Keep a small checker visible after the startup field, including both
+     * horizontal edges used by the independent pixel oracle. */
+    lf_genewhip_fixture_emit_vram_address(&emitter, UINT16_C(0x0000));
+    lf_genewhip_fixture_move_w_imm_abs(&emitter, UINT16_C(0x00f0),
+                                        UINT32_C(0x00c00000));
+    lf_genewhip_fixture_move_w_imm_abs(&emitter, UINT16_C(0x0001),
+                                        UINT32_C(0x00c00000));
+    lf_genewhip_fixture_move_w_imm_abs(&emitter, UINT16_C(0x0001),
+                                        UINT32_C(0x00c00000));
+    lf_genewhip_fixture_move_w_imm_abs(&emitter, UINT16_C(0x0081),
+                                        UINT32_C(0x00c00000));
+    lf_genewhip_fixture_move_w_imm_abs(&emitter, UINT16_C(0x00f0),
+                                        UINT32_C(0x00c00000));
+    lf_genewhip_fixture_move_w_imm_abs(&emitter, UINT16_C(0x0000),
+                                        UINT32_C(0x00c00000));
+    lf_genewhip_fixture_move_w_imm_abs(&emitter, UINT16_C(0x0001),
+                                        UINT32_C(0x00c00000));
+    lf_genewhip_fixture_move_w_imm_abs(&emitter, UINT16_C(0x0179),
+                                        UINT32_C(0x00c00000));
   }
   for (size_t band = 0U; band < 4U; ++band) {
     lf_genewhip_fixture_fill_map_band(&emitter, map_starts[band],
@@ -264,6 +287,20 @@ static size_t lf_build_genewhip_fixture(uint8_t *destination,
     return 0U;
   }
   return LF_GENEWHIP_FIXTURE_ROM_BYTES;
+}
+
+static size_t lf_build_genewhip_fixture(uint8_t *destination,
+                                        size_t capacity,
+                                        uint32_t visible_port) {
+  return lf_build_genewhip_fixture_mode(destination, capacity, visible_port,
+                                         0);
+}
+
+static size_t lf_build_genewhip_h32_fixture(uint8_t *destination,
+                                            size_t capacity,
+                                            uint32_t visible_port) {
+  return lf_build_genewhip_fixture_mode(destination, capacity, visible_port,
+                                         1);
 }
 
 /* Small original 68000 stop fixtures. A linear MOVEQ delay stays within the

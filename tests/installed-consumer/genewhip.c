@@ -382,6 +382,75 @@ static int initial_h32_canvas_is_centered(const uint8_t *video) {
   return nonblack_center != 0U;
 }
 
+static int sustained_h32_side_bands_are_black(const uint8_t *video) {
+  if (video == NULL) {
+    return 0;
+  }
+  for (size_t row = 0U; row < (size_t)LF_GENEWHIP_HEIGHT; ++row) {
+    const uint8_t *pixels = video + row * LF_GENEWHIP_STRIDE;
+    for (size_t x = 0U; x < 32U; ++x) {
+      if (pixels[x * 3U] != 0U || pixels[x * 3U + 1U] != 0U ||
+          pixels[x * 3U + 2U] != 0U) {
+        return 0;
+      }
+    }
+    for (size_t x = 288U; x < (size_t)LF_GENEWHIP_WIDTH; ++x) {
+      if (pixels[x * 3U] != 0U || pixels[x * 3U + 1U] != 0U ||
+          pixels[x * 3U + 2U] != 0U) {
+        return 0;
+      }
+    }
+  }
+  return 1;
+}
+
+static int sustained_h32_active_digest(const uint8_t *video,
+                                       size_t left_inset,
+                                       uint8_t digest[32]) {
+  uint8_t active[(size_t)256U * (size_t)224U * 3U];
+  if (video == NULL || digest == NULL || left_inset > 64U) {
+    return 0;
+  }
+  for (size_t row = 0U; row < (size_t)LF_GENEWHIP_HEIGHT; ++row) {
+    memcpy(active + row * (size_t)256U * 3U,
+           video + row * LF_GENEWHIP_STRIDE + left_inset * 3U,
+           (size_t)256U * 3U);
+  }
+  return lf_sha256_bytes(active, sizeof(active), digest);
+}
+
+static int sustained_h32_active_matches(const uint8_t *video,
+                                        uint32_t visible_port,
+                                        size_t oracle_field,
+                                        size_t left_inset) {
+  uint8_t digest[32] = {0};
+  return visible_port < LF_GENEWHIP_ORACLE_VISIBLE_PORTS &&
+         oracle_field < LF_GENEWHIP_H32_ORACLE_FIELDS &&
+         sustained_h32_active_digest(video, left_inset, digest) &&
+         digest_matches(
+             digest,
+             lf_genewhip_h32_oracle_active_sha256[visible_port][oracle_field]);
+}
+
+static int sustained_h32_edge_samples_match(const uint8_t *video,
+                                            uint32_t visible_port,
+                                            size_t left_inset) {
+  static const size_t edge_x[4] = {0U, 1U, 254U, 255U};
+  uint8_t observed[12];
+  if (video == NULL || visible_port >= LF_GENEWHIP_ORACLE_VISIBLE_PORTS ||
+      left_inset > 64U) {
+    return 0;
+  }
+  for (size_t edge = 0U; edge < 4U; ++edge) {
+    memcpy(observed + edge * 3U,
+           video + (size_t)112U * LF_GENEWHIP_STRIDE +
+               (left_inset + edge_x[edge]) * 3U,
+           3U);
+  }
+  return memcmp(observed, lf_genewhip_h32_oracle_edge_rgb[visible_port],
+                sizeof(observed)) == 0;
+}
+
 static void *test_allocate(void *context, size_t bytes) {
   (void)context;
   return malloc(bytes);
@@ -747,6 +816,101 @@ static int open_public_fixture(uint32_t visible_port, lf_instance **out,
   request.content_size_bytes = rom_size;
   request.configuration_id = "genewhip-va3-ntsc-u-linear";
   return lf_load(*out, &request, &result) == LF_OK && result.loaded == 1U;
+}
+
+static int open_public_h32_fixture(lf_instance **out,
+                                   uint8_t rom[LF_GENEWHIP_FIXTURE_ROM_BYTES]) {
+  const size_t rom_size = lf_build_genewhip_h32_fixture(
+      rom, LF_GENEWHIP_FIXTURE_ROM_BYTES, 0U);
+  lf_load_request request = {.struct_size = sizeof(request)};
+  lf_load_result result = {.struct_size = sizeof(result)};
+  if (out == NULL || rom_size != LF_GENEWHIP_FIXTURE_ROM_BYTES ||
+      lf_create("genewhip-ntsc-v1", NULL, out) != LF_OK || *out == NULL) {
+    return 0;
+  }
+  request.content_data = rom;
+  request.content_size_bytes = rom_size;
+  request.configuration_id = "genewhip-va3-ntsc-u-linear";
+  return lf_load(*out, &request, &result) == LF_OK && result.loaded == 1U;
+}
+
+static int run_public_sustained_h32(lf_genewhip_tap *tap) {
+  uint8_t rom[LF_GENEWHIP_FIXTURE_ROM_BYTES];
+  uint8_t video[LF_GENEWHIP_VIDEO_STORAGE];
+  uint8_t mutated_video[LF_GENEWHIP_VIDEO_STORAGE];
+  int16_t audio[LF_GENEWHIP_AUDIO_STORAGE];
+  lf_instance *instance = NULL;
+  char name[128];
+  const int opened = open_public_h32_fixture(&instance, rom);
+  check(tap, opened, "sustained H32 public fixture creates and loads");
+  if (opened == 0) {
+    if (instance != NULL) {
+      (void)lf_destroy(&instance);
+    }
+    return 0;
+  }
+
+  for (size_t field = 0U; field < 3U; ++field) {
+    lf_input input = {.struct_size = sizeof(input), .buttons = 0U};
+    lf_run_request request = {
+        .struct_size = sizeof(request),
+        .work_units = 1U,
+        .video_data = video,
+        .video_capacity_bytes = LF_GENEWHIP_EXTENT,
+        .video_stride_bytes = LF_GENEWHIP_STRIDE,
+        .audio_data = audio,
+        .audio_capacity_samples = LF_GENEWHIP_AUDIO_CAPACITY,
+    };
+    lf_run_result result = {.struct_size = sizeof(result)};
+    memset(video, LF_GENEWHIP_VIDEO_SENTINEL, sizeof(video));
+    for (size_t sample = 0U; sample < LF_GENEWHIP_AUDIO_STORAGE; ++sample) {
+      audio[sample] = LF_GENEWHIP_AUDIO_SENTINEL;
+    }
+    check(tap, lf_set_input(instance, &input) == LF_OK,
+          "sustained H32 accepts stable guest input");
+    const lf_status advance = lf_advance(instance, &request, &result);
+    check(tap, advance == LF_OK && result.actual_units == 1U &&
+                   result.cumulative_units == (uint64_t)field + 1U &&
+                   result.video_valid == 1U && result.audio_valid == 1U,
+          "sustained H32 public field completes");
+    check(tap, result.video_format == LF_VIDEO_RGB24 &&
+                   result.video_width == LF_GENEWHIP_WIDTH &&
+                   result.video_height == LF_GENEWHIP_HEIGHT &&
+                   result.video_stride_bytes == LF_GENEWHIP_STRIDE &&
+                   result.video_extent_bytes == LF_GENEWHIP_EXTENT,
+          "sustained native H32 retains public 320x224 RGB24 format");
+    check(tap, video_padding_is_intact(video) &&
+                   audio_after_is_intact(audio, result.audio_produced_samples),
+          "sustained H32 preserves row and tail canaries");
+    check(tap, sustained_h32_side_bands_are_black(video),
+          "sustained H32 has 32 black columns on every side row");
+    if (field == 0U) {
+      check(tap, initial_h32_canvas_is_centered(video),
+            "sustained H32 startup field remains centered");
+    } else {
+      const size_t oracle_field = field - 1U;
+      (void)snprintf(name, sizeof(name),
+                     "sustained H32 field %zu matches direct active RGB24",
+                     field);
+      check(tap, sustained_h32_active_matches(video, 0U, oracle_field, 32U),
+            name);
+      (void)snprintf(name, sizeof(name),
+                     "sustained H32 field %zu preserves both edge samples",
+                     field);
+      check(tap, sustained_h32_edge_samples_match(video, 0U, 32U), name);
+      if (field == 2U) {
+        check(tap, !sustained_h32_active_matches(video, 0U, oracle_field,
+                                                  31U),
+              "wrong left inset fails the active-area assertion");
+        memcpy(mutated_video, video, sizeof(mutated_video));
+        mutated_video[(size_t)112U * LF_GENEWHIP_STRIDE + 31U * 3U] = 1U;
+        check(tap, !sustained_h32_side_bands_are_black(mutated_video),
+              "discolored side-band pixel fails the black-band assertion");
+      }
+    }
+  }
+  (void)lf_destroy(&instance);
+  return 1;
 }
 
 static int packed_video_equal(const uint8_t *left, const uint8_t *right) {
@@ -1359,7 +1523,11 @@ int main(void) {
       return EXIT_FAILURE;
     }
   }
+  if (!run_public_sustained_h32(&tap)) {
+    return EXIT_FAILURE;
+  }
   (void)printf("1..%zu\n", tap.index);
+  (void)puts("# genewhip_source_h32: fields=2 native_width=256 public=320x224 active=pinned sidebands=black mutations=detected result=pass");
   return tap.failures == 0U ? EXIT_SUCCESS : EXIT_FAILURE;
 }
 

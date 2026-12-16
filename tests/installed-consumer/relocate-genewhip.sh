@@ -147,7 +147,7 @@ run_isolated_stage genewhip-relocated 480 /bin/bash "$stage_script" \
   "$install_libdir" "$install_datadir"
 printf 'install_seconds=%s\n' "$install_elapsed" >> "$report_tmp"
 cat "$report_tmp"
-printf 'genewhip_relocated: package=relocated profile=genewhip-ntsc-v1 assertions=203 denial=verified mutations=archive,qualification,notice,target private-seam=absent result=pass\n'
+printf 'genewhip_relocated: package=relocated profile=genewhip-ntsc-v1 assertions=226 h32=verified denial=verified mutations=archive,qualification,notice,target private-seam=absent result=pass\n'
 exit 0
 fi
 
@@ -248,7 +248,9 @@ if [[ "${1:-}" == --consumer-stage ]]; then
   if [[ "$passed_rows" != 1 ]] ||
      ! grep -Eq '100% tests passed(, 0 tests failed)? out of 1' \
        "$scratch/consumer-ctest.log" ||
-     ! grep -Fq '1..203' "$scratch/consumer-ctest.log"; then
+     ! grep -Fq '1..226' "$scratch/consumer-ctest.log" ||
+     ! grep -Fq '# genewhip_source_h32: fields=2 native_width=256 public=320x224 active=pinned sidebands=black mutations=detected result=pass' \
+       "$scratch/consumer-ctest.log"; then
     cat "$scratch/consumer-ctest.log" >&2
     echo 'installed Genewhip CTest result or assertion marker was incomplete' >&2
     exit 28

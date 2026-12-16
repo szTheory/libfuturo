@@ -20,11 +20,15 @@ static const uint32_t k_input_scenarios[LF_GENEWHIP_ORACLE_FIELDS] = {
 
 typedef struct lf_genewhip_capture {
   uint32_t width;
+  uint32_t height;
+  uint64_t sequence;
   uint32_t audio_samples;
   uint32_t nonblack_pixels;
   uint32_t unique_colors;
   uint8_t pad_bytes[4];
   uint8_t video_sha256[32];
+  uint8_t active_sha256[32];
+  uint8_t horizontal_edge_rgb[12];
   uint8_t pcm_sha256[32];
 } lf_genewhip_capture;
 
@@ -90,6 +94,43 @@ static int make_frame_digest(const gw_video_field *field,
   return lf_sha256_bytes(frame, sizeof(frame), destination);
 }
 
+static int make_active_digest(const gw_video_field *field,
+                              const uint32_t *pixels,
+                              uint8_t destination[32],
+                              uint8_t horizontal_edge_rgb[12]) {
+  uint8_t frame[(size_t)256U * (size_t)224U * 3U];
+  const size_t pitch_pixels =
+      field == NULL ? 0U : (size_t)field->pitch_bytes / sizeof(uint32_t);
+  if (field == NULL || pixels == NULL || destination == NULL ||
+      field->width != 256U || field->height != 224U ||
+      field->pitch_bytes < field->width * (uint32_t)sizeof(uint32_t) ||
+      field->pitch_bytes % (uint32_t)sizeof(uint32_t) != 0U) {
+    return 0;
+  }
+  for (size_t y = 0U; y < (size_t)field->height; ++y) {
+    for (size_t x = 0U; x < (size_t)field->width; ++x) {
+      const uint32_t pixel = pixels[y * pitch_pixels + x];
+      const size_t offset = (y * (size_t)256U + x) * 3U;
+      frame[offset] = (uint8_t)((pixel >> 16U) & UINT32_C(0xff));
+      frame[offset + 1U] = (uint8_t)((pixel >> 8U) & UINT32_C(0xff));
+      frame[offset + 2U] = (uint8_t)(pixel & UINT32_C(0xff));
+    }
+  }
+  if (horizontal_edge_rgb != NULL) {
+    static const size_t edge_x[4] = {0U, 1U, 254U, 255U};
+    for (size_t edge = 0U; edge < 4U; ++edge) {
+      const uint32_t pixel = pixels[(size_t)112U * pitch_pixels + edge_x[edge]];
+      horizontal_edge_rgb[edge * 3U] =
+          (uint8_t)((pixel >> 16U) & UINT32_C(0xff));
+      horizontal_edge_rgb[edge * 3U + 1U] =
+          (uint8_t)((pixel >> 8U) & UINT32_C(0xff));
+      horizontal_edge_rgb[edge * 3U + 2U] =
+          (uint8_t)(pixel & UINT32_C(0xff));
+    }
+  }
+  return lf_sha256_bytes(frame, sizeof(frame), destination);
+}
+
 static int make_pcm_digest(const int16_t *samples, size_t sample_count,
                            uint8_t destination[32]) {
   uint8_t canonical[LF_GENEWHIP_PCM_BYTES];
@@ -110,7 +151,8 @@ static int capture_native_sequence(uint8_t rom[LF_GENEWHIP_FIXTURE_ROM_BYTES],
                                    uint8_t rom_digest[32],
                                    lf_genewhip_capture captures
                                        [LF_GENEWHIP_ORACLE_FIELDS],
-                                   uint32_t visible_port, int measure) {
+                                   uint32_t visible_port, int h32,
+                                   int measure) {
   gw_config config = {0};
   gw_machine *machine = NULL;
   uint32_t scheduled_buttons = 0U;
@@ -118,10 +160,15 @@ static int capture_native_sequence(uint8_t rom[LF_GENEWHIP_FIXTURE_ROM_BYTES],
   int succeeded = 0;
   const size_t rom_size = rom == NULL
                               ? 0U
-                              : lf_build_genewhip_fixture(
-                                    rom, LF_GENEWHIP_FIXTURE_ROM_BYTES,
-                                    visible_port);
+                              : (h32 != 0
+                                     ? lf_build_genewhip_h32_fixture(
+                                           rom, LF_GENEWHIP_FIXTURE_ROM_BYTES,
+                                           visible_port)
+                                     : lf_build_genewhip_fixture(
+                                           rom, LF_GENEWHIP_FIXTURE_ROM_BYTES,
+                                           visible_port));
   if (rom == NULL || rom_digest == NULL || captures == NULL ||
+      (h32 != 0 && h32 != 1) ||
       rom_size != LF_GENEWHIP_FIXTURE_ROM_BYTES ||
       !lf_sha256_bytes(rom, LF_GENEWHIP_FIXTURE_ROM_BYTES, rom_digest)) {
     if (measure != 0) {
@@ -195,7 +242,8 @@ static int capture_native_sequence(uint8_t rom[LF_GENEWHIP_FIXTURE_ROM_BYTES],
 
     for (uint32_t port = 0U; port < 2U; ++port) {
       const uint32_t port_mask = UINT32_C(0xff) << (port * 8U);
-      const uint32_t desired = k_input_scenarios[index] & port_mask;
+      const uint32_t desired =
+          (h32 != 0 ? 0U : k_input_scenarios[index]) & port_mask;
       const uint32_t previously_scheduled = scheduled_buttons & port_mask;
       if (desired != previously_scheduled) {
         gw_event event = {0};
@@ -238,9 +286,12 @@ static int capture_native_sequence(uint8_t rom[LF_GENEWHIP_FIXTURE_ROM_BYTES],
     }
     status = gw_get_video_field(machine, &field, &pixels);
     if (status != GW_OK || field.sequence != (uint64_t)index ||
-        field.width != (index == 0U ? 256U : 320U) ||
+        field.width != (h32 != 0 ? 256U : (index == 0U ? 256U : 320U)) ||
         field.dropped != 0U ||
-        !make_frame_digest(&field, pixels, captures[index].video_sha256)) {
+        !make_frame_digest(&field, pixels, captures[index].video_sha256) ||
+        (h32 != 0 &&
+         !make_active_digest(&field, pixels, captures[index].active_sha256,
+                             captures[index].horizontal_edge_rgb))) {
       if (measure != 0) {
         (void)fprintf(stderr,
                       "field %zu video failed: status=%u width=%u height=%u seq=%llu dropped=%llu pixels=%p\n",
@@ -251,6 +302,8 @@ static int capture_native_sequence(uint8_t rom[LF_GENEWHIP_FIXTURE_ROM_BYTES],
       goto done;
     }
     captures[index].width = field.width;
+    captures[index].height = field.height;
+    captures[index].sequence = field.sequence;
     {
       uint32_t colors[64] = {0U};
       for (size_t y = 0U; y < (size_t)field.height; ++y) {
@@ -687,7 +740,8 @@ static int run_measurement(void) {
   lf_genewhip_capture captures[LF_GENEWHIP_ORACLE_FIELDS];
   for (uint32_t visible_port = 0U; visible_port < LF_GENEWHIP_VISIBLE_PORTS;
        ++visible_port) {
-    if (!capture_native_sequence(rom, rom_digest, captures, visible_port, 1)) {
+    if (!capture_native_sequence(rom, rom_digest, captures, visible_port, 0,
+                                 1)) {
       (void)fputs("native measurement failed\n", stderr);
       return 1;
     }
@@ -712,6 +766,103 @@ static int run_measurement(void) {
   return 0;
 }
 
+static int run_h32_measurement(void) {
+  uint8_t rom[LF_GENEWHIP_FIXTURE_ROM_BYTES];
+  uint8_t rom_digest[32];
+  char rom_hex[65];
+  lf_genewhip_capture captures[LF_GENEWHIP_ORACLE_FIELDS];
+  for (uint32_t visible_port = 0U; visible_port < LF_GENEWHIP_VISIBLE_PORTS;
+       ++visible_port) {
+    if (!capture_native_sequence(rom, rom_digest, captures, visible_port, 1,
+                                 1)) {
+      (void)fputs("native H32 measurement failed\n", stderr);
+      return 1;
+    }
+    digest_to_hex(rom_digest, rom_hex);
+    (void)printf("H32 PORT %u ROM %s\n", visible_port, rom_hex);
+    for (size_t index = 0U; index < (size_t)LF_GENEWHIP_ORACLE_FIELDS;
+         ++index) {
+      char active_hex[65];
+      digest_to_hex(captures[index].active_sha256, active_hex);
+      (void)printf("H32 FIELD %zu width=%u nonblack=%u colors=%u active=%s edges=%02x%02x%02x,%02x%02x%02x,%02x%02x%02x,%02x%02x%02x\n",
+                   index, captures[index].width,
+                   captures[index].nonblack_pixels,
+                   captures[index].unique_colors, active_hex,
+                   captures[index].horizontal_edge_rgb[0],
+                   captures[index].horizontal_edge_rgb[1],
+                   captures[index].horizontal_edge_rgb[2],
+                   captures[index].horizontal_edge_rgb[3],
+                   captures[index].horizontal_edge_rgb[4],
+                   captures[index].horizontal_edge_rgb[5],
+                   captures[index].horizontal_edge_rgb[6],
+                   captures[index].horizontal_edge_rgb[7],
+                   captures[index].horizontal_edge_rgb[8],
+                   captures[index].horizontal_edge_rgb[9],
+                   captures[index].horizontal_edge_rgb[10],
+                   captures[index].horizontal_edge_rgb[11]);
+    }
+  }
+  return 0;
+}
+
+static int run_h32_reference_tests(lf_genewhip_tap *tap) {
+  uint8_t rom[LF_GENEWHIP_FIXTURE_ROM_BYTES];
+  uint8_t rom_digest[32];
+  lf_genewhip_capture captures[LF_GENEWHIP_ORACLE_FIELDS];
+  char name[128];
+  for (uint32_t visible_port = 0U;
+       visible_port < LF_GENEWHIP_VISIBLE_PORTS; ++visible_port) {
+    if (!capture_native_sequence(rom, rom_digest, captures, visible_port, 1,
+                                 0)) {
+      check(tap, 0, "direct H32 native sequence reaches complete fields");
+      return 0;
+    }
+    (void)snprintf(name, sizeof(name),
+                   "H32 port %u emitted fixture digest matches pin",
+                   visible_port);
+    check(tap, digest_matches(
+                   rom_digest,
+                   lf_genewhip_h32_oracle_rom_sha256[visible_port]),
+          name);
+    for (size_t offset = 0U; offset < (size_t)LF_GENEWHIP_H32_ORACLE_FIELDS;
+         ++offset) {
+      const size_t field = offset + 1U;
+      (void)snprintf(name, sizeof(name),
+                     "H32 port %u field %zu is native 256x224 sequence",
+                     visible_port, field);
+      check(tap, captures[field].width == 256U &&
+                     captures[field].height == 224U &&
+                     captures[field].sequence == (uint64_t)field,
+            name);
+      (void)snprintf(name, sizeof(name),
+                     "H32 port %u field %zu contains nonuniform guest art",
+                     visible_port, field);
+      check(tap, captures[field].unique_colors >= 2U, name);
+      (void)snprintf(name, sizeof(name),
+                     "H32 port %u field %zu active RGB24 digest matches",
+                     visible_port, field);
+      check(tap, digest_matches(
+                     captures[field].active_sha256,
+                     lf_genewhip_h32_oracle_active_sha256[visible_port][offset]),
+            name);
+      (void)snprintf(name, sizeof(name),
+                     "H32 port %u field %zu horizontal-edge samples match",
+                     visible_port, field);
+      check(tap, memcmp(captures[field].horizontal_edge_rgb,
+                        lf_genewhip_h32_oracle_edge_rgb[visible_port],
+                        sizeof(captures[field].horizontal_edge_rgb)) == 0,
+            name);
+    }
+    (void)snprintf(name, sizeof(name),
+                   "H32 port %u successive post-startup artwork is stable",
+                   visible_port);
+    check(tap, digest_matches(captures[1].active_sha256,
+                              captures[2].active_sha256),
+          name);
+  }
+  return tap->failures == 0U;
+}
+
 static int run_reference_tests(void) {
   uint8_t rom[LF_GENEWHIP_FIXTURE_ROM_BYTES];
   uint8_t rom_digest[32];
@@ -719,14 +870,17 @@ static int run_reference_tests(void) {
   lf_genewhip_tap tap = {0};
   const size_t total_tests =
       (size_t)LF_GENEWHIP_VISIBLE_PORTS *
-      (1U + (size_t)LF_GENEWHIP_ORACLE_FIELDS * 5U + 5U) + 9U + 4U;
+      (1U + (size_t)LF_GENEWHIP_ORACLE_FIELDS * 5U + 5U) + 9U + 4U +
+      (size_t)LF_GENEWHIP_VISIBLE_PORTS *
+          (1U + (size_t)LF_GENEWHIP_H32_ORACLE_FIELDS * 4U + 1U);
   (void)printf("1..%zu\n", total_tests);
   tap.index = 0U;
   tap.failures = 0U;
   for (uint32_t visible_port = 0U; visible_port < LF_GENEWHIP_VISIBLE_PORTS;
        ++visible_port) {
     char name[112];
-    if (!capture_native_sequence(rom, rom_digest, captures, visible_port, 0)) {
+    if (!capture_native_sequence(rom, rom_digest, captures, visible_port, 0,
+                                 0)) {
       (void)printf("not ok %zu - direct native port %u reaches all fields\n",
                    tap.index + 1U, visible_port);
       return 1;
@@ -830,16 +984,23 @@ static int run_reference_tests(void) {
             name);
     }
   }
+  if (!run_h32_reference_tests(&tap)) {
+    return 1;
+  }
   if (!run_native_halt_probes(&tap, 0)) {
     return 1;
   }
   if (!run_native_loss_probe(&tap, 0)) {
     return 1;
   }
+  (void)puts("# genewhip_reference_h32: ports=2 fields=2 width=256 active=pinned edges=pinned nonuniform=yes result=pass");
   return tap.failures == 0U && tap.index == total_tests ? 0 : 1;
 }
 
 int main(int argc, char **argv) {
+  if (argc == 2 && strcmp(argv[1], "--h32-measure") == 0) {
+    return run_h32_measurement();
+  }
   if (argc == 2 && strcmp(argv[1], "--stop-measure") == 0) {
     return run_native_halt_probes(NULL, 1) ? 0 : 1;
   }

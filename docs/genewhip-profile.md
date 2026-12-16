@@ -37,6 +37,13 @@ ordinary package.
 The installed consumer links through `libfuturo::libfuturo` and the colocated
 `Genewhip::core` archive from a moved SDK. The package config checks archive,
 publisher qualification and notice digests before exposing the public target.
-This profile has no battery SRAM API in its qualification. Sustained H32 pixel
-placement, SRAM, app admission and hosted/native release gates remain outside
-this phase.
+The generated sustained-H32 qualification keeps VDP register 12 in H32 mode
+and draws a small nonuniform sprite pattern after display setup. The direct
+native reference pins the ROM, two consecutive 256 by 224 active-region RGB24
+digests, and samples near both horizontal edges. The public source and moved
+SDK consumers require each active region at columns 32 through 287, black
+columns 0 through 31 and 288 through 319 on every row, and intact output
+canaries. A shifted inset and a painted side-band pixel are negative controls.
+
+This profile has no battery SRAM API in this qualification. SRAM, app admission
+and hosted/native release gates remain separate work.
