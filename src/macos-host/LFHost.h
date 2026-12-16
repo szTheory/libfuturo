@@ -39,6 +39,8 @@ typedef NS_ENUM(NSInteger, LFHostProfileKind) {
   LFHostProfileKindSMS = 5,
   LFHostProfileKindGameGear = 6,
   LFHostProfileKindGenesis = 7,
+  LFHostProfileKindColecoVision = 8,
+  LFHostProfileKindAtari2600 = 9,
 };
 typedef LFAudioOutput *_Nullable (^LFHostAudioOutputFactory)(
     uint32_t channelCount, size_t maximumScalarCapacity);
@@ -92,7 +94,36 @@ typedef NS_ENUM(NSInteger, LFHostSessionErrorCode) {
   LFHostSessionErrorPlaybackStopped = 12,
   LFHostSessionErrorContentExtent = 13,
   LFHostSessionErrorContentChanged = 14,
+  LFHostSessionErrorColecoFirmwareMissing = 15,
+  LFHostSessionErrorColecoFirmwareExtent = 16,
+  LFHostSessionErrorColecoCartridgeExtent = 17,
 };
+
+#if defined(LF_HOST_COLECOLOCO)
+/* Reads an original 8 KiB firmware image through the bounded content reader. */
+FOUNDATION_EXPORT NSData *_Nullable LFHostReadColecoVisionFirmwareAtPath(
+    NSString *path, NSError *_Nullable *_Nullable error);
+/* Builds the provider's in-memory CVB1 transport envelope from already-read
+   immutable bytes. The public libfuturo load request remains single-span. */
+FOUNDATION_EXPORT NSData *_Nullable LFHostBuildColecoVisionBundle(
+    NSData *firmwareBytes, NSData *cartridgeBytes,
+    NSError *_Nullable *_Nullable error);
+/* Opens a selected .col path with a prepared CVB1 envelope; does not re-read
+   the source cartridge. */
+FOUNDATION_EXPORT BOOL LFHostColecoVisionBundleIsValid(NSData *bundleBytes);
+typedef void (^LFHostColecoVisionReplacementHandler)(NSData *bundleBytes);
+/* App-level seam: the cart is read and CVB1 prepared before the replacement
+   handler can finalize recording or retire the active session. */
+FOUNDATION_EXPORT BOOL LFHostApplicationPreflightColecoVisionOpen(
+    NSData *_Nullable firmwareBytes, NSString *cartPath,
+    LFHostColecoVisionReplacementHandler _Nullable replacementHandler,
+    NSData *_Nullable *_Nullable preparedBundle,
+    NSError *_Nullable *_Nullable error);
+#if defined(LF_MACOS_HOST_TESTING)
+FOUNDATION_EXPORT int LFHostRunColecoVisionAdmissionTest(
+    NSString *firmwarePath, NSString *cartridgePath);
+#endif
+#endif
 
 /* The file-read and resource messages used by the content-open alert. */
 FOUNDATION_EXPORT NSString *_Nullable LFHostContentOpenAlertMessage(
@@ -156,6 +187,11 @@ FOUNDATION_EXPORT NSString *_Nullable LFHostFailureStageForOpenError(
 /* Select one of the dual-profile routes from a bounded immutable file read. */
 - (void)openSelectedContentAtPath:(NSString *)path
                        completion:(LFHostCompletion)completion;
+#if defined(LF_HOST_COLECOLOCO)
+- (void)openColecoVisionBundleAtPath:(NSString *)path
+                         bundleBytes:(NSData *)bundleBytes
+                          completion:(LFHostCompletion)completion;
+#endif
 - (void)openSelectedContentAtPath:(NSString *)path
                      genesisSRAM:(BOOL)genesisSRAM
                        completion:(LFHostCompletion)completion;

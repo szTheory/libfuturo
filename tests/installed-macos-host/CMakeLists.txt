@@ -306,6 +306,22 @@ if(LF_HOST_CORE_WAVE)
   target_compile_definitions(installed_macos_host PRIVATE LF_HOST_CORE_WAVE=1)
 endif()
 lf_macos_host_enable_experimental_nes(installed_macos_host)
+lf_macos_host_enable_wave2(installed_macos_host)
+if(LF_HOST_COLECOLOCO)
+  target_sources(installed_macos_host PRIVATE
+    LFHostColecoVisionTests.m LFHostVideoProbe.m)
+endif()
+if(BUILD_TESTING AND LF_HOST_COLECOLOCO)
+  foreach(fixture LF_COLECOLOCO_TEST_FIRMWARE LF_COLECOLOCO_TEST_CART)
+    if(NOT EXISTS "${${fixture}}")
+      message(FATAL_ERROR "${fixture} must point to the generated ColecoVision fixture")
+    endif()
+  endforeach()
+  add_test(NAME colecoloco_player_admission
+    COMMAND "$<TARGET_FILE:installed_macos_host>" --test-colecoloco-admission
+      "${LF_COLECOLOCO_TEST_FIRMWARE}" "${LF_COLECOLOCO_TEST_CART}")
+  set_tests_properties(colecoloco_player_admission PROPERTIES TIMEOUT 20)
+endif()
 if(LF_HOST_DUAL_PROFILE)
   target_compile_definitions(installed_macos_host PRIVATE
     LF_HOST_DUAL_PROFILE=1)
@@ -369,6 +385,7 @@ if(LF_HOST_CORE_WAVE)
   target_compile_definitions(${_lf_product_target} PRIVATE LF_HOST_CORE_WAVE=1)
 endif()
 lf_macos_host_enable_experimental_nes(${_lf_product_target})
+lf_macos_host_enable_wave2(${_lf_product_target})
 if(LF_HOST_DUAL_PROFILE)
   target_compile_definitions(${_lf_product_target} PRIVATE
     LF_HOST_DUAL_PROFILE=1)
@@ -407,6 +424,16 @@ if(LF_HOST_CORE_WAVE)
   target_compile_definitions(host_tracer PRIVATE LF_HOST_CORE_WAVE=1)
 endif()
 lf_macos_host_enable_experimental_nes(host_tracer)
+lf_macos_host_enable_wave2(host_tracer)
+if(BUILD_TESTING AND LF_HOST_TWENTYSIXHUNDO)
+  if(NOT EXISTS "${LF_TWENTYSIXHUNDO_TEST_CART}")
+    message(FATAL_ERROR "LF_TWENTYSIXHUNDO_TEST_CART must point to the generated Atari 2600 fixture")
+  endif()
+  add_test(NAME atari2600_player_admission
+    COMMAND "$<TARGET_FILE:host_tracer>" --atari2600-admission
+      "${LF_TWENTYSIXHUNDO_TEST_CART}")
+  set_tests_properties(atari2600_player_admission PROPERTIES TIMEOUT 20)
+endif()
 if(LF_HOST_DUAL_PROFILE)
   target_compile_definitions(host_tracer PRIVATE LF_HOST_DUAL_PROFILE=1)
 endif()
@@ -693,6 +720,7 @@ add_executable(host_input_session
   "${LF_MACOS_HOST_AUDIO_OUTPUT_SOURCE}")
 target_compile_definitions(host_input_session PRIVATE LF_HOST_SESSION_TESTING=1)
 lf_macos_host_enable_experimental_nes(host_input_session)
+lf_macos_host_enable_wave2(host_input_session)
 if(LF_HOST_DUAL_PROFILE)
   target_compile_definitions(host_input_session PRIVATE LF_HOST_DUAL_PROFILE=1)
 endif()
@@ -868,7 +896,7 @@ if(BUILD_TESTING)
     add_test(NAME product_bundle_boundary
       COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/check-product-boundary.py"
-        --profile "$<IF:$<BOOL:${LF_HOST_CORE_WAVE}>,core-wave,$<IF:$<BOOL:${LF_HOST_EXPERIMENTAL_NES}>,nes-experimental,api7>>"
+        --profile "${LF_HOST_PRODUCT_CHECK_PROFILE}"
         --bundle "$<TARGET_BUNDLE_DIR:libfuturo_player>"
         --compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json"
         ${_lf_checkout_root_arg}
@@ -876,7 +904,7 @@ if(BUILD_TESTING)
     add_test(NAME product_bundle_boundary_controls
       COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/check-product-boundary.py"
-        --profile "$<IF:$<BOOL:${LF_HOST_CORE_WAVE}>,core-wave,$<IF:$<BOOL:${LF_HOST_EXPERIMENTAL_NES}>,nes-experimental,api7>>"
+        --profile "${LF_HOST_PRODUCT_CHECK_PROFILE}"
         --bundle "$<TARGET_BUNDLE_DIR:libfuturo_player>"
         --compile-commands "${CMAKE_BINARY_DIR}/compile_commands.json"
         ${_lf_checkout_root_arg}

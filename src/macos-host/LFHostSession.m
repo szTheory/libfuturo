@@ -4,6 +4,12 @@
 #import "LFAudioOutput.h"
 #import "LFHostBatterySave.h"
 #import "LFHostCapture.h"
+#if defined(LF_HOST_COLECOLOCO)
+#include "colecoloco_adapter.h"
+#endif
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+#include "twentysixhundo_adapter.h"
+#endif
 #if defined(LF_HOST_SESSION_TESTING)
 #import "LFHostSessionTesting.h"
 #endif
@@ -76,6 +82,17 @@ NSString *LFHostContentOpenAlertMessage(NSError *error, BOOL experimentalNES) {
         coreResourceFailure))) {
     return @"The player could not allocate the resources needed to open this file. Close other apps and try again.";
   }
+#if defined(LF_HOST_COLECOLOCO)
+  if (error.code == LFHostSessionErrorColecoFirmwareMissing) {
+    return @"Choose an 8 KiB ColecoVision firmware file from File > Choose ColecoVision Firmware… before opening a .col cartridge.";
+  }
+  if (error.code == LFHostSessionErrorColecoFirmwareExtent) {
+    return @"The selected ColecoVision firmware must be exactly 8 KiB. Choose a complete firmware file and try again.";
+  }
+  if (error.code == LFHostSessionErrorColecoCartridgeExtent) {
+    return @"The selected ColecoVision cartridge must be a flat 8, 16, 24, or 32 KiB .col image.";
+  }
+#endif
   if (experimentalNES) {
     switch (error.code) {
       case LFHostSessionErrorContentExtent:
@@ -165,6 +182,126 @@ static NSError *lf_session_content_read_error(NSError *underlyingError,
                           @"The selected content is invalid or unavailable.",
                           nil, underlyingError);
 }
+
+#if defined(LF_HOST_COLECOLOCO)
+NSData *LFHostReadColecoVisionFirmwareAtPath(NSString *path,
+                                             NSError **error) {
+  if (error != NULL) {
+    *error = nil;
+  }
+  if (path.length == 0U) {
+    if (error != NULL) {
+      *error = lf_session_error(
+          LFHostSessionErrorColecoFirmwareMissing,
+          @"ColecoVision firmware has not been selected.", nil, nil);
+    }
+    return nil;
+  }
+  LFContentReader *reader = [[LFContentReader alloc] init];
+  NSError *readerError = nil;
+  NSData *bytes = [reader readAtPath:path
+                        maximumBytes:LF_COLECO_FIRMWARE_BYTES
+                               error:&readerError];
+  if (bytes == nil) {
+    if (error != NULL) {
+      *error = readerError.code == LFContentReaderErrorTooLarge
+          ? lf_session_error(
+                LFHostSessionErrorColecoFirmwareExtent,
+                @"ColecoVision firmware must be exactly 8 KiB.", nil,
+                readerError)
+          : lf_session_content_read_error(readerError, NO);
+    }
+    return nil;
+  }
+  if (bytes.length != LF_COLECO_FIRMWARE_BYTES) {
+    if (error != NULL) {
+      *error = lf_session_error(
+          LFHostSessionErrorColecoFirmwareExtent,
+          @"ColecoVision firmware must be exactly 8 KiB.", nil, nil);
+    }
+    return nil;
+  }
+  return [bytes copy];
+}
+
+NSData *LFHostBuildColecoVisionBundle(NSData *firmwareBytes,
+                                      NSData *cartridgeBytes,
+                                      NSError **error) {
+  if (error != NULL) {
+    *error = nil;
+  }
+  if (firmwareBytes == nil ||
+      firmwareBytes.length != LF_COLECO_FIRMWARE_BYTES) {
+    if (error != NULL) {
+      const LFHostSessionErrorCode code = firmwareBytes == nil
+          ? LFHostSessionErrorColecoFirmwareMissing
+          : LFHostSessionErrorColecoFirmwareExtent;
+      *error = lf_session_error(
+          code, code == LFHostSessionErrorColecoFirmwareMissing
+                    ? @"ColecoVision firmware has not been selected."
+                    : @"ColecoVision firmware must be exactly 8 KiB.",
+          nil, nil);
+    }
+    return nil;
+  }
+  if (cartridgeBytes == nil ||
+      !lf_coleco_cart_size_supported(cartridgeBytes.length)) {
+    if (error != NULL) {
+      *error = lf_session_error(
+          LFHostSessionErrorColecoCartridgeExtent,
+          @"The selected ColecoVision cartridge has an unsupported size.",
+          nil, nil);
+    }
+    return nil;
+  }
+  const NSUInteger totalBytes = LF_COLECO_BUNDLE_HEADER_BYTES +
+      firmwareBytes.length + cartridgeBytes.length;
+  NSMutableData *bundle = [NSMutableData dataWithLength:totalBytes];
+  if (bundle == nil) {
+    if (error != NULL) {
+      *error = lf_session_error(
+          LFHostSessionErrorContentAllocation,
+          @"The ColecoVision content could not be prepared.", nil, nil);
+    }
+    return nil;
+  }
+  uint8_t *bytes = bundle.mutableBytes;
+  memcpy(bytes, "CVB1", 4U);
+  const uint32_t firmwareLength = (uint32_t)firmwareBytes.length;
+  const uint32_t cartridgeLength = (uint32_t)cartridgeBytes.length;
+  for (size_t index = 0U; index < 4U; ++index) {
+    bytes[4U + index] = (uint8_t)(firmwareLength >> (index * 8U));
+    bytes[8U + index] = (uint8_t)(cartridgeLength >> (index * 8U));
+  }
+  memcpy(bytes + LF_COLECO_BUNDLE_HEADER_BYTES,
+         firmwareBytes.bytes, firmwareBytes.length);
+  memcpy(bytes + LF_COLECO_BUNDLE_HEADER_BYTES + firmwareBytes.length,
+         cartridgeBytes.bytes, cartridgeBytes.length);
+  return [bundle copy];
+}
+
+BOOL LFHostColecoVisionBundleIsValid(NSData *bundleBytes) {
+  if (bundleBytes == nil ||
+      bundleBytes.length < LF_COLECO_BUNDLE_HEADER_BYTES ||
+      bundleBytes.length > LF_COLECO_MAX_CONTENT_BYTES) {
+    return NO;
+  }
+  const uint8_t *bytes = bundleBytes.bytes;
+  if (memcmp(bytes, "CVB1", 4U) != 0) {
+    return NO;
+  }
+  const uint32_t firmwareLength = (uint32_t)bytes[4U] |
+      ((uint32_t)bytes[5U] << 8U) | ((uint32_t)bytes[6U] << 16U) |
+      ((uint32_t)bytes[7U] << 24U);
+  const uint32_t cartridgeLength = (uint32_t)bytes[8U] |
+      ((uint32_t)bytes[9U] << 8U) | ((uint32_t)bytes[10U] << 16U) |
+      ((uint32_t)bytes[11U] << 24U);
+  return firmwareLength == LF_COLECO_FIRMWARE_BYTES &&
+      lf_coleco_cart_size_supported(cartridgeLength) &&
+      bundleBytes.length == LF_COLECO_BUNDLE_HEADER_BYTES +
+          (NSUInteger)firmwareLength + (NSUInteger)cartridgeLength;
+}
+#endif
 
 typedef NS_ENUM(NSUInteger, LFHostAdvanceOutcome) {
   LFHostAdvanceRejected,
@@ -314,6 +451,20 @@ static const LFHostCoreWaveProfileContract kLFHostCoreWaveContracts[] = {
      LF_VIDEO_RGB24, 320U, 224U, 3U, 48000U, 1U, 2U,
      LF_AUDIO_S16_NATIVE, LF_AUDIO_INTERLEAVED, 65536U, 53693175U, 896040U,
      (size_t)4194304U},
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+    {LFHostProfileKindAtari2600, LF_TWENTYSIXHUNDO_PROFILE_ID, "twentysixhundo",
+     LF_TWENTYSIXHUNDO_CONFIGURATION_ID, LF_TWENTYSIXHUNDO_INPUT_MASK, 1U,
+     LF_VIDEO_RGB24, 160U, 192U, 3U, 48000U, 1U, 1U,
+     LF_AUDIO_S16_NATIVE, LF_AUDIO_INTERLEAVED, 802U, 3579545U, 59736U,
+     (size_t)8192U},
+#endif
+#if defined(LF_HOST_COLECOLOCO)
+    {LFHostProfileKindColecoVision, LF_COLECO_PROFILE_ID, "colecoloco",
+     LF_COLECO_CONFIGURATION_ID, UINT32_C(0x000000F3), 1U,
+     LF_VIDEO_RGB24, 256U, 192U, 3U, 48000U, 1U, 1U,
+     LF_AUDIO_S16_NATIVE, LF_AUDIO_INTERLEAVED, 802U, 3579545U, 59736U,
+     (size_t)LF_COLECO_MAX_CONTENT_BYTES},
+#endif
 };
 
 static const LFHostCoreWaveProfileContract *
@@ -404,6 +555,16 @@ static BOOL lf_is_bounded_68000_image(NSData *content) {
 }
 
 static size_t lf_selected_content_limit(NSString *path) {
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+  if (lf_path_has_suffix(path, @"a26")) {
+    return 8192U;
+  }
+#endif
+#if defined(LF_HOST_COLECOLOCO)
+  if (lf_path_has_suffix(path, @"col")) {
+    return (size_t)LF_COLECO_MAX_CONTENT_BYTES;
+  }
+#endif
   if (lf_path_has_suffix(path, @"md") ||
       lf_path_has_suffix(path, @"gen") ||
       lf_path_has_suffix(path, @"bin")) {
@@ -430,6 +591,23 @@ static LFHostProfileKind lf_profile_kind_for_content(NSData *content,
     const size_t size = content.length;
     return size >= 4U && memcmp(bytes, "NES\x1a", 4U) == 0
                ? LFHostProfileKindNES
+               : LFHostProfileKindUnknown;
+#else
+    return LFHostProfileKindUnknown;
+#endif
+  }
+  if (lf_path_has_suffix(path, @"a26")) {
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+    return content.length == 8192U ? LFHostProfileKindAtari2600
+                                    : LFHostProfileKindUnknown;
+#else
+    return LFHostProfileKindUnknown;
+#endif
+  }
+  if (lf_path_has_suffix(path, @"col")) {
+#if defined(LF_HOST_COLECOLOCO)
+    return LFHostColecoVisionBundleIsValid(content)
+               ? LFHostProfileKindColecoVision
                : LFHostProfileKindUnknown;
 #else
     return LFHostProfileKindUnknown;
@@ -753,6 +931,10 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
       return @"cogmaster-gg-ntsc-v1";
     case LFHostProfileKindGenesis:
       return @"genewhip-ntsc-v1";
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+    case LFHostProfileKindAtari2600:
+      return @LF_TWENTYSIXHUNDO_PROFILE_ID;
+#endif
     default:
       return @"auto";
   }
@@ -2080,6 +2262,22 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
      expectedContentDigest:(NSString *)expectedContentDigest
   expectedConfigurationID:(NSString *)expectedConfigurationID
                 completion:(LFHostCompletion)completion {
+  [self openContentAtPath:path
+      selectProfileFromContent:selectProfileFromContent
+                   genesisSRAM:genesisSRAM
+          expectedContentDigest:expectedContentDigest
+       expectedConfigurationID:expectedConfigurationID
+               preloadedContent:nil
+                     completion:completion];
+}
+
+- (void)openContentAtPath:(NSString *)path
+   selectProfileFromContent:(BOOL)selectProfileFromContent
+              genesisSRAM:(BOOL)genesisSRAM
+     expectedContentDigest:(NSString *)expectedContentDigest
+  expectedConfigurationID:(NSString *)expectedConfigurationID
+          preloadedContent:(NSData *)preloadedContent
+                completion:(LFHostCompletion)completion {
   BOOL canOpen = NO;
   @synchronized(self) {
     canOpen = path.length > 0U && !_stopping && !_opening && !_opened;
@@ -2157,10 +2355,11 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
       const size_t maximumContentBytes = 1048704U;
 #endif
 #endif
-      contentBytes = [self->_contentReader
-          readAtPath:path
-        maximumBytes:maximumContentBytes
-               error:&readerError];
+      contentBytes = preloadedContent != nil
+          ? [preloadedContent copy]
+          : [self->_contentReader readAtPath:path
+                                maximumBytes:maximumContentBytes
+                                       error:&readerError];
       if (contentBytes == nil) {
 #if defined(LF_HOST_EXPERIMENTAL_NES)
         const BOOL experimentalNES = nesExtension;
@@ -2669,6 +2868,30 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
                        completion:(LFHostCompletion)completion {
   [self openSelectedContentAtPath:path genesisSRAM:NO completion:completion];
 }
+
+#if defined(LF_HOST_COLECOLOCO)
+- (void)openColecoVisionBundleAtPath:(NSString *)path
+                         bundleBytes:(NSData *)bundleBytes
+                          completion:(LFHostCompletion)completion {
+  if (!lf_path_has_suffix(path, @"col") ||
+      !LFHostColecoVisionBundleIsValid(bundleBytes)) {
+    [self deliverOpenCompletion:completion
+                        success:NO
+                          error:lf_session_error(
+                                    LFHostSessionErrorColecoCartridgeExtent,
+                                    @"The selected ColecoVision cartridge is not a complete CVB1 bundle.",
+                                    nil, nil)];
+    return;
+  }
+  [self openContentAtPath:path
+      selectProfileFromContent:YES
+                   genesisSRAM:NO
+          expectedContentDigest:nil
+       expectedConfigurationID:nil
+               preloadedContent:bundleBytes
+                     completion:completion];
+}
+#endif
 
 - (void)startSteadyUpdatesWithCompletion:(LFHostCompletion)completion {
   dispatch_async(_queue, ^{

@@ -1,6 +1,13 @@
 #include <libfuturo/libfuturo.h>
 
 #include "libfuturo_internal.h"
+#if defined(LF_HAS_COLECOLOCO)
+#include "colecoloco_adapter.h"
+#endif
+
+#if defined(LF_HAS_TWENTYSIXHUNDO)
+#include "twentysixhundo_adapter.h"
+#endif
 
 #include <stdlib.h>
 #include <string.h>
@@ -55,7 +62,9 @@ typedef enum lf_owner_kind {
   LF_OWNER_MUHTARI = 3,
   LF_OWNER_GABBABOY = 4,
   LF_OWNER_COGMASTER = 5,
-  LF_OWNER_GENEWHIP = 6
+  LF_OWNER_GENEWHIP = 6,
+  LF_OWNER_COLECOLOCO = 7,
+  LF_OWNER_TWENTYSIXHUNDO = 8
 } lf_owner_kind;
 
 /* One row per profile id. Public entry points validate their arguments in a
@@ -89,6 +98,12 @@ struct lf_instance {
 #endif
 #if defined(LF_HAS_GENEWHIP)
   lf_genewhip_state *genewhip;
+#endif
+#if defined(LF_HAS_COLECOLOCO)
+  lf_colecoloco_state *colecoloco;
+#endif
+#if defined(LF_HAS_TWENTYSIXHUNDO)
+  lf_twentysixhundo_state *twentysixhundo;
 #endif
 };
 
@@ -781,6 +796,74 @@ static lf_status gabbaboy_restore_snapshot(lf_instance *instance,
 }
 #endif
 
+#if defined(LF_HAS_TWENTYSIXHUNDO)
+static lf_status twentysixhundo_create(const char *profile_id,
+                                       lf_instance *instance) {
+  if (instance->allocate != default_allocate ||
+      instance->deallocate != default_deallocate ||
+      instance->allocator_context != NULL) {
+    return LF_UNSUPPORTED;
+  }
+  return lf_twentysixhundo_create(profile_id, instance->allocate,
+                                  instance->deallocate, instance->allocator_context,
+                                  &instance->twentysixhundo);
+}
+
+static void twentysixhundo_release(lf_instance *instance) {
+  lf_twentysixhundo_destroy(&instance->twentysixhundo);
+}
+
+static lf_status twentysixhundo_set_input(lf_instance *instance,
+                                         const lf_input *input) {
+  return lf_twentysixhundo_set_input(instance->twentysixhundo, input);
+}
+
+static lf_status twentysixhundo_load(lf_instance *instance,
+                                     const lf_load_request *request,
+                                     lf_load_result *out) {
+  return lf_twentysixhundo_load(instance->twentysixhundo, request, out);
+}
+
+static lf_status twentysixhundo_advance(lf_instance *instance,
+                                        const lf_run_request *request,
+                                        lf_run_result *out) {
+  return lf_twentysixhundo_advance(instance->twentysixhundo, request, out);
+}
+#endif
+
+#if defined(LF_HAS_COLECOLOCO)
+static lf_status colecoloco_create(const char *profile_id, lf_instance *instance) {
+  (void)profile_id;
+  if (instance->allocate != default_allocate ||
+      instance->deallocate != default_deallocate ||
+      instance->allocator_context != NULL) {
+    return LF_UNSUPPORTED;
+  }
+  return lf_colecoloco_create(&instance->colecoloco);
+}
+
+static void colecoloco_release(lf_instance *instance) {
+  lf_colecoloco_destroy(&instance->colecoloco);
+}
+
+static lf_status colecoloco_set_input(lf_instance *instance,
+                                     const lf_input *input) {
+  return lf_colecoloco_set_input(instance->colecoloco, input);
+}
+
+static lf_status colecoloco_load(lf_instance *instance,
+                                 const lf_load_request *request,
+                                 lf_load_result *out) {
+  return lf_colecoloco_load(instance->colecoloco, request, out);
+}
+
+static lf_status colecoloco_advance(lf_instance *instance,
+                                    const lf_run_request *request,
+                                    lf_run_result *out) {
+  return lf_colecoloco_advance(instance->colecoloco, request, out);
+}
+#endif
+
 #if defined(LF_HAS_GENEWHIP)
 static lf_status genewhip_create(const char *profile_id,
                                  lf_instance *instance) {
@@ -1058,6 +1141,32 @@ static const lf_profile_descriptor k_profile_descriptors[] = {
         .advance = genewhip_advance,
         .copy_media = genewhip_copy_media,
         .import_media = genewhip_import_media,
+    },
+#endif
+#if defined(LF_HAS_TWENTYSIXHUNDO)
+    {
+        .profile_id = LF_TWENTYSIXHUNDO_PROFILE_ID,
+        .owner_kind = LF_OWNER_TWENTYSIXHUNDO,
+        .query_profile = lf_twentysixhundo_query_profile,
+        .capability = lf_twentysixhundo_capability,
+        .create = twentysixhundo_create,
+        .release = twentysixhundo_release,
+        .set_input = twentysixhundo_set_input,
+        .load = twentysixhundo_load,
+        .advance = twentysixhundo_advance,
+    },
+#endif
+#if defined(LF_HAS_COLECOLOCO)
+    {
+        .profile_id = LF_COLECO_PROFILE_ID,
+        .owner_kind = LF_OWNER_COLECOLOCO,
+        .query_profile = lf_colecoloco_query_profile,
+        .capability = lf_colecoloco_capability,
+        .create = colecoloco_create,
+        .release = colecoloco_release,
+        .set_input = colecoloco_set_input,
+        .load = colecoloco_load,
+        .advance = colecoloco_advance,
     },
 #endif
 };

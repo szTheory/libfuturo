@@ -47,7 +47,8 @@ function(lf_add_wave2_provider core target header)
   install(FILES "${source}/include/${header}"
     DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}/${header_dir}")
 
-  set(record "release=${tag}\ncommit=${commit}\nsource-sha256=${digest}\nversion=${version}\n${LF_${pin}_VERSIONS}\nlicense=Apache-2.0\n")
+  string(JOIN "," notices ${ARGN})
+  set(record "release=${tag}\ncommit=${commit}\nsource-sha256=${digest}\nversion=${version}\n${LF_${pin}_VERSIONS}\nlicense=${LF_${pin}_LICENSE}\nnotices=${notices}\n")
   set(verified_files "")
   foreach(notice IN LISTS ARGN)
     get_filename_component(notice_dir "${notice}" DIRECTORY)
@@ -62,5 +63,7 @@ function(lf_add_wave2_provider core target header)
     file(WRITE \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${record_dir}/${core}.txt\"
       \"${record}archive-sha256=\${archive_digest}\\n\")
   ")
+  set("LF_${pin}_PACKAGE_NOTICES" "${notices}" PARENT_SCOPE)
+  set("LF_${pin}_VERIFIED_SOURCE" "${source}" PARENT_SCOPE)
   set("LF_${pin}_INSTALLED_FILES" "${verified_files}" PARENT_SCOPE)
 endfunction()

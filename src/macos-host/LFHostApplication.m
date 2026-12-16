@@ -4,6 +4,7 @@
 #import "LFHostBatterySave.h"
 #import "LFHostCapture.h"
 #import "LFHostCaptureFiles.h"
+#import "LFContentReader.h"
 #import "LFHostVideoRecorder.h"
 #import "LFInputState.h"
 #import "LFAudioOutput.h"
@@ -14,6 +15,9 @@
 #import "LFSupportReportExport.h"
 #endif
 #include <libfuturo/libfuturo.h>
+#if defined(LF_HOST_COLECOLOCO)
+#include "colecoloco_adapter.h"
+#endif
 #if defined(LF_MACOS_HOST_TESTING)
 #import "LFAudioOutputTesting.h"
 #import "LFHostSessionTesting.h"
@@ -120,6 +124,70 @@ static const char *lf_nes_replay_production_view_marker =
 #endif
 #endif
 static LFAudioOutput *lf_live_audio_output = nil;
+
+#if defined(LF_HOST_COLECOLOCO)
+BOOL LFHostApplicationPreflightColecoVisionOpen(
+    NSData *firmwareBytes, NSString *cartPath,
+    LFHostColecoVisionReplacementHandler replacementHandler,
+    NSData **preparedBundle, NSError **error) {
+  if (preparedBundle != NULL) {
+    *preparedBundle = nil;
+  }
+  if (error != NULL) {
+    *error = nil;
+  }
+  if (firmwareBytes == nil ||
+      firmwareBytes.length != LF_COLECO_FIRMWARE_BYTES) {
+    /* Reject before touching the cartridge path. Firmware is already retained
+       in memory, so a selected game never needs to re-open that source file. */
+    (void)LFHostBuildColecoVisionBundle(firmwareBytes, nil, error);
+    return NO;
+  }
+  LFContentReader *reader = [[LFContentReader alloc] init];
+  NSError *readerError = nil;
+  NSData *cartridgeBytes = [reader readAtPath:cartPath
+                                 maximumBytes:LF_COLECO_MAX_CART_BYTES
+                                        error:&readerError];
+  if (cartridgeBytes == nil) {
+    if (error != NULL) {
+      const BOOL extentFailure =
+          readerError.code == LFContentReaderErrorTooLarge ||
+          readerError.code == LFContentReaderErrorExtent;
+      NSMutableDictionary *userInfo = [NSMutableDictionary dictionaryWithObject:
+          readerError.localizedDescription ?: @"The selected ColecoVision cartridge could not be read."
+                                                                         forKey:NSLocalizedDescriptionKey];
+      if (readerError != nil) {
+        userInfo[NSUnderlyingErrorKey] = readerError;
+      }
+      *error = [NSError errorWithDomain:LFHostSessionErrorDomain
+                                    code:extentFailure
+                                        ? LFHostSessionErrorColecoCartridgeExtent
+                                        : LFHostSessionErrorReader
+                                userInfo:userInfo];
+    }
+    return NO;
+  }
+  NSError *bundleError = nil;
+  NSData *bundle = LFHostBuildColecoVisionBundle(firmwareBytes,
+                                                  cartridgeBytes,
+                                                  &bundleError);
+  if (bundle == nil) {
+    if (error != NULL) {
+      *error = bundleError;
+    }
+    return NO;
+  }
+  if (preparedBundle != NULL) {
+    *preparedBundle = bundle;
+  }
+  /* This is the first point at which production may finalize recording or
+     retire the current session. All source bytes are now bounded and owned. */
+  if (replacementHandler != nil) {
+    replacementHandler(bundle);
+  }
+  return YES;
+}
+#endif
 
 #if defined(LF_MACOS_HOST_TESTING) || defined(LF_HOST_DIAGNOSTICS)
 typedef enum {
@@ -1308,6 +1376,18 @@ static LFProductionViewResult lf_compare_production_rgb(
     expectedHeight = 224U;
   }
 #endif
+#if defined(LF_HOST_COLECOLOCO)
+  else if (profileKind == LFHostProfileKindColecoVision) {
+    expectedWidth = 256U;
+    expectedHeight = 192U;
+  }
+#endif
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+  else if (profileKind == LFHostProfileKindAtari2600) {
+    expectedWidth = 160U;
+    expectedHeight = 192U;
+  }
+#endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   else if (profileKind == LFHostProfileKindNES) {
     expectedWidth = 256U;
@@ -1352,7 +1432,14 @@ static LFProductionViewResult lf_compare_production_rgb(
 #if defined(LF_HOST_CORE_WAVE)
   if (profileKind == LFHostProfileKindSMS ||
       profileKind == LFHostProfileKindGameGear ||
-      profileKind == LFHostProfileKindGenesis) {
+      profileKind == LFHostProfileKindGenesis
+#if defined(LF_HOST_COLECOLOCO)
+      || profileKind == LFHostProfileKindColecoVision
+#endif
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+      || profileKind == LFHostProfileKindAtari2600
+#endif
+      ) {
     const size_t pixelCount = expectedWidth * expectedHeight;
     if (frame.rawIndices.length != pixelCount * 3U ||
         frame.displaySurface.width != expectedWidth ||
@@ -1539,6 +1626,18 @@ static LFProductionViewResult lf_compare_production_geometry(
   } else if (profileKind == LFHostProfileKindGenesis) {
     expectedWidth = 320U;
     expectedHeight = 224U;
+  }
+#endif
+#if defined(LF_HOST_COLECOLOCO)
+  else if (profileKind == LFHostProfileKindColecoVision) {
+    expectedWidth = 256U;
+    expectedHeight = 192U;
+  }
+#endif
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+  else if (profileKind == LFHostProfileKindAtari2600) {
+    expectedWidth = 160U;
+    expectedHeight = 192U;
   }
 #endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)
@@ -1757,8 +1856,13 @@ static BOOL lf_reset_reopens_content(LFHostProfileKind kind) {
 @interface LFHostApplicationDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation>
 @property(nonatomic, copy, nullable) NSString *launchContentPath;
 @property(nonatomic) BOOL launchGenesisSRAM;
+#if defined(LF_HOST_COLECOLOCO)
+@property(nonatomic, copy, nullable) NSString *launchColecoFirmwarePath;
+#endif
 #if defined(LF_MACOS_HOST_TESTING)
 @property(nonatomic, copy) NSString *contentPath;
+#if defined(LF_HOST_COLECOLOCO)
+#endif
 @property(nonatomic, copy) NSString *testNESFixturePath;
 #if defined(LF_HOST_EXPERIMENTAL_NES)
 @property(nonatomic, copy) NSString *testNESReplayPath;
@@ -1818,6 +1922,18 @@ static BOOL lf_reset_reopens_content(LFHostProfileKind kind) {
           selectionGeneration:(NSUInteger)selectionGeneration
          expectedContentDigest:(nullable NSString *)expectedContentDigest
         expectedConfigurationID:(nullable NSString *)expectedConfigurationID;
+- (void)beginOpenContentAtPath:(NSString *)path
+                   genesisSRAM:(BOOL)genesisSRAM
+                consumePending:(BOOL)consumePending
+           selectionGeneration:(NSUInteger)selectionGeneration
+         expectedContentDigest:(nullable NSString *)expectedContentDigest
+        expectedConfigurationID:(nullable NSString *)expectedConfigurationID
+          preparedColecoBundle:(nullable NSData *)colecoBundle;
+#if defined(LF_HOST_COLECOLOCO)
+- (void)chooseColecoVisionFirmware:(nullable id)sender;
+- (void)clearColecoVisionFirmware:(nullable id)sender;
+- (void)showColecoPreflightError:(NSError *)error;
+#endif
 - (void)openContent:(nullable id)sender;
 - (void)resetGame:(nullable id)sender;
 - (void)selectGame:(nullable id)sender;
@@ -2156,6 +2272,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   NSButton *_muteButton;
   NSButton *_openButton;
   NSOpenPanel *_openPanel;
+#if defined(LF_HOST_COLECOLOCO)
+  NSOpenPanel *_colecoFirmwarePanel;
+  NSMenuItem *_chooseColecoFirmwareMenuItem;
+  NSMenuItem *_clearColecoFirmwareMenuItem;
+  NSData *_colecoFirmwareBytes;
+#endif
   NSAlert *_errorAlert;
   NSMenu *_fileMenu;
   NSMenu *_gameMenu;
@@ -3067,6 +3189,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   if (_openPanel != nil) {
     [_openPanel cancel:nil];
   }
+#if defined(LF_HOST_COLECOLOCO)
+  if (_colecoFirmwarePanel != nil) {
+    [_colecoFirmwarePanel cancel:nil];
+  }
+  _colecoFirmwareBytes = nil;
+#endif
   if (completion != nil) {
     if (_drainCompletions == nil) {
       _drainCompletions = [NSMutableArray array];
@@ -3274,6 +3402,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                                     profileKind == LFHostProfileKindGameGear ||
                                     profileKind == LFHostProfileKindGenesis
 #endif
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+                                    || profileKind == LFHostProfileKindAtari2600
+#endif
                                 ? 0U
                                 : 64U;
   const uint32_t controlY = profileKind == LFHostProfileKindDMG ||
@@ -3282,6 +3413,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                                     || profileKind == LFHostProfileKindSMS ||
                                     profileKind == LFHostProfileKindGameGear ||
                                     profileKind == LFHostProfileKindGenesis
+#endif
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+                                    || profileKind == LFHostProfileKindAtari2600
 #endif
                                 ? 0U
                                 : 224U;
@@ -3402,6 +3536,20 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                                       muted ? @"Muted" : @"On"];
   } else
 #endif
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+  if (_presentationProfileKind == LFHostProfileKindAtari2600) {
+    base = [NSString stringWithFormat:
+        @"Atari 2600 · Arrows Move · Z or Space Fire   Audio: %@",
+        muted ? @"Muted" : @"On"];
+  } else
+#endif
+#if defined(LF_HOST_COLECOLOCO)
+  if (_presentationProfileKind == LFHostProfileKindColecoVision) {
+    base = [NSString stringWithFormat:
+        @"ColecoVision · colecoloco-ntsc-v1   Arrows Move · Z Fire 1 · X Fire 2   Audio: %@",
+        muted ? @"Muted" : @"On"];
+  } else
+#endif
   if (_presentationProfileKind == LFHostProfileKindDMG) {
     base = [NSString
         stringWithFormat:
@@ -3460,6 +3608,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       profileKind != LFHostProfileKindGameGear &&
       profileKind != LFHostProfileKindGenesis
 #endif
+#if defined(LF_HOST_COLECOLOCO)
+      && profileKind != LFHostProfileKindColecoVision
+#endif
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+      && profileKind != LFHostProfileKindAtari2600
+#endif
   ) {
     return;
   }
@@ -3474,6 +3628,13 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       : profileKind == LFHostProfileKindSMS ? LFInputProfileKindSMS
       : profileKind == LFHostProfileKindGameGear ? LFInputProfileKindGameGear
       : profileKind == LFHostProfileKindGenesis ? LFInputProfileKindGenesis
+#endif
+#if defined(LF_HOST_COLECOLOCO)
+      : profileKind == LFHostProfileKindColecoVision
+            ? LFInputProfileKindColecoVision
+#endif
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+      : profileKind == LFHostProfileKindAtari2600 ? LFInputProfileKindAtari2600
 #endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)
       : profileKind == LFHostProfileKindNES ? LFInputProfileKindNES
@@ -3495,6 +3656,20 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     _gameView.accessibilityHelp =
         @"The Sega Genesis display is 320 by 224 pixels. Arrow keys move; Z or Space is B, X is C, C is A, and Return is port 1 Start. W, A, S, D move player 2; F, G, H are B, C, A; T is port 2 Start. Game > Pause pauses the host scheduler and audio. Game > Reset restarts the current cartridge with its active configuration. Held input is sampled at each guest advance; key release and app or window focus loss clear held input.";
     _statusLabel.accessibilityHelp = _gameView.accessibilityHelp;
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+  } else if (profileKind == LFHostProfileKindAtari2600) {
+    _gameView.accessibilityLabel = @"Atari 2600 display";
+    _gameView.accessibilityHelp =
+        @"The display is 160 by 192 pixels. Arrow keys move and Z or Space fires. Game > Pause pauses playback.";
+    _statusLabel.accessibilityHelp = _gameView.accessibilityHelp;
+#endif
+#if defined(LF_HOST_COLECOLOCO)
+  } else if (profileKind == LFHostProfileKindColecoVision) {
+    _gameView.accessibilityLabel = @"ColecoVision display";
+    _gameView.accessibilityHelp =
+        @"ColecoVision uses colecoloco-ntsc-v1. The RGB24 display is 256 by 192 pixels. Arrow keys move; Z is Fire 1 and X is Fire 2. Game > Pause pauses the host scheduler and audio. Held input is sampled at each guest field; key release and app or window focus loss clear held input.";
+    _statusLabel.accessibilityHelp = _gameView.accessibilityHelp;
+#endif
   } else
 #endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)
@@ -4061,6 +4236,25 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   openItem.target = self;
   _openMenuItem = openItem;
   [_fileMenu addItem:openItem];
+#if defined(LF_HOST_COLECOLOCO)
+  [_fileMenu addItem:[NSMenuItem separatorItem]];
+  _chooseColecoFirmwareMenuItem = [[NSMenuItem alloc]
+      initWithTitle:@"Choose ColecoVision Firmware…"
+             action:@selector(chooseColecoVisionFirmware:)
+      keyEquivalent:@""];
+  _chooseColecoFirmwareMenuItem.target = self;
+  _chooseColecoFirmwareMenuItem.accessibilityLabel =
+      @"Choose ColecoVision Firmware";
+  [_fileMenu addItem:_chooseColecoFirmwareMenuItem];
+  _clearColecoFirmwareMenuItem = [[NSMenuItem alloc]
+      initWithTitle:@"Clear ColecoVision Firmware"
+             action:@selector(clearColecoVisionFirmware:)
+      keyEquivalent:@""];
+  _clearColecoFirmwareMenuItem.target = self;
+  _clearColecoFirmwareMenuItem.accessibilityLabel =
+      _clearColecoFirmwareMenuItem.title;
+  [_fileMenu addItem:_clearColecoFirmwareMenuItem];
+#endif
   fileItem.submenu = _fileMenu;
   [mainMenu addItem:fileItem];
   NSMenuItem *viewItem = [[NSMenuItem alloc] initWithTitle:@"View"
@@ -4819,6 +5013,20 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
      no second sheet competes with the picker. */
   [self detectIncompleteDiagnosticsEvidence];
 #endif
+#if defined(LF_HOST_COLECOLOCO)
+  NSString *launchFirmwarePath = self.launchColecoFirmwarePath;
+  if (launchFirmwarePath.length > 0U) {
+    NSError *firmwareError = nil;
+    NSData *firmware =
+        LFHostReadColecoVisionFirmwareAtPath(launchFirmwarePath,
+                                              &firmwareError);
+    if (firmware == nil) {
+      [self showColecoPreflightError:firmwareError];
+      return;
+    }
+    _colecoFirmwareBytes = firmware;
+  }
+#endif
 #if defined(LF_MACOS_HOST_TESTING)
   if (self.contentPath.length > 0U) {
     [self beginOpenContentAtPath:self.contentPath];
@@ -4846,6 +5054,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #endif
 #else
   if (self.launchContentPath.length > 0U) {
+#if defined(LF_HOST_COLECOLOCO)
+    if ([self.launchContentPath.pathExtension caseInsensitiveCompare:@"col"] == NSOrderedSame) {
+      [self beginOpenContentAtPath:self.launchContentPath];
+      return;
+    }
+#endif
     [self beginOpenContentAtPath:self.launchContentPath
                      genesisSRAM:self.launchGenesisSRAM
                   consumePending:NO];
@@ -4971,7 +5185,11 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 - (BOOL)canOpenContent {
   return !_opening && _contentFeedbackState != LFHostContentFeedbackOpening &&
          !_videoReplacementFinalizePending && !_closeRequested &&
-         _openPanel == nil && _errorAlert == nil;
+         _openPanel == nil && _errorAlert == nil
+#if defined(LF_HOST_COLECOLOCO)
+         && _colecoFirmwarePanel == nil
+#endif
+      ;
 }
 - (BOOL)canOperateGame {
   return _session != nil && !_opening && !_closeRequested &&
@@ -5815,6 +6033,16 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   if (menuItem.action == @selector(openContent:)) {
     return [self canOpenContent];
   }
+#if defined(LF_HOST_COLECOLOCO)
+  if (menuItem.action == @selector(chooseColecoVisionFirmware:)) {
+    return !_closeRequested && _openPanel == nil &&
+        _colecoFirmwarePanel == nil && _errorAlert == nil;
+  }
+  if (menuItem.action == @selector(clearColecoVisionFirmware:)) {
+    return !_closeRequested && _colecoFirmwarePanel == nil &&
+        _colecoFirmwareBytes != nil;
+  }
+#endif
   if (menuItem.action == @selector(resetGame:)) {
     return [self canResetGame];
   }
@@ -6007,7 +6235,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                                     _gameView.frame.origin.y);
   const CGFloat legendWidth = [self maximumAudioFooterWidth];
   const CGFloat muteButtonWidth = [self minimumMuteButtonWidth];
-  const BOOL passed =
+  BOOL passed =
       resizeClamped &&
       bounds.size.width + 1.0 >= minimum.width &&
       bounds.size.height + 1.0 >= minimum.height &&
@@ -6926,6 +7154,82 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
   [self showOpenPanel];
 }
+#if defined(LF_HOST_COLECOLOCO)
+- (void)chooseColecoVisionFirmware:(id)sender {
+  (void)sender;
+  if (_closeRequested || _openPanel != nil || _colecoFirmwarePanel != nil ||
+      _errorAlert != nil) {
+    return;
+  }
+  NSOpenPanel *panel = [NSOpenPanel openPanel];
+  panel.canChooseFiles = YES;
+  panel.canChooseDirectories = NO;
+  panel.allowsMultipleSelection = NO;
+  panel.allowedContentTypes = @[];
+  panel.prompt = @"Choose Firmware";
+  _colecoFirmwarePanel = panel;
+  [self updateOpenAction];
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  [panel beginSheetModalForWindow:_window
+                completionHandler:^(NSModalResponse response) {
+    LFHostApplicationDelegate *strongSelf = weakSelf;
+    if (strongSelf == nil || strongSelf->_colecoFirmwarePanel != panel) {
+      return;
+    }
+    strongSelf->_colecoFirmwarePanel = nil;
+    [strongSelf updateOpenAction];
+    if (response != NSModalResponseOK || panel.URL == nil) {
+      [strongSelf restoreGameViewFocus];
+      return;
+    }
+    NSError *error = nil;
+    NSData *firmware = LFHostReadColecoVisionFirmwareAtPath(panel.URL.path,
+                                                             &error);
+    if (firmware == nil) {
+      [strongSelf showColecoPreflightError:error];
+      return;
+    }
+    /* Assign only after the candidate passed the bounded read and exact size
+       check, preserving a prior selection after cancel or invalid input. */
+    strongSelf->_colecoFirmwareBytes = [firmware copy];
+    [strongSelf updateOpenAction];
+    [strongSelf restoreGameViewFocus];
+  }];
+}
+
+- (void)clearColecoVisionFirmware:(id)sender {
+  (void)sender;
+  if (_closeRequested || _colecoFirmwarePanel != nil) {
+    return;
+  }
+  _colecoFirmwareBytes = nil;
+  [self updateOpenAction];
+}
+
+- (void)showColecoPreflightError:(NSError *)error {
+  if (_closeRequested || _errorAlert != nil || error == nil) {
+    return;
+  }
+  NSAlert *alert = [[NSAlert alloc] init];
+  alert.messageText = @"Could not open ColecoVision content";
+  alert.informativeText = LFHostContentOpenAlertMessage(error, NO) ?:
+      @"The selected ColecoVision file could not be read. Check file access and try again.";
+  [alert addButtonWithTitle:@"OK"];
+  _errorAlert = alert;
+  [self updateOpenAction];
+  __weak LFHostApplicationDelegate *weakSelf = self;
+  [alert beginSheetModalForWindow:_window completionHandler:^(NSModalResponse response) {
+    (void)response;
+    LFHostApplicationDelegate *strongSelf = weakSelf;
+    if (strongSelf == nil || strongSelf->_errorAlert != alert) {
+      return;
+    }
+    strongSelf->_errorAlert = nil;
+    [strongSelf updateOpenAction];
+    [strongSelf restoreGameViewFocus];
+  }];
+}
+#endif
 - (void)resetGame:(id)sender {
   (void)sender;
   if (![self canResetGame]) {
@@ -13912,6 +14216,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #if defined(LF_HOST_CORE_WAVE)
   [extensions addObjectsFromArray:@[@"sms", @"gg", @"md", @"gen", @"bin"]];
 #endif
+#if defined(LF_HOST_COLECOLOCO)
+  [extensions addObject:@"col"];
+#endif
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+  [extensions addObject:@"a26"];
+#endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   [extensions addObject:@"nes"];
 #endif
@@ -14444,6 +14754,26 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                     MAX(frameSize.height, minimumFrameRect.size.height));
 }
 - (void)beginOpenContentAtPath:(NSString *)path {
+#if defined(LF_HOST_COLECOLOCO)
+  if ([path.pathExtension caseInsensitiveCompare:@"col"] == NSOrderedSame) {
+    NSError *error = nil;
+    const BOOL prepared = LFHostApplicationPreflightColecoVisionOpen(
+        _colecoFirmwareBytes, path,
+        ^(NSData *bundleBytes) {
+          [self beginOpenContentAtPath:path
+                           genesisSRAM:NO
+                        consumePending:NO
+                   selectionGeneration:0U
+                  expectedContentDigest:nil
+                 expectedConfigurationID:nil
+                   preparedColecoBundle:bundleBytes];
+        }, NULL, &error);
+    if (!prepared) {
+      [self showColecoPreflightError:error];
+    }
+    return;
+  }
+#endif
 #if defined(LF_HOST_CORE_WAVE)
   const BOOL usePendingSRAM = _genesisSRAMPending &&
       lf_is_genesis_filename(path);
@@ -14481,6 +14811,22 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           selectionGeneration:(NSUInteger)selectionGeneration
          expectedContentDigest:(NSString *)expectedContentDigest
         expectedConfigurationID:(NSString *)expectedConfigurationID {
+  [self beginOpenContentAtPath:path
+                   genesisSRAM:genesisSRAM
+                consumePending:consumePending
+           selectionGeneration:selectionGeneration
+          expectedContentDigest:expectedContentDigest
+         expectedConfigurationID:expectedConfigurationID
+           preparedColecoBundle:nil];
+}
+
+- (void)beginOpenContentAtPath:(NSString *)path
+                   genesisSRAM:(BOOL)genesisSRAM
+                consumePending:(BOOL)consumePending
+          selectionGeneration:(NSUInteger)selectionGeneration
+         expectedContentDigest:(NSString *)expectedContentDigest
+        expectedConfigurationID:(NSString *)expectedConfigurationID
+          preparedColecoBundle:(NSData *)colecoBundle {
   if (_opening || _videoReplacementFinalizePending || _closeRequested ||
       path.length == 0U) {
     return;
@@ -14515,7 +14861,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                          consumePending:consumePending
                    selectionGeneration:selectionGeneration
                   expectedContentDigest:expectedContentDigest
-                 expectedConfigurationID:expectedConfigurationID];
+                 expectedConfigurationID:expectedConfigurationID
+                   preparedColecoBundle:colecoBundle];
     }];
     return;
   }
@@ -15890,6 +16237,13 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #endif
       [completedSelf showOpenError:error];
     };
+#if defined(LF_HOST_COLECOLOCO)
+    if (colecoBundle != nil) {
+      [session openColecoVisionBundleAtPath:path
+                                bundleBytes:colecoBundle
+                                 completion:openCompletion];
+    } else
+#endif
 #if defined(LF_HOST_CORE_WAVE)
     [session openSelectedContentAtPath:path
                           genesisSRAM:genesisSRAM
@@ -17343,16 +17697,21 @@ static BOOL lf_is_genesis_filename(NSString *path) {
 static BOOL lf_parse_product_open_request(int argc,
                                           const char *const argv[],
                                           NSString **contentPath,
-                                          BOOL *useGenesisSRAM) {
-  if (contentPath == NULL || useGenesisSRAM == NULL || argc < 1 ||
+                                          BOOL *useGenesisSRAM,
+                                          NSString **colecoFirmwarePath) {
+  if (contentPath == NULL || useGenesisSRAM == NULL ||
+      colecoFirmwarePath == NULL || argc < 1 ||
       argv == NULL) {
     return NO;
   }
   *contentPath = nil;
   *useGenesisSRAM = NO;
+  *colecoFirmwarePath = nil;
   BOOL foundContent = NO;
   BOOL foundSRAM = NO;
+  BOOL foundColecoFirmware = NO;
   NSString *parsedContentPath = nil;
+  NSString *parsedColecoFirmwarePath = nil;
   BOOL parsedSRAM = NO;
   for (int index = 1; index < argc; ++index) {
     if (argv[index] == NULL) {
@@ -17377,6 +17736,20 @@ static BOOL lf_parse_product_open_request(int argc,
       }
       foundSRAM = YES;
       parsedSRAM = YES;
+#if defined(LF_HOST_COLECOLOCO)
+    } else if (strcmp(argv[index], "--colecoloco-firmware") == 0) {
+      if (foundColecoFirmware || index + 1 >= argc || argv[index + 1] == NULL ||
+          strncmp(argv[index + 1], "--", 2U) == 0) {
+        return NO;
+      }
+      parsedColecoFirmwarePath =
+          [NSString stringWithUTF8String:argv[++index]];
+      if (parsedColecoFirmwarePath == nil ||
+          parsedColecoFirmwarePath.length == 0U) {
+        return NO;
+      }
+      foundColecoFirmware = YES;
+#endif
     } else {
       return NO;
     }
@@ -17385,8 +17758,17 @@ static BOOL lf_parse_product_open_request(int argc,
       (!foundContent || !lf_is_genesis_filename(parsedContentPath))) {
     return NO;
   }
+#if defined(LF_HOST_COLECOLOCO)
+  if (foundColecoFirmware &&
+      (!foundContent ||
+       [parsedContentPath.pathExtension caseInsensitiveCompare:@"col"] !=
+           NSOrderedSame)) {
+    return NO;
+  }
+#endif
   *contentPath = parsedContentPath;
   *useGenesisSRAM = parsedSRAM;
+  *colecoFirmwarePath = parsedColecoFirmwarePath;
   return YES;
 }
 #endif
@@ -18780,15 +19162,16 @@ static BOOL lf_test_product_open_request(int argc, const char *const argv[],
                                          NSString *expectedPath,
                                          BOOL expectedSRAM) {
   NSString *path = nil;
+  NSString *firmwarePath = nil;
   BOOL useSRAM = NO;
   const BOOL accepted = lf_parse_product_open_request(
-      argc, argv, &path, &useSRAM);
+      argc, argv, &path, &useSRAM, &firmwarePath);
   return accepted == expectedAccepted &&
       (expectedAccepted
            ? (((path == nil && expectedPath == nil) ||
                [path isEqualToString:expectedPath]) &&
-              useSRAM == expectedSRAM)
-           : (path == nil && !useSRAM));
+              useSRAM == expectedSRAM && firmwarePath == nil)
+           : (path == nil && !useSRAM && firmwarePath == nil));
 }
 
 static int lf_run_product_open_request_tests(void) {
@@ -18822,7 +19205,7 @@ static int lf_run_product_open_request_tests(void) {
   static const char *const unknown[] = {"libfuturo", "--unknown", NULL};
   static const char *const testControl[] = {
       "libfuturo", "--test-panel-flow", NULL};
-  const BOOL passed =
+  BOOL passed =
       lf_test_product_open_request(1, noArguments, YES, nil, NO) &&
       lf_test_product_open_request(3, sms, YES, @"fixtures/Diagnostic.SMS", NO) &&
       lf_test_product_open_request(4, genesisSRAM, YES,
@@ -18840,6 +19223,28 @@ static int lf_run_product_open_request_tests(void) {
       lf_test_product_open_request(2, SRAMWithoutContent, NO, nil, NO) &&
       lf_test_product_open_request(2, unknown, NO, nil, NO) &&
       lf_test_product_open_request(2, testControl, NO, nil, NO);
+#if defined(LF_HOST_COLECOLOCO)
+  static const char *const colecoOpen[] = {
+      "libfuturo", "--colecoloco-firmware", "fixtures/original-fw.rom",
+      "--content", "fixtures/gem-grid.col", NULL};
+  static const char *const colecoFirmwareForGenesis[] = {
+      "libfuturo", "--colecoloco-firmware", "fixtures/original-fw.rom",
+      "--content", "fixtures/game.gen", NULL};
+  NSString *colecoContentPath = nil;
+  NSString *colecoFirmwarePath = nil;
+  BOOL colecoSRAM = NO;
+  const BOOL colecoAccepted = lf_parse_product_open_request(
+      5, colecoOpen, &colecoContentPath, &colecoSRAM,
+      &colecoFirmwarePath);
+  const BOOL validPair = colecoAccepted &&
+      [colecoContentPath isEqualToString:@"fixtures/gem-grid.col"] &&
+      [colecoFirmwarePath isEqualToString:@"fixtures/original-fw.rom"] && !colecoSRAM;
+  const BOOL mismatchedFirmwareAccepted = lf_parse_product_open_request(
+      5, colecoFirmwareForGenesis, &colecoContentPath, &colecoSRAM,
+      &colecoFirmwarePath);
+  passed = passed && validPair && !mismatchedFirmwareAccepted &&
+      colecoContentPath == nil && colecoFirmwarePath == nil && !colecoSRAM;
+#endif
   if (!passed) {
     (void)fputs("host_core_wave_open_request: parser=failed\n", stderr);
     return EXIT_FAILURE;
@@ -18849,8 +19254,24 @@ static int lf_run_product_open_request_tests(void) {
 }
 #endif
 
+#if defined(LF_HOST_COLECOLOCO) && defined(LF_MACOS_HOST_TESTING)
+int LFHostRunColecoVisionAdmissionTest(NSString *firmwarePath, NSString *cartPath);
+#endif
+
 int LFHostTestMain(int argc, const char *argv[]) {
   @autoreleasepool {
+#if defined(LF_HOST_COLECOLOCO) && defined(LF_MACOS_HOST_TESTING)
+    if (argc == 4 &&
+        strcmp(argv[1], "--test-colecoloco-admission") == 0) {
+      NSString *firmwarePath = [NSString stringWithUTF8String:argv[2]];
+      NSString *cartridgePath = [NSString stringWithUTF8String:argv[3]];
+      if (firmwarePath == nil || cartridgePath == nil) {
+        return EXIT_FAILURE;
+      }
+      return LFHostRunColecoVisionAdmissionTest(firmwarePath,
+                                               cartridgePath);
+    }
+#endif
 #if defined(LF_HOST_CORE_WAVE)
     if (argc == 2 &&
         strcmp(argv[1], "--test-core-wave-open-request") == 0) {
@@ -19122,9 +19543,11 @@ int main(int argc, const char *argv[]) {
   @autoreleasepool {
 #if defined(LF_HOST_CORE_WAVE)
     NSString *launchContentPath = nil;
+    NSString *launchColecoFirmwarePath = nil;
     BOOL launchGenesisSRAM = NO;
     if (!lf_parse_product_open_request(argc, argv, &launchContentPath,
-                                       &launchGenesisSRAM)) {
+                                       &launchGenesisSRAM,
+                                       &launchColecoFirmwarePath)) {
       (void)fputs("Invalid command-line arguments. Use --content <file> and optionally --genesis-sram for Genesis content.\n",
                   stderr);
       return EXIT_FAILURE;
@@ -19146,6 +19569,9 @@ int main(int argc, const char *argv[]) {
 #if defined(LF_HOST_CORE_WAVE)
     delegate.launchContentPath = launchContentPath;
     delegate.launchGenesisSRAM = launchGenesisSRAM;
+#if defined(LF_HOST_COLECOLOCO)
+    delegate.launchColecoFirmwarePath = launchColecoFirmwarePath;
+#endif
 #endif
     [application setDelegate:delegate];
     [delegate startHost];

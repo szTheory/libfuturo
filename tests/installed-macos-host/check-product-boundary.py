@@ -33,6 +33,7 @@ CORE_WAVE_OPEN_ARGUMENTS = ("--content", "--genesis-sram")
 FORBIDDEN_ARGUMENTS = (
     "--test-core-wave-open-request",
     "--test-core-wave-admission",
+    "--test-colecoloco-admission",
     "--test-panel-flow",
     "--test-cli-retry",
     "--test-scheduler-retry",
@@ -242,6 +243,24 @@ CORE_WAVE_NOTICES = (
     "Resources/Notices/Genewhip/SingleStepTests-LICENSE",
     "Resources/Notices/Genewhip/THIRD-PARTY-ymfm.txt",
 )
+WAVE2_NOTICES = {
+    "twentysixhundo": (
+        "Resources/Notices/twentysixhundo/LICENSE",
+        "Resources/Notices/twentysixhundo/NOTICE",
+    ),
+    "colecoloco": (
+        "Resources/Notices/colecoloco/LICENSE",
+        "Resources/Notices/colecoloco/NOTICE",
+        "Resources/Notices/colecoloco/THIRD-PARTY-NOTICES.md",
+        "Resources/Notices/colecoloco/third_party/NOTICE.z80",
+    ),
+}
+WAVE2_PROVIDERS = {
+    "wave2-atari": ("twentysixhundo",),
+    "wave2-coleco": ("colecoloco",),
+    "wave2": ("twentysixhundo", "colecoloco"),
+}
+CORE_WAVE_PROFILES = ("core-wave", *WAVE2_PROVIDERS)
 EXPERIMENTAL_NES_NOTICES = (
     "Resources/Notices/Nesturbator/LICENSE",
     "Resources/Notices/Nesturbator/THIRD-PARTY-NOTICES.md",
@@ -249,7 +268,7 @@ EXPERIMENTAL_NES_NOTICES = (
 )
 ACCEPTED_ROM_SUFFIXES = frozenset({
     ".a78", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen", ".bin",
-    ".nes", ".rom",
+    ".nes", ".rom", ".a26", ".col",
 })
 PRODUCT_PROFILES = {
     "api7": {
@@ -274,7 +293,8 @@ PRODUCT_PROFILES = {
         "target": "libfuturo_player",
     },
 }
-PRODUCT_PROFILES["core-wave"] = PRODUCT_PROFILES["api7"]
+for profile in CORE_WAVE_PROFILES:
+    PRODUCT_PROFILES[profile] = PRODUCT_PROFILES["api7"]
 PRODUCT_SOURCES = (
     "LFHostApplication.m",
     "LFHostSession.m",
@@ -842,14 +862,17 @@ def inspect_bundle(bundle: Path, profile: str = "api7",
     experimental_nes = profile == "nes-experimental"
     notices = REQUIRED_NOTICES + (DUAL_PROFILE_NOTICES if dual_profile else ()) + (
         EXPERIMENTAL_NES_NOTICES if experimental_nes else ()
-    ) + (CORE_WAVE_NOTICES if profile == "core-wave" else ())
-    require(profile != "core-wave" or dual_profile,
+    ) + (CORE_WAVE_NOTICES if profile in CORE_WAVE_PROFILES else ())
+    require(profile not in CORE_WAVE_PROFILES or dual_profile,
             "bundle-notice", "core-wave product is missing its dual-profile notices")
-    if profile != "core-wave":
+    if profile not in CORE_WAVE_PROFILES:
         require(not any((contents / notice).exists()
                         for notice in CORE_WAVE_NOTICES),
                 "bundle-notice",
                 "non-core-wave product contains Cogmaster or Genewhip notices")
+    providers = WAVE2_PROVIDERS.get(profile, ())
+    notices += tuple(notice for provider in providers
+                     for notice in WAVE2_NOTICES[provider])
     for notice in notices:
         require((contents / notice).is_file(), "bundle-notice", "required notice is missing")
 
@@ -891,13 +914,19 @@ def inspect_bundle(bundle: Path, profile: str = "api7",
                 "checkout-path",
                 "product binary contains the LibFuturo checkout path")
     forbidden_arguments = FORBIDDEN_ARGUMENTS
-    if profile == "core-wave":
+    if profile in CORE_WAVE_PROFILES:
         if binary_strings_override is None:
             for argument in CORE_WAVE_OPEN_ARGUMENTS:
                 require(argument.encode() in binary_strings,
                         "binary-argument-control", "core-wave product lacks a public open argument")
     else:
         forbidden_arguments += CORE_WAVE_OPEN_ARGUMENTS
+    if "colecoloco" in providers:
+        if binary_strings_override is None:
+            require(b"--colecoloco-firmware" in binary_strings,
+                    "binary-argument-control", "ColecoVision firmware input is missing")
+    else:
+        forbidden_arguments += ("--colecoloco-firmware",)
     for marker in forbidden_arguments:
         require(marker.encode() not in binary_strings,
                 "binary-argument-control", "product binary contains an application-specific argument")
@@ -1020,8 +1049,12 @@ def inspect_compile_commands(path: Path, profile: str,
         for definition in TEST_DEFINITIONS:
             require(definition not in record,
                     "compile-boundary", "product compile record enables a test-only definition")
-        require(("LF_HOST_CORE_WAVE" in record) == (profile == "core-wave"),
+        require(("LF_HOST_CORE_WAVE" in record) == (profile in CORE_WAVE_PROFILES),
                 "compile-profile", "product compile record has the wrong core-wave definition")
+        for provider in WAVE2_NOTICES:
+            enabled = provider in WAVE2_PROVIDERS.get(profile, ())
+            require((f"LF_HOST_{provider.upper()}" in record) == enabled,
+                    "compile-profile", f"product compile record has the wrong {provider} definition")
         if source == "LFHostDiagnostics.m":
             require("LF_HOST_DIAGNOSTICS" in record,
                     "compile-diagnostics",
@@ -1145,7 +1178,7 @@ def calibrate(bundle: Path, profile: str, compile_commands: Path,
         expect_mutation(missing_notice, profile, "missing notice", "bundle-notice")
         mutation_count += 1
 
-        if profile == "core-wave":
+        if profile in CORE_WAVE_PROFILES:
             for index, notice in enumerate(CORE_WAVE_NOTICES):
                 missing_core_notice = root / f"missing-core-wave-notice-{index}.app"
                 shutil.copytree(bundle, missing_core_notice)

@@ -18,6 +18,8 @@ typedef NS_ENUM(NSUInteger, LFInputProfileKind) {
   LFInputProfileKindSMS = 4,
   LFInputProfileKindGameGear = 5,
   LFInputProfileKindGenesis = 6,
+  LFInputProfileKindAtari2600 = 7,
+  LFInputProfileKindColecoVision = 8,
 };
 
 @interface LFInputState : NSObject

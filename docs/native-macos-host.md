@@ -21,6 +21,9 @@ Suffix matching is case-insensitive. The chosen profile checks the file before
 playback. You can try your own ROMs locally. Qualification uses generated
 fixtures on macOS arm64 and makes no claim about commercial game compatibility.
 
+[The Core Wave 2 build](macos-wave2.md) adds independent opt-ins for Atari
+2600 and ColecoVision, with separate firmware selection for ColecoVision.
+
 An explicit macOS arm64 opt-in build also carries the experimental NES profile
 from the receipt-bound Nesturbator v0.1.20 package. LibFuturo's exact public
 consumer, generated-cartridge native playback, and local install checks have

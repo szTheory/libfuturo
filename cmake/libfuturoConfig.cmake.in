@@ -510,7 +510,7 @@ endif()
 unset(_libfuturo_genewhip_cmake_dir)
 
 function(_libfuturo_load_wave2_provider core tag commit source_digest version
-    versions pinned_files out_message)
+    versions license notices pinned_files out_message)
   set(record_path
     "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_DATADIR@/libfuturo/providers/${core}.txt")
   if(NOT EXISTS "${record_path}" OR IS_SYMLINK "${record_path}" OR
@@ -519,7 +519,7 @@ function(_libfuturo_load_wave2_provider core tag commit source_digest version
     return()
   endif()
   file(READ "${record_path}" record LIMIT 2048)
-  set(expected_record "release=${tag}\ncommit=${commit}\nsource-sha256=${source_digest}\nversion=${version}\n${versions}\nlicense=Apache-2.0\n")
+  set(expected_record "release=${tag}\ncommit=${commit}\nsource-sha256=${source_digest}\nversion=${version}\n${versions}\nlicense=${license}\nnotices=${notices}\n")
   string(REGEX MATCH "archive-sha256=([0-9a-f]+)\n$" archive_record "${record}")
   set(archive_digest "${CMAKE_MATCH_1}")
   string(LENGTH "${archive_digest}" digest_length)
@@ -559,6 +559,7 @@ if(libfuturo_TWENTYSIXHUNDO_ENABLED)
   _libfuturo_load_wave2_provider(twentysixhundo "@LF_TWENTYSIXHUNDO_TAG@"
     "@LF_TWENTYSIXHUNDO_COMMIT@" "@LF_TWENTYSIXHUNDO_SOURCE_SHA256@"
     "@LF_TWENTYSIXHUNDO_VERSION@" "@LF_TWENTYSIXHUNDO_VERSIONS@"
+    "@LF_TWENTYSIXHUNDO_LICENSE@" "@LF_TWENTYSIXHUNDO_PACKAGE_NOTICES@"
     "@LF_TWENTYSIXHUNDO_INSTALLED_FILES@" _wave2_error)
   if(_wave2_error)
     set(libfuturo_FOUND FALSE)
@@ -570,6 +571,7 @@ if(libfuturo_COLECOLOCO_ENABLED)
   _libfuturo_load_wave2_provider(colecoloco "@LF_COLECOLOCO_TAG@"
     "@LF_COLECOLOCO_COMMIT@" "@LF_COLECOLOCO_SOURCE_SHA256@"
     "@LF_COLECOLOCO_VERSION@" "@LF_COLECOLOCO_VERSIONS@"
+    "@LF_COLECOLOCO_LICENSE@" "@LF_COLECOLOCO_PACKAGE_NOTICES@"
     "@LF_COLECOLOCO_INSTALLED_FILES@" _wave2_error)
   if(_wave2_error)
     set(libfuturo_FOUND FALSE)

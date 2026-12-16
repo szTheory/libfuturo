@@ -1428,10 +1428,44 @@ endif()
 if(LIBFUTURO_ENABLE_TWENTYSIXHUNDO)
   lf_add_wave2_provider(twentysixhundo twentysixhundo twentysixhundo/twentysixhundo.h
     LICENSE NOTICE)
+  target_sources(libfuturo PRIVATE src/twentysixhundo_adapter.c)
+  target_compile_definitions(libfuturo PRIVATE LF_HAS_TWENTYSIXHUNDO=1
+    "LF_TWENTYSIXHUNDO_SOURCE_REVISION=\"${LF_TWENTYSIXHUNDO_COMMIT}\"")
+  if(BUILD_TESTING)
+    add_executable(twentysixhundo_reference tests/twentysixhundo_reference.c)
+    target_link_libraries(twentysixhundo_reference PRIVATE libfuturo)
+    add_test(NAME twentysixhundo_reference COMMAND twentysixhundo_reference)
+    set_tests_properties(twentysixhundo_reference PROPERTIES TIMEOUT 20)
+  endif()
 endif()
 if(LIBFUTURO_ENABLE_COLECOLOCO)
   lf_add_wave2_provider(colecoloco colecoloco_core colecoloco.h
     LICENSE NOTICE THIRD-PARTY-NOTICES.md third_party/NOTICE.z80)
+  target_sources(libfuturo PRIVATE src/colecoloco_adapter.c)
+  target_compile_definitions(libfuturo PRIVATE LF_HAS_COLECOLOCO=1)
+  if(BUILD_TESTING)
+    add_executable(colecoloco_playback tests/wave2-package/colecoloco_playback.c)
+    target_link_libraries(colecoloco_playback PRIVATE libfuturo ColecoLoco::core)
+    target_compile_options(colecoloco_playback PRIVATE -UNDEBUG)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(_coleco_fixture_dir "${CMAKE_CURRENT_BINARY_DIR}/colecoloco-fixtures")
+    set(_coleco_firmware "${_coleco_fixture_dir}/firmware.bin")
+    set(_coleco_cart "${_coleco_fixture_dir}/gem-grid.col")
+    add_custom_command(OUTPUT "${_coleco_firmware}" "${_coleco_cart}"
+      COMMAND "${CMAKE_COMMAND}" -E env PYTHONDONTWRITEBYTECODE=1
+        "${Python3_EXECUTABLE}" "${LF_COLECOLOCO_VERIFIED_SOURCE}/fixtures/emit.py"
+        --out-dir "${_coleco_fixture_dir}" --include "${_coleco_fixture_dir}/shim.inc"
+      COMMAND "${CMAKE_COMMAND}" -E copy
+        "${_coleco_fixture_dir}/gem-grid.bin" "${_coleco_cart}"
+      DEPENDS "${LF_COLECOLOCO_VERIFIED_SOURCE}/fixtures/emit.py"
+      VERBATIM)
+    add_custom_target(colecoloco_playback_fixtures
+      DEPENDS "${_coleco_firmware}" "${_coleco_cart}")
+    add_dependencies(colecoloco_playback colecoloco_playback_fixtures)
+    add_test(NAME colecoloco_playback COMMAND colecoloco_playback
+      "${_coleco_firmware}" "${_coleco_cart}")
+    set_tests_properties(colecoloco_playback PROPERTIES TIMEOUT 20)
+  endif()
 endif()
 set(LIBFUTURO_GABBABOY_CONFIGURED_VERSION
   "${LIBFUTURO_GABBABOY_PACKAGE_VERSION}" CACHE INTERNAL

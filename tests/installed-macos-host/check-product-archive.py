@@ -377,8 +377,10 @@ def check_archive_controls(candidate: Path, work_dir: Path,
             for notice in DUAL_PROFILE_NOTICES
         )
         notices = REQUIRED_NOTICES + (DUAL_PROFILE_NOTICES if dual_profile else ())
-        if profile == "core-wave":
+        if profile in PRODUCT_BOUNDARY.CORE_WAVE_PROFILES:
             notices += PRODUCT_BOUNDARY.CORE_WAVE_NOTICES
+        for provider in PRODUCT_BOUNDARY.WAVE2_PROVIDERS.get(profile, ()):
+            notices += PRODUCT_BOUNDARY.WAVE2_NOTICES[provider]
         for notice in notices:
             member = f"{APP_NAME}/Contents/{notice}"
             output = work_dir / f"missing-notice-{len(mutations)}.zip"
@@ -452,7 +454,7 @@ def check_archive_controls(candidate: Path, work_dir: Path,
         )
         mutations.append(("generated DMG content", dmg_content_archive, "bundle-content"))
 
-        if profile == "core-wave":
+        if profile in PRODUCT_BOUNDARY.CORE_WAVE_PROFILES:
             gg_content_archive = work_dir / "generated-gg-content.zip"
             replace_archive_member(
                 candidate, gg_content_archive, lambda info, data: (info, data),
@@ -544,7 +546,7 @@ def main() -> int:
                         help="parent for short-lived archive inspection extraction")
     parser.add_argument("--work-dir", type=Path,
                         help="temporary work area for archive mutation controls")
-    parser.add_argument("--profile", choices=("api7", "core-wave"),
+    parser.add_argument("--profile", choices=("api7", "core-wave", *PRODUCT_BOUNDARY.WAVE2_PROVIDERS),
                         help="require an explicit product profile instead of selecting by notices")
     args = parser.parse_args()
 

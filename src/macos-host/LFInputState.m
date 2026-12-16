@@ -197,7 +197,9 @@ static uint32_t lf_core_wave_buttons(LFInputProfileKind kind, NSEvent *event) {
     }
   } else if (_profileKind == LFInputProfileKindSMS ||
              _profileKind == LFInputProfileKindGameGear ||
-             _profileKind == LFInputProfileKindGenesis) {
+             _profileKind == LFInputProfileKindGenesis ||
+             _profileKind == LFInputProfileKindAtari2600 ||
+             _profileKind == LFInputProfileKindColecoVision) {
     if (pressed && (event.modifierFlags & ignoredModifiers) == 0U) {
       bit = lf_core_wave_buttons(_profileKind, event);
     }
@@ -280,7 +282,9 @@ static uint32_t lf_core_wave_buttons(LFInputProfileKind kind, NSEvent *event) {
       profileKind != LFInputProfileKindNES &&
       profileKind != LFInputProfileKindSMS &&
       profileKind != LFInputProfileKindGameGear &&
-      profileKind != LFInputProfileKindGenesis) {
+      profileKind != LFInputProfileKindGenesis &&
+      profileKind != LFInputProfileKindAtari2600 &&
+      profileKind != LFInputProfileKindColecoVision) {
     return;
   }
   if (_profileKind == profileKind) {
@@ -302,6 +306,12 @@ static uint32_t lf_core_wave_buttons(LFInputProfileKind kind, NSEvent *event) {
         break;
       case LFInputProfileKindGameGear:
         _supportedButtonsMask = UINT32_C(0x000200F3);
+        break;
+      case LFInputProfileKindAtari2600:
+        _supportedButtonsMask = UINT32_C(0x000000F1);
+        break;
+      case LFInputProfileKindColecoVision:
+        _supportedButtonsMask = UINT32_C(0x000000F3);
         break;
       case LFInputProfileKindPAL:
         _supportedButtonsMask = UINT32_C(0x0000F1F1);

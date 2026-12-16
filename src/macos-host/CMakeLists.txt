@@ -83,6 +83,41 @@ option(LF_HOST_EXPERIMENTAL_NES
 option(LF_HOST_CORE_WAVE
   "Enable the exact pinned Cogmaster and Genewhip player routes" OFF)
 
+option(LF_HOST_TWENTYSIXHUNDO
+  "Enable the pinned Atari 2600 player route" OFF)
+option(LF_HOST_COLECOLOCO
+  "Enable the pinned ColecoVision player route" OFF)
+
+if(LF_HOST_TWENTYSIXHUNDO AND LF_HOST_COLECOLOCO)
+  set(LF_HOST_PRODUCT_CHECK_PROFILE wave2)
+elseif(LF_HOST_TWENTYSIXHUNDO)
+  set(LF_HOST_PRODUCT_CHECK_PROFILE wave2-atari)
+elseif(LF_HOST_COLECOLOCO)
+  set(LF_HOST_PRODUCT_CHECK_PROFILE wave2-coleco)
+elseif(LF_HOST_CORE_WAVE)
+  set(LF_HOST_PRODUCT_CHECK_PROFILE core-wave)
+elseif(LF_HOST_EXPERIMENTAL_NES)
+  set(LF_HOST_PRODUCT_CHECK_PROFILE nes-experimental)
+else()
+  set(LF_HOST_PRODUCT_CHECK_PROFILE api7)
+endif()
+
+function(lf_macos_host_enable_wave2 target)
+  foreach(provider twentysixhundo colecoloco)
+    string(TOUPPER "${provider}" name)
+    if(LF_HOST_${name})
+      if(NOT LF_HOST_DUAL_PROFILE OR NOT LF_HOST_CORE_WAVE OR
+         LF_HOST_PROFILE_PAL OR LF_HOST_PAL_PROFILE OR
+         NOT libfuturo_${name}_ENABLED OR NOT TARGET "libfuturo::${provider}")
+        message(FATAL_ERROR
+          "The ${provider} player route requires its pinned provider in the profile-aware SDK")
+      endif()
+      target_compile_definitions("${target}" PRIVATE "LF_HOST_${name}=1")
+      target_include_directories("${target}" PRIVATE "${LF_MACOS_HOST_SOURCE_ROOT}/..")
+    endif()
+  endforeach()
+endfunction()
+
 function(lf_macos_host_enable_experimental_nes target)
   if(NOT LF_HOST_EXPERIMENTAL_NES)
     return()
@@ -238,6 +273,22 @@ function(lf_macos_host_add_notice_resources target package_prefix)
       "${_lf_notice_nesturbator_third_party}"
       "${_lf_notice_nesturbator_dabg}")
   endif()
+  foreach(provider twentysixhundo colecoloco)
+    string(TOUPPER "${provider}" name)
+    if(LF_HOST_${name})
+      set(files LICENSE NOTICE)
+      if(provider STREQUAL "colecoloco")
+        list(APPEND files THIRD-PARTY-NOTICES.md third_party/NOTICE.z80)
+      endif()
+      foreach(file IN LISTS files)
+        set(path "${_lf_install_prefix}/share/licenses/${provider}/${file}")
+        get_filename_component(subdir "${file}" DIRECTORY)
+        set_source_files_properties("${path}" PROPERTIES
+          MACOSX_PACKAGE_LOCATION "Resources/Notices/${provider}/${subdir}")
+        list(APPEND _lf_notice_resources "${path}")
+      endforeach()
+    endif()
+  endforeach()
   foreach(_lf_notice IN LISTS _lf_notice_resources)
     if(NOT EXISTS "${_lf_notice}")
       message(FATAL_ERROR "required product notice is missing: ${_lf_notice}")
@@ -450,6 +501,7 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_LIST_DIR)
       LF_HOST_CORE_WAVE=1)
   endif()
   lf_macos_host_enable_experimental_nes(${LF_MACOS_HOST_PRODUCT_TARGET})
+  lf_macos_host_enable_wave2(${LF_MACOS_HOST_PRODUCT_TARGET})
   if(LF_HOST_DUAL_PROFILE)
     target_compile_definitions(${LF_MACOS_HOST_PRODUCT_TARGET} PRIVATE
       LF_HOST_DUAL_PROFILE=1)

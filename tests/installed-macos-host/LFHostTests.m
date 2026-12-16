@@ -4501,6 +4501,51 @@ static BOOL core_wave_advance_expected(
       expectedSamples, audioCapacity, expectedPCM);
 }
 
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+static BOOL run_atari2600_session(NSString *path, uint32_t buttons,
+                                  NSData **video, NSData **audio) {
+  dispatch_queue_t queue = dispatch_queue_create(
+      "org.libfuturo.host.atari2600", DISPATCH_QUEUE_SERIAL);
+  LFCoreWaveTrace *trace = [[LFCoreWaveTrace alloc] init];
+  LFHostSession *session = core_wave_open_session(
+      path, NO, LFHostProfileKindAtari2600, @"twentysixhundo-ntsc-f8-v1",
+      queue, trace);
+  if (session == nil) {
+    return NO;
+  }
+  BOOL passed = YES;
+  for (NSUInteger index = 1U; index < 6U && passed; ++index) {
+    BOOL advanced = NO;
+    lf_run_result result = {.struct_size = sizeof(result)};
+    uint32_t sampled = 0U;
+    passed = core_wave_attempt(session, buttons, &advanced, &result, &sampled) &&
+             advanced && sampled == buttons && result.sampled_buttons == buttons &&
+             result.actual_units == 1U && result.cumulative_units == index + 1U;
+  }
+  LFCoreWaveRecord *record = [trace recordAtIndex:5U];
+  passed = passed && core_wave_rgba_matches_rgb(record, 160U, 192U) &&
+           core_wave_audio_shape(record, 1U, 0U, 802U, NULL);
+  *video = record.frame.rawIndices;
+  *audio = record.audio;
+  return stop_metadata_test_session(session, queue) && passed;
+}
+
+static int run_atari2600_admission(NSString *path) {
+  NSData *neutralVideo = nil;
+  NSData *neutralAudio = nil;
+  NSData *inputVideo = nil;
+  NSData *inputAudio = nil;
+  if (!run_atari2600_session(path, 0U, &neutralVideo, &neutralAudio) ||
+      !run_atari2600_session(path, UINT32_C(0x81), &inputVideo, &inputAudio) ||
+      [neutralVideo isEqualToData:inputVideo] || [neutralAudio isEqualToData:inputAudio]) {
+    return fail("Atari 2600 content-open and guest input proof");
+  }
+  puts("atari2600_player_admission: content-open=pass dimensions=160x192 "
+       "pcm=48000-mono input=guest-video-and-audio result=pass");
+  return EXIT_SUCCESS;
+}
+#endif
+
 static BOOL run_core_wave_game_gear(NSString *directory) {
   uint8_t bytes[LF_COGMASTER_GG_FIXTURE_ROM_BYTES];
   NSString *path = nil;
@@ -5425,6 +5470,11 @@ int main(int argc, const char *argv[]) {
   @autoreleasepool {
 #if defined(LF_HOST_DUAL_PROFILE)
 #if defined(LF_HOST_CORE_WAVE)
+#if defined(LF_HOST_TWENTYSIXHUNDO)
+    if (argc == 3 && strcmp(argv[1], "--atari2600-admission") == 0) {
+      return run_atari2600_admission([NSString stringWithUTF8String:argv[2]]);
+    }
+#endif
     if (argc == 4 && strcmp(argv[1], "--emit-core-wave-fixture") == 0) {
       return emit_core_wave_fixture(argv[2], argv[3]);
     }
