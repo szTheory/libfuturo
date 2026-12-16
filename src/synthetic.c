@@ -55,9 +55,9 @@ typedef enum lf_owner_kind {
 
 /* One row per profile id. Public entry points validate their arguments in a
    fixed order and then forward through the row of the instance (or of the
-   profile id for the id-taking queries). A NULL snapshot function means the
-   profile does not support snapshots and the entry point returns
-   LF_UNSUPPORTED. Adding a core adds one row and its thin wrappers. */
+   profile id for the id-taking queries). A NULL media or snapshot callback
+   makes the entry point return LF_UNSUPPORTED. Adding a core adds one row
+   and its thin wrappers. */
 typedef struct lf_profile_descriptor lf_profile_descriptor;
 
 struct lf_instance {
@@ -1101,6 +1101,9 @@ lf_status lf_copy_media(lf_instance *instance, uint8_t *destination,
       destination == NULL) {
     return LF_INVALID_ARGUMENT;
   }
+  if (instance->descriptor->copy_media == NULL) {
+    return LF_UNSUPPORTED;
+  }
   return instance->descriptor->copy_media(instance, destination,
                                           capacity_bytes, out);
 }
@@ -1110,6 +1113,9 @@ lf_status lf_import_media(lf_instance *instance, const char *identity,
   if (instance == NULL || identity == NULL || identity[0] == '\0' ||
       source == NULL || extent_bytes == 0U) {
     return LF_INVALID_ARGUMENT;
+  }
+  if (instance->descriptor->import_media == NULL) {
+    return LF_UNSUPPORTED;
   }
   return instance->descriptor->import_media(instance, identity, source,
                                             extent_bytes);

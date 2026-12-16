@@ -863,6 +863,20 @@ int main(int argc, char **argv) {
       return fail("default configuration load failed");
     }
   }
+  {
+    uint8_t media = OUTPUT_SENTINEL;
+    lf_media_info info = {
+        .struct_size = sizeof(info),
+        .extent_bytes = 1U,
+    };
+    if (lf_copy_media(instance, &media, sizeof(media), &info) != LF_UNSUPPORTED ||
+        media != OUTPUT_SENTINEL || info.extent_bytes != 1U ||
+        lf_import_media(instance, "unsupported", &media, sizeof(media)) !=
+            LF_UNSUPPORTED) {
+      (void)lf_destroy(&instance);
+      return fail("unsupported media operation changed the session or output");
+    }
+  }
   memset(video, OUTPUT_SENTINEL, sizeof(video));
   for (size_t index = 0U; index < AUDIO_STORAGE; ++index) {
     audio[index] = AUDIO_SENTINEL;
@@ -1003,13 +1017,13 @@ int main(int argc, char **argv) {
     (void)lf_destroy(&instance);
     return EXIT_FAILURE;
   }
+  if (lf_destroy(&instance) != LF_OK || instance != NULL) {
+    return fail("instance destroy failed");
+  }
   (void)printf("cogmaster_sms: frames=%u video=%ux%u audio=%zu samples "
                "pixel_left=ff0000 pixel_right=00ff00 result=pass\n",
                LF_COGMASTER_SMS_ORACLE_FRAME_COUNT,
                run_result.video_width, run_result.video_height, pcm_samples);
-  if (lf_destroy(&instance) != LF_OK || instance != NULL) {
-    return fail("instance destroy failed");
-  }
   return EXIT_SUCCESS;
 }
 #endif
