@@ -2570,12 +2570,15 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   BOOL _testCoreWaveActivationAttempted;
   BOOL _testCoreWavePreviousAppRestored;
   BOOL _testCoreWaveKeyWindowRequested;
+  BOOL _testCoreWaveForegroundLaunch;
   BOOL _testCoreWaveAudioFrameValid;
   BOOL _testCoreWaveGenesisLinearVerified;
   BOOL _testCoreWaveGenesisSRAMVerified;
   BOOL _testCoreWaveGenesisSRAMFinalStatePassed;
   NSPanel *_testCoreWaveFocusPanel;
   LFHostSession *_testCoreWaveResetSession;
+  NSString *_testCoreWaveResetContentDigest;
+  NSString *_testCoreWaveResetConfigurationID;
   NSRunningApplication *_testCoreWavePreviousFrontmostApplication;
   NSUInteger _testOpenCreateCountBefore;
   NSUInteger _testOpenLoadCountBefore;
@@ -3997,6 +4000,18 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     _testCoreWaveStep = LFCoreWaveAdmissionStepInitialCancel;
     _testCoreWavePreviousFrontmostApplication =
         NSWorkspace.sharedWorkspace.frontmostApplication;
+    NSDictionary<NSString *, NSString *> *environment =
+        NSProcessInfo.processInfo.environment;
+    _testCoreWaveForegroundLaunch =
+        [environment[@"LF_PHASE28_FOREGROUND"] isEqualToString:@"1"];
+    if (_testCoreWaveForegroundLaunch) {
+      const pid_t previousPID =
+          environment[@"LF_PHASE28_PREVIOUS_FOREGROUND_PID"].intValue;
+      _testCoreWavePreviousFrontmostApplication = previousPID > 0
+          ? [NSRunningApplication runningApplicationWithProcessIdentifier:
+                previousPID]
+          : nil;
+    }
     const uint64_t now = lf_core_wave_test_now_ns();
     _testCoreWaveDeadlineNS = now > 0U
         ? now + UINT64_C(90000000000)
@@ -4354,16 +4369,19 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           strongSelf->_testCoreWaveResetSession != nil &&
           strongSelf->_session != strongSelf->_testCoreWaveResetSession &&
           frame.generation != strongSelf->_testCoreWaveResetGeneration) {
-        LFHostSession *previous = strongSelf->_testCoreWaveResetSession;
         const BOOL sameContent =
-            [previous.contentDigest isEqualToString:strongSelf->_session.contentDigest];
+            [strongSelf->_testCoreWaveResetContentDigest
+                isEqualToString:strongSelf->_session.contentDigest];
         const BOOL sameConfiguration =
-            [previous.activeConfigurationID
+            [strongSelf->_testCoreWaveResetConfigurationID
                 isEqualToString:strongSelf->_session.activeConfigurationID];
         const BOOL verified = sameContent && sameConfiguration &&
             [strongSelf verifyCoreWavePresentationForSession:strongSelf->_session
                                                        frame:frame];
         if (!verified) {
+          lf_append_test_progress([NSString stringWithFormat:
+              @"core-wave-admission: hard-reset identity content=%d configuration=%d\n",
+              sameContent, sameConfiguration]);
           [strongSelf failCoreWaveAdmission:@"hard-reset-route-or-presentation"];
           return;
         }
@@ -6341,7 +6359,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     if (!_testCoreWaveActivationAttempted) {
       _testCoreWaveActivationAttempted = YES;
       _testCoreWaveFocusDeadlineNS = now + UINT64_C(5000000000);
-      if (!NSApp.isActive) {
+      if (!NSApp.isActive && !_testCoreWaveForegroundLaunch) {
         _testCoreWavePreviousFrontmostApplication =
             NSWorkspace.sharedWorkspace.frontmostApplication;
         [NSApp activate];
@@ -6484,7 +6502,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     }
     lf_append_test_progress(
         @"core-wave-admission: focus=real-key-window-loss,input-cleared,responder-restored result=pass\n");
-    [self restoreCoreWaveTestForegroundIfOwned];
+    if (!_testCoreWaveForegroundLaunch) {
+      [self restoreCoreWaveTestForegroundIfOwned];
+    }
     _testCoreWaveActivationAttempted = NO;
     _testCoreWaveKeyWindowRequested = NO;
     lf_append_test_progress(
@@ -6546,6 +6566,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         return;
       }
       _testCoreWaveResetSession = _session;
+      _testCoreWaveResetContentDigest = [_session.contentDigest copy];
+      _testCoreWaveResetConfigurationID = [_session.activeConfigurationID copy];
       _testCoreWaveResetGeneration = _activeGeneration;
       _testCoreWaveResetAdvanceBaseline = _testAdvancesStarted;
       _testCoreWaveAudioFrameValid = NO;
@@ -6584,6 +6606,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     }
   } else if (_testCoreWaveActionStep == 11U) {
     _testCoreWaveResetSession = nil;
+    _testCoreWaveResetContentDigest = nil;
+    _testCoreWaveResetConfigurationID = nil;
     switch (_testCoreWaveSystemIndex) {
       case 0U:
         _testCoreWaveAwaitingReplacementCancel = YES;
@@ -6861,6 +6885,10 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     lf_append_test_progress(
         @"core-wave-admission: foreground=not-restored-user-switched\n");
     return;
+  }
+  if (_testCoreWaveForegroundLaunch) {
+    [NSApp yieldActivationToApplication:
+        _testCoreWavePreviousFrontmostApplication];
   }
   const BOOL restored =
       [_testCoreWavePreviousFrontmostApplication

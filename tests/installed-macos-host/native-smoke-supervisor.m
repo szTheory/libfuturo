@@ -249,7 +249,18 @@ static int lf_write_status(NSString *statusPath, const char *state,
   if ([arguments containsObject:@"--test-player-full-screen"]) {
     configuration.activates = YES;
   } else if ([arguments containsObject:@"--test-core-wave-admission"]) {
-    configuration.activates = NO;
+    const BOOL foreground = [NSProcessInfo.processInfo.environment[
+        @"LF_PHASE28_FOREGROUND"] isEqualToString:@"1"];
+    configuration.activates = foreground;
+    if (foreground) {
+      const pid_t previousPID =
+          NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+      configuration.environment = @{
+        @"LF_PHASE28_FOREGROUND" : @"1",
+        @"LF_PHASE28_PREVIOUS_FOREGROUND_PID" :
+            [NSString stringWithFormat:@"%d", (int)previousPID],
+      };
+    }
   }
   self.launchCompleted = NO;
   self.launchError = nil;
