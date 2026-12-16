@@ -168,6 +168,14 @@ lf_status lf_cogmaster_set_input(lf_cogmaster_state *state,
 lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
                                const lf_run_request *request,
                                lf_run_result *out);
+lf_status lf_cogmaster_copy_media(lf_cogmaster_state *state,
+                                  uint8_t *destination,
+                                  size_t capacity_bytes,
+                                  lf_media_info *out);
+lf_status lf_cogmaster_import_media(lf_cogmaster_state *state,
+                                    const char *identity,
+                                    const uint8_t *source,
+                                    size_t extent_bytes);
 #endif
 #if defined(LF_MUHTARI_API_REVISION) && LF_MUHTARI_API_REVISION == 8
 lf_status lf_muhtari_get_snapshot_size(lf_muhtari_state *state,

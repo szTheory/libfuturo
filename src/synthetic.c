@@ -791,6 +791,11 @@ static lf_status cogmaster_sms_capability(
       *supported = 1U;
       return LF_OK;
     case LF_CAP_IN_MEMORY_MEDIA_COPY:
+      if (strcmp(profile_id, k_cogmaster_sms_profile_id) == 0) {
+        *supported = 1U;
+        return LF_OK;
+      }
+      return LF_UNSUPPORTED;
     case LF_CAP_SNAPSHOT:
     case LF_CAP_HARDWARE_VIDEO:
     case LF_CAP_CONCURRENT_USE:
@@ -827,6 +832,22 @@ static lf_status cogmaster_sms_advance(lf_instance *instance,
                                        const lf_run_request *request,
                                        lf_run_result *out) {
   return lf_cogmaster_advance(instance->cogmaster, request, out);
+}
+
+static lf_status cogmaster_sms_copy_media(lf_instance *instance,
+                                          uint8_t *destination,
+                                          size_t capacity_bytes,
+                                          lf_media_info *out) {
+  return lf_cogmaster_copy_media(instance->cogmaster, destination,
+                                 capacity_bytes, out);
+}
+
+static lf_status cogmaster_sms_import_media(lf_instance *instance,
+                                            const char *identity,
+                                            const uint8_t *source,
+                                            size_t extent_bytes) {
+  return lf_cogmaster_import_media(instance->cogmaster, identity, source,
+                                   extent_bytes);
 }
 #endif
 
@@ -947,6 +968,8 @@ static const lf_profile_descriptor k_profile_descriptors[] = {
         .set_input = cogmaster_sms_set_input,
         .load = cogmaster_sms_load,
         .advance = cogmaster_sms_advance,
+        .copy_media = cogmaster_sms_copy_media,
+        .import_media = cogmaster_sms_import_media,
     },
     {
         .profile_id = k_cogmaster_gg_profile_id,

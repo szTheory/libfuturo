@@ -1,0 +1,163 @@
+if(NOT DEFINED EXECUTABLE OR NOT EXISTS "${EXECUTABLE}")
+  message(FATAL_ERROR "cogmaster battery restart: consumer executable is missing")
+endif()
+if(NOT DEFINED FIXTURE OR NOT EXISTS "${FIXTURE}")
+  message(FATAL_ERROR "cogmaster battery restart: upstream fixture is missing")
+endif()
+
+file(SIZE "${FIXTURE}" _fixture_size)
+file(SHA256 "${FIXTURE}" _fixture_sha256)
+file(SHA1 "${FIXTURE}" _fixture_sha1)
+if(NOT _fixture_size EQUAL 65536 OR
+   NOT _fixture_sha256 STREQUAL
+     "bebe7dd486c9e0f4c903d0f2b83ddba312b5bf8c1ef1d199d372e50f4845c7fb" OR
+   NOT _fixture_sha1 STREQUAL "d9f9fbc463a136cdd5349da772abd0b4347787cb")
+  message(FATAL_ERROR
+    "cogmaster battery restart: fixture size or digest does not match the pin")
+endif()
+
+set(_temp_base "$ENV{TMPDIR}")
+if(_temp_base STREQUAL "")
+  set(_temp_base "/tmp")
+endif()
+string(RANDOM LENGTH 12 ALPHABET 0123456789abcdef _run_id)
+set(_work "${_temp_base}/libfuturo-cogmaster-battery-${_run_id}")
+if(EXISTS "${_work}")
+  message(FATAL_ERROR "cogmaster battery restart: scratch collision")
+endif()
+file(MAKE_DIRECTORY "${_work}")
+file(WRITE "${_work}/.libfuturo-phase25-owned" "task-owned\n")
+set(_save "${_work}/battery.sav")
+string(TIMESTAMP _started "%s" UTC)
+
+function(fail reason)
+  if(EXISTS "${_work}/.libfuturo-phase25-owned")
+    file(REMOVE_RECURSE "${_work}")
+  endif()
+  message(FATAL_ERROR "cogmaster battery restart: ${reason}")
+endfunction()
+
+function(run_child role)
+  if(role STREQUAL "no-import")
+    set(_command "${EXECUTABLE}" --no-import "${FIXTURE}")
+  else()
+    set(_command "${EXECUTABLE}" "--${role}" "${FIXTURE}" "${_save}")
+  endif()
+  execute_process(
+    COMMAND ${_command}
+    RESULT_VARIABLE _status
+    OUTPUT_VARIABLE _stdout
+    ERROR_VARIABLE _stderr
+    TIMEOUT 10)
+  if(NOT _status STREQUAL "0")
+    fail("${role} child did not pass (status=${_status}): ${_stdout}${_stderr}")
+  endif()
+  string(REGEX MATCH
+    "cogmaster_battery_child: role=${role} pid=([0-9]+) bytes=32768 sha256=([0-9a-f]+) partial_write=([0-9]+) elapsed_ns=([0-9]+) result=pass"
+    _marker "${_stdout}")
+  if(_marker STREQUAL "")
+    fail("${role} child omitted its bounded media and process evidence: ${_stdout}${_stderr}")
+  endif()
+  set(_pid "${CMAKE_MATCH_1}")
+  set(_digest "${CMAKE_MATCH_2}")
+  set(_partial "${CMAKE_MATCH_3}")
+  set(_elapsed "${CMAKE_MATCH_4}")
+  message(STATUS "${_stdout}")
+  set(CHILD_PID "${_pid}" PARENT_SCOPE)
+  set(CHILD_DIGEST "${_digest}" PARENT_SCOPE)
+  set(CHILD_PARTIAL "${_partial}" PARENT_SCOPE)
+  set(CHILD_ELAPSED "${_elapsed}" PARENT_SCOPE)
+endfunction()
+
+set(_pids "")
+set(_child_elapsed_ns 0)
+run_child(producer)
+math(EXPR _child_elapsed_ns "${_child_elapsed_ns} + ${CHILD_ELAPSED}")
+set(_producer_pid "${CHILD_PID}")
+set(_producer_digest "${CHILD_DIGEST}")
+set(_producer_partial "${CHILD_PARTIAL}")
+list(APPEND _pids "${CHILD_PID}")
+if(NOT _producer_partial EQUAL 32768)
+  fail("producer did not verify and commit the full payload")
+endif()
+file(SIZE "${_save}" _save_size)
+file(SHA256 "${_save}" _save_sha256)
+if(NOT _save_size EQUAL 32768 OR NOT _save_sha256 STREQUAL _producer_digest)
+  fail("producer save file did not match its full-payload digest")
+endif()
+
+run_child(importer)
+math(EXPR _child_elapsed_ns "${_child_elapsed_ns} + ${CHILD_ELAPSED}")
+set(_importer_digest "${CHILD_DIGEST}")
+list(FIND _pids "${CHILD_PID}" _duplicate_pid)
+if(NOT _duplicate_pid EQUAL -1)
+  fail("importer reused a child process identity")
+endif()
+list(APPEND _pids "${CHILD_PID}")
+
+run_child(no-import)
+math(EXPR _child_elapsed_ns "${_child_elapsed_ns} + ${CHILD_ELAPSED}")
+set(_no_import_digest "${CHILD_DIGEST}")
+list(FIND _pids "${CHILD_PID}" _duplicate_pid)
+if(NOT _duplicate_pid EQUAL -1)
+  fail("no-import child reused a child process identity")
+endif()
+list(APPEND _pids "${CHILD_PID}")
+
+run_child(failed-writer)
+math(EXPR _child_elapsed_ns "${_child_elapsed_ns} + ${CHILD_ELAPSED}")
+set(_failed_digest "${CHILD_DIGEST}")
+set(_failed_partial "${CHILD_PARTIAL}")
+list(FIND _pids "${CHILD_PID}" _duplicate_pid)
+if(NOT _duplicate_pid EQUAL -1)
+  fail("failed-writer child reused a child process identity")
+endif()
+list(APPEND _pids "${CHILD_PID}")
+if(NOT _failed_partial EQUAL 97)
+  fail("failure branch did not write and verify the injected nonempty prefix")
+endif()
+file(GLOB _stages "${_save}.tmp.*")
+if(_stages)
+  fail("failure branch left a staged replacement file: ${_stages}")
+endif()
+file(SIZE "${_save}" _preserved_size)
+file(SHA256 "${_save}" _preserved_sha256)
+if(NOT _preserved_size EQUAL 32768 OR
+   NOT _preserved_sha256 STREQUAL _save_sha256)
+  fail("partial-stage failure changed the previously committed payload")
+endif()
+
+run_child(recovery)
+math(EXPR _child_elapsed_ns "${_child_elapsed_ns} + ${CHILD_ELAPSED}")
+set(_recovery_digest "${CHILD_DIGEST}")
+list(FIND _pids "${CHILD_PID}" _duplicate_pid)
+if(NOT _duplicate_pid EQUAL -1)
+  fail("recovery child reused a child process identity")
+endif()
+list(APPEND _pids "${CHILD_PID}")
+
+if(_producer_digest STREQUAL _importer_digest OR
+   NOT _producer_digest STREQUAL _no_import_digest OR
+   NOT _importer_digest STREQUAL _failed_digest OR
+   NOT _failed_digest STREQUAL _recovery_digest)
+  fail("import, no-import, failed replacement, and recovery outcomes did not diverge as expected")
+endif()
+if(NOT _pids)
+  fail("no subprocess identities were observed")
+endif()
+
+string(TIMESTAMP _finished "%s" UTC)
+math(EXPR _elapsed_seconds "${_finished} - ${_started}")
+if(_elapsed_seconds GREATER 30 OR _child_elapsed_ns GREATER 30000000000)
+  fail("bounded fresh-process journey exceeded 30 seconds (wall=${_elapsed_seconds}s, children=${_child_elapsed_ns}ns)")
+endif()
+file(REMOVE_RECURSE "${_work}")
+if(EXISTS "${_work}")
+  message(FATAL_ERROR "cogmaster battery restart: scratch cleanup failed")
+endif()
+message(STATUS
+  "cogmaster_battery_source_save_restart: fixture_sha256=${_fixture_sha256} "
+  "children=5 unique_pids=pass import_diverged=pass no_import=pass "
+  "partial_stage=97 preserved_bytes=32768 recovery=pass "
+  "child_elapsed_ns=${_child_elapsed_ns} "
+  "elapsed_seconds_floor=${_elapsed_seconds} result=pass")

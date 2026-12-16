@@ -864,7 +864,10 @@ function(lf_compute_build_fingerprint target_name result_var)
         tests/cogmaster_sms_reference.c
         tests/installed-consumer/cogmaster_sms.c
         tests/installed-consumer/cogmaster_sms_fixture.h
-        tests/installed-consumer/cogmaster_sms_oracle.h)
+        tests/installed-consumer/cogmaster_sms_oracle.h
+        tests/installed-consumer/cogmaster_battery.c
+        tests/installed-consumer/fixtures/cogmaster-v0.22.0-battery.sms
+        cmake/ExpectCogmasterBatteryRestart.cmake)
       if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_cogmaster_fixture_file}")
         list(APPEND _fingerprint_files "${_cogmaster_fixture_file}")
       endif()
@@ -1383,6 +1386,37 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_COGMASTER)
     LABELS "cogmaster-profile"
     TIMEOUT 30)
 
+  set(_cogmaster_battery_fixture
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer/fixtures/cogmaster-v0.22.0-battery.sms")
+  add_executable(cogmaster_battery_source_consumer
+    tests/installed-consumer/cogmaster_battery.c
+    src/sha256.c)
+  target_link_libraries(cogmaster_battery_source_consumer PRIVATE libfuturo)
+  target_include_directories(cogmaster_battery_source_consumer PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer")
+  target_compile_options(cogmaster_battery_source_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME cogmaster_battery_contract
+    COMMAND cogmaster_battery_source_consumer --contract
+      "${_cogmaster_battery_fixture}")
+  file(APPEND "${_required_tests}" "cogmaster_battery_contract\n")
+  file(APPEND "${_required_targets}" "cogmaster_battery_source_consumer\n")
+  set_tests_properties(cogmaster_battery_contract PROPERTIES
+    LABELS "cogmaster-profile"
+    TIMEOUT 30)
+  add_test(NAME cogmaster_battery_source
+    COMMAND "${CMAKE_COMMAND}"
+      "-DEXECUTABLE=$<TARGET_FILE:cogmaster_battery_source_consumer>"
+      "-DFIXTURE=${_cogmaster_battery_fixture}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectCogmasterBatteryRestart.cmake")
+  file(APPEND "${_required_tests}" "cogmaster_battery_source\n")
+  file(APPEND "${_required_targets}" "cogmaster_battery_source_consumer\n")
+  set_tests_properties(cogmaster_battery_source PROPERTIES
+    LABELS "cogmaster-profile"
+    TIMEOUT 90
+    RUN_SERIAL TRUE)
+
   add_executable(cogmaster_sms_source_consumer
     tests/installed-consumer/cogmaster_sms.c
     src/sha256.c)
@@ -1455,6 +1489,14 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_COGMASTER)
   file(APPEND "${_required_tests}" "cogmaster_sms_reference\n")
   file(APPEND "${_required_targets}" "cogmaster_sms_reference\n")
   set_tests_properties(cogmaster_sms_reference PROPERTIES
+    LABELS "cogmaster-profile"
+    TIMEOUT 30)
+
+  add_test(NAME cogmaster_battery_reference
+    COMMAND cogmaster_sms_reference --battery "${_cogmaster_battery_fixture}")
+  file(APPEND "${_required_tests}" "cogmaster_battery_reference\n")
+  file(APPEND "${_required_targets}" "cogmaster_sms_reference\n")
+  set_tests_properties(cogmaster_battery_reference PROPERTIES
     LABELS "cogmaster-profile"
     TIMEOUT 30)
 

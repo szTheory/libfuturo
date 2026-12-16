@@ -895,7 +895,272 @@ static int run_game_gear_reference(void) {
   return 1;
 }
 
+static int read_battery_fixture(const char *path, uint8_t *destination,
+                                size_t expected_bytes) {
+  FILE *file = NULL;
+  size_t read_bytes = 0U;
+  int extra = EOF;
+  if (path == NULL || destination == NULL || expected_bytes == 0U) {
+    return 0;
+  }
+  file = fopen(path, "rb");
+  if (file == NULL) {
+    return 0;
+  }
+  read_bytes = fread(destination, 1U, expected_bytes, file);
+  if (read_bytes == expected_bytes) {
+    extra = fgetc(file);
+  }
+  const int close_status = fclose(file);
+  return read_bytes == expected_bytes && extra == EOF && close_status == 0;
+}
+
+static int battery_bytes_match(const cogmaster_battery *battery,
+                               uint8_t counter) {
+  if (battery == NULL || battery->data == NULL ||
+      battery->length != (size_t)32768U || battery->data[0] != UINT8_C(0xA5) ||
+      battery->data[1] != UINT8_C(0x5A) || battery->data[2] != counter) {
+    return 0;
+  }
+  for (size_t index = 3U; index < battery->length; ++index) {
+    if (battery->data[index] != UINT8_C(0xFF)) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int run_battery_counter(cogmaster *machine, uint8_t prior,
+                               uint8_t next, uint32_t *frames_ran) {
+  uint8_t *system_ram = NULL;
+  size_t system_ram_length = 0U;
+  uint32_t frame_count = 0U;
+  if (machine == NULL || frames_ran == NULL ||
+      cogmaster_get_system_ram(machine, &system_ram, &system_ram_length) !=
+          COGMASTER_STATUS_OK ||
+      system_ram == NULL || system_ram_length < (size_t)0x200U) {
+    return 0;
+  }
+  while (frame_count < 3U) {
+    cogmaster_run_result result = {.size = (uint32_t)sizeof(result)};
+    cogmaster_input input = {.size = (uint32_t)sizeof(input)};
+    if (cogmaster_set_input(machine, &input) != COGMASTER_STATUS_OK ||
+        cogmaster_run_frame(machine, &result) != COGMASTER_STATUS_OK ||
+        result.stop != COGMASTER_STOP_FRAME) {
+      return 0;
+    }
+    frame_count += 1U;
+    if (system_ram[0x100U] == (uint8_t)'C' &&
+        system_ram[0x101U] == (uint8_t)'M' &&
+        system_ram[0x102U] == (uint8_t)'D' &&
+        system_ram[0x103U] == (uint8_t)'G' &&
+        system_ram[0x104U] == 1U && system_ram[0x105U] == 0U) {
+      break;
+    }
+  }
+  *frames_ran = frame_count;
+  const int mailbox_ok = system_ram[0x100U] == (uint8_t)'C' &&
+         system_ram[0x101U] == (uint8_t)'M' &&
+         system_ram[0x102U] == (uint8_t)'D' &&
+         system_ram[0x103U] == (uint8_t)'G' &&
+         system_ram[0x104U] == 1U && system_ram[0x105U] == 0U &&
+         system_ram[0x106U] == 1U && system_ram[0x107U] == 7U &&
+         system_ram[0x110U] == 1U && system_ram[0x111U] == 1U &&
+         system_ram[0x112U] == prior && system_ram[0x113U] == next;
+  if (mailbox_ok == 0) {
+    (void)fprintf(stderr,
+                  "cogmaster_battery_reference: mailbox frames=%u "
+                  "magic=%02x%02x%02x%02x version=%u status=%u count=%u "
+                  "rom=%u record=%u/%u/%u/%u expected=%u->%u\n",
+                  (unsigned int)frame_count, (unsigned int)system_ram[0x100U],
+                  (unsigned int)system_ram[0x101U],
+                  (unsigned int)system_ram[0x102U],
+                  (unsigned int)system_ram[0x103U],
+                  (unsigned int)system_ram[0x104U],
+                  (unsigned int)system_ram[0x105U],
+                  (unsigned int)system_ram[0x106U],
+                  (unsigned int)system_ram[0x107U],
+                  (unsigned int)system_ram[0x110U],
+                  (unsigned int)system_ram[0x111U],
+                  (unsigned int)system_ram[0x112U],
+                  (unsigned int)system_ram[0x113U], (unsigned int)prior,
+                  (unsigned int)next);
+  }
+  return mailbox_ok;
+}
+
+static int load_battery_machine(cogmaster **machine, const uint8_t *rom,
+                                size_t rom_bytes) {
+  cogmaster_config config = {0};
+  cogmaster_media media = {0};
+  if (machine == NULL || rom == NULL || rom_bytes == 0U) {
+    return 0;
+  }
+  *machine = NULL;
+  config.size = (uint32_t)sizeof(config);
+  config.allocator.alloc = reference_allocate;
+  config.allocator.free = reference_deallocate;
+  if (cogmaster_create(&config, machine) != COGMASTER_STATUS_OK ||
+      *machine == NULL) {
+    return 0;
+  }
+  media.size = (uint32_t)sizeof(media);
+  media.image = rom;
+  media.image_size = rom_bytes;
+  media.machine = COGMASTER_MACHINE_SMS2;
+  media.region = COGMASTER_REGION_EXPORT;
+  media.tv = COGMASTER_TV_NTSC;
+  media.video_mode = COGMASTER_VIDEO_SMS;
+  media.fm = COGMASTER_FM_OFF;
+  if (cogmaster_load(*machine, &media) != COGMASTER_STATUS_OK) {
+    cogmaster_destroy(*machine);
+    *machine = NULL;
+    return 0;
+  }
+  return 1;
+}
+
+static int run_battery_reference(const char *fixture_path) {
+  static const char expected_sha256[] =
+      "bebe7dd486c9e0f4c903d0f2b83ddba312b5bf8c1ef1d199d372e50f4845c7fb";
+  static const char expected_sha1[] =
+      "d9f9fbc463a136cdd5349da772abd0b4347787cb";
+  uint8_t rom[65536U];
+  uint8_t unknown_rom[LF_COGMASTER_SMS_UNKNOWN_MAPPER_BYTES];
+  uint8_t fixture_digest[32];
+  uint8_t first_save[32768U];
+  char fixture_digest_hex[65];
+  cogmaster_cart_info cart = {.size = (uint32_t)sizeof(cart)};
+  cogmaster *machine = NULL;
+  cogmaster_battery battery = {.size = (uint32_t)sizeof(battery)};
+  uint32_t fresh_frames = 0U;
+  uint32_t imported_frames = 0U;
+  size_t unknown_size = 0U;
+  int okay = 0;
+
+  if (!read_battery_fixture(fixture_path, rom, sizeof(rom)) ||
+      !lf_sha256_bytes(rom, sizeof(rom), fixture_digest)) {
+    (void)fprintf(stderr,
+                  "cogmaster_battery_reference: fixture read or SHA-256 failed\n");
+    return 0;
+  }
+  for (size_t index = 0U; index < sizeof(fixture_digest); ++index) {
+    (void)snprintf(fixture_digest_hex + index * 2U,
+                   sizeof(fixture_digest_hex) - index * 2U, "%02x",
+                   (unsigned int)fixture_digest[index]);
+  }
+  if (strcmp(fixture_digest_hex, expected_sha256) != 0 ||
+      cogmaster_probe(rom, sizeof(rom), &cart) != COGMASTER_STATUS_OK ||
+      cart.image_size != sizeof(rom) || cart.header_at != UINT32_C(0x7FF0) ||
+      cart.checksum_ok != 1U || cart.board != COGMASTER_BOARD_SEGA ||
+      cart.identified != 1U || cart.public_identity != 0U ||
+      cart.persistence != COGMASTER_PERSISTENCE_BATTERY ||
+      cart.persistence_geometry != COGMASTER_GEOMETRY_SUPPORTED ||
+      cart.persistent_size != UINT32_C(32768) ||
+      strcmp(cart.sha1, expected_sha1) != 0) {
+    (void)fprintf(stderr,
+                  "cogmaster_battery_reference: fixture classification or digest mismatch\n");
+    return 0;
+  }
+  (void)printf("cogmaster_battery_reference: fixture_bytes=%zu sha256=%s "
+               "sha1=%s board=%u persistence=%u geometry=%u extent=%u\n",
+               sizeof(rom), fixture_digest_hex, cart.sha1,
+               (unsigned int)cart.board, (unsigned int)cart.persistence,
+               (unsigned int)cart.persistence_geometry,
+               (unsigned int)cart.persistent_size);
+
+  if (!load_battery_machine(&machine, rom, sizeof(rom)) ||
+      cogmaster_get_battery(machine, &battery) != COGMASTER_STATUS_OK ||
+      battery.knowledge != COGMASTER_BATTERY_KNOWN ||
+      battery.length != sizeof(first_save) || battery.data == NULL) {
+    (void)fprintf(stderr,
+                  "cogmaster_battery_reference: loaded known battery view mismatch\n");
+    goto cleanup;
+  }
+  for (size_t index = 0U; index < battery.length; ++index) {
+    if (battery.data[index] != UINT8_C(0xFF)) {
+      (void)fprintf(stderr,
+                    "cogmaster_battery_reference: fresh byte %zu was not FF\n",
+                    index);
+      goto cleanup;
+    }
+  }
+  if (!run_battery_counter(machine, 0U, 1U, &fresh_frames) ||
+      cogmaster_get_battery(machine, &battery) != COGMASTER_STATUS_OK ||
+      !battery_bytes_match(&battery, UINT8_C(1))) {
+    (void)fprintf(stderr,
+                  "cogmaster_battery_reference: fresh guest counter failed\n");
+    goto cleanup;
+  }
+  memcpy(first_save, battery.data, sizeof(first_save));
+  cogmaster_destroy(machine);
+  machine = NULL;
+
+  if (!load_battery_machine(&machine, rom, sizeof(rom)) ||
+      cogmaster_get_battery(machine, &battery) != COGMASTER_STATUS_OK ||
+      battery.knowledge != COGMASTER_BATTERY_KNOWN ||
+      battery.length != sizeof(first_save) || battery.data == NULL) {
+    (void)fprintf(stderr,
+                  "cogmaster_battery_reference: imported instance load failed\n");
+    goto cleanup;
+  }
+  const uint64_t generation_before_import = battery.generation;
+  if (cogmaster_import_battery(machine, first_save, sizeof(first_save)) !=
+          COGMASTER_STATUS_OK ||
+      cogmaster_get_battery(machine, &battery) != COGMASTER_STATUS_OK ||
+      battery.generation != generation_before_import ||
+      !battery_bytes_match(&battery, UINT8_C(1)) ||
+      !run_battery_counter(machine, 1U, 2U, &imported_frames) ||
+      cogmaster_get_battery(machine, &battery) != COGMASTER_STATUS_OK ||
+      !battery_bytes_match(&battery, UINT8_C(2))) {
+    (void)fprintf(stderr,
+                  "cogmaster_battery_reference: imported guest counter failed\n");
+    goto cleanup;
+  }
+  cogmaster_destroy(machine);
+  machine = NULL;
+
+  unknown_size = lf_build_cogmaster_sms_unknown_mapper_fixture(
+      unknown_rom, sizeof(unknown_rom));
+  memset(&cart, 0, sizeof(cart));
+  cart.size = (uint32_t)sizeof(cart);
+  if (unknown_size != sizeof(unknown_rom) ||
+      cogmaster_probe(unknown_rom, unknown_size, &cart) != COGMASTER_STATUS_OK ||
+      cart.header_at != UINT32_C(0x7FF0) || cart.checksum_ok != 1U ||
+      cart.board != COGMASTER_BOARD_SEGA ||
+      cart.persistence != COGMASTER_PERSISTENCE_UNKNOWN ||
+      cart.persistent_size != 0U ||
+      cart.persistence_geometry != COGMASTER_GEOMETRY_NONE ||
+      cart.identified != 0U) {
+    (void)fprintf(stderr,
+                  "cogmaster_battery_reference: unclassified Sega mapper control failed\n");
+    goto cleanup;
+  }
+  if (!load_battery_machine(&machine, unknown_rom, unknown_size) ||
+      cogmaster_get_battery(machine, &battery) != COGMASTER_STATUS_OK ||
+      battery.knowledge != COGMASTER_BATTERY_UNKNOWN ||
+      battery.length != 0U || battery.data != NULL) {
+    (void)fprintf(stderr,
+                  "cogmaster_battery_reference: unknown persistence view mismatch\n");
+    goto cleanup;
+  }
+  (void)printf("cogmaster_battery_reference: unknown_board=%u persistence=%u "
+               "geometry=%u extent=%u fresh_frames=%u imported_frames=%u\n",
+               (unsigned int)cart.board, (unsigned int)cart.persistence,
+               (unsigned int)cart.persistence_geometry,
+               (unsigned int)cart.persistent_size, (unsigned int)fresh_frames,
+               (unsigned int)imported_frames);
+  okay = 1;
+
+cleanup:
+  cogmaster_destroy(machine);
+  return okay;
+}
+
 int main(int argc, char **argv) {
+  if (argc == 3 && strcmp(argv[1], "--battery") == 0) {
+    return run_battery_reference(argv[2]) ? EXIT_SUCCESS : EXIT_FAILURE;
+  }
   if (argc == 2 && strcmp(argv[1], "--gg") == 0) {
     return run_game_gear_reference() ? EXIT_SUCCESS : EXIT_FAILURE;
   }

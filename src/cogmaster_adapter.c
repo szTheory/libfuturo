@@ -57,6 +57,7 @@
 #define LF_COGMASTER_MAX_VIDEO_BYTES \
   ((size_t)LF_COGMASTER_MAX_VIDEO_WIDTH * \
    (size_t)LF_COGMASTER_MAX_VIDEO_HEIGHT * (size_t)3U)
+#define LF_COGMASTER_BATTERY_BYTES ((size_t)32768U)
 
 static const char k_cogmaster_sms_profile_id[] = "cogmaster-sms-ntsc-v1";
 static const char k_cogmaster_sms_configuration_id[] =
@@ -64,6 +65,8 @@ static const char k_cogmaster_sms_configuration_id[] =
 static const char k_cogmaster_gg_profile_id[] = "cogmaster-gg-ntsc-v1";
 static const char k_cogmaster_gg_configuration_id[] =
     "gg-export-ntsc-native-fm-off";
+static const char k_cogmaster_battery_identity[] =
+    "cogmaster-sms-sega-sram-v1";
 static const char k_cogmaster_core_id[] = "cogmaster";
 
 typedef struct lf_cogmaster_profile_spec {
@@ -124,6 +127,9 @@ struct lf_cogmaster_state {
   uint64_t cumulative_frames;
   uint32_t pending_buttons;
   uint32_t delivered_buttons;
+  uint64_t guest_media_generation;
+  int battery_media_available;
+  int positive_advance_started;
   int loaded;
 };
 
@@ -493,9 +499,14 @@ lf_status lf_cogmaster_load(lf_cogmaster_state *state,
   cogmaster *candidate_core = NULL;
   cogmaster_media media = {0};
   cogmaster_info info = {.size = (uint32_t)sizeof(info)};
+  cogmaster_cart_info candidate_cart = {
+      .size = (uint32_t)sizeof(candidate_cart)};
+  cogmaster_battery candidate_battery = {
+      .size = (uint32_t)sizeof(candidate_battery)};
   size_t candidate_state_bytes = 0U;
   uint8_t *candidate_content = NULL;
   uint8_t *candidate_rollback = NULL;
+  int candidate_has_supported_battery = 0;
   cogmaster_status core_status = COGMASTER_STATUS_OK;
   lf_status status = LF_OK;
   if (out == NULL || out->struct_size != sizeof(*out)) {
@@ -550,6 +561,20 @@ lf_status lf_cogmaster_load(lf_cogmaster_state *state,
                ? LF_UNSUPPORTED
                : map_cogmaster_status(core_status);
   }
+  if (state->profile->machine == COGMASTER_MACHINE_SMS2 &&
+      cogmaster_probe(candidate_content, request->content_size_bytes,
+                      &candidate_cart) == COGMASTER_STATUS_OK &&
+      candidate_cart.board == COGMASTER_BOARD_SEGA &&
+      candidate_cart.persistence == COGMASTER_PERSISTENCE_BATTERY &&
+      candidate_cart.persistence_geometry == COGMASTER_GEOMETRY_SUPPORTED &&
+      candidate_cart.persistent_size == (uint32_t)LF_COGMASTER_BATTERY_BYTES &&
+      cogmaster_get_battery(candidate_core, &candidate_battery) ==
+          COGMASTER_STATUS_OK &&
+      candidate_battery.knowledge == COGMASTER_BATTERY_KNOWN &&
+      candidate_battery.data != NULL &&
+      candidate_battery.length == LF_COGMASTER_BATTERY_BYTES) {
+    candidate_has_supported_battery = 1;
+  }
   candidate_state_bytes = cogmaster_state_size(candidate_core);
   if (candidate_state_bytes == 0U) {
     release_candidate(state, &candidate_core, &candidate_content, NULL);
@@ -579,6 +604,9 @@ lf_status lf_cogmaster_load(lf_cogmaster_state *state,
   state->cumulative_frames = 0U;
   state->pending_buttons = 0U;
   state->delivered_buttons = 0U;
+  state->guest_media_generation = 0U;
+  state->battery_media_available = candidate_has_supported_battery;
+  state->positive_advance_started = 0;
   state->loaded = 1;
   *out = (lf_load_result){
       .struct_size = sizeof(*out),
@@ -609,9 +637,14 @@ lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
   cogmaster_run_result core_result = {0};
   cogmaster_frame frame = {0};
   cogmaster_audio audio = {0};
+  cogmaster_battery battery_before = {
+      .size = (uint32_t)sizeof(battery_before)};
+  cogmaster_battery battery_after = {
+      .size = (uint32_t)sizeof(battery_after)};
   size_t video_extent_bytes = 0U;
   size_t audio_samples = 0U;
   cogmaster_status core_status = COGMASTER_STATUS_OK;
+  uint64_t media_generation_delta = 0U;
   if (out == NULL || out->struct_size != sizeof(*out)) {
     return LF_INVALID_ARGUMENT;
   }
@@ -649,6 +682,18 @@ lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
   if (core_status != COGMASTER_STATUS_OK) {
     return map_cogmaster_status(core_status);
   }
+  if (state->battery_media_available != 0) {
+    core_status = cogmaster_get_battery(state->core, &battery_before);
+    if (core_status != COGMASTER_STATUS_OK ||
+        battery_before.knowledge != COGMASTER_BATTERY_KNOWN ||
+        battery_before.data == NULL ||
+        battery_before.length != LF_COGMASTER_BATTERY_BYTES) {
+      return core_status == COGMASTER_STATUS_OK
+                 ? LF_UNSUPPORTED
+                 : map_cogmaster_status(core_status);
+    }
+  }
+  state->positive_advance_started = 1;
   if (state->profile->machine == COGMASTER_MACHINE_SMS2 &&
       (state->pending_buttons & (UINT32_C(1) << 16U)) != 0U &&
       (state->delivered_buttons & (UINT32_C(1) << 16U)) == 0U) {
@@ -729,6 +774,20 @@ lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
           (size_t)state->profile->audio_channels) {
     return restore_after_refusal(state, LF_UNSUPPORTED);
   }
+  if (state->battery_media_available != 0) {
+    core_status = cogmaster_get_battery(state->core, &battery_after);
+    if (core_status != COGMASTER_STATUS_OK ||
+        battery_after.knowledge != COGMASTER_BATTERY_KNOWN ||
+        battery_after.data == NULL ||
+        battery_after.length != LF_COGMASTER_BATTERY_BYTES) {
+      return restore_after_refusal(
+          state, core_status == COGMASTER_STATUS_OK
+                     ? LF_UNSUPPORTED
+                     : map_cogmaster_status(core_status));
+    }
+    media_generation_delta =
+        battery_after.generation - battery_before.generation;
+  }
 
   const size_t video_row_bytes = profile_video_row_bytes(state->profile);
   for (size_t y = 0U; y < (size_t)state->profile->video_height; ++y) {
@@ -747,6 +806,7 @@ lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
   }
   memcpy(request->audio_data, state->staged_audio,
          audio_samples * sizeof(state->staged_audio[0]));
+  state->guest_media_generation += media_generation_delta;
   state->cumulative_frames += 1U;
   state->delivered_buttons = state->pending_buttons;
   out->actual_units = 1U;
@@ -759,4 +819,76 @@ lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
   out->video_extent_bytes = video_extent_bytes;
   out->audio_produced_samples = audio_samples;
   return LF_OK;
+}
+
+lf_status lf_cogmaster_copy_media(lf_cogmaster_state *state,
+                                  uint8_t *destination,
+                                  size_t capacity_bytes,
+                                  lf_media_info *out) {
+  cogmaster_battery battery = {.size = (uint32_t)sizeof(battery)};
+  cogmaster_status core_status = COGMASTER_STATUS_OK;
+  if (state == NULL || destination == NULL || out == NULL ||
+      out->struct_size != sizeof(*out)) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (state->loaded == 0) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (state->battery_media_available == 0) {
+    return LF_UNSUPPORTED;
+  }
+  core_status = cogmaster_get_battery(state->core, &battery);
+  if (core_status != COGMASTER_STATUS_OK) {
+    return map_cogmaster_status(core_status);
+  }
+  if (battery.knowledge != COGMASTER_BATTERY_KNOWN || battery.data == NULL ||
+      battery.length != LF_COGMASTER_BATTERY_BYTES) {
+    return LF_UNSUPPORTED;
+  }
+  if (capacity_bytes < battery.length) {
+    return LF_BUFFER_TOO_SMALL;
+  }
+  memcpy(destination, battery.data, battery.length);
+  *out = (lf_media_info){
+      .struct_size = sizeof(*out),
+      .identity = k_cogmaster_battery_identity,
+      .extent_bytes = battery.length,
+      .guest_generation = state->guest_media_generation,
+  };
+  return LF_OK;
+}
+
+lf_status lf_cogmaster_import_media(lf_cogmaster_state *state,
+                                    const char *identity,
+                                    const uint8_t *source,
+                                    size_t extent_bytes) {
+  cogmaster_battery battery = {.size = (uint32_t)sizeof(battery)};
+  cogmaster_status core_status = COGMASTER_STATUS_OK;
+  if (state == NULL || identity == NULL || identity[0] == '\0' ||
+      source == NULL || extent_bytes == 0U) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (state->loaded == 0) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (strcmp(identity, k_cogmaster_battery_identity) != 0) {
+    return LF_UNSUPPORTED;
+  }
+  if (state->battery_media_available == 0) {
+    return LF_UNSUPPORTED;
+  }
+  if (extent_bytes != LF_COGMASTER_BATTERY_BYTES ||
+      state->positive_advance_started != 0) {
+    return LF_INVALID_ARGUMENT;
+  }
+  core_status = cogmaster_get_battery(state->core, &battery);
+  if (core_status != COGMASTER_STATUS_OK) {
+    return map_cogmaster_status(core_status);
+  }
+  if (battery.knowledge != COGMASTER_BATTERY_KNOWN || battery.data == NULL ||
+      battery.length != LF_COGMASTER_BATTERY_BYTES) {
+    return LF_UNSUPPORTED;
+  }
+  return map_cogmaster_status(
+      cogmaster_import_battery(state->core, source, extent_bytes));
 }

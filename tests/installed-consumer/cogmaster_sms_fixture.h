@@ -10,6 +10,7 @@
 #define LF_COGMASTER_SMS_FIXTURE_CRAM_OFFSET ((size_t)0x0300U)
 #define LF_COGMASTER_SMS_FIXTURE_NAME_TABLE_OFFSET ((size_t)0x0400U)
 #define LF_COGMASTER_SMS_UNSUPPORTED_GG_BYTES ((size_t)8192U)
+#define LF_COGMASTER_SMS_UNKNOWN_MAPPER_BYTES ((size_t)65536U)
 #define LF_COGMASTER_SMS_MAX_CONTENT_BYTES \
   (((size_t)1024U * (size_t)1024U) + (size_t)512U)
 
@@ -91,7 +92,7 @@ static void lf_cogmaster_sms_emit_a_to_psg(lf_cogmaster_sms_emitter *emitter,
   lf_cogmaster_sms_emit(emitter, UINT8_C(0x7F));
 }
 
-static size_t lf_build_cogmaster_sms_unsupported_gg_fixture(
+static inline size_t lf_build_cogmaster_sms_unsupported_gg_fixture(
     uint8_t *destination, size_t capacity) {
   static const uint8_t signature[8] = {
       'T', 'M', 'R', ' ', 'S', 'E', 'G', 'A'};
@@ -473,14 +474,66 @@ static size_t lf_build_cogmaster_sms_fixture(uint8_t *destination,
   return lf_build_cogmaster_sms_fixture_internal(destination, capacity, 0);
 }
 
-static size_t lf_build_cogmaster_sms_input_fixture(uint8_t *destination,
-                                                    size_t capacity) {
+/* A distinct, header-valid original Sega mapper image with no cart-database
+   identity. It reuses the normal SMS code and adds one guest mapper write in
+   unused bank-0 space so the probe sees a real Sega board while persistence
+   remains unclassified. */
+static inline size_t lf_build_cogmaster_sms_unknown_mapper_fixture(
+    uint8_t *destination, size_t capacity) {
+  static const uint8_t signature[8] = {
+      'T', 'M', 'R', ' ', 'S', 'E', 'G', 'A'};
+  const size_t header_offset = (size_t)0x7FF0U;
+  uint32_t checksum = 0U;
+  if (destination == NULL || capacity < LF_COGMASTER_SMS_UNKNOWN_MAPPER_BYTES) {
+    return 0U;
+  }
+  memset(destination, UINT8_C(0xFF), LF_COGMASTER_SMS_UNKNOWN_MAPPER_BYTES);
+  if (lf_build_cogmaster_sms_fixture(destination,
+                                     LF_COGMASTER_SMS_UNKNOWN_MAPPER_BYTES) !=
+      LF_COGMASTER_SMS_FIXTURE_ROM_BYTES) {
+    return 0U;
+  }
+
+  /* Jump around the reset instruction that this separate test ROM installs
+     at $1800, write the Sega mapper control register, then resume the base
+     fixture at its original stack setup. */
+  destination[0] = UINT8_C(0xC3); /* JP $1800 */
+  destination[1] = UINT8_C(0x00);
+  destination[2] = UINT8_C(0x18);
+  destination[0x1800U] = UINT8_C(0x31); /* LD SP,$DFF0 */
+  destination[0x1801U] = UINT8_C(0xF0);
+  destination[0x1802U] = UINT8_C(0xDF);
+  destination[0x1803U] = UINT8_C(0x3E); /* LD A,$08 */
+  destination[0x1804U] = UINT8_C(0x08);
+  destination[0x1805U] = UINT8_C(0x32); /* LD ($FFFC),A */
+  destination[0x1806U] = UINT8_C(0xFC);
+  destination[0x1807U] = UINT8_C(0xFF);
+  destination[0x1808U] = UINT8_C(0xC3); /* JP $0001 */
+  destination[0x1809U] = UINT8_C(0x01);
+  destination[0x180AU] = UINT8_C(0x00);
+
+  memcpy(destination + header_offset, signature, sizeof(signature));
+  destination[header_offset + 10U] = 0U;
+  destination[header_offset + 11U] = 0U;
+  destination[header_offset + 12U] = 0U;
+  destination[header_offset + 13U] = 0U;
+  destination[header_offset + 14U] = 0U;
+  destination[header_offset + 15U] = UINT8_C(0x4C); /* SMS export, 32 KiB */
+  for (size_t index = 0U; index < header_offset; ++index) {
+    checksum += (uint32_t)destination[index];
+  }
+  destination[header_offset + 10U] = (uint8_t)(checksum & UINT32_C(0xFF));
+  destination[header_offset + 11U] = (uint8_t)(checksum >> 8U);
+  return LF_COGMASTER_SMS_UNKNOWN_MAPPER_BYTES;
+}
+
+static inline size_t lf_build_cogmaster_sms_input_fixture(uint8_t *destination,
+                                                           size_t capacity) {
   return lf_build_cogmaster_sms_fixture_internal(destination, capacity, 1);
 }
 
-static size_t lf_build_cogmaster_sms_mode_fixture(uint8_t *destination,
-                                                   size_t capacity,
-                                                   uint8_t register_one) {
+static inline size_t lf_build_cogmaster_sms_mode_fixture(
+    uint8_t *destination, size_t capacity, uint8_t register_one) {
   if (register_one == UINT8_C(0x50)) {
     return lf_build_cogmaster_sms_fixture_internal(destination, capacity, 3);
   }
