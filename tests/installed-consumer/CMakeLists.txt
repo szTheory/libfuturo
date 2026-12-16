@@ -558,6 +558,23 @@ if(LIBFUTURO_GENEWHIP_ONLY)
     COMMAND "$<TARGET_FILE:genewhip_installed_consumer>")
   set_tests_properties(genewhip_installed PROPERTIES
     TIMEOUT 60)
+  add_executable(genewhip_sram_installed_consumer genewhip_sram.c sha256.c)
+  target_link_libraries(genewhip_sram_installed_consumer PRIVATE
+    libfuturo::libfuturo)
+  target_compile_options(genewhip_sram_installed_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wno-unused-function
+    -UNDEBUG)
+  add_test(NAME genewhip_sram_installed_contract
+    COMMAND "$<TARGET_FILE:genewhip_sram_installed_consumer>" --contract)
+  set_tests_properties(genewhip_sram_installed_contract PROPERTIES
+    TIMEOUT 30)
+  add_test(NAME genewhip_sram_installed_source
+    COMMAND "${CMAKE_COMMAND}"
+      "-DEXECUTABLE=$<TARGET_FILE:genewhip_sram_installed_consumer>"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/ExpectGenewhipSramRestart.cmake")
+  set_tests_properties(genewhip_sram_installed_source PROPERTIES
+    TIMEOUT 60
+    RUN_SERIAL TRUE)
   return()
 endif()
 

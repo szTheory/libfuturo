@@ -2,6 +2,7 @@
 
 #include "genewhip_fixture.h"
 #include "genewhip_oracle.h"
+#include "genewhip_sram_fixture.h"
 #include "sha256.h"
 
 #include <stdio.h>
@@ -12,6 +13,19 @@
 #define LF_GENEWHIP_PCM_BYTES \
   ((size_t)LF_GENEWHIP_ORACLE_MAX_AUDIO_SCALARS * sizeof(int16_t))
 #define LF_GENEWHIP_VISIBLE_PORTS 2U
+#define LF_GENEWHIP_SRAM_BYTES ((size_t)8192U)
+
+typedef struct lf_genewhip_native_sram_result {
+  gw_save_info save_info;
+  uint8_t save_bytes[LF_GENEWHIP_SRAM_BYTES];
+  uint16_t old_word;
+  uint16_t new_word;
+  uint32_t old_rgb;
+  uint32_t new_rgb;
+  size_t old_rgb_pixels;
+  size_t old_rgb_x;
+  size_t old_rgb_y;
+} lf_genewhip_native_sram_result;
 
 static const uint32_t k_input_scenarios[LF_GENEWHIP_ORACLE_FIELDS] = {
     UINT32_C(0x0000), UINT32_C(0x0000), UINT32_C(0x1111),
@@ -733,6 +747,348 @@ static int run_native_loss_probe(lf_genewhip_tap *tap, int measure) {
   return tap->failures == 0U;
 }
 
+static int native_sram_create(const uint8_t *rom, size_t rom_size,
+                              gw_machine **machine,
+                              gw_save_info *save_info) {
+  gw_config config = {0};
+  if (rom == NULL || rom_size == 0U || machine == NULL || save_info == NULL) {
+    return 0;
+  }
+  *machine = NULL;
+  config.struct_size = (uint32_t)sizeof(config);
+  config.version = GW_API_VERSION;
+  config.profile = GW_PROFILE_VA3_NTSC_U;
+  config.reset_policy = GW_RESET_DETERMINISTIC_ZERO;
+  config.audio_rate_hz = 0U;
+  config.save_profile = GW_SAVE_PROFILE_SRAM_8K_16BIT;
+  config.mapper_profile = GW_MAPPER_PROFILE_NONE;
+  if (gw_create(&config, machine) != GW_OK || *machine == NULL ||
+      gw_load_rom(*machine, rom, rom_size) != GW_OK) {
+    if (*machine != NULL) {
+      gw_destroy(*machine);
+      *machine = NULL;
+    }
+    return 0;
+  }
+  *save_info = (gw_save_info){
+      .struct_size = (uint32_t)sizeof(*save_info),
+      .version = GW_API_VERSION,
+  };
+  return gw_get_save_info(*machine, save_info) == GW_OK &&
+         save_info->profile == GW_SAVE_PROFILE_SRAM_8K_16BIT &&
+         save_info->size == GW_SAVE_SIZE_8K && save_info->rom_size == rom_size &&
+         save_info->reserved == 0U;
+}
+
+static int native_sram_observe(gw_machine *machine,
+                               lf_genewhip_native_sram_result *result) {
+  const uint64_t first_target =
+      (uint64_t)GW_ACTIVE_LINES * (uint64_t)GW_LINE_TICKS;
+  const uint64_t second_target = (uint64_t)GW_FIELD_TICKS + first_target;
+  gw_status first_status = GW_OK;
+  gw_status second_status = GW_OK;
+  gw_video_field field = {
+      .struct_size = (uint32_t)sizeof(field),
+      .version = GW_API_VERSION,
+  };
+  gw_run_result run = {
+      .struct_size = (uint32_t)sizeof(run),
+      .version = GW_API_VERSION,
+  };
+  const uint32_t *pixels = NULL;
+  uint8_t words[4] = {0};
+  if (machine == NULL || result == NULL) {
+    return 0;
+  }
+  run.flags = 0U;
+  first_status = gw_run_until(machine, first_target, &run);
+  if (first_status != GW_OK || run.stop_reason != GW_STOP_FIELD_COMPLETE ||
+      run.actual_tick < first_target) {
+    (void)fprintf(stderr,
+                  "native SRAM first run status=%u stop=%u pc=%06x opcode=%04x tick=%llu target=%llu\n",
+                  first_status, run.stop_reason, run.instruction_address,
+                  run.opcode, (unsigned long long)run.actual_tick,
+                  (unsigned long long)first_target);
+    return 0;
+  }
+  run = (gw_run_result){
+      .struct_size = (uint32_t)sizeof(run),
+      .version = GW_API_VERSION,
+      .flags = 0U,
+  };
+  second_status = gw_run_until(machine, second_target, &run);
+  if (second_status != GW_OK || run.stop_reason != GW_STOP_FIELD_COMPLETE ||
+      run.actual_tick < second_target) {
+    (void)fprintf(stderr,
+                  "native SRAM second run status=%u stop=%u pc=%06x opcode=%04x tick=%llu target=%llu\n",
+                  second_status, run.stop_reason, run.instruction_address,
+                  run.opcode, (unsigned long long)run.actual_tick,
+                  (unsigned long long)second_target);
+    return 0;
+  }
+  {
+    const gw_status peek_status =
+        gw_peek_memory(machine, LF_GENEWHIP_SRAM_OLD_WORD, words,
+                       sizeof(words));
+    const gw_status save_status =
+        gw_get_save_data(machine, result->save_bytes,
+                         sizeof(result->save_bytes));
+    const gw_status field_status =
+        gw_get_video_field(machine, &field, &pixels);
+    if (peek_status != GW_OK || save_status != GW_OK ||
+        field_status != GW_OK || pixels == NULL || field.width != 320U ||
+        field.height != 224U || field.sequence != 1U ||
+        field.pitch_bytes < field.width * (uint32_t)sizeof(uint32_t)) {
+      (void)fprintf(stderr,
+                    "native SRAM observe peek=%u save=%u field=%u pixels=%p width=%u height=%u sequence=%llu pitch=%u\n",
+                    peek_status, save_status, field_status,
+                    (const void *)pixels, field.width, field.height,
+                    (unsigned long long)field.sequence, field.pitch_bytes);
+      return 0;
+    }
+  }
+  result->old_word = (uint16_t)(((uint16_t)words[0] << 8U) | words[1]);
+  result->new_word = (uint16_t)(((uint16_t)words[2] << 8U) | words[3]);
+  {
+    static const uint8_t red_level[8] = {0U, 27U, 49U, 71U,
+                                         87U, 103U, 119U, 130U};
+    const size_t pitch_pixels = (size_t)field.pitch_bytes / sizeof(uint32_t);
+    const uint32_t expected_old_rgb =
+        (uint32_t)red_level[result->old_word < 4U
+                                ? (size_t)result->old_word * 2U
+                                : 0U]
+        << 16U;
+    result->new_rgb = pixels[8U] & UINT32_C(0x00ffffff);
+    result->old_rgb = pixels[0U] & UINT32_C(0x00ffffff);
+    for (size_t y = 0U; y < (size_t)field.height; ++y) {
+      for (size_t x = 0U; x < (size_t)field.width; ++x) {
+        if ((pixels[y * pitch_pixels + x] & UINT32_C(0x00ffffff)) ==
+            expected_old_rgb) {
+          if (result->old_rgb_pixels == 0U) {
+            result->old_rgb_x = x;
+            result->old_rgb_y = y;
+          }
+          ++result->old_rgb_pixels;
+        }
+      }
+    }
+  }
+  return 1;
+}
+
+static int native_sram_payload_matches(const uint8_t bytes[LF_GENEWHIP_SRAM_BYTES],
+                                       uint16_t word) {
+  if (bytes == NULL || bytes[0] != (uint8_t)(word >> 8U) ||
+      bytes[1] != (uint8_t)(word & UINT16_C(0x00ff))) {
+    return 0;
+  }
+  for (size_t index = 2U; index < LF_GENEWHIP_SRAM_BYTES; ++index) {
+    if (bytes[index] != 0U) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int native_sram_colors_match(
+    const lf_genewhip_native_sram_result *observed, size_t step) {
+  static const uint32_t expected_old_rgb[3] = {
+      UINT32_C(0x000000), UINT32_C(0x310000), UINT32_C(0x570000)};
+  static const uint32_t expected_new_rgb[3] = {
+      UINT32_C(0x310000), UINT32_C(0x570000), UINT32_C(0x770000)};
+  return observed != NULL && step < 3U &&
+         observed->old_rgb == expected_old_rgb[step] &&
+         observed->new_rgb == expected_new_rgb[step] &&
+         observed->old_rgb != observed->new_rgb &&
+         observed->old_rgb_pixels != 0U;
+}
+
+static int run_native_sram_reference(lf_genewhip_tap *tap, int measure) {
+  static const uint16_t expected_old[3] = {0U, 1U, 2U};
+  static const uint16_t expected_new[3] = {1U, 2U, 3U};
+  uint8_t rom[LF_GENEWHIP_SRAM_FIXTURE_ROM_BYTES];
+  uint8_t rom_digest[32] = {0};
+  uint8_t previous_bytes[LF_GENEWHIP_SRAM_BYTES] = {0};
+  gw_save_info previous_info = {0};
+  char rom_hex[65];
+  lf_genewhip_tap local_tap = {0};
+  if (tap == NULL) {
+    tap = &local_tap;
+  }
+  const size_t rom_size =
+      lf_build_genewhip_sram_fixture(rom, sizeof(rom));
+  if (rom_size != sizeof(rom) ||
+      !lf_sha256_bytes(rom, sizeof(rom), rom_digest)) {
+    return 0;
+  }
+  digest_to_hex(rom_digest, rom_hex);
+  if (measure != 0) {
+    (void)printf("SRAM ROM bytes=%zu sha256=%s\n", rom_size, rom_hex);
+  }
+  (void)check(tap,
+              strcmp(rom_hex,
+                     "4087e3a1063bc4d89d8460813cb76f7de7471e6afda5d0b8d71a87507134d243") ==
+                  0,
+              "native SRAM fixture matches the fixed generated ROM digest");
+
+  for (size_t step = 0U; step < 3U; ++step) {
+    gw_machine *machine = NULL;
+    lf_genewhip_native_sram_result observed = {0};
+    gw_save_info info = {
+        .struct_size = (uint32_t)sizeof(info),
+        .version = GW_API_VERSION,
+    };
+    const int created = native_sram_create(rom, rom_size, &machine, &info);
+    (void)check(tap, created,
+                step == 0U ? "native SRAM A creates from explicit 8 KiB profile"
+                           : "native SRAM continuation child creates fresh");
+    if (created == 0) {
+      return 0;
+    }
+    if (step != 0U) {
+      const gw_status import_status =
+          gw_set_save_data(machine, &previous_info, previous_bytes,
+                           sizeof(previous_bytes));
+      (void)check(tap, import_status == GW_OK,
+                  step == 1U ? "native SRAM B imports A's exact full save"
+                             : "native SRAM C imports B's exact full save");
+      if (import_status != GW_OK) {
+        gw_destroy(machine);
+        return 0;
+      }
+    }
+    const int observed_ok = native_sram_observe(machine, &observed);
+    (void)check(tap, observed_ok,
+                "native SRAM guest completes two bounded fields");
+    if (observed_ok == 0) {
+      gw_destroy(machine);
+      return 0;
+    }
+    observed.save_info = info;
+    (void)check(tap,
+                info.struct_size == (uint32_t)sizeof(info) &&
+                    info.version == GW_API_VERSION &&
+                    info.profile == GW_SAVE_PROFILE_SRAM_8K_16BIT &&
+                    info.size == GW_SAVE_SIZE_8K &&
+                    info.rom_size == LF_GENEWHIP_SRAM_FIXTURE_ROM_BYTES &&
+                    info.reserved == 0U &&
+                    info.rom_digest == UINT64_C(0xe73515a9bb2448e6),
+                "native save identity fields match the pinned fixture");
+    (void)check(tap, observed.old_word == expected_old[step] &&
+                       observed.new_word == expected_new[step],
+                "native SRAM work RAM records the guest's old/new words");
+    (void)check(tap, native_sram_colors_match(&observed, step),
+                "native SRAM pixels distinguish the guest's old/new words");
+    (void)check(tap,
+                native_sram_payload_matches(observed.save_bytes,
+                                             expected_new[step]),
+                "native SRAM copy preserves the full 8 KiB payload");
+    if (measure != 0) {
+      uint8_t payload_digest[32] = {0};
+      char payload_hex[65];
+      if (!lf_sha256_bytes(observed.save_bytes, sizeof(observed.save_bytes),
+                           payload_digest)) {
+        gw_destroy(machine);
+        return 0;
+      }
+      digest_to_hex(payload_digest, payload_hex);
+      (void)printf("SRAM step=%c info=%u/%u/%u/%016llx old=%04x new=%04x payload-sha256=%s pixels-new=%06x pixels-old=%06x old-pixels=%zu first-old=%zu,%zu\n",
+                   (int)('A' + step), observed.save_info.profile,
+                   observed.save_info.size, observed.save_info.rom_size,
+                   (unsigned long long)observed.save_info.rom_digest,
+                   observed.old_word, observed.new_word, payload_hex,
+                   observed.new_rgb, observed.old_rgb,
+                   observed.old_rgb_pixels, observed.old_rgb_x,
+                   observed.old_rgb_y);
+    }
+    previous_info = observed.save_info;
+    memcpy(previous_bytes, observed.save_bytes, sizeof(previous_bytes));
+    gw_destroy(machine);
+  }
+
+  {
+    gw_machine *machine = NULL;
+    gw_save_info info = {
+        .struct_size = (uint32_t)sizeof(info),
+        .version = GW_API_VERSION,
+    };
+    uint8_t before[LF_GENEWHIP_SRAM_BYTES] = {0};
+    uint8_t after[LF_GENEWHIP_SRAM_BYTES] = {0};
+    gw_save_info mutated = {0};
+    const int created = native_sram_create(rom, rom_size, &machine, &info);
+    if (created == 0) {
+      if (machine != NULL) {
+        gw_destroy(machine);
+      }
+      return 0;
+    }
+    (void)check(tap, gw_get_save_data(machine, before, sizeof(before)) == GW_OK,
+                "native wrong-identity control starts with an exact zero save");
+    mutated = previous_info;
+    mutated.rom_digest ^= UINT64_C(1);
+    const gw_status wrong_digest =
+        gw_set_save_data(machine, &mutated, previous_bytes,
+                         sizeof(previous_bytes));
+    (void)check(tap, wrong_digest == GW_ERROR_SAVE,
+                "native Genewhip rejects a changed ROM digest");
+    (void)check(tap, gw_get_save_data(machine, after, sizeof(after)) == GW_OK &&
+                       memcmp(before, after, sizeof(before)) == 0,
+                "native digest refusal preserves every save byte");
+    mutated = previous_info;
+    --mutated.rom_size;
+    const gw_status wrong_size =
+        gw_set_save_data(machine, &mutated, previous_bytes,
+                         sizeof(previous_bytes));
+    (void)check(tap, wrong_size == GW_ERROR_SAVE,
+                "native Genewhip rejects a changed ROM size");
+    (void)check(tap, gw_get_save_data(machine, after, sizeof(after)) == GW_OK &&
+                       memcmp(before, after, sizeof(before)) == 0,
+                "native size refusal preserves every save byte");
+    gw_destroy(machine);
+  }
+
+  {
+    uint8_t changed_rom[LF_GENEWHIP_SRAM_FIXTURE_ROM_BYTES];
+    gw_machine *machine = NULL;
+    gw_save_info changed_info = {
+        .struct_size = (uint32_t)sizeof(changed_info),
+        .version = GW_API_VERSION,
+    };
+    uint8_t before[LF_GENEWHIP_SRAM_BYTES] = {0};
+    uint8_t after[LF_GENEWHIP_SRAM_BYTES] = {0};
+    lf_genewhip_native_sram_result observed = {0};
+    memcpy(changed_rom, rom, sizeof(changed_rom));
+    changed_rom[sizeof(changed_rom) - 1U] ^= UINT8_C(0x01);
+    const int created = native_sram_create(changed_rom, sizeof(changed_rom),
+                                           &machine, &changed_info);
+    (void)check(tap, created && changed_info.rom_digest != previous_info.rom_digest,
+                "native wrong-ROM control has distinct exact identity");
+    if (created == 0) {
+      if (machine != NULL) {
+        gw_destroy(machine);
+      }
+      return 0;
+    }
+    (void)check(tap, gw_get_save_data(machine, before, sizeof(before)) == GW_OK,
+                "native wrong-ROM save begins with zeros");
+    const gw_status wrong_rom =
+        gw_set_save_data(machine, &previous_info, previous_bytes,
+                         sizeof(previous_bytes));
+    (void)check(tap, wrong_rom == GW_ERROR_SAVE,
+                "native Genewhip rejects a save from the other ROM");
+    (void)check(tap, gw_get_save_data(machine, after, sizeof(after)) == GW_OK &&
+                       memcmp(before, after, sizeof(before)) == 0,
+                "native wrong-ROM refusal preserves every save byte");
+    const int fresh_guest = native_sram_observe(machine, &observed);
+    (void)check(tap, fresh_guest && observed.old_word == 0U &&
+                       observed.new_word == 1U &&
+                       native_sram_payload_matches(observed.save_bytes, 1U),
+                "refused native import leaves the fresh guest at 0001");
+    gw_destroy(machine);
+  }
+  return tap->failures == 0U;
+}
+
 static int run_measurement(void) {
   uint8_t rom[LF_GENEWHIP_FIXTURE_ROM_BYTES];
   uint8_t rom_digest[32];
@@ -872,7 +1228,7 @@ static int run_reference_tests(void) {
       (size_t)LF_GENEWHIP_VISIBLE_PORTS *
       (1U + (size_t)LF_GENEWHIP_ORACLE_FIELDS * 5U + 5U) + 9U + 4U +
       (size_t)LF_GENEWHIP_VISIBLE_PORTS *
-          (1U + (size_t)LF_GENEWHIP_H32_ORACLE_FIELDS * 4U + 1U);
+          (1U + (size_t)LF_GENEWHIP_H32_ORACLE_FIELDS * 4U + 1U) + 31U;
   (void)printf("1..%zu\n", total_tests);
   tap.index = 0U;
   tap.failures = 0U;
@@ -987,6 +1343,9 @@ static int run_reference_tests(void) {
   if (!run_h32_reference_tests(&tap)) {
     return 1;
   }
+  if (!run_native_sram_reference(&tap, 0)) {
+    return 1;
+  }
   if (!run_native_halt_probes(&tap, 0)) {
     return 1;
   }
@@ -994,10 +1353,14 @@ static int run_reference_tests(void) {
     return 1;
   }
   (void)puts("# genewhip_reference_h32: ports=2 fields=2 width=256 active=pinned edges=pinned nonuniform=yes result=pass");
+  (void)puts("# genewhip_reference_sram: fixture=sha256:4087e3a1063bc4d89d8460813cb76f7de7471e6afda5d0b8d71a87507134d243 native=profile1,size8192,rom2048,fnv=e73515a9bb2448e6 colors=old,new-distinct payload=8192 identity=mutation-preserved result=pass");
   return tap.failures == 0U && tap.index == total_tests ? 0 : 1;
 }
 
 int main(int argc, char **argv) {
+  if (argc == 2 && strcmp(argv[1], "--sram-measure") == 0) {
+    return run_native_sram_reference(NULL, 1) ? 0 : 1;
+  }
   if (argc == 2 && strcmp(argv[1], "--h32-measure") == 0) {
     return run_h32_measurement();
   }

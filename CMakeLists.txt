@@ -1852,6 +1852,34 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_GENEWHIP)
   set_tests_properties(genewhip_reference PROPERTIES
     LABELS "genewhip-profile")
 
+  add_executable(genewhip_sram_consumer
+    tests/installed-consumer/genewhip_sram.c
+    src/sha256.c)
+  target_link_libraries(genewhip_sram_consumer PRIVATE libfuturo)
+  target_include_directories(genewhip_sram_consumer PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer")
+  target_compile_options(genewhip_sram_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -Wno-unused-function
+    -UNDEBUG)
+  add_test(NAME genewhip_sram_contract
+    COMMAND genewhip_sram_consumer --contract)
+  file(APPEND "${_required_tests}" "genewhip_sram_contract\n")
+  file(APPEND "${_required_targets}" "genewhip_sram_consumer\n")
+  set_tests_properties(genewhip_sram_contract PROPERTIES
+    LABELS "genewhip-profile"
+    TIMEOUT 30)
+  add_test(NAME genewhip_sram_source
+    COMMAND "${CMAKE_COMMAND}"
+      "-DEXECUTABLE=$<TARGET_FILE:genewhip_sram_consumer>"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/ExpectGenewhipSramRestart.cmake")
+  file(APPEND "${_required_tests}" "genewhip_sram_source\n")
+  file(APPEND "${_required_targets}" "genewhip_sram_consumer\n")
+  set_tests_properties(genewhip_sram_source PROPERTIES
+    LABELS "genewhip-profile"
+    TIMEOUT 90
+    RUN_SERIAL TRUE)
+
   add_library(libfuturo_genewhip_output_faults STATIC
     src/synthetic.c
     src/nesturbator_adapter.c

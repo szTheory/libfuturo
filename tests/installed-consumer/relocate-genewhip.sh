@@ -67,11 +67,17 @@ trap 'exit 143' TERM
 mkdir -p "$original_prefix" "$consumer_source"
 cp "$script_dir/CMakeLists.txt" "$script_dir/genewhip.c" \
   "$script_dir/genewhip_fixture.h" "$script_dir/genewhip_oracle.h" \
+  "$script_dir/genewhip_sram.c" "$script_dir/genewhip_sram_fixture.h" \
   "$root_dir/src/sha256.c" "$root_dir/src/sha256.h" "$consumer_source/"
+cp "$root_dir/cmake/ExpectGenewhipSramRestart.cmake" \
+  "$consumer_source/ExpectGenewhipSramRestart.cmake"
 for input in CMakeLists.txt genewhip.c genewhip_fixture.h \
-    genewhip_oracle.h sha256.c sha256.h; do
+    genewhip_oracle.h genewhip_sram.c genewhip_sram_fixture.h \
+    ExpectGenewhipSramRestart.cmake sha256.c sha256.h; do
   if [[ "$input" == sha256.c || "$input" == sha256.h ]]; then
     source_file="$root_dir/src/$input"
+  elif [[ "$input" == ExpectGenewhipSramRestart.cmake ]]; then
+    source_file="$root_dir/cmake/$input"
   else
     source_file="$script_dir/$input"
   fi
@@ -147,7 +153,7 @@ run_isolated_stage genewhip-relocated 480 /bin/bash "$stage_script" \
   "$install_libdir" "$install_datadir"
 printf 'install_seconds=%s\n' "$install_elapsed" >> "$report_tmp"
 cat "$report_tmp"
-printf 'genewhip_relocated: package=relocated profile=genewhip-ntsc-v1 assertions=226 h32=verified denial=verified mutations=archive,qualification,notice,target private-seam=absent result=pass\n'
+printf 'genewhip_relocated: package=relocated profile=genewhip-ntsc-v1 assertions=226 h32=verified sram=verified denial=verified mutations=archive,qualification,notice,target private-seam=absent result=pass\n'
 exit 0
 fi
 
@@ -213,11 +219,13 @@ if [[ "${1:-}" == --consumer-stage ]]; then
   started=$(date +%s)
   if env -i PATH="$clean_path" HOME="$scratch/home" TMPDIR="$scratch/tmp" \
       LANG=C LC_ALL=C TZ=UTC "$cmake_bin" --build "$consumer_build" \
-      --target genewhip_installed_consumer --parallel 2 \
+      --target genewhip_installed_consumer genewhip_sram_installed_consumer \
+      --parallel 2 \
       > "$scratch/consumer-build.log" 2>&1; then :
   else cat "$scratch/consumer-build.log" >&2; exit 25; fi
   build_elapsed=$(( $(date +%s) - started ))
   link_file="$consumer_build/CMakeFiles/genewhip_installed_consumer.dir/link.txt"
+  sram_link_file="$consumer_build/CMakeFiles/genewhip_sram_installed_consumer.dir/link.txt"
   if [[ ! -r "$link_file" ]] ||
      ! grep -Fq "$moved_prefix/$install_libdir/libgenewhip_core.a" "$link_file" ||
      ! grep -Fq "$moved_prefix/$install_libdir/liblibfuturo.a" "$link_file" ||
@@ -225,31 +233,47 @@ if [[ "${1:-}" == --consumer-stage ]]; then
      grep -Eq '/_deps/|/opt/homebrew/|/usr/local/lib/lib(genewhip|cogmaster|muhtari)' "$link_file"; then
     echo 'Genewhip consumer link escaped the moved SDK' >&2; cat "$link_file" >&2; exit 26
   fi
+  if [[ ! -r "$sram_link_file" ]] ||
+     ! grep -Fq "$moved_prefix/$install_libdir/libgenewhip_core.a" "$sram_link_file" ||
+     ! grep -Fq "$moved_prefix/$install_libdir/liblibfuturo.a" "$sram_link_file" ||
+     grep -Fq "$root_dir" "$sram_link_file" ||
+     grep -Fq "$build_dir" "$sram_link_file" ||
+     grep -Eq '/_deps/|/opt/homebrew/|/usr/local/lib/lib(genewhip|cogmaster|muhtari)' "$sram_link_file"; then
+    echo 'Genewhip SRAM consumer link escaped the moved SDK' >&2
+    cat "$sram_link_file" >&2
+    exit 26
+  fi
   if ! grep -Fq "genewhip-library=$install_libdir/libgenewhip_core.a" \
       "$consumer_build/package-resolution.txt"; then
     echo 'package config did not resolve Genewhip inside the moved SDK' >&2; exit 26
   fi
   registered=$(env -i PATH="$clean_path" HOME="$scratch/home" TMPDIR="$scratch/tmp" \
     LANG=C LC_ALL=C TZ=UTC "$ctest_bin" --test-dir "$consumer_build" \
-    --no-tests=error -N -R '^genewhip_installed$' 2>&1)
-  if [[ $(printf '%s\n' "$registered" | grep -Ec 'Test #[0-9]+: genewhip_installed$') -ne 1 ]]; then
+    --no-tests=error -N -R '^genewhip_(installed|sram_installed_(contract|source))$' 2>&1)
+  if [[ $(printf '%s\n' "$registered" | grep -Ec 'Test #[0-9]+: genewhip_(installed|sram_installed_(contract|source))$') -ne 3 ]]; then
     printf '%s\n' "$registered" >&2; echo 'installed test registration missing' >&2; exit 27
   fi
   started=$(date +%s)
   if env -i PATH="$clean_path" HOME="$scratch/home" TMPDIR="$scratch/tmp" \
       LANG=C LC_ALL=C TZ=UTC "$ctest_bin" --test-dir "$consumer_build" \
-      --no-tests=error --verbose -R '^genewhip_installed$' \
+      --no-tests=error --verbose \
+      -R '^genewhip_(installed|sram_installed_(contract|source))$' \
       > "$scratch/consumer-ctest.log" 2>&1; then :
   else cat "$scratch/consumer-ctest.log" >&2; exit 27; fi
   ctest_elapsed=$(( $(date +%s) - started ))
   passed_rows=$(grep -Ec \
-    '^[[:space:]]*[0-9]+/1[[:space:]]+Test[[:space:]]+#[[:space:]]*[0-9]+:[[:space:]]+genewhip_installed[[:space:]]+\.+[[:space:]]+Passed([[:space:]]|$)' \
+    '^[[:space:]]*[0-9]+/3[[:space:]]+Test[[:space:]]+#[[:space:]]*[0-9]+:[[:space:]]+genewhip_(installed|sram_installed_(contract|source))[[:space:]]+\.+[[:space:]]+Passed([[:space:]]|$)' \
     "$scratch/consumer-ctest.log" || true)
-  if [[ "$passed_rows" != 1 ]] ||
-     ! grep -Eq '100% tests passed(, 0 tests failed)? out of 1' \
+  if [[ "$passed_rows" != 3 ]] ||
+     ! grep -Eq '100% tests passed(, 0 tests failed)? out of 3' \
        "$scratch/consumer-ctest.log" ||
      ! grep -Fq '1..226' "$scratch/consumer-ctest.log" ||
      ! grep -Fq '# genewhip_source_h32: fields=2 native_width=256 public=320x224 active=pinned sidebands=black mutations=detected result=pass' \
+       "$scratch/consumer-ctest.log" ||
+     ! grep -Fq '1..34' "$scratch/consumer-ctest.log" ||
+     ! grep -Fq '# genewhip_sram_contract: config=explicit extent=8192 slot=genewhip-sram8k-v1 import=pre-advance generation=0,1,stable refusals=preserved result=pass' \
+       "$scratch/consumer-ctest.log" ||
+     ! grep -Fq 'genewhip_sram_source: fixture=sha256:4087e3a1063bc4d89d8460813cb76f7de7471e6afda5d0b8d71a87507134d243 bytes=8192 children=A,B,C,no-import,wrong-rom,linear-record unique-pids=pass records=exact-full-length-and-digests continuation=0001,0002,0003 wrong-rom=pre-import-refusal linear-record=unsupported result=pass' \
        "$scratch/consumer-ctest.log"; then
     cat "$scratch/consumer-ctest.log" >&2
     echo 'installed Genewhip CTest result or assertion marker was incomplete' >&2

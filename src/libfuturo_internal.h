@@ -203,6 +203,13 @@ lf_status lf_genewhip_set_input(lf_genewhip_state *state,
 lf_status lf_genewhip_advance(lf_genewhip_state *state,
                               const lf_run_request *request,
                               lf_run_result *out);
+lf_status lf_genewhip_copy_media(lf_genewhip_state *state,
+                                 uint8_t *destination,
+                                 size_t capacity_bytes, lf_media_info *out);
+lf_status lf_genewhip_import_media(lf_genewhip_state *state,
+                                   const char *identity,
+                                   const uint8_t *source,
+                                   size_t extent_bytes);
 #if defined(LF_GENEWHIP_TEST_OUTPUT_FAULTS)
 enum {
   LF_GENEWHIP_TEST_FAULT_NONE = 0U,

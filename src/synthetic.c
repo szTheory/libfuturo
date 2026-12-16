@@ -815,6 +815,22 @@ static lf_status genewhip_advance(lf_instance *instance,
                                   lf_run_result *out) {
   return lf_genewhip_advance(instance->genewhip, request, out);
 }
+
+static lf_status genewhip_copy_media(lf_instance *instance,
+                                    uint8_t *destination,
+                                    size_t capacity_bytes,
+                                    lf_media_info *out) {
+  return lf_genewhip_copy_media(instance->genewhip, destination,
+                                capacity_bytes, out);
+}
+
+static lf_status genewhip_import_media(lf_instance *instance,
+                                       const char *identity,
+                                       const uint8_t *source,
+                                       size_t extent_bytes) {
+  return lf_genewhip_import_media(instance->genewhip, identity, source,
+                                  extent_bytes);
+}
 #endif
 
 #if defined(LF_HAS_COGMASTER)
@@ -1037,6 +1053,8 @@ static const lf_profile_descriptor k_profile_descriptors[] = {
         .set_input = genewhip_set_input,
         .load = genewhip_load,
         .advance = genewhip_advance,
+        .copy_media = genewhip_copy_media,
+        .import_media = genewhip_import_media,
     },
 #endif
 };

@@ -25,6 +25,9 @@
   (LF_GENEWHIP_MAX_FIELD_AUDIO_SCALARS * (size_t)LF_GENEWHIP_MAX_WORK_UNITS)
 #define LF_GENEWHIP_PROFILE_ID "genewhip-ntsc-v1"
 #define LF_GENEWHIP_CONFIGURATION_ID "genewhip-va3-ntsc-u-linear"
+#define LF_GENEWHIP_SRAM_CONFIGURATION_ID "genewhip-va3-ntsc-u-sram8k"
+#define LF_GENEWHIP_SRAM_MEDIA_IDENTITY "genewhip-sram8k-v1"
+#define LF_GENEWHIP_SRAM_EXTENT ((size_t)GW_SAVE_SIZE_8K)
 #define LF_GENEWHIP_CORE_ID "genewhip"
 
 struct lf_genewhip_state {
@@ -32,6 +35,9 @@ struct lf_genewhip_state {
   lf_deallocate_fn deallocate;
   void *allocator_context;
   gw_machine *machine;
+  gw_save_info save_info;
+  uint8_t accepted_sram[LF_GENEWHIP_SRAM_EXTENT];
+  uint64_t media_generation;
   uint8_t *staged_video;
   int16_t *staged_audio;
   int16_t *native_audio;
@@ -42,6 +48,8 @@ struct lf_genewhip_state {
   uint32_t pending_buttons;
   uint32_t scheduled_buttons;
   int loaded;
+  int sram_enabled;
+  int media_import_open;
   int halted;
   int poisoned;
 #if defined(LF_GENEWHIP_TEST_OUTPUT_FAULTS)
@@ -117,12 +125,25 @@ static lf_status validate_configuration(const char *profile_id,
     return LF_INVALID_ARGUMENT;
   }
   return configuration_id == NULL ||
-                 strcmp(configuration_id, LF_GENEWHIP_CONFIGURATION_ID) == 0
+                 strcmp(configuration_id, LF_GENEWHIP_CONFIGURATION_ID) == 0 ||
+                 strcmp(configuration_id,
+                        LF_GENEWHIP_SRAM_CONFIGURATION_ID) == 0
              ? LF_OK
              : LF_UNSUPPORTED;
 }
 
-static void make_config(gw_config *config) {
+static int configuration_enables_sram(const char *configuration_id) {
+  return configuration_id != NULL &&
+         strcmp(configuration_id, LF_GENEWHIP_SRAM_CONFIGURATION_ID) == 0;
+}
+
+static const char *effective_configuration(const char *configuration_id) {
+  return configuration_enables_sram(configuration_id)
+             ? LF_GENEWHIP_SRAM_CONFIGURATION_ID
+             : LF_GENEWHIP_CONFIGURATION_ID;
+}
+
+static void make_config(gw_config *config, uint32_t save_profile) {
   *config = (gw_config){
       .struct_size = (uint32_t)sizeof(*config),
       .version = GW_API_VERSION,
@@ -131,14 +152,14 @@ static void make_config(gw_config *config) {
       .diagnostics = 0U,
       .port_device = {GW_DEVICE_PAD3, GW_DEVICE_PAD3},
       .audio_rate_hz = UINT32_C(48000),
-      .save_profile = GW_SAVE_PROFILE_NONE,
+      .save_profile = save_profile,
       .mapper_profile = GW_MAPPER_PROFILE_NONE,
   };
 }
 
-static gw_status create_machine(gw_machine **out) {
+static gw_status create_machine(uint32_t save_profile, gw_machine **out) {
   gw_config config = {0};
-  make_config(&config);
+  make_config(&config, save_profile);
   return gw_create(&config, out);
 }
 
@@ -213,7 +234,8 @@ static void fill_run_metadata(const lf_genewhip_state *state,
 }
 
 static void fill_load_result(lf_load_result *out, uint32_t loaded,
-                             size_t content_size_bytes) {
+                             size_t content_size_bytes,
+                             const char *configuration_id) {
   if (out == NULL || out->struct_size != sizeof(*out)) {
     return;
   }
@@ -222,7 +244,7 @@ static void fill_load_result(lf_load_result *out, uint32_t loaded,
       .loaded = loaded,
       .content_size_bytes = loaded != 0U ? content_size_bytes : 0U,
       .effective_configuration_id =
-          loaded != 0U ? LF_GENEWHIP_CONFIGURATION_ID : NULL,
+          loaded != 0U ? effective_configuration(configuration_id) : NULL,
   };
 }
 
@@ -299,6 +321,10 @@ lf_status lf_genewhip_query_profile(const char *profile_id,
       .frame_rate_numerator = (uint32_t)GW_MASTER_HZ,
       .frame_rate_denominator = GW_FIELD_TICKS,
   };
+  if (configuration_enables_sram(configuration_id)) {
+    out->media_extent_bytes = LF_GENEWHIP_SRAM_EXTENT;
+    out->effective_configuration_id = LF_GENEWHIP_SRAM_CONFIGURATION_ID;
+  }
   return LF_OK;
 }
 
@@ -326,6 +352,11 @@ lf_status lf_genewhip_capability(const char *profile_id,
       *supported = 1U;
       return LF_OK;
     case LF_CAP_IN_MEMORY_MEDIA_COPY:
+      if (configuration_enables_sram(configuration_id)) {
+        *supported = 1U;
+        return LF_OK;
+      }
+      return LF_UNSUPPORTED;
     case LF_CAP_SNAPSHOT:
     case LF_CAP_HARDWARE_VIDEO:
     case LF_CAP_CONCURRENT_USE:
@@ -368,7 +399,7 @@ lf_status lf_genewhip_create(lf_allocate_fn allocate,
     lf_genewhip_destroy(&state);
     return LF_RESOURCE_EXHAUSTED;
   }
-  core_status = create_machine(&state->machine);
+  core_status = create_machine(GW_SAVE_PROFILE_NONE, &state->machine);
   if (core_status != GW_OK) {
     const lf_status mapped = map_genewhip_status(core_status);
     lf_genewhip_destroy(&state);
@@ -410,13 +441,15 @@ lf_status lf_genewhip_load(lf_genewhip_state *state,
                            const lf_load_request *request,
                            lf_load_result *out) {
   gw_machine *candidate = NULL;
+  gw_save_info candidate_save_info = {0};
+  uint8_t candidate_sram[LF_GENEWHIP_SRAM_EXTENT] = {0};
   gw_status core_status = GW_OK;
   uint64_t candidate_tick = 0U;
   lf_status status = LF_OK;
   if (out == NULL || out->struct_size != sizeof(*out)) {
     return LF_INVALID_ARGUMENT;
   }
-  fill_load_result(out, 0U, 0U);
+  fill_load_result(out, 0U, 0U, NULL);
   if (state == NULL || request == NULL ||
       request->struct_size != sizeof(*request) ||
       request->content_data == NULL || request->content_size_bytes == 0U) {
@@ -433,7 +466,12 @@ lf_status lf_genewhip_load(lf_genewhip_state *state,
   if (request->content_size_bytes > (size_t)GW_MAX_ROM_SIZE) {
     return LF_LIMIT_EXCEEDED;
   }
-  core_status = create_machine(&candidate);
+  const int candidate_sram_enabled =
+      configuration_enables_sram(request->configuration_id);
+  core_status = create_machine(candidate_sram_enabled != 0
+                                    ? GW_SAVE_PROFILE_SRAM_8K_16BIT
+                                    : GW_SAVE_PROFILE_NONE,
+                                &candidate);
   if (core_status != GW_OK) {
     return map_genewhip_status(core_status);
   }
@@ -442,6 +480,23 @@ lf_status lf_genewhip_load(lf_genewhip_state *state,
   if (core_status != GW_OK) {
     release_candidate(state, &candidate);
     return map_genewhip_status(core_status);
+  }
+  if (candidate_sram_enabled != 0) {
+    candidate_save_info.struct_size = (uint32_t)sizeof(candidate_save_info);
+    candidate_save_info.version = GW_API_VERSION;
+    core_status = gw_get_save_info(candidate, &candidate_save_info);
+    if (core_status != GW_OK ||
+        candidate_save_info.struct_size != (uint32_t)sizeof(candidate_save_info) ||
+        candidate_save_info.version != GW_API_VERSION ||
+        candidate_save_info.profile != GW_SAVE_PROFILE_SRAM_8K_16BIT ||
+        candidate_save_info.size != GW_SAVE_SIZE_8K ||
+        candidate_save_info.rom_size != request->content_size_bytes ||
+        candidate_save_info.reserved != 0U ||
+        gw_get_save_data(candidate, candidate_sram,
+                         sizeof(candidate_sram)) != GW_OK) {
+      release_candidate(state, &candidate);
+      return LF_UNSUPPORTED;
+    }
   }
   status = read_current_tick(candidate, &candidate_tick);
   if (status != LF_OK) {
@@ -458,8 +513,14 @@ lf_status lf_genewhip_load(lf_genewhip_state *state,
   state->scheduled_buttons = 0U;
   state->halted = 0;
   state->poisoned = 0;
+  state->sram_enabled = candidate_sram_enabled;
+  state->save_info = candidate_save_info;
+  memcpy(state->accepted_sram, candidate_sram, sizeof(candidate_sram));
+  state->media_generation = 0U;
+  state->media_import_open = candidate_sram_enabled;
   state->loaded = 1;
-  fill_load_result(out, 1U, request->content_size_bytes);
+  fill_load_result(out, 1U, request->content_size_bytes,
+                   request->configuration_id);
   return LF_OK;
 }
 
@@ -556,6 +617,25 @@ static int checked_field_tick(const lf_genewhip_state *state,
   *target_tick = sequence * (uint64_t)GW_FIELD_TICKS + active_ticks;
   return *target_tick >= state->current_tick &&
          *target_tick <= GW_MAX_TARGET_TICK;
+}
+
+static lf_status accept_sram_after_field(lf_genewhip_state *state) {
+  uint8_t current[LF_GENEWHIP_SRAM_EXTENT];
+  const gw_status core_status =
+      gw_get_save_data(state->machine, current, sizeof(current));
+  if (core_status != GW_OK) {
+    state->poisoned = 1;
+    return LF_UNSUPPORTED;
+  }
+  if (memcmp(current, state->accepted_sram, sizeof(current)) != 0) {
+    if (state->media_generation == UINT64_MAX) {
+      state->poisoned = 1;
+      return LF_LIMIT_EXCEEDED;
+    }
+    memcpy(state->accepted_sram, current, sizeof(current));
+    ++state->media_generation;
+  }
+  return LF_OK;
 }
 
 lf_status lf_genewhip_advance(lf_genewhip_state *state,
@@ -667,6 +747,7 @@ lf_status lf_genewhip_advance(lf_genewhip_state *state,
     native_result.struct_size = (uint32_t)sizeof(native_result);
     native_result.version = GW_API_VERSION;
     native_result.flags = 0U;
+    state->media_import_open = 0;
     core_status = gw_run_until(state->machine, target_tick, &native_result);
     if (core_status != GW_OK) {
       status = map_genewhip_status(core_status);
@@ -784,9 +865,15 @@ lf_status lf_genewhip_advance(lf_genewhip_state *state,
            field_audio_samples * sizeof(state->staged_audio[0]));
     audio_samples += field_audio_samples;
     state->next_audio_first_index += (uint64_t)audio_result.produced;
+    if (state->sram_enabled != 0) {
+      status = accept_sram_after_field(state);
+    }
     ++state->next_field_sequence;
     ++state->cumulative_fields;
     ++completed;
+    if (status != LF_OK) {
+      break;
+    }
   }
 
   if (status != LF_OK) {
@@ -815,5 +902,60 @@ lf_status lf_genewhip_advance(lf_genewhip_state *state,
   out->sampled_buttons = state->pending_buttons;
   out->cumulative_units = state->cumulative_fields;
   out->stop_reason = stop_reason;
+  return LF_OK;
+}
+
+lf_status lf_genewhip_copy_media(lf_genewhip_state *state,
+                                 uint8_t *destination,
+                                 size_t capacity_bytes, lf_media_info *out) {
+  if (state == NULL || destination == NULL || out == NULL ||
+      out->struct_size != sizeof(*out)) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (state->loaded == 0 || state->sram_enabled == 0 ||
+      state->poisoned != 0) {
+    return LF_UNSUPPORTED;
+  }
+  if (capacity_bytes < LF_GENEWHIP_SRAM_EXTENT) {
+    return LF_BUFFER_TOO_SMALL;
+  }
+  memcpy(destination, state->accepted_sram, LF_GENEWHIP_SRAM_EXTENT);
+  *out = (lf_media_info){
+      .struct_size = sizeof(*out),
+      .identity = LF_GENEWHIP_SRAM_MEDIA_IDENTITY,
+      .extent_bytes = LF_GENEWHIP_SRAM_EXTENT,
+      .guest_generation = state->media_generation,
+  };
+  return LF_OK;
+}
+
+lf_status lf_genewhip_import_media(lf_genewhip_state *state,
+                                   const char *identity,
+                                   const uint8_t *source,
+                                   size_t extent_bytes) {
+  gw_status core_status = GW_OK;
+  if (state == NULL || identity == NULL || identity[0] == '\0' ||
+      source == NULL || extent_bytes == 0U) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (state->loaded == 0 || state->sram_enabled == 0 ||
+      state->poisoned != 0) {
+    return LF_UNSUPPORTED;
+  }
+  if (strcmp(identity, LF_GENEWHIP_SRAM_MEDIA_IDENTITY) != 0) {
+    return LF_UNSUPPORTED;
+  }
+  if (extent_bytes != LF_GENEWHIP_SRAM_EXTENT) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (state->media_import_open == 0) {
+    return LF_INVALID_ARGUMENT;
+  }
+  core_status = gw_set_save_data(state->machine, &state->save_info, source,
+                                 LF_GENEWHIP_SRAM_EXTENT);
+  if (core_status != GW_OK) {
+    return map_genewhip_status(core_status);
+  }
+  memcpy(state->accepted_sram, source, LF_GENEWHIP_SRAM_EXTENT);
   return LF_OK;
 }

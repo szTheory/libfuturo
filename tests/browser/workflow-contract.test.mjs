@@ -14,7 +14,7 @@ const checkScript = path.join(root, "scripts/check.sh");
 const browserPackageScript = path.join(root, "scripts/check-browser-package.sh");
 const browserApi7ConsumerScript = path.join(root, "scripts/check-browser-api7-consumer.sh");
 const browserWorktreeScript = path.join(root, "scripts/check-browser-host-worktree.sh");
-const expectedCheckScriptSha256 = "4f27c4f84d1c4bb804f7623774dd1d11fb29459b06bb02194061cbb7fe7be098";
+const expectedCheckScriptSha256 = "5e55e7de6e956d45f760c5261b5aa6815f5dde9364f1713a3be4001df351b679";
 
 function checkWorkflow(content, workflowKind = "native") {
   const directory = mkdtempSync(path.join(os.tmpdir(), "libfuturo-workflow-contract-"));
