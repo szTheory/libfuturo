@@ -112,8 +112,9 @@ static void lf_cogmaster_gg_emit_color4(lf_cogmaster_gg_emitter *emitter,
   lf_cogmaster_gg_emit(emitter, UINT8_C(0xBE));
 }
 
-static size_t lf_build_cogmaster_gg_fixture(uint8_t *destination,
-                                             size_t capacity) {
+static size_t lf_build_cogmaster_gg_fixture_mode(uint8_t *destination,
+                                                  size_t capacity,
+                                                  int observe_input) {
   static const uint8_t signature[8] = {
       'T', 'M', 'R', ' ', 'S', 'E', 'G', 'A'};
   static const uint8_t colors[10] = {
@@ -130,6 +131,8 @@ static size_t lf_build_cogmaster_gg_fixture(uint8_t *destination,
   size_t pressed_jump = 0U;
   size_t already_released_jump = 0U;
   size_t already_pressed_jump = 0U;
+  size_t input_jumps[6] = {0U};
+  size_t input_targets[6] = {0U};
   if (destination == NULL || capacity < LF_COGMASTER_GG_FIXTURE_ROM_BYTES) {
     return 0U;
   }
@@ -176,58 +179,97 @@ static size_t lf_build_cogmaster_gg_fixture(uint8_t *destination,
   lf_cogmaster_gg_emit_psg(&emitter, UINT8_C(0xFF));
 
   loop_address = emitter.used;
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0xDB)); /* IN A,(00) */
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0x00));
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0xE6)); /* AND 80 */
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0x80));
-  released_jump = emitter.used;
-  lf_cogmaster_gg_emit_jump(&emitter, UINT8_C(0xC2), 0U); /* JP NZ,release */
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0x3A)); /* LD A,(C000) */
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0x00));
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0xC0));
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0xB7)); /* OR A */
-  already_pressed_jump = emitter.used;
-  lf_cogmaster_gg_emit_jump(&emitter, UINT8_C(0xC2), loop_address);
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0x3E)); /* LD A,1 */
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0x01));
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0x32)); /* LD (C000),A */
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0x00));
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0xC0));
-  lf_cogmaster_gg_emit_color4(&emitter, UINT8_C(0xF0), UINT8_C(0x00));
-  pressed_jump = emitter.used;
-  lf_cogmaster_gg_emit_jump(&emitter, UINT8_C(0xC3), loop_address);
+  if (observe_input != 0) {
+    static const uint8_t native_masks[6] = {
+        UINT8_C(0x01), UINT8_C(0x02), UINT8_C(0x04),
+        UINT8_C(0x08), UINT8_C(0x10), UINT8_C(0x20)};
+    static const uint8_t marker_colors[6][2] = {
+        {UINT8_C(0xF0), UINT8_C(0x00)}, /* Up: green */
+        {UINT8_C(0x00), UINT8_C(0x0F)}, /* Down: blue */
+        {UINT8_C(0x0F), UINT8_C(0x00)}, /* Left: red */
+        {UINT8_C(0xFF), UINT8_C(0x00)}, /* Right: yellow */
+        {UINT8_C(0xF0), UINT8_C(0x0F)}, /* Button 1: cyan */
+        {UINT8_C(0x0F), UINT8_C(0x0F)}, /* Button 2: magenta */
+    };
+    for (size_t index = 0U; index < 6U; ++index) {
+      lf_cogmaster_gg_emit(&emitter, UINT8_C(0xDB)); /* IN A,(DC) */
+      lf_cogmaster_gg_emit(&emitter, UINT8_C(0xDC));
+      lf_cogmaster_gg_emit(&emitter, UINT8_C(0x2F)); /* pressed is 1 */
+      lf_cogmaster_gg_emit(&emitter, UINT8_C(0xE6)); /* AND bit */
+      lf_cogmaster_gg_emit(&emitter, native_masks[index]);
+      input_jumps[index] = emitter.used;
+      lf_cogmaster_gg_emit_jump(&emitter, UINT8_C(0xC2), 0U);
+    }
+    lf_cogmaster_gg_emit_color4(&emitter, UINT8_C(0x0F), UINT8_C(0x00));
+    lf_cogmaster_gg_emit_jump(&emitter, UINT8_C(0xC3), loop_address);
+    for (size_t index = 0U; index < 6U; ++index) {
+      input_targets[index] = emitter.used;
+      lf_cogmaster_gg_emit_color4(&emitter, marker_colors[index][0],
+                                  marker_colors[index][1]);
+      lf_cogmaster_gg_emit_jump(&emitter, UINT8_C(0xC3), loop_address);
+    }
+    for (size_t index = 0U; index < 6U; ++index) {
+      destination[input_jumps[index] + 1U] =
+          (uint8_t)(input_targets[index] & 0xFFU);
+      destination[input_jumps[index] + 2U] =
+          (uint8_t)((input_targets[index] >> 8U) & 0xFFU);
+    }
+  } else {
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0xDB)); /* IN A,(00) */
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0x00));
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0xE6)); /* AND 80 */
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0x80));
+    released_jump = emitter.used;
+    lf_cogmaster_gg_emit_jump(&emitter, UINT8_C(0xC2), 0U); /* JP NZ,release */
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0x3A)); /* LD A,(C000) */
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0x00));
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0xC0));
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0xB7)); /* OR A */
+    already_pressed_jump = emitter.used;
+    lf_cogmaster_gg_emit_jump(&emitter, UINT8_C(0xC2), loop_address);
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0x3E)); /* LD A,1 */
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0x01));
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0x32)); /* LD (C000),A */
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0x00));
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0xC0));
+    lf_cogmaster_gg_emit_color4(&emitter, UINT8_C(0xF0), UINT8_C(0x00));
+    pressed_jump = emitter.used;
+    lf_cogmaster_gg_emit_jump(&emitter, UINT8_C(0xC3), loop_address);
 
-  released_address = emitter.used;
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0x3A)); /* LD A,(C000) */
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0x00));
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0xC0));
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0xB7)); /* OR A */
-  already_released_jump = emitter.used;
-  lf_cogmaster_gg_emit_jump(&emitter, UINT8_C(0xCA), loop_address);
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0xAF)); /* XOR A */
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0x32)); /* LD (C000),A */
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0x00));
-  lf_cogmaster_gg_emit(&emitter, UINT8_C(0xC0));
-  lf_cogmaster_gg_emit_color4(&emitter, UINT8_C(0x0F), UINT8_C(0x00));
-  lf_cogmaster_gg_emit_jump(&emitter, UINT8_C(0xC3), loop_address);
+    released_address = emitter.used;
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0x3A)); /* LD A,(C000) */
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0x00));
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0xC0));
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0xB7)); /* OR A */
+    already_released_jump = emitter.used;
+    lf_cogmaster_gg_emit_jump(&emitter, UINT8_C(0xCA), loop_address);
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0xAF)); /* XOR A */
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0x32)); /* LD (C000),A */
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0x00));
+    lf_cogmaster_gg_emit(&emitter, UINT8_C(0xC0));
+    lf_cogmaster_gg_emit_color4(&emitter, UINT8_C(0x0F), UINT8_C(0x00));
+    lf_cogmaster_gg_emit_jump(&emitter, UINT8_C(0xC3), loop_address);
+  }
 
   if (emitter.failed != 0) {
     return 0U;
   }
-  destination[released_jump + 1U] = (uint8_t)(released_address & 0xFFU);
-  destination[released_jump + 2U] =
-      (uint8_t)((released_address >> 8U) & 0xFFU);
-  destination[pressed_jump + 1U] = (uint8_t)(loop_address & 0xFFU);
-  destination[pressed_jump + 2U] =
-      (uint8_t)((loop_address >> 8U) & 0xFFU);
-  destination[already_pressed_jump + 1U] =
-      (uint8_t)(loop_address & 0xFFU);
-  destination[already_pressed_jump + 2U] =
-      (uint8_t)((loop_address >> 8U) & 0xFFU);
-  destination[already_released_jump + 1U] =
-      (uint8_t)(loop_address & 0xFFU);
-  destination[already_released_jump + 2U] =
-      (uint8_t)((loop_address >> 8U) & 0xFFU);
+  if (observe_input == 0) {
+    destination[released_jump + 1U] = (uint8_t)(released_address & 0xFFU);
+    destination[released_jump + 2U] =
+        (uint8_t)((released_address >> 8U) & 0xFFU);
+    destination[pressed_jump + 1U] = (uint8_t)(loop_address & 0xFFU);
+    destination[pressed_jump + 2U] =
+        (uint8_t)((loop_address >> 8U) & 0xFFU);
+    destination[already_pressed_jump + 1U] =
+        (uint8_t)(loop_address & 0xFFU);
+    destination[already_pressed_jump + 2U] =
+        (uint8_t)((loop_address >> 8U) & 0xFFU);
+    destination[already_released_jump + 1U] =
+        (uint8_t)(loop_address & 0xFFU);
+    destination[already_released_jump + 2U] =
+        (uint8_t)((loop_address >> 8U) & 0xFFU);
+  }
 
   for (size_t row = 0U; row < 8U; ++row) {
     const size_t tile1 = LF_COGMASTER_GG_FIXTURE_TILE_OFFSET + 32U + row * 4U;
@@ -275,6 +317,16 @@ static size_t lf_build_cogmaster_gg_fixture(uint8_t *destination,
         (uint8_t)(checksum >> 8U);
   }
   return LF_COGMASTER_GG_FIXTURE_ROM_BYTES;
+}
+
+static size_t lf_build_cogmaster_gg_fixture(uint8_t *destination,
+                                             size_t capacity) {
+  return lf_build_cogmaster_gg_fixture_mode(destination, capacity, 0);
+}
+
+static size_t lf_build_cogmaster_gg_input_fixture(uint8_t *destination,
+                                                   size_t capacity) {
+  return lf_build_cogmaster_gg_fixture_mode(destination, capacity, 1);
 }
 
 #endif

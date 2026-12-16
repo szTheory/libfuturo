@@ -512,7 +512,16 @@ static BOOL test_core_wave_keyboard_controls(void) {
       {15U, @"r", 0U},
   };
   static const LFInputMappingCase gameGear[] = {
+      {126U, @"\uF700", UINT32_C(0x0010)},
+      {125U, @"\uF701", UINT32_C(0x0020)},
+      {123U, @"\uF702", UINT32_C(0x0040)},
+      {124U, @"\uF703", UINT32_C(0x0080)},
+      {49U, @" ", UINT32_C(0x0001)},
+      {6U, @"z", UINT32_C(0x0001)},
+      {7U, @"x", UINT32_C(0x0002)},
       {36U, @"\r", UINT32_C(0x00020000)},
+      {13U, @"w", 0U},
+      {5U, @"g", 0U},
       {15U, @"r", 0U},
   };
   static const LFInputMappingCase genesis[] = {
@@ -545,7 +554,7 @@ static BOOL test_core_wave_keyboard_controls(void) {
   } profiles[] = {
       {LFInputProfileKindSMS, UINT32_C(0x0003F3F3), sms,
        sizeof(sms) / sizeof(sms[0])},
-      {LFInputProfileKindGameGear, UINT32_C(0x00020000), gameGear,
+      {LFInputProfileKindGameGear, UINT32_C(0x000200F3), gameGear,
        sizeof(gameGear) / sizeof(gameGear[0])},
       {LFInputProfileKindGenesis, UINT32_C(0x0000FFFF), genesis,
        sizeof(genesis) / sizeof(genesis[0])},
@@ -630,7 +639,7 @@ int main(int argc, char **argv) {
 #else
     if (argc == 2 && strcmp(argv[1], "--core-wave") == 0) {
       const BOOL passed = test_core_wave_keyboard_controls();
-      (void)puts(passed ? "# host_core_wave_keyboard: sms=pass gg-start=pass genesis=pass focus-release=pass result=pass"
+      (void)puts(passed ? "# host_core_wave_keyboard: sms=pass gg-pad-and-start=pass genesis=pass focus-release=pass result=pass"
                         : "# host_core_wave_keyboard: result=fail");
       return passed ? EXIT_SUCCESS : EXIT_FAILURE;
     }

@@ -31,6 +31,7 @@
 #include "cogmaster_gg_fixture.h"
 #include "cogmaster_gg_oracle.h"
 #include "genewhip_fixture.h"
+#include "genewhip_sram_fixture.h"
 #include "genewhip_oracle.h"
 #endif
 
@@ -4820,6 +4821,569 @@ static int run_core_wave_session_suite(NSString *mode) {
       mode.UTF8String);
   return EXIT_SUCCESS;
 }
+
+typedef NS_ENUM(NSUInteger, LFCoreWaveSavePayloadFormat) {
+  LFCoreWaveSavePayloadSMS = 1,
+  LFCoreWaveSavePayloadGameGear = 2,
+  LFCoreWaveSavePayloadGenesis = 3,
+};
+
+static NSString *core_wave_sha256_hex(NSData *data) {
+  if (data == nil || data.length > (NSUInteger)UINT32_MAX) {
+    return nil;
+  }
+  uint8_t digest[CC_SHA256_DIGEST_LENGTH] = {0};
+  if (CC_SHA256(data.bytes, (CC_LONG)data.length, digest) == NULL) {
+    return nil;
+  }
+  static const char digits[] = "0123456789abcdef";
+  char hex[CC_SHA256_DIGEST_LENGTH * 2U + 1U];
+  for (NSUInteger index = 0U; index < sizeof(digest); ++index) {
+    hex[index * 2U] = digits[digest[index] >> 4U];
+    hex[index * 2U + 1U] = digits[digest[index] & UINT8_C(0x0F)];
+  }
+  hex[sizeof(hex) - 1U] = '\0';
+  return [NSString stringWithUTF8String:hex];
+}
+
+static BOOL core_wave_save_payload_matches(
+    NSData *payload, LFCoreWaveSavePayloadFormat format, uint16_t counter) {
+  const NSUInteger extent = format == LFCoreWaveSavePayloadSMS ? 32768U
+      : format == LFCoreWaveSavePayloadGameGear ? 128U : 8192U;
+  if (payload.length != extent) {
+    return NO;
+  }
+  const uint8_t *bytes = payload.bytes;
+  switch (format) {
+    case LFCoreWaveSavePayloadSMS:
+      if (bytes[0] != UINT8_C(0xA5) || bytes[1] != UINT8_C(0x5A) ||
+          bytes[2] != (uint8_t)counter) {
+        return NO;
+      }
+      for (NSUInteger index = 3U; index < extent; ++index) {
+        if (bytes[index] != UINT8_C(0xFF)) {
+          return NO;
+        }
+      }
+      return YES;
+    case LFCoreWaveSavePayloadGameGear:
+      if (bytes[0] != UINT8_C(0x34) || bytes[1] != UINT8_C(0x12) ||
+          bytes[2] != (uint8_t)counter || bytes[3] != 0U) {
+        return NO;
+      }
+      for (NSUInteger index = 4U; index < extent; ++index) {
+        if (bytes[index] != UINT8_C(0xFF)) {
+          return NO;
+        }
+      }
+      return YES;
+    case LFCoreWaveSavePayloadGenesis:
+      if (bytes[0] != (uint8_t)(counter >> 8U) ||
+          bytes[1] != (uint8_t)counter) {
+        return NO;
+      }
+      for (NSUInteger index = 2U; index < extent; ++index) {
+        if (bytes[index] != 0U) {
+          return NO;
+        }
+      }
+      return YES;
+  }
+  return NO;
+}
+
+static NSData *core_wave_copy_battery_media(
+    LFHostSession *session, NSString **identityOut, NSUInteger *extentOut) {
+  dispatch_semaphore_t copied = dispatch_semaphore_create(0);
+  __block NSData *payload = nil;
+  __block NSString *identity = nil;
+  __block NSUInteger extent = 0U;
+  [session copyBatteryMediaForTestingWithCompletion:
+      ^(NSData *bytes, NSString *mediaIdentity, NSUInteger mediaExtent) {
+        payload = [bytes copy];
+        identity = [mediaIdentity copy];
+        extent = mediaExtent;
+        dispatch_semaphore_signal(copied);
+      }];
+  if (dispatch_semaphore_wait(
+          copied,
+          dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8U * NSEC_PER_SEC))) !=
+      0) {
+    return nil;
+  }
+  if (identityOut != NULL) {
+    *identityOut = identity;
+  }
+  if (extentOut != NULL) {
+    *extentOut = extent;
+  }
+  return payload;
+}
+
+static LFHostSession *core_wave_open_save_session(
+    NSString *path, BOOL genesisSRAM, NSString *expectedDigest,
+    NSString *expectedConfiguration, NSURL *saveRoot,
+    NSMutableArray<NSNumber *> *events, dispatch_queue_t callbackQueue,
+    NSString *queueName, LFHostBatterySaveOutcomeHandler outcomeHandler,
+    BOOL *openedOut, NSInteger *errorCodeOut) {
+  LFHostSession *session = [[LFHostSession alloc]
+      initWithFrameHandler:^(LFHostFrame *frame) { (void)frame; }
+        callbackQueue:callbackQueue
+                clock:nil
+             observer:^(LFHostSessionEvent event, LFHostFrame *frame,
+                        NSData *audio, NSUInteger capacity,
+                        uint32_t inputButtons) {
+    (void)frame;
+    (void)audio;
+    (void)capacity;
+    (void)inputButtons;
+    @synchronized(events) {
+      [events addObject:@((NSUInteger)event)];
+    }
+  }];
+  if (session == nil || ![session enableManualTimerDeliveryForTesting] ||
+      ![session setBatterySaveRootURLForTesting:saveRoot]) {
+    return nil;
+  }
+  if (outcomeHandler != nil) {
+    [session setBatterySaveOutcomeHandler:outcomeHandler];
+  }
+  (void)queueName;
+  dispatch_semaphore_t completed = dispatch_semaphore_create(0);
+  __block BOOL opened = NO;
+  __block NSInteger errorCode = 0;
+  [session openSelectedContentAtPath:path
+                         genesisSRAM:genesisSRAM
+               expectedContentDigest:expectedDigest
+            expectedConfigurationID:expectedConfiguration
+                          completion:^(BOOL success, NSError *error) {
+    opened = success;
+    errorCode = error != nil ? error.code : 0;
+    dispatch_semaphore_signal(completed);
+  }];
+  const BOOL didComplete = dispatch_semaphore_wait(
+      completed,
+      dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8U * NSEC_PER_SEC))) == 0;
+  if (openedOut != NULL) {
+    *openedOut = didComplete && opened;
+  }
+  if (errorCodeOut != NULL) {
+    *errorCodeOut = didComplete ? errorCode : -1;
+  }
+  if (!didComplete || !opened || errorCode != 0 ||
+      ![session.activeConfigurationID isEqualToString:expectedConfiguration] ||
+      ![session.contentDigest isEqualToString:expectedDigest] ||
+      !start_metadata_test_session(session)) {
+    return session;
+  }
+  return session;
+}
+
+static BOOL core_wave_advance_save_until(
+    LFHostSession *session, LFCoreWaveSavePayloadFormat format,
+    uint16_t expectedCounter, NSString *expectedIdentity,
+    NSUInteger expectedExtent, NSData **payloadOut) {
+  NSData *payload = nil;
+  NSString *mediaIdentity = nil;
+  NSUInteger mediaExtent = 0U;
+  for (NSUInteger attempt = 0U; attempt < 12U; ++attempt) {
+    payload = core_wave_copy_battery_media(session, &mediaIdentity,
+                                            &mediaExtent);
+    if ([mediaIdentity isEqualToString:expectedIdentity] &&
+        mediaExtent == expectedExtent &&
+        core_wave_save_payload_matches(payload, format, expectedCounter)) {
+      if (payloadOut != NULL) {
+        *payloadOut = payload;
+      }
+      return YES;
+    }
+    if (attempt + 1U < 12U && !advance_metadata_test_session(session, NULL)) {
+      return NO;
+    }
+  }
+  const uint8_t *bytes = payload.bytes;
+  (void)fprintf(stderr,
+                "host_core_wave_save_restart: payload target=%u identity=%s extent=%lu length=%lu prefix=%02x%02x%02x%02x\n",
+                expectedCounter,
+                mediaIdentity.UTF8String != NULL ? mediaIdentity.UTF8String
+                                                 : "(nil)",
+                (unsigned long)mediaExtent, (unsigned long)payload.length,
+                bytes != NULL && payload.length > 0U ? bytes[0] : 0U,
+                bytes != NULL && payload.length > 1U ? bytes[1] : 0U,
+                bytes != NULL && payload.length > 2U ? bytes[2] : 0U,
+                bytes != NULL && payload.length > 3U ? bytes[3] : 0U);
+  return NO;
+}
+
+static BOOL run_core_wave_save_phase(
+    NSString *path, NSData *contentBytes, BOOL genesisSRAM,
+    LFCoreWaveSavePayloadFormat format, NSString *profileID,
+    NSString *configurationID, NSString *mediaIdentity, NSUInteger mediaExtent,
+    NSURL *saveRoot, uint16_t priorCounter, uint16_t nextCounter,
+    BOOL injectWriteFailure) {
+  NSError *error = nil;
+  LFHostBatterySaveIdentity *identity = [[LFHostBatterySaveIdentity alloc]
+      initWithProfileID:profileID
+      configurationID:configurationID
+      contentBytes:contentBytes
+      mediaIdentity:mediaIdentity
+      mediaExtent:mediaExtent
+      error:&error];
+  LFHostBatterySaveStore *store = identity != nil
+      ? [[LFHostBatterySaveStore alloc] initWithRootURL:saveRoot error:&error]
+      : nil;
+  NSData *recordBefore = store != nil
+      ? [store readPayloadForIdentity:identity error:&error]
+      : nil;
+  const BOOL recordBeforeValid = error == nil &&
+      (priorCounter == 0U
+           ? recordBefore == nil
+           : core_wave_save_payload_matches(recordBefore, format,
+                                             priorCounter));
+  if (identity == nil || store == nil || !recordBeforeValid) {
+    (void)fprintf(stderr,
+                  "host_core_wave_save_restart: setup profile=%s identity=%d store=%d error=%s prior=%u record=%lu\n",
+                  profileID.UTF8String, identity != nil, store != nil,
+                  error.localizedDescription.UTF8String != NULL
+                      ? error.localizedDescription.UTF8String
+                      : "(none)",
+                  priorCounter, (unsigned long)recordBefore.length);
+    return NO;
+  }
+  NSURL *recordURL = [saveRoot URLByAppendingPathComponent:
+      [identity.fileKey stringByAppendingPathExtension:@"lfsave"]
+                                                 isDirectory:NO];
+  NSData *recordFileBefore = recordBefore == nil
+      ? nil
+      : [NSData dataWithContentsOfURL:recordURL options:0U error:&error];
+  if ((recordBefore != nil && (recordFileBefore == nil || error != nil)) ||
+      error != nil) {
+    return NO;
+  }
+
+  dispatch_queue_t callbackQueue = dispatch_queue_create(
+      "org.libfuturo.host.core-wave.save.callbacks", DISPATCH_QUEUE_SERIAL);
+  NSMutableArray<NSNumber *> *events = [NSMutableArray array];
+  __block NSUInteger outcomeCount = 0U;
+  __block LFHostBatterySaveOutcome observedOutcome = 0U;
+  LFHostBatterySaveOutcomeHandler outcomeHandler = injectWriteFailure
+      ? ^(LFHostBatterySaveOutcome outcome, NSError *outcomeError) {
+          (void)outcomeError;
+          ++outcomeCount;
+          observedOutcome = outcome;
+        }
+      : nil;
+  BOOL opened = NO;
+  NSInteger errorCode = 0;
+  LFHostSession *session = core_wave_open_save_session(
+      path, genesisSRAM, core_wave_sha256_hex(contentBytes),
+      configurationID, saveRoot, events, callbackQueue,
+      @"org.libfuturo.host.core-wave.save", outcomeHandler,
+      &opened, &errorCode);
+  if (session == nil || !opened || errorCode != 0) {
+    (void)stop_metadata_test_session(session, callbackQueue);
+    return NO;
+  }
+  NSData *livePayload = nil;
+  const BOOL reached = core_wave_advance_save_until(
+      session, format, nextCounter, mediaIdentity, mediaExtent, &livePayload);
+  if (injectWriteFailure && reached) {
+    [LFHostBatterySaveStore failNextWriteBeforeRenameForTesting];
+  }
+  const BOOL stopped = stop_metadata_test_session(session, callbackQueue);
+  const NSUInteger importIndex = dmg_battery_event_index(
+      events, LFHostSessionEventBatteryImportFinished);
+  const NSUInteger advanceIndex = dmg_battery_event_index(
+      events, LFHostSessionEventCoreAdvanceStarted);
+  const NSUInteger exportIndex = dmg_battery_event_index(
+      events, LFHostSessionEventBatteryExportFinished);
+  const NSUInteger destroyIndex = dmg_battery_event_index(
+      events, LFHostSessionEventInstanceDestroyed);
+  NSData *savedPayload = [store readPayloadForIdentity:identity error:&error];
+  NSData *recordFileAfter = [NSData dataWithContentsOfURL:recordURL
+                                                   options:0U
+                                                     error:&error];
+  const BOOL importOrder = priorCounter == 0U
+      ? importIndex == NSNotFound && advanceIndex != NSNotFound
+      : importIndex != NSNotFound && advanceIndex != NSNotFound &&
+            importIndex < advanceIndex;
+  const BOOL exportOrder = injectWriteFailure
+      ? exportIndex == NSNotFound && outcomeCount == 1U &&
+            observedOutcome == LFHostBatterySaveOutcomeWriteFailed &&
+            [recordFileAfter isEqualToData:recordFileBefore] &&
+            core_wave_save_payload_matches(savedPayload, format, priorCounter)
+      : exportIndex != NSNotFound && exportIndex < destroyIndex &&
+            core_wave_save_payload_matches(savedPayload, format, nextCounter) &&
+            [savedPayload isEqualToData:livePayload];
+  const BOOL passed = reached && stopped && importOrder &&
+      destroyIndex != NSNotFound && exportOrder && error == nil;
+  if (!passed) {
+    (void)fprintf(stderr,
+                  "host_core_wave_save_restart: profile=%s prior=%u next=%u open=%d error=%ld reached=%d import=%lu advance=%lu export=%lu destroy=%lu stop=%d save=%d failure-injected=%d outcome=%lu\n",
+                  profileID.UTF8String, priorCounter, nextCounter, opened,
+                  (long)errorCode, reached, (unsigned long)importIndex,
+                  (unsigned long)advanceIndex, (unsigned long)exportIndex,
+                  (unsigned long)destroyIndex, stopped,
+                  savedPayload != nil, injectWriteFailure,
+                  (unsigned long)observedOutcome);
+  }
+  return passed;
+}
+
+static BOOL run_core_wave_unclassified_media_control(
+    NSString *directory, NSURL *rootURL) {
+  uint8_t bytes[LF_COGMASTER_GG_FIXTURE_ROM_BYTES];
+  NSString *path = nil;
+  if (lf_build_cogmaster_gg_input_fixture(bytes, sizeof(bytes)) !=
+          sizeof(bytes) ||
+      !core_wave_write_fixture(directory, @"core-wave-unclassified.gg", bytes,
+                               sizeof(bytes), &path)) {
+    return NO;
+  }
+  dispatch_queue_t queue = dispatch_queue_create(
+      "org.libfuturo.host.core-wave.unclassified", DISPATCH_QUEUE_SERIAL);
+  NSMutableArray<NSNumber *> *events = [NSMutableArray array];
+  BOOL opened = NO;
+  NSInteger errorCode = 0;
+  LFHostSession *session = core_wave_open_save_session(
+      path, NO, core_wave_sha256_hex([NSData dataWithBytes:bytes
+                                                   length:sizeof(bytes)]),
+      @"gg-export-ntsc-native-fm-off", rootURL, events, queue,
+      @"org.libfuturo.host.core-wave.unclassified", nil, &opened,
+      &errorCode);
+  const BOOL stopped = stop_metadata_test_session(session, queue);
+  NSArray<NSURL *> *items = [[NSFileManager defaultManager]
+      contentsOfDirectoryAtURL:rootURL
+      includingPropertiesForKeys:nil
+                         options:NSDirectoryEnumerationSkipsHiddenFiles
+                           error:nil];
+  const BOOL passed = session != nil && opened && errorCode == 0 && stopped &&
+      dmg_battery_event_index(events,
+          LFHostSessionEventBatteryImportFinished) == NSNotFound &&
+      dmg_battery_event_index(events,
+          LFHostSessionEventBatteryExportFinished) == NSNotFound &&
+      items.count == 0U;
+  if (!passed) {
+    (void)fprintf(stderr,
+                  "host_core_wave_save_restart: unclassified-control session=%d open=%d error=%ld stopped=%d import=%lu export=%lu files=%lu\n",
+                  session != nil, opened, (long)errorCode, stopped,
+                  (unsigned long)dmg_battery_event_index(
+                      events, LFHostSessionEventBatteryImportFinished),
+                  (unsigned long)dmg_battery_event_index(
+                      events, LFHostSessionEventBatteryExportFinished),
+                  (unsigned long)items.count);
+  }
+  return passed;
+}
+
+static BOOL run_core_wave_linear_genesis_control(
+    NSString *directory, NSURL *rootURL) {
+  uint8_t bytes[LF_GENEWHIP_SRAM_FIXTURE_ROM_BYTES];
+  NSString *path = nil;
+  if (lf_build_genewhip_sram_fixture(bytes, sizeof(bytes)) != sizeof(bytes) ||
+      !core_wave_write_fixture(directory, @"core-wave-linear.bin", bytes,
+                               sizeof(bytes), &path)) {
+    return NO;
+  }
+  dispatch_queue_t queue = dispatch_queue_create(
+      "org.libfuturo.host.core-wave.linear-save-control",
+      DISPATCH_QUEUE_SERIAL);
+  NSMutableArray<NSNumber *> *events = [NSMutableArray array];
+  BOOL opened = NO;
+  NSInteger errorCode = 0;
+  NSData *content = [NSData dataWithBytes:bytes length:sizeof(bytes)];
+  LFHostSession *session = core_wave_open_save_session(
+      path, NO, core_wave_sha256_hex(content),
+      @"genewhip-va3-ntsc-u-linear", rootURL, events, queue,
+      @"org.libfuturo.host.core-wave.linear-save-control", nil,
+      &opened, &errorCode);
+  const BOOL stopped = stop_metadata_test_session(session, queue);
+  NSArray<NSURL *> *items = [[NSFileManager defaultManager]
+      contentsOfDirectoryAtURL:rootURL
+      includingPropertiesForKeys:nil
+                         options:NSDirectoryEnumerationSkipsHiddenFiles
+                           error:nil];
+  /* The same SRAM-writing program is deliberately opened with the linear
+     route. Its first SRAM access is unsupported, so the session refuses
+     before it can create or import a save record. */
+  const BOOL passed = session != nil && !opened &&
+      errorCode == LFHostSessionErrorAdvance && stopped &&
+      dmg_battery_event_index(events,
+          LFHostSessionEventBatteryImportFinished) == NSNotFound &&
+      dmg_battery_event_index(events,
+          LFHostSessionEventBatteryExportFinished) == NSNotFound &&
+      items.count == 0U;
+  if (!passed) {
+    (void)fprintf(stderr,
+                  "host_core_wave_save_restart: linear-control session=%d open=%d error=%ld stopped=%d import=%lu export=%lu files=%lu\n",
+                  session != nil, opened, (long)errorCode, stopped,
+                  (unsigned long)dmg_battery_event_index(
+                      events, LFHostSessionEventBatteryImportFinished),
+                  (unsigned long)dmg_battery_event_index(
+                      events, LFHostSessionEventBatteryExportFinished),
+                  (unsigned long)items.count);
+  }
+  return passed;
+}
+
+static BOOL run_core_wave_restart_digest_guard(
+    NSString *path, NSString *expectedConfiguration, BOOL genesisSRAM,
+    NSURL *saveRoot, NSInteger expectedError) {
+  dispatch_queue_t queue = dispatch_queue_create(
+      "org.libfuturo.host.core-wave.restart-guard", DISPATCH_QUEUE_SERIAL);
+  NSMutableArray<NSNumber *> *events = [NSMutableArray array];
+  LFHostSession *session = [[LFHostSession alloc]
+      initWithFrameHandler:^(LFHostFrame *frame) { (void)frame; }
+        callbackQueue:queue
+                clock:nil
+             observer:^(LFHostSessionEvent event, LFHostFrame *frame,
+                        NSData *audio, NSUInteger capacity,
+                        uint32_t inputButtons) {
+    (void)frame;
+    (void)audio;
+    (void)capacity;
+    (void)inputButtons;
+    @synchronized(events) {
+      [events addObject:@((NSUInteger)event)];
+    }
+  }];
+  if (session == nil || ![session enableManualTimerDeliveryForTesting] ||
+      ![session setBatterySaveRootURLForTesting:saveRoot]) {
+    return NO;
+  }
+  dispatch_semaphore_t completed = dispatch_semaphore_create(0);
+  __block NSInteger errorCode = 0;
+  [session openSelectedContentAtPath:path
+                         genesisSRAM:genesisSRAM
+               expectedContentDigest:
+                   @"0000000000000000000000000000000000000000000000000000000000000000"
+            expectedConfigurationID:expectedConfiguration
+                          completion:^(BOOL success, NSError *error) {
+    errorCode = success ? 0 : (error != nil ? error.code : -1);
+    dispatch_semaphore_signal(completed);
+  }];
+  const BOOL didComplete = dispatch_semaphore_wait(
+      completed,
+      dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8U * NSEC_PER_SEC))) == 0;
+  const BOOL stopped = stop_metadata_test_session(session, queue);
+  NSArray<NSURL *> *items = [[NSFileManager defaultManager]
+      contentsOfDirectoryAtURL:saveRoot
+      includingPropertiesForKeys:nil
+                         options:NSDirectoryEnumerationSkipsHiddenFiles
+                           error:nil];
+  return didComplete && errorCode == expectedError && stopped &&
+      dmg_battery_event_index(events, LFHostSessionEventInstanceCreated) ==
+          NSNotFound &&
+      dmg_battery_event_index(events,
+          LFHostSessionEventBatteryImportFinished) == NSNotFound &&
+      items.count == 0U;
+}
+
+static int run_core_wave_save_restart(NSString *ggFixturePath,
+                                      NSString *smsFixturePath) {
+  NSError *error = nil;
+  NSData *ggBytes = [NSData dataWithContentsOfFile:ggFixturePath
+                                             options:0U
+                                               error:&error];
+  NSData *smsBytes = [NSData dataWithContentsOfFile:smsFixturePath
+                                              options:0U
+                                                error:&error];
+  uint8_t genesisROM[LF_GENEWHIP_SRAM_FIXTURE_ROM_BYTES];
+  if (ggBytes.length != 65536U || smsBytes.length != 65536U ||
+      error != nil ||
+      lf_build_genewhip_sram_fixture(genesisROM, sizeof(genesisROM)) !=
+          sizeof(genesisROM)) {
+    return fail("core-wave battery fixture setup");
+  }
+  NSData *genesisBytes = [NSData dataWithBytes:genesisROM
+                                        length:sizeof(genesisROM)];
+  NSString *directory = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[NSUUID UUID].UUIDString];
+  NSFileManager *fileManager = [NSFileManager defaultManager];
+  if (![fileManager createDirectoryAtPath:directory
+              withIntermediateDirectories:NO
+                               attributes:nil
+                                    error:&error]) {
+    return fail("core-wave battery scratch creation");
+  }
+  NSString *genesisPath = nil;
+  const BOOL genesisWritten = core_wave_write_fixture(
+      directory, @"core-wave-sram.bin", genesisROM, sizeof(genesisROM),
+      &genesisPath);
+  NSURL *ggRoot = [NSURL fileURLWithPath:
+      [directory stringByAppendingPathComponent:@"gg-save"] isDirectory:YES];
+  NSURL *smsRoot = [NSURL fileURLWithPath:
+      [directory stringByAppendingPathComponent:@"sms-save"] isDirectory:YES];
+  NSURL *genesisRoot = [NSURL fileURLWithPath:
+      [directory stringByAppendingPathComponent:@"genesis-save"]
+                                    isDirectory:YES];
+  NSURL *unknownRoot = [NSURL fileURLWithPath:
+      [directory stringByAppendingPathComponent:@"unknown-save"]
+                                    isDirectory:YES];
+  NSURL *linearRoot = [NSURL fileURLWithPath:
+      [directory stringByAppendingPathComponent:@"linear-save"]
+                                    isDirectory:YES];
+  for (NSURL *root in @[ggRoot, smsRoot, genesisRoot, unknownRoot, linearRoot]) {
+    if (![fileManager createDirectoryAtURL:root
+               withIntermediateDirectories:NO
+                                attributes:nil
+                                     error:&error]) {
+      (void)[fileManager removeItemAtPath:directory error:nil];
+      return fail("core-wave battery store root creation");
+    }
+  }
+
+  const BOOL digestGuard = run_core_wave_restart_digest_guard(
+      ggFixturePath, @"gg-export-ntsc-native-fm-off", NO, unknownRoot,
+      LFHostSessionErrorContentChanged);
+  const BOOL ggFresh = run_core_wave_save_phase(
+      ggFixturePath, ggBytes, NO, LFCoreWaveSavePayloadGameGear,
+      @"cogmaster-gg-ntsc-v1", @"gg-export-ntsc-native-fm-off",
+      @"cogmaster-gg-sega-eeprom-v1", 128U, ggRoot, 0U, 1U, NO);
+  const BOOL ggFailedUpdate = ggFresh && run_core_wave_save_phase(
+      ggFixturePath, ggBytes, NO, LFCoreWaveSavePayloadGameGear,
+      @"cogmaster-gg-ntsc-v1", @"gg-export-ntsc-native-fm-off",
+      @"cogmaster-gg-sega-eeprom-v1", 128U, ggRoot, 1U, 2U, YES);
+  const BOOL ggRecovered = ggFailedUpdate && run_core_wave_save_phase(
+      ggFixturePath, ggBytes, NO, LFCoreWaveSavePayloadGameGear,
+      @"cogmaster-gg-ntsc-v1", @"gg-export-ntsc-native-fm-off",
+      @"cogmaster-gg-sega-eeprom-v1", 128U, ggRoot, 1U, 2U, NO);
+  const BOOL smsFirst = run_core_wave_save_phase(
+      smsFixturePath, smsBytes, NO, LFCoreWaveSavePayloadSMS,
+      @"cogmaster-sms-ntsc-v1", @"sms2-export-ntsc-fm-off",
+      @"cogmaster-sms-sega-sram-v1", 32768U, smsRoot, 0U, 1U, NO);
+  const BOOL smsRestored = smsFirst && run_core_wave_save_phase(
+      smsFixturePath, smsBytes, NO, LFCoreWaveSavePayloadSMS,
+      @"cogmaster-sms-ntsc-v1", @"sms2-export-ntsc-fm-off",
+      @"cogmaster-sms-sega-sram-v1", 32768U, smsRoot, 1U, 2U, NO);
+  const BOOL genesisFirst = genesisWritten && run_core_wave_save_phase(
+      genesisPath, genesisBytes, YES, LFCoreWaveSavePayloadGenesis,
+      @"genewhip-ntsc-v1", @"genewhip-va3-ntsc-u-sram8k",
+      @"genewhip-sram8k-v1", 8192U, genesisRoot, 0U, 1U, NO);
+  const BOOL genesisRestored = genesisFirst && run_core_wave_save_phase(
+      genesisPath, genesisBytes, YES, LFCoreWaveSavePayloadGenesis,
+      @"genewhip-ntsc-v1", @"genewhip-va3-ntsc-u-sram8k",
+      @"genewhip-sram8k-v1", 8192U, genesisRoot, 1U, 2U, NO);
+  const BOOL unknownRefused = run_core_wave_unclassified_media_control(
+      directory, unknownRoot);
+  const BOOL linearRefused = run_core_wave_linear_genesis_control(
+      directory, linearRoot);
+  const BOOL cleaned = [fileManager removeItemAtPath:directory error:&error] &&
+      error == nil;
+  const BOOL passed = digestGuard && ggFresh && ggFailedUpdate && ggRecovered &&
+      smsFirst && smsRestored && genesisFirst && genesisRestored &&
+      unknownRefused && linearRefused && cleaned;
+  if (!passed) {
+    (void)fprintf(stderr,
+                  "host_core_wave_save_restart: digest-guard=%d gg=%d,%d,%d sms=%d,%d genesis=%d,%d unknown-refused=%d linear-refused=%d cleanup=%d\n",
+                  digestGuard, ggFresh, ggFailedUpdate, ggRecovered,
+                  smsFirst, smsRestored, genesisFirst, genesisRestored,
+                  unknownRefused, linearRefused, cleaned);
+    return EXIT_FAILURE;
+  }
+  (void)puts("host_core_wave_save_restart: guest-continuation=SMS,GG,Genesis import-before-first-advance=pass reset-digest-guard=pass failed-update=prior-record-preserved unknown-media=refused linear-Genesis=no-save result=pass");
+  return EXIT_SUCCESS;
+}
 #endif
 
 int main(int argc, const char *argv[]) {
@@ -4835,6 +5399,13 @@ int main(int argc, const char *argv[]) {
     }
     if (argc == 2 && strcmp(argv[1], "--core-wave-presentation") == 0) {
       return run_core_wave_session_suite(@"presentation");
+    }
+    if (argc == 4 && argv[1] != NULL && argv[2] != NULL &&
+        argv[3] != NULL &&
+        strcmp(argv[1], "--core-wave-save-restart") == 0) {
+      return run_core_wave_save_restart(
+          [NSString stringWithUTF8String:argv[2]],
+          [NSString stringWithUTF8String:argv[3]]);
     }
 #endif
 #if defined(LF_HOST_EXPERIMENTAL_NES)

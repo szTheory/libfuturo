@@ -850,7 +850,8 @@ static lf_status cogmaster_sms_capability(
       *supported = 1U;
       return LF_OK;
     case LF_CAP_IN_MEMORY_MEDIA_COPY:
-      if (strcmp(profile_id, k_cogmaster_sms_profile_id) == 0) {
+      if (strcmp(profile_id, k_cogmaster_sms_profile_id) == 0 ||
+          strcmp(profile_id, k_cogmaster_gg_profile_id) == 0) {
         *supported = 1U;
         return LF_OK;
       }
@@ -1040,6 +1041,8 @@ static const lf_profile_descriptor k_profile_descriptors[] = {
         .set_input = cogmaster_sms_set_input,
         .load = cogmaster_sms_load,
         .advance = cogmaster_sms_advance,
+        .copy_media = cogmaster_sms_copy_media,
+        .import_media = cogmaster_sms_import_media,
     },
 #endif
 #if defined(LF_HAS_GENEWHIP)

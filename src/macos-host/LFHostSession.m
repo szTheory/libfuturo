@@ -9,8 +9,8 @@
 #endif
 #if defined(LF_HOST_DIAGNOSTICS)
 #import "LFHostDiagnostics.h"
-#import <CommonCrypto/CommonDigest.h>
 #endif
+#import <CommonCrypto/CommonDigest.h>
 
 #include "LFHostAudioMetadata.h"
 #include <libfuturo/libfuturo.h>
@@ -192,7 +192,6 @@ static uint64_t lf_monotonic_nanoseconds(void) {
   return (uint64_t)now.tv_sec * UINT64_C(1000000000) + (uint64_t)now.tv_nsec;
 }
 
-#if defined(LF_HOST_DIAGNOSTICS)
 static NSString *lf_session_sha256(NSData *bytes) {
   unsigned char digest[CC_SHA256_DIGEST_LENGTH] = {0};
   if (bytes == nil ||
@@ -205,7 +204,31 @@ static NSString *lf_session_sha256(NSData *bytes) {
   }
   return [hex copy];
 }
-#endif
+
+static NSUInteger lf_battery_save_extent_for_profile(
+    LFHostProfileKind kind, NSString *profileID, NSString *configurationID) {
+  if (kind == LFHostProfileKindDMG &&
+      [profileID isEqualToString:@"gabbaboy-dmg-v1"] &&
+      [configurationID isEqualToString:@"gabbaboy-dmg-default"]) {
+    return LFHostBatterySaveDMGExtent;
+  }
+  if (kind == LFHostProfileKindSMS &&
+      [profileID isEqualToString:@"cogmaster-sms-ntsc-v1"] &&
+      [configurationID isEqualToString:@"sms2-export-ntsc-fm-off"]) {
+    return 32768U;
+  }
+  if (kind == LFHostProfileKindGameGear &&
+      [profileID isEqualToString:@"cogmaster-gg-ntsc-v1"] &&
+      [configurationID isEqualToString:@"gg-export-ntsc-native-fm-off"]) {
+    return 128U;
+  }
+  if (kind == LFHostProfileKindGenesis &&
+      [profileID isEqualToString:@"genewhip-ntsc-v1"] &&
+      [configurationID isEqualToString:@"genewhip-va3-ntsc-u-sram8k"]) {
+    return 8192U;
+  }
+  return 0U;
+}
 
 static BOOL lf_deadline(uint64_t origin, uint64_t index,
                         uint32_t rateNumerator, uint32_t rateDenominator,
@@ -282,7 +305,7 @@ static const LFHostCoreWaveProfileContract kLFHostCoreWaveContracts[] = {
      256U, 192U, 3U, 48000U, 1U, 1U, LF_AUDIO_S16_NATIVE,
      LF_AUDIO_INTERLEAVED, 802U, 1640625U, 27379U, (size_t)1049088U},
     {LFHostProfileKindGameGear, "cogmaster-gg-ntsc-v1", "cogmaster",
-     "gg-export-ntsc-native-fm-off", UINT32_C(0x00020000), 1U,
+     "gg-export-ntsc-native-fm-off", UINT32_C(0x000200F3), 1U,
      LF_VIDEO_RGB24, 160U, 144U, 3U, 48000U, 1U, 2U,
      LF_AUDIO_S16_NATIVE, LF_AUDIO_INTERLEAVED, 1604U, 1640625U, 27379U,
      (size_t)1049088U},
@@ -494,7 +517,9 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
 #else
   LFHostDiagnosticsObserver _diagnosticsObserver;
 #endif
+#endif
   NSString *_retainedContentDigest;
+#if defined(LF_HOST_DIAGNOSTICS)
   NSUInteger _retainedContentByteLength;
 #endif
   LFAudioOutput *_audioOutput;
@@ -681,13 +706,13 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
   return lf_host_rate_denominator(kind, &profile);
 }
 
-#if defined(LF_HOST_DIAGNOSTICS)
 - (NSString *)contentDigest {
   @synchronized(self) {
     return _retainedContentDigest;
   }
 }
 
+#if defined(LF_HOST_DIAGNOSTICS)
 - (NSUInteger)contentByteLength {
   @synchronized(self) {
     return _retainedContentByteLength;
@@ -811,18 +836,26 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
     NSMutableData *payload = nil;
     NSString *mediaIdentity = nil;
     NSUInteger mediaExtent = 0U;
-    if (self->_instance != NULL &&
-        self->_selectedProfileKind == LFHostProfileKindDMG &&
+    NSString *profileID = self->_profile.profile_id != NULL
+        ? [NSString stringWithUTF8String:self->_profile.profile_id]
+        : nil;
+    NSString *configurationID =
+        self->_profile.effective_configuration_id != NULL
+            ? [NSString stringWithUTF8String:
+                           self->_profile.effective_configuration_id]
+            : nil;
+    const NSUInteger expectedExtent = lf_battery_save_extent_for_profile(
+        self->_selectedProfileKind, profileID, configurationID);
+    if (self->_instance != NULL && expectedExtent > 0U &&
         [self reserveCoreCall]) {
-      NSMutableData *candidate =
-          [NSMutableData dataWithLength:LFHostBatterySaveDMGExtent];
+      NSMutableData *candidate = [NSMutableData dataWithLength:expectedExtent];
       lf_media_info mediaInfo = {.struct_size = sizeof(mediaInfo)};
       const lf_status status = lf_copy_media(
           self->_instance, candidate.mutableBytes, candidate.length, &mediaInfo);
       [self releaseCoreCall];
       if (status == LF_OK && mediaInfo.identity != NULL &&
           mediaInfo.struct_size == sizeof(mediaInfo) &&
-          mediaInfo.extent_bytes == LFHostBatterySaveDMGExtent) {
+          mediaInfo.extent_bytes == expectedExtent) {
         payload = candidate;
         mediaIdentity = [NSString stringWithUTF8String:mediaInfo.identity];
         mediaExtent = mediaInfo.extent_bytes;
@@ -1844,17 +1877,25 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
 
 - (void)prepareBatterySaveForLoadedContent:(NSData *)contentBytes {
 #if defined(LF_HOST_DUAL_PROFILE)
-  if (_selectedProfileKind != LFHostProfileKindDMG) {
+  NSString *profileID = _profile.profile_id != NULL
+      ? [NSString stringWithUTF8String:_profile.profile_id]
+      : nil;
+  NSString *configurationID = _profile.effective_configuration_id != NULL
+      ? [NSString stringWithUTF8String:_profile.effective_configuration_id]
+      : nil;
+  const NSUInteger expectedExtent = lf_battery_save_extent_for_profile(
+      _selectedProfileKind, profileID, configurationID);
+  if (expectedExtent == 0U) {
     return;
   }
   NSMutableData *currentPayload =
-      [NSMutableData dataWithLength:LFHostBatterySaveDMGExtent];
+      [NSMutableData dataWithLength:expectedExtent];
   lf_media_info mediaInfo = {.struct_size = sizeof(mediaInfo)};
   if (![self reserveCoreCall]) {
     NSError *error = [NSError errorWithDomain:LFHostSessionErrorDomain
                                          code:LFHostSessionErrorInvalidRequest
                                      userInfo:@{NSLocalizedDescriptionKey :
-                                                    @"DMG battery persistence could not inspect loaded media."}];
+                                                    @"Battery persistence could not inspect loaded media."}];
     [self reportBatterySaveOutcome:LFHostBatterySaveOutcomeRejected
                              error:error];
     return;
@@ -1862,24 +1903,43 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
   const lf_status mediaStatus = lf_copy_media(
       _instance, currentPayload.mutableBytes, currentPayload.length, &mediaInfo);
   [self releaseCoreCall];
-  if (mediaStatus != LF_OK || mediaInfo.identity == NULL ||
-      mediaInfo.struct_size != sizeof(mediaInfo) ||
-      mediaInfo.extent_bytes != LFHostBatterySaveDMGExtent) {
+  /* Unsupported media, such as an unclassified Game Gear ROM or an
+     unqualified mapper/geometry, simply has no persistent-save route. Other
+     failures on a selected save route are surfaced through the existing
+     battery-save outcome channel. */
+  if (mediaStatus == LF_UNSUPPORTED) {
+    return;
+  }
+  if (mediaStatus != LF_OK) {
     NSError *error = [NSError errorWithDomain:LFHostSessionErrorDomain
                                          code:LFHostSessionErrorProfile
                                      userInfo:@{NSLocalizedDescriptionKey :
-                                                    @"The selected DMG media is not eligible for battery saves."}];
+                                                    @"Battery persistence could not inspect the selected media."}];
     [self reportBatterySaveOutcome:LFHostBatterySaveOutcomeRejected
                              error:error];
     return;
   }
-  NSString *profileID = _profile.profile_id != NULL
-      ? [NSString stringWithUTF8String:_profile.profile_id]
-      : nil;
-  NSString *configurationID = _profile.effective_configuration_id != NULL
-      ? [NSString stringWithUTF8String:_profile.effective_configuration_id]
-      : nil;
+  if (mediaInfo.identity == NULL ||
+      mediaInfo.struct_size != sizeof(mediaInfo) ||
+      mediaInfo.extent_bytes != expectedExtent) {
+    NSError *error = [NSError errorWithDomain:LFHostSessionErrorDomain
+                                         code:LFHostSessionErrorProfile
+                                     userInfo:@{NSLocalizedDescriptionKey :
+                                                    @"The selected media is not eligible for battery saves."}];
+    [self reportBatterySaveOutcome:LFHostBatterySaveOutcomeRejected
+                             error:error];
+    return;
+  }
   NSString *mediaIdentity = [NSString stringWithUTF8String:mediaInfo.identity];
+  if (mediaIdentity.length == 0U) {
+    NSError *error = [NSError errorWithDomain:LFHostSessionErrorDomain
+                                         code:LFHostSessionErrorProfile
+                                     userInfo:@{NSLocalizedDescriptionKey :
+                                                    @"The selected media identity is not eligible for battery saves."}];
+    [self reportBatterySaveOutcome:LFHostBatterySaveOutcomeRejected
+                             error:error];
+    return;
+  }
   NSError *error = nil;
   LFHostBatterySaveIdentity *identity =
       [[LFHostBatterySaveIdentity alloc]
@@ -1922,7 +1982,7 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
       error = [NSError errorWithDomain:LFHostSessionErrorDomain
                                   code:LFHostSessionErrorInvalidRequest
                               userInfo:@{NSLocalizedDescriptionKey :
-                                             @"The saved DMG battery RAM could not be restored."}];
+                                             @"The saved battery media could not be restored."}];
       [self reportBatterySaveOutcome:LFHostBatterySaveOutcomeRejected
                                error:error];
       return;
@@ -1935,7 +1995,7 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
       error = [NSError errorWithDomain:LFHostSessionErrorDomain
                                   code:LFHostSessionErrorProfile
                               userInfo:@{NSLocalizedDescriptionKey :
-                                             @"The saved DMG battery RAM was rejected by the selected profile."}];
+                                             @"The saved battery media was rejected by the selected profile."}];
       [self reportBatterySaveOutcome:LFHostBatterySaveOutcomeRejected
                                error:error];
       return;
@@ -1960,7 +2020,7 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
   }
   _batterySavePersistenceEnabled = NO;
   NSMutableData *payload =
-      [NSMutableData dataWithLength:LFHostBatterySaveDMGExtent];
+      [NSMutableData dataWithLength:_batterySaveIdentity.mediaExtent];
   lf_media_info mediaInfo = {.struct_size = sizeof(mediaInfo)};
   const lf_status copyStatus = lf_copy_media(
       _instance, payload.mutableBytes, payload.length, &mediaInfo);
@@ -1972,7 +2032,7 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
     NSError *error = [NSError errorWithDomain:LFHostSessionErrorDomain
                                          code:LFHostSessionErrorProfile
                                      userInfo:@{NSLocalizedDescriptionKey :
-                                                    @"The DMG battery media changed before it could be saved."}];
+                                                    @"The selected battery media changed before it could be saved."}];
     [self reportBatterySaveOutcome:LFHostBatterySaveOutcomeWriteFailed
                              error:error];
     return;
@@ -2009,12 +2069,16 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
   [self openContentAtPath:path
       selectProfileFromContent:selectProfileFromContent
                  genesisSRAM:NO
+       expectedContentDigest:nil
+    expectedConfigurationID:nil
                    completion:completion];
 }
 
 - (void)openContentAtPath:(NSString *)path
    selectProfileFromContent:(BOOL)selectProfileFromContent
               genesisSRAM:(BOOL)genesisSRAM
+     expectedContentDigest:(NSString *)expectedContentDigest
+  expectedConfigurationID:(NSString *)expectedConfigurationID
                 completion:(LFHostCompletion)completion {
   BOOL canOpen = NO;
   @synchronized(self) {
@@ -2027,8 +2091,8 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
       _batterySaveExpectedRecordVersion = nil;
       _batterySavePersistenceEnabled = NO;
       _batterySaveOutcomeDelivered = NO;
-#if defined(LF_HOST_DIAGNOSTICS)
       _retainedContentDigest = nil;
+#if defined(LF_HOST_DIAGNOSTICS)
       _retainedContentByteLength = 0U;
 #endif
     }
@@ -2110,7 +2174,6 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
         }];
         return;
       }
-#if defined(LF_HOST_DIAGNOSTICS)
       {
         /* Retain a one-time digest of the already-read bounded bytes as soon as
            the read succeeds, before any profile-kind or match rejection, so a
@@ -2120,10 +2183,27 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
         const NSUInteger byteLength = contentBytes.length;
         @synchronized(self) {
           self->_retainedContentDigest = digest;
+#if defined(LF_HOST_DIAGNOSTICS)
           self->_retainedContentByteLength = digest != nil ? byteLength : 0U;
+#else
+          (void)byteLength;
+#endif
+        }
+        if (expectedContentDigest != nil &&
+            (digest == nil ||
+             [digest caseInsensitiveCompare:expectedContentDigest] !=
+                 NSOrderedSame)) {
+          contentBytes = nil;
+          [self stopWithCompletion:^{
+            [self deliverOpenCompletion:completion success:NO
+                                  error:lf_session_error(
+                                            LFHostSessionErrorContentChanged,
+                                            @"The selected content changed before it could be reopened.",
+                                            nil, nil)];
+          }];
+          return;
         }
       }
-#endif
       BOOL cgbOnly = NO;
       const LFHostProfileKind kind =
           lf_profile_kind_for_content(contentBytes, path, &cgbOnly);
@@ -2213,6 +2293,19 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
       profileQueryConfigurationID = NULL;
     }
 #endif
+    if (expectedConfigurationID != nil &&
+        (configurationID == NULL ||
+         ![expectedConfigurationID
+             isEqualToString:[NSString stringWithUTF8String:configurationID]])) {
+      [self stopWithCompletion:^{
+        [self deliverOpenCompletion:completion success:NO
+                              error:lf_session_error(
+                                        LFHostSessionErrorProfile,
+                                        @"The selected configuration changed before it could be reopened.",
+                                        nil, nil)];
+      }];
+      return;
+    }
     lf_status profileStatus =
         lf_get_profile(profileID, profileQueryConfigurationID, &self->_profile);
     static const lf_capability requiredCapabilities[] = {
@@ -2252,9 +2345,17 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
 #endif
     NSString *message = nil;
     if (profileStatus != LF_OK || !capabilitiesSupported ||
-        ![self profileIsSupported:&message]) {
+        ![self profileIsSupported:&message] ||
+        (expectedConfigurationID != nil &&
+         (self->_profile.effective_configuration_id == NULL ||
+          ![expectedConfigurationID
+              isEqualToString:[NSString stringWithUTF8String:
+                                              self->_profile.effective_configuration_id]]))) {
       if (message == nil) {
-        message = capabilitiesSupported
+        message = expectedConfigurationID != nil &&
+                          self->_profile.effective_configuration_id != NULL
+                      ? @"The selected configuration changed before it could be reopened."
+                      : capabilitiesSupported
                       ? @"The installed profile is unavailable."
                       : @"The installed profile lacks required capabilities.";
       }
@@ -2307,7 +2408,6 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
       }];
       return;
     }
-#if defined(LF_HOST_DIAGNOSTICS)
     {
       /* Retain the one-time digest immediately after this successful read, so
          an explicit-profile match rejection below still records the content
@@ -2316,10 +2416,27 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
       const NSUInteger byteLength = contentBytes.length;
       @synchronized(self) {
         self->_retainedContentDigest = digest;
+#if defined(LF_HOST_DIAGNOSTICS)
         self->_retainedContentByteLength = digest != nil ? byteLength : 0U;
+#else
+        (void)byteLength;
+#endif
+      }
+      if (expectedContentDigest != nil &&
+          (digest == nil ||
+           [digest caseInsensitiveCompare:expectedContentDigest] !=
+               NSOrderedSame)) {
+        contentBytes = nil;
+        [self stopWithCompletion:^{
+          [self deliverOpenCompletion:completion success:NO
+                                error:lf_session_error(
+                                          LFHostSessionErrorContentChanged,
+                                          @"The selected content changed before it could be reopened.",
+                                          nil, nil)];
+        }];
+        return;
       }
     }
-#endif
     /* Reject content that cannot match the selected profile before any core
        instance exists. The explicit-profile route has no prior detection step,
        so without this a malformed or unsupported file still allocates a core
@@ -2484,6 +2601,29 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
 - (void)openSelectedContentAtPath:(NSString *)path
                      genesisSRAM:(BOOL)genesisSRAM
                        completion:(LFHostCompletion)completion {
+  [self openSelectedContentAtPath:path
+                      genesisSRAM:genesisSRAM
+            expectedContentDigest:nil
+         expectedConfigurationID:nil
+                       completion:completion];
+}
+
+- (void)openSelectedContentAtPath:(NSString *)path
+                     genesisSRAM:(BOOL)genesisSRAM
+           expectedContentDigest:(NSString *)expectedContentDigest
+        expectedConfigurationID:(NSString *)expectedConfigurationID
+                       completion:(LFHostCompletion)completion {
+  if ((expectedContentDigest != nil && expectedContentDigest.length != 64U) ||
+      (expectedConfigurationID != nil &&
+       expectedConfigurationID.length == 0U)) {
+    [self deliverOpenCompletion:completion
+                        success:NO
+                          error:lf_session_error(
+                                    LFHostSessionErrorInvalidRequest,
+                                    @"The selected content could not be reopened.",
+                                    nil, nil)];
+    return;
+  }
 #if defined(LF_HOST_CORE_WAVE)
   const BOOL genesisExtension =
       lf_path_has_suffix(path, @"md") || lf_path_has_suffix(path, @"gen") ||
@@ -2512,11 +2652,15 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
   [self openContentAtPath:path
       selectProfileFromContent:YES
                  genesisSRAM:genesisSRAM
+       expectedContentDigest:expectedContentDigest
+    expectedConfigurationID:expectedConfigurationID
                    completion:completion];
 #else
   [self openContentAtPath:path
       selectProfileFromContent:NO
                  genesisSRAM:NO
+       expectedContentDigest:expectedContentDigest
+    expectedConfigurationID:expectedConfigurationID
                    completion:completion];
 #endif
 }

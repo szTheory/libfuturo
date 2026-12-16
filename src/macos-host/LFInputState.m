@@ -149,9 +149,6 @@ static uint32_t lf_core_wave_buttons(LFInputProfileKind kind, NSEvent *event) {
     // Cogmaster uses this bit for SMS Pause and handheld Start.
     return UINT32_C(0x00020000);
   }
-  if (kind == LFInputProfileKindGameGear) {
-    return 0U;
-  }
   uint32_t bit = lf_buttons_for_characters(event.charactersIgnoringModifiers);
   if (bit == 0U) {
     bit = lf_buttons_for_key_code(event.keyCode);
@@ -304,7 +301,7 @@ static uint32_t lf_core_wave_buttons(LFInputProfileKind kind, NSEvent *event) {
         _supportedButtonsMask = UINT32_C(0x0003F3F3);
         break;
       case LFInputProfileKindGameGear:
-        _supportedButtonsMask = UINT32_C(0x00020000);
+        _supportedButtonsMask = UINT32_C(0x000200F3);
         break;
       case LFInputProfileKindPAL:
         _supportedButtonsMask = UINT32_C(0x0000F1F1);

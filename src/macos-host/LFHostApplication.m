@@ -1554,6 +1554,10 @@ cleanup:
 
 #if defined(LF_HOST_CORE_WAVE)
 static BOOL lf_is_genesis_filename(NSString *path);
+
+static BOOL lf_reset_reopens_content(LFHostProfileKind kind) {
+  return kind == LFHostProfileKindGameGear || kind == LFHostProfileKindGenesis;
+}
 #endif
 
 @interface LFHostApplicationDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation>
@@ -1611,7 +1615,9 @@ static BOOL lf_is_genesis_filename(NSString *path);
 - (void)beginOpenContentAtPath:(NSString *)path
                    genesisSRAM:(BOOL)genesisSRAM
                 consumePending:(BOOL)consumePending
-          selectionGeneration:(NSUInteger)selectionGeneration;
+          selectionGeneration:(NSUInteger)selectionGeneration
+         expectedContentDigest:(nullable NSString *)expectedContentDigest
+        expectedConfigurationID:(nullable NSString *)expectedConfigurationID;
 - (void)openContent:(nullable id)sender;
 - (void)resetGame:(nullable id)sender;
 - (void)selectGame:(nullable id)sender;
@@ -1957,6 +1963,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   NSMenuItem *_activeGenesisRouteMenuItem;
   BOOL _genesisSRAMPending;
   NSUInteger _genesisSRAMSelectionGeneration;
+  NSString *_restartContentPath;
 #endif
 #if defined(LF_HOST_DIAGNOSTICS)
   NSMenuItem *_diagnosticsMenuItem;
@@ -3208,12 +3215,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   } else if (profileKind == LFHostProfileKindGameGear) {
     _gameView.accessibilityLabel = @"Sega Game Gear display";
     _gameView.accessibilityHelp =
-        @"The Sega Game Gear display is 160 by 144 pixels. Return sends guest Start. Direction and button controls are not exposed by this host yet. Game > Pause pauses the host scheduler and audio. Game > Reset is unavailable for this profile. Held input is sampled at each guest advance; key release and app or window focus loss clear held input.";
+        @"The Sega Game Gear display is 160 by 144 pixels. Arrow keys move; Z or Space is Button 1, X is Button 2, and Return is guest Start. Game > Pause pauses the host scheduler and audio. Game > Reset restarts the current cartridge. Held input is sampled at each guest advance; key release and app or window focus loss clear held input.";
     _statusLabel.accessibilityHelp = _gameView.accessibilityHelp;
   } else if (profileKind == LFHostProfileKindGenesis) {
     _gameView.accessibilityLabel = @"Sega Genesis display";
     _gameView.accessibilityHelp =
-        @"The Sega Genesis display is 320 by 224 pixels. Arrow keys move; Z or Space is B, X is C, C is A, and Return is port 1 Start. W, A, S, D move player 2; F, G, H are B, C, A; T is port 2 Start. Game > Pause pauses the host scheduler and audio. Game > Reset is unavailable for this profile. Held input is sampled at each guest advance; key release and app or window focus loss clear held input.";
+        @"The Sega Genesis display is 320 by 224 pixels. Arrow keys move; Z or Space is B, X is C, C is A, and Return is port 1 Start. W, A, S, D move player 2; F, G, H are B, C, A; T is port 2 Start. Game > Pause pauses the host scheduler and audio. Game > Reset restarts the current cartridge with its active configuration. Held input is sampled at each guest advance; key release and app or window focus loss clear held input.";
     _statusLabel.accessibilityHelp = _gameView.accessibilityHelp;
   }
   [self updateGenesisRouteMenu];
@@ -5399,9 +5406,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #if defined(LF_HOST_PROFILE_PAL)
   return NO;
 #elif defined(LF_HOST_CORE_WAVE)
-  return [self canOperateGame] &&
-      (_session.selectedProfileKind == LFHostProfileKindA78 ||
-       _session.selectedProfileKind == LFHostProfileKindSMS);
+  if (![self canOperateGame] || _videoReplacementFinalizePending) {
+    return NO;
+  }
+  const LFHostProfileKind kind = _session.selectedProfileKind;
+  return kind == LFHostProfileKindA78 || kind == LFHostProfileKindSMS ||
+      (lf_reset_reopens_content(kind) && _restartContentPath.length != 0U);
 #elif defined(LF_HOST_DUAL_PROFILE)
   return [self canOperateGame] &&
          _session.selectedProfileKind == LFHostProfileKindA78;
@@ -5937,6 +5947,24 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   if (![self canResetGame]) {
     return;
   }
+#if defined(LF_HOST_CORE_WAVE)
+  if (lf_reset_reopens_content(_session.selectedProfileKind)) {
+    NSString *digest = _session.contentDigest;
+    NSString *configurationID = _session.activeConfigurationID;
+    if (digest.length == 0U || configurationID.length == 0U) {
+      return;
+    }
+    const BOOL useSRAM = [configurationID
+        isEqualToString:@"genewhip-va3-ntsc-u-sram8k"];
+    [self beginOpenContentAtPath:_restartContentPath
+                    genesisSRAM:useSRAM
+                 consumePending:NO
+           selectionGeneration:_genesisSRAMSelectionGeneration
+          expectedContentDigest:digest
+         expectedConfigurationID:configurationID];
+    return;
+  }
+#endif
   [_session queueConsoleResetPulse];
 }
 - (void)selectGame:(id)sender {
@@ -13305,13 +13333,11 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       lf_is_genesis_filename(path);
   [self beginOpenContentAtPath:path
                   genesisSRAM:usePendingSRAM
-               consumePending:usePendingSRAM
-         selectionGeneration:_genesisSRAMSelectionGeneration];
+               consumePending:usePendingSRAM];
 #else
   [self beginOpenContentAtPath:path
                   genesisSRAM:NO
-               consumePending:NO
-         selectionGeneration:0U];
+               consumePending:NO];
 #endif
 }
 - (void)beginOpenContentAtPath:(NSString *)path
@@ -13321,18 +13347,24 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   [self beginOpenContentAtPath:path
                   genesisSRAM:genesisSRAM
                consumePending:consumePending
-         selectionGeneration:_genesisSRAMSelectionGeneration];
+         selectionGeneration:_genesisSRAMSelectionGeneration
+        expectedContentDigest:nil
+       expectedConfigurationID:nil];
 #else
   [self beginOpenContentAtPath:path
                   genesisSRAM:NO
                consumePending:NO
-         selectionGeneration:0U];
+         selectionGeneration:0U
+        expectedContentDigest:nil
+       expectedConfigurationID:nil];
 #endif
 }
 - (void)beginOpenContentAtPath:(NSString *)path
                    genesisSRAM:(BOOL)genesisSRAM
                 consumePending:(BOOL)consumePending
-          selectionGeneration:(NSUInteger)selectionGeneration {
+          selectionGeneration:(NSUInteger)selectionGeneration
+         expectedContentDigest:(NSString *)expectedContentDigest
+        expectedConfigurationID:(NSString *)expectedConfigurationID {
   if (_opening || _videoReplacementFinalizePending || _closeRequested ||
       path.length == 0U) {
     return;
@@ -13365,7 +13397,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       [strongSelf beginOpenContentAtPath:path
                             genesisSRAM:genesisSRAM
                          consumePending:consumePending
-                   selectionGeneration:selectionGeneration];
+                   selectionGeneration:selectionGeneration
+                  expectedContentDigest:expectedContentDigest
+                 expectedConfigurationID:expectedConfigurationID];
     }];
     return;
   }
@@ -13384,6 +13418,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   }
 #endif
   _opening = YES;
+#if defined(LF_HOST_CORE_WAVE)
+  _restartContentPath = nil;
+#endif
   ++_contentAttempt;
 #if defined(LF_HOST_DIAGNOSTICS)
   /* Each open attempt carries only its own failure events. Reset immediately
@@ -14575,6 +14612,11 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       if (!success) {
         [completedSelf lf_clearRecordingOpenPending];
       }
+#if defined(LF_HOST_CORE_WAVE)
+      if (success && lf_reset_reopens_content(weakSession.selectedProfileKind)) {
+        completedSelf->_restartContentPath = [path copy];
+      }
+#endif
       [completedSelf updateOpenAction];
       if (success) {
 #if defined(LF_HOST_CORE_WAVE)
@@ -14663,7 +14705,13 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #endif
       [completedSelf showOpenError:error];
     };
-#if defined(LF_HOST_DUAL_PROFILE) && !defined(LF_HOST_PROFILE_PAL)
+#if defined(LF_HOST_CORE_WAVE)
+    [session openSelectedContentAtPath:path
+                          genesisSRAM:genesisSRAM
+                 expectedContentDigest:expectedContentDigest
+                expectedConfigurationID:expectedConfigurationID
+                             completion:openCompletion];
+#elif defined(LF_HOST_DUAL_PROFILE) && !defined(LF_HOST_PROFILE_PAL)
     [session openSelectedContentAtPath:path
                           genesisSRAM:genesisSRAM
                             completion:openCompletion];

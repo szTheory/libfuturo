@@ -58,6 +58,7 @@
   ((size_t)LF_COGMASTER_MAX_VIDEO_WIDTH * \
    (size_t)LF_COGMASTER_MAX_VIDEO_HEIGHT * (size_t)3U)
 #define LF_COGMASTER_BATTERY_BYTES ((size_t)32768U)
+#define LF_COGMASTER_GG_EEPROM_BYTES ((size_t)128U)
 
 static const char k_cogmaster_sms_profile_id[] = "cogmaster-sms-ntsc-v1";
 static const char k_cogmaster_sms_configuration_id[] =
@@ -67,6 +68,8 @@ static const char k_cogmaster_gg_configuration_id[] =
     "gg-export-ntsc-native-fm-off";
 static const char k_cogmaster_battery_identity[] =
     "cogmaster-sms-sega-sram-v1";
+static const char k_cogmaster_gg_eeprom_identity[] =
+    "cogmaster-gg-sega-eeprom-v1";
 static const char k_cogmaster_core_id[] = "cogmaster";
 
 typedef struct lf_cogmaster_profile_spec {
@@ -82,6 +85,9 @@ typedef struct lf_cogmaster_profile_spec {
   uint32_t field_height;
   uint32_t audio_channels;
   uint32_t input_mask;
+  uint32_t media_board;
+  const char *media_identity;
+  size_t media_extent_bytes;
 } lf_cogmaster_profile_spec;
 
 static const lf_cogmaster_profile_spec k_cogmaster_profiles[] = {
@@ -96,7 +102,10 @@ static const lf_cogmaster_profile_spec k_cogmaster_profiles[] = {
      256U,
      192U,
      1U,
-     UINT32_C(0x0003F3F3)},
+     UINT32_C(0x0003F3F3),
+     COGMASTER_BOARD_SEGA,
+     k_cogmaster_battery_identity,
+     LF_COGMASTER_BATTERY_BYTES},
     {k_cogmaster_gg_profile_id,
      k_cogmaster_gg_configuration_id,
      COGMASTER_MACHINE_GG,
@@ -108,7 +117,10 @@ static const lf_cogmaster_profile_spec k_cogmaster_profiles[] = {
      256U,
      192U,
      2U,
-     UINT32_C(0x00020000)},
+     UINT32_C(0x000200F3),
+     COGMASTER_BOARD_SEGA_EEPROM,
+     k_cogmaster_gg_eeprom_identity,
+     LF_COGMASTER_GG_EEPROM_BYTES},
 };
 
 struct lf_cogmaster_state {
@@ -561,18 +573,19 @@ lf_status lf_cogmaster_load(lf_cogmaster_state *state,
                ? LF_UNSUPPORTED
                : map_cogmaster_status(core_status);
   }
-  if (state->profile->machine == COGMASTER_MACHINE_SMS2 &&
+  if (state->profile->media_extent_bytes != 0U &&
       cogmaster_probe(candidate_content, request->content_size_bytes,
                       &candidate_cart) == COGMASTER_STATUS_OK &&
-      candidate_cart.board == COGMASTER_BOARD_SEGA &&
+      candidate_cart.board == state->profile->media_board &&
       candidate_cart.persistence == COGMASTER_PERSISTENCE_BATTERY &&
       candidate_cart.persistence_geometry == COGMASTER_GEOMETRY_SUPPORTED &&
-      candidate_cart.persistent_size == (uint32_t)LF_COGMASTER_BATTERY_BYTES &&
+      candidate_cart.persistent_size ==
+          (uint32_t)state->profile->media_extent_bytes &&
       cogmaster_get_battery(candidate_core, &candidate_battery) ==
           COGMASTER_STATUS_OK &&
       candidate_battery.knowledge == COGMASTER_BATTERY_KNOWN &&
       candidate_battery.data != NULL &&
-      candidate_battery.length == LF_COGMASTER_BATTERY_BYTES) {
+      candidate_battery.length == state->profile->media_extent_bytes) {
     candidate_has_supported_battery = 1;
   }
   candidate_state_bytes = cogmaster_state_size(candidate_core);
@@ -687,7 +700,7 @@ lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
     if (core_status != COGMASTER_STATUS_OK ||
         battery_before.knowledge != COGMASTER_BATTERY_KNOWN ||
         battery_before.data == NULL ||
-        battery_before.length != LF_COGMASTER_BATTERY_BYTES) {
+        battery_before.length != state->profile->media_extent_bytes) {
       return core_status == COGMASTER_STATUS_OK
                  ? LF_UNSUPPORTED
                  : map_cogmaster_status(core_status);
@@ -704,6 +717,7 @@ lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
   }
   input.size = (uint32_t)sizeof(input);
   if (state->profile->machine == COGMASTER_MACHINE_GG) {
+    input.p1 = map_input_port(state->pending_buttons, 0U);
     input.start =
         (state->pending_buttons & (UINT32_C(1) << 17U)) != 0U ? 1U : 0U;
   } else {
@@ -779,7 +793,7 @@ lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
     if (core_status != COGMASTER_STATUS_OK ||
         battery_after.knowledge != COGMASTER_BATTERY_KNOWN ||
         battery_after.data == NULL ||
-        battery_after.length != LF_COGMASTER_BATTERY_BYTES) {
+        battery_after.length != state->profile->media_extent_bytes) {
       return restore_after_refusal(
           state, core_status == COGMASTER_STATUS_OK
                      ? LF_UNSUPPORTED
@@ -842,7 +856,7 @@ lf_status lf_cogmaster_copy_media(lf_cogmaster_state *state,
     return map_cogmaster_status(core_status);
   }
   if (battery.knowledge != COGMASTER_BATTERY_KNOWN || battery.data == NULL ||
-      battery.length != LF_COGMASTER_BATTERY_BYTES) {
+      battery.length != state->profile->media_extent_bytes) {
     return LF_UNSUPPORTED;
   }
   if (capacity_bytes < battery.length) {
@@ -851,7 +865,7 @@ lf_status lf_cogmaster_copy_media(lf_cogmaster_state *state,
   memcpy(destination, battery.data, battery.length);
   *out = (lf_media_info){
       .struct_size = sizeof(*out),
-      .identity = k_cogmaster_battery_identity,
+      .identity = state->profile->media_identity,
       .extent_bytes = battery.length,
       .guest_generation = state->guest_media_generation,
   };
@@ -871,13 +885,13 @@ lf_status lf_cogmaster_import_media(lf_cogmaster_state *state,
   if (state->loaded == 0) {
     return LF_INVALID_ARGUMENT;
   }
-  if (strcmp(identity, k_cogmaster_battery_identity) != 0) {
+  if (strcmp(identity, state->profile->media_identity) != 0) {
     return LF_UNSUPPORTED;
   }
   if (state->battery_media_available == 0) {
     return LF_UNSUPPORTED;
   }
-  if (extent_bytes != LF_COGMASTER_BATTERY_BYTES ||
+  if (extent_bytes != state->profile->media_extent_bytes ||
       state->positive_advance_started != 0) {
     return LF_INVALID_ARGUMENT;
   }
@@ -886,7 +900,7 @@ lf_status lf_cogmaster_import_media(lf_cogmaster_state *state,
     return map_cogmaster_status(core_status);
   }
   if (battery.knowledge != COGMASTER_BATTERY_KNOWN || battery.data == NULL ||
-      battery.length != LF_COGMASTER_BATTERY_BYTES) {
+      battery.length != state->profile->media_extent_bytes) {
     return LF_UNSUPPORTED;
   }
   return map_cogmaster_status(

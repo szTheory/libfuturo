@@ -101,11 +101,14 @@ The second qualified configuration is `cogmaster-gg-ntsc-v1`, with default
 configuration `gg-export-ntsc-native-fm-off`. It selects the export NTSC Game
 Gear mode with native FM disabled. The public image is RGB24 at 160 × 144,
 cropped from field coordinates (48, 24) in a 256 × 192 field. Input is sampled
-at the start of each one-frame advance; logical Start is bit 17. Audio is
-48,000 Hz, native-endian signed 16-bit interleaved stereo. The caller provides
-capacity for 802 stereo frames (1,604 scalar values); a completed frame
-produces 801 stereo frames (1,602 scalar values). Other core mode or timing
-tuples are refused.
+at the start of each one-frame advance. Its public mask is `0x000200F3`: bits
+0 and 1 are P1 buttons 1 and 2, bits 4 through 7 are P1 up, down, left and
+right, and bit 17 is logical Start. Player 2 and other bits are unsupported.
+The adapter maps the six P1 controls through Cogmaster's native port 1 mapping.
+Audio is 48,000 Hz, native-endian signed 16-bit interleaved stereo. The caller
+provides capacity for 802 stereo frames (1,604 scalar values); a completed
+frame produces 801 stereo frames (1,602 scalar values). Other core mode or
+timing tuples are refused.
 
 The source and installed consumer checks use the generated 16,384-byte Game
 Gear fixture and checked-in video, PCM, and Start observations. The oracle
@@ -143,38 +146,14 @@ fresh-process recovery on the tested macOS arm64 build; it does not extend the
 API's durability guarantees.
 
 The fixture was reproduced with the WLA-DX v10.7 source tarball from
-[`https://api.github.com/repos/vhelin/wla-dx/tarball/v10.7`](https://api.github.com/repos/vhelin/wla-dx/tarball/v10.7),
+[`https://github.com/vhelin/wla-dx/archive/refs/tags/v10.7.tar.gz`](https://github.com/vhelin/wla-dx/archive/refs/tags/v10.7.tar.gz),
 whose SHA-256 is
 `38296a96bc20be873d17e0e88be0c5b20a15ef2ec4da5279600e56af30ad925a`.
 WLA-DX is only a fixture build tool; its source and executables remain in
-disposable storage and are not SDK or routine CI dependencies. Reproduction
-uses the Cogmaster tree at the commit above and these commands:
-
-```sh
-SCRATCH=$(mktemp -d)
-trap 'rm -rf "$SCRATCH"' EXIT
-git clone https://github.com/szTheory/cogmaster.git "$SCRATCH/cogmaster"
-git -C "$SCRATCH/cogmaster" checkout --detach \
-  7a5bb696a76ed99ac884d094f76f92f6e4f2cd96
-curl -L --fail \
-  https://api.github.com/repos/vhelin/wla-dx/tarball/v10.7 \
-  -o "$SCRATCH/wla-v10.7.tar.gz"
-printf '%s  %s\n' \
-  38296a96bc20be873d17e0e88be0c5b20a15ef2ec4da5279600e56af30ad925a \
-  "$SCRATCH/wla-v10.7.tar.gz" | shasum -a 256 -c -
-mkdir -p "$SCRATCH/wla-src"
-tar -xzf "$SCRATCH/wla-v10.7.tar.gz" --strip-components=1 \
-  -C "$SCRATCH/wla-src"
-cmake -S "$SCRATCH/wla-src" -B "$SCRATCH/wla-build" \
-  -DCMAKE_BUILD_TYPE=Release -DGEN_DOC=OFF
-cmake --build "$SCRATCH/wla-build" --target wla-z80 wlalink
-cd "$SCRATCH/cogmaster/tests/roms/src"
-"$SCRATCH/wla-build/binaries/wla-z80" -q -o battery.o battery.asm
-"$SCRATCH/wla-build/wlalink/wlalink" -r battery.link "$SCRATCH/battery.sms"
-wc -c "$SCRATCH/battery.sms"
-shasum -a 256 "$SCRATCH/battery.sms"
-shasum -a 1 "$SCRATCH/battery.sms"
-```
+disposable storage and are not SDK or routine CI dependencies. From the pinned
+Cogmaster tree's `tests/roms/src` directory, the SMS image was assembled with
+`wla-z80 -q -o battery.o battery.asm` and linked with
+`wlalink -r battery.link battery.sms`.
 
 The resulting image is exactly 65,536 bytes, SHA-256
 `bebe7dd486c9e0f4c903d0f2b83ddba312b5bf8c1ef1d199d372e50f4845c7fb`, and
@@ -201,14 +180,63 @@ record byte-identical for the recovery process. Combined child runtime was
 about 22.1 ms; the final five-case focused CTest run took 0.17 seconds. The
 runner removes and verifies removal of its unique scratch directory.
 
+## Qualified Game Gear EEPROM media
+
+For Game Gear, the adapter exposes persistent media only when the pinned
+Cogmaster classifier confirms a Sega EEPROM with supported battery geometry
+and an exact 128-byte live extent. The stable public identity is
+`cogmaster-gg-sega-eeprom-v1`. Unclassified cartridges, other boards,
+unsupported geometry, and unexpected extents return `LF_UNSUPPORTED` for
+media copy or import. The profile-level media capability query remains
+available before load. `lf_profile.media_extent_bytes` is always zero for this
+profile; a successful loaded-cartridge `lf_copy_media` reports the classified
+128-byte extent in `lf_media_info.extent_bytes`. This route does not change the
+SMS identity or its 32,768-byte SRAM extent.
+
+The original fixture is checked in at
+`tests/installed-consumer/fixtures/cogmaster-v0.22.0-eeprom.gg`. It is the
+65,536-byte generated ROM from Cogmaster v0.22.0 commit
+`7a5bb696a76ed99ac884d094f76f92f6e4f2cd96`, built from
+[`eeprom.asm`](https://github.com/szTheory/cogmaster/blob/7a5bb696a76ed99ac884d094f76f92f6e4f2cd96/tests/roms/src/eeprom.asm),
+[`eeprom.link`](https://github.com/szTheory/cogmaster/blob/7a5bb696a76ed99ac884d094f76f92f6e4f2cd96/tests/roms/src/eeprom.link),
+`header.inc`, and `mailbox.inc`. The upstream
+[`ASSET_POLICY.md`](https://github.com/szTheory/cogmaster/blob/7a5bb696a76ed99ac884d094f76f92f6e4f2cd96/ASSET_POLICY.md)
+allows generated fixtures from its MIT sources. The existing verbatim MIT
+grant and attribution are in
+[`notices/cogmaster/LICENSE`](../notices/cogmaster/LICENSE). The fixture's
+SHA-256 is
+`1f7ed7d1dd4fada1ebf461d3b21a73088036d0a35305f7d20f701c8c7ca85b9a` and its
+SHA-1 is `0170c40f75d8ed3f3bbc9547fa2d9e89192fc3f0`.
+
+It was reproduced with the WLA-DX v10.7 source tarball from
+[`https://github.com/vhelin/wla-dx/archive/refs/tags/v10.7.tar.gz`](https://github.com/vhelin/wla-dx/archive/refs/tags/v10.7.tar.gz),
+SHA-256
+`38296a96bc20be873d17e0e88be0c5b20a15ef2ec4da5279600e56af30ad925a`.
+The temporary assembler is only a fixture build tool and is not a routine
+test or SDK dependency. From the pinned Cogmaster tree's `tests/roms/src`
+directory, the original EEPROM image was assembled with
+`wla-z80 -q -o eeprom.o eeprom.asm` and linked with
+`wlalink -r eeprom.link eeprom.gg`. The checked-in output size and both
+digests above pin the resulting bytes.
+
+The public consumer checks exact 128-byte media copy and import, wrong
+identity, short and long spans, untouched output buffers, unchanged generation
+on refusal, and refusal of imports after guest work. Over three fields the
+guest produces fresh EEPROM bytes beginning `34 12 01 00`; importing those
+exact bytes before guest work continues at `34 12 02 00`. The remaining 124
+bytes stay `FF`. Its built-in EWDS control attempts a later write and confirms
+the saved word remains unchanged. The windowless host test imports the same
+record into a fresh session and observes the next guest value.
+
 ## Qualification boundary
 
 The local Cogmaster proofs use generated fixtures and synthetic test inputs.
 SMS II verifies deterministic video and PCM observations, pad and Pause
 input, rising-edge Reset behavior, output bounds, and selected refusal paths.
-Game Gear verifies its crop, interleaved stereo PCM, and Start input. The
-classified SMS battery fixture verifies the media-copy/import contract and a
-separate-process failed-replacement recovery case. Each public consumer path
+Game Gear verifies its crop, interleaved stereo PCM, six P1 controls, Start,
+and classified native EEPROM. The classified SMS battery fixture verifies the
+media-copy/import contract and a separate-process failed-replacement recovery
+case. Each public consumer path
 runs from the relocated installed package while the checkout and source build
 are denied. Package mutation controls reject missing and altered installed
 artifacts and foreign targets.

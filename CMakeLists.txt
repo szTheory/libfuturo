@@ -1667,6 +1667,8 @@ target_link_libraries(synthetic_session PRIVATE libfuturo_test)
 add_required_consumer_test(synthetic_session synthetic_session)
 
 if(BUILD_TESTING AND LIBFUTURO_ENABLE_COGMASTER)
+  set(_cogmaster_gg_eeprom_fixture
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer/fixtures/cogmaster-v0.22.0-eeprom.gg")
   add_executable(cogmaster_gg_source_consumer
     tests/installed-consumer/cogmaster_gg.c
     src/sha256.c)
@@ -1676,7 +1678,9 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_COGMASTER)
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer")
   target_compile_options(cogmaster_gg_source_consumer PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
-  add_test(NAME cogmaster_gg_source COMMAND cogmaster_gg_source_consumer)
+  add_test(NAME cogmaster_gg_source
+    COMMAND cogmaster_gg_source_consumer --source
+      "${_cogmaster_gg_eeprom_fixture}")
   file(APPEND "${_required_tests}" "cogmaster_gg_source\n")
   file(APPEND "${_required_targets}" "cogmaster_gg_source_consumer\n")
   set_tests_properties(cogmaster_gg_source PROPERTIES

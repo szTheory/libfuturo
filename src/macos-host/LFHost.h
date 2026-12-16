@@ -115,6 +115,9 @@ FOUNDATION_EXPORT NSString *_Nullable LFHostFailureStageForOpenError(
 @property(nonatomic, readonly) LFHostProfileKind selectedProfileKind;
 /* Effective configuration reported by the opened core profile, if any. */
 @property(nonatomic, readonly, copy, nullable) NSString *activeConfigurationID;
+/* SHA-256 of the bounded bytes successfully read for this session. This is a
+   content identity only; it never exposes the selected path. */
+@property(nonatomic, readonly, copy, nullable) NSString *contentDigest;
 /* Neutral filename token for screenshot capture. Uses the sanitized real
    profile id when the opened profile exposes one, otherwise the selected-kind
    fallback (a78, dmg, pal, nes). Never a path, content name, or the combined
@@ -156,6 +159,11 @@ FOUNDATION_EXPORT NSString *_Nullable LFHostFailureStageForOpenError(
 - (void)openSelectedContentAtPath:(NSString *)path
                      genesisSRAM:(BOOL)genesisSRAM
                        completion:(LFHostCompletion)completion;
+- (void)openSelectedContentAtPath:(NSString *)path
+                     genesisSRAM:(BOOL)genesisSRAM
+           expectedContentDigest:(nullable NSString *)expectedContentDigest
+        expectedConfigurationID:(nullable NSString *)expectedConfigurationID
+                       completion:(LFHostCompletion)completion;
 - (void)startSteadyUpdatesWithCompletion:(LFHostCompletion)completion;
 /* Delivered after teardown on a steady-update failure or a terminal halt.
    A first-interval halt is reported by the open completion. */
@@ -173,9 +181,7 @@ FOUNDATION_EXPORT NSString *_Nullable LFHostFailureStageForOpenError(
     (nullable LFHostDiagnosticsObserver)observer;
 #endif
 #if defined(LF_HOST_DIAGNOSTICS)
-/* SHA-256 of the bounded content bytes read at open, retained even when
-   diagnostics was inactive, plus that bounded byte count. Never a path. */
-@property(nonatomic, readonly, copy, nullable) NSString *contentDigest;
+/* Retained bounded byte count. The digest is available on every host build. */
 @property(nonatomic, readonly) NSUInteger contentByteLength;
 /* The active profile's real identity (profile_id · core_id · build_id),
    formatted from the lf_profile this session opened. Nil until an open

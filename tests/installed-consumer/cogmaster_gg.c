@@ -25,7 +25,12 @@
 #define GG_OUTPUT_SENTINEL UINT8_C(0xA5)
 #define GG_AUDIO_SENTINEL INT16_C(0x5A5A)
 #define GG_START_BUTTON (UINT32_C(1) << 17U)
+#define GG_P1_BUTTONS_AND_DIRECTIONS UINT32_C(0x000000F3)
+#define GG_INPUT_MASK (GG_START_BUTTON | GG_P1_BUTTONS_AND_DIRECTIONS)
 #define GG_ACTIVE_VIDEO_BYTES ((size_t)GG_WIDTH * (size_t)GG_HEIGHT * 3U)
+#define GG_EEPROM_ROM_BYTES ((size_t)65536U)
+#define GG_EEPROM_MEDIA_BYTES ((size_t)128U)
+#define GG_EEPROM_IDENTITY "cogmaster-gg-sega-eeprom-v1"
 
 typedef enum gg_oracle_mutation {
   GG_MUTATION_NONE = 0,
@@ -41,6 +46,26 @@ typedef struct gg_observation {
   uint8_t center_red;
   uint8_t center_green;
 } gg_observation;
+
+typedef struct gg_input_observation {
+  const char *name;
+  uint32_t buttons;
+  uint8_t red;
+  uint8_t green;
+  uint8_t blue;
+} gg_input_observation;
+
+static const gg_input_observation k_input_observations[] = {
+    {"up", UINT32_C(0x10), 0U, UINT8_C(0xFF), 0U},
+    {"down", UINT32_C(0x20), 0U, 0U, UINT8_C(0xFF)},
+    {"left", UINT32_C(0x40), UINT8_C(0xFF), 0U, 0U},
+    {"right", UINT32_C(0x80), UINT8_C(0xFF), UINT8_C(0xFF), 0U},
+    {"button1", UINT32_C(0x01), 0U, UINT8_C(0xFF), UINT8_C(0xFF)},
+    {"button2", UINT32_C(0x02), UINT8_C(0xFF), 0U, UINT8_C(0xFF)},
+};
+
+static const char k_eeprom_fixture_sha256[] =
+    "1f7ed7d1dd4fada1ebf461d3b21a73088036d0a35305f7d20f701c8c7ca85b9a";
 
 static const gg_observation k_observations[] = {
     {"released", 0U, 1U, UINT8_C(0xFF), 0U},
@@ -75,7 +100,7 @@ static int profile_matches(const lf_profile *profile, const char *profile_id,
          profile->audio_rate_denominator == 1U &&
          profile->audio_channels == 2U &&
          profile->max_audio_samples_per_call == GG_AUDIO_CAPACITY &&
-         profile->input_mask == GG_START_BUTTON &&
+         profile->input_mask == GG_INPUT_MASK &&
          profile->time_unit == LF_TIME_FRAME &&
          profile->frame_rate_numerator == UINT32_C(1640625) &&
          profile->frame_rate_denominator == UINT32_C(27379) &&
@@ -106,12 +131,11 @@ static void reset_outputs(uint8_t video[GG_VIDEO_CAPACITY],
   }
 }
 
-static int run_frame(lf_instance *instance, uint32_t buttons,
-                     uint64_t expected_cumulative,
-                     uint8_t video[GG_VIDEO_CAPACITY],
-                     int16_t audio[GG_AUDIO_STORAGE],
-                     lf_run_result *result) {
-  const lf_input input = {.struct_size = sizeof(input), .buttons = buttons};
+static int advance_frame(lf_instance *instance, uint32_t expected_buttons,
+                         uint64_t expected_cumulative,
+                         uint8_t video[GG_VIDEO_CAPACITY],
+                         int16_t audio[GG_AUDIO_STORAGE],
+                         lf_run_result *result) {
   const lf_run_request request = {
       .struct_size = sizeof(request),
       .work_units = 1U,
@@ -122,9 +146,9 @@ static int run_frame(lf_instance *instance, uint32_t buttons,
       .audio_capacity_samples = GG_AUDIO_CAPACITY,
   };
   *result = (lf_run_result){.struct_size = sizeof(*result)};
-  if (lf_set_input(instance, &input) != LF_OK ||
-      lf_advance(instance, &request, result) != LF_OK ||
+  if (lf_advance(instance, &request, result) != LF_OK ||
       result->actual_units != 1U || result->cumulative_units != expected_cumulative ||
+      result->sampled_buttons != expected_buttons ||
       result->video_valid != 1U || result->audio_valid != 1U ||
       result->video_width != GG_WIDTH || result->video_height != GG_HEIGHT ||
       result->video_format != LF_VIDEO_RGB24 ||
@@ -137,6 +161,105 @@ static int run_frame(lf_instance *instance, uint32_t buttons,
       result->audio_produced_samples != (size_t)1602U ||
       result->stop_reason != LF_STOP_BUDGET_REACHED) {
     return fail("public frame contract mismatch");
+  }
+  return 1;
+}
+
+static int run_frame(lf_instance *instance, uint32_t buttons,
+                     uint64_t expected_cumulative,
+                     uint8_t video[GG_VIDEO_CAPACITY],
+                     int16_t audio[GG_AUDIO_STORAGE],
+                     lf_run_result *result) {
+  const lf_input input = {.struct_size = sizeof(input), .buttons = buttons};
+  if (lf_set_input(instance, &input) != LF_OK) {
+    return fail("public input mask refused an expected control");
+  }
+  return advance_frame(instance, buttons, expected_cumulative, video, audio,
+                       result);
+}
+
+static int center_color_matches(const uint8_t video[GG_VIDEO_CAPACITY],
+                                uint8_t red, uint8_t green, uint8_t blue) {
+  const size_t center = (size_t)64U * GG_VIDEO_STRIDE + (size_t)80U * 3U;
+  return video[center] == red && video[center + 1U] == green &&
+         video[center + 2U] == blue;
+}
+
+static int digest_matches_hex(const uint8_t digest[32], const char *expected) {
+  static const char alphabet[] = "0123456789abcdef";
+  char actual[65];
+  if (expected == NULL || strlen(expected) != 64U) {
+    return 0;
+  }
+  for (size_t index = 0U; index < 32U; ++index) {
+    actual[index * 2U] = alphabet[digest[index] >> 4U];
+    actual[index * 2U + 1U] = alphabet[digest[index] & UINT8_C(0x0F)];
+  }
+  actual[64] = '\0';
+  return strcmp(actual, expected) == 0;
+}
+
+static int read_eeprom_fixture(const char *path,
+                               uint8_t rom[GG_EEPROM_ROM_BYTES]) {
+  FILE *fixture = NULL;
+  uint8_t digest[32];
+  int result = 0;
+  if (path == NULL || path[0] == '\0' || rom == NULL) {
+    return 0;
+  }
+  fixture = fopen(path, "rb");
+  if (fixture == NULL) {
+    return 0;
+  }
+  if (fread(rom, 1U, GG_EEPROM_ROM_BYTES, fixture) ==
+          GG_EEPROM_ROM_BYTES &&
+      fgetc(fixture) == EOF && !ferror(fixture) &&
+      lf_sha256_bytes(rom, GG_EEPROM_ROM_BYTES, digest) &&
+      digest_matches_hex(digest, k_eeprom_fixture_sha256)) {
+    result = 1;
+  }
+  if (fclose(fixture) != 0) {
+    result = 0;
+  }
+  return result;
+}
+
+static int eeprom_payload_matches(const uint8_t payload[GG_EEPROM_MEDIA_BYTES],
+                                  uint8_t counter) {
+  if (payload[0] != UINT8_C(0x34) || payload[1] != UINT8_C(0x12) ||
+      payload[2] != counter || payload[3] != 0U) {
+    return 0;
+  }
+  for (size_t index = 4U; index < GG_EEPROM_MEDIA_BYTES; ++index) {
+    if (payload[index] != UINT8_C(0xFF)) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+static int copy_eeprom(lf_instance *instance,
+                       uint8_t payload[GG_EEPROM_MEDIA_BYTES],
+                       uint64_t *generation) {
+  lf_media_info info = {.struct_size = sizeof(info)};
+  const lf_status status =
+      lf_copy_media(instance, payload, GG_EEPROM_MEDIA_BYTES, &info);
+  if (status != LF_OK) {
+    (void)fprintf(stderr, "cogmaster_gg: EEPROM copy status=%d\n",
+                  (int)status);
+    return 0;
+  }
+  if (info.struct_size != sizeof(info) || info.identity == NULL ||
+      strcmp(info.identity, GG_EEPROM_IDENTITY) != 0 ||
+      info.extent_bytes != GG_EEPROM_MEDIA_BYTES) {
+    (void)fprintf(stderr,
+                  "cogmaster_gg: EEPROM media identity=%s extent=%zu\n",
+                  info.identity != NULL ? info.identity : "(null)",
+                  info.extent_bytes);
+    return 0;
+  }
+  if (generation != NULL) {
+    *generation = info.guest_generation;
   }
   return 1;
 }
@@ -416,6 +539,288 @@ static int run_consumer(gg_oracle_mutation mutation) {
   return EXIT_SUCCESS;
 }
 
+static int run_input_controls(void) {
+  uint8_t rom[LF_COGMASTER_GG_FIXTURE_ROM_BYTES];
+  uint8_t video[GG_VIDEO_CAPACITY];
+  uint8_t no_media[128U];
+  int16_t audio[GG_AUDIO_STORAGE];
+  lf_profile profile = {.struct_size = sizeof(profile)};
+  lf_media_info mediaInfo = {.struct_size = sizeof(mediaInfo)};
+  lf_instance *instance = NULL;
+  lf_run_result result = {.struct_size = sizeof(result)};
+  uint32_t mediaCapability = 0U;
+  uint64_t cumulative = 0U;
+  const size_t rom_size =
+      lf_build_cogmaster_gg_input_fixture(rom, sizeof(rom));
+
+  if (rom_size != sizeof(rom) ||
+      lf_create("cogmaster-gg-ntsc-v1", NULL, &instance) != LF_OK ||
+      instance == NULL ||
+      !load_fixture(instance, rom, rom_size,
+                    "gg-export-ntsc-native-fm-off") ||
+      lf_get_profile("cogmaster-gg-ntsc-v1",
+                     "gg-export-ntsc-native-fm-off", &profile) != LF_OK ||
+      profile.media_extent_bytes != 0U ||
+      lf_get_capability("cogmaster-gg-ntsc-v1",
+                        "gg-export-ntsc-native-fm-off",
+                        LF_CAP_IN_MEMORY_MEDIA_COPY, &mediaCapability) !=
+          LF_OK ||
+      mediaCapability != 1U) {
+    (void)lf_destroy(&instance);
+    return fail_exit("input fixture load failed");
+  }
+  memset(no_media, UINT8_C(0x7B), sizeof(no_media));
+  mediaInfo = (lf_media_info){
+      .struct_size = sizeof(mediaInfo),
+      .identity = "unchanged-unclassified-media",
+      .extent_bytes = 123U,
+      .guest_generation = 99U,
+  };
+  {
+    uint8_t mediaSource[128U];
+    memset(mediaSource, UINT8_C(0x55), sizeof(mediaSource));
+    if (lf_copy_media(instance, no_media, sizeof(no_media), &mediaInfo) !=
+            LF_UNSUPPORTED ||
+        lf_import_media(instance, "cogmaster-gg-sega-eeprom-v1", mediaSource,
+                        sizeof(mediaSource)) != LF_UNSUPPORTED ||
+        mediaInfo.struct_size != sizeof(mediaInfo) ||
+        strcmp(mediaInfo.identity, "unchanged-unclassified-media") != 0 ||
+        mediaInfo.extent_bytes != 123U || mediaInfo.guest_generation != 99U) {
+      (void)lf_destroy(&instance);
+      return fail_exit("unclassified Game Gear media did not fail closed");
+    }
+    for (size_t index = 0U; index < sizeof(no_media); ++index) {
+      if (no_media[index] != UINT8_C(0x7B)) {
+        (void)lf_destroy(&instance);
+        return fail_exit("unclassified media copy modified caller bytes");
+      }
+    }
+  }
+  for (uint32_t warmup = 0U; warmup < 6U; ++warmup) {
+    reset_outputs(video, audio);
+    ++cumulative;
+    if (!run_frame(instance, 0U, cumulative, video, audio, &result)) {
+      (void)lf_destroy(&instance);
+      return EXIT_FAILURE;
+    }
+  }
+  if (!center_color_matches(video, UINT8_C(0xFF), 0U, 0U)) {
+    (void)lf_destroy(&instance);
+    return fail_exit("neutral Game Gear input did not reach the guest port");
+  }
+  for (size_t index = 0U;
+       index < sizeof(k_input_observations) / sizeof(k_input_observations[0]);
+       ++index) {
+    const gg_input_observation *observation = &k_input_observations[index];
+    reset_outputs(video, audio);
+    ++cumulative;
+    if (!run_frame(instance, observation->buttons, cumulative, video, audio,
+                   &result) ||
+        !center_color_matches(video, observation->red, observation->green,
+                              observation->blue)) {
+      const size_t center =
+          (size_t)64U * GG_VIDEO_STRIDE + (size_t)80U * 3U;
+      (void)fprintf(stderr,
+                    "cogmaster_gg: input=%s buttons=0x%08x expected=%02x%02x%02x actual=%02x%02x%02x marker mismatch\n",
+                    observation->name, (unsigned int)observation->buttons,
+                    observation->red, observation->green, observation->blue,
+                    video[center], video[center + 1U], video[center + 2U]);
+      (void)lf_destroy(&instance);
+      return EXIT_FAILURE;
+    }
+    reset_outputs(video, audio);
+    ++cumulative;
+    if (!run_frame(instance, 0U, cumulative, video, audio, &result) ||
+        !center_color_matches(video, UINT8_C(0xFF), 0U, 0U)) {
+      (void)fprintf(stderr,
+                    "cogmaster_gg: input=%s did not release at next advance\n",
+                    observation->name);
+      (void)lf_destroy(&instance);
+      return EXIT_FAILURE;
+    }
+  }
+  {
+    const lf_input up = {.struct_size = sizeof(up), .buttons = UINT32_C(0x10)};
+    const lf_input unsupported_p2 = {
+        .struct_size = sizeof(unsupported_p2), .buttons = UINT32_C(0x0100)};
+    const lf_input unsupported_reserved = {
+        .struct_size = sizeof(unsupported_reserved), .buttons = UINT32_C(0x0004)};
+    if (lf_set_input(instance, &up) != LF_OK ||
+        lf_set_input(instance, &unsupported_p2) != LF_INVALID_ARGUMENT ||
+        lf_set_input(instance, &unsupported_reserved) != LF_INVALID_ARGUMENT) {
+      (void)lf_destroy(&instance);
+      return fail_exit("unsupported P2 or reserved input bit was accepted");
+    }
+    reset_outputs(video, audio);
+    ++cumulative;
+    if (!advance_frame(instance, up.buttons, cumulative, video, audio,
+                       &result) ||
+        !center_color_matches(video, 0U, UINT8_C(0xFF), 0U)) {
+      (void)lf_destroy(&instance);
+      return fail_exit("rejected input changed the pending guest controls");
+    }
+  }
+  if (lf_destroy(&instance) != LF_OK || instance != NULL) {
+    return fail_exit("input fixture destroy failed");
+  }
+  (void)puts("cogmaster_gg: neutral, six P1 controls, release, P2/reserved-refusal result=pass");
+  return EXIT_SUCCESS;
+}
+
+static int run_eeprom_contract(const char *fixture_path) {
+  uint8_t rom[GG_EEPROM_ROM_BYTES];
+  uint8_t fresh[GG_EEPROM_MEDIA_BYTES];
+  uint8_t restored[GG_EEPROM_MEDIA_BYTES];
+  uint8_t before_refusals[GG_EEPROM_MEDIA_BYTES];
+  uint8_t after_refusals[GG_EEPROM_MEDIA_BYTES];
+  uint8_t wrong_extent[GG_EEPROM_MEDIA_BYTES + 1U];
+  uint8_t output_guard[GG_EEPROM_MEDIA_BYTES + 2U];
+  uint8_t video[GG_VIDEO_CAPACITY];
+  int16_t audio[GG_AUDIO_STORAGE];
+  lf_instance *fresh_instance = NULL;
+  lf_instance *restored_instance = NULL;
+  lf_run_result result = {.struct_size = sizeof(result)};
+  lf_media_info info = {.struct_size = sizeof(info)};
+  uint64_t fresh_generation = 0U;
+  uint64_t restored_generation = 0U;
+  uint64_t generation_after_refusals = 0U;
+  uint64_t cumulative = 0U;
+  const char *const info_sentinel = "unchanged-eeprom-info";
+  int okay = 0;
+
+  if (!read_eeprom_fixture(fixture_path, rom)) {
+    (void)fail("verified EEPROM fixture file or digest failed");
+    goto cleanup;
+  }
+  if (lf_create("cogmaster-gg-ntsc-v1", NULL, &fresh_instance) != LF_OK ||
+      fresh_instance == NULL ||
+      lf_create("cogmaster-gg-ntsc-v1", NULL, &restored_instance) != LF_OK ||
+      restored_instance == NULL) {
+    (void)fail("EEPROM instance creation failed");
+    goto cleanup;
+  }
+  if (!load_fixture(fresh_instance, rom, sizeof(rom),
+                    "gg-export-ntsc-native-fm-off") ||
+      !load_fixture(restored_instance, rom, sizeof(rom),
+                    "gg-export-ntsc-native-fm-off")) {
+    (void)fail("verified EEPROM fixture load failed");
+    goto cleanup;
+  }
+  if (!copy_eeprom(fresh_instance, before_refusals, &fresh_generation)) {
+    (void)fail("classified EEPROM media was not available after load");
+    goto cleanup;
+  }
+  for (uint32_t frame = 0U; frame < 3U; ++frame) {
+    reset_outputs(video, audio);
+    ++cumulative;
+    if (!run_frame(fresh_instance, 0U, cumulative, video, audio, &result)) {
+      goto cleanup;
+    }
+  }
+  if (!copy_eeprom(fresh_instance, fresh, &fresh_generation) ||
+      !eeprom_payload_matches(fresh, UINT8_C(1)) ||
+      lf_import_media(fresh_instance, GG_EEPROM_IDENTITY, fresh,
+                      sizeof(fresh)) != LF_INVALID_ARGUMENT) {
+    (void)fail("fresh EEPROM write or post-advance refusal mismatch");
+    goto cleanup;
+  }
+  {
+    uint8_t after_late_import[GG_EEPROM_MEDIA_BYTES];
+    if (!copy_eeprom(fresh_instance, after_late_import, NULL) ||
+        memcmp(fresh, after_late_import, sizeof(fresh)) != 0) {
+      (void)fail("rejected late import altered exact EEPROM bytes");
+      goto cleanup;
+    }
+  }
+
+  if (!copy_eeprom(restored_instance, before_refusals,
+                   &restored_generation)) {
+    (void)fail("initial restore media copy failed");
+    goto cleanup;
+  }
+  memcpy(after_refusals, before_refusals, sizeof(after_refusals));
+  if (lf_import_media(restored_instance, "wrong-eeprom-identity", fresh,
+                      sizeof(fresh)) != LF_UNSUPPORTED ||
+      lf_import_media(restored_instance, GG_EEPROM_IDENTITY, fresh,
+                      sizeof(fresh) - 1U) != LF_INVALID_ARGUMENT) {
+    (void)fail("wrong identity or short EEPROM input was accepted");
+    goto cleanup;
+  }
+  memcpy(wrong_extent, fresh, sizeof(fresh));
+  wrong_extent[GG_EEPROM_MEDIA_BYTES] = UINT8_C(0xFF);
+  if (lf_import_media(restored_instance, GG_EEPROM_IDENTITY, wrong_extent,
+                      sizeof(wrong_extent)) != LF_INVALID_ARGUMENT) {
+    (void)fail("long EEPROM input was accepted");
+    goto cleanup;
+  }
+  memset(output_guard, UINT8_C(0x6C), sizeof(output_guard));
+  info = (lf_media_info){
+      .struct_size = sizeof(info),
+      .identity = info_sentinel,
+      .extent_bytes = 77U,
+      .guest_generation = 88U,
+  };
+  if (lf_copy_media(restored_instance, output_guard + 1U,
+                    GG_EEPROM_MEDIA_BYTES - 1U, &info) !=
+          LF_BUFFER_TOO_SMALL ||
+      info.struct_size != sizeof(info) || info.identity != info_sentinel ||
+      info.extent_bytes != 77U || info.guest_generation != 88U) {
+    (void)fail("short EEPROM output changed result metadata");
+    goto cleanup;
+  }
+  for (size_t index = 0U; index < sizeof(output_guard); ++index) {
+    if (output_guard[index] != UINT8_C(0x6C)) {
+      (void)fail("short EEPROM output modified caller bytes");
+      goto cleanup;
+    }
+  }
+  if (!copy_eeprom(restored_instance, after_refusals,
+                   &generation_after_refusals) ||
+      memcmp(before_refusals, after_refusals, sizeof(before_refusals)) != 0) {
+    (void)fail("rejected EEPROM import changed bytes");
+    goto cleanup;
+  }
+  if (generation_after_refusals != restored_generation) {
+    (void)fail("rejected EEPROM import changed guest generation");
+    goto cleanup;
+  }
+  if (lf_import_media(restored_instance, GG_EEPROM_IDENTITY, fresh,
+                      sizeof(fresh)) != LF_OK ||
+      !copy_eeprom(restored_instance, restored, &generation_after_refusals) ||
+      memcmp(restored, fresh, sizeof(fresh)) != 0) {
+    (void)fail("exact pre-advance EEPROM import failed");
+    goto cleanup;
+  }
+  if (generation_after_refusals != restored_generation) {
+    (void)fail("pre-advance import changed guest media generation");
+    goto cleanup;
+  }
+  cumulative = 0U;
+  for (uint32_t frame = 0U; frame < 3U; ++frame) {
+    reset_outputs(video, audio);
+    ++cumulative;
+    if (!run_frame(restored_instance, 0U, cumulative, video,
+                   audio, &result)) {
+      goto cleanup;
+    }
+  }
+  if (!copy_eeprom(restored_instance, restored, NULL) ||
+      !eeprom_payload_matches(restored, UINT8_C(2))) {
+    (void)fail("restored EEPROM did not continue at exact word geometry");
+    goto cleanup;
+  }
+  okay = 1;
+  (void)puts("cogmaster_gg: verified 128-byte EEPROM fresh=1 restored=2 disabled-write=preserved result=pass");
+
+cleanup:
+  if (lf_destroy(&fresh_instance) != LF_OK ||
+      lf_destroy(&restored_instance) != LF_OK) {
+    okay = 0;
+    (void)fail("EEPROM instance cleanup failed");
+  }
+  return okay ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
 static int expect_mutation_failure(const char *executable,
                                    const char *mutation_argument,
                                    const char *expected_message) {
@@ -482,8 +887,19 @@ static int run_oracle_controls(const char *executable) {
 }
 
 int main(int argc, char **argv) {
+  if (argc == 3 && strcmp(argv[1], "--source") == 0) {
+    const int source_status = run_consumer(GG_MUTATION_NONE);
+    if (source_status != EXIT_SUCCESS) {
+      return source_status;
+    }
+    const int input_status = run_input_controls();
+    return input_status == EXIT_SUCCESS ? run_eeprom_contract(argv[2])
+                                       : input_status;
+  }
   if (argc == 1) {
-    return run_consumer(GG_MUTATION_NONE);
+    const int source_status = run_consumer(GG_MUTATION_NONE);
+    return source_status == EXIT_SUCCESS ? run_input_controls()
+                                         : source_status;
   }
   if (argc == 2 && strcmp(argv[1], "--oracle-controls") == 0) {
     return run_oracle_controls(argv[0]);

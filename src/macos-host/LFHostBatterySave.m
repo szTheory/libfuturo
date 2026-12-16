@@ -24,9 +24,10 @@ static const uint32_t kVersion = 1U;
 static const size_t kHeaderLength = 112U;
 static const size_t kMaxIdentityFieldLength = 256U;
 static const size_t kMaxMediaIdentityLength = 128U;
+static const size_t kMaximumBatterySaveExtent = 32768U;
 static const size_t kMaximumRecordLength =
     kHeaderLength + kMaxIdentityFieldLength * 2U +
-    kMaxMediaIdentityLength + 8192U;
+    kMaxMediaIdentityLength + kMaximumBatterySaveExtent;
 
 #if defined(LF_HOST_BATTERY_SAVE_TESTING)
 static BOOL gFailNextBatterySaveWriteBeforeRename = NO;
@@ -132,6 +133,74 @@ static NSData *lf_identity_key_digest(NSData *profileData,
   return [NSData dataWithBytes:digest length:sizeof(digest)];
 }
 
+static BOOL lf_update_length_prefixed(CC_SHA256_CTX *context, NSData *data) {
+  if (context == NULL || data == nil || data.length > (NSUInteger)UINT32_MAX) {
+    return NO;
+  }
+  uint8_t length[8];
+  lf_write_u64_be(length, (uint64_t)data.length);
+  return CC_SHA256_Update(context, length, sizeof(length)) == 1 &&
+      lf_update(context, data);
+}
+
+static NSData *lf_versioned_identity_key_digest(NSData *profileData,
+                                                NSData *configurationData,
+                                                NSData *contentBytes,
+                                                NSData *mediaIdentityData,
+                                                NSUInteger mediaExtent) {
+  static const uint8_t domainBytes[] =
+      "org.libfuturo.battery-save.identity.v2";
+  NSData *domain = [NSData dataWithBytes:domainBytes length:sizeof(domainBytes) - 1U];
+  uint8_t extentBytes[8];
+  lf_write_u64_be(extentBytes, (uint64_t)mediaExtent);
+  NSData *extentData = [NSData dataWithBytes:extentBytes length:sizeof(extentBytes)];
+  if (profileData == nil || configurationData == nil || contentBytes == nil ||
+      mediaIdentityData == nil || contentBytes.length > (NSUInteger)UINT32_MAX) {
+    return nil;
+  }
+  CC_SHA256_CTX context;
+  uint8_t digest[CC_SHA256_DIGEST_LENGTH];
+  if (CC_SHA256_Init(&context) != 1 ||
+      !lf_update_length_prefixed(&context, domain) ||
+      !lf_update_length_prefixed(&context, profileData) ||
+      !lf_update_length_prefixed(&context, configurationData) ||
+      !lf_update_length_prefixed(&context, contentBytes) ||
+      !lf_update_length_prefixed(&context, mediaIdentityData) ||
+      !lf_update_length_prefixed(&context, extentData) ||
+      CC_SHA256_Final(digest, &context) != 1) {
+    return nil;
+  }
+  return [NSData dataWithBytes:digest length:sizeof(digest)];
+}
+
+static BOOL lf_identity_tuple_is_allowed(NSString *profileID,
+                                        NSString *configurationID,
+                                        NSString *mediaIdentity,
+                                        NSUInteger mediaExtent) {
+  if ([profileID isEqualToString:@"gabbaboy-dmg-v1"] &&
+      [configurationID isEqualToString:@"gabbaboy-dmg-default"] &&
+      [mediaIdentity isEqualToString:LFHostBatterySaveMediaIdentity] &&
+      mediaExtent == LFHostBatterySaveDMGExtent) {
+    return YES;
+  }
+  if ([profileID isEqualToString:@"cogmaster-sms-ntsc-v1"] &&
+      [configurationID isEqualToString:@"sms2-export-ntsc-fm-off"] &&
+      [mediaIdentity isEqualToString:@"cogmaster-sms-sega-sram-v1"] &&
+      mediaExtent == 32768U) {
+    return YES;
+  }
+  if ([profileID isEqualToString:@"cogmaster-gg-ntsc-v1"] &&
+      [configurationID isEqualToString:@"gg-export-ntsc-native-fm-off"] &&
+      [mediaIdentity isEqualToString:@"cogmaster-gg-sega-eeprom-v1"] &&
+      mediaExtent == 128U) {
+    return YES;
+  }
+  return [profileID isEqualToString:@"genewhip-ntsc-v1"] &&
+      [configurationID isEqualToString:@"genewhip-va3-ntsc-u-sram8k"] &&
+      [mediaIdentity isEqualToString:@"genewhip-sram8k-v1"] &&
+      mediaExtent == 8192U;
+}
+
 static NSString *lf_hex_digest(NSData *digest) {
   const uint8_t *bytes = digest.bytes;
   NSMutableString *result = [NSMutableString stringWithCapacity:digest.length * 2U];
@@ -175,7 +244,7 @@ static NSData *lf_encode_record(LFHostBatterySaveIdentity *identity,
                                 NSData *payload,
                                 NSError **error) {
   if (identity == nil || payload.length != identity.mediaExtent ||
-      payload.length != LFHostBatterySaveDMGExtent) {
+      payload.length > kMaximumBatterySaveExtent) {
     if (error != NULL) {
       *error = lf_battery_error(LFHostBatterySaveErrorPayload,
                                 @"The battery payload has an invalid extent.", 0);
@@ -249,8 +318,9 @@ static BOOL lf_validate_record(NSData *record,
       configurationLength > kMaxIdentityFieldLength ||
       mediaIdentityLength == 0U ||
       mediaIdentityLength > kMaxMediaIdentityLength ||
-      contentLength > UINT32_MAX || mediaExtent != LFHostBatterySaveDMGExtent ||
-      payloadLength != LFHostBatterySaveDMGExtent ||
+      contentLength > UINT32_MAX || mediaExtent == 0U ||
+      mediaExtent > kMaximumBatterySaveExtent ||
+      payloadLength != mediaExtent ||
       (uint64_t)kHeaderLength + profileLength + configurationLength +
               mediaIdentityLength + payloadLength != (uint64_t)record.length) {
     if (error != NULL) {
@@ -524,14 +594,24 @@ static BOOL lf_restore_prior_record(NSURL *rootURL, NSURL *recordURL,
   NSData *configurationData =
       [configurationID dataUsingEncoding:NSUTF8StringEncoding];
   NSData *contentDigest = lf_digest(contentBytes);
-  NSData *keyDigest = lf_identity_key_digest(profileData, configurationData,
-                                              contentBytes);
-  if (![profileID isEqualToString:@"gabbaboy-dmg-v1"] ||
-      ![configurationID isEqualToString:@"gabbaboy-dmg-default"] ||
-      ![mediaIdentity isEqualToString:LFHostBatterySaveMediaIdentity] ||
-      mediaExtent != LFHostBatterySaveDMGExtent || contentBytes.length == 0U ||
+  NSData *mediaIdentityData = [mediaIdentity dataUsingEncoding:NSUTF8StringEncoding];
+  const BOOL isLegacyDMG =
+      [profileID isEqualToString:@"gabbaboy-dmg-v1"] &&
+      [configurationID isEqualToString:@"gabbaboy-dmg-default"] &&
+      [mediaIdentity isEqualToString:LFHostBatterySaveMediaIdentity] &&
+      mediaExtent == LFHostBatterySaveDMGExtent;
+  NSData *keyDigest = isLegacyDMG
+      ? lf_identity_key_digest(profileData, configurationData, contentBytes)
+      : lf_versioned_identity_key_digest(profileData, configurationData,
+                                         contentBytes, mediaIdentityData,
+                                         mediaExtent);
+  if (!lf_identity_tuple_is_allowed(profileID, configurationID,
+                                    mediaIdentity, mediaExtent) ||
+      contentBytes.length == 0U || contentBytes.length > (NSUInteger)UINT32_MAX ||
       profileData.length > kMaxIdentityFieldLength ||
       configurationData.length > kMaxIdentityFieldLength ||
+      mediaIdentityData.length == 0U ||
+      mediaIdentityData.length > kMaxMediaIdentityLength ||
       contentDigest.length != CC_SHA256_DIGEST_LENGTH ||
       keyDigest.length != CC_SHA256_DIGEST_LENGTH) {
     if (error != NULL) {

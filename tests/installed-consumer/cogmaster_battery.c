@@ -227,6 +227,7 @@ static int run_contract(const char *fixture_path) {
   lf_media_info after_info = {.struct_size = sizeof(after_info)};
   const char *sentinel_identity = "unchanged-media-info";
   uint32_t supported = 0U;
+  uint32_t gg_supported = 0U;
   uint32_t unknown_size = 0U;
   int okay = 0;
 
@@ -239,8 +240,8 @@ static int run_contract(const char *fixture_path) {
                         LF_CAP_IN_MEMORY_MEDIA_COPY, &supported) != LF_OK ||
       supported != 1U ||
       lf_get_capability(COGMASTER_GG_PROFILE, COGMASTER_GG_CONFIGURATION,
-                        LF_CAP_IN_MEMORY_MEDIA_COPY, &supported) !=
-          LF_UNSUPPORTED) {
+                        LF_CAP_IN_MEMORY_MEDIA_COPY, &gg_supported) != LF_OK ||
+      gg_supported != 1U) {
     return 0;
   }
   if (lf_create(COGMASTER_BATTERY_PROFILE, NULL, &unloaded) != LF_OK ||

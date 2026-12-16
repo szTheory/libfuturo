@@ -26,6 +26,16 @@ endif()
 if(NOT EXISTS "${MUHTARI_FIXTURE_PATH}")
   message(FATAL_ERROR "MUHTARI_FIXTURE_PATH does not exist")
 endif()
+if(LF_HOST_CORE_WAVE)
+  set(_cogmaster_gg_eeprom_fixture
+    "${CMAKE_CURRENT_SOURCE_DIR}/../installed-consumer/fixtures/cogmaster-v0.22.0-eeprom.gg")
+  set(_cogmaster_sms_battery_fixture
+    "${CMAKE_CURRENT_SOURCE_DIR}/../installed-consumer/fixtures/cogmaster-v0.22.0-battery.sms")
+  if(NOT EXISTS "${_cogmaster_gg_eeprom_fixture}" OR
+     NOT EXISTS "${_cogmaster_sms_battery_fixture}")
+    message(FATAL_ERROR "The pinned Cogmaster battery fixtures are required")
+  endif()
+endif()
 if(NOT DEFINED MUHTARI_ORACLE_INCLUDE_DIR OR
    NOT EXISTS "${MUHTARI_ORACLE_INCLUDE_DIR}/muhtari_oracle.h")
   message(FATAL_ERROR "MUHTARI_ORACLE_INCLUDE_DIR must contain muhtari_oracle.h")
@@ -928,6 +938,12 @@ if(BUILD_TESTING)
       "host_dmg_battery_save: version=1 profile,configuration,rom,media=checked extent=8192 roundtrip=pass rom-key=distinct malformed=11-preserved stale=preserved fifo=refused post-rename-readback=rollback-preserved write-failure=pre-rename-preserved missing=default result=pass"
     TIMEOUT 15)
 
+  if(LF_HOST_CORE_WAVE)
+    add_test(NAME host_core_wave_save_store
+      COMMAND "$<TARGET_FILE:host_dmg_battery_save>" --core-wave)
+    set_tests_properties(host_core_wave_save_store PROPERTIES TIMEOUT 30)
+  endif()
+
   if(LF_HOST_DUAL_PROFILE)
     if(NOT LF_HOST_EXPERIMENTAL_NES)
       add_test(NAME host_regular_nes_admission
@@ -975,6 +991,11 @@ if(BUILD_TESTING)
       add_test(NAME host_core_wave_presentation
         COMMAND "$<TARGET_FILE:host_tracer>" --core-wave-presentation)
       set_tests_properties(host_core_wave_presentation PROPERTIES TIMEOUT 60)
+      add_test(NAME host_core_wave_save_restart
+        COMMAND "$<TARGET_FILE:host_tracer>" --core-wave-save-restart
+          "${_cogmaster_gg_eeprom_fixture}"
+          "${_cogmaster_sms_battery_fixture}")
+      set_tests_properties(host_core_wave_save_restart PROPERTIES TIMEOUT 120)
     endif()
   endif()
 
