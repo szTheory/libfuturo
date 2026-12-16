@@ -306,5 +306,90 @@ if(libfuturo_GABBABOY_ENABLED)
   unset(_libfuturo_gabbaboy_cmake_dir)
 endif()
 
+set(libfuturo_COGMASTER_ENABLED "@LIBFUTURO_COGMASTER_ENABLED@")
+set(libfuturo_COGMASTER_TAG "@LIBFUTURO_COGMASTER_TAG@")
+set(libfuturo_COGMASTER_COMMIT "@LIBFUTURO_COGMASTER_COMMIT@")
+set(libfuturo_COGMASTER_ARCHIVE_SHA256
+  "@LIBFUTURO_COGMASTER_ARCHIVE_SHA256@")
+set(libfuturo_COGMASTER_LIBRARY_SHA256
+  "@LIBFUTURO_COGMASTER_LIBRARY_SHA256@")
+set(libfuturo_COGMASTER_LIBRARY_VERSION
+  "@LIBFUTURO_COGMASTER_LIBRARY_VERSION@")
+set(libfuturo_COGMASTER_API_VERSION "@LIBFUTURO_COGMASTER_API_VERSION@")
+set(libfuturo_COGMASTER_ABI_VERSION "@LIBFUTURO_COGMASTER_ABI_VERSION@")
+set(libfuturo_COGMASTER_BEHAVIOUR_REVISION
+  "@LIBFUTURO_COGMASTER_BEHAVIOUR_REVISION@")
+set(libfuturo_COGMASTER_STATE_VERSION "@LIBFUTURO_COGMASTER_STATE_VERSION@")
+set(libfuturo_COGMASTER_ARCHIVE_RELATIVE_PATH
+  "@LIBFUTURO_COGMASTER_ARCHIVE_RELATIVE_PATH@")
+set(libfuturo_COGMASTER_RECEIPT_RELATIVE_PATH
+  "@LIBFUTURO_COGMASTER_RECEIPT_RELATIVE_PATH@")
+set(libfuturo_COGMASTER_RECEIPT_SHA256
+  "@LIBFUTURO_COGMASTER_RECEIPT_SHA256@")
+set(libfuturo_COGMASTER_LICENSE_RELATIVE_PATH
+  "@LIBFUTURO_COGMASTER_LICENSE_RELATIVE_PATH@")
+set(libfuturo_COGMASTER_NOTICES_RELATIVE_PATH
+  "@LIBFUTURO_COGMASTER_NOTICES_RELATIVE_PATH@")
+set(libfuturo_COGMASTER_PROVENANCE_RELATIVE_PATH
+  "@LIBFUTURO_COGMASTER_PROVENANCE_RELATIVE_PATH@")
+
+if(libfuturo_COGMASTER_ENABLED)
+  set(_libfuturo_cogmaster_cmake_dir
+    "@PACKAGE_LIBFUTURO_COGMASTER_PACKAGE_CMAKE_DIR@")
+  set(_libfuturo_cogmaster_pinned_files
+    "${libfuturo_COGMASTER_ARCHIVE_RELATIVE_PATH}|${libfuturo_COGMASTER_LIBRARY_SHA256}"
+    "${libfuturo_COGMASTER_RECEIPT_RELATIVE_PATH}|${libfuturo_COGMASTER_RECEIPT_SHA256}"
+    "@LIBFUTURO_COGMASTER_LICENSE_RELATIVE_PATH@|@LF_COGMASTER_LICENSE_SHA256@"
+    "@LIBFUTURO_COGMASTER_NOTICES_RELATIVE_PATH@|@LF_COGMASTER_THIRD_PARTY_NOTICES_SHA256@"
+    "@LIBFUTURO_COGMASTER_PROVENANCE_RELATIVE_PATH@|@LF_COGMASTER_PROVENANCE_NOTE_SHA256@")
+  foreach(_pinned_file IN LISTS _libfuturo_cogmaster_pinned_files)
+    string(REPLACE "|" ";" _pinned_parts "${_pinned_file}")
+    list(GET _pinned_parts 0 _pinned_relative_path)
+    list(GET _pinned_parts 1 _pinned_expected_sha256)
+    _libfuturo_validate_pinned_file("${PACKAGE_PREFIX_DIR}"
+      "${_pinned_relative_path}" "${_pinned_expected_sha256}"
+      _pinned_valid _pinned_message)
+    if(NOT _pinned_valid)
+      set(libfuturo_FOUND FALSE)
+      set(libfuturo_NOT_FOUND_MESSAGE "${_pinned_message}")
+      return()
+    endif()
+  endforeach()
+  if(NOT libfuturo_COGMASTER_TAG STREQUAL "v0.22.0" OR
+     NOT libfuturo_COGMASTER_COMMIT STREQUAL
+       "7a5bb696a76ed99ac884d094f76f92f6e4f2cd96" OR
+     NOT libfuturo_COGMASTER_ARCHIVE_SHA256 STREQUAL
+       "4ece1fe0075836b71c959ab405a2037282e7d086c47df2630db0ffbfca876b0c" OR
+     NOT libfuturo_COGMASTER_LIBRARY_SHA256 STREQUAL
+       "85923f8659e761db8bc2d42d96ead5a3373eddd00c566cab005c3a27ef96c16d" OR
+     NOT libfuturo_COGMASTER_LIBRARY_VERSION STREQUAL "0.22.0" OR
+     NOT libfuturo_COGMASTER_API_VERSION STREQUAL "16" OR
+     NOT libfuturo_COGMASTER_ABI_VERSION STREQUAL "1" OR
+     NOT libfuturo_COGMASTER_BEHAVIOUR_REVISION STREQUAL "22" OR
+     NOT libfuturo_COGMASTER_STATE_VERSION STREQUAL "19")
+    set(libfuturo_FOUND FALSE)
+    set(libfuturo_NOT_FOUND_MESSAGE
+      "Installed Cogmaster identity differs from the exact enabled package")
+    return()
+  endif()
+  if(NOT TARGET cogmaster::cogmaster)
+    add_library(cogmaster::cogmaster STATIC IMPORTED GLOBAL)
+    set_target_properties(cogmaster::cogmaster PROPERTIES
+      IMPORTED_LOCATION
+        "${PACKAGE_PREFIX_DIR}/${libfuturo_COGMASTER_ARCHIVE_RELATIVE_PATH}")
+  endif()
+  set(cogmaster_FOUND TRUE)
+  _libfuturo_validate_colocated_archive(cogmaster::cogmaster
+    "${_libfuturo_cogmaster_cmake_dir}" cogmaster
+    _libfuturo_cogmaster_identity_valid _libfuturo_cogmaster_identity_message)
+  if(NOT _libfuturo_cogmaster_identity_valid)
+    set(libfuturo_FOUND FALSE)
+    set(libfuturo_NOT_FOUND_MESSAGE
+      "${_libfuturo_cogmaster_identity_message}")
+    return()
+  endif()
+  unset(_libfuturo_cogmaster_cmake_dir)
+endif()
+
 include("${CMAKE_CURRENT_LIST_DIR}/libfuturoTargets.cmake")
 check_required_components(libfuturo)

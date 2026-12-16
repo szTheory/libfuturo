@@ -201,7 +201,8 @@ if run_bounded "CMake configure and public dependency fetch" \
       -DCMAKE_OSX_SYSROOT="$SDK_PATH" \
       -DFETCHCONTENT_QUIET=OFF \
       -DLIBFUTURO_ENABLE_MUHTARI=ON \
-      -DLIBFUTURO_ENABLE_GABBABOY=ON; then
+      -DLIBFUTURO_ENABLE_GABBABOY=ON \
+      -DLIBFUTURO_ENABLE_COGMASTER=ON; then
   :
 else
   exit "$?"
@@ -219,6 +220,10 @@ if ! grep -Fqx 'LIBFUTURO_ENABLE_GABBABOY:BOOL=ON' "$BUILD_DIR/CMakeCache.txt" |
      'LIBFUTURO_GABBABOY_CONFIGURED_SOURCE_REVISION:INTERNAL=a3f3390451f9a893aa47475f15a722ada86daaa6' \
      "$BUILD_DIR/CMakeCache.txt"; then
   printf '%s\n' 'error: canonical configure did not retain the selected GabbaBoy identity' >&2
+  exit 3
+fi
+if ! grep -Fqx 'LIBFUTURO_ENABLE_COGMASTER:BOOL=ON' "$BUILD_DIR/CMakeCache.txt"; then
+  printf '%s\n' 'error: canonical configure did not enable the pinned Cogmaster SMS profile' >&2
   exit 3
 fi
 
@@ -328,6 +333,10 @@ EXPECTED_REQUIRED_TESTS=(
   core_pins
   core_pins_controls
   core_notices
+  cogmaster_sms_source
+  cogmaster_sms_reference
+  cogmaster_sms_oracle_controls
+  cogmaster_sms_relocated
   nesturbator_load_allocations
   nesturbator_load_positives
   nesturbator_ines_legacy_chr_ram
@@ -366,6 +375,8 @@ EXPECTED_REQUIRED_TARGETS=(
   gabbaboy_source_consumer
   gabbaboy_probe
   gabbaboy_cumulative_overflow
+  cogmaster_sms_source_consumer
+  cogmaster_sms_reference
   nesturbator_source_snapshot_capability_controls
   nesturbator_installed_snapshot_capability_controls
   nesturbator_load_corpus
@@ -951,10 +962,14 @@ gabbaboy_package_controls|gabbaboy_package_controls: missing-archive,missing-con
 gabbaboy_result_controls|gabbaboy_result_controls: valid and reindexed pairs accepted; unrelated full-suite test failure isolated; inconsistent, malformed, missing, failed and substituted evidence rejected result=pass
 verification_identity_fields|verification_identity_fields_controls: missing,duplicate,malformed-battery,malformed-gabbaboy=rejected result=pass
 nesturbator_load_corpus|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=all executed=307/expected=307 immediate-media=full continuation-frames=3 assertion-complete=true result=pass
-instrumentation_scope|instrumentation_scope: controls=10 actual_units=24 normal_archives=clean assertion-complete=true result=pass
+instrumentation_scope|instrumentation_scope: controls=10 actual_units=24 normal_libfuturo_units=6 normal_archives=clean assertion-complete=true result=pass
 core_pins|core_pins: pins=cogmaster,genewhip formats=checked receipt=cogmaster-bound notices=digest-bound result=pass
 core_pins_controls|core_pins_controls: controls=13 tag,commit,digest=rejected cores=cogmaster,genewhip malformed=observed,pinned receipt=tuple,commit,digest result=pass
 core_notices|core_notices: staged-install=cogmaster,genewhip files=6 digests=pinned anchors=mit,emu2413,bsd3-ymfm controls=2 result=pass
+cogmaster_sms_source|cogmaster_sms: frames=14 video=256x192 audio=11214 samples pixel_left=ff0000 pixel_right=00ff00 result=pass
+cogmaster_sms_reference|cogmaster_sms_reference: frames=14 display=1 audio=11214 pixels=(000f,00f0)
+cogmaster_sms_oracle_controls|cogmaster_sms: video,PCM,input oracle mutations isolated result=pass
+cogmaster_sms_relocated|cogmaster_sms_relocated: source=public consumer=relocated denial=verified mutations=complete result=pass
 nesturbator_load_allocations|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=allocations layout_count=21 observed_ordinals=complete histories=unloaded,loaded ownership-balanced=true assertion-complete=true result=pass
 nesturbator_load_positives|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=positives cases=default-explicit,replacement-reset,trainer-p05 assertion-complete=true result=pass
 nesturbator_ines_legacy_chr_ram|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 mode=ines-v1-implicit-chr-ram case=I04-01 status=LF_OK continuation-frames=3 result=pass

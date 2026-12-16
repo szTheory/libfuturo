@@ -104,16 +104,22 @@ if(LIBFUTURO_ENABLE_COGMASTER)
     message(FATAL_ERROR
       "Cogmaster archive size or SHA-256 differs from cmake/CorePins.cmake")
   endif()
-  if(NOT EXISTS "${_cogmaster_extract}/include/cogmaster.h" OR
-     NOT EXISTS "${_cogmaster_extract}/lib/libcogmaster.a")
-    file(REMOVE_RECURSE "${_cogmaster_extract}")
-    file(ARCHIVE_EXTRACT INPUT "${_cogmaster_archive}"
-      DESTINATION "${_cogmaster_extract}")
-  endif()
+  # The archive is the pinned trust root. Rebuild the extracted tree on every
+  # configure so a stale or modified public header can never outlive the
+  # verified ZIP identity in the build directory.
+  file(REMOVE_RECURSE "${_cogmaster_extract}")
+  file(ARCHIVE_EXTRACT INPUT "${_cogmaster_archive}"
+    DESTINATION "${_cogmaster_extract}")
   if(NOT EXISTS "${_cogmaster_extract}/include/cogmaster.h" OR
      NOT EXISTS "${_cogmaster_extract}/lib/libcogmaster.a")
     message(FATAL_ERROR
       "Verified Cogmaster archive is missing its pinned public header or static library")
+  endif()
+  file(SHA256 "${_cogmaster_extract}/lib/libcogmaster.a"
+    _cogmaster_library_sha256)
+  if(NOT _cogmaster_library_sha256 STREQUAL LF_COGMASTER_LIBRARY_SHA256)
+    message(FATAL_ERROR
+      "Extracted Cogmaster static library differs from its installed-library pin")
   endif()
   add_library(cogmaster::cogmaster STATIC IMPORTED GLOBAL)
   set_target_properties(cogmaster::cogmaster PROPERTIES
@@ -845,6 +851,10 @@ function(lf_compute_build_fingerprint target_name result_var)
      "src/cogmaster_adapter.c" IN_LIST _source_labels)
     list(APPEND _fingerprint_files
       cmake/CorePins.cmake
+      docs/receipts/cogmaster-v0.22.0.json
+      notices/cogmaster/LICENSE
+      notices/cogmaster/THIRD-PARTY-NOTICES.md
+      notices/cogmaster/PROVENANCE-NOTE.md
       src/cogmaster_adapter.c
       tests/installed-consumer/cogmaster_sms.c)
     foreach(_cogmaster_fixture_file
@@ -938,7 +948,7 @@ function(lf_compute_build_fingerprint target_name result_var)
 
   if("src/cogmaster_adapter.c" IN_LIST _source_labels)
     lf_build_fingerprint_record(_records "selection/cogmaster"
-      "enabled;tag=${LF_COGMASTER_TAG};commit=${LF_COGMASTER_COMMIT};archive=${_cogmaster_archive_sha256};library=${LF_COGMASTER_LIBRARY_VERSION};api=${LF_COGMASTER_API_VERSION};abi=${LF_COGMASTER_ABI_VERSION};behaviour=${LF_COGMASTER_BEHAVIOUR_REVISION};state=${LF_COGMASTER_STATE_VERSION};profile=cogmaster-sms-ntsc-v1;configuration=sms2-export-ntsc-fm-off;adapter-api=1;adapter-behavior=1")
+      "enabled;tag=${LF_COGMASTER_TAG};commit=${LF_COGMASTER_COMMIT};archive=${_cogmaster_archive_sha256};installed-library=${_cogmaster_library_sha256};receipt=${LIBFUTURO_COGMASTER_RECEIPT_SHA256};license=${LF_COGMASTER_LICENSE_SHA256};notices=${LF_COGMASTER_THIRD_PARTY_NOTICES_SHA256};provenance=${LF_COGMASTER_PROVENANCE_NOTE_SHA256};library=${LF_COGMASTER_LIBRARY_VERSION};api=${LF_COGMASTER_API_VERSION};abi=${LF_COGMASTER_ABI_VERSION};behaviour=${LF_COGMASTER_BEHAVIOUR_REVISION};state=${LF_COGMASTER_STATE_VERSION};profile=cogmaster-sms-ntsc-v1;configuration=sms2-export-ntsc-fm-off;adapter-api=1;adapter-behavior=1")
   else()
     lf_build_fingerprint_record(_records "selection/cogmaster" "omitted")
   endif()
@@ -1120,8 +1130,7 @@ else()
 endif()
 if(LIBFUTURO_ENABLE_COGMASTER)
   target_sources(libfuturo PRIVATE src/cogmaster_adapter.c)
-  target_link_libraries(libfuturo PRIVATE
-    "$<BUILD_INTERFACE:cogmaster::cogmaster>")
+  target_link_libraries(libfuturo PRIVATE cogmaster::cogmaster)
   target_compile_definitions(libfuturo PRIVATE
     LF_HAS_COGMASTER=1
     "LF_COGMASTER_PIN_LIBRARY_MAJOR=${LF_COGMASTER_LIBRARY_MAJOR}"
@@ -1138,6 +1147,52 @@ set(LIBFUTURO_GABBABOY_CONFIGURED_VERSION
 set(LIBFUTURO_GABBABOY_CONFIGURED_SOURCE_REVISION
   "${LIBFUTURO_GABBABOY_PACKAGE_SOURCE_REVISION}" CACHE INTERNAL
   "Verified GabbaBoy source revision selected for this configured build" FORCE)
+
+set(LIBFUTURO_COGMASTER_PACKAGE_CMAKE_DIR
+  "${CMAKE_INSTALL_LIBDIR}/cmake/cogmaster")
+if(LIBFUTURO_ENABLE_COGMASTER)
+  set(LIBFUTURO_COGMASTER_ENABLED TRUE)
+  set(LIBFUTURO_COGMASTER_TAG "${LF_COGMASTER_TAG}")
+  set(LIBFUTURO_COGMASTER_COMMIT "${LF_COGMASTER_COMMIT}")
+  set(LIBFUTURO_COGMASTER_ARCHIVE_SHA256 "${LF_COGMASTER_ARCHIVE_SHA256}")
+  set(LIBFUTURO_COGMASTER_LIBRARY_SHA256 "${_cogmaster_library_sha256}")
+  set(LIBFUTURO_COGMASTER_LIBRARY_VERSION "${LF_COGMASTER_LIBRARY_VERSION}")
+  set(LIBFUTURO_COGMASTER_API_VERSION "${LF_COGMASTER_API_VERSION}")
+  set(LIBFUTURO_COGMASTER_ABI_VERSION "${LF_COGMASTER_ABI_VERSION}")
+  set(LIBFUTURO_COGMASTER_BEHAVIOUR_REVISION
+    "${LF_COGMASTER_BEHAVIOUR_REVISION}")
+  set(LIBFUTURO_COGMASTER_STATE_VERSION "${LF_COGMASTER_STATE_VERSION}")
+  set(LIBFUTURO_COGMASTER_ARCHIVE_RELATIVE_PATH
+    "${CMAKE_INSTALL_LIBDIR}/libcogmaster.a")
+  set(LIBFUTURO_COGMASTER_RECEIPT_RELATIVE_PATH
+    "${CMAKE_INSTALL_DATADIR}/libfuturo/cogmaster/${LF_COGMASTER_TAG}.json")
+  set(LIBFUTURO_COGMASTER_LICENSE_RELATIVE_PATH
+    "${CMAKE_INSTALL_DATADIR}/licenses/cogmaster/LICENSE")
+  set(LIBFUTURO_COGMASTER_NOTICES_RELATIVE_PATH
+    "${CMAKE_INSTALL_DATADIR}/licenses/cogmaster/THIRD-PARTY-NOTICES.md")
+  set(LIBFUTURO_COGMASTER_PROVENANCE_RELATIVE_PATH
+    "${CMAKE_INSTALL_DATADIR}/licenses/cogmaster/PROVENANCE-NOTE.md")
+  file(READ "${CMAKE_CURRENT_SOURCE_DIR}/docs/receipts/cogmaster-v0.22.0.json"
+    _cogmaster_receipt_json)
+  string(JSON _cogmaster_receipt_json SET "${_cogmaster_receipt_json}"
+    installed_static_library path
+    "\"${LIBFUTURO_COGMASTER_ARCHIVE_RELATIVE_PATH}\"")
+  set(_cogmaster_configured_receipt
+    "${CMAKE_CURRENT_BINARY_DIR}/cogmaster-${LF_COGMASTER_TAG}-receipt.json")
+  file(WRITE "${_cogmaster_configured_receipt}"
+    "${_cogmaster_receipt_json}\n")
+  file(SHA256 "${_cogmaster_configured_receipt}"
+    LIBFUTURO_COGMASTER_RECEIPT_SHA256)
+else()
+  set(LIBFUTURO_COGMASTER_ENABLED FALSE)
+  foreach(_cogmaster_package_value IN ITEMS TAG COMMIT ARCHIVE_SHA256
+      LIBRARY_SHA256 LIBRARY_VERSION API_VERSION ABI_VERSION
+      BEHAVIOUR_REVISION STATE_VERSION ARCHIVE_RELATIVE_PATH
+      RECEIPT_RELATIVE_PATH LICENSE_RELATIVE_PATH NOTICES_RELATIVE_PATH
+      PROVENANCE_RELATIVE_PATH RECEIPT_SHA256)
+    set("LIBFUTURO_COGMASTER_${_cogmaster_package_value}" "")
+  endforeach()
+endif()
 set(LIBFUTURO_MUHTARI_CONFIGURED_API_REVISION
   "${LIBFUTURO_MUHTARI_PACKAGE_API_REVISION}" CACHE INTERNAL
   "Verified Muhtari API revision selected for this configured build" FORCE)
@@ -1197,7 +1252,7 @@ configure_package_config_file(
   "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfig.cmake"
   INSTALL_DESTINATION "${_libfuturo_cmake_dir}"
   PATH_VARS LIBFUTURO_NESTURBATOR_CMAKE_DIR LIBFUTURO_MUHTARI_CMAKE_DIR
-    LIBFUTURO_GABBABOY_CMAKE_DIR
+    LIBFUTURO_GABBABOY_CMAKE_DIR LIBFUTURO_COGMASTER_PACKAGE_CMAKE_DIR
 )
 write_basic_package_version_file(
   "${CMAKE_CURRENT_BINARY_DIR}/libfuturoConfigVersion.cmake"
@@ -1224,6 +1279,21 @@ install(FILES
     "${nesturbator_SOURCE_DIR}/LICENSE"
     "${nesturbator_SOURCE_DIR}/THIRD-PARTY-NOTICES.md"
   DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/nesturbator")
+
+if(LIBFUTURO_ENABLE_COGMASTER)
+  install(FILES "${_cogmaster_extract}/lib/libcogmaster.a"
+    DESTINATION "${CMAKE_INSTALL_LIBDIR}")
+  install(FILES "${_cogmaster_configured_receipt}"
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/libfuturo/cogmaster"
+    RENAME "${LF_COGMASTER_TAG}.json")
+  # The default enabled install carries the same exact notices as the
+  # separately selectable lf_core_notices component below.
+  install(FILES
+      notices/cogmaster/LICENSE
+      notices/cogmaster/THIRD-PARTY-NOTICES.md
+      notices/cogmaster/PROVENANCE-NOTE.md
+    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/cogmaster")
+endif()
 
 if(LIBFUTURO_ENABLE_MUHTARI)
   set(_muhtari_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
@@ -1299,11 +1369,19 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_COGMASTER)
   target_compile_options(cogmaster_sms_source_consumer PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
   add_test(NAME cogmaster_sms_source COMMAND cogmaster_sms_source_consumer)
-  set_tests_properties(cogmaster_sms_source PROPERTIES TIMEOUT 30)
+  file(APPEND "${_required_tests}" "cogmaster_sms_source\n")
+  file(APPEND "${_required_targets}" "cogmaster_sms_source_consumer\n")
+  set_tests_properties(cogmaster_sms_source PROPERTIES
+    LABELS "cogmaster-profile"
+    TIMEOUT 30)
 
   add_test(NAME cogmaster_sms_oracle_controls
     COMMAND cogmaster_sms_source_consumer --oracle-controls)
-  set_tests_properties(cogmaster_sms_oracle_controls PROPERTIES TIMEOUT 30)
+  file(APPEND "${_required_tests}" "cogmaster_sms_oracle_controls\n")
+  file(APPEND "${_required_targets}" "cogmaster_sms_source_consumer\n")
+  set_tests_properties(cogmaster_sms_oracle_controls PROPERTIES
+    LABELS "cogmaster-profile"
+    TIMEOUT 30)
 
   add_library(libfuturo_cogmaster_version_mismatch STATIC
     src/synthetic.c
@@ -1350,7 +1428,24 @@ if(BUILD_TESTING AND LIBFUTURO_ENABLE_COGMASTER)
   target_compile_options(cogmaster_sms_reference PRIVATE
     -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
   add_test(NAME cogmaster_sms_reference COMMAND cogmaster_sms_reference)
-  set_tests_properties(cogmaster_sms_reference PROPERTIES TIMEOUT 30)
+  file(APPEND "${_required_tests}" "cogmaster_sms_reference\n")
+  file(APPEND "${_required_targets}" "cogmaster_sms_reference\n")
+  set_tests_properties(cogmaster_sms_reference PROPERTIES
+    LABELS "cogmaster-profile"
+    TIMEOUT 30)
+
+  add_test(NAME cogmaster_sms_relocated
+    COMMAND /bin/bash
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/installed-consumer/relocate-cogmaster.sh"
+      "${CMAKE_BINARY_DIR}")
+  file(APPEND "${_required_tests}" "cogmaster_sms_relocated\n")
+  file(APPEND "${_required_targets}" "libfuturo\n")
+  set_tests_properties(cogmaster_sms_relocated PROPERTIES
+    LABELS "cogmaster-profile;cogmaster-installed"
+    # The script's isolated-process supervisor stops at 480s, leaving 120s
+    # for install, report writing, and its bounded process-group cleanup.
+    TIMEOUT 600
+    RUN_SERIAL TRUE)
 endif()
 
 if(BUILD_TESTING AND NOT LIBFUTURO_ENABLE_COGMASTER)
@@ -2562,6 +2657,7 @@ add_test(
     "-DMUHTARI_REVISION=${_muhtari_verified_revision}"
     "-DMUHTARI_ARCHIVE=${_muhtari_archive_argument}"
     "-DLIBFUTURO_GABBABOY_ENABLED=${LIBFUTURO_ENABLE_GABBABOY}"
+    "-DLIBFUTURO_COGMASTER_ENABLED=${LIBFUTURO_ENABLE_COGMASTER}"
     "-DGABBABOY_SOURCE_DIR=${gabbaboy_SOURCE_DIR}"
     "-DGABBABOY_REVISION=${_gabbaboy_verified_revision}"
     "-DGABBABOY_ARCHIVE=${_gabbaboy_archive_argument}"
@@ -2576,9 +2672,18 @@ if(LIBFUTURO_ENABLE_GABBABOY)
 else()
   set(_instrumentation_expected_units 23)
 endif()
+set(_normal_libfuturo_expected_units 3)
+foreach(_normal_adapter_enabled IN ITEMS
+    LIBFUTURO_ENABLE_MUHTARI LIBFUTURO_ENABLE_GABBABOY
+    LIBFUTURO_ENABLE_COGMASTER)
+  if(${_normal_adapter_enabled})
+    math(EXPR _normal_libfuturo_expected_units
+      "${_normal_libfuturo_expected_units} + 1")
+  endif()
+endforeach()
 set_tests_properties(instrumentation_scope PROPERTIES
   PASS_REGULAR_EXPRESSION
-    "instrumentation_scope: controls=10 actual_units=${_instrumentation_expected_units} normal_archives=clean assertion-complete=true result=pass"
+    "instrumentation_scope: controls=10 actual_units=${_instrumentation_expected_units} normal_libfuturo_units=${_normal_libfuturo_expected_units} normal_archives=clean assertion-complete=true result=pass"
   # Ten isolated CMake negative-control runs plus archive inspection measured
   # 19.87 seconds locally but exceeded 30 seconds on a loaded CI runner.
   TIMEOUT 90
@@ -2634,6 +2739,7 @@ add_test(
   COMMAND "${CMAKE_COMMAND}"
     "-DMODE=install"
     "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+    "-DNOTICE_INSTALL_DATADIR=${CMAKE_INSTALL_DATADIR}"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckCorePins.cmake"
 )
 file(APPEND "${_required_tests}" "core_notices\n")

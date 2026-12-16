@@ -39,6 +39,15 @@ endif()
 if(NOT DEFINED EXPECTED_GABBABOY_ENABLED)
   set(EXPECTED_GABBABOY_ENABLED OFF)
 endif()
+if(NOT DEFINED EXPECTED_COGMASTER_ENABLED)
+  set(EXPECTED_COGMASTER_ENABLED OFF)
+endif()
+if(NOT DEFINED EXPECTED_INSTALL_LIBDIR OR EXPECTED_INSTALL_LIBDIR STREQUAL "")
+  set(EXPECTED_INSTALL_LIBDIR "lib")
+endif()
+if(NOT DEFINED EXPECTED_INSTALL_DATADIR OR EXPECTED_INSTALL_DATADIR STREQUAL "")
+  set(EXPECTED_INSTALL_DATADIR "share")
+endif()
 if(NOT DEFINED EXPECTED_GABBABOY_VERSION)
   if(EXPECTED_GABBABOY_ENABLED)
     set(EXPECTED_GABBABOY_VERSION "0.3.0")
@@ -55,6 +64,8 @@ if(NOT DEFINED EXPECTED_GABBABOY_SOURCE_REVISION)
   endif()
 endif()
 file(REAL_PATH "${EXPECTED_INSTALL_PREFIX}" _expected_prefix)
+set(_expected_libfuturo_config_dir
+  "${_expected_prefix}/${EXPECTED_INSTALL_LIBDIR}/cmake/libfuturo")
 
 # A package config must reject a same-named imported core selected from a
 # different installation before it exposes libfuturo's imported target.
@@ -73,7 +84,7 @@ if(DEFINED LIBFUTURO_PRELOADED_CORE_CONFLICT)
       message(FATAL_ERROR
         "Muhtari target conflict requires an enabled installed package")
     endif()
-    include("${_expected_prefix}/lib/cmake/nesturbator/nesturbatorConfig.cmake")
+    include("${_expected_prefix}/${EXPECTED_INSTALL_LIBDIR}/cmake/nesturbator/nesturbatorConfig.cmake")
     if(NOT TARGET nesturbator::nesturbator)
       message(FATAL_ERROR
         "could not preload the colocated Nesturbator target for Muhtari conflict control")
@@ -101,13 +112,24 @@ if(DEFINED LIBFUTURO_PRELOADED_CORE_CONFLICT)
         IMPORTED_CONFIGURATIONS DEBUG
         IMPORTED_LOCATION_DEBUG "${_foreign_core_archive}")
     endif()
+  elseif(LIBFUTURO_PRELOADED_CORE_CONFLICT STREQUAL "cogmaster")
+    if(NOT EXPECTED_COGMASTER_ENABLED)
+      message(FATAL_ERROR
+        "Cogmaster target conflict requires an enabled installed package")
+    endif()
+    set(_foreign_core_archive "${_foreign_core_dir}/libcogmaster.a")
+    file(WRITE "${_foreign_core_archive}" "foreign Cogmaster archive\n")
+    add_library(cogmaster::cogmaster STATIC IMPORTED GLOBAL)
+    set_target_properties(cogmaster::cogmaster PROPERTIES
+      IMPORTED_CONFIGURATIONS DEBUG
+      IMPORTED_LOCATION_DEBUG "${_foreign_core_archive}")
   else()
     message(FATAL_ERROR
       "unsupported preloaded core conflict '${LIBFUTURO_PRELOADED_CORE_CONFLICT}'")
   endif()
 
   find_package(libfuturo CONFIG QUIET
-    PATHS "${_expected_prefix}/lib/cmake/libfuturo"
+    PATHS "${_expected_libfuturo_config_dir}"
     NO_DEFAULT_PATH)
   if(libfuturo_FOUND)
     message(FATAL_ERROR
@@ -118,7 +140,9 @@ if(DEFINED LIBFUTURO_PRELOADED_CORE_CONFLICT)
     message(FATAL_ERROR
       "the ${LIBFUTURO_PRELOADED_CORE_CONFLICT} conflict was not rejected by the identity check: '${libfuturo_NOT_FOUND_MESSAGE}'")
   endif()
-  if(LIBFUTURO_PRELOADED_CORE_CONFLICT MATCHES "^gabbaboy-")
+  if(LIBFUTURO_PRELOADED_CORE_CONFLICT STREQUAL "cogmaster")
+    set(_expected_conflicting_target "cogmaster::cogmaster")
+  elseif(LIBFUTURO_PRELOADED_CORE_CONFLICT MATCHES "^gabbaboy-")
     set(_expected_conflicting_target "GabbaBoy::core")
   else()
     set(_expected_conflicting_target
@@ -146,10 +170,27 @@ if(DEFINED LIBFUTURO_FOREIGN_GABBABOY_DIR)
   set(GabbaBoy_DIR "${LIBFUTURO_FOREIGN_GABBABOY_DIR}")
 endif()
 
-find_package(libfuturo CONFIG REQUIRED
-  PATHS "${_expected_prefix}/lib/cmake/libfuturo"
-  NO_DEFAULT_PATH
-)
+if(DEFINED LIBFUTURO_EXPECTED_PACKAGE_REJECTION)
+  find_package(libfuturo CONFIG QUIET
+    PATHS "${_expected_libfuturo_config_dir}"
+    NO_DEFAULT_PATH)
+  if(libfuturo_FOUND)
+    message(FATAL_ERROR
+      "libfuturo accepted a mutated Cogmaster package input")
+  endif()
+  if(NOT libfuturo_NOT_FOUND_MESSAGE STREQUAL
+     LIBFUTURO_EXPECTED_PACKAGE_REJECTION)
+    message(FATAL_ERROR
+      "package mutation was rejected by the wrong check: '${libfuturo_NOT_FOUND_MESSAGE}', expected '${LIBFUTURO_EXPECTED_PACKAGE_REJECTION}'")
+  endif()
+  message(STATUS
+    "cogmaster_package_mutation: rejected='${LIBFUTURO_EXPECTED_PACKAGE_REJECTION}' result=pass")
+  return()
+else()
+  find_package(libfuturo CONFIG REQUIRED
+    PATHS "${_expected_libfuturo_config_dir}"
+    NO_DEFAULT_PATH)
+endif()
 
 if(NOT TARGET libfuturo::libfuturo OR NOT TARGET nesturbator::nesturbator)
   message(FATAL_ERROR "installed package did not provide both declared targets")
@@ -253,9 +294,9 @@ if(EXPECTED_MUHTARI_ENABLED)
   assert_under_prefix("${_muhtari_archive}" "Muhtari archive")
   assert_under_prefix("${_expected_prefix}/include/muhtari.h"
     "Muhtari public header")
-  assert_under_prefix("${_expected_prefix}/share/licenses/muhtari/LICENSE"
+  assert_under_prefix("${_expected_prefix}/${EXPECTED_INSTALL_DATADIR}/licenses/muhtari/LICENSE"
     "Muhtari license")
-  assert_under_prefix("${_expected_prefix}/share/licenses/muhtari/THIRD-PARTY-NOTICES.md"
+  assert_under_prefix("${_expected_prefix}/${EXPECTED_INSTALL_DATADIR}/licenses/muhtari/THIRD-PARTY-NOTICES.md"
     "Muhtari third-party notices")
   file(RELATIVE_PATH _muhtari_archive_relative "${_expected_prefix}"
     "${_muhtari_archive}")
@@ -264,7 +305,7 @@ if(EXPECTED_MUHTARI_ENABLED)
   file(RELATIVE_PATH _muhtari_version_config_relative "${_expected_prefix}"
     "${muhtari_DIR}/muhtariConfigVersion.cmake")
   set(_muhtari_resolution
-    "${_muhtari_resolution}muhtari-api=${muhtari_API_REVISION}\nmuhtari-version=${muhtari_VERSION}\nmuhtari-source=${muhtari_SOURCE_REVISION}\nmuhtari-archive=${_muhtari_archive_relative}\nmuhtari-config=${_muhtari_config_relative}\nmuhtari-version-config=${_muhtari_version_config_relative}\nmuhtari-header=include/muhtari.h\nmuhtari-license=share/licenses/muhtari/LICENSE\nmuhtari-notices=share/licenses/muhtari/THIRD-PARTY-NOTICES.md\n")
+    "${_muhtari_resolution}muhtari-api=${muhtari_API_REVISION}\nmuhtari-version=${muhtari_VERSION}\nmuhtari-source=${muhtari_SOURCE_REVISION}\nmuhtari-archive=${_muhtari_archive_relative}\nmuhtari-config=${_muhtari_config_relative}\nmuhtari-version-config=${_muhtari_version_config_relative}\nmuhtari-header=include/muhtari.h\nmuhtari-license=${EXPECTED_INSTALL_DATADIR}/licenses/muhtari/LICENSE\nmuhtari-notices=${EXPECTED_INSTALL_DATADIR}/licenses/muhtari/THIRD-PARTY-NOTICES.md\n")
 endif()
 
 set(_gabbaboy_resolution
@@ -293,9 +334,9 @@ if(EXPECTED_GABBABOY_ENABLED)
   assert_under_prefix("${_gabbaboy_archive}" "GabbaBoy archive")
   assert_under_prefix("${_expected_prefix}/include/gabbaboy/gabbaboy.h"
     "GabbaBoy public header")
-  assert_under_prefix("${_expected_prefix}/share/licenses/gabbaboy/LICENSE"
+  assert_under_prefix("${_expected_prefix}/${EXPECTED_INSTALL_DATADIR}/licenses/gabbaboy/LICENSE"
     "GabbaBoy license")
-  assert_under_prefix("${_expected_prefix}/share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md"
+  assert_under_prefix("${_expected_prefix}/${EXPECTED_INSTALL_DATADIR}/licenses/gabbaboy/THIRD_PARTY_NOTICES.md"
     "GabbaBoy third-party notices")
   file(RELATIVE_PATH _gabbaboy_archive_relative "${_expected_prefix}"
     "${_gabbaboy_archive}")
@@ -304,7 +345,72 @@ if(EXPECTED_GABBABOY_ENABLED)
   file(RELATIVE_PATH _gabbaboy_version_config_relative "${_expected_prefix}"
     "${GabbaBoy_DIR}/GabbaBoyConfigVersion.cmake")
   set(_gabbaboy_resolution
-    "${_gabbaboy_resolution}gabbaboy-version=${GabbaBoy_VERSION}\ngabbaboy-source=${GabbaBoy_SOURCE_REVISION}\ngabbaboy-archive=${_gabbaboy_archive_relative}\ngabbaboy-config=${_gabbaboy_config_relative}\ngabbaboy-version-config=${_gabbaboy_version_config_relative}\ngabbaboy-header=include/gabbaboy/gabbaboy.h\ngabbaboy-license=share/licenses/gabbaboy/LICENSE\ngabbaboy-notices=share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md\n")
+    "${_gabbaboy_resolution}gabbaboy-version=${GabbaBoy_VERSION}\ngabbaboy-source=${GabbaBoy_SOURCE_REVISION}\ngabbaboy-archive=${_gabbaboy_archive_relative}\ngabbaboy-config=${_gabbaboy_config_relative}\ngabbaboy-version-config=${_gabbaboy_version_config_relative}\ngabbaboy-header=include/gabbaboy/gabbaboy.h\ngabbaboy-license=${EXPECTED_INSTALL_DATADIR}/licenses/gabbaboy/LICENSE\ngabbaboy-notices=${EXPECTED_INSTALL_DATADIR}/licenses/gabbaboy/THIRD_PARTY_NOTICES.md\n")
+endif()
+
+set(_cogmaster_resolution
+  "cogmaster-enabled=${libfuturo_COGMASTER_ENABLED}\n")
+if(EXPECTED_COGMASTER_ENABLED)
+  if(NOT libfuturo_COGMASTER_ENABLED OR
+     NOT TARGET cogmaster::cogmaster OR NOT cogmaster_FOUND)
+    message(FATAL_ERROR
+      "installed package did not expose its enabled Cogmaster dependency")
+  endif()
+  if(NOT libfuturo_COGMASTER_TAG STREQUAL "v0.22.0" OR
+     NOT libfuturo_COGMASTER_COMMIT STREQUAL
+       "7a5bb696a76ed99ac884d094f76f92f6e4f2cd96" OR
+     NOT libfuturo_COGMASTER_ARCHIVE_SHA256 STREQUAL
+       "4ece1fe0075836b71c959ab405a2037282e7d086c47df2630db0ffbfca876b0c" OR
+     NOT libfuturo_COGMASTER_LIBRARY_SHA256 STREQUAL
+       "85923f8659e761db8bc2d42d96ead5a3373eddd00c566cab005c3a27ef96c16d" OR
+     NOT libfuturo_COGMASTER_LIBRARY_VERSION STREQUAL "0.22.0" OR
+     NOT libfuturo_COGMASTER_API_VERSION STREQUAL "16" OR
+     NOT libfuturo_COGMASTER_ABI_VERSION STREQUAL "1" OR
+     NOT libfuturo_COGMASTER_BEHAVIOUR_REVISION STREQUAL "22" OR
+     NOT libfuturo_COGMASTER_STATE_VERSION STREQUAL "19")
+    message(FATAL_ERROR
+      "installed Cogmaster release identity differs from the selected pin")
+  endif()
+  imported_location(cogmaster::cogmaster _cogmaster_archive)
+  assert_under_prefix("${_cogmaster_archive}" "Cogmaster archive")
+  file(SHA256 "${_cogmaster_archive}" _cogmaster_archive_sha256)
+  if(NOT _cogmaster_archive_sha256 STREQUAL
+     libfuturo_COGMASTER_LIBRARY_SHA256)
+    message(FATAL_ERROR
+      "installed Cogmaster archive differs from the exported digest")
+  endif()
+  foreach(_cogmaster_file IN ITEMS
+      "${_expected_prefix}/${libfuturo_COGMASTER_RECEIPT_RELATIVE_PATH}"
+      "${_expected_prefix}/${libfuturo_COGMASTER_LICENSE_RELATIVE_PATH}"
+      "${_expected_prefix}/${libfuturo_COGMASTER_NOTICES_RELATIVE_PATH}"
+      "${_expected_prefix}/${libfuturo_COGMASTER_PROVENANCE_RELATIVE_PATH}")
+    assert_under_prefix("${_cogmaster_file}" "Cogmaster identity or notice")
+  endforeach()
+  file(SHA256
+    "${_expected_prefix}/${libfuturo_COGMASTER_RECEIPT_RELATIVE_PATH}"
+    _cogmaster_receipt_sha256)
+  if(NOT _cogmaster_receipt_sha256 STREQUAL
+     libfuturo_COGMASTER_RECEIPT_SHA256)
+    message(FATAL_ERROR "installed Cogmaster receipt digest differs")
+  endif()
+  file(READ
+    "${_expected_prefix}/${libfuturo_COGMASTER_RECEIPT_RELATIVE_PATH}"
+    _cogmaster_receipt_json)
+  string(JSON _cogmaster_receipt_library_path GET
+    "${_cogmaster_receipt_json}" installed_static_library path)
+  if(NOT _cogmaster_receipt_library_path STREQUAL
+     libfuturo_COGMASTER_ARCHIVE_RELATIVE_PATH)
+    message(FATAL_ERROR
+      "installed Cogmaster receipt library path differs from the package layout")
+  endif()
+  file(RELATIVE_PATH _cogmaster_archive_relative "${_expected_prefix}"
+    "${_cogmaster_archive}")
+  set(_cogmaster_resolution
+    "${_cogmaster_resolution}cogmaster-tag=${libfuturo_COGMASTER_TAG}\ncogmaster-commit=${libfuturo_COGMASTER_COMMIT}\ncogmaster-library=${_cogmaster_archive_relative}\ncogmaster-library-sha256=${_cogmaster_archive_sha256}\ncogmaster-receipt-sha256=${_cogmaster_receipt_sha256}\ncogmaster-notices=3\n")
+elseif(libfuturo_COGMASTER_ENABLED OR TARGET cogmaster::cogmaster OR
+       cogmaster_FOUND)
+  message(FATAL_ERROR
+    "disabled installed package exposed a Cogmaster profile or dependency")
 endif()
 
 get_target_property(_public_includes libfuturo::libfuturo
@@ -336,7 +442,27 @@ file(WRITE "${CMAKE_BINARY_DIR}/package-resolution.txt"
   "nesturbator-config=${_nesturbator_config_relative}\n"
   "public-include=${_public_include_relative}\n"
   "${_muhtari_resolution}"
-  "${_gabbaboy_resolution}")
+  "${_gabbaboy_resolution}"
+  "${_cogmaster_resolution}")
+
+option(LIBFUTURO_COGMASTER_SMS_ONLY
+  "Build only the public relocated Cogmaster SMS proof" OFF)
+if(LIBFUTURO_COGMASTER_SMS_ONLY)
+  if(NOT EXPECTED_COGMASTER_ENABLED)
+    message(FATAL_ERROR
+      "Cogmaster SMS consumer requires EXPECTED_COGMASTER_ENABLED=ON")
+  endif()
+  add_executable(cogmaster_sms_consumer cogmaster_sms.c sha256.c)
+  target_link_libraries(cogmaster_sms_consumer PRIVATE libfuturo::libfuturo)
+  target_compile_options(cogmaster_sms_consumer PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wshadow -UNDEBUG)
+  add_test(NAME cogmaster_sms_installed COMMAND cogmaster_sms_consumer)
+  add_test(NAME cogmaster_sms_installed_oracle_controls
+    COMMAND cogmaster_sms_consumer --oracle-controls)
+  set_tests_properties(cogmaster_sms_installed
+    cogmaster_sms_installed_oracle_controls PROPERTIES TIMEOUT 60)
+  return()
+endif()
 
 option(LIBFUTURO_CONSUMER_PACKAGE_ONLY
   "Build only a small public package-boundary consumer" OFF)
@@ -354,15 +480,23 @@ if(LIBFUTURO_CONSUMER_PACKAGE_ONLY)
     message(FATAL_ERROR
       "default installed package exposed a GabbaBoy target or profile")
   endif()
+  if(EXPECTED_COGMASTER_ENABLED OR libfuturo_COGMASTER_ENABLED OR
+     TARGET cogmaster::cogmaster OR cogmaster_FOUND)
+    message(FATAL_ERROR
+      "default installed package exposed a Cogmaster target or profile")
+  endif()
   foreach(_forbidden IN ITEMS
       "${_expected_prefix}/include/muhtari.h"
-      "${_expected_prefix}/lib/libmuhtari.a"
-      "${_expected_prefix}/lib/cmake/muhtari"
-      "${_expected_prefix}/share/licenses/muhtari"
+      "${_expected_prefix}/${EXPECTED_INSTALL_LIBDIR}/libmuhtari.a"
+      "${_expected_prefix}/${EXPECTED_INSTALL_LIBDIR}/cmake/muhtari"
+      "${_expected_prefix}/${EXPECTED_INSTALL_DATADIR}/licenses/muhtari"
       "${_expected_prefix}/include/gabbaboy/gabbaboy.h"
-      "${_expected_prefix}/lib/libgabbaboy_core.a"
-      "${_expected_prefix}/lib/cmake/GabbaBoy"
-      "${_expected_prefix}/share/licenses/gabbaboy")
+      "${_expected_prefix}/${EXPECTED_INSTALL_LIBDIR}/libgabbaboy_core.a"
+      "${_expected_prefix}/${EXPECTED_INSTALL_LIBDIR}/cmake/GabbaBoy"
+      "${_expected_prefix}/${EXPECTED_INSTALL_DATADIR}/licenses/gabbaboy"
+      "${_expected_prefix}/${EXPECTED_INSTALL_LIBDIR}/libcogmaster.a"
+      "${_expected_prefix}/${EXPECTED_INSTALL_DATADIR}/libfuturo/cogmaster"
+      "${_expected_prefix}/${EXPECTED_INSTALL_DATADIR}/licenses/cogmaster")
     if(EXISTS "${_forbidden}")
       message(FATAL_ERROR
         "default installed package contains an optional core artifact: ${_forbidden}")
@@ -370,7 +504,7 @@ if(LIBFUTURO_CONSUMER_PACKAGE_ONLY)
   endforeach()
   get_target_property(_base_link_requirements libfuturo::libfuturo
     INTERFACE_LINK_LIBRARIES)
-  if(_base_link_requirements MATCHES "[Mm]uhtari|[Gg]abba[Bb]oy")
+  if(_base_link_requirements MATCHES "[Mm]uhtari|[Gg]abba[Bb]oy|[Cc]ogmaster")
     message(FATAL_ERROR
       "default installed package links an optional core dependency: ${_base_link_requirements}")
   endif()

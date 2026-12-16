@@ -225,6 +225,10 @@ function(check_fixture_scope)
     assert_unit_record("${_fixture_json}" "${_fixture_count}"
       "${_target}" "${_source}" "${PROJECT_SOURCE_DIR}" TRUE)
   endforeach()
+  if(LIBFUTURO_COGMASTER_ENABLED)
+    assert_unit_record("${_fixture_json}" "${_fixture_count}" libfuturo
+      src/cogmaster_adapter.c "${PROJECT_SOURCE_DIR}" FALSE)
+  endif()
   assert_no_normal_compile_sanitizers("${_fixture_json}" "${_fixture_count}")
 endfunction()
 
@@ -317,6 +321,12 @@ function(write_fixture case_name output_directory)
   make_fixture_record("${_directory}" libfuturo
     "${_project_root}" src/sha256.c libfuturo "${_normal_flags}" _record)
   list(APPEND _records "${_record}")
+  if(LIBFUTURO_COGMASTER_ENABLED)
+    make_fixture_record("${_directory}" libfuturo
+      "${_project_root}" src/cogmaster_adapter.c libfuturo
+      "${_normal_flags}" _record)
+    list(APPEND _records "${_record}")
+  endif()
 
   set(_compile_database "[\n")
   if(NOT case_name STREQUAL "empty_evidence")
@@ -394,7 +404,8 @@ function(run_actual)
       BUILD_DIR SCOPE_OUTPUT LIBFUTURO_ARCHIVE NESTURBATOR_ARCHIVE
       INSTRUMENTED_ARCHIVE NM_TOOL CORPUS_LINK_COMMAND CORPUS_EXECUTABLE
       NESTURBATOR_REVISION COMPILER_ID COMPILER_VERSION TARGET_PROFILE
-      LIBFUTURO_MUHTARI_ENABLED LIBFUTURO_GABBABOY_ENABLED)
+      LIBFUTURO_MUHTARI_ENABLED LIBFUTURO_GABBABOY_ENABLED
+      LIBFUTURO_COGMASTER_ENABLED)
     if(NOT DEFINED ${_required} OR "${${_required}}" STREQUAL "")
       scope_fail("actual mode is missing required input ${_required}")
     endif()
@@ -533,6 +544,11 @@ function(run_actual)
       libfuturo src/gabbaboy_adapter.c "${PROJECT_SOURCE_DIR}" FALSE)
     math(EXPR _libfuturo_units "${_libfuturo_units} + 1")
   endif()
+  if(LIBFUTURO_COGMASTER_ENABLED)
+    assert_unit_record("${_json}" "${_record_count}" libfuturo
+      src/cogmaster_adapter.c "${PROJECT_SOURCE_DIR}" FALSE)
+    math(EXPR _libfuturo_units "${_libfuturo_units} + 1")
+  endif()
   assert_target_record_count("${_json}" "${_record_count}" libfuturo
     "${_libfuturo_units}")
   assert_no_normal_compile_sanitizers("${_json}" "${_record_count}")
@@ -662,6 +678,10 @@ function(run_actual)
     "normal_downstream_link=retained relocated-consumer save/restart gate\n"
     "limitations=selected exact pin and local target profile only; no fuzzing or other-platform qualification\n"
   )
+  if(LIBFUTURO_COGMASTER_ENABLED)
+    string(APPEND _evidence
+      "normal_cogmaster_adapter=libfuturo:src/cogmaster_adapter.c sanitizer_flags=none\n")
+  endif()
   if(LIBFUTURO_GABBABOY_ENABLED)
     string(REPLACE
       "source_origin=https://github.com/szTheory/nesturbator.git\n"
@@ -711,7 +731,7 @@ function(run_actual)
   endif()
   file(WRITE "${SCOPE_OUTPUT}" "${_evidence}")
   message(STATUS
-    "instrumentation_scope: controls=10 actual_units=${_actual_unit_count} normal_archives=clean assertion-complete=true result=pass")
+    "instrumentation_scope: controls=10 actual_units=${_actual_unit_count} normal_libfuturo_units=${_libfuturo_units} normal_archives=clean assertion-complete=true result=pass")
 endfunction()
 
 if(NOT DEFINED MODE OR MODE STREQUAL "")

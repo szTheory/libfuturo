@@ -1,11 +1,13 @@
 # Core pins: Cogmaster and Genewhip
 
-LibFuturo pins two upstream cores by exact identity before any adapter exists.
-Phases 24 and 26 consume these values to fetch, verify and link them, and fail
-closed on a mismatch. No adapter, enable option or fixture exists yet.
+LibFuturo pins Cogmaster and Genewhip by exact identity. Phase 24 consumes the
+Cogmaster pin for the enabled SMS II profile; Phase 26 consumes the Genewhip
+pin for Genesis. Both acquisition routes verify the release bytes and fail
+closed on a mismatch.
 
-Pin data lives in `cmake/CorePins.cmake` (data only). It is deliberately not part
-of the build fingerprint: it is pin data, not a core input.
+Pin values live in `cmake/CorePins.cmake` (data only). When a profile is enabled,
+its pin, installed archive, receipt and notices contribute to the LibFuturo
+build identity because they determine the shipped package.
 
 | Core | Tag | Source commit | Archive | Archive sha256 |
 |------|-----|---------------|---------|----------------|
@@ -19,11 +21,14 @@ asset, pinned by digest, so LibFuturo authors no receipt for it.
 
 ## What "archive digest" means
 
-The requirement is ambiguous. LibFuturo pins the macOS arm64 release archive each
-adapter will link, because those are the bytes the adapters consume. The release
-`SHA256SUMS` digest is recorded too. GitHub's generated source tarball is not
-stable-digested upstream and is not needed: the commit pins source. The
-maintainer may veto this interpretation.
+LibFuturo pins the macOS arm64 release archive each adapter will link, because
+those are the bytes the adapters consume. The release `SHA256SUMS` digest is
+recorded too. GitHub's generated source tarball is not stable-digested upstream
+and is not needed: the commit pins source.
+
+The enabled Cogmaster package pins the extracted static library separately from
+the ZIP container: `lib/libcogmaster.a` has SHA-256
+`85923f8659e761db8bc2d42d96ead5a3373eddd00c566cab005c3a27ef96c16d`.
 
 ## The Cogmaster receipt
 
@@ -38,7 +43,7 @@ grep.
 
 ## What is checked, and the limit
 
-Three required tests run offline in `./scripts/check.sh`:
+The offline core identity tests run in `./scripts/check.sh`:
 
 - `core_pins`: formats of every pinned value, the receipt against the pins, and
   the shipped notice digests.
@@ -47,6 +52,10 @@ Three required tests run offline in `./scripts/check.sh`:
   mutations), each with its own failure message.
 - `core_notices`: a staged install of the `lf_core_notices` component into a
   scratch prefix, six files, pinned digests, license anchors, two controls.
+- `cogmaster_sms_source`, `cogmaster_sms_reference`,
+  `cogmaster_sms_oracle_controls`, and `cogmaster_sms_relocated`: the generated
+  SMS fixture, independent upstream observations, three oracle mutations, and
+  the same public suite through the moved installed package.
 
 These prove internal consistency and rejection of wrong values. They do not
 prove upstream bytes. Only `scripts/verify-core-pins-online.sh` (manual, needs
@@ -66,10 +75,10 @@ acquisition steps do. A scheduled pin-drift canary is deferred.
 `notices/cogmaster/` and `notices/genewhip/` hold the upstream MIT, emu2413 MIT
 and ymfm BSD-3-Clause texts byte-for-byte, plus the LibFuturo-authored
 `notices/cogmaster/PROVENANCE-NOTE.md`. They install to
-`share/licenses/<core>` through the `lf_core_notices` component, which is
-`EXCLUDE_FROM_ALL`, so a default install is unchanged and today's artifacts do
-not claim cores that are not linked. Phases 24 and 26 attach the component to the
-real packages.
+`share/licenses/<core>` through the `lf_core_notices` component, which remains
+available for its independent notice check. An enabled Cogmaster install also
+includes its three notices in the ordinary default install beside the colocated
+archive and receipt. Disabled installs remain independent of Cogmaster.
 
 ## Assumption A1 (unconfirmed)
 

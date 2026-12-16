@@ -13,6 +13,10 @@
     "size_bytes": 146692,
     "sha256": "4ece1fe0075836b71c959ab405a2037282e7d086c47df2630db0ffbfca876b0c"
   },
+  "installed_static_library": {
+    "path": "lib/libcogmaster.a",
+    "sha256": "85923f8659e761db8bc2d42d96ead5a3373eddd00c566cab005c3a27ef96c16d"
+  },
   "checksums_asset_sha256": "259cc679d66783d7bff4acb33d6b72ab6ba5f1e6d9749dbc72d208c3e73236d9",
   "version_tuple": {
     "library": "0.22.0",

@@ -9,7 +9,11 @@
 #
 # "Archive" means the macOS arm64 release archive each adapter will link.
 
-# Cogmaster (szTheory/cogmaster), release page:
+# Cogmaster (szTheory/cogmaster), release page. When enabled, the real install
+# carries the exact extracted static archive, release receipt and three
+# byte-pinned notices. The archive hash binds the installed derivative as well
+# as the ZIP digest binding its upstream container. Cogmaster acquisition and
+# its full runtime tuple are included in the build identity.
 #   https://github.com/szTheory/cogmaster/releases/tag/v0.22.0
 # Not a pre-release. Tag is lightweight. Values verified 2026-12-15.
 set(LF_COGMASTER_TAG "v0.22.0")
@@ -18,6 +22,8 @@ set(LF_COGMASTER_ARCHIVE_NAME "cogmaster-library-macos-arm64.zip")
 set(LF_COGMASTER_ARCHIVE_SIZE "146692")
 set(LF_COGMASTER_ARCHIVE_SHA256
   "4ece1fe0075836b71c959ab405a2037282e7d086c47df2630db0ffbfca876b0c")
+set(LF_COGMASTER_LIBRARY_SHA256
+  "85923f8659e761db8bc2d42d96ead5a3373eddd00c566cab005c3a27ef96c16d")
 set(LF_COGMASTER_CHECKSUMS_SHA256
   "259cc679d66783d7bff4acb33d6b72ab6ba5f1e6d9749dbc72d208c3e73236d9")
 # Observed by a runtime probe of cogmaster_get_versions (scripts/cogmaster-version-probe.c).
