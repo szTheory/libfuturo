@@ -80,6 +80,8 @@ typedef NS_ENUM(NSUInteger, LFCoreWaveAdmissionStep) {
   LFCoreWaveAdmissionStepGenesisSRAMReady,
 };
 
+static const NSUInteger LFCoreWaveActionWaitingForSelection = 13U;
+
 static uint64_t lf_core_wave_test_now_ns(void) {
   struct timespec now = {0, 0};
   if (clock_gettime(CLOCK_MONOTONIC, &now) != 0 || now.tv_sec < 0 ||
@@ -2553,6 +2555,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   NSUInteger _testCoreWavePauseAdvanceBaseline;
   uint64_t _testCoreWaveDeadlineNS;
   uint64_t _testCoreWaveFocusDeadlineNS;
+  uint64_t _testCoreWavePreviousSelectionGeneration;
   uint64_t _testCoreWaveResetGeneration;
   NSUInteger _testCoreWaveResetAdvanceBaseline;
   uint64_t _testCoreWavePauseStableSinceNS;
@@ -4389,7 +4392,9 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         lf_append_test_progress(
             @"core-wave-admission: hard-reset=profile,configuration,content,presentation-preserved result=pass\n");
       } else if (strongSelf->_testCoreWaveActionStep == 0U &&
-                 !strongSelf->_testCoreWaveCaptureRequested) {
+                 !strongSelf->_testCoreWaveCaptureRequested &&
+                 frame.generation !=
+                     strongSelf->_testCoreWavePreviousSelectionGeneration) {
         if (![strongSelf verifyCoreWavePresentationForSession:presentedSession
                                                         frame:frame]) {
           [strongSelf failCoreWaveAdmission:@"profile-presentation-contract"];
@@ -6615,7 +6620,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         _testCoreWaveResetSession = _session;
         _testCoreWaveResetGeneration = _activeGeneration;
         _testCoreWaveSystemIndex = 1U;
-        _testCoreWaveActionStep = 13U;
+        _testCoreWaveActionStep = LFCoreWaveActionWaitingForSelection;
         lf_append_test_progress(
             @"core-wave-admission: replacement-open=started\n");
         [self openContent:nil];
@@ -6623,8 +6628,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       case 1U:
         _testCoreWaveSystemIndex = 2U;
         _testCoreWaveStep = LFCoreWaveAdmissionStepGenesisLinearReady;
-        _testCoreWaveActionStep = 0U;
-        _testCoreWaveCaptureRequested = NO;
+        _testCoreWaveActionStep = LFCoreWaveActionWaitingForSelection;
         [self openContent:nil];
         break;
 #if defined(LF_HOST_CORE_WAVE)
@@ -6638,8 +6642,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         }
         _testCoreWaveSystemIndex = 3U;
         _testCoreWaveStep = LFCoreWaveAdmissionStepGenesisSRAMReady;
-        _testCoreWaveActionStep = 0U;
-        _testCoreWaveCaptureRequested = NO;
+        _testCoreWaveActionStep = LFCoreWaveActionWaitingForSelection;
         [self openContent:nil];
         break;
       }
@@ -14127,7 +14130,6 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         _testCoreWaveAwaitingReplacementCancel = NO;
         _testCoreWaveStep = LFCoreWaveAdmissionStepGGReady;
         _testCoreWaveSystemIndex = 1U;
-        _testCoreWaveActionStep = 0U;
         lf_append_test_progress(preserved
             ? @"core-wave-admission: replacement-cancel=session,frame,focus=preserved\n"
             : @"core-wave-admission: replacement-cancel=failed\n");
@@ -14291,6 +14293,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
     if ([selectedURL.path isEqualToString:self.testCoreWaveInvalidPath]) {
       _testCoreWaveStep = LFCoreWaveAdmissionStepInvalidAlert;
     } else {
+      // The old game can still present while replacement is being prepared.
+      _testCoreWavePreviousSelectionGeneration = _activeGeneration;
       _testCoreWaveCaptureRequested = NO;
       _testCoreWaveActionStep = 0U;
       _testCoreWaveAudioFrameValid = NO;
