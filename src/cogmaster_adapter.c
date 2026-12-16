@@ -55,7 +55,7 @@
 #define LF_COGMASTER_NATIVE_FRAME_BYTES \
   ((size_t)LF_COGMASTER_VIDEO_WIDTH * \
    (size_t)LF_COGMASTER_MAX_FIELD_HEIGHT * sizeof(uint16_t))
-#define LF_COGMASTER_INPUT_MASK UINT32_C(0xFF)
+#define LF_COGMASTER_INPUT_MASK UINT32_C(0x0003F3F3)
 
 static const char k_cogmaster_sms_profile_id[] = "cogmaster-sms-ntsc-v1";
 static const char k_cogmaster_sms_configuration_id[] =
@@ -155,6 +155,8 @@ static int info_matches_configuration(const cogmaster_info *info) {
          info->machine == COGMASTER_MACHINE_SMS2 &&
          info->region == COGMASTER_REGION_EXPORT &&
          info->tv == COGMASTER_TV_NTSC &&
+         info->fps_num == UINT32_C(1640625) &&
+         info->fps_den == UINT32_C(27379) &&
          info->video_mode == COGMASTER_VIDEO_SMS &&
          info->fm == COGMASTER_FM_OFF && info->audio_channels == 1U;
 }
@@ -243,24 +245,24 @@ static uint8_t expand_rgb444(uint16_t value, unsigned int shift) {
   return (uint8_t)(nibble * UINT8_C(17));
 }
 
-static uint32_t map_input_buttons(uint32_t buttons) {
+static uint32_t map_input_port(uint32_t buttons, unsigned int source_shift) {
   uint32_t mapped = 0U;
-  if ((buttons & UINT32_C(0x01)) != 0U) {
+  if ((buttons & (UINT32_C(1) << source_shift)) != 0U) {
     mapped |= UINT32_C(1) << 4U;
   }
-  if ((buttons & UINT32_C(0x02)) != 0U) {
+  if ((buttons & (UINT32_C(1) << (source_shift + 1U))) != 0U) {
     mapped |= UINT32_C(1) << 5U;
   }
-  if ((buttons & UINT32_C(0x10)) != 0U) {
+  if ((buttons & (UINT32_C(1) << (source_shift + 4U))) != 0U) {
     mapped |= UINT32_C(1) << 0U;
   }
-  if ((buttons & UINT32_C(0x20)) != 0U) {
+  if ((buttons & (UINT32_C(1) << (source_shift + 5U))) != 0U) {
     mapped |= UINT32_C(1) << 1U;
   }
-  if ((buttons & UINT32_C(0x40)) != 0U) {
+  if ((buttons & (UINT32_C(1) << (source_shift + 6U))) != 0U) {
     mapped |= UINT32_C(1) << 2U;
   }
-  if ((buttons & UINT32_C(0x80)) != 0U) {
+  if ((buttons & (UINT32_C(1) << (source_shift + 7U))) != 0U) {
     mapped |= UINT32_C(1) << 3U;
   }
   return mapped;
@@ -321,8 +323,8 @@ lf_status lf_cogmaster_query_profile(const char *profile_id,
       .media_extent_bytes = 0U,
       .max_content_bytes = LF_COGMASTER_MAX_CONTENT_BYTES,
       .effective_configuration_id = k_cogmaster_sms_configuration_id,
-      .frame_rate_numerator = UINT32_C(10738636),
-      .frame_rate_denominator = UINT32_C(179208),
+      .frame_rate_numerator = UINT32_C(1640625),
+      .frame_rate_denominator = UINT32_C(27379),
   };
   return LF_OK;
 }
@@ -562,13 +564,22 @@ lf_status lf_cogmaster_advance(lf_cogmaster_state *state,
   if (core_status != COGMASTER_STATUS_OK) {
     return map_cogmaster_status(core_status);
   }
+  if ((state->pending_buttons & (UINT32_C(1) << 16U)) != 0U &&
+      (state->delivered_buttons & (UINT32_C(1) << 16U)) == 0U) {
+    core_status = cogmaster_reset(state->core, COGMASTER_RESET_SOFT);
+    if (core_status != COGMASTER_STATUS_OK) {
+      return restore_after_refusal(state, map_cogmaster_status(core_status));
+    }
+  }
   input.size = (uint32_t)sizeof(input);
-  input.p1 = map_input_buttons(state->pending_buttons);
-  input.pause = (state->pending_buttons & UINT32_C(0x08)) != 0U ? 1U : 0U;
-  input.reset = (state->pending_buttons & UINT32_C(0x04)) != 0U ? 1U : 0U;
+  input.p1 = map_input_port(state->pending_buttons, 0U);
+  input.p2 = map_input_port(state->pending_buttons, 8U);
+  input.pause = (state->pending_buttons & (UINT32_C(1) << 17U)) != 0U
+                    ? 1U
+                    : 0U;
   core_status = cogmaster_set_input(state->core, &input);
   if (core_status != COGMASTER_STATUS_OK) {
-    return map_cogmaster_status(core_status);
+    return restore_after_refusal(state, map_cogmaster_status(core_status));
   }
   core_result.size = (uint32_t)sizeof(core_result);
   core_status = cogmaster_run_frame(state->core, &core_result);
