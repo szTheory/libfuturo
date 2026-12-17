@@ -432,7 +432,7 @@ function(run_actual)
       endif()
     endforeach()
     if(NOT GABBABOY_REVISION STREQUAL
-       "a3f3390451f9a893aa47475f15a722ada86daaa6")
+       "c2a32389046334deaa2b3004b0bf1e2268777510")
       scope_fail("verified GabbaBoy source pin does not match the approved revision")
     endif()
   endif()

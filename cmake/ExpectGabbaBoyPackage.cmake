@@ -85,8 +85,8 @@ function(configure_consumer label prefix build)
     "-DEXPECTED_MUHTARI_SOURCE_REVISION=${_package_muhtari_SOURCE_REVISION}"
     -DEXPECTED_GABBABOY_ENABLED=ON
     ${_enabled_core_expectations}
-    -DEXPECTED_GABBABOY_VERSION=0.3.0
-    -DEXPECTED_GABBABOY_SOURCE_REVISION=a3f3390451f9a893aa47475f15a722ada86daaa6
+    -DEXPECTED_GABBABOY_VERSION=0.5.0
+    -DEXPECTED_GABBABOY_SOURCE_REVISION=c2a32389046334deaa2b3004b0bf1e2268777510
     -DLIBFUTURO_CONSUMER_GABBABOY_ONLY=ON
     "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
     "-DCMAKE_OSX_ARCHITECTURES=${PACKAGE_OSX_ARCHITECTURES}"
@@ -340,8 +340,8 @@ foreach(_missing IN ITEMS archive config)
     "-DEXPECTED_MUHTARI_SOURCE_REVISION=${_package_muhtari_SOURCE_REVISION}"
     -DEXPECTED_GABBABOY_ENABLED=ON
     ${_enabled_core_expectations}
-    -DEXPECTED_GABBABOY_VERSION=0.3.0
-    -DEXPECTED_GABBABOY_SOURCE_REVISION=a3f3390451f9a893aa47475f15a722ada86daaa6
+    -DEXPECTED_GABBABOY_VERSION=0.5.0
+    -DEXPECTED_GABBABOY_SOURCE_REVISION=c2a32389046334deaa2b3004b0bf1e2268777510
     -DLIBFUTURO_CONSUMER_GABBABOY_ONLY=ON
     "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
     "-DCMAKE_OSX_ARCHITECTURES=${PACKAGE_OSX_ARCHITECTURES}"
@@ -425,7 +425,7 @@ endfunction()
 configure_tampered_source(origin
   "Expected gabbaboy public origin" origin)
 configure_tampered_source(revision
-  "Expected gabbaboy a3f3390451f9a893aa47475f15a722ada86daaa6" revision)
+  "Expected gabbaboy c2a32389046334deaa2b3004b0bf1e2268777510" revision)
 configure_tampered_source(worktree
   "Pinned gabbaboy source must be clean" worktree)
 

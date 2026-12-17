@@ -90,7 +90,7 @@ muhtari=$(git -C /run/work/sdk-build/_deps/muhtari-src rev-parse HEAD)
 gabbaboy=$(git -C /run/work/sdk-build/_deps/gabbaboy-src rev-parse HEAD)
 nesturbator=$(git -C /run/work/sdk-build/_deps/nesturbator-src rev-parse HEAD)
 test "$muhtari" = d5fd241e3f4d701d73867cc2e465c56a6fe6793d
-test "$gabbaboy" = a3f3390451f9a893aa47475f15a722ada86daaa6
+test "$gabbaboy" = c2a32389046334deaa2b3004b0bf1e2268777510
 test "$nesturbator" = 2338608ab184f040620a30d17756f5e06a42d4e3
 test -f /run/work/moved-sdk-player/share/licenses/nesturbator/LICENSE
 test -f /run/work/moved-sdk-player/share/licenses/nesturbator/THIRD-PARTY-NOTICES.md
@@ -101,7 +101,7 @@ cmake -S /workspace/tests/installed-consumer -B /run/work/player-consumer-build 
   -DEXPECTED_MUHTARI_ENABLED=ON -DEXPECTED_MUHTARI_API_REVISION=7 \
   -DEXPECTED_MUHTARI_VERSION=0.10.0 \
   -DEXPECTED_MUHTARI_SOURCE_REVISION="$muhtari" \
-  -DEXPECTED_GABBABOY_ENABLED=ON -DEXPECTED_GABBABOY_VERSION=0.3.0 \
+  -DEXPECTED_GABBABOY_ENABLED=ON -DEXPECTED_GABBABOY_VERSION=0.5.0 \
   -DEXPECTED_GABBABOY_SOURCE_REVISION="$gabbaboy" \
   > /run/work/linux-player-consumer-configure.log 2>&1 || {
     tail -100 /run/work/linux-player-consumer-configure.log

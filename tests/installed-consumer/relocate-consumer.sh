@@ -101,7 +101,7 @@ case "$EXPECTED_MUHTARI_API_REVISION:$EXPECTED_MUHTARI_VERSION:$EXPECTED_MUHTARI
     ;;
 esac
 if [ "$EXPECTED_GABBABOY_VERSION:$EXPECTED_GABBABOY_COMMIT" != \
-     '0.3.0:a3f3390451f9a893aa47475f15a722ada86daaa6' ]; then
+     '0.5.0:c2a32389046334deaa2b3004b0bf1e2268777510' ]; then
   echo 'relocation consumer: configured GabbaBoy version/source tuple is unsupported' >&2
   exit 1
 fi

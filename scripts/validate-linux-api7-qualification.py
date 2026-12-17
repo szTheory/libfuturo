@@ -61,8 +61,8 @@ EXPECTED = {
         "profile": "gabbaboy-dmg-v1",
         "configuration": "gabbaboy-dmg-default",
         "core_origin": "https://github.com/szTheory/gabbaboy.git",
-        "core_version": "0.3.0",
-        "core_revision": "a3f3390451f9a893aa47475f15a722ada86daaa6",
+        "core_version": "0.5.0",
+        "core_revision": "c2a32389046334deaa2b3004b0bf1e2268777510",
         "fixture_bytes": 32768,
         "fixture_sources": (
             "tests/installed-consumer/gabbaboy_session.c",

@@ -81,9 +81,9 @@ if(NOT TARGET libfuturo::libfuturo OR
    NOT libfuturo_MUHTARI_SOURCE_REVISION STREQUAL
      "d5fd241e3f4d701d73867cc2e465c56a6fe6793d" OR
    NOT libfuturo_GABBABOY_ENABLED OR
-   NOT libfuturo_GABBABOY_VERSION STREQUAL "0.3.0" OR
+   NOT libfuturo_GABBABOY_VERSION STREQUAL "0.5.0" OR
    NOT libfuturo_GABBABOY_SOURCE_REVISION STREQUAL
-     "a3f3390451f9a893aa47475f15a722ada86daaa6")
+     "c2a32389046334deaa2b3004b0bf1e2268777510")
   message(FATAL_ERROR "Moved LibFuturo package does not contain the exact A78 and DMG pins")
 endif()
 

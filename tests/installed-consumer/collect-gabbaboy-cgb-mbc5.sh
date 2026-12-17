@@ -95,8 +95,8 @@ source_worktree=$(report_field source_worktree_fingerprint)
 printf '%s\n' "$source_commit" | grep -Eq '^[0-9a-f]{40}$' || fail 'source commit is malformed'
 printf '%s\n' "$source_worktree" | grep -Eq '^sha256:[0-9a-f]{64}$' || fail 'source fingerprint is malformed'
 [ "$(report_field core_origin)" = 'https://github.com/szTheory/gabbaboy.git' ] || fail 'core origin differs'
-[ "$(report_field core_version)" = '0.3.0' ] || fail 'core version differs'
-[ "$(report_field core_revision)" = 'a3f3390451f9a893aa47475f15a722ada86daaa6' ] || fail 'core revision differs'
+[ "$(report_field core_version)" = '0.5.0' ] || fail 'core version differs'
+[ "$(report_field core_revision)" = 'c2a32389046334deaa2b3004b0bf1e2268777510' ] || fail 'core revision differs'
 grep -Fqx 'isolation_stage=gabbaboy-downstream checked_paths=checkout,build,staging outside_read=passed,passed,passed child_read=denied,denied,denied availability=unavailable,unavailable,unavailable result=passed' "$report_tmp" ||
   fail 'checkout/build denial evidence is missing'
 

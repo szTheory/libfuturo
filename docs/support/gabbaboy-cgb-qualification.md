@@ -1,5 +1,8 @@
 # GabbaBoy CGB qualification evidence
 
+> Historical results, measured on the pin named below. Not re-run on GabbaBoy v0.5.0
+> (`c2a3238`); see [core pins](../core-pins.md) for the current pin.
+
 These are historical local macOS arm64 results for LibFuturo's public source and relocated installed consumers. All rows use generated fixtures and the GabbaBoy v0.3.0 core at `a3f3390451f9a893aa47475f15a722ada86daaa6`. The [CGB support record](gabbaboy-cgb-v1.md) defines the support scope, and the [fixture record](../../tests/fixtures/gabbaboy/README.md) identifies the fixture recipes and oracles.
 
 ## Phase 5 CGB playback

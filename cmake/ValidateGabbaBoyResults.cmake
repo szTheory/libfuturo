@@ -377,8 +377,8 @@ function(gabbaboy_validate_package_resolution resolution output_ok output_reason
     "muhtari-notices|share/licenses/muhtari/THIRD-PARTY-NOTICES.md"
     "gabbaboy-enabled|TRUE"
     "gabbaboy-config|lib/cmake/GabbaBoy/GabbaBoyConfig.cmake"
-    "gabbaboy-version|0.3.0"
-    "gabbaboy-source|a3f3390451f9a893aa47475f15a722ada86daaa6"
+    "gabbaboy-version|0.5.0"
+    "gabbaboy-source|c2a32389046334deaa2b3004b0bf1e2268777510"
     "gabbaboy-version-config|lib/cmake/GabbaBoy/GabbaBoyConfigVersion.cmake"
     "gabbaboy-header|include/gabbaboy/gabbaboy.h"
     "gabbaboy-license|share/licenses/gabbaboy/LICENSE"
@@ -755,8 +755,8 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       gabbaboy_source_cgb_mbc1_save_oracle_controls
       gabbaboy_cumulative_overflow)
     set(_markers
-      "gabbaboy_feasibility|public_av source=a3f3390451f9a893aa47475f15a722ada86daaa6"
-      "gabbaboy_source_session|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
+      "gabbaboy_feasibility|public_av source=c2a32389046334deaa2b3004b0bf1e2268777510"
+      "gabbaboy_source_session|gabbaboy_source_session: source=c2a32389046334deaa2b3004b0bf1e2268777510 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
       "gabbaboy_source_snapshot_replay|gabbaboy_source_snapshot_replay: capability=default,null unloaded=invalid frame=2,3 restore=continuation stop-ceiling=restorable media-generation=changed-once,identical-stable result=pass"
       "gabbaboy_source_snapshot_capture|gabbaboy_source_snapshot_capture: size=197880 native=197368 preadvance=empty-and-imported-media-self-restore bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass"
       "gabbaboy_source_snapshot_refusals|gabbaboy_source_snapshot_refusals: vectors=46 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass"
@@ -774,7 +774,7 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       "gabbaboy_source_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass"
       "gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected dmg=shade,channel,count,progress cgb=channel,mode,count,progress mismatches normal-exit=0 wrong-exit=1"
       "gabbaboy_source_battery_oracle_controls|gabbaboy_source_battery_oracle_controls: route=source wrong=progress,tail,identity ordinary-mismatch=1"
-      "gabbaboy_cgb_source_session|gabbaboy_cgb_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass"
+      "gabbaboy_cgb_source_session|gabbaboy_cgb_source_session: source=c2a32389046334deaa2b3004b0bf1e2268777510 profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass"
       "gabbaboy_cgb_source_stop_compat|gabbaboy_cgb_source_stop_compat: behavior=3 vblank-before-stop=zero-work buffers=unchanged result=pass"
       "gabbaboy_cgb_source_refusals|gabbaboy_cgb_source_refusals: modes=native,compat pgb,content,replacement,media,snapshot=pass result=pass"
       "gabbaboy_cgb_source_boundaries|gabbaboy_cgb_source_boundaries: video-stride=479,480 audio=1607,1608 extent=minus-one,exact overflow=multiply,add speed-switch=pass result=pass"
@@ -846,7 +846,7 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       gabbaboy_installed_cgb_mbc1_save_oracle_controls
       gabbaboy_installed_unsanitized_link)
     set(_markers
-      "gabbaboy_installed_session|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
+      "gabbaboy_installed_session|gabbaboy_source_session: source=c2a32389046334deaa2b3004b0bf1e2268777510 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
       "gabbaboy_installed_battery_media|gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass"
       "gabbaboy_installed_battery_refusals|gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass"
       "gabbaboy_installed_snapshot_replay|gabbaboy_source_snapshot_replay: capability=default,null unloaded=invalid frame=2,3 restore=continuation stop-ceiling=restorable media-generation=changed-once,identical-stable result=pass"
@@ -864,7 +864,7 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       "gabbaboy_installed_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass"
       "gabbaboy_installed_oracle_controls|gabbaboy_source_oracle_controls: detected dmg=shade,channel,count,progress cgb=channel,mode,count,progress mismatches normal-exit=0 wrong-exit=1"
       "gabbaboy_installed_battery_oracle_controls|gabbaboy_installed_battery_oracle_controls: route=installed wrong=progress,tail,identity ordinary-mismatch=1"
-      "gabbaboy_installed_cgb_session|gabbaboy_cgb_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass"
+      "gabbaboy_installed_cgb_session|gabbaboy_cgb_source_session: source=c2a32389046334deaa2b3004b0bf1e2268777510 profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass"
       "gabbaboy_installed_cgb_refusals|gabbaboy_cgb_source_refusals: modes=native,compat pgb,content,replacement,media,snapshot=pass result=pass"
       "gabbaboy_installed_cgb_boundaries|gabbaboy_cgb_source_boundaries: video-stride=479,480 audio=1607,1608 extent=minus-one,exact overflow=multiply,add speed-switch=pass result=pass"
       "gabbaboy_installed_mbc5_media|gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass"
@@ -889,7 +889,7 @@ function(gabbaboy_expected_tests route output_tests output_markers output_result
       "gabbaboy_installed_cgb_mbc1_save_envelope_refusals|gabbaboy_source_cgb_mbc1_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,foreign-dmg-mbc1,foreign-cgb-mbc5,extent=0,8191,8193 imports=zero previous=exact ack=exact repeated=preserved continuation=literal result=pass"
       "gabbaboy_installed_cgb_mbc1_save_recovery|gabbaboy_source_cgb_mbc1_save_recovery: writer-pid="
       "gabbaboy_installed_cgb_mbc1_save_oracle_controls|gabbaboy_source_cgb_mbc1_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failure=selected-record result=pass"
-      "gabbaboy_installed_unsanitized_link|gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass")
+      "gabbaboy_installed_unsanitized_link|gabbaboy_source_session: source=c2a32389046334deaa2b3004b0bf1e2268777510 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass")
     set(_result_key installed_test_result)
   endif()
   set("${output_tests}" "${_tests}" PARENT_SCOPE)
@@ -915,8 +915,8 @@ function(gabbaboy_validate_route root report_path route output_ok output_reason)
     "source_commit|${GABBABOY_EXPECTED_SOURCE_COMMIT}"
     "source_worktree_fingerprint|sha256:${GABBABOY_EXPECTED_SOURCE_FINGERPRINT}"
     "core_origin|https://github.com/szTheory/gabbaboy.git"
-    "core_version|0.3.0"
-    "core_revision|a3f3390451f9a893aa47475f15a722ada86daaa6"
+    "core_version|0.5.0"
+    "core_revision|c2a32389046334deaa2b3004b0bf1e2268777510"
     "profile|gabbaboy-dmg-v1"
     "configuration|gabbaboy-dmg-default"
     "fixture_bytes|32768"
@@ -1078,7 +1078,7 @@ function(gabbaboy_validate_route root report_path route output_ok output_reason)
     if(_installed_core_hash_unique AND
         _installed_core_hash MATCHES "^sha256:[0-9a-f]+$")
       set(_expected_package_identity
-        "gabbaboy-0.3.0@a3f3390451f9a893aa47475f15a722ada86daaa6/archive=${_installed_core_hash}")
+        "gabbaboy-0.5.0@c2a32389046334deaa2b3004b0bf1e2268777510/archive=${_installed_core_hash}")
     else()
       set(_expected_package_identity "invalid")
     endif()

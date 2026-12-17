@@ -51,7 +51,7 @@ digest() { sha256sum -- "$1" | cut -d ' ' -f1; }
 readonly sdl_url='https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-3.4.20.tar.gz'
 readonly sdl_sha='f3bb06f55bed9557227a700af2ea62e49497ebdf58037732a731a5fb3ef8581f'
 readonly muhtari='d5fd241e3f4d701d73867cc2e465c56a6fe6793d'
-readonly gabbaboy='a3f3390451f9a893aa47475f15a722ada86daaa6'
+readonly gabbaboy='c2a32389046334deaa2b3004b0bf1e2268777510'
 readonly nesturbator='2338608ab184f040620a30d17756f5e06a42d4e3'
 archive="$work/SDL3-3.4.20.tar.gz"
 curl --fail --location --silent --show-error --proto '=https' --proto-redir '=https' \

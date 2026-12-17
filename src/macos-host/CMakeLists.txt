@@ -393,11 +393,11 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_LIST_DIR)
   endif()
   if(LF_HOST_DUAL_PROFILE)
     if(NOT TARGET GabbaBoy::core OR NOT libfuturo_GABBABOY_ENABLED OR
-       NOT libfuturo_GABBABOY_VERSION STREQUAL "0.3.0" OR
+       NOT libfuturo_GABBABOY_VERSION STREQUAL "0.5.0" OR
        NOT libfuturo_GABBABOY_SOURCE_REVISION STREQUAL
-         "a3f3390451f9a893aa47475f15a722ada86daaa6")
+         "c2a32389046334deaa2b3004b0bf1e2268777510")
       message(FATAL_ERROR
-        "dual-profile player requires the selected GabbaBoy 0.3.0 source pin")
+        "dual-profile player requires the selected GabbaBoy 0.5.0 source pin")
     endif()
     get_target_property(_lf_gabbaboy_location GabbaBoy::core
       IMPORTED_LOCATION)

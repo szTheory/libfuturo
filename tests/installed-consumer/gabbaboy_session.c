@@ -1377,6 +1377,49 @@ static int verify_input_and_stop(void) {
     return fail("illegal-opcode lockup was not reported as a non-resumable halted result");
   }
 
+  /* A running session that locks up later stays usable: every further advance
+   * succeeds as zero work, however often the host changes input. */
+  if (lf_build_gabbaboy_fixture(rom, sizeof(rom)) != sizeof(rom)) {
+    return fail("could not construct the delayed lockup fixture");
+  }
+  static const uint8_t delayed_lockup[] = {
+      0x01U, 0x00U, 0x40U, /* LD BC,$4000: about six frames of delay */
+      0x0BU, 0x78U, 0xB1U, /* DEC BC; LD A,B; OR C */
+      0x20U, 0xFBU,        /* JR NZ,delay */
+      0xD3U,               /* illegal opcode */
+  };
+  memcpy(rom + 0x0150U, delayed_lockup, sizeof(delayed_lockup));
+  lf_instance *late = NULL;
+  if (!open_session(rom, sizeof(rom), &late)) {
+    return fail("could not load the delayed lockup fixture");
+  }
+  int late_ok = 1;
+  uint64_t frames = 0U;
+  for (uint32_t attempt = 0U; attempt < 256U; ++attempt) {
+    const lf_input toggled = {
+        .struct_size = sizeof(toggled), .buttons = attempt & 1U};
+    late_ok &= lf_set_input(late, &toggled) == LF_OK;
+    reset_io(video, audio);
+    lf_run_result result = {.struct_size = sizeof(result)};
+    late_ok &= advance_with_limits(late, 1U, video, VIDEO_CAPACITY,
+                                   VIDEO_STRIDE, audio, AUDIO_CAPACITY_SAMPLES,
+                                   &result) == LF_OK;
+    if (result.actual_units == 1U) {
+      late_ok &= result.cumulative_units == ++frames;
+    } else {
+      late_ok &= result.actual_units == 0U && frames != 0U &&
+                 result.cumulative_units == frames &&
+                 result.stop_reason == LF_STOP_CORE_HALTED &&
+                 result.sampled_buttons == 0U && result.video_valid == 0U &&
+                 result.audio_valid == 0U && result.video_extent_bytes == 0U &&
+                 result.audio_produced_samples == 0U;
+    }
+  }
+  (void)lf_destroy(&late);
+  if (!late_ok || frames == 0U || frames > 32U) {
+    return fail("a later CPU lockup did not leave the session halted and usable");
+  }
+
   (void)puts(
       "gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass");
   return EXIT_SUCCESS;
@@ -3092,7 +3135,7 @@ static int snapshot_test_repair_native_crc(uint8_t *snapshot,
 static int snapshot_test_set_stopped_clock_ceiling(uint8_t *snapshot,
                                                    size_t snapshot_bytes) {
   enum {
-    /* Pinned GabbaBoy 0.3.0 GBBS v1 time_half_dots body offset 319155 for
+    /* Pinned GabbaBoy 0.5.0 GBBS v1 time_half_dots body offset 319155 for
      * 128 KiB cartridge RAM, reduced by 122880 for the selected 8 KiB RAM. */
     SNAPSHOT_TEST_NATIVE_TIME_OFFSET = 196339U,
     SNAPSHOT_TEST_POSITIVE_ADVANCE_FLAG = 1U,
@@ -3612,10 +3655,10 @@ static int snapshot_test_apply_mutation(uint8_t *snapshot,
       snapshot[176U] ^= UINT8_C(1);
       break;
     case SNAPSHOT_MUTATE_NATIVE_FORMAT:
-      snapshot_test_put_u32(snapshot + 240U, 2U);
+      snapshot_test_put_u32(snapshot + 240U, 1U); /* v0.3.0 label */
       break;
     case SNAPSHOT_MUTATE_NATIVE_BEHAVIOR:
-      snapshot_test_put_u32(snapshot + 244U, 2U);
+      snapshot_test_put_u32(snapshot + 244U, 1U); /* v0.3.0 label */
       break;
     case SNAPSHOT_MUTATE_ADAPTER_API:
       snapshot_test_put_u32(snapshot + 248U, 2U);

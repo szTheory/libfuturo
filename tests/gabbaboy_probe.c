@@ -152,7 +152,7 @@ static int verify_public_av(void) {
     gbb_destroy(instance);
     return fail("could not read the public input clock");
   }
-  printf("public_av source=a3f3390451f9a893aa47475f15a722ada86daaa6 rom=%zu "
+  printf("public_av source=c2a32389046334deaa2b3004b0bf1e2268777510 rom=%zu "
          "first={consumed:%" PRIu64 " samples:%zu completion:%" PRIu64 "} "
          "steady={consumed:%" PRIu64 " samples:%zu completion:%" PRIu64 "} "
          "short={reason:%d consumed:%" PRIu64 " samples:%zu} now=%" PRIu64 "\n",

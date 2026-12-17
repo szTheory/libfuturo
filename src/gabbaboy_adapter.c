@@ -37,8 +37,8 @@
 #define LF_GABBABOY_SNAPSHOT_HEADER_BYTES 512U
 #define LF_GABBABOY_MAX_SNAPSHOT_BYTES (1024U * 1024U)
 #define LF_GABBABOY_SNAPSHOT_CHECKSUM_BYTES 32U
-#define LF_GABBABOY_SNAPSHOT_NATIVE_STATE_FORMAT 1U
-#define LF_GABBABOY_SNAPSHOT_NATIVE_BEHAVIOR 1U
+#define LF_GABBABOY_SNAPSHOT_NATIVE_STATE_FORMAT 2U
+#define LF_GABBABOY_SNAPSHOT_NATIVE_BEHAVIOR 2U
 #define LF_GABBABOY_SNAPSHOT_ADAPTER_API 1U
 #define LF_GABBABOY_SNAPSHOT_ADAPTER_BEHAVIOR 5U
 #define LF_GABBABOY_SNAPSHOT_FLAG_POSITIVE_ADVANCE 1U
@@ -662,6 +662,17 @@ static uint32_t snapshot_get_u32(const uint8_t input[4]) {
     value |= (uint32_t)input[index] << (unsigned int)(index * 8U);
   }
   return value;
+}
+
+/* The pinned core exposes its state versions only in the GBBS header: two
+ * little-endian u16 fields, format at byte 4 and behaviour at byte 14. */
+static int snapshot_native_versions_match(const uint8_t *native,
+                                          size_t native_bytes) {
+  return native_bytes >= 16U &&
+         (uint32_t)(native[4] | ((uint32_t)native[5] << 8U)) ==
+             LF_GABBABOY_SNAPSHOT_NATIVE_STATE_FORMAT &&
+         (uint32_t)(native[14] | ((uint32_t)native[15] << 8U)) ==
+             LF_GABBABOY_SNAPSHOT_NATIVE_BEHAVIOR;
 }
 
 static void snapshot_put_u64(uint8_t output[8], uint64_t value) {
@@ -1292,6 +1303,10 @@ lf_status lf_gabbaboy_capture_snapshot(lf_gabbaboy_state *state,
       destination + LF_GABBABOY_SNAPSHOT_HEADER_BYTES, native_bytes);
   if (core_error != GBB_OK) {
     return map_core_error(core_error);
+  }
+  if (!snapshot_native_versions_match(
+          destination + LF_GABBABOY_SNAPSHOT_HEADER_BYTES, native_bytes)) {
+    return LF_UNSUPPORTED;
   }
   status = snapshot_compute_checksum(
       state, header, destination + LF_GABBABOY_SNAPSHOT_HEADER_BYTES,

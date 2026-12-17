@@ -179,8 +179,8 @@ if [ "$preflight_mbc5" -eq 1 ] || [ "$preflight_cgb_mbc5" -eq 1 ] || [ "$preflig
 fi
 for expected in \
   'LIBFUTURO_ENABLE_GABBABOY:BOOL=ON' \
-  'LIBFUTURO_GABBABOY_CONFIGURED_VERSION:INTERNAL=0.3.0' \
-  'LIBFUTURO_GABBABOY_CONFIGURED_SOURCE_REVISION:INTERNAL=a3f3390451f9a893aa47475f15a722ada86daaa6' \
+  'LIBFUTURO_GABBABOY_CONFIGURED_VERSION:INTERNAL=0.5.0' \
+  'LIBFUTURO_GABBABOY_CONFIGURED_SOURCE_REVISION:INTERNAL=c2a32389046334deaa2b3004b0bf1e2268777510' \
   'LIBFUTURO_ENABLE_MUHTARI:BOOL=ON' \
   'LIBFUTURO_MUHTARI_CONFIGURED_API_REVISION:INTERNAL=7' \
   'LIBFUTURO_MUHTARI_CONFIGURED_VERSION:INTERNAL=0.10.0' \
@@ -201,7 +201,7 @@ core_origin=$(git -C "$gabbaboy_source" remote get-url origin)
 core_revision=$(git -C "$gabbaboy_source" rev-parse HEAD)
 core_status=$(git -C "$gabbaboy_source" status --porcelain=v1 --untracked-files=all)
 if [ "$core_origin" != 'https://github.com/szTheory/gabbaboy.git' ] ||
-   [ "$core_revision" != 'a3f3390451f9a893aa47475f15a722ada86daaa6' ] ||
+   [ "$core_revision" != 'c2a32389046334deaa2b3004b0bf1e2268777510' ] ||
    [ -n "$core_status" ]; then
   echo 'gabbaboy relocation: acquired GabbaBoy source identity is not exact and clean' >&2
   exit 3
@@ -577,8 +577,8 @@ cogmaster_enabled=${12}; genewhip_enabled=${13}
   -DEXPECTED_MUHTARI_VERSION=0.10.0 \
   -DEXPECTED_MUHTARI_SOURCE_REVISION=d5fd241e3f4d701d73867cc2e465c56a6fe6793d \
   -DEXPECTED_GABBABOY_ENABLED=ON \
-  -DEXPECTED_GABBABOY_VERSION=0.3.0 \
-  -DEXPECTED_GABBABOY_SOURCE_REVISION=a3f3390451f9a893aa47475f15a722ada86daaa6 \
+  -DEXPECTED_GABBABOY_VERSION=0.5.0 \
+  -DEXPECTED_GABBABOY_SOURCE_REVISION=c2a32389046334deaa2b3004b0bf1e2268777510 \
   "-DEXPECTED_COGMASTER_ENABLED=$cogmaster_enabled" \
   "-DEXPECTED_GENEWHIP_ENABLED=$genewhip_enabled" \
   -DLIBFUTURO_CONSUMER_GABBABOY_ONLY=ON \
@@ -648,7 +648,7 @@ printf 'format=libfuturo-gabbaboy-installed-route-v1\nrun_id=%s\n' \
   "$run_id" > "$report_tmp"
 printf 'source_commit=%s\nsource_worktree_fingerprint=sha256:%s\n' \
   "$source_commit" "$source_worktree" >> "$report_tmp"
-printf 'core_origin=%s\ncore_version=0.3.0\ncore_revision=%s\n' \
+printf 'core_origin=%s\ncore_version=0.5.0\ncore_revision=%s\n' \
   "$core_origin" "$core_revision" >> "$report_tmp"
 printf 'profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n' \
   >> "$report_tmp"
@@ -737,7 +737,7 @@ printf 'compiler_architectures=%s\ndeployment_target=%s\n' \
   >> "$report_tmp"
 printf 'libfuturo_archive_sha256=sha256:%s\ngabbaboy_archive_sha256=sha256:%s\n' \
   "$libfuturo_archive_sha" "$core_archive_sha" >> "$report_tmp"
-printf 'installed_package_identity=gabbaboy-0.3.0@a3f3390451f9a893aa47475f15a722ada86daaa6/archive=sha256:%s\n' \
+printf 'installed_package_identity=gabbaboy-0.5.0@c2a32389046334deaa2b3004b0bf1e2268777510/archive=sha256:%s\n' \
   "$core_archive_sha" >> "$report_tmp"
 
 cd "$scratch"
@@ -912,7 +912,7 @@ if ! printf '%s\n' "$build_id" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
   exit 5
 fi
 for marker in \
-  'gabbaboy_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass' \
+  'gabbaboy_source_session: source=c2a32389046334deaa2b3004b0bf1e2268777510 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass' \
   'gabbaboy_source_battery_media: extent=8192 checkpoints=erased,0,1,restore-1,2 result=pass' \
   'gabbaboy_source_battery_refusals: copy=0,8191,8192,8193 import=identity,extent,generation,advance replacement=loaded,unloaded,topology,content result=pass' \
   'gabbaboy_source_snapshot_replay: capability=default,null unloaded=invalid frame=2,3 restore=continuation stop-ceiling=restorable media-generation=changed-once,identical-stable result=pass' \
@@ -927,7 +927,7 @@ for marker in \
   'gabbaboy_source_input_stop: buttons=8 held=release=resume=stop,lockup=pass result=pass' \
   'gabbaboy_source_refusals: loaded,unloaded,content,media,snapshot=pass result=pass' \
   'gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass' \
-  'gabbaboy_cgb_source_session: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass' \
+  'gabbaboy_cgb_source_session: source=c2a32389046334deaa2b3004b0bf1e2268777510 profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass' \
   'gabbaboy_cgb_source_refusals: modes=native,compat pgb,content,replacement,media,snapshot=pass result=pass' \
   'gabbaboy_cgb_source_boundaries: video-stride=479,480 audio=1607,1608 extent=minus-one,exact overflow=multiply,add speed-switch=pass result=pass' \
   'gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass' \

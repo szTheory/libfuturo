@@ -1,5 +1,8 @@
 # GabbaBoy DMG MBC1 snapshot and save-revision support
 
+> Historical results, measured on the pin named below. Not re-run on GabbaBoy v0.5.0
+> (`c2a3238`); see [core pins](../core-pins.md) for the current pin.
+
 This record describes one optional LibFuturo SDK capability. It does not
 describe a Playstead runtime integration or a general Game Boy snapshot format.
 

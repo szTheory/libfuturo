@@ -136,8 +136,8 @@ cmake -S "$consumer_source" -B "$consumer_build" \
   -DEXPECTED_INSTALL_PREFIX=/run/moved \
   -DEXPECTED_MUHTARI_ENABLED=OFF \
   -DEXPECTED_GABBABOY_ENABLED=ON \
-  -DEXPECTED_GABBABOY_VERSION=0.3.0 \
-  -DEXPECTED_GABBABOY_SOURCE_REVISION=a3f3390451f9a893aa47475f15a722ada86daaa6 \
+  -DEXPECTED_GABBABOY_VERSION=0.5.0 \
+  -DEXPECTED_GABBABOY_SOURCE_REVISION=c2a32389046334deaa2b3004b0bf1e2268777510 \
   -DLIBFUTURO_CONSUMER_GABBABOY_ONLY=ON \
   -DCMAKE_PREFIX_PATH=/run/moved \
   -DCMAKE_FIND_USE_PACKAGE_REGISTRY=FALSE \
@@ -223,7 +223,7 @@ with open(report_path, "w", encoding="utf-8") as stream:
     stream.write("\n")
 PY
 sha256sum "$consumer" | awk "{print \$1}" > /run/output/consumer.sha256
-printf "relocated_consumer: source=a3f3390451f9a893aa47475f15a722ada86daaa6 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default tests=7 result=pass\\n"
+printf "relocated_consumer: source=c2a32389046334deaa2b3004b0bf1e2268777510 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default tests=7 result=pass\\n"
 ' sh "$checkout_path" "$source_build_root" "$original_stage_root" \
     > "$output_root/driver.stdout" 2> "$output_root/driver.stderr"; then
     :

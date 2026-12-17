@@ -183,14 +183,14 @@ assert_under_prefix("${_expected_prefix}/include/muhtari.h"
   "Muhtari public header")
 if(LF_HOST_DUAL_PROFILE)
   if(NOT TARGET GabbaBoy::core OR NOT libfuturo_GABBABOY_ENABLED OR
-     NOT libfuturo_GABBABOY_VERSION STREQUAL "0.3.0" OR
+     NOT libfuturo_GABBABOY_VERSION STREQUAL "0.5.0" OR
      NOT libfuturo_GABBABOY_SOURCE_REVISION STREQUAL
-       "a3f3390451f9a893aa47475f15a722ada86daaa6" OR
-     NOT GabbaBoy_VERSION STREQUAL "0.3.0" OR
+       "c2a32389046334deaa2b3004b0bf1e2268777510" OR
+     NOT GabbaBoy_VERSION STREQUAL "0.5.0" OR
      NOT GabbaBoy_SOURCE_REVISION STREQUAL
-       "a3f3390451f9a893aa47475f15a722ada86daaa6")
+       "c2a32389046334deaa2b3004b0bf1e2268777510")
     message(FATAL_ERROR
-      "dual-profile host requires the selected GabbaBoy 0.3.0 source pin")
+      "dual-profile host requires the selected GabbaBoy 0.5.0 source pin")
   endif()
   assert_under_prefix("${GabbaBoy_DIR}/GabbaBoyConfig.cmake"
     "GabbaBoy package config")

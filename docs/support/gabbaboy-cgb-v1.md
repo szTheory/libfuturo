@@ -1,5 +1,8 @@
 # GabbaBoy CGB profile support record
 
+> Historical results, measured on the pin named below. Not re-run on GabbaBoy v0.5.0
+> (`c2a3238`); see [core pins](../core-pins.md) for the current pin.
+
 `gabbaboy-cgb-v1` selects GabbaBoy v0.3.0's CGB-CPU-E software model at
 source commit
 [`a3f3390451f9a893aa47475f15a722ada86daaa6`](https://github.com/szTheory/gabbaboy/tree/a3f3390451f9a893aa47475f15a722ada86daaa6).

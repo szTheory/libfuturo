@@ -7,7 +7,7 @@ These generated cartridge images are emitted by [`gabbaboy_fixture.h`](../../ins
 - Authored for this project; each generated image is exactly 32 KiB. The diagnostic, input, STOP, and CGB images are ROM-only. The v1.2 DMG battery image uses MBC1 type `$03` with 8 KiB battery RAM and no RTC; the separate DMG and CGB MBC5 fixtures are detailed below. Phase 7 adds a separately identified native-CGB MBC1 battery image.
 - The base diagnostic, input, STOP, and battery fixtures use a bootless DMG header. The battery fixture has cartridge type `$0147=$03`, ROM-size code `$0148=$00` (32 KiB), and RAM-size code `$0149=$02` (8 KiB). The CGB color fixture uses header `$143=$80` for native CGB mode. The same generated base diagnostic under `$143=$00` selects the CGB profile's DMG-compatibility mode.
 - The header checksum is computed by the builder. No commercial game bytes, boot ROM, copyrighted logo, external assembler, or copied GabbaBoy implementation is used.
-- The probe uses GabbaBoy v0.3.0 at [`a3f3390451f9a893aa47475f15a722ada86daaa6`](https://github.com/szTheory/gabbaboy/tree/a3f3390451f9a893aa47475f15a722ada86daaa6). The upstream source is MIT licensed; retain its `LICENSE` and `THIRD-PARTY-NOTICES.md` with any linked distribution. This fixture does not incorporate upstream implementation code.
+- The probe uses GabbaBoy v0.5.0 at [`c2a32389046334deaa2b3004b0bf1e2268777510`](https://github.com/szTheory/gabbaboy/tree/c2a32389046334deaa2b3004b0bf1e2268777510). The upstream source is MIT licensed; retain its `LICENSE` and `THIRD-PARTY-NOTICES.md` with any linked distribution. This fixture does not incorporate upstream implementation code.
 - The opt-in installed package places these notices at `share/licenses/gabbaboy/LICENSE` and `share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md`; its package-resolution and retained-artifact checks verify both files.
 - The fixture builder and test code are original project files and follow the repository's license policy.
 
@@ -48,7 +48,7 @@ For the source feasibility route, configure `tests/gabbaboy-probe`, build `gabba
 - SHA-256 of the exact generated 32,768 bytes: `912d7a478e61814fee8badcb1429ad2df1c52d8b052bfc2249a81de3501ef197`.
 - The guest enables MBC5 RAM through `$0000`, initializes erased byte zero to `$00`, and increments `$A000` once per VBlank. The separate `gabbaboy_mbc5_oracle.h` checks byte zero at each checkpoint and requires bytes 1–8191 to remain `$FF`.
 - The builder, generated ROM and provenance record are project-authored under this repository's Apache-2.0 `LICENSE`, whose SHA-256 is `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`. They include no commercial game, boot-ROM, copyrighted logo, copied upstream implementation, or externally assembled bytes. The generated ROM is not checked in.
-- The adapter uses pinned GabbaBoy v0.3.0 source revision `a3f3390451f9a893aa47475f15a722ada86daaa6`; the core's MIT notices apply to the dependency and do not replace the fixture's project-authored rights record.
+- The adapter uses pinned GabbaBoy v0.5.0 source revision `c2a32389046334deaa2b3004b0bf1e2268777510`; the core's MIT notices apply to the dependency and do not replace the fixture's project-authored rights record.
 
 ## CGB MBC5 battery fixture
 
@@ -56,7 +56,7 @@ For the source feasibility route, configure `tests/gabbaboy-probe`, build `gabba
 - SHA-256 of the exact generated 32,768 bytes: `0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808`.
 - The separate [`gabbaboy_cgb_mbc5_oracle.h`](../../installed-consumer/gabbaboy_cgb_mbc5_oracle.h) checks byte zero at literal progress checkpoints and requires bytes 1–8191 to remain `$FF`. Expected bytes are independent of core-exported media.
 - The builder, oracle, and generated ROM are original project-authored test content under this repository's Apache-2.0 `LICENSE`; they contain no commercial game, boot ROM, copyrighted logo, copied upstream implementation, or externally assembled bytes. The generated ROM is not checked in.
-- The selected CGB identity is `gabbaboy-cgb-mbc5-battery-v1`, distinct from the DMG MBC5 identity. The adapter uses pinned GabbaBoy v0.3.0 source revision `a3f3390451f9a893aa47475f15a722ada86daaa6`; its MIT notices apply to the dependency and do not replace the fixture's project-authored rights record.
+- The selected CGB identity is `gabbaboy-cgb-mbc5-battery-v1`, distinct from the DMG MBC5 identity. The adapter uses pinned GabbaBoy v0.5.0 source revision `c2a32389046334deaa2b3004b0bf1e2268777510`; its MIT notices apply to the dependency and do not replace the fixture's project-authored rights record.
 
 ## Native CGB MBC1 battery fixture
 
@@ -65,4 +65,4 @@ For the source feasibility route, configure `tests/gabbaboy-probe`, build `gabba
 - Builder SHA-256: `21e5c926649700dd5e7daa4b27eee3cbbaf6cd918786b9c4deb5dadf5de37a1f`; checker SHA-256: `1949dde433d855ace0eb4c3b51f46b024f7c770b20cee77cc623e0ba30729b5b`; independent [`gabbaboy_cgb_mbc1_oracle.h`](../../installed-consumer/gabbaboy_cgb_mbc1_oracle.h) SHA-256: `936e0eee5c72f4e74fef69a0bf7866193f3c1478755e52e6e9dde79f17cc9d9d`.
 - At literal progress checkpoints 0, 1, 2, and 3, the oracle expects byte zero to equal progress and every remaining byte in the full 8,192-byte RAM span to remain `$FF`. Expected data is independent of core-exported media.
 - The builder, checker, oracle, and generated ROM are original project-authored test content under this repository's Apache-2.0 `LICENSE` (SHA-256 `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30`). They contain no commercial game, boot ROM, copyrighted logo, copied upstream implementation, or externally assembled bytes. The generated ROM is not checked in.
-- The selected identity is `gabbaboy-cgb-mbc1-battery-v1`, distinct from DMG MBC1 and CGB MBC5. Qualification is limited to the generated software fixture, pinned GabbaBoy v0.3.0, public source and relocated installed consumers, and local macOS arm64; the [Phase 7 qualification record](../../../docs/support/gabbaboy-cgb-qualification.md#phase-7-cgb-mbc1-persistence) retains current outcomes and artifact hashes.
+- The selected identity is `gabbaboy-cgb-mbc1-battery-v1`, distinct from DMG MBC1 and CGB MBC5. Qualification is limited to the generated software fixture, pinned GabbaBoy v0.5.0, public source and relocated installed consumers, and local macOS arm64; the [Phase 7 qualification record](../../../docs/support/gabbaboy-cgb-qualification.md#phase-7-cgb-mbc1-persistence) retains current outcomes and artifact hashes.

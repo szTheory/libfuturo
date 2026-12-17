@@ -89,7 +89,7 @@ metadata and host-owned buffers. It does not apply a palette or claim battery
 recovery.
 
 The optional [GabbaBoy DMG profile guide](docs/gabbaboy-profile.md) records the
-exact v0.3.0 source pin, generated ROM provenance, frame/input behavior,
+exact v0.5.0 source pin, generated ROM provenance, frame/input behavior,
 indexed shade output and interleaved stereo limits. Its source and relocated
 installed consumers check the same independent fixture oracle. The selected
 route is local macOS arm64 only; it does not claim CGB, hardware accuracy,

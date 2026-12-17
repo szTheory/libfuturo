@@ -86,11 +86,11 @@ grep -Eq '^LIBFUTURO_MUHTARI_API_REVISION:STRING=7$' "$build_dir/CMakeCache.txt"
   fail_stage 'existing build cache does not select Muhtari API 7'
 core_source="$build_dir/_deps/gabbaboy-src"
 [[ -d "$core_source" ]] || fail_stage 'pinned GabbaBoy source tree is missing'
-expected_core_revision=a3f3390451f9a893aa47475f15a722ada86daaa6
+expected_core_revision=c2a32389046334deaa2b3004b0bf1e2268777510
 core_revision=$(git -C "$core_source" rev-parse HEAD 2>/dev/null) ||
   fail_stage 'could not resolve the existing GabbaBoy source revision'
 [[ "$core_revision" == "$expected_core_revision" ]] ||
-  fail_stage "GabbaBoy revision was $core_revision, expected pinned v0.3.0"
+  fail_stage "GabbaBoy revision was $core_revision, expected pinned v0.5.0"
 grep -Fq "$expected_core_revision" "$project_root/cmake/GabbaBoyProbe.cmake" ||
   fail_stage 'configured source does not declare the expected GabbaBoy pin'
 [[ -z "$(git -C "$core_source" status --porcelain)" ]] ||

@@ -427,8 +427,8 @@ function(gabbaboy_smoke_write_route root route)
       "gabbaboy-header=include/gabbaboy/gabbaboy.h\n"
       "gabbaboy-license=share/licenses/gabbaboy/LICENSE\n"
       "gabbaboy-notices=share/licenses/gabbaboy/THIRD_PARTY_NOTICES.md\n"
-      "gabbaboy-version=0.3.0\n"
-      "gabbaboy-source=a3f3390451f9a893aa47475f15a722ada86daaa6\n")
+      "gabbaboy-version=0.5.0\n"
+      "gabbaboy-source=c2a32389046334deaa2b3004b0bf1e2268777510\n")
   endif()
 
   string(CONCAT _report
@@ -437,7 +437,7 @@ function(gabbaboy_smoke_write_route root route)
     "source_commit=${GABBABOY_EXPECTED_SOURCE_COMMIT}\n"
     "source_worktree_fingerprint=sha256:${GABBABOY_EXPECTED_SOURCE_FINGERPRINT}\n"
     "core_origin=https://github.com/szTheory/gabbaboy.git\n"
-    "core_version=0.3.0\ncore_revision=a3f3390451f9a893aa47475f15a722ada86daaa6\n"
+    "core_version=0.5.0\ncore_revision=c2a32389046334deaa2b3004b0bf1e2268777510\n"
     "profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n"
     "fixture_bytes=32768\nfixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n"
     "cgb_profile=gabbaboy-cgb-v1\ncgb_configuration=gabbaboy-cgb-default\n"
@@ -492,7 +492,7 @@ function(gabbaboy_smoke_write_route root route)
     "cgb_mbc1_recovery_marker=gabbaboy_source_cgb_mbc1_save_recovery: processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass retained-record=byte-identical result=pass\n"
     "cgb_mbc1_oracle_marker=gabbaboy_source_cgb_mbc1_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failure=selected-record result=pass\n"
     "target=Darwin/arm64\nbuild_id=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n"
-    "installed_package_identity=gabbaboy-0.3.0@a3f3390451f9a893aa47475f15a722ada86daaa6/archive=sha256:${_package_archive_hash}\n"
+    "installed_package_identity=gabbaboy-0.5.0@c2a32389046334deaa2b3004b0bf1e2268777510/archive=sha256:${_package_archive_hash}\n"
     "ctest_exit=0\nctest_signal=none\nctest_timed_out=no\n"
     "suite_ctest_exit=0\nsuite_ctest_signal=none\nsuite_ctest_timed_out=no\n"
     "test_count=${_expected_count}\n")
@@ -1052,13 +1052,13 @@ function(gabbaboy_smoke_expect_rejected name mutation)
   elseif(mutation STREQUAL "wrong-version")
     set(_route source)
     set(_key core_version)
-    set(_old 0.3.0)
-    set(_new 0.3.1)
+    set(_old 0.5.0)
+    set(_new 0.5.1)
   elseif(mutation STREQUAL "wrong-core-revision")
     set(_route installed)
     set(_key core_revision)
-    set(_old a3f3390451f9a893aa47475f15a722ada86daaa6)
-    set(_new b3f3390451f9a893aa47475f15a722ada86daaa6)
+    set(_old c2a32389046334deaa2b3004b0bf1e2268777510)
+    set(_new d2a32389046334deaa2b3004b0bf1e2268777510)
   elseif(mutation STREQUAL "source-fingerprint")
     set(_route installed)
     set(_key source_worktree_fingerprint)
@@ -1402,7 +1402,7 @@ function(gabbaboy_smoke_expect_reindexed_pair_accepted root)
         message(FATAL_ERROR "reindexed package control is missing installed package identity")
       endif()
       set(_new_package_identity
-        "gabbaboy-0.3.0@a3f3390451f9a893aa47475f15a722ada86daaa6/archive=sha256:${_hash}")
+        "gabbaboy-0.5.0@c2a32389046334deaa2b3004b0bf1e2268777510/archive=sha256:${_hash}")
       string(REPLACE "installed_package_identity=${_old_package_identity}"
         "installed_package_identity=${_new_package_identity}" _report "${_report}")
     endif()

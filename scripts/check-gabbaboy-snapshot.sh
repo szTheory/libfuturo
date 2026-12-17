@@ -69,8 +69,8 @@ if [[ "$mode" == --fresh-process-focused || "$mode" == --fresh-process ]]; then
     printf 'target=%s/%s\n' "$(uname -s)" "$(uname -m)"
     printf 'clang=%s\n' "$(xcrun --find clang 2>/dev/null || true)"
     printf 'sdk=%s\n' "$(xcrun --show-sdk-path 2>/dev/null || true)"
-    printf 'core_version=0.3.0\n'
-    printf 'core_revision=a3f3390451f9a893aa47475f15a722ada86daaa6\n'
+    printf 'core_version=0.5.0\n'
+    printf 'core_revision=c2a32389046334deaa2b3004b0bf1e2268777510\n'
     printf 'build_main=%s\n' "$BUILD_MAIN"
   } > "$PHASE10_IDENTITY_LOG"
 fi
@@ -176,11 +176,11 @@ configure_main() {
   grep -Fqx 'LIBFUTURO_MUHTARI_API_REVISION:STRING=7' "$BUILD_MAIN/CMakeCache.txt" ||
     fail_stage configure-main-cache 1 "$BUILD_MAIN/phase9-configure.log"
   grep -Fqx \
-    'LIBFUTURO_GABBABOY_CONFIGURED_VERSION:INTERNAL=0.3.0' \
+    'LIBFUTURO_GABBABOY_CONFIGURED_VERSION:INTERNAL=0.5.0' \
     "$BUILD_MAIN/CMakeCache.txt" ||
     fail_stage configure-main-cache 1 "$BUILD_MAIN/phase9-configure.log"
   grep -Fqx \
-    'LIBFUTURO_GABBABOY_CONFIGURED_SOURCE_REVISION:INTERNAL=a3f3390451f9a893aa47475f15a722ada86daaa6' \
+    'LIBFUTURO_GABBABOY_CONFIGURED_SOURCE_REVISION:INTERNAL=c2a32389046334deaa2b3004b0bf1e2268777510' \
     "$BUILD_MAIN/CMakeCache.txt" ||
     fail_stage configure-main-cache 1 "$BUILD_MAIN/phase9-configure.log"
 }

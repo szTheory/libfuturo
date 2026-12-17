@@ -6,9 +6,9 @@ This guide is specific to the DMG-CPU-B profile. The separately selected
 
 ## Separate CGB-CPU-E profile
 
-`gabbaboy-cgb-v1` selects the pinned GabbaBoy v0.3.0 CGB-CPU-E software model
+`gabbaboy-cgb-v1` selects the pinned GabbaBoy v0.5.0 CGB-CPU-E software model
 at source commit
-[`a3f3390451f9a893aa47475f15a722ada86daaa6`](https://github.com/szTheory/gabbaboy/tree/a3f3390451f9a893aa47475f15a722ada86daaa6).
+[`c2a32389046334deaa2b3004b0bf1e2268777510`](https://github.com/szTheory/gabbaboy/tree/c2a32389046334deaa2b3004b0bf1e2268777510).
 Its sole configuration is `gabbaboy-cgb-default`. The profile remains
 optional and default-off; the ROM header selects native CGB or DMG-compatibility
 mode without a host mode switch.
@@ -37,8 +37,8 @@ or release qualification. It adds no public API, ABI, or enum change and does
 not change the pinned dependency.
 
 `gabbaboy-dmg-v1` is an optional, default-off native profile built from
-GabbaBoy v0.3.0 source commit
-`a3f3390451f9a893aa47475f15a722ada86daaa6`. It selects only the upstream
+GabbaBoy v0.5.0 source commit
+`c2a32389046334deaa2b3004b0bf1e2268777510`. It selects only the upstream
 DMG-CPU-B software model. `gabbaboy-dmg-default` is its sole configuration.
 The public source consumer and relocated installed-consumer route both use the
 same generated ROM and literal output oracle. Current qualification is local
@@ -140,7 +140,12 @@ loaded topologies remain unsupported. Capture uses caller-owned storage and
 does not advance guest execution. Restore requires the exact LibFuturo build,
 pinned GabbaBoy source/build, profile/configuration, native state format, ROM
 identity, and envelope bounds; the bytes are not a portable cross-build state
-format.
+format. On the v0.5.0 pin the native state format and behaviour are 2 and 2, and
+snapshots taken on v0.3.0 are refused without changing the machine. Capture,
+play and battery results on v0.5.0 are local windowless results. The
+qualification records cited in this guide were measured on v0.3.0 and have not
+been re-run as qualifications. A CPU lockup reports `LF_STOP_CORE_HALTED` with
+no new output, and the instance stays usable.
 
 The selected snapshot route passed its exact-source source consumer and
 relocated installed consumer on local macOS arm64. The installed report binds

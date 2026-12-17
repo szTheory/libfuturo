@@ -70,8 +70,8 @@ core_source="$build_dir/_deps/gabbaboy-src"
 [[ -d "$core_source" ]] || fail_stage 'pinned GabbaBoy source tree is missing'
 core_revision=$(git -C "$core_source" rev-parse HEAD 2>/dev/null) ||
   fail_stage 'could not resolve the existing GabbaBoy source revision'
-[[ "$core_revision" == a3f3390451f9a893aa47475f15a722ada86daaa6 ]] ||
-  fail_stage "GabbaBoy revision was $core_revision, expected pinned v0.3.0"
+[[ "$core_revision" == c2a32389046334deaa2b3004b0bf1e2268777510 ]] ||
+  fail_stage "GabbaBoy revision was $core_revision, expected pinned v0.5.0"
 adapter_makefile="$build_dir/CMakeFiles/libfuturo.dir/build.make"
 consumer_makefile="$build_dir/CMakeFiles/gabbaboy_source_consumer.dir/build.make"
 [[ -f "$adapter_makefile" && -f "$consumer_makefile" ]] ||

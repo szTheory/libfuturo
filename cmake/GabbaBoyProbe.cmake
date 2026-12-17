@@ -1,8 +1,8 @@
 include(FetchContent)
 
 set(_gabbaboy_repository "https://github.com/szTheory/gabbaboy.git")
-set(_gabbaboy_commit "a3f3390451f9a893aa47475f15a722ada86daaa6")
-set(_gabbaboy_expected_version "0.3.0")
+set(_gabbaboy_commit "c2a32389046334deaa2b3004b0bf1e2268777510")
+set(_gabbaboy_expected_version "0.5.0")
 
 if(DEFINED FETCHCONTENT_SOURCE_DIR_GABBABOY
    AND NOT FETCHCONTENT_SOURCE_DIR_GABBABOY STREQUAL "")

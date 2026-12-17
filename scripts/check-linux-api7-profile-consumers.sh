@@ -984,7 +984,7 @@ core_origin=$(git -C "$core_source" remote get-url origin)
 core_revision=$(git -C "$core_source" rev-parse HEAD)
 core_status=$(git -C "$core_source" status --porcelain=v1 --untracked-files=all --ignore-submodules=none)
 [ "$core_origin" = https://github.com/szTheory/gabbaboy.git ] &&
-[ "$core_revision" = a3f3390451f9a893aa47475f15a722ada86daaa6 ] &&
+[ "$core_revision" = c2a32389046334deaa2b3004b0bf1e2268777510 ] &&
 [ -z "$core_status" ] || {
   printf 'unexpected GabbaBoy source identity origin=%s revision=%s status=%s\n' \
     "$core_origin" "$core_revision" "$core_status" >&2
@@ -999,7 +999,7 @@ sha256sum "$source_root/tests/installed-consumer/gabbaboy_session.c" \
   "$source_root/tests/installed-consumer/gabbaboy_oracle.h" \
   "$source_root/cmake/ExpectGabbaBoyOracleFailure.cmake" \
   > "$output_root/fixture-builder-oracle-source-sha256.txt"
-printf 'run_id=%s\nsource_commit=%s\nsource_fingerprint_authority=host-selected-build-inputs\nworkspace_mount=/workspace-read-only\ncontainer_git_commit=%s\ncore_origin=%s\ncore_version=0.3.0\ncore_revision=%s\nprofile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\napi_revision=7\nfixture_bytes=%s\nfixture_sha256=%s\nsource_consumer_sha256=%s\n' \
+printf 'run_id=%s\nsource_commit=%s\nsource_fingerprint_authority=host-selected-build-inputs\nworkspace_mount=/workspace-read-only\ncontainer_git_commit=%s\ncore_origin=%s\ncore_version=0.5.0\ncore_revision=%s\nprofile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\napi_revision=7\nfixture_bytes=%s\nfixture_sha256=%s\nsource_consumer_sha256=%s\n' \
   "$run_id" "$actual_commit" "$actual_commit" "$core_origin" \
   "$core_revision" "$fixture_bytes" "$fixture_sha" "$binary_sha" \
   > "$output_root/source-route.txt"
@@ -1161,8 +1161,8 @@ source_commit=$source_commit
 source_fingerprint=$source_fp_final
 source_fingerprint_scope=CMakeLists.txt,cmake/,src/,include/,scripts/,tests/
 core_origin=https://github.com/szTheory/gabbaboy.git
-core_version=0.3.0
-core_revision=a3f3390451f9a893aa47475f15a722ada86daaa6
+core_version=0.5.0
+core_revision=c2a32389046334deaa2b3004b0bf1e2268777510
 profile=gabbaboy-dmg-v1
 configuration=gabbaboy-dmg-default
 api_revision=7

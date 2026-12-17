@@ -63,6 +63,27 @@ function. Upstream corrected the holder name in its `LICENSE`, so the
 LibFuturo note about the earlier holder line is removed. This is a local
 windowless result, not a hosted qualification.
 
+GabbaBoy moved from `v0.3.0` to `v0.5.0` for the macOS and Linux players and the
+SDK. The public header is unchanged. Save states are now format 2, behaviour 2,
+so snapshots from the old pin are refused; battery saves written by the old pin
+load with the new one. The fixture ROMs' video, PCM and battery oracle values are
+unchanged; only the snapshot sizes (taken from the core) moved. Upstream states
+that 0.5.0 reworks DMG pixel transfer and records no passing external DMG timing
+run. Linux was not built or run here: its pin literals are updated, and the
+Linux player is unqualified on the new pin until hosted CI passes.
+
+## Source pins
+
+GabbaBoy and Muhtari are built from source. The full commit is the pin. The
+SHA-256 is of the source tarball downloaded from GitHub's `tarball/<commit>`
+endpoint on 2026-12-17; GitHub does not promise those bytes are stable, so the
+build does not check it. Release state was read with `gh release view`
+(published, not a draft).
+
+| Core | Route | Tag | Source commit | Tarball sha256 |
+|------|-------|-----|---------------|----------------|
+| GabbaBoy | macOS and Linux players, SDK | `v0.5.0` | `c2a32389046334deaa2b3004b0bf1e2268777510` | `6a66861e0acb5f06f27930922da12b23a36853ee5f0ed1643921507e88794fc8` |
+
 ## The Cogmaster receipt
 
 `docs/receipts/cogmaster-v0.31.0.json` is authored by LibFuturo; the publisher
