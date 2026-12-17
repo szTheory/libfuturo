@@ -1144,7 +1144,10 @@ if(BUILD_TESTING)
         "${CMAKE_BINARY_DIR}/native-core-wave-evidence")
     # The journey has its own 90-second monotonic deadline; allow startup and
     # bounded cleanup without making this a long-running UI test.
+    # Without a foreground launch the journey depends on whether macOS lets the
+    # app activate over whatever else is frontmost.
     set_tests_properties(native_core_wave_admission PROPERTIES
+      ENVIRONMENT LF_PHASE28_FOREGROUND=1
       TIMEOUT 150
       RESOURCE_LOCK native_app)
   endif()
