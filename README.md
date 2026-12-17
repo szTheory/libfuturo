@@ -10,6 +10,36 @@ fixture; it does not emulate console hardware or qualify hardware accuracy.
 Muhtari remains disabled in the base SDK unless a consumer opts in. GabbaBoy
 also remains disabled in the base SDK unless a consumer opts in.
 
+## Profiles and platforms
+
+The default build contains only the synthetic and Nesturbator profiles. The
+others are opt-in through CMake flags.
+
+| Profile | System | Build flag | Qualified on |
+| --- | --- | --- | --- |
+| `synthetic-v1` | Conformance fixture, no console | default | macOS arm64 |
+| Nesturbator (experimental) | NES | default | macOS arm64 |
+| Muhtari NTSC | Atari 7800 | `-DLIBFUTURO_ENABLE_MUHTARI=ON` | macOS arm64; see the [browser-host guide](docs/browser-host.md) for the browser route |
+| Muhtari PAL | Atari 7800 | `-DLIBFUTURO_ENABLE_MUHTARI=ON -DLIBFUTURO_MUHTARI_API_REVISION=8` | macOS arm64; see the [browser-host guide](docs/browser-host.md) for the browser route |
+| GabbaBoy | Game Boy (DMG) | `-DLIBFUTURO_ENABLE_GABBABOY=ON` | macOS arm64 |
+| [Cogmaster](docs/cogmaster-profile.md) | Master System and Game Gear | `-DLIBFUTURO_ENABLE_COGMASTER=ON` | macOS arm64 |
+| [Genewhip](docs/genewhip-profile.md) | Genesis | `-DLIBFUTURO_ENABLE_GENEWHIP=ON` | macOS arm64 |
+| [twentysixhundo](docs/macos-wave2.md) | Atari 2600, NTSC F8 8 KiB | `-DLIBFUTURO_ENABLE_TWENTYSIXHUNDO=ON` | macOS arm64, locally only |
+| [ColecoLoco](docs/macos-wave2.md) | ColecoVision base NTSC, user-supplied firmware, no keypad | `-DLIBFUTURO_ENABLE_COLECOLOCO=ON` | macOS arm64, locally only |
+
+Limits:
+
+- Atari 2600 and ColecoVision are qualified locally on macOS arm64 only, not by
+  hosted CI.
+- Linux is not qualified for this release.
+- No hardware accuracy, broad game compatibility, stable ABI, or browser or
+  Linux support for the new systems (Master System, Game Gear, Genesis, Atari
+  2600, ColecoVision) is claimed.
+- Cores are trusted libraries that run in the host process.
+
+Build from a git clone: a source archive reports its revision as `unversioned`.
+Do not recurse submodules, because the `.planning` pointer is private.
+
 ## Try the local consumer
 
 From the repository root, run [`./scripts/check.sh`](scripts/check.sh). It
@@ -77,3 +107,14 @@ requests, pushes to `main`, manual dispatch, and merge-queue checks. See
 [CI activation](docs/ci-activation.md) for workflow details and the recorded
 hosted results. A local pass or workflow definition alone does not establish a
 hosted pass or required branch protection.
+
+## Third-party cores
+
+Cogmaster, Genewhip, GabbaBoy, Muhtari and Nesturbator are MIT licensed.
+twentysixhundo and ColecoLoco are Apache-2.0; ColecoLoco's Z80 is also under the
+zlib license. Several cores carry their own third-party notices. The
+[`notices/`](notices) directory holds the Cogmaster and Genewhip texts only. The
+others stay in their upstream sources, and the notices for the Atari 2600 and
+ColecoVision providers are installed with the SDK. No BIOS or commercial ROMs
+are included. Console names are descriptive; there is no affiliation with or
+endorsement by their owners.

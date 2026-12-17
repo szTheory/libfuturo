@@ -2,16 +2,17 @@
 
 ## Recurring workflows
 
-Two separate workflows now provide recurring qualification coverage:
+Three separate workflows provide recurring qualification coverage:
 
 | Workflow | Stable job check name | Runner | Canonical command |
 |---|---|---|---|
 | Native validation | `macOS arm64 native checks` | `macos-15` | `./scripts/check.sh` |
 | Browser qualification | `Linux browser qualification` | `ubuntu-24.04` | `./scripts/check-browser-package.sh` |
+| Muhtari API 8 Linux qualification | `Linux API 8 qualification` | `ubuntu-24.04` | `./scripts/check-muhtari-api8.sh` |
 
-Both workflows run on pull requests, pushes to `main`, manual dispatch, and
-merge-queue `checks_requested` events. The jobs are unconditional and have a
-20-minute timeout. Each grants only `contents: read`, checks out source using
+All three run on pull requests, pushes to `main`, manual dispatch, and
+merge-queue `checks_requested` events. The jobs are unconditional. The native
+job has a 50-minute timeout; the browser and API 8 jobs have 20 minutes. Each grants only `contents: read`, checks out source using
 the verified full `actions/checkout` v7.0.1 commit, and disables persisted
 checkout credentials. The native workflow retains its existing same-workflow,
 same-ref cancellation policy. The browser workflow has one job and runs the
@@ -24,11 +25,9 @@ It explicitly excludes `host-lifecycle.tdd.test.mjs`, which starts another
 full browser build. The canonical native script remains unchanged and checks
 its own workflow contract, including its existing event mutation controls.
 
-These are workflow definitions, not hosted-run evidence. The recurring Linux
-workflow and its merge-queue path still need their first hosted run. Plan 03-05
-owns that qualification and the current hosted measurements. Until then, the
-stable check names describe the configured jobs; no current hosted result is
-claimed here.
+These are workflow definitions, not hosted-run evidence. A hosted result applies
+only to the commit it ran on, and this document claims none for the current
+source.
 
 ## What GitHub enforcement is visible
 
