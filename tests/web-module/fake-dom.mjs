@@ -53,19 +53,23 @@ export function installPage({ audioAllowed = true } = {}) {
     destination = {};
     audioWorklet = { addModule: async () => {} };
     constructor() { page.contexts.push(this); }
+    // As in a browser, the state changes after the call returns.
     change(state) {
-      if (this.state === state || this.state === "closed") return;
-      this.state = state;
-      queueMicrotask(() => this.onstatechange?.());
+      return new Promise(done => queueMicrotask(() => {
+        if (this.state !== state && this.state !== "closed") {
+          this.state = state;
+          queueMicrotask(() => this.onstatechange?.());
+        }
+        done();
+      }));
     }
     // Without a gesture the real promise never settles.
     resume() {
       if (!page.audioAllowed) return new Promise(() => {});
-      this.change("running");
-      return Promise.resolve();
+      return this.change("running");
     }
-    suspend() { this.change("suspended"); return Promise.resolve(); }
-    close() { this.change("closed"); return Promise.resolve(); }
+    suspend() { return this.change("suspended"); }
+    close() { return this.change("closed"); }
     createGain() {
       this.gain = { gain: { value: 1 }, connect() {}, disconnect() {} };
       return this.gain;

@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { createPlayer } from "../../examples/browser-player/libfuturo-player.mjs";
 import { installPage, settle } from "./fake-dom.mjs";
@@ -152,6 +153,7 @@ test("destroy leaves nothing behind and later calls do nothing", async () => {
 
 test("with sound blocked the game runs, and resume() from a click retries", async () => {
   const { page, player, last } = await playing({ audioAllowed: false });
+  await delay(300);
   assert.equal(last().audioBlocked, true);
   const frames = fakeCore.frames.length;
   page.ticks(5);
@@ -163,6 +165,19 @@ test("with sound blocked the game runs, and resume() from a click retries", asyn
   assert.equal(last().audioBlocked, false);
   page.tick();
   assert.equal(page.messages.at(-1).push.length, 800);
+});
+
+test("sound that is allowed is never reported blocked while it starts", async () => {
+  const { page, player, states } = await playing();
+  page.hide();
+  await settle();
+  page.show();
+  await settle();
+  player.pause();
+  await settle();
+  player.resume();
+  await settle();
+  assert.deepEqual(states.filter(state => state.audioBlocked), []);
 });
 
 const resets = () => fakeCore.frames.filter(buttons => buttons === RESET).length;

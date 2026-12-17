@@ -12,6 +12,7 @@ const PACER_WARMUP = 10;
 const PACER_LOCK = 0.003;
 const PACER_SETTLE = 30; // refreshes a new lock verdict must hold
 const PACER_GAP_MS = 100; // longer than this is a stall: start again
+const AUDIO_WAKE_MS = 250; // a resume() still pending after this has failed
 // Keyed by file extension. Bytes passed without a file are matched by magic.
 const SYSTEMS = {
   a78: {
@@ -227,15 +228,18 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   let resetFrames = 0; // frames the Reset switch is still held
   let muted = false;
   let blurred = false; // the window lost focus and has not had it back
+  let waking = null; // timer running while a resume() may still succeed
+  let wakes = 0;
+  let reportedBlocked = false;
 
-  const emit = () => onState({
-    state,
-    ...failure,
-    // Only while playing: the player itself suspends audio otherwise.
-    audioBlocked: state === "playing" && audio !== null
-      && (audio.failed || audio.context.state !== "running"),
-    muted,
-  });
+  // Only while playing: the player itself suspends audio otherwise.
+  const blocked = () => state === "playing" && audio !== null && (audio.failed
+    || (waking === null && audio.context.state !== "running"));
+
+  const emit = () => {
+    reportedBlocked = blocked();
+    onState({ state, ...failure, audioBlocked: reportedBlocked, muted });
+  };
   const setState = (next, detail = {}) => {
     state = next;
     failure = detail;
@@ -261,6 +265,22 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
       throw error;
     });
     return corePromise;
+  }
+
+  // The context's state changes some time after resume() is called, and without
+  // a user gesture the promise never settles, so allow it a moment first.
+  function wake() {
+    if (!audio) return;
+    const mine = ++wakes;
+    const settled = () => {
+      if (mine !== wakes || destroyed) return;
+      clearTimeout(waking);
+      waking = null;
+      if (blocked() !== reportedBlocked) emit();
+    };
+    clearTimeout(waking);
+    waking = setTimeout(settled, AUDIO_WAKE_MS);
+    audio.context.resume().then(settled, settled);
   }
 
   // Must run before the first await of load(), so that a click still counts.
@@ -294,8 +314,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
         return null;
       }
     }
-    // Not awaited: without a user gesture this promise never settles.
-    audio.context.resume().catch(() => {});
+    wake(); // not awaited
     return audio;
   }
 
@@ -458,7 +477,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
 
   function start() {
     stopLoop();
-    audio?.context.resume().catch(() => {});
+    wake();
     setState("playing");
     frameRequest = requestAnimationFrame(frame);
   }
@@ -600,7 +619,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   function resume() {
     if (destroyed) return;
     blurred = false;
-    audio?.context.resume().catch(() => {});
+    wake();
     if (state === "paused" || state === "suspended") {
       if (away()) halt("suspended");
       else start();
@@ -632,6 +651,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     destroyed = true;
     generation += 1;
     stopLoop();
+    clearTimeout(waking);
     keys.clear();
     canvas.removeEventListener("keydown", onKeyDown);
     canvas.removeEventListener("keyup", onKeyUp);
