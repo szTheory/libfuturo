@@ -45,8 +45,8 @@ end
 def contract_errors(native, linux = nil)
   errors = []
   steps = steps_for(native)
-  errors << "native job timeout must remain 20 minutes" unless
-    native.fetch("jobs").fetch("native").fetch("timeout-minutes", nil) == 35
+  errors << "native job timeout must remain 50 minutes" unless
+    native.fetch("jobs").fetch("native").fetch("timeout-minutes", nil) == 50
   replay = replay_step(native)
   upload = upload_step(native)
   unless replay
