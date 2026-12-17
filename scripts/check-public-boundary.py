@@ -16,13 +16,37 @@ def fail(message):
     raise SystemExit(f"planning boundary: {message}")
 
 
-def check_tree(revision=None):
+def is_gitlink(entry):
+    return entry.startswith(b"160000 ") and entry.endswith(b"\t.planning")
+
+
+def planning_entries(revision=None):
     if revision is None:
-        entries = git("ls-files", "-z", "--stage", "--", ".planning").split(b"\0")[:-1]
+        listing = git("ls-files", "-z", "--stage", "--", ".planning")
     else:
-        entries = git("ls-tree", "-z", revision, "--", ".planning").split(b"\0")[:-1]
-    if len(entries) != 1 or not entries[0].startswith(b"160000 ") or not entries[0].endswith(b"\t.planning"):
+        listing = git("ls-tree", "-z", revision, "--", ".planning")
+    return listing.split(b"\0")[:-1]
+
+
+def check_tree(revision=None, allow_absent=False):
+    entries = planning_entries(revision)
+    if not entries and allow_absent:
+        return
+    if len(entries) != 1 or not is_gitlink(entries[0]):
         fail("the public tree must contain exactly one .planning gitlink")
+
+
+# Release tags from before the planning submodule, rewritten to drop the old files.
+PLANNING_FREE_TAGS = {"refs/tags/v0.1.0", "refs/tags/v0.2.0"}
+
+
+def outgoing_commits(local, previous):
+    # Trust only the value the server reports: tracking refs can be stale.
+    exclude = [f"^{previous}"] if previous.strip("0") else []
+    try:
+        return git("rev-list", local, *exclude, "--").decode("ascii").split()
+    except subprocess.CalledProcessError:
+        fail("cannot list outgoing commits; fetch the remote's current value first")
 
 
 PRIVATE_PATH = re.compile(rb"/(?:Users|home)/([\w][\w.-]*)", re.IGNORECASE)
@@ -55,16 +79,16 @@ def main():
         paths = git("diff", *options, "--name-only", "-z").split(b"\0")[:-1]
         check_data(paths, git("diff", *options, "--no-ext-diff", "--no-textconv", "-U0"))
     elif mode == "push":
-        remote = sys.argv[2]
         for update in sys.stdin:
-            _, local, _, previous = update.split()
+            _, local, remote_ref, previous = update.split()
             if not local.strip("0"):
                 continue
-            check_tree(f"{local}^{{tree}}")
-            exclude = [f"^{previous}"] if previous.strip("0") else ["--not", f"--remotes={remote}"]
-            for commit in git("rev-list", local, *exclude).splitlines():
+            moved_release_tag = remote_ref in PLANNING_FREE_TAGS and bool(previous.strip("0"))
+            check_tree(f"{local}^{{tree}}", allow_absent=moved_release_tag)
+            for revision in outgoing_commits(local, previous):
+                if any(not is_gitlink(entry) for entry in planning_entries(revision)):
+                    fail("an outgoing commit holds .planning as something other than a gitlink")
                 options = ("--root", "--no-commit-id", "--no-renames", "--diff-filter=ACMRT", "-m", "-r")
-                revision = commit.decode("ascii")
                 paths = git("diff-tree", *options, "--name-only", "-z", revision).split(b"\0")[:-1]
                 patch = git("diff-tree", *options, "--no-ext-diff", "--no-textconv", "-U0", revision)
                 check_data(paths, patch)
