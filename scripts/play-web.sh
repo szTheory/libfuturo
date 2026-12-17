@@ -67,4 +67,22 @@ docker run --rm --name "$CONTAINER" \
     cmake --build /work/lib --parallel
     rm -rf /work/prefix
     cmake --install /work/lib --prefix /work/prefix
+    emcmake cmake -S /src/examples/browser-player -B /work/player \
+      -DCMAKE_BUILD_TYPE=Release -DEXPECTED_INSTALL_PREFIX=/work/prefix
+    cmake --build /work/player --parallel
+    mkdir -p /work/dist
+    cp /work/player/libfuturo-a7800.mjs /work/player/libfuturo-a7800.wasm \
+      /work/player/index.html /work/player/page.mjs /work/player/player.css \
+      /work/player/libfuturo-player.mjs /work/player/audio-worklet.mjs \
+      /work/player/NOTICE-palette.md /work/dist/
   '
+trap - EXIT INT TERM
+cleanup
+
+if [[ "$MODE" == build ]]; then
+  printf 'Built %s\n' 'build/browser-player/dist'
+  exit 0
+fi
+serve=(node "$ROOT_DIR/examples/browser-player/serve.mjs" --dir "$WORK_DIR/dist" --port 0)
+if [[ "$MODE" == open ]]; then serve+=(--open); fi
+exec "${serve[@]}"

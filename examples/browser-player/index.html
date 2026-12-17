@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LibFuturo Atari 7800 Player</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="player.css">
+  <script type="module" src="page.mjs"></script>
+</head>
+<body>
+  <h1>LibFuturo Atari 7800 Player</h1>
+  <div class="toolbar">
+    <input id="file" type="file" accept=".a78">
+    <label for="file" class="button primary">Choose game file</label>
+  </div>
+  <p id="status" role="status" aria-live="polite">No game loaded. Choose a .a78 file to play.</p>
+  <div class="screen">
+    <canvas id="screen" width="320" height="242" tabindex="0" aria-label="Atari 7800 game screen"></canvas>
+  </div>
+  <footer>Your file stays in this tab. Nothing is uploaded or saved. Progress is lost when you reset, load another game or close the page. <a href="NOTICE-palette.md">Licence notices</a></footer>
+</body>
+</html>

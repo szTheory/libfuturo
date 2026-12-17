@@ -1,0 +1,62 @@
+:root {
+  color-scheme: dark;
+  font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #101820;
+  color: #f5f7fa;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 16px;
+}
+
+h1 { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 600; }
+p { margin: 0; }
+
+.toolbar, #status { background: #1d2b35; padding: 8px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+#status { overflow-wrap: anywhere; }
+#status.error { color: #ff8a80; }
+
+#file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #8797a3;
+  border-radius: 4px;
+  background: #263843;
+  font-weight: 600;
+  cursor: pointer;
+}
+.button:hover { background: #344a57; }
+.button.primary { background: #ffd166; border-color: #ffd166; color: #101820; }
+
+:focus-visible, #file:focus-visible + label {
+  outline: 3px solid #ffd166;
+  outline-offset: 3px;
+}
+
+.screen {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 320px;
+  min-height: 244px;
+  overflow: hidden;
+  contain: size; /* the canvas must not size the box it is fitted to */
+  background: #05090c;
+}
+canvas { display: block; flex: none; }
+
+footer { font-size: 14px; color: #b7c3cc; }
+a { color: inherit; }

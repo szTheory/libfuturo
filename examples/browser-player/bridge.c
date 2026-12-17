@@ -1,0 +1,196 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * WebAssembly bridge between libfuturo-player.mjs and the lf_* interface.
+ * Nothing here is specific to one console: the profile and configuration are
+ * compile definitions and every size and rate comes from lf_get_profile.
+ */
+#include <libfuturo/libfuturo.h>
+
+#include <emscripten/emscripten.h>
+
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "palette.h"
+
+#if !defined(LFWEB_PROFILE_ID) || !defined(LFWEB_CONFIGURATION_ID)
+#error "LFWEB_PROFILE_ID and LFWEB_CONFIGURATION_ID must be defined"
+#endif
+
+/* lfweb_advance failures; a non-negative result is the audio sample count. */
+#define LFWEB_ADVANCE_HALTED (-2)
+#define LFWEB_ADVANCE_FAILED (-1)
+
+static lf_instance *lfweb_instance;
+static lf_profile lfweb_profile;
+static uint8_t *lfweb_indexed;
+static size_t lfweb_indexed_bytes;
+static uint8_t *lfweb_rgba;
+static int16_t *lfweb_samples;
+
+static int lfweb_unload(void) {
+  if (lfweb_instance != NULL && lf_destroy(&lfweb_instance) != LF_OK) {
+    return -1;
+  }
+  lfweb_instance = NULL;
+  return 0;
+}
+
+EMSCRIPTEN_KEEPALIVE int lfweb_destroy(void) {
+  const int result = lfweb_unload();
+  free(lfweb_indexed);
+  free(lfweb_rgba);
+  free(lfweb_samples);
+  lfweb_indexed = NULL;
+  lfweb_rgba = NULL;
+  lfweb_samples = NULL;
+  memset(&lfweb_profile, 0, sizeof(lfweb_profile));
+  return result;
+}
+
+/* Reads the profile and allocates the output buffers. Returns an lf_status. */
+EMSCRIPTEN_KEEPALIVE int lfweb_create(void) {
+  lf_status status;
+  if (lfweb_destroy() != 0) {
+    return LF_INVALID_ARGUMENT;
+  }
+  lfweb_profile.struct_size = sizeof(lfweb_profile);
+  status = lf_get_profile(LFWEB_PROFILE_ID, LFWEB_CONFIGURATION_ID,
+                          &lfweb_profile);
+  if (status != LF_OK) {
+    return (int)status;
+  }
+  if (lfweb_profile.video_format != LF_VIDEO_INDEX8 ||
+      lfweb_profile.audio_encoding != LF_AUDIO_S16_NATIVE ||
+      lfweb_profile.audio_channels != 1U ||
+      lfweb_profile.audio_rate_denominator != 1U ||
+      lfweb_profile.frame_rate_numerator == 0U ||
+      lfweb_profile.frame_rate_denominator == 0U) {
+    return LF_UNSUPPORTED;
+  }
+  lfweb_indexed_bytes = lfweb_profile.min_video_stride_bytes *
+                        (size_t)lfweb_profile.video_height;
+  lfweb_indexed = calloc(lfweb_indexed_bytes, 1U);
+  lfweb_rgba = calloc((size_t)lfweb_profile.video_width *
+                          (size_t)lfweb_profile.video_height,
+                      4U);
+  lfweb_samples = calloc(lfweb_profile.max_audio_samples_per_call,
+                         sizeof(*lfweb_samples));
+  if (lfweb_indexed == NULL || lfweb_rgba == NULL || lfweb_samples == NULL) {
+    (void)lfweb_destroy();
+    return LF_RESOURCE_EXHAUSTED;
+  }
+  return LF_OK;
+}
+
+/* Replaces the current game. Returns an lf_status. */
+EMSCRIPTEN_KEEPALIVE int lfweb_load(const uint8_t *content,
+                                    size_t content_bytes) {
+  lf_load_request request;
+  lf_load_result result;
+  lf_status status;
+  if (lfweb_rgba == NULL || lfweb_unload() != 0 || content == NULL ||
+      content_bytes == 0U) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (content_bytes > lfweb_profile.max_content_bytes) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  status = lf_create(LFWEB_PROFILE_ID, NULL, &lfweb_instance);
+  if (status != LF_OK) {
+    return (int)status;
+  }
+  memset(&request, 0, sizeof(request));
+  request.struct_size = sizeof(request);
+  request.content_data = content;
+  request.content_size_bytes = content_bytes;
+  request.configuration_id = LFWEB_CONFIGURATION_ID;
+  memset(&result, 0, sizeof(result));
+  result.struct_size = sizeof(result);
+  status = lf_load(lfweb_instance, &request, &result);
+  if (status == LF_OK && result.loaded != 1U) {
+    status = LF_INVALID_ARGUMENT;
+  }
+  if (status != LF_OK) {
+    (void)lfweb_unload();
+  }
+  return (int)status;
+}
+
+/* Runs one frame and converts the picture to RGBA. */
+EMSCRIPTEN_KEEPALIVE int lfweb_advance(uint32_t buttons) {
+  lf_input input;
+  lf_run_request request;
+  lf_run_result result;
+  if (lfweb_instance == NULL) {
+    return LFWEB_ADVANCE_FAILED;
+  }
+  memset(&input, 0, sizeof(input));
+  input.struct_size = sizeof(input);
+  input.buttons = buttons;
+  if (lf_set_input(lfweb_instance, &input) != LF_OK) {
+    return LFWEB_ADVANCE_FAILED;
+  }
+  memset(&request, 0, sizeof(request));
+  request.struct_size = sizeof(request);
+  request.work_units = 1U;
+  request.video_data = lfweb_indexed;
+  request.video_capacity_bytes = lfweb_indexed_bytes;
+  request.video_stride_bytes = lfweb_profile.min_video_stride_bytes;
+  request.audio_data = lfweb_samples;
+  request.audio_capacity_samples = lfweb_profile.max_audio_samples_per_call;
+  memset(&result, 0, sizeof(result));
+  result.struct_size = sizeof(result);
+  if (lf_advance(lfweb_instance, &request, &result) != LF_OK) {
+    return LFWEB_ADVANCE_FAILED;
+  }
+  if (result.stop_reason == LF_STOP_CORE_HALTED) {
+    return LFWEB_ADVANCE_HALTED;
+  }
+  if (result.video_valid != 1U || result.audio_valid != 1U ||
+      result.video_width != lfweb_profile.video_width ||
+      result.video_height != lfweb_profile.video_height ||
+      result.audio_produced_samples >
+          lfweb_profile.max_audio_samples_per_call) {
+    return LFWEB_ADVANCE_FAILED;
+  }
+  for (size_t y = 0U; y < (size_t)lfweb_profile.video_height; ++y) {
+    const uint8_t *row = lfweb_indexed + y * result.video_stride_bytes;
+    uint8_t *out = lfweb_rgba + y * (size_t)lfweb_profile.video_width * 4U;
+    for (size_t x = 0U; x < (size_t)lfweb_profile.video_width; ++x) {
+      const uint32_t color = lfweb_warm_ntsc_palette[row[x]];
+      out[x * 4U] = (uint8_t)(color >> 16U);
+      out[x * 4U + 1U] = (uint8_t)(color >> 8U);
+      out[x * 4U + 2U] = (uint8_t)color;
+      out[x * 4U + 3U] = UINT8_C(0xFF);
+    }
+  }
+  return (int)result.audio_produced_samples;
+}
+
+EMSCRIPTEN_KEEPALIVE const uint8_t *lfweb_video(void) { return lfweb_rgba; }
+
+EMSCRIPTEN_KEEPALIVE const int16_t *lfweb_audio(void) { return lfweb_samples; }
+
+EMSCRIPTEN_KEEPALIVE uint32_t lfweb_width(void) {
+  return lfweb_profile.video_width;
+}
+
+EMSCRIPTEN_KEEPALIVE uint32_t lfweb_height(void) {
+  return lfweb_profile.video_height;
+}
+
+EMSCRIPTEN_KEEPALIVE uint32_t lfweb_fps_num(void) {
+  return lfweb_profile.frame_rate_numerator;
+}
+
+EMSCRIPTEN_KEEPALIVE uint32_t lfweb_fps_den(void) {
+  return lfweb_profile.frame_rate_denominator;
+}
+
+EMSCRIPTEN_KEEPALIVE uint32_t lfweb_audio_rate(void) {
+  return lfweb_profile.audio_rate_numerator;
+}
+
+int main(void) { return 0; }
