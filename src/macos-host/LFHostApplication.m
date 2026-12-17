@@ -11601,10 +11601,18 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
                              error:nil];
         const uint64_t finalSequence =
             _latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U;
-        if (!signatureMatches || !surfaceMatches ||
-            [self screenshotRootEntryCount] != _screenshotTestFileCountBefore ||
-            _transientStatusText != nil ||
-            finalSequence < _screenshotTestSequenceBefore + 2U) {
+        NSMutableArray<NSString *> *failed = [NSMutableArray array];
+        if (!signatureMatches) [failed addObject:@"png-signature"];
+        if (!surfaceMatches) [failed addObject:@"surface-match"];
+        if ([self screenshotRootEntryCount] != _screenshotTestFileCountBefore)
+          [failed addObject:@"root-file-count"];
+        if (_transientStatusText != nil) [failed addObject:@"transient-status"];
+        if (finalSequence < _screenshotTestSequenceBefore + 2U)
+          [failed addObject:@"frames-advanced"];
+        if (failed.count != 0U) {
+          lf_append_test_progress([NSString
+              stringWithFormat:@"screenshot-test: copy failed-conditions=%@\n",
+                               [failed componentsJoinedByString:@","]]);
           [self failScreenshotTestAtPhase:1U detail:@"copy-evidence"];
           return;
         }
@@ -14149,28 +14157,38 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       _openMenuItem.target == self && _openMenuItem.action == @selector(openContent:) &&
       [_openMenuItem.keyEquivalent.lowercaseString isEqualToString:@"o"] &&
       (_openMenuItem.keyEquivalentModifierMask & NSEventModifierFlagCommand) != 0;
-  const BOOL passed = _presentationProfileKind == LFHostProfileKindNES &&
-      _inputState.profileKind == LFInputProfileKindNES &&
-      _inputState.supportedButtonsMask == UINT32_C(0x0000FFFF) &&
-      [_gameView.accessibilityLabel isEqualToString:@"Experimental NES display"] &&
-      [_gameView.accessibilityHelp containsString:@"256 by 240 pixels"] &&
-      [_gameView.accessibilityHelp containsString:@"Arrow keys move, Z is A"] &&
-      [_gameView.accessibilityHelp containsString:@"nominal 60/1-Hz"] &&
-      [_gameView.accessibilityHelp containsString:@"NES battery RAM and machine snapshots are not persisted"] &&
-      [_statusLabel.accessibilityHelp isEqualToString:_gameView.accessibilityHelp] &&
-      [_statusLabel.stringValue hasPrefix:
-          @"Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.33"] &&
-      [_window.title isEqualToString:expectedTitle] &&
-      [_window.accessibilityTitle isEqualToString:expectedTitle] &&
-      [_testLastAccessibilityAnnouncement isEqualToString:
-          [NSString stringWithFormat:@"Ready: %@", _contentBasename]] &&
-      [_statusLabel.stringValue containsString:
-          @"Arrows Move · Z A · X B · Return Start · Shift Select"] &&
-      openRoutesShareHandler && ![self canResetGame] && ![self canSelectGame] &&
-      !_resetMenuItem.isEnabled && !_selectMenuItem.isEnabled &&
-      _muteButton.isEnabled && _openButton.isEnabled && _openMenuItem.isEnabled;
+  NSDictionary<NSString *, NSNumber *> *checks = @{
+      @"presentation-profile" : @((BOOL)(_presentationProfileKind == LFHostProfileKindNES)),
+      @"input-profile" : @((BOOL)(_inputState.profileKind == LFInputProfileKindNES)),
+      @"buttons-mask" : @((BOOL)(_inputState.supportedButtonsMask == UINT32_C(0x0000FFFF))),
+      @"display-label" : @((BOOL)([_gameView.accessibilityLabel isEqualToString:@"Experimental NES display"])),
+      @"help-resolution" : @((BOOL)([_gameView.accessibilityHelp containsString:@"256 by 240 pixels"])),
+      @"help-controls" : @((BOOL)([_gameView.accessibilityHelp containsString:@"Arrow keys move, Z is A"])),
+      @"help-cadence" : @((BOOL)([_gameView.accessibilityHelp containsString:@"nominal 60/1-Hz"])),
+      @"help-persistence" : @((BOOL)([_gameView.accessibilityHelp containsString:@"NES battery RAM and machine snapshots are not persisted"])),
+      @"status-help" : @((BOOL)([_statusLabel.accessibilityHelp isEqualToString:_gameView.accessibilityHelp])),
+      @"status-title" : @((BOOL)([_statusLabel.stringValue hasPrefix: @"Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.33"])),
+      @"window-title" : @((BOOL)([_window.title isEqualToString:expectedTitle])),
+      @"window-accessibility-title" : @((BOOL)([_window.accessibilityTitle isEqualToString:expectedTitle])),
+      @"ready-announcement" : @((BOOL)([_testLastAccessibilityAnnouncement isEqualToString: [NSString stringWithFormat:@"Ready: %@", _contentBasename]])),
+      @"status-controls" : @((BOOL)([_statusLabel.stringValue containsString: @"Arrows Move · Z A · X B · Return Start · Shift Select"])),
+      @"open-routes" : @((BOOL)(openRoutesShareHandler)),
+      @"cannot-reset" : @((BOOL)(![self canResetGame])),
+      @"cannot-select" : @((BOOL)(![self canSelectGame])),
+      @"reset-item-disabled" : @((BOOL)(!_resetMenuItem.isEnabled)),
+      @"select-item-disabled" : @((BOOL)(!_selectMenuItem.isEnabled)),
+      @"mute-enabled" : @((BOOL)(_muteButton.isEnabled)),
+      @"open-button-enabled" : @((BOOL)(_openButton.isEnabled)),
+      @"open-item-enabled" : @((BOOL)(_openMenuItem.isEnabled)),
+  };
+  NSArray<NSString *> *failed =
+      [[checks allKeysForObject:@NO] sortedArrayUsingSelector:@selector(compare:)];
+  const BOOL passed = failed.count == 0U;
   if (!passed) {
     lf_append_test_progress(@"nes-presentation: accessibility-or-controls-failed\n");
+    lf_append_test_progress([NSString
+        stringWithFormat:@"nes-presentation: failed-conditions=%@\n",
+                         [failed componentsJoinedByString:@","]]);
     return NO;
   }
   if (![self verifyMinimumWindowGeometryForTest]) {
