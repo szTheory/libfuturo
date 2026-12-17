@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: Apache-2.0
+// Keyboard and controller: the fixed tables, and what reaches the core.
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { createPlayer, gamepadBits, keyboardBits }
+  from "../../examples/browser-player/libfuturo-player.mjs";
+import { installPage, settle } from "./fake-dom.mjs";
+
+const assetBase = new URL("fake-glue/", import.meta.url).href;
+const B1 = 1 << 0;
+const B2 = 1 << 1;
+const UP = 1 << 4;
+const DOWN = 1 << 5;
+const LEFT = 1 << 6;
+const RIGHT = 1 << 7;
+const RESET = 1 << 16;
+const SELECT = 1 << 17;
+
+function pad({ pressed = [], axes = [0, 0], mapping = "standard", connected = true } = {}) {
+  return {
+    mapping,
+    connected,
+    axes,
+    buttons: Array.from({ length: 17 }, (_, index) => ({ pressed: pressed.includes(index) })),
+  };
+}
+
+test("each key maps to its 7800 bit", () => {
+  for (const [code, bit] of [
+    ["ArrowUp", UP], ["ArrowDown", DOWN], ["ArrowLeft", LEFT], ["ArrowRight", RIGHT],
+    ["KeyZ", B1], ["Space", B1], ["KeyX", B2], ["Enter", RESET], ["ShiftRight", SELECT],
+  ]) {
+    assert.equal(keyboardBits([code], "a78"), bit, code);
+  }
+  assert.equal(keyboardBits(["KeyZ", "Space", "ArrowUp"], "a78"), B1 | UP);
+  assert.equal(keyboardBits(["Tab", "ShiftLeft", "KeyA"], "a78"), 0);
+});
+
+test("a standard pad maps to the same bits", () => {
+  for (const [button, bit] of [
+    [12, UP], [13, DOWN], [14, LEFT], [15, RIGHT], [0, B1], [1, B2], [9, RESET], [8, SELECT],
+  ]) {
+    assert.equal(gamepadBits([pad({ pressed: [button] })], "a78"), bit, `button ${button}`);
+  }
+  assert.equal(gamepadBits([pad({ pressed: [2, 3, 4, 16] })], "a78"), 0);
+});
+
+test("the left stick is a joystick beyond half travel", () => {
+  const stick = (x, y) => gamepadBits([pad({ axes: [x, y] })], "a78");
+  assert.equal(stick(0.5, -0.5), 0);
+  assert.equal(stick(0.51, 0), RIGHT);
+  assert.equal(stick(-0.9, 0), LEFT);
+  assert.equal(stick(0, -0.9), UP);
+  assert.equal(stick(0.8, 0.8), RIGHT | DOWN);
+});
+
+test("only the first connected standard pad counts", () => {
+  const first = pad({ pressed: [0] });
+  const second = pad({ pressed: [1] });
+  assert.equal(gamepadBits([null, pad({ pressed: [9], mapping: "" }), first, second], "a78"), B1);
+  assert.equal(gamepadBits([pad({ pressed: [0], connected: false }), second], "a78"), B2);
+  assert.equal(gamepadBits([], "a78"), 0);
+});
+
+async function playing(prepare) {
+  const page = installPage();
+  prepare?.(page);
+  const player = createPlayer(page.canvas, { assetBase });
+  const bytes = new Uint8Array(64);
+  bytes.set([..."ATARI7800"].map(letter => letter.charCodeAt(0)), 1);
+  await player.load(bytes);
+  await settle();
+  page.ticks(2);
+  // The buttons the core was given for the next frame.
+  const sent = () => { page.tick(); return fakeCore.frames.at(-1); };
+  const down = (code, modifiers) => page.canvas.dispatch("keydown", { code, ...modifiers });
+  const up = (code, modifiers) => page.canvas.dispatch("keyup", { code, ...modifiers });
+  return { page, player, sent, down, up };
+}
+
+test("held keys reach the core until they are released", async () => {
+  const { sent, down, up } = await playing();
+  assert.equal(down("ArrowLeft").defaultPrevented, true);
+  down("KeyZ");
+  assert.equal(sent(), LEFT | B1);
+  assert.equal(up("ArrowLeft").defaultPrevented, true);
+  assert.equal(sent(), B1);
+  up("KeyZ");
+  assert.equal(sent(), 0);
+});
+
+test("modified keys are left to the browser, Shift blocks nothing and Tab is not taken", async () => {
+  const { sent, down, up } = await playing();
+  for (const modifier of ["ctrlKey", "altKey", "metaKey"]) {
+    assert.equal(down("ArrowLeft", { [modifier]: true }).defaultPrevented, false, modifier);
+  }
+  assert.equal(down("Tab").defaultPrevented, false);
+  assert.equal(sent(), 0);
+  down("ShiftRight", { shiftKey: true });
+  down("KeyX", { shiftKey: true });
+  assert.equal(sent(), SELECT | B2);
+  up("KeyX", { ctrlKey: true }); // a release is always honoured
+  assert.equal(sent(), SELECT);
+});
+
+test("canvas blur and window blur release held keys", async () => {
+  const { page, player, sent, down } = await playing();
+  down("KeyZ");
+  page.canvas.dispatch("blur");
+  assert.equal(sent(), 0);
+  down("KeyZ");
+  page.blur();
+  page.focus();
+  assert.equal(sent(), 0);
+  player.destroy();
+});
+
+test("suspending and pausing release held keys", async () => {
+  const { page, player, sent, down } = await playing();
+  down("KeyZ");
+  page.hide(); // no blur event
+  page.show();
+  assert.equal(sent(), 0);
+  down("KeyX");
+  player.pause();
+  player.resume();
+  assert.equal(sent(), 0);
+});
+
+test("a controller works beside the keyboard and lets go when unplugged", async () => {
+  const { page, sent, down, up } = await playing();
+  page.pads = [pad({ pressed: [1], axes: [-1, 0] })];
+  down("KeyZ");
+  assert.equal(sent(), B1 | B2 | LEFT);
+  up("KeyZ");
+  assert.equal(sent(), B2 | LEFT);
+  page.pads = [];
+  assert.equal(sent(), 0);
+});
+
+test("a held controller button does not reach a suspended game", async () => {
+  const { page, sent } = await playing();
+  page.pads = [pad({ pressed: [0] })];
+  assert.equal(sent(), B1);
+  const frames = fakeCore.frames.length;
+  page.hide();
+  page.tick();
+  assert.equal(fakeCore.frames.length, frames);
+  page.pads = [pad()];
+  page.show();
+  assert.equal(sent(), 0);
+});
+
+test("a browser that refuses gamepads still plays", async () => {
+  const { sent, down } = await playing();
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true, value: { getGamepads: () => { throw new Error("SecurityError"); } },
+  });
+  down("KeyZ");
+  assert.equal(sent(), B1);
+});
+
+test("the canvas can take focus, and a host's own tabindex is kept", async () => {
+  const { page, player } = await playing();
+  assert.equal(page.canvas.getAttribute("tabindex"), "0");
+  player.destroy();
+  assert.equal(page.canvas.count(), 0);
+  const kept = installPage();
+  kept.canvas.setAttribute("tabindex", "-1");
+  createPlayer(kept.canvas, { assetBase });
+  assert.equal(kept.canvas.getAttribute("tabindex"), "-1");
+});

@@ -17,8 +17,23 @@ const SYSTEMS = {
   a78: {
     glue: "libfuturo-a7800.mjs", audioRate: 48000, magic: "ATARI7800", magicOffset: 1,
     resetBits: 1 << 16,
+    // Logical controls to core bits, and keys and standard pad buttons to
+    // controls. Per system: NES will put the bottom pad button on B.
+    bits: {
+      a: 1 << 0, b: 1 << 1, up: 1 << 4, down: 1 << 5, left: 1 << 6, right: 1 << 7,
+      start: 1 << 16, select: 1 << 17, // the 7800 console's Reset and Select
+    },
+    keys: {
+      ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+      KeyZ: "a", Space: "a", KeyX: "b", Enter: "start", ShiftRight: "select",
+    },
+    pad: {
+      0: "a", 1: "b", 8: "select", 9: "start",
+      12: "up", 13: "down", 14: "left", 15: "right",
+    },
   },
 };
+const STICK = 0.5; // how far the left stick moves before it counts
 const LF_UNSUPPORTED = 2;
 const LF_LIMIT_EXCEEDED = 3;
 
@@ -33,6 +48,32 @@ const hasMagic = (bytes, system) => [...system.magic].every(
 const unsupportedReason = bytes => (bytes[57] & 1) !== 0
   ? "PAL cartridges are not supported"
   : "this cartridge type is not supported";
+
+// Core input bits for the held keys (KeyboardEvent.code values).
+export function keyboardBits(codes, system) {
+  const { bits, keys } = SYSTEMS[system];
+  let held = 0;
+  for (const code of codes) held |= bits[keys[code]] ?? 0;
+  return held;
+}
+
+// Core input bits for the first connected pad with the standard layout.
+export function gamepadBits(pads, system) {
+  const { bits, pad: buttons } = SYSTEMS[system];
+  const pad = Array.from(pads).find(
+    entry => entry && entry.connected !== false && entry.mapping === "standard");
+  if (!pad) return 0;
+  let held = 0;
+  for (const [index, name] of Object.entries(buttons)) {
+    if (pad.buttons[index]?.pressed) held |= bits[name];
+  }
+  const [x = 0, y = 0] = pad.axes;
+  if (x < -STICK) held |= bits.left;
+  if (x > STICK) held |= bits.right;
+  if (y < -STICK) held |= bits.up;
+  if (y > STICK) held |= bits.down;
+  return held;
+}
 
 // The picture size for a box, all in device pixels. The height is always a whole
 // multiple N of the source. TV shape takes its width from the console's pixel
@@ -173,7 +214,8 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   let destroyed = false;
   let corePromise = null;
   let core = null;
-  let game = null; // the loaded cartridge's system, or null
+  let game = null; // the loaded cartridge's system name, or null
+  const keys = new Set(); // codes of the mapped keys held on the canvas
   let picture = null; // the last frame and how it is laid out
   let sharpPixels = false;
   let frameRequest = 0;
@@ -362,8 +404,19 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     setState("error", { code: "failed", detail });
   }
 
-  function advanceFrame() {
-    const samples = core._lfweb_advance(resetFrames > 0 ? game.resetBits : 0);
+  function controllerBits() {
+    let pads = [];
+    try {
+      pads = navigator.getGamepads?.() ?? [];
+    } catch {
+      // Blocked by the page's permissions; the keyboard still works.
+    }
+    return gamepadBits(pads, game);
+  }
+
+  function advanceFrame(input) {
+    const buttons = input | (resetFrames > 0 ? SYSTEMS[game].resetBits : 0);
+    const samples = core._lfweb_advance(buttons);
     if (resetFrames > 0) resetFrames -= 1;
     if (samples < 0) {
       fail("stopped");
@@ -388,8 +441,10 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     frameRequest = 0;
     if (state !== "playing") return;
     const frames = pacer.framesDue(now);
+    // Controllers are polled once for each refresh.
+    const input = keyboardBits(keys, game) | controllerBits();
     for (let index = 0; index < frames; index += 1) {
-      if (!advanceFrame()) return;
+      if (!advanceFrame(input)) return;
     }
     if (frames > 0) draw();
     frameRequest = requestAnimationFrame(frame);
@@ -404,6 +459,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
 
   // Stops frames and sound. Play restarts from the time it is resumed.
   function halt(next) {
+    keys.clear();
     stopLoop();
     flush();
     audio?.context.suspend().catch(() => {});
@@ -419,8 +475,25 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
       start();
     }
   }
-  const onBlur = () => { blurred = true; presence(); };
+  const onBlur = () => { keys.clear(); blurred = true; presence(); };
   const onFocus = () => { blurred = false; presence(); };
+  // Keys are read from the canvas only, so the page keeps the rest; Tab is not
+  // mapped, so it still leaves the canvas.
+  const mapped = code => Object.values(SYSTEMS).some(system => code in system.keys);
+  function onKeyDown(event) {
+    if (event.ctrlKey || event.altKey || event.metaKey || !mapped(event.code)) return;
+    event.preventDefault();
+    keys.add(event.code);
+  }
+  function onKeyUp(event) {
+    // Honoured whatever modifier is down now, or the key would stick.
+    if (keys.delete(event.code)) event.preventDefault();
+  }
+  const releaseKeys = () => keys.clear();
+  if (!canvas.hasAttribute("tabindex")) canvas.setAttribute("tabindex", "0");
+  canvas.addEventListener("keydown", onKeyDown);
+  canvas.addEventListener("keyup", onKeyUp);
+  canvas.addEventListener("blur", releaseKeys);
   window.addEventListener("blur", onBlur);
   window.addEventListener("focus", onFocus);
   document.addEventListener("visibilitychange", presence);
@@ -457,8 +530,8 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     const raw = source instanceof Uint8Array;
     const size = raw ? source.byteLength : source.size;
     if (size > MAX_CONTENT_BYTES) reject("unsupported", "the file is too large");
-    let system = raw ? null : SYSTEMS[source.name?.split(".").pop().toLowerCase()];
-    if (!raw && !system) reject("failed", "unreadable");
+    let name = raw ? null : source.name?.split(".").pop().toLowerCase();
+    if (!raw && !Object.hasOwn(SYSTEMS, name)) reject("failed", "unreadable");
 
     let bytes;
     try {
@@ -469,7 +542,8 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
       if (current()) reject("failed", "unreadable");
       return;
     }
-    system ??= Object.values(SYSTEMS).find(entry => hasMagic(bytes, entry));
+    name ??= Object.keys(SYSTEMS).find(key => hasMagic(bytes, SYSTEMS[key]));
+    const system = SYSTEMS[name];
     if (!current()) return;
     if (!system || !hasMagic(bytes, system)) reject("failed", "unreadable");
     let module;
@@ -488,7 +562,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     if (status === LF_UNSUPPORTED) reject("unsupported", unsupportedReason(bytes));
     if (status !== 0) reject("failed", "unreadable");
 
-    game = system;
+    game = name;
     pacer = createPacer({ fpsNum: core._lfweb_fps_num(), fpsDen: core._lfweb_fps_den() });
     const width = core._lfweb_width();
     const height = core._lfweb_height();
@@ -552,6 +626,10 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     destroyed = true;
     generation += 1;
     stopLoop();
+    keys.clear();
+    canvas.removeEventListener("keydown", onKeyDown);
+    canvas.removeEventListener("keyup", onKeyUp);
+    canvas.removeEventListener("blur", releaseKeys);
     window.removeEventListener("blur", onBlur);
     window.removeEventListener("focus", onFocus);
     document.removeEventListener("visibilitychange", presence);
