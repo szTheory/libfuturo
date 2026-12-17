@@ -87,8 +87,8 @@ for input in CMakeLists.txt genewhip.c genewhip_fixture.h \
   fi
 done
 
-sdk_root="$build_dir/_deps/genewhip-v0.4.0/verified/genewhip-0.4.0-sdk-diagnostic-darwin-arm64"
-qualification="$build_dir/_deps/genewhip-v0.4.0/genewhip-0.4.0-sdk-diagnostic-darwin-arm64.tar.gz.qualification.json"
+sdk_root="$build_dir/_deps/genewhip-v0.6.0/verified/genewhip-0.6.0-sdk-diagnostic-darwin-arm64"
+qualification="$build_dir/_deps/genewhip-v0.6.0/genewhip-0.6.0-sdk-diagnostic-darwin-arm64.tar.gz.qualification.json"
 install_start=$(date +%s)
 if "$cmake_bin" --install "$build_dir" --prefix "$original_prefix" \
     > "$scratch/install.log" 2>&1; then
@@ -186,7 +186,7 @@ if [[ "${1:-}" == --consumer-stage ]]; then
     "-DEXPECTED_INSTALL_DATADIR=$install_datadir")
   mkdir -p "$scratch/home" "$scratch/tmp"
   [[ ! -e "$original_prefix" ]] || { echo 'original prefix remained'; exit 21; }
-  qualification_name=genewhip-0.4.0-sdk-diagnostic-darwin-arm64.tar.gz.qualification.json
+  qualification_name=genewhip-0.6.0-sdk-diagnostic-darwin-arm64.tar.gz.qualification.json
   [[ -r "$moved_prefix/$install_libdir/libgenewhip_core.a" &&
      -r "$moved_prefix/$install_datadir/libfuturo/genewhip/$qualification_name" ]] || {
     echo 'moved Genewhip package is incomplete' >&2; exit 22;
@@ -267,7 +267,7 @@ if [[ "${1:-}" == --consumer-stage ]]; then
   if [[ "$passed_rows" != 3 ]] ||
      ! grep -Eq '100% tests passed(, 0 tests failed)? out of 3' \
        "$scratch/consumer-ctest.log" ||
-     ! grep -Fq '1..226' "$scratch/consumer-ctest.log" ||
+     ! grep -Fq '1..228' "$scratch/consumer-ctest.log" ||
      ! grep -Fq '# genewhip_source_h32: fields=2 native_width=256 public=320x224 active=pinned sidebands=black mutations=detected result=pass' \
        "$scratch/consumer-ctest.log" ||
      ! grep -Fq '1..34' "$scratch/consumer-ctest.log" ||

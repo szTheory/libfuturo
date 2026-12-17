@@ -461,6 +461,27 @@ static void test_deallocate(void *context, void *allocation) {
   free(allocation);
 }
 
+/* Loads the generated fixture with a replaced header region field. */
+static lf_status load_with_region(const char region[3], uint32_t *loaded) {
+  uint8_t rom[LF_GENEWHIP_FIXTURE_ROM_BYTES];
+  lf_instance *instance = NULL;
+  lf_load_request request = {.struct_size = sizeof(request)};
+  lf_load_result result = {.struct_size = sizeof(result)};
+  *loaded = 0U;
+  if (lf_build_genewhip_fixture(rom, sizeof(rom), 0U) != sizeof(rom) ||
+      lf_create("genewhip-ntsc-v1", NULL, &instance) != LF_OK) {
+    return LF_RESOURCE_EXHAUSTED;
+  }
+  memcpy(rom + 0x1f0, region, 3U);
+  request.content_data = rom;
+  request.content_size_bytes = sizeof(rom);
+  request.configuration_id = "genewhip-va3-ntsc-u-linear";
+  const lf_status status = lf_load(instance, &request, &result);
+  *loaded = result.loaded;
+  (void)lf_destroy(&instance);
+  return status;
+}
+
 static int profile_and_refusal_checks(lf_genewhip_tap *tap) {
   lf_profile profile = {.struct_size = sizeof(profile)};
   lf_instance *custom = NULL;
@@ -548,6 +569,12 @@ static int profile_and_refusal_checks(lf_genewhip_tap *tap) {
                 LF_UNSUPPORTED &&
             custom == NULL,
         "unsupported custom allocation is refused cleanly");
+  uint32_t loaded = 1U;
+  check(tap,
+        load_with_region("E  ", &loaded) == LF_UNSUPPORTED && loaded == 0U,
+        "a Europe-only region declaration is refused");
+  check(tap, load_with_region("   ", &loaded) == LF_OK && loaded == 1U,
+        "a blank region declaration loads");
   return 1;
 }
 

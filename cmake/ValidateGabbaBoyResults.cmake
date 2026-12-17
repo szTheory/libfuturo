@@ -403,12 +403,12 @@ function(gabbaboy_validate_package_resolution resolution output_ok output_reason
     if(resolution MATCHES "(^|\n)genewhip-enabled=TRUE(\r?\n|$)")
       list(APPEND _expected
         "genewhip-enabled|TRUE"
-        "genewhip-tag|v0.4.0"
-        "genewhip-commit|089ee7caddb5231df26bae07ba3a0513c9785652"
+        "genewhip-tag|v0.6.0"
+        "genewhip-commit|c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e"
         "genewhip-library|lib/libgenewhip_core.a"
-        "genewhip-library-sha256|256bf043641195600c174f9f0f1e4792a7170e67d4c8c345544e6af7db6d4dbf"
-        "genewhip-qualification|share/libfuturo/genewhip/genewhip-0.4.0-sdk-diagnostic-darwin-arm64.tar.gz.qualification.json"
-        "genewhip-qualification-sha256|312ac6a5f8e2d86ea9b65242a9a923d79278211827a6ded655da07c250bbfde4"
+        "genewhip-library-sha256|7bc02de4fe7a288a57b49ab75b0be5d8a52e2b8cc805c31de4d9f948c568a0f0"
+        "genewhip-qualification|share/libfuturo/genewhip/genewhip-0.6.0-sdk-diagnostic-darwin-arm64.tar.gz.qualification.json"
+        "genewhip-qualification-sha256|55f9e2a567bfd9c67bbee43b765140c6f6ded5af28f73c0c4a0dc1a84267e00e"
         "genewhip-notices|3")
     else()
       list(APPEND _expected "genewhip-enabled|FALSE")

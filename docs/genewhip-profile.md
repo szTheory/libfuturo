@@ -4,7 +4,7 @@ The native adapter exposes profile `genewhip-ntsc-v1` with the default
 effective configuration `genewhip-va3-ntsc-u-linear`. Callers can opt into
 `genewhip-va3-ntsc-u-sram8k` when loading content to enable the pinned core's
 8 KiB SRAM. `lf_create` and a NULL load configuration keep the linear
-configuration. The adapter uses the pinned Genewhip v0.4.0 API 6 SDK on macOS
+configuration. The adapter uses the pinned Genewhip v0.6.0 API 7 SDK on macOS
 arm64. This is a local headless proof against generated project-owned fixtures;
 it does not qualify commercial ROMs, other hosts or other core releases.
 
@@ -27,7 +27,9 @@ audio tail bytes unchanged. A CPU STOP or unsupported instruction reports
 `LF_STOP_CORE_HALTED` and publishes only fields completed before the halt.
 An output-loss failure rejects the entire batch without publishing its media.
 A rejected load leaves the active session usable, and a successful reload
-restores normal output.
+restores normal output. A cartridge whose header region names neither Japan nor
+the Americas (a Europe-only declaration, for example) is refused with
+`LF_UNSUPPORTED`; a blank region field loads.
 
 The generated 2 KiB ROM exercises reset/startup, pad reads, normal and delayed
 CPU STOP, unsupported instructions and output-boundary behavior. Independent

@@ -171,17 +171,17 @@ if(LIBFUTURO_ENABLE_GENEWHIP)
     _genewhip_qualification_sha256_length)
   string(LENGTH "${LF_GENEWHIP_LIBRARY_SHA256}"
     _genewhip_library_sha256_length)
-  if(NOT LF_GENEWHIP_TAG STREQUAL "v0.4.0" OR
+  if(NOT LF_GENEWHIP_TAG STREQUAL "v0.6.0" OR
      NOT LF_GENEWHIP_ARCHIVE_NAME STREQUAL
-       "genewhip-0.4.0-sdk-diagnostic-darwin-arm64.tar.gz" OR
-     NOT LF_GENEWHIP_ARCHIVE_SIZE STREQUAL "148471" OR
+       "genewhip-0.6.0-sdk-diagnostic-darwin-arm64.tar.gz" OR
+     NOT LF_GENEWHIP_ARCHIVE_SIZE STREQUAL "166406" OR
      NOT _genewhip_archive_sha256_length EQUAL 64 OR
      NOT LF_GENEWHIP_ARCHIVE_SHA256 MATCHES "^[0-9a-f]+$" OR
      NOT _genewhip_qualification_sha256_length EQUAL 64 OR
      NOT LF_GENEWHIP_QUALIFICATION_SHA256 MATCHES "^[0-9a-f]+$" OR
      NOT _genewhip_library_sha256_length EQUAL 64 OR
      NOT LF_GENEWHIP_LIBRARY_SHA256 MATCHES "^[0-9a-f]+$" OR
-     NOT LF_GENEWHIP_API_VERSION STREQUAL "6")
+     NOT LF_GENEWHIP_API_VERSION STREQUAL "7")
     message(FATAL_ERROR
       "Genewhip pin inputs are malformed; verify cmake/CorePins.cmake before enabling the profile")
   endif()
@@ -297,13 +297,13 @@ if(LIBFUTURO_ENABLE_GENEWHIP)
      NOT _genewhip_qualification_outcome STREQUAL "pass" OR
      NOT _genewhip_qualification_archive STREQUAL LF_GENEWHIP_ARCHIVE_NAME OR
      NOT _genewhip_qualification_archive_sha STREQUAL LF_GENEWHIP_ARCHIVE_SHA256 OR
-     NOT _genewhip_qualification_version STREQUAL "0.4.0" OR
+     NOT _genewhip_qualification_version STREQUAL "0.6.0" OR
      NOT _genewhip_qualification_source STREQUAL LF_GENEWHIP_COMMIT OR
      NOT _genewhip_qualification_source_state STREQUAL "clean" OR
      NOT _genewhip_qualification_runtime_identity STREQUAL
-       "ee27b28ad13665de641eb30cb51c55072358e1bea7c20e06be279a675f78bbd5" OR
+       "cb612ebc860607485a84dfe125fddbfdcfbb02704b8cd5513a257d183246b10a" OR
      NOT _genewhip_qualification_publication STREQUAL
-       "not published; local exact-byte 0.4.0 qualification" OR
+       "not published; local exact-byte 0.6.0 qualification" OR
      NOT _genewhip_qualification_smoke_outcome STREQUAL "pass" OR
      NOT _genewhip_qualification_smoke_digest STREQUAL LF_GENEWHIP_ARCHIVE_SHA256 OR
      NOT _genewhip_qualification_smoke_source STREQUAL LF_GENEWHIP_COMMIT OR
@@ -320,7 +320,7 @@ if(LIBFUTURO_ENABLE_GENEWHIP)
   file(ARCHIVE_EXTRACT INPUT "${_genewhip_archive}"
     DESTINATION "${_genewhip_extract}")
   set(_genewhip_sdk_root
-    "${_genewhip_extract}/genewhip-0.4.0-sdk-diagnostic-darwin-arm64")
+    "${_genewhip_extract}/genewhip-0.6.0-sdk-diagnostic-darwin-arm64")
   if(NOT EXISTS "${_genewhip_sdk_root}/include/genewhip/genewhip.h" OR
      NOT EXISTS "${_genewhip_sdk_root}/lib/libgenewhip_core.a" OR
      NOT EXISTS "${_genewhip_sdk_root}/metadata.json")
@@ -355,7 +355,7 @@ if(LIBFUTURO_ENABLE_GENEWHIP)
      _genewhip_metadata_runtime_identity_error OR
      _genewhip_metadata_architecture_error OR _genewhip_metadata_system_error OR
      NOT _genewhip_metadata_api STREQUAL LF_GENEWHIP_API_VERSION OR
-     NOT _genewhip_metadata_version STREQUAL "0.4.0" OR
+     NOT _genewhip_metadata_version STREQUAL "0.6.0" OR
      NOT _genewhip_metadata_source STREQUAL LF_GENEWHIP_COMMIT OR
      NOT _genewhip_metadata_source_state STREQUAL "clean" OR
      NOT _genewhip_metadata_runtime_identity STREQUAL

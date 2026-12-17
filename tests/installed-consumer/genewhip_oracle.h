@@ -8,7 +8,8 @@
 #define LF_GENEWHIP_ORACLE_MAX_AUDIO_SCALARS 16384U
 #define LF_GENEWHIP_H32_ORACLE_FIELDS 2U
 
-/* Measurements from direct calls to the exact pinned Genewhip v0.4.0 C API.
+/* Measurements from direct calls to the Genewhip v0.4.0 C API, reproduced
+ * unchanged by direct calls on the pinned v0.6.0.
  * Each generated ROM exposes one pad's byte as its backdrop-color probe. */
 static const uint8_t lf_genewhip_oracle_rom_sha256
     [LF_GENEWHIP_ORACLE_VISIBLE_PORTS][32] = {

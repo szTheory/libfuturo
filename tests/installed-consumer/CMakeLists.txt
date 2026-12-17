@@ -440,22 +440,22 @@ if(libfuturo_GENEWHIP_ENABLED)
       "installed package enabled Genewhip unexpectedly")
   endif()
   if(NOT TARGET Genewhip::core OR NOT Genewhip_FOUND OR
-     NOT libfuturo_GENEWHIP_TAG STREQUAL "v0.4.0" OR
+     NOT libfuturo_GENEWHIP_TAG STREQUAL "v0.6.0" OR
      NOT libfuturo_GENEWHIP_COMMIT STREQUAL
-       "089ee7caddb5231df26bae07ba3a0513c9785652" OR
+       "c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e" OR
      NOT libfuturo_GENEWHIP_ARCHIVE_NAME STREQUAL
-       "genewhip-0.4.0-sdk-diagnostic-darwin-arm64.tar.gz" OR
+       "genewhip-0.6.0-sdk-diagnostic-darwin-arm64.tar.gz" OR
      NOT libfuturo_GENEWHIP_ARCHIVE_SHA256 STREQUAL
-       "0c82b6fcff7bf2320913b1d9c0af2586775f841a05efa4d82c2eb8d1a7610b9f" OR
+       "af19c54cb941db0f5aceba4b1793c45a59853e2f2f1ed10edb3991e2e5f60ea5" OR
      NOT libfuturo_GENEWHIP_LIBRARY_SHA256 STREQUAL
-       "256bf043641195600c174f9f0f1e4792a7170e67d4c8c345544e6af7db6d4dbf" OR
+       "7bc02de4fe7a288a57b49ab75b0be5d8a52e2b8cc805c31de4d9f948c568a0f0" OR
      NOT libfuturo_GENEWHIP_QUALIFICATION_SHA256 STREQUAL
-       "312ac6a5f8e2d86ea9b65242a9a923d79278211827a6ded655da07c250bbfde4" OR
+       "55f9e2a567bfd9c67bbee43b765140c6f6ded5af28f73c0c4a0dc1a84267e00e" OR
      NOT libfuturo_GENEWHIP_RUNTIME_CONTENT_IDENTITY STREQUAL
-       "ee27b28ad13665de641eb30cb51c55072358e1bea7c20e06be279a675f78bbd5" OR
-     NOT Genewhip_API_VERSION STREQUAL "6" OR
+       "cb612ebc860607485a84dfe125fddbfdcfbb02704b8cd5513a257d183246b10a" OR
+     NOT Genewhip_API_VERSION STREQUAL "7" OR
      NOT Genewhip_SOURCE_REVISION STREQUAL
-       "089ee7caddb5231df26bae07ba3a0513c9785652")
+       "c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e")
     message(FATAL_ERROR
       "installed Genewhip publisher, archive, runtime or target identity differs")
   endif()
@@ -492,9 +492,9 @@ if(libfuturo_GENEWHIP_ENABLED)
     "${_genewhip_qualification_json}" api_version)
   string(JSON _genewhip_installed_runtime GET
     "${_genewhip_qualification_json}" runtime_content_identity)
-  if(NOT _genewhip_installed_release STREQUAL "0.4.0" OR
+  if(NOT _genewhip_installed_release STREQUAL "0.6.0" OR
      NOT _genewhip_installed_source STREQUAL libfuturo_GENEWHIP_COMMIT OR
-     NOT _genewhip_installed_api STREQUAL "6" OR
+     NOT _genewhip_installed_api STREQUAL "7" OR
      NOT _genewhip_installed_runtime STREQUAL
        libfuturo_GENEWHIP_RUNTIME_CONTENT_IDENTITY)
     message(FATAL_ERROR

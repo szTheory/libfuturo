@@ -475,11 +475,18 @@ lf_status lf_genewhip_load(lf_genewhip_state *state,
   if (core_status != GW_OK) {
     return map_genewhip_status(core_status);
   }
-  core_status = gw_load_rom(candidate, request->content_data,
-                            request->content_size_bytes);
+  gw_load_result load_result = {
+      .struct_size = (uint32_t)sizeof(load_result),
+      .version = GW_API_VERSION,
+  };
+  core_status = gw_load_rom_ex(candidate, request->content_data,
+                               request->content_size_bytes, &load_result);
   if (core_status != GW_OK) {
     release_candidate(state, &candidate);
-    return map_genewhip_status(core_status);
+    /* A well-formed cartridge for another region is unsupported, not invalid. */
+    return load_result.reason == GW_LOAD_REASON_REGION_PROFILE_UNSUPPORTED
+               ? LF_UNSUPPORTED
+               : map_genewhip_status(core_status);
   }
   if (candidate_sram_enabled != 0) {
     candidate_save_info.struct_size = (uint32_t)sizeof(candidate_save_info);

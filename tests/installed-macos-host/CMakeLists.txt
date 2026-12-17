@@ -150,9 +150,9 @@ if(LF_HOST_CORE_WAVE)
        "7a5bb696a76ed99ac884d094f76f92f6e4f2cd96" OR
      NOT TARGET cogmaster::cogmaster OR
      NOT libfuturo_GENEWHIP_ENABLED OR
-     NOT libfuturo_GENEWHIP_TAG STREQUAL "v0.4.0" OR
+     NOT libfuturo_GENEWHIP_TAG STREQUAL "v0.6.0" OR
      NOT libfuturo_GENEWHIP_COMMIT STREQUAL
-       "089ee7caddb5231df26bae07ba3a0513c9785652" OR
+       "c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e" OR
      NOT TARGET Genewhip::core)
     message(FATAL_ERROR
       "core-wave tests require exact colocated Cogmaster and Genewhip providers and exclude experimental NES")

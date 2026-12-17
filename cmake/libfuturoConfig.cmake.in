@@ -419,22 +419,22 @@ set(libfuturo_GENEWHIP_YMFM_NOTICE_RELATIVE_PATH
 set(_libfuturo_genewhip_cmake_dir
   "@PACKAGE_LIBFUTURO_GENEWHIP_PACKAGE_CMAKE_DIR@")
 if(libfuturo_GENEWHIP_ENABLED)
-  if(NOT libfuturo_GENEWHIP_TAG STREQUAL "v0.4.0" OR
+  if(NOT libfuturo_GENEWHIP_TAG STREQUAL "v0.6.0" OR
      NOT libfuturo_GENEWHIP_COMMIT STREQUAL
-       "089ee7caddb5231df26bae07ba3a0513c9785652" OR
+       "c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e" OR
      NOT libfuturo_GENEWHIP_ARCHIVE_NAME STREQUAL
-       "genewhip-0.4.0-sdk-diagnostic-darwin-arm64.tar.gz" OR
+       "genewhip-0.6.0-sdk-diagnostic-darwin-arm64.tar.gz" OR
      NOT libfuturo_GENEWHIP_ARCHIVE_SHA256 STREQUAL
-       "0c82b6fcff7bf2320913b1d9c0af2586775f841a05efa4d82c2eb8d1a7610b9f" OR
+       "af19c54cb941db0f5aceba4b1793c45a59853e2f2f1ed10edb3991e2e5f60ea5" OR
      NOT libfuturo_GENEWHIP_CHECKSUMS_SHA256 STREQUAL
-       "db7c5a580c963f13e1d3142d43286fd25b0c0bb189f04eb6d2efc3c65d0612cb" OR
+       "570849c92098878544e9c60e5d679ba2c7b1988da77f5c08fbb35015cedb8b82" OR
      NOT libfuturo_GENEWHIP_LIBRARY_SHA256 STREQUAL
-       "256bf043641195600c174f9f0f1e4792a7170e67d4c8c345544e6af7db6d4dbf" OR
+       "7bc02de4fe7a288a57b49ab75b0be5d8a52e2b8cc805c31de4d9f948c568a0f0" OR
      NOT libfuturo_GENEWHIP_QUALIFICATION_SHA256 STREQUAL
-       "312ac6a5f8e2d86ea9b65242a9a923d79278211827a6ded655da07c250bbfde4" OR
+       "55f9e2a567bfd9c67bbee43b765140c6f6ded5af28f73c0c4a0dc1a84267e00e" OR
      NOT libfuturo_GENEWHIP_RUNTIME_CONTENT_IDENTITY STREQUAL
-       "ee27b28ad13665de641eb30cb51c55072358e1bea7c20e06be279a675f78bbd5" OR
-     NOT libfuturo_GENEWHIP_API_VERSION STREQUAL "6" OR
+       "cb612ebc860607485a84dfe125fddbfdcfbb02704b8cd5513a257d183246b10a" OR
+     NOT libfuturo_GENEWHIP_API_VERSION STREQUAL "7" OR
      NOT libfuturo_GENEWHIP_ARCHIVE_RELATIVE_PATH STREQUAL
        "@LIBFUTURO_GENEWHIP_ARCHIVE_RELATIVE_PATH@" OR
      NOT libfuturo_GENEWHIP_QUALIFICATION_RELATIVE_PATH STREQUAL
@@ -478,7 +478,7 @@ if(libfuturo_GENEWHIP_ENABLED)
         "${PACKAGE_PREFIX_DIR}/${libfuturo_GENEWHIP_ARCHIVE_RELATIVE_PATH}")
   endif()
   set(Genewhip_FOUND TRUE)
-  set(Genewhip_API_VERSION "6")
+  set(Genewhip_API_VERSION "7")
   set(Genewhip_SOURCE_REVISION "${libfuturo_GENEWHIP_COMMIT}")
   _libfuturo_validate_colocated_archive(Genewhip::core
     "${_libfuturo_genewhip_cmake_dir}" genewhip_core

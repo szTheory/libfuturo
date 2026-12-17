@@ -13,10 +13,10 @@ shipped package.
 | Core | Tag | Source commit | Archive | Archive sha256 |
 |------|-----|---------------|---------|----------------|
 | Cogmaster | `v0.22.0` (not a pre-release) | `7a5bb696a76ed99ac884d094f76f92f6e4f2cd96` | `cogmaster-library-macos-arm64.zip`, 146692 bytes | `4ece1fe0075836b71c959ab405a2037282e7d086c47df2630db0ffbfca876b0c` |
-| Genewhip | `v0.4.0` (pre-release) | `089ee7caddb5231df26bae07ba3a0513c9785652` | `genewhip-0.4.0-sdk-diagnostic-darwin-arm64.tar.gz`, 148471 bytes | `0c82b6fcff7bf2320913b1d9c0af2586775f841a05efa4d82c2eb8d1a7610b9f` |
+| Genewhip | `v0.6.0` (pre-release) | `c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e` | `genewhip-0.6.0-sdk-diagnostic-darwin-arm64.tar.gz`, 166406 bytes | `af19c54cb941db0f5aceba4b1793c45a59853e2f2f1ed10edb3991e2e5f60ea5` |
 
 Cogmaster observed version tuple (runtime probe): library 0.22.0, api 16, abi 1,
-behaviour 22, state 19. Genewhip API version: 6 (`GW_API_VERSION`, and
+behaviour 22, state 19. Genewhip API version: 7 (`GW_API_VERSION`, and
 `api_version` in the archive metadata). Genewhip ships its own qualification
 asset, pinned by digest, so LibFuturo authors no receipt for it.
 
@@ -32,16 +32,28 @@ the ZIP container: `lib/libcogmaster.a` has SHA-256
 `85923f8659e761db8bc2d42d96ead5a3373eddd00c566cab005c3a27ef96c16d`.
 
 The enabled Genewhip package likewise pins its extracted `libgenewhip_core.a`
-(`256bf043641195600c174f9f0f1e4792a7170e67d4c8c345544e6af7db6d4dbf`) and
+(`7bc02de4fe7a288a57b49ab75b0be5d8a52e2b8cc805c31de4d9f948c568a0f0`) and
 preserves the publisher's qualification JSON byte-for-byte
-(`312ac6a5f8e2d86ea9b65242a9a923d79278211827a6ded655da07c250bbfde4`). That
+(`55f9e2a567bfd9c67bbee43b765140c6f6ded5af28f73c0c4a0dc1a84267e00e`). That
 receipt describes a local, clean-source SDK qualification for the pinned
 runtime content identity
-`ee27b28ad13665de641eb30cb51c55072358e1bea7c20e06be279a675f78bbd5`; it is
+`cb612ebc860607485a84dfe125fddbfdcfbb02704b8cd5513a257d183246b10a`; it is
 not a hosted CI attestation, signature or notarization. The archive is a
 diagnostic release and the SDK install intentionally ships only the library,
 qualification bytes and required notices, not upstream diagnostic programs or
 ROM content.
+
+## Bump record, 2026-12-17
+
+Genewhip moved from `v0.4.0` to `v0.6.0`. Both releases are published,
+non-draft pre-releases, checked with `scripts/verify-core-pins-online.sh`
+(`draft=false prerelease=true`, result `pass`). Upstream 0.6.0 reworks 68000
+timing, but every recorded Genewhip oracle value is unchanged: the direct-core
+reference and the public consumers pass against the values measured on 0.4.0.
+API 7 adds typed load reasons and refuses cartridges that declare only an
+unsupported region; the adapter reports that case as `LF_UNSUPPORTED`. Battery
+saves written by the old pin load with the new one. This is a local windowless
+result, not a hosted qualification.
 
 ## The Cogmaster receipt
 

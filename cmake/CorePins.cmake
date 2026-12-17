@@ -34,27 +34,27 @@ set(LF_COGMASTER_BEHAVIOUR_REVISION "22")
 set(LF_COGMASTER_STATE_VERSION "19")
 
 # Genewhip (szTheory/genewhip), release page:
-#   https://github.com/szTheory/genewhip/releases/tag/v0.4.0
-# Pre-release. Tag is lightweight. Values verified 2026-12-15.
-set(LF_GENEWHIP_TAG "v0.4.0")
-set(LF_GENEWHIP_COMMIT "089ee7caddb5231df26bae07ba3a0513c9785652")
-set(LF_GENEWHIP_ARCHIVE_NAME "genewhip-0.4.0-sdk-diagnostic-darwin-arm64.tar.gz")
-set(LF_GENEWHIP_ARCHIVE_SIZE "148471")
+#   https://github.com/szTheory/genewhip/releases/tag/v0.6.0
+# Pre-release, unsigned. Tag is lightweight. Values verified 2026-12-17.
+set(LF_GENEWHIP_TAG "v0.6.0")
+set(LF_GENEWHIP_COMMIT "c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e")
+set(LF_GENEWHIP_ARCHIVE_NAME "genewhip-0.6.0-sdk-diagnostic-darwin-arm64.tar.gz")
+set(LF_GENEWHIP_ARCHIVE_SIZE "166406")
 set(LF_GENEWHIP_ARCHIVE_SHA256
-  "0c82b6fcff7bf2320913b1d9c0af2586775f841a05efa4d82c2eb8d1a7610b9f")
+  "af19c54cb941db0f5aceba4b1793c45a59853e2f2f1ed10edb3991e2e5f60ea5")
 set(LF_GENEWHIP_LIBRARY_SHA256
-  "256bf043641195600c174f9f0f1e4792a7170e67d4c8c345544e6af7db6d4dbf")
+  "7bc02de4fe7a288a57b49ab75b0be5d8a52e2b8cc805c31de4d9f948c568a0f0")
 set(LF_GENEWHIP_CHECKSUMS_SHA256
-  "db7c5a580c963f13e1d3142d43286fd25b0c0bb189f04eb6d2efc3c65d0612cb")
+  "570849c92098878544e9c60e5d679ba2c7b1988da77f5c08fbb35015cedb8b82")
 # Genewhip publishes its own qualification asset; LibFuturo preserves its bytes
 # and authors no replacement receipt. The extracted static-library digest is
 # pinned because that exact derivative is linked and shipped.
 set(LF_GENEWHIP_QUALIFICATION_NAME
-  "genewhip-0.4.0-sdk-diagnostic-darwin-arm64.tar.gz.qualification.json")
+  "genewhip-0.6.0-sdk-diagnostic-darwin-arm64.tar.gz.qualification.json")
 set(LF_GENEWHIP_QUALIFICATION_SHA256
-  "312ac6a5f8e2d86ea9b65242a9a923d79278211827a6ded655da07c250bbfde4")
+  "55f9e2a567bfd9c67bbee43b765140c6f6ded5af28f73c0c4a0dc1a84267e00e")
 # GW_API_VERSION in include/genewhip/genewhip.h and api_version in the archive metadata.json.
-set(LF_GENEWHIP_API_VERSION "6")
+set(LF_GENEWHIP_API_VERSION "7")
 
 # Shipped notice texts. The first five files are stored byte-for-byte as the
 # pinned upstream archives shipped them; the PROVENANCE-NOTE is LibFuturo-authored,
