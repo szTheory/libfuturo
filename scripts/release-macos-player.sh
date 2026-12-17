@@ -8,14 +8,14 @@ ARTIFACTS="$BUILD_ROOT/macos-player-artifacts"
 STAGING_PARENT="$BUILD_ROOT/macos-player-staging"
 LOCAL_EVIDENCE="$ARTIFACTS/release-evidence.json"
 FINAL_EVIDENCE="$ARTIFACTS/final-release-evidence.json"
-FINAL_ARCHIVE="$ARTIFACTS/LibFuturo-0.2.0.zip"
+FINAL_ARCHIVE="$ARTIFACTS/LibFuturo-0.3.0.zip"
 MAPPING="$ROOT_DIR/.local/macos-player/release-source-mapping.json"
 EVIDENCE_TOOL="$ROOT_DIR/scripts/record-macos-player-release-evidence.py"
 SOURCE_GATE="$ROOT_DIR/scripts/check-macos-player-source-gate.sh"
 ARCHIVE_CHECKER="$ROOT_DIR/tests/installed-macos-host/check-product-archive.py"
 SUPERVISOR="$BUILD_ROOT/macos-player/product_app_supervisor"
 PRODUCT_APP="$BUILD_ROOT/macos-player-product-only/libfuturo_player.app"
-RELEASE_VERSION="0.2.0"
+RELEASE_VERSION="0.3.0"
 RELEASE_TAG="v$RELEASE_VERSION"
 WORK_DIR=""
 DOWNLOAD_DIR=""
@@ -120,7 +120,7 @@ preflight() {
   ticket="$(json_value "$evidence_path" product.signature.notarization_ticket 2>/dev/null || printf invalid)"
   local_complete=true
   [[ "$(json_value "$LOCAL_EVIDENCE" product.bundle_identifier 2>/dev/null || true)" = org.libfuturo.player ]] || local_complete=false
-  [[ "$(json_value "$LOCAL_EVIDENCE" product.version 2>/dev/null || true)" = 0.2.0 ]] || local_complete=false
+  [[ "$(json_value "$LOCAL_EVIDENCE" product.version 2>/dev/null || true)" = 0.3.0 ]] || local_complete=false
   [[ "$(json_value "$LOCAL_EVIDENCE" profile.id 2>/dev/null || true)" = muhtari-ntsc-v1 ]] || local_complete=false
   [[ "$(json_value "$LOCAL_EVIDENCE" profile.api_revision 2>/dev/null || true)" = 7 ]] || local_complete=false
   [[ "$(json_value "$LOCAL_EVIDENCE" profile.source_revision 2>/dev/null || true)" =~ ^[0-9a-f]{40}$ ]] || local_complete=false
@@ -204,7 +204,7 @@ sign_notarize() {
   trap 'exit 143' TERM
   case "$work_dir/" in "$STAGING_PARENT"/*) ;; *) fail 'release work area escaped staging tree' ;; esac
   app="$work_dir/LibFuturo.app"
-  submission_zip="$work_dir/LibFuturo-0.2.0-notary-submission.zip"
+  submission_zip="$work_dir/LibFuturo-0.3.0-notary-submission.zip"
   result_file="$ARTIFACTS/notary-submission-result.json"
   [[ ! -L "$result_file" && ! -L "$ARTIFACTS/notary-submission-log.json" ]] ||
     fail 'notary output path is redirected'
@@ -237,7 +237,7 @@ PY
   xcrun stapler staple "$app" >/dev/null 2>&1 || fail 'notarization ticket stapling failed'
   xcrun stapler validate "$app" >/dev/null 2>&1 || fail 'stapled notarization ticket did not validate'
   local temp_archive final_digest final_output
-  temp_archive="$work_dir/LibFuturo-0.2.0.zip"
+  temp_archive="$work_dir/LibFuturo-0.3.0.zip"
   /usr/bin/ditto -c -k --keepParent "$app" "$temp_archive" || fail 'final archive rebuild failed'
   python3 "$ARCHIVE_CHECKER" --archive "$temp_archive" --scratch-root "$STAGING_PARENT" ||
     fail 'post-staple archive validation failed'
@@ -318,7 +318,7 @@ publish_and_install() {
   "$SUPERVISOR" "$staged_app" || fail 'final app staged launch failed before publication'
   release_notes="$ARTIFACTS/release-notes.txt"
   cat >"$release_notes" <<'NOTES'
-LibFuturo 0.2.0 is a macOS arm64 player for caller-selected content. See the included notices and the project documentation for scope and limitations.
+LibFuturo 0.3.0 is a macOS arm64 player for caller-selected content. See the included notices and the project documentation for scope and limitations.
 NOTES
   gh release create "$RELEASE_TAG" "$FINAL_ARCHIVE" --repo "$repo" \
     --target "$source_commit" --title "LibFuturo $RELEASE_TAG" --notes-file "$release_notes" ||
