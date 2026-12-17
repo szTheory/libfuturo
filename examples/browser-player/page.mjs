@@ -12,6 +12,7 @@ function message({ state, code, detail }) {
   if (state === "loading") return "Loading game...";
   if (state === "playing") return `Playing ${fileName}.`;
   if (state === "paused") return "Paused. Select Resume to continue.";
+  if (state === "suspended") return "Paused while you are away.";
   if (state !== "error") return "No game loaded. Choose a .a78 file to play.";
   if (code === "unsupported") {
     return `This cartridge is not supported: ${detail}. Choose another file.`;

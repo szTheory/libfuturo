@@ -3,6 +3,7 @@
 // libfuturo-a7800 wasm files from one folder and pass that folder as assetBase.
 
 const MAX_CONTENT_BYTES = 1048704;
+const RESET_HOLD_FRAMES = 6; // how long reset() keeps the console switch down
 const MAX_FRAMES_PER_CALLBACK = 4;
 const PACER_WINDOW = 60; // refresh intervals kept for the period estimate
 const PACER_WARMUP = 10;
@@ -11,7 +12,10 @@ const PACER_SETTLE = 30; // refreshes a new lock verdict must hold
 const PACER_GAP_MS = 100; // longer than this is a stall: start again
 // Keyed by file extension. Bytes passed without a file are matched by magic.
 const SYSTEMS = {
-  a78: { glue: "libfuturo-a7800.mjs", audioRate: 48000, magic: "ATARI7800", magicOffset: 1 },
+  a78: {
+    glue: "libfuturo-a7800.mjs", audioRate: 48000, magic: "ATARI7800", magicOffset: 1,
+    resetBits: 1 << 16,
+  },
 };
 const LF_UNSUPPORTED = 2;
 const LF_LIMIT_EXCEEDED = 3;
@@ -102,25 +106,33 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   let destroyed = false;
   let corePromise = null;
   let core = null;
-  let content = null;
+  let game = null; // the loaded cartridge's system, or null
   let image = null;
   let pixelAspect = null; // { num, den }, width to height, from the core
   let frameRequest = 0;
   let pacer = null;
-  let audio = null; // { context, node, ready }
+  let audio = null; // { context, gain, node, ready, failed }
   let observer = null;
+  let resetFrames = 0; // frames the Reset switch is still held
+  let muted = false;
+  let blurred = false; // the window lost focus and has not had it back
 
   const emit = () => onState({
     state,
     ...failure,
-    audioBlocked: audio !== null && audio.context.state !== "running",
-    muted: false,
+    // Only while playing: the player itself suspends audio otherwise.
+    audioBlocked: state === "playing" && audio !== null
+      && (audio.failed || audio.context.state !== "running"),
+    muted,
   });
   const setState = (next, detail = {}) => {
     state = next;
     failure = detail;
-    emit();
+    if (!destroyed) emit();
   };
+
+  const away = () => blurred || document.visibilityState !== "visible";
+  const flush = () => audio?.node?.port.postMessage({ flush: true });
 
   // One system today; a second needs its own cached module here.
   function loadCore(system) {
@@ -145,23 +157,27 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     if (audio === null) {
       try {
         const context = new AudioContext({ sampleRate: SYSTEMS.a78.audioRate });
-        const opened = { context, node: null };
+        const gain = context.createGain();
+        gain.gain.value = muted ? 0 : 1;
+        gain.connect(context.destination);
+        const opened = { context, gain, node: null, failed: false };
         context.onstatechange = () => {
           if (destroyed) return;
           // Nothing queued before a pause or a block should play after it.
-          if (context.state === "running") opened.node?.port.postMessage({ flush: true });
+          if (context.state === "running") flush();
           emit();
         };
         opened.ready = context.audioWorklet
           .addModule(new URL("audio-worklet.mjs", base).href)
           .then(() => {
+            if (destroyed) return;
             opened.node = new AudioWorkletNode(context, "libfuturo-audio", {
               numberOfInputs: 0,
               outputChannelCount: [1],
             });
-            opened.node.connect(context.destination);
+            opened.node.connect(gain);
           })
-          .catch(() => {}); // The picture still plays without sound.
+          .catch(() => { opened.failed = true; }); // The picture still plays.
         audio = opened;
       } catch {
         return null;
@@ -190,11 +206,14 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
 
   function fail(detail) {
     stopLoop();
+    flush();
+    game = null;
     setState("error", { code: "failed", detail });
   }
 
   function advanceFrame() {
-    const samples = core._lfweb_advance(0);
+    const samples = core._lfweb_advance(resetFrames > 0 ? game.resetBits : 0);
+    if (resetFrames > 0) resetFrames -= 1;
     if (samples < 0) {
       fail("stopped");
       return false;
@@ -227,9 +246,33 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
 
   function start() {
     stopLoop();
+    audio?.context.resume().catch(() => {});
     setState("playing");
     frameRequest = requestAnimationFrame(frame);
   }
+
+  // Stops frames and sound. Play restarts from the time it is resumed.
+  function halt(next) {
+    stopLoop();
+    flush();
+    audio?.context.suspend().catch(() => {});
+    setState(next);
+  }
+
+  // Leaving suspends a running game; coming back resumes only what leaving
+  // stopped, so a game the player paused stays paused.
+  function presence() {
+    if (away()) {
+      if (state === "playing") halt("suspended");
+    } else if (state === "suspended") {
+      start();
+    }
+  }
+  const onBlur = () => { blurred = true; presence(); };
+  const onFocus = () => { blurred = false; presence(); };
+  window.addEventListener("blur", onBlur);
+  window.addEventListener("focus", onFocus);
+  document.addEventListener("visibilitychange", presence);
 
   // Copies the cartridge into wasm memory and loads it.
   function insert(bytes) {
@@ -248,9 +291,12 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     const mine = ++generation;
     const current = () => !destroyed && mine === generation;
     stopLoop();
-    content = null;
+    game = null;
+    resetFrames = 0;
+    // A blur the browser never paired with a focus must not hold this game.
+    if (document.hasFocus()) blurred = false;
     const output = openAudio();
-    output?.node?.port.postMessage({ flush: true });
+    flush();
     setState("loading");
 
     const reject = (code, detail) => {
@@ -291,7 +337,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     if (status === LF_UNSUPPORTED) reject("unsupported", unsupportedReason(bytes));
     if (status !== 0) reject("failed", "unreadable");
 
-    content = bytes;
+    game = system;
     pacer = createPacer({ fpsNum: core._lfweb_fps_num(), fpsDen: core._lfweb_fps_den() });
     pixelAspect = { num: core._lfweb_par_num(), den: core._lfweb_par_den() };
     canvas.width = core._lfweb_width();
@@ -303,30 +349,38 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
       observer = new ResizeObserver(fit);
       observer.observe(canvas.parentElement);
     }
-    output?.node?.port.postMessage({ flush: true });
-    start();
+    flush();
+    if (away()) halt("suspended");
+    else start();
   }
 
   function pause() {
-    if (destroyed || state !== "playing") return;
-    stopLoop();
-    audio?.context.suspend().catch(() => {});
-    setState("paused");
+    if (destroyed || (state !== "playing" && state !== "suspended")) return;
+    halt("paused");
   }
 
+  // Also retries blocked sound, so call it from a click.
   function resume() {
     if (destroyed) return;
+    blurred = false;
     audio?.context.resume().catch(() => {});
-    if (state === "paused") start();
+    if (state === "paused" || state === "suspended") {
+      if (away()) halt("suspended");
+      else start();
+    }
   }
 
+  // The console's Reset switch, held for a few emulated frames.
   function reset() {
-    if (destroyed || !content || (state !== "playing" && state !== "paused")) return;
-    if (insert(content) !== 0) {
-      fail("stopped");
-      return;
-    }
-    audio?.node?.port.postMessage({ flush: true });
+    if (destroyed || !game) return;
+    resetFrames = RESET_HOLD_FRAMES;
+  }
+
+  function setMuted(value) {
+    if (destroyed || muted === Boolean(value)) return;
+    muted = Boolean(value);
+    if (audio) audio.gain.gain.value = muted ? 0 : 1;
+    emit();
   }
 
   function destroy() {
@@ -334,17 +388,21 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     destroyed = true;
     generation += 1;
     stopLoop();
+    window.removeEventListener("blur", onBlur);
+    window.removeEventListener("focus", onFocus);
+    document.removeEventListener("visibilitychange", presence);
     observer?.disconnect();
     if (audio) {
       audio.context.onstatechange = null;
       audio.node?.disconnect();
+      audio.gain.disconnect();
       audio.context.close().catch(() => {});
       audio = null;
     }
     core?._lfweb_destroy();
     core = null;
-    content = null;
+    game = null;
   }
 
-  return { load, pause, resume, reset, destroy };
+  return { load, pause, resume, reset, destroy, setMuted };
 }
