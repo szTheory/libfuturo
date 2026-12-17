@@ -177,6 +177,8 @@ _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 # twelve decimal digits, which would otherwise trip the machine-identifier
 # regex below; mask digest-shaped tokens before scanning for identifiers.
 _SHA256_TOKEN = re.compile(r"\b[0-9a-fA-F]{64}\b")
+# Core build ids carry a full git commit id, which can contain a 12-digit run.
+_GIT_COMMIT_TOKEN = re.compile(r"\b[0-9a-f]{40}\b")
 # An event's absolute CLOCK_MONOTONIC timestamp is a plain integer that grows
 # into twelve digits after about 100 s of host uptime, and the writer records it
 # verbatim under `monotonic_ns` in events.json, failure.json, report.json, and
@@ -1280,6 +1282,7 @@ def _scan_text(text: str, sentinels: set[str],
         # machine-identifier/mac/ipv4 regex so a 12-digit run inside a
         # legitimate digest or `monotonic_ns` value is not a false reject.
         masked = _SHA256_TOKEN.sub("<digest>", line)
+        masked = _GIT_COMMIT_TOKEN.sub("<commit>", masked)
         masked = _MONOTONIC_NS_TOKEN.sub(r"\1<monotonic>", masked)
         if _PRIVATE_IDENTIFIER.search(masked):
             raise ValueError("privacy-machine-identifier")

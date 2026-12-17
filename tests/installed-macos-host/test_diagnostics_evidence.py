@@ -540,6 +540,12 @@ class DiagnosticsEvidenceContractTests(unittest.TestCase):
         for needle in needles:
             self.assertIn(needle, message)
 
+    def test_git_commit_in_build_id_is_not_a_machine_identifier(self):
+        commit = "4053e59bc654997383844dc7b9de39436123d7bb"
+        de._scan_text(f"core_build_id=nesturbator-{commit}", set())
+        with self.assertRaisesRegex(ValueError, "privacy-machine-identifier"):
+            de._scan_text(f"{commit} 654997383844", set())
+
     # Test 1: the three writer-possible shapes are accepted.
     def test_complete_with_frames_passes(self):
         result = self.verify(complete_with_frames())
