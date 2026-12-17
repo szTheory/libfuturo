@@ -225,3 +225,56 @@ test("the module does not use the ES module meta object", async () => {
     new URL("../../examples/browser-player/libfuturo-player.mjs", import.meta.url), "utf8");
   assert.ok(!source.includes("import.meta"));
 });
+
+// The fake core is 4x2 with a 6:7 pixel aspect.
+test("TV shape is the default and the canvas holds exactly the drawn pixels", async () => {
+  const { page } = await playing();
+  // 640x480: N = min(floor(480 / 2), floor(640 / (4 * 6 / 7))) = 186.
+  assert.deepEqual([page.canvas.width, page.canvas.height], [638, 372]);
+  assert.deepEqual([page.canvas.style.width, page.canvas.style.height], ["638px", "372px"]);
+  assert.equal(page.canvas.style.imageRendering, "pixelated");
+  const draw = page.draws.at(-1);
+  assert.deepEqual([draw.width, draw.height, draw.smoothing], [638, 372, false]);
+  assert.deepEqual([draw.source.width, draw.source.height], [638, 2]);
+});
+
+test("a change of pixel ratio or box size lays the picture out again", async () => {
+  const { page, player } = await playing();
+  page.box = { width: 10, height: 6 };
+  page.resize();
+  assert.deepEqual([page.canvas.width, page.canvas.height], [7, 4]);
+  page.ratio(2);
+  assert.deepEqual([page.canvas.width, page.canvas.height], [17, 10]);
+  assert.deepEqual([page.canvas.style.width, page.canvas.style.height], ["8.5px", "5px"]);
+  page.ratio(1.5);
+  assert.deepEqual([page.canvas.width, page.canvas.height], [14, 8]);
+  player.destroy();
+});
+
+test("the canvas is moved onto whole device pixels", async () => {
+  const { page } = await playing();
+  page.origin = { left: 10.3, top: 20.7 };
+  page.ratio(1.25);
+  assert.equal(page.canvas.style.position, "relative");
+  // 10.3 * 1.25 = 12.875 and 20.7 * 1.25 = 25.875 both round up.
+  assert.ok(Math.abs(parseFloat(page.canvas.style.left) - (13 - 12.875) / 1.25) < 1e-9);
+  assert.ok(Math.abs(parseFloat(page.canvas.style.top) - (26 - 25.875) / 1.25) < 1e-9);
+  page.origin = { left: 4.4, top: 0 };
+  page.window.dispatch("scroll");
+  assert.ok(Math.abs(parseFloat(page.canvas.style.left) - (6 - 5.5) / 1.25) < 1e-9);
+});
+
+test("setSharpPixels redraws while paused and holds across loads", async () => {
+  const { page, player, last } = await playing();
+  player.pause();
+  const drawn = page.draws.length;
+  player.setSharpPixels(true);
+  assert.equal(last().state, "paused");
+  assert.equal(page.draws.length, drawn + 1);
+  // 640x480: N = min(240, 160) = 160.
+  assert.deepEqual([page.canvas.width, page.canvas.height], [640, 320]);
+  await player.load(cartridge(2));
+  await settle();
+  page.tick();
+  assert.deepEqual([page.canvas.width, page.canvas.height], [640, 320]);
+});

@@ -11,8 +11,13 @@ class Target {
   removeEventListener(type, listener) {
     this.listeners.get(type)?.delete(listener);
   }
-  dispatch(type) {
-    for (const listener of this.listeners.get(type) ?? []) listener({ type });
+  dispatch(type, detail = {}) {
+    const event = {
+      type, defaultPrevented: false, ...detail,
+      preventDefault() { this.defaultPrevented = true; },
+    };
+    for (const listener of [...this.listeners.get(type) ?? []]) listener(event);
+    return event;
   }
   count() {
     return [...this.listeners.values()].reduce((sum, set) => sum + set.size, 0);
@@ -32,6 +37,7 @@ export function installPage({ audioAllowed = true } = {}) {
     now: 0,
     nextRequest: 1,
     focused: true,
+    draws: [],
   };
 
   const document = Object.assign(new Target(), {
@@ -73,9 +79,38 @@ export function installPage({ audioAllowed = true } = {}) {
   }
 
   class ResizeObserver {
-    observe() { page.observers += 1; }
-    disconnect() { page.observers = 0; }
+    constructor(callback) { page.resize = () => callback([]); this.targets = 0; }
+    observe() { this.targets += 1; page.observers += 1; }
+    disconnect() { page.observers -= this.targets; this.targets = 0; }
   }
+
+  // Canvas calls are recorded; no pixels are drawn.
+  const context2d = canvas => ({
+    createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
+    putImageData: image => { canvas.put = image; },
+    drawImage(source, x, y, width, height) {
+      page.draws.push({ source, x, y, width, height, smoothing: this.imageSmoothingEnabled });
+    },
+  });
+  const element = () => {
+    const canvas = { width: 0, height: 0 };
+    canvas.context = context2d(canvas);
+    canvas.getContext = () => canvas.context;
+    return canvas;
+  };
+  document.createElement = element;
+
+  window.devicePixelRatio = 1;
+  window.media = new Set();
+  window.matchMedia = query => {
+    const list = Object.assign(new Target(), { media: query });
+    window.media.add(list);
+    return list;
+  };
+  page.pads = [];
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true, value: { getGamepads: () => page.pads },
+  });
 
   Object.assign(globalThis, {
     isSecureContext: true,
@@ -94,14 +129,24 @@ export function installPage({ audioAllowed = true } = {}) {
     fakeCore: { loads: [], frames: [], halt: false, destroyed: 0 },
   });
 
-  page.canvas = {
-    parentElement: { clientWidth: 640, clientHeight: 480 },
+  // The box is what the host gives the picture; origin is where the page puts
+  // the canvas before the player's own offsets.
+  page.box = { width: 640, height: 480 };
+  page.origin = { left: 0, top: 0 };
+  const attributes = new Map();
+  page.canvas = Object.assign(new Target(), element(), {
+    width: 320,
+    height: 242,
     style: {},
-    getContext: () => ({
-      createImageData: (width, height) => ({ width, height, data: new Uint8Array(width * height * 4) }),
-      putImageData: () => {},
+    hasAttribute: name => attributes.has(name),
+    getAttribute: name => attributes.get(name) ?? null,
+    setAttribute: (name, value) => attributes.set(name, String(value)),
+    parentElement: { getBoundingClientRect: () => ({ ...page.box }) },
+    getBoundingClientRect: () => ({
+      left: page.origin.left + (parseFloat(page.canvas.style.left) || 0),
+      top: page.origin.top + (parseFloat(page.canvas.style.top) || 0),
     }),
-  };
+  });
 
   // One display refresh, so many ms after the last.
   page.tick = (ms = 1000 / 60) => {
@@ -115,6 +160,12 @@ export function installPage({ audioAllowed = true } = {}) {
   page.show = () => { document.visibilityState = "visible"; document.dispatch("visibilitychange"); };
   page.blur = () => { page.focused = false; window.dispatch("blur"); };
   page.focus = () => { page.focused = true; window.dispatch("focus"); };
-  page.listeners = () => window.count() + document.count();
+  page.listeners = () => window.count() + document.count() + page.canvas.count()
+    + [...window.media].reduce((sum, list) => sum + list.count(), 0);
+  page.ratio = value => {
+    window.devicePixelRatio = value;
+    for (const list of [...window.media]) list.dispatch("change");
+  };
+  page.window = window;
   return page;
 }

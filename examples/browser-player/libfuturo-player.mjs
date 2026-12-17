@@ -34,6 +34,68 @@ const unsupportedReason = bytes => (bytes[57] & 1) !== 0
   ? "PAL cartridges are not supported"
   : "this cartridge type is not supported";
 
+// The picture size for a box, all in device pixels. The height is always a whole
+// multiple N of the source. TV shape takes its width from the console's pixel
+// aspect (parN:parD, width to height); Sharp pixels uses N on both axes. Never
+// below 1x, even in a box too small for it.
+export function layout(boxW, boxH, srcW, srcH, parN, parD, sharp) {
+  const num = sharp ? 1 : parN;
+  const den = sharp ? 1 : parD;
+  const N = Math.max(1, Math.min(
+    Math.floor(boxH / srcH), Math.floor((boxW * den) / (srcW * num))));
+  // round(srcW * N * num / den) in integers
+  const outW = Math.floor((2 * srcW * N * num + den) / (2 * den));
+  return { outW, outH: srcH * N, N };
+}
+
+// Area weights for stretching srcW columns to outW, in units of 1/outW of a
+// source pixel: output column i covers [i*srcW, (i+1)*srcW) and source column j
+// covers [j*outW, (j+1)*outW). Each output column's weights sum to srcW.
+export function columnTable(srcW, outW) {
+  const taps = Math.ceil(srcW / outW) + 1; // source columns one column can touch
+  const first = new Int32Array(outW);
+  const weights = new Int32Array(outW * taps);
+  for (let column = 0; column < outW; column += 1) {
+    const start = column * srcW;
+    const end = start + srcW;
+    first[column] = Math.floor(start / outW);
+    for (let tap = 0; tap < taps; tap += 1) {
+      const left = (first[column] + tap) * outW;
+      weights[column * taps + tap] = Math.max(0, Math.min(end, left + outW) - Math.max(start, left));
+    }
+  }
+  return { srcW, outW, taps, first, weights };
+}
+
+// Widens RGBA rows with a column table. A column inside one source pixel copies
+// it; only a column that straddles two pixels mixes them. Both buffers are
+// Uint8Array or Uint8ClampedArray views that start on a 4-byte boundary.
+export function resampleColumns(source, srcW, rows, table, out) {
+  const { outW, taps, first, weights } = table;
+  const words = new Uint32Array(source.buffer, source.byteOffset, srcW * rows);
+  const outWords = new Uint32Array(out.buffer, out.byteOffset, outW * rows);
+  const half = srcW >> 1;
+  for (let row = 0; row < rows; row += 1) {
+    const line = row * srcW;
+    let at = row * outW;
+    for (let column = 0; column < outW; column += 1, at += 1) {
+      const from = line + first[column];
+      const base = column * taps;
+      if (weights[base] === srcW) {
+        outWords[at] = words[from];
+        continue;
+      }
+      for (let channel = 0; channel < 4; channel += 1) {
+        let sum = half;
+        for (let tap = 0; tap < taps && weights[base + tap] > 0; tap += 1) {
+          sum += weights[base + tap] * source[(from + tap) * 4 + channel];
+        }
+        out[at * 4 + channel] = (sum / srcW) | 0;
+      }
+    }
+  }
+}
+
 // Decides how many emulated frames are due at each display refresh. When a whole
 // number of refreshes lasts within 0.3% of one frame, it runs exactly one frame
 // per that many refreshes, so timestamp jitter cannot make 0 and 2 patterns;
@@ -101,6 +163,9 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   }
   const base = new URL(assetBase.endsWith("/") ? assetBase : `${assetBase}/`, document.baseURI);
   const drawing = canvas.getContext("2d", { alpha: false });
+  // Holds the picture at full width and source height before the last enlargement.
+  const widened = document.createElement("canvas");
+  const widening = widened.getContext("2d", { alpha: false });
 
   let state = "idle";
   let failure = {};
@@ -109,12 +174,14 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   let corePromise = null;
   let core = null;
   let game = null; // the loaded cartridge's system, or null
-  let image = null;
-  let pixelAspect = null; // { num, den }, width to height, from the core
+  let picture = null; // the last frame and how it is laid out
+  let sharpPixels = false;
   let frameRequest = 0;
   let pacer = null;
   let audio = null; // { context, gain, node, ready, failed }
   let observer = null;
+  let ratioQuery = null; // fires when devicePixelRatio leaves its current value
+  let boxSize = null; // the parent's content box in device pixels, once observed
   let resetFrames = 0; // frames the Reset switch is still held
   let muted = false;
   let blurred = false; // the window lost focus and has not had it back
@@ -190,14 +257,96 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     return audio;
   }
 
-  // Largest whole-number enlargement that fits the parent box.
-  function fit() {
+  const ratio = () => window.devicePixelRatio || 1;
+
+  // Places the canvas on whole device pixels, or the browser resamples it.
+  function place() {
+    if (!picture) return;
+    canvas.style.position = "relative";
+    canvas.style.left = "0px";
+    canvas.style.top = "0px";
+    const { left, top } = canvas.getBoundingClientRect();
+    const scale = ratio();
+    canvas.style.left = `${(Math.round(left * scale) - left * scale) / scale}px`;
+    canvas.style.top = `${(Math.round(top * scale) - top * scale) / scale}px`;
+  }
+
+  // Widens the last frame, then enlarges it by a whole number without smoothing.
+  function paint() {
+    const { frame: bytes, width, height, table, wide, outW, outH } = picture;
+    resampleColumns(bytes, width, height, table, wide.data);
+    widening.putImageData(wide, 0, 0);
+    drawing.imageSmoothingEnabled = false; // a canvas resize turns it back on
+    drawing.drawImage(widened, 0, 0, outW, outH);
+  }
+
+  // Sizes the canvas for the box, redraws and places it.
+  function arrange() {
     const box = canvas.parentElement;
-    if (!box || !image) return;
-    const scale = Math.max(1, Math.floor(Math.min(
-      box.clientWidth / image.width, box.clientHeight / image.height)));
-    canvas.style.width = `${image.width * scale}px`;
-    canvas.style.height = `${image.height * scale}px`;
+    if (!box || !picture) return;
+    const scale = ratio();
+    let size = boxSize;
+    if (!size) {
+      const rect = box.getBoundingClientRect();
+      size = { width: Math.floor(rect.width * scale), height: Math.floor(rect.height * scale) };
+    }
+    const { width, height, aspect } = picture;
+    const { outW, outH } = layout(
+      size.width, size.height, width, height, aspect.num, aspect.den, sharpPixels);
+    if (outW !== picture.outW || outH !== picture.outH) {
+      Object.assign(picture, {
+        outW,
+        outH,
+        table: columnTable(width, outW),
+        wide: widening.createImageData(outW, height),
+      });
+      canvas.width = outW;
+      canvas.height = outH;
+      widened.width = outW;
+      widened.height = height;
+    }
+    canvas.style.width = `${outW / scale}px`;
+    canvas.style.height = `${outH / scale}px`;
+    paint();
+    place();
+  }
+
+  // The observer does not fire when only the pixel ratio changes.
+  function watchRatio() {
+    ratioQuery?.removeEventListener("change", onRatio);
+    ratioQuery = window.matchMedia?.(`(resolution: ${ratio()}dppx)`) ?? null;
+    ratioQuery?.addEventListener("change", onRatio);
+  }
+  function observeBox() {
+    boxSize = null;
+    observer?.disconnect();
+    try {
+      observer?.observe(canvas.parentElement, { box: "device-pixel-content-box" });
+    } catch {
+      observer?.observe(canvas.parentElement);
+    }
+  }
+  function onRatio() {
+    watchRatio();
+    observeBox(); // the box has a new size in device pixels
+    arrange();
+  }
+  function onBoxResize(entries) {
+    const size = entries.at(-1)?.devicePixelContentBoxSize?.[0];
+    boxSize = size ? { width: size.inlineSize, height: size.blockSize } : null;
+    arrange();
+  }
+
+  // Starts following the box; the host may attach the canvas after createPlayer.
+  let watching = false;
+  function watchSize() {
+    if (watching || !canvas.parentElement) return;
+    watching = true;
+    if (globalThis.ResizeObserver) observer = new ResizeObserver(onBoxResize);
+    observeBox();
+    watchRatio();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
   }
 
   function stopLoop() {
@@ -231,8 +380,8 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
 
   function draw() {
     const start = core._lfweb_video();
-    image.data.set(core.HEAPU8.subarray(start, start + image.data.length));
-    drawing.putImageData(image, 0, 0);
+    picture.frame.set(core.HEAPU8.subarray(start, start + picture.frame.length));
+    paint();
   }
 
   function frame(now) {
@@ -341,16 +490,22 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
 
     game = system;
     pacer = createPacer({ fpsNum: core._lfweb_fps_num(), fpsDen: core._lfweb_fps_den() });
-    pixelAspect = { num: core._lfweb_par_num(), den: core._lfweb_par_den() };
-    canvas.width = core._lfweb_width();
-    canvas.height = core._lfweb_height();
+    const width = core._lfweb_width();
+    const height = core._lfweb_height();
+    // The aspect is the core's fact; an undeclared one is shown square.
+    const num = core._lfweb_par_num();
+    const den = core._lfweb_par_den();
+    picture = {
+      width,
+      height,
+      aspect: num > 0 && den > 0 ? { num, den } : { num: 1, den: 1 },
+      frame: new Uint8Array(width * height * 4),
+      outW: 0,
+      outH: 0,
+    };
     canvas.style.imageRendering = "pixelated";
-    image = drawing.createImageData(canvas.width, canvas.height);
-    fit();
-    if (!observer && canvas.parentElement && globalThis.ResizeObserver) {
-      observer = new ResizeObserver(fit);
-      observer.observe(canvas.parentElement);
-    }
+    watchSize();
+    arrange();
     flush();
     if (away()) halt("suspended");
     else start();
@@ -385,6 +540,13 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     emit();
   }
 
+  // false: TV shape (the default). true: identical square blocks per game pixel.
+  function setSharpPixels(value) {
+    if (destroyed) return;
+    sharpPixels = Boolean(value);
+    arrange();
+  }
+
   function destroy() {
     if (destroyed) return;
     destroyed = true;
@@ -394,6 +556,9 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     window.removeEventListener("focus", onFocus);
     document.removeEventListener("visibilitychange", presence);
     observer?.disconnect();
+    ratioQuery?.removeEventListener("change", onRatio);
+    window.removeEventListener("resize", place);
+    window.removeEventListener("scroll", place, true);
     if (audio) {
       audio.context.onstatechange = null;
       audio.node?.disconnect();
@@ -406,5 +571,5 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     game = null;
   }
 
-  return { load, pause, resume, reset, destroy, setMuted };
+  return { load, pause, resume, reset, destroy, setMuted, setSharpPixels };
 }
