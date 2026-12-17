@@ -44,12 +44,14 @@ class PushModeTest(unittest.TestCase):
         )
         return result.stdout.strip()
 
-    def commit(self, planning, *parents, extra=()):
+    def commit(self, planning, *parents, extra=(), content="fixture\n", message="fixture"):
         """planning is None, "gitlink", "blob" or "directory"."""
         self.git("read-tree", "--empty")
         blob = self.git("hash-object", "-w", "--stdin", data="fixture\n")
+        added = self.git("hash-object", "-w", "--stdin", data=content)
         entries = [f"100644,{blob},README"]
         entries += [f"100644,{blob},{path}" for path in extra]
+        entries += [] if content == "fixture\n" else [f"100644,{added},added"]
         if planning == "gitlink":
             entries.append(f"160000,{GITLINK},.planning")
         elif planning == "blob":
@@ -146,6 +148,14 @@ class PushModeTest(unittest.TestCase):
         base = self.commit(None)
         tip = self.commit("gitlink", base)
         self.assert_passes(self.push(tip, "refs/heads/release"))
+
+    def test_added_line_starting_with_plus_plus_is_refused(self):
+        base = self.commit("gitlink")
+        for prefix in ("", "++ "):
+            with self.subTest(prefix):
+                content = prefix + "/" + "Users/private-zz/notes\n"
+                tip = self.commit("gitlink", base, content=content)
+                self.assert_refused(self.push(tip, "refs/heads/main", base))
 
 
 if __name__ == "__main__":

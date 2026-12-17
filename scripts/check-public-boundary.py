@@ -57,15 +57,31 @@ ACCOUNT = os.fsencode(Path.home().name)
 def check_data(paths, patch):
     if any(path.startswith((b".planning/", b".local/")) for path in paths):
         fail("a commit adds planning files or machine-local data to the public tree")
-    additions = [line[1:] for line in patch.splitlines() if line.startswith(b"+") and not line.startswith(b"+++ ")]
+    check_values([*paths, *added_lines(patch)], "a filename or added line")
+
+
+def added_lines(patch):
+    # Skip file headers by position: an added line may itself start with "++ ".
+    additions, in_hunk = [], False
+    for line in patch.split(b"\n"):
+        if line.startswith(b"diff "):
+            in_hunk = False
+        elif line.startswith(b"@@"):
+            in_hunk = True
+        elif in_hunk and line.startswith(b"+"):
+            additions.append(line[1:])
+    return additions
+
+
+def check_values(values, what):
     account_pattern = None
     if len(ACCOUNT) >= 3 and ACCOUNT.lower() not in PLACEHOLDERS | {b"root"}:
         account_pattern = re.compile(rb"(?<![\w.-])" + re.escape(ACCOUNT) + rb"(?![\w.-])")
-    for value in [*paths, *additions]:
+    for value in values:
         if any(match.lower() not in PLACEHOLDERS for match in PRIVATE_PATH.findall(value)) or (
             account_pattern and account_pattern.search(value)
         ):
-            fail("a filename or added line matches a local account or home-directory path")
+            fail(f"{what} matches a local account or home-directory path")
 
 
 def main():
