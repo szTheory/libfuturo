@@ -5429,6 +5429,80 @@ static int run_core_wave_save_restart(NSString *ggFixturePath,
   (void)puts("host_core_wave_save_restart: guest-continuation=SMS,GG,Genesis import-before-first-advance=pass reset-digest-guard=pass failed-update=prior-record-preserved unknown-media=refused linear-Genesis=no-save result=pass");
   return EXIT_SUCCESS;
 }
+/* Old-pin golden saves. `write` keeps the GG, SMS and Genesis store roots
+   under a new directory; `read` runs the next guest step on a copy of each, so
+   a later build proves it imports the old bytes without touching them. */
+static int run_core_wave_save_golden(BOOL writing, NSString *golden,
+                                     NSString *ggFixturePath,
+                                     NSString *smsFixturePath) {
+  NSFileManager *fileManager = [NSFileManager defaultManager];
+  NSData *ggBytes = [NSData dataWithContentsOfFile:ggFixturePath];
+  NSData *smsBytes = [NSData dataWithContentsOfFile:smsFixturePath];
+  uint8_t genesisROM[LF_GENEWHIP_SRAM_FIXTURE_ROM_BYTES];
+  if (!golden.isAbsolutePath || ggBytes.length != 65536U ||
+      smsBytes.length != 65536U ||
+      lf_build_genewhip_sram_fixture(genesisROM, sizeof(genesisROM)) !=
+          sizeof(genesisROM)) {
+    return fail("core-wave golden setup");
+  }
+  NSData *genesisBytes = [NSData dataWithBytes:genesisROM
+                                        length:sizeof(genesisROM)];
+  NSString *scratch = [NSTemporaryDirectory()
+      stringByAppendingPathComponent:[NSUUID UUID].UUIDString];
+  NSString *genesisPath = nil;
+  if (![fileManager createDirectoryAtPath:scratch
+              withIntermediateDirectories:NO
+                               attributes:nil
+                                    error:nil] ||
+      !core_wave_write_fixture(scratch, @"core-wave-sram.bin", genesisROM,
+                               sizeof(genesisROM), &genesisPath) ||
+      (writing && ![fileManager createDirectoryAtPath:golden
+                          withIntermediateDirectories:NO
+                                           attributes:nil
+                                                error:nil])) {
+    (void)[fileManager removeItemAtPath:scratch error:nil];
+    return fail("core-wave golden directory");
+  }
+  BOOL allPassed = YES;
+  for (NSString *name in @[ @"gg", @"sms", @"genesis" ]) {
+    NSString *kept = [golden stringByAppendingPathComponent:
+        [name stringByAppendingString:@"-save"]];
+    NSString *root = writing ? kept
+                             : [scratch stringByAppendingPathComponent:
+                                   [name stringByAppendingString:@"-copy"]];
+    BOOL ready = writing
+        ? [fileManager createDirectoryAtPath:root
+                 withIntermediateDirectories:NO
+                                  attributes:nil
+                                       error:nil]
+        : [fileManager copyItemAtPath:kept toPath:root error:nil];
+    NSURL *rootURL = [NSURL fileURLWithPath:root isDirectory:YES];
+    const uint16_t prior = writing ? 0U : 1U;
+    const uint16_t next = writing ? 1U : 2U;
+    BOOL passed = NO;
+    if (ready && [name isEqualToString:@"gg"]) {
+      passed = run_core_wave_save_phase(
+          ggFixturePath, ggBytes, NO, LFCoreWaveSavePayloadGameGear,
+          @"cogmaster-gg-ntsc-v1", @"gg-export-ntsc-native-fm-off",
+          @"cogmaster-gg-sega-eeprom-v1", 128U, rootURL, prior, next, NO);
+    } else if (ready && [name isEqualToString:@"sms"]) {
+      passed = run_core_wave_save_phase(
+          smsFixturePath, smsBytes, NO, LFCoreWaveSavePayloadSMS,
+          @"cogmaster-sms-ntsc-v1", @"sms2-export-ntsc-fm-off",
+          @"cogmaster-sms-sega-sram-v1", 32768U, rootURL, prior, next, NO);
+    } else if (ready) {
+      passed = run_core_wave_save_phase(
+          genesisPath, genesisBytes, YES, LFCoreWaveSavePayloadGenesis,
+          @"genewhip-ntsc-v1", @"genewhip-va3-ntsc-u-sram8k",
+          @"genewhip-sram8k-v1", 8192U, rootURL, prior, next, NO);
+    }
+    (void)printf("golden: player-%s %s\n", name.UTF8String,
+                 !passed ? "refused" : writing ? "written" : "loaded");
+    allPassed = allPassed && passed;
+  }
+  (void)[fileManager removeItemAtPath:scratch error:nil];
+  return allPassed ? EXIT_SUCCESS : EXIT_FAILURE;
+}
 #endif
 
 #if defined(LF_HOST_CORE_WAVE)
@@ -5490,6 +5564,14 @@ int main(int argc, const char *argv[]) {
     }
     if (argc == 2 && strcmp(argv[1], "--core-wave-presentation") == 0) {
       return run_core_wave_session_suite(@"presentation");
+    }
+    if (argc == 6 && strcmp(argv[1], "--core-wave-save-golden") == 0 &&
+        (strcmp(argv[2], "write") == 0 || strcmp(argv[2], "read") == 0)) {
+      return run_core_wave_save_golden(
+          strcmp(argv[2], "write") == 0,
+          [NSString stringWithUTF8String:argv[3]],
+          [NSString stringWithUTF8String:argv[4]],
+          [NSString stringWithUTF8String:argv[5]]);
     }
     if (argc == 4 && argv[1] != NULL && argv[2] != NULL &&
         argv[3] != NULL &&
