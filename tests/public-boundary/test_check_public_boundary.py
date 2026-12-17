@@ -61,10 +61,10 @@ class PushModeTest(unittest.TestCase):
         for entry in entries:
             self.git("update-index", "--add", "--cacheinfo", entry)
         arguments = [value for parent in parents for value in ("-p", parent)]
-        return self.git("commit-tree", self.git("write-tree"), *arguments, "-m", "fixture")
+        return self.git("commit-tree", self.git("write-tree"), *arguments, "-m", message)
 
-    def tag(self, commit, name):
-        self.git("tag", "-f", "-a", "-m", "fixture", name, commit)
+    def tag(self, commit, name, message="fixture"):
+        self.git("tag", "-f", "-a", "-m", message, name, commit)
         return self.git("rev-parse", f"refs/tags/{name}")
 
     def push(self, local, ref, previous=ZERO):
@@ -156,6 +156,17 @@ class PushModeTest(unittest.TestCase):
                 content = prefix + "/" + "Users/private-zz/notes\n"
                 tip = self.commit("gitlink", base, content=content)
                 self.assert_refused(self.push(tip, "refs/heads/main", base))
+
+    def test_commit_message_with_a_home_path_is_refused(self):
+        base = self.commit("gitlink")
+        message = "see /" + "Users/private-zz/notes"
+        tip = self.commit("gitlink", base, message=message)
+        self.assert_refused(self.push(tip, "refs/heads/main", base))
+
+    def test_tag_message_with_the_account_name_is_refused(self):
+        base = self.commit("gitlink")
+        tag = self.tag(base, "v0.4.0", message="built by fixture-account-zz")
+        self.assert_refused(self.push(tag, "refs/tags/v0.4.0"))
 
 
 if __name__ == "__main__":

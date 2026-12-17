@@ -84,6 +84,14 @@ def check_values(values, what):
             fail(f"{what} matches a local account or home-directory path")
 
 
+def check_tag_objects(name):
+    # An annotated tag may point at another tag; each one is published.
+    while git("cat-file", "-t", name).strip() == b"tag":
+        content = git("cat-file", "tag", name)
+        check_values([content], "an annotated tag")
+        name = content.split(maxsplit=2)[1].decode("ascii")
+
+
 def main():
     mode = sys.argv[1]
     if mode == "tree":
@@ -101,6 +109,7 @@ def main():
                 continue
             moved_release_tag = remote_ref in PLANNING_FREE_TAGS and bool(previous.strip("0"))
             check_tree(f"{local}^{{tree}}", allow_absent=moved_release_tag)
+            check_tag_objects(local)
             for revision in outgoing_commits(local, previous):
                 if any(not is_gitlink(entry) for entry in planning_entries(revision)):
                     fail("an outgoing commit holds .planning as something other than a gitlink")
@@ -108,6 +117,7 @@ def main():
                 paths = git("diff-tree", *options, "--name-only", "-z", revision).split(b"\0")[:-1]
                 patch = git("diff-tree", *options, "--no-ext-diff", "--no-textconv", "-U0", revision)
                 check_data(paths, patch)
+                check_values([git("cat-file", "commit", revision).partition(b"\n\n")[2]], "a commit message")
     else:
         fail("expected tree, staged, planning-staged, or push")
 
