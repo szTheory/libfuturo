@@ -178,10 +178,9 @@ if [[ "${1:-}" == --consumer-stage ]]; then
   mutation_start=$(date +%s)
   expected_paths=(
     "$install_libdir/libcogmaster.a"
-    "$install_datadir/libfuturo/cogmaster/v0.22.0.json"
+    "$install_datadir/libfuturo/cogmaster/v0.31.0.json"
     "$install_datadir/licenses/cogmaster/LICENSE"
     "$install_datadir/licenses/cogmaster/THIRD-PARTY-NOTICES.md"
-    "$install_datadir/licenses/cogmaster/PROVENANCE-NOTE.md"
   )
   mutation_count=0
   for relative_path in "${expected_paths[@]}"; do
@@ -343,11 +342,11 @@ for expected in \
   fi
 done
 
-archive="$build_dir/_deps/cogmaster-v0.22.0/cogmaster-library-macos-arm64.zip"
+archive="$build_dir/_deps/cogmaster-v0.31.0/cogmaster-library-macos-arm64.zip"
 genewhip_enabled=$(sed -n 's/^LIBFUTURO_ENABLE_GENEWHIP:BOOL=//p' \
   "$build_dir/CMakeCache.txt")
-library="$build_dir/_deps/cogmaster-v0.22.0/verified/lib/libcogmaster.a"
-receipt="$build_dir/cogmaster-v0.22.0-receipt.json"
+library="$build_dir/_deps/cogmaster-v0.31.0/verified/lib/libcogmaster.a"
+receipt="$build_dir/cogmaster-v0.31.0-receipt.json"
 install_libdir=$(sed -n 's/^CMAKE_INSTALL_LIBDIR:[^=]*=//p' \
   "$build_dir/CMakeCache.txt" | head -n 1)
 install_datadir=$(sed -n 's/^CMAKE_INSTALL_DATADIR:[^=]*=//p' \
@@ -389,7 +388,7 @@ BUILD_DIR=$build_dir
 SCRATCH=$scratch
 REPORT_TMP=$report_tmp
 header_recovery_needed=0
-header_extract_dir="$build_dir/_deps/cogmaster-v0.22.0/verified"
+header_extract_dir="$build_dir/_deps/cogmaster-v0.31.0/verified"
 header_cache_file=
 . "$root_dir/scripts/process-tree-cleanup.sh"
 . "$script_dir/relocate-bounded-stage.sh"
@@ -498,10 +497,9 @@ fi
 install_elapsed=$(( $(date +%s) - install_start ))
 for installed_pair in \
     "$library|$original_prefix/$install_libdir/libcogmaster.a" \
-    "$receipt|$original_prefix/$install_datadir/libfuturo/cogmaster/v0.22.0.json" \
+    "$receipt|$original_prefix/$install_datadir/libfuturo/cogmaster/v0.31.0.json" \
     "$root_dir/notices/cogmaster/LICENSE|$original_prefix/$install_datadir/licenses/cogmaster/LICENSE" \
-    "$root_dir/notices/cogmaster/THIRD-PARTY-NOTICES.md|$original_prefix/$install_datadir/licenses/cogmaster/THIRD-PARTY-NOTICES.md" \
-    "$root_dir/notices/cogmaster/PROVENANCE-NOTE.md|$original_prefix/$install_datadir/licenses/cogmaster/PROVENANCE-NOTE.md"; do
+    "$root_dir/notices/cogmaster/THIRD-PARTY-NOTICES.md|$original_prefix/$install_datadir/licenses/cogmaster/THIRD-PARTY-NOTICES.md"; do
   source_file=${installed_pair%%|*}
   installed_file=${installed_pair#*|}
   if [[ ! -f "$installed_file" ]] || ! cmp -s "$source_file" "$installed_file"; then

@@ -6,7 +6,8 @@
 #define LF_COGMASTER_GG_ORACLE_OBSERVATIONS 5U
 #define LF_COGMASTER_GG_ORACLE_AUDIO_SAMPLES 1602U
 
-/* Direct Cogmaster v0.22.0 observations for the generated export GG fixture. */
+/* Direct Cogmaster v0.22.0 observations for the generated export GG fixture,
+ * reproduced unchanged on v0.31.0. */
 static const uint8_t lf_cogmaster_gg_oracle_rom_sha256[32] = {
     0x73, 0x56, 0xda, 0x17, 0x19, 0x96, 0xc9, 0xee,
     0xad, 0x71, 0x7a, 0x4b, 0x8e, 0x77, 0xee, 0x51,

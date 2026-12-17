@@ -389,10 +389,10 @@ function(gabbaboy_validate_package_resolution resolution output_ok output_reason
     if(resolution MATCHES "(^|\n)cogmaster-enabled=TRUE(\r?\n|$)")
       list(APPEND _expected
         "cogmaster-enabled|TRUE"
-        "cogmaster-tag|v0.22.0"
-        "cogmaster-commit|7a5bb696a76ed99ac884d094f76f92f6e4f2cd96"
+        "cogmaster-tag|v0.31.0"
+        "cogmaster-commit|4c744bd956cce682c0b96d853e50c04f3868eec6"
         "cogmaster-library|lib/libcogmaster.a"
-        "cogmaster-library-sha256|85923f8659e761db8bc2d42d96ead5a3373eddd00c566cab005c3a27ef96c16d"
+        "cogmaster-library-sha256|f79dbe9df15b0e9dc6366f4297177e2e46a435379185da39d9e9a2aefad76822"
         "cogmaster-receipt-sha256|2a77ca6490e4ca5c6baa17567f4d9eb8989ecbdcc263e5a385a1481d9138b274"
         "cogmaster-notices|3")
     else()

@@ -795,7 +795,7 @@ function(macos_host_core_wave_report_proof report artifact_root output_proof out
   macos_host_value("${report}" "macos-host-core-wave-ctest-timed-out" _timeout _unused)
   macos_host_value("${report}" "macos-host-core-wave-native-marker" _native_marker _unused)
   if(NOT _status STREQUAL "passed" OR
-     NOT _cogmaster STREQUAL "v0.22.0:7a5bb696a76ed99ac884d094f76f92f6e4f2cd96" OR
+     NOT _cogmaster STREQUAL "v0.31.0:4c744bd956cce682c0b96d853e50c04f3868eec6" OR
      NOT _genewhip STREQUAL "v0.6.0:c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e" OR
      NOT _notices STREQUAL "installed-sdk-byte-identical:6" OR
      NOT _result STREQUAL "passed" OR NOT _exit STREQUAL "0" OR
@@ -825,8 +825,8 @@ function(macos_host_core_wave_report_proof report artifact_root output_proof out
   foreach(_line
       "format=libfuturo-core-wave-resolution-v1"
       "cogmaster_target=cogmaster::cogmaster"
-      "cogmaster_tag=v0.22.0"
-      "cogmaster_commit=7a5bb696a76ed99ac884d094f76f92f6e4f2cd96"
+      "cogmaster_tag=v0.31.0"
+      "cogmaster_commit=4c744bd956cce682c0b96d853e50c04f3868eec6"
       "genewhip_target=Genewhip::core"
       "genewhip_tag=v0.6.0"
       "genewhip_commit=c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e")
@@ -1205,7 +1205,7 @@ function(macos_host_control_report root output_report)
   set(_core_wave_junit "<testsuites><testsuite tests=\"${_core_wave_count}\" failures=\"0\" errors=\"0\" disabled=\"0\" skipped=\"0\">\n${_core_wave_junit_cases}</testsuite></testsuites>\n")
   set(_core_wave_process "format=libfuturo-host-ctest-process-v2\nisolated_ctest_pid=1240\nisolated_exit_status=0\nisolated_signal=none\nisolated_timed_out=no\nisolated_elapsed_seconds=45\nlaunchservices_ctest_pid=1241\nlaunchservices_exit_status=0\nlaunchservices_signal=none\nlaunchservices_timed_out=no\nlaunchservices_elapsed_seconds=36\n")
   set(_core_wave_resolution
-    "format=libfuturo-core-wave-resolution-v1\ncogmaster_target=cogmaster::cogmaster\ncogmaster_tag=v0.22.0\ncogmaster_commit=7a5bb696a76ed99ac884d094f76f92f6e4f2cd96\ncogmaster_archive=lib/libcogmaster.a\ngenewhip_target=Genewhip::core\ngenewhip_tag=v0.6.0\ngenewhip_commit=c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e\ngenewhip_archive=lib/libgenewhip_core.a\n")
+    "format=libfuturo-core-wave-resolution-v1\ncogmaster_target=cogmaster::cogmaster\ncogmaster_tag=v0.31.0\ncogmaster_commit=4c744bd956cce682c0b96d853e50c04f3868eec6\ncogmaster_archive=lib/libcogmaster.a\ngenewhip_target=Genewhip::core\ngenewhip_tag=v0.6.0\ngenewhip_commit=c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e\ngenewhip_archive=lib/libgenewhip_core.a\n")
   set(_core_wave_links
     "target=installed_macos_host\nld <moved-prefix>/lib/libcogmaster.a <moved-prefix>/lib/libgenewhip_core.a\ntarget=libfuturo_player\nld <moved-prefix>/lib/libcogmaster.a <moved-prefix>/lib/libgenewhip_core.a\ntarget=host_tracer\nld <moved-prefix>/lib/libcogmaster.a <moved-prefix>/lib/libgenewhip_core.a\n")
   set(_core_wave_inputs
@@ -1276,7 +1276,7 @@ function(macos_host_control_report root output_report)
   endforeach()
   string(APPEND _report
     "macos-host-core-wave=passed\n"
-    "macos-host-core-wave-cogmaster=v0.22.0:7a5bb696a76ed99ac884d094f76f92f6e4f2cd96\n"
+    "macos-host-core-wave-cogmaster=v0.31.0:4c744bd956cce682c0b96d853e50c04f3868eec6\n"
     "macos-host-core-wave-genewhip=v0.6.0:c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e\n"
     "macos-host-core-wave-notices=installed-sdk-byte-identical:6\n"
     "macos-host-core-wave-ctest-result=passed\n"
@@ -1434,7 +1434,7 @@ function(macos_host_run_controls)
   file(READ "${_root}/relocation-reports/host-artifacts/control/core-wave-package-resolution.txt"
     _core_wave_resolution)
   string(REPLACE
-    "cogmaster_commit=7a5bb696a76ed99ac884d094f76f92f6e4f2cd96"
+    "cogmaster_commit=4c744bd956cce682c0b96d853e50c04f3868eec6"
     "cogmaster_commit=0000000000000000000000000000000000000000"
     _wrong_core_wave_pin "${_core_wave_resolution}")
   macos_host_replace_control_artifact("${_root}" "${_valid_report}"

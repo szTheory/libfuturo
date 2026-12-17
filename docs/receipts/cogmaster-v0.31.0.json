@@ -4,23 +4,23 @@
   "authored_by": "LibFuturo",
   "core": "cogmaster",
   "release": {
-    "tag": "v0.22.0",
-    "commit": "7a5bb696a76ed99ac884d094f76f92f6e4f2cd96",
+    "tag": "v0.31.0",
+    "commit": "4c744bd956cce682c0b96d853e50c04f3868eec6",
     "prerelease": false
   },
   "archive": {
     "name": "cogmaster-library-macos-arm64.zip",
-    "size_bytes": 146692,
-    "sha256": "4ece1fe0075836b71c959ab405a2037282e7d086c47df2630db0ffbfca876b0c"
+    "size_bytes": 148558,
+    "sha256": "e9436231adbc9e03a2e1b26e44e012fc4686e566b001227d7514c0658074afcc"
   },
   "installed_static_library": {
     "path": "lib/libcogmaster.a",
-    "sha256": "85923f8659e761db8bc2d42d96ead5a3373eddd00c566cab005c3a27ef96c16d"
+    "sha256": "f79dbe9df15b0e9dc6366f4297177e2e46a435379185da39d9e9a2aefad76822"
   },
-  "checksums_asset_sha256": "259cc679d66783d7bff4acb33d6b72ab6ba5f1e6d9749dbc72d208c3e73236d9",
+  "checksums_asset_sha256": "e754a37c17260c8f0f9d0545f26c617431f1164f3c9c81d375f55d399fe5da72",
   "version_tuple": {
-    "library": "0.22.0",
-    "api": 16,
+    "library": "0.31.0",
+    "api": 19,
     "abi": 1,
     "behaviour": 22,
     "state": 19
@@ -28,16 +28,16 @@
   "observation": {
     "method": "runtime probe of cogmaster_get_versions linked against the pinned library archive",
     "platform": "macos-arm64",
-    "observed_on": "2026-12-15",
+    "observed_on": "2026-12-17",
     "probe_source_sha256": "7cc84de84d3f6871e9cb63344dd477d9d18ed5c91af8fa882c12f614d6e6c5aa"
   },
   "license_digests": {
-    "license_sha256": "7fab3464f2469a1510eb082b2c7de713aa0bcd4219e8ccca223313ce2857fdfe",
+    "license_sha256": "2f6e965941cf31f564d1cf3e05dcd1ef97f2bf311e7332fdeeb001503f7be6d6",
     "third_party_notices_sha256": "576fb261d7670e888add7ad036a692ab65ff0c70aab88d7d7feb06c87843b1cc"
   },
   "upstream_urls": {
-    "release": "https://github.com/szTheory/cogmaster/releases/tag/v0.22.0",
-    "commit": "https://github.com/szTheory/cogmaster/commit/7a5bb696a76ed99ac884d094f76f92f6e4f2cd96"
+    "release": "https://github.com/szTheory/cogmaster/releases/tag/v0.31.0",
+    "commit": "https://github.com/szTheory/cogmaster/commit/4c744bd956cce682c0b96d853e50c04f3868eec6"
   },
   "claims": {
     "binds": "source identity, archive identity and the observed version tuple only",

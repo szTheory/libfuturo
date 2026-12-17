@@ -868,7 +868,6 @@ if [ "$HOST_MODE" -eq 1 ]; then
     for notice in \
         'Cogmaster|LICENSE' \
         'Cogmaster|THIRD-PARTY-NOTICES.md' \
-        'Cogmaster|PROVENANCE-NOTE.md' \
         'Genewhip|LICENSE' \
         'Genewhip|SingleStepTests-LICENSE' \
         'Genewhip|THIRD-PARTY-ymfm.txt'; do
@@ -886,8 +885,8 @@ if [ "$HOST_MODE" -eq 1 ]; then
     if [ ! -f "$CORE_WAVE_RESOLUTION" ] ||
        ! grep -Fqx 'format=libfuturo-core-wave-resolution-v1' "$CORE_WAVE_RESOLUTION" ||
        ! grep -Fqx 'cogmaster_target=cogmaster::cogmaster' "$CORE_WAVE_RESOLUTION" ||
-       ! grep -Fqx 'cogmaster_tag=v0.22.0' "$CORE_WAVE_RESOLUTION" ||
-       ! grep -Fqx 'cogmaster_commit=7a5bb696a76ed99ac884d094f76f92f6e4f2cd96' "$CORE_WAVE_RESOLUTION" ||
+       ! grep -Fqx 'cogmaster_tag=v0.31.0' "$CORE_WAVE_RESOLUTION" ||
+       ! grep -Fqx 'cogmaster_commit=4c744bd956cce682c0b96d853e50c04f3868eec6' "$CORE_WAVE_RESOLUTION" ||
        ! grep -Fqx 'genewhip_target=Genewhip::core' "$CORE_WAVE_RESOLUTION" ||
        ! grep -Fqx 'genewhip_tag=v0.6.0' "$CORE_WAVE_RESOLUTION" ||
        ! grep -Fqx 'genewhip_commit=c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e' "$CORE_WAVE_RESOLUTION"; then
@@ -1550,7 +1549,7 @@ if [ "$HOST_MODE" -eq 1 ]; then
     fi
   done
   printf 'macos-host-core-wave=passed\n' >> "$REPORT_TMP"
-  printf 'macos-host-core-wave-cogmaster=v0.22.0:7a5bb696a76ed99ac884d094f76f92f6e4f2cd96\n' \
+  printf 'macos-host-core-wave-cogmaster=v0.31.0:4c744bd956cce682c0b96d853e50c04f3868eec6\n' \
     >> "$REPORT_TMP"
   printf 'macos-host-core-wave-genewhip=v0.6.0:c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e\n' \
     >> "$REPORT_TMP"

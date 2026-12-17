@@ -989,7 +989,7 @@ nesturbator_load_corpus|nesturbator_load_corpus: source=2338608ab184f040620a30d1
 instrumentation_scope|instrumentation_scope: controls=10 actual_units=24 normal_libfuturo_units=7 normal_archives=clean assertion-complete=true result=pass
 core_pins|core_pins: pins=cogmaster,genewhip formats=checked receipt=cogmaster-bound notices=digest-bound result=pass
 core_pins_controls|core_pins_controls: controls=13 tag,commit,digest=rejected cores=cogmaster,genewhip malformed=observed,pinned receipt=tuple,commit,digest result=pass
-core_notices|core_notices: staged-install=cogmaster,genewhip files=6 digests=pinned anchors=mit,emu2413,bsd3-ymfm controls=2 result=pass
+core_notices|core_notices: staged-install=cogmaster,genewhip files=5 digests=pinned anchors=mit,emu2413,bsd3-ymfm controls=2 result=pass
 cogmaster_version_mismatch|cogmaster_sms_reference: version mismatch rejected before core create
 cogmaster_gg_source|cogmaster_gg: profile=cogmaster-gg-ntsc-v1 crop=160x144 stereo=start-guest result=pass
 cogmaster_gg_reference|cogmaster_gg_reference: fixture bytes=16384 cart=6/11/1 info crop=160x144 field=256x192 audio=2 rom_sha256=7356da171996c9eead717a4b8e77ee51499e8c64780ba42bbf7cc8e1538c03b1

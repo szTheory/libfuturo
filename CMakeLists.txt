@@ -69,10 +69,10 @@ if(LIBFUTURO_ENABLE_COGMASTER)
 
   include(cmake/CorePins.cmake)
   string(LENGTH "${LF_COGMASTER_ARCHIVE_SHA256}" _cogmaster_sha256_length)
-  if(NOT LF_COGMASTER_TAG STREQUAL "v0.22.0" OR
+  if(NOT LF_COGMASTER_TAG STREQUAL "v0.31.0" OR
      NOT LF_COGMASTER_ARCHIVE_NAME STREQUAL
        "cogmaster-library-macos-arm64.zip" OR
-     NOT LF_COGMASTER_ARCHIVE_SIZE STREQUAL "146692" OR
+     NOT LF_COGMASTER_ARCHIVE_SIZE STREQUAL "148558" OR
      NOT _cogmaster_sha256_length EQUAL 64 OR
      NOT LF_COGMASTER_ARCHIVE_SHA256 MATCHES "^[0-9a-f]+$" OR
      NOT LF_COGMASTER_LIBRARY_VERSION MATCHES "^[0-9]+\\.[0-9]+\\.[0-9]+$")
@@ -1095,10 +1095,9 @@ function(lf_compute_build_fingerprint target_name result_var)
      "src/cogmaster_adapter.c" IN_LIST _source_labels)
     list(APPEND _fingerprint_files
       cmake/CorePins.cmake
-      docs/receipts/cogmaster-v0.22.0.json
+      docs/receipts/cogmaster-v0.31.0.json
       notices/cogmaster/LICENSE
       notices/cogmaster/THIRD-PARTY-NOTICES.md
-      notices/cogmaster/PROVENANCE-NOTE.md
       src/cogmaster_adapter.c
       tests/installed-consumer/cogmaster_sms.c)
     foreach(_cogmaster_fixture_file
@@ -1199,7 +1198,7 @@ function(lf_compute_build_fingerprint target_name result_var)
 
   if("src/cogmaster_adapter.c" IN_LIST _source_labels)
     lf_build_fingerprint_record(_records "selection/cogmaster"
-      "enabled;tag=${LF_COGMASTER_TAG};commit=${LF_COGMASTER_COMMIT};archive=${_cogmaster_archive_sha256};installed-library=${_cogmaster_library_sha256};receipt=${LIBFUTURO_COGMASTER_RECEIPT_SHA256};license=${LF_COGMASTER_LICENSE_SHA256};notices=${LF_COGMASTER_THIRD_PARTY_NOTICES_SHA256};provenance=${LF_COGMASTER_PROVENANCE_NOTE_SHA256};library=${LF_COGMASTER_LIBRARY_VERSION};api=${LF_COGMASTER_API_VERSION};abi=${LF_COGMASTER_ABI_VERSION};behaviour=${LF_COGMASTER_BEHAVIOUR_REVISION};state=${LF_COGMASTER_STATE_VERSION};profile=cogmaster-sms-ntsc-v1;configuration=sms2-export-ntsc-fm-off;profile=cogmaster-gg-ntsc-v1;configuration=gg-export-ntsc-native-fm-off;adapter-api=1;adapter-behavior=1")
+      "enabled;tag=${LF_COGMASTER_TAG};commit=${LF_COGMASTER_COMMIT};archive=${_cogmaster_archive_sha256};installed-library=${_cogmaster_library_sha256};receipt=${LIBFUTURO_COGMASTER_RECEIPT_SHA256};license=${LF_COGMASTER_LICENSE_SHA256};notices=${LF_COGMASTER_THIRD_PARTY_NOTICES_SHA256};library=${LF_COGMASTER_LIBRARY_VERSION};api=${LF_COGMASTER_API_VERSION};abi=${LF_COGMASTER_ABI_VERSION};behaviour=${LF_COGMASTER_BEHAVIOUR_REVISION};state=${LF_COGMASTER_STATE_VERSION};profile=cogmaster-sms-ntsc-v1;configuration=sms2-export-ntsc-fm-off;profile=cogmaster-gg-ntsc-v1;configuration=gg-export-ntsc-native-fm-off;adapter-api=1;adapter-behavior=1")
   else()
     lf_build_fingerprint_record(_records "selection/cogmaster" "omitted")
   endif()
@@ -1498,9 +1497,7 @@ if(LIBFUTURO_ENABLE_COGMASTER)
     "${CMAKE_INSTALL_DATADIR}/licenses/cogmaster/LICENSE")
   set(LIBFUTURO_COGMASTER_NOTICES_RELATIVE_PATH
     "${CMAKE_INSTALL_DATADIR}/licenses/cogmaster/THIRD-PARTY-NOTICES.md")
-  set(LIBFUTURO_COGMASTER_PROVENANCE_RELATIVE_PATH
-    "${CMAKE_INSTALL_DATADIR}/licenses/cogmaster/PROVENANCE-NOTE.md")
-  file(READ "${CMAKE_CURRENT_SOURCE_DIR}/docs/receipts/cogmaster-v0.22.0.json"
+  file(READ "${CMAKE_CURRENT_SOURCE_DIR}/docs/receipts/cogmaster-v0.31.0.json"
     _cogmaster_receipt_json)
   string(JSON _cogmaster_receipt_json SET "${_cogmaster_receipt_json}"
     installed_static_library path
@@ -1517,7 +1514,7 @@ else()
       LIBRARY_SHA256 LIBRARY_VERSION API_VERSION ABI_VERSION
       BEHAVIOUR_REVISION STATE_VERSION ARCHIVE_RELATIVE_PATH
       RECEIPT_RELATIVE_PATH LICENSE_RELATIVE_PATH NOTICES_RELATIVE_PATH
-      PROVENANCE_RELATIVE_PATH RECEIPT_SHA256)
+      RECEIPT_SHA256)
     set("LIBFUTURO_COGMASTER_${_cogmaster_package_value}" "")
   endforeach()
 endif()
@@ -1655,7 +1652,6 @@ if(LIBFUTURO_ENABLE_COGMASTER)
   install(FILES
       notices/cogmaster/LICENSE
       notices/cogmaster/THIRD-PARTY-NOTICES.md
-      notices/cogmaster/PROVENANCE-NOTE.md
     DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/cogmaster")
 endif()
 
@@ -3267,14 +3263,13 @@ set_tests_properties(instrumentation_scope PROPERTIES
   # 19.87 seconds locally but exceeded 30 seconds on a loaded CI runner.
   TIMEOUT 90
 )
-# Upstream license texts for the pinned cores plus the LibFuturo provenance note.
+# Upstream license texts for the pinned cores.
 # A non-default component: nothing links these cores yet, so a default install
 # must not claim them. Phases 24 and 26 attach this component to real packages;
 # core_notices proves it through a staged install.
 install(FILES
     notices/cogmaster/LICENSE
     notices/cogmaster/THIRD-PARTY-NOTICES.md
-    notices/cogmaster/PROVENANCE-NOTE.md
   DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/cogmaster"
   COMPONENT lf_core_notices
   EXCLUDE_FROM_ALL)
@@ -3324,7 +3319,7 @@ add_test(
 file(APPEND "${_required_tests}" "core_notices\n")
 set_tests_properties(core_notices PROPERTIES
   PASS_REGULAR_EXPRESSION
-    "core_notices: staged-install=cogmaster,genewhip files=6 digests=pinned anchors=mit,emu2413,bsd3-ymfm controls=2 result=pass"
+    "core_notices: staged-install=cogmaster,genewhip files=5 digests=pinned anchors=mit,emu2413,bsd3-ymfm controls=2 result=pass"
   # A staged component install plus two controls measured 0.13 seconds locally; 60 leaves loaded-runner margin.
   TIMEOUT 60
 )

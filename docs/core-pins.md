@@ -12,10 +12,10 @@ shipped package.
 
 | Core | Tag | Source commit | Archive | Archive sha256 |
 |------|-----|---------------|---------|----------------|
-| Cogmaster | `v0.22.0` (not a pre-release) | `7a5bb696a76ed99ac884d094f76f92f6e4f2cd96` | `cogmaster-library-macos-arm64.zip`, 146692 bytes | `4ece1fe0075836b71c959ab405a2037282e7d086c47df2630db0ffbfca876b0c` |
+| Cogmaster | `v0.31.0` (not a pre-release) | `4c744bd956cce682c0b96d853e50c04f3868eec6` | `cogmaster-library-macos-arm64.zip`, 148558 bytes | `e9436231adbc9e03a2e1b26e44e012fc4686e566b001227d7514c0658074afcc` |
 | Genewhip | `v0.6.0` (pre-release) | `c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e` | `genewhip-0.6.0-sdk-diagnostic-darwin-arm64.tar.gz`, 166406 bytes | `af19c54cb941db0f5aceba4b1793c45a59853e2f2f1ed10edb3991e2e5f60ea5` |
 
-Cogmaster observed version tuple (runtime probe): library 0.22.0, api 16, abi 1,
+Cogmaster observed version tuple (runtime probe): library 0.31.0, api 19, abi 1,
 behaviour 22, state 19. Genewhip API version: 7 (`GW_API_VERSION`, and
 `api_version` in the archive metadata). Genewhip ships its own qualification
 asset, pinned by digest, so LibFuturo authors no receipt for it.
@@ -29,7 +29,7 @@ and is not needed: the commit pins source.
 
 The enabled Cogmaster package pins the extracted static library separately from
 the ZIP container: `lib/libcogmaster.a` has SHA-256
-`85923f8659e761db8bc2d42d96ead5a3373eddd00c566cab005c3a27ef96c16d`.
+`f79dbe9df15b0e9dc6366f4297177e2e46a435379185da39d9e9a2aefad76822`.
 
 The enabled Genewhip package likewise pins its extracted `libgenewhip_core.a`
 (`7bc02de4fe7a288a57b49ab75b0be5d8a52e2b8cc805c31de4d9f948c568a0f0`) and
@@ -55,9 +55,17 @@ unsupported region; the adapter reports that case as `LF_UNSUPPORTED`. Battery
 saves written by the old pin load with the new one. This is a local windowless
 result, not a hosted qualification.
 
+Cogmaster moved from `v0.22.0` to `v0.31.0` (published, non-draft, not a
+pre-release). No SMS or Game Gear video, PCM or input oracle value changed, and
+battery saves written by the old pin load with the new one. API 19 adds two
+cheat status codes; the adapter maps them and LibFuturo exposes no cheat
+function. Upstream corrected the holder name in its `LICENSE`, so the
+LibFuturo note about the earlier holder line is removed. This is a local
+windowless result, not a hosted qualification.
+
 ## The Cogmaster receipt
 
-`docs/receipts/cogmaster-v0.22.0.json` is authored by LibFuturo; the publisher
+`docs/receipts/cogmaster-v0.31.0.json` is authored by LibFuturo; the publisher
 ships none. It records tag, commit, archive name, size and sha256, the
 `SHA256SUMS` digest, the observed version tuple, the observation method and
 date, and the notice digests. It binds source identity, archive identity and the
@@ -76,7 +84,7 @@ The offline core identity tests run in `./scripts/check.sh`:
   archive digest per core; malformed observed and pinned values; three receipt
   mutations), each with its own failure message.
 - `core_notices`: a staged install of the `lf_core_notices` component into a
-  scratch prefix, six files, pinned digests, license anchors, two controls.
+  scratch prefix, five files, pinned digests, license anchors, two controls.
 - `cogmaster_sms_source`, `cogmaster_sms_reference`,
   `cogmaster_sms_oracle_controls`, and `cogmaster_sms_relocated`: the generated
   SMS fixture, independent upstream observations, three oracle mutations, and
@@ -102,22 +110,11 @@ acquisition steps do. A scheduled pin-drift canary is deferred.
 ## Notices
 
 `notices/cogmaster/` and `notices/genewhip/` hold the upstream MIT, emu2413 MIT
-and ymfm BSD-3-Clause texts byte-for-byte, plus the LibFuturo-authored
-`notices/cogmaster/PROVENANCE-NOTE.md`. They install to
+and ymfm BSD-3-Clause texts byte-for-byte. They install to
 `share/licenses/<core>` through the `lf_core_notices` component, which remains
 available for its independent notice check. An enabled Cogmaster install also
-includes its three notices in the ordinary default install beside the colocated
+includes its two notices in the ordinary default install beside the colocated
 archive and receipt. An enabled Genewhip install carries its three notices,
 library and publisher qualification through the ordinary SDK install.
 Disabled packages expose neither optional core's target, identity metadata nor
 artifacts.
-
-## Assumption A1 (unconfirmed)
-
-Cogmaster's `LICENSE` names `muhtari contributors` as holder. Upstream's
-`PROVENANCE.md` attributes the scaffolding to muhtari as `MIT, same owner`. That
-is consistent with an unintentional same-owner carry-over, not a separate rights
-holder (Assumption A1), but only the repository owner can confirm it. Follow-up
-for the maintainer: decide whether to correct the holder line upstream.
-LibFuturo cannot and does not edit upstream. See
-`notices/cogmaster/PROVENANCE-NOTE.md`.

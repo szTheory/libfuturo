@@ -186,8 +186,6 @@ function(lf_macos_host_add_notice_resources target package_prefix)
     "${_lf_install_prefix}/share/licenses/cogmaster/LICENSE")
   set(_lf_notice_cogmaster_third_party
     "${_lf_install_prefix}/share/licenses/cogmaster/THIRD-PARTY-NOTICES.md")
-  set(_lf_notice_cogmaster_provenance
-    "${_lf_install_prefix}/share/licenses/cogmaster/PROVENANCE-NOTE.md")
   set(_lf_notice_genewhip_license
     "${_lf_install_prefix}/share/licenses/genewhip/LICENSE")
   set(_lf_notice_genewhip_singlestep
@@ -210,7 +208,6 @@ function(lf_macos_host_add_notice_resources target package_prefix)
     list(APPEND _lf_notice_resources
       "${_lf_notice_cogmaster_license}"
       "${_lf_notice_cogmaster_third_party}"
-      "${_lf_notice_cogmaster_provenance}"
       "${_lf_notice_genewhip_license}"
       "${_lf_notice_genewhip_singlestep}"
       "${_lf_notice_genewhip_ymfm}")
@@ -311,8 +308,7 @@ function(lf_macos_host_add_notice_resources target package_prefix)
   if(LF_HOST_CORE_WAVE)
     foreach(_lf_core_wave_notice
         "${_lf_notice_cogmaster_license}"
-        "${_lf_notice_cogmaster_third_party}"
-        "${_lf_notice_cogmaster_provenance}")
+        "${_lf_notice_cogmaster_third_party}")
       set_source_files_properties("${_lf_core_wave_notice}" PROPERTIES
         MACOSX_PACKAGE_LOCATION Resources/Notices/Cogmaster)
     endforeach()
@@ -369,9 +365,9 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_LIST_DIR)
     if(NOT LF_HOST_DUAL_PROFILE OR LF_HOST_EXPERIMENTAL_NES OR
        NOT libfuturo_MUHTARI_API_REVISION STREQUAL "7" OR
        NOT libfuturo_COGMASTER_ENABLED OR
-       NOT libfuturo_COGMASTER_TAG STREQUAL "v0.22.0" OR
+       NOT libfuturo_COGMASTER_TAG STREQUAL "v0.31.0" OR
        NOT libfuturo_COGMASTER_COMMIT STREQUAL
-         "7a5bb696a76ed99ac884d094f76f92f6e4f2cd96" OR
+         "4c744bd956cce682c0b96d853e50c04f3868eec6" OR
        NOT TARGET cogmaster::cogmaster OR
        NOT libfuturo_GENEWHIP_ENABLED OR
        NOT libfuturo_GENEWHIP_TAG STREQUAL "v0.6.0" OR

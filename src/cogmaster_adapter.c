@@ -153,6 +153,7 @@ static lf_status map_cogmaster_status(cogmaster_status status) {
       return LF_RESOURCE_EXHAUSTED;
     case COGMASTER_STATUS_ERR_UNSUPPORTED_SIZE:
     case COGMASTER_STATUS_ERR_SAVE_SIZE:
+    case COGMASTER_STATUS_ERR_CHEAT_FULL:
       return LF_LIMIT_EXCEEDED;
     case COGMASTER_STATUS_ERR_PROFILE_REJECTED:
     case COGMASTER_STATUS_ERR_UNSUPPORTED_BOARD:
@@ -165,6 +166,7 @@ static lf_status map_cogmaster_status(cogmaster_status status) {
     case COGMASTER_STATUS_ERR_NO_CONTENT:
     case COGMASTER_STATUS_ERR_STATE_SIZE:
     case COGMASTER_STATUS_ERR_STATE_CORRUPT:
+    case COGMASTER_STATUS_ERR_CHEAT_RANGE:
       return LF_INVALID_ARGUMENT;
   }
   return LF_UNSUPPORTED;

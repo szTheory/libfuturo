@@ -10,25 +10,25 @@
 # "Archive" means the macOS arm64 release archive each adapter will link.
 
 # Cogmaster (szTheory/cogmaster), release page. When enabled, the real install
-# carries the exact extracted static archive, release receipt and three
+# carries the exact extracted static archive, release receipt and two
 # byte-pinned notices. The archive hash binds the installed derivative as well
 # as the ZIP digest binding its upstream container. Cogmaster acquisition and
 # its full runtime tuple are included in the build identity.
-#   https://github.com/szTheory/cogmaster/releases/tag/v0.22.0
-# Not a pre-release. Tag is lightweight. Values verified 2026-12-15.
-set(LF_COGMASTER_TAG "v0.22.0")
-set(LF_COGMASTER_COMMIT "7a5bb696a76ed99ac884d094f76f92f6e4f2cd96")
+#   https://github.com/szTheory/cogmaster/releases/tag/v0.31.0
+# Not a pre-release. Tag is lightweight. Values verified 2026-12-17.
+set(LF_COGMASTER_TAG "v0.31.0")
+set(LF_COGMASTER_COMMIT "4c744bd956cce682c0b96d853e50c04f3868eec6")
 set(LF_COGMASTER_ARCHIVE_NAME "cogmaster-library-macos-arm64.zip")
-set(LF_COGMASTER_ARCHIVE_SIZE "146692")
+set(LF_COGMASTER_ARCHIVE_SIZE "148558")
 set(LF_COGMASTER_ARCHIVE_SHA256
-  "4ece1fe0075836b71c959ab405a2037282e7d086c47df2630db0ffbfca876b0c")
+  "e9436231adbc9e03a2e1b26e44e012fc4686e566b001227d7514c0658074afcc")
 set(LF_COGMASTER_LIBRARY_SHA256
-  "85923f8659e761db8bc2d42d96ead5a3373eddd00c566cab005c3a27ef96c16d")
+  "f79dbe9df15b0e9dc6366f4297177e2e46a435379185da39d9e9a2aefad76822")
 set(LF_COGMASTER_CHECKSUMS_SHA256
-  "259cc679d66783d7bff4acb33d6b72ab6ba5f1e6d9749dbc72d208c3e73236d9")
+  "e754a37c17260c8f0f9d0545f26c617431f1164f3c9c81d375f55d399fe5da72")
 # Observed by a runtime probe of cogmaster_get_versions (scripts/cogmaster-version-probe.c).
-set(LF_COGMASTER_LIBRARY_VERSION "0.22.0")
-set(LF_COGMASTER_API_VERSION "16")
+set(LF_COGMASTER_LIBRARY_VERSION "0.31.0")
+set(LF_COGMASTER_API_VERSION "19")
 set(LF_COGMASTER_ABI_VERSION "1")
 set(LF_COGMASTER_BEHAVIOUR_REVISION "22")
 set(LF_COGMASTER_STATE_VERSION "19")
@@ -56,15 +56,12 @@ set(LF_GENEWHIP_QUALIFICATION_SHA256
 # GW_API_VERSION in include/genewhip/genewhip.h and api_version in the archive metadata.json.
 set(LF_GENEWHIP_API_VERSION "7")
 
-# Shipped notice texts. The first five files are stored byte-for-byte as the
-# pinned upstream archives shipped them; the PROVENANCE-NOTE is LibFuturo-authored,
-# so its digest binds its content and editing it means updating this pin on purpose.
+# Shipped notice texts, stored byte-for-byte as the pinned upstream archives
+# shipped them.
 set(LF_COGMASTER_LICENSE_SHA256
-  "7fab3464f2469a1510eb082b2c7de713aa0bcd4219e8ccca223313ce2857fdfe")
+  "2f6e965941cf31f564d1cf3e05dcd1ef97f2bf311e7332fdeeb001503f7be6d6")
 set(LF_COGMASTER_THIRD_PARTY_NOTICES_SHA256
   "576fb261d7670e888add7ad036a692ab65ff0c70aab88d7d7feb06c87843b1cc")
-set(LF_COGMASTER_PROVENANCE_NOTE_SHA256
-  "f642e3e8ad4852f286d3352ff08e5a866d00e52139615c743553311afd81393c")
 set(LF_GENEWHIP_LICENSE_SHA256
   "b8e36e8389389d6bd3e76b1253cde60220aab9b2539b49e86f210a8a25a57139")
 set(LF_GENEWHIP_SINGLESTEPTESTS_LICENSE_SHA256

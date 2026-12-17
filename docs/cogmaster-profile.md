@@ -44,14 +44,14 @@ validation.
 
 ## Installed identity
 
-The enabled macOS arm64 build verifies the Cogmaster v0.22.0 release archive
+The enabled macOS arm64 build verifies the Cogmaster v0.31.0 release archive
 and the extracted `lib/libcogmaster.a` derivative. The enabled install places
 the archive under `CMAKE_INSTALL_LIBDIR`, the LibFuturo receipt under
 `CMAKE_INSTALL_DATADIR/libfuturo/cogmaster/`, and the verbatim license and
-third-party notices plus the provenance note under
+third-party notices under
 `CMAKE_INSTALL_DATADIR/licenses/cogmaster/`. With the default GNU install
 directories these are `lib/libcogmaster.a`,
-`share/libfuturo/cogmaster/v0.22.0.json`, and `share/licenses/cogmaster/`.
+`share/libfuturo/cogmaster/v0.31.0.json`, and `share/licenses/cogmaster/`.
 When the install directories are overridden with relative paths, the installed
 receipt records the configured library path and the package checks those same
 colocated paths. Package configuration checks the colocated digests and the
@@ -73,27 +73,27 @@ commercial software.
 ## Generated SMS battery fixture
 
 `tests/installed-consumer/fixtures/cogmaster-v0.22.0-battery.sms` is the
-65,536-byte test ROM generated from Cogmaster v0.22.0 at commit
-`7a5bb696a76ed99ac884d094f76f92f6e4f2cd96`. The upstream
-[`battery.asm`](https://github.com/szTheory/cogmaster/blob/7a5bb696a76ed99ac884d094f76f92f6e4f2cd96/tests/roms/src/battery.asm)
+65,536-byte test ROM generated from the Cogmaster v0.22.0 tag. The upstream
+[`battery.asm`](https://github.com/szTheory/cogmaster/blob/v0.22.0/tests/roms/src/battery.asm)
 uses the shared
-[`battery.link`](https://github.com/szTheory/cogmaster/blob/7a5bb696a76ed99ac884d094f76f92f6e4f2cd96/tests/roms/src/battery.link),
-[`header.inc`](https://github.com/szTheory/cogmaster/blob/7a5bb696a76ed99ac884d094f76f92f6e4f2cd96/tests/roms/src/header.inc),
+[`battery.link`](https://github.com/szTheory/cogmaster/blob/v0.22.0/tests/roms/src/battery.link),
+[`header.inc`](https://github.com/szTheory/cogmaster/blob/v0.22.0/tests/roms/src/header.inc),
 and
-[`mailbox.inc`](https://github.com/szTheory/cogmaster/blob/7a5bb696a76ed99ac884d094f76f92f6e4f2cd96/tests/roms/src/mailbox.inc).
-Cogmaster's [`ASSET_POLICY.md`](https://github.com/szTheory/cogmaster/blob/7a5bb696a76ed99ac884d094f76f92f6e4f2cd96/ASSET_POLICY.md)
+[`mailbox.inc`](https://github.com/szTheory/cogmaster/blob/v0.22.0/tests/roms/src/mailbox.inc).
+Cogmaster's [`ASSET_POLICY.md`](https://github.com/szTheory/cogmaster/blob/v0.22.0/ASSET_POLICY.md)
 allows generated fixtures from its MIT sources. The existing verbatim MIT
 grant and copyright attribution are retained at
 [`notices/cogmaster/LICENSE`](../notices/cogmaster/LICENSE).
 The direct and public tests link Cogmaster's `cogmaster-library-macos-arm64.zip`
-release asset (146,692 bytes, SHA-256
-`4ece1fe0075836b71c959ab405a2037282e7d086c47df2630db0ffbfca876b0c`), whose
+release asset from v0.31.0 (148,558 bytes, SHA-256
+`e9436231adbc9e03a2e1b26e44e012fc4686e566b001227d7514c0658074afcc`), whose
 static library SHA-256 is
-`85923f8659e761db8bc2d42d96ead5a3373eddd00c566cab005c3a27ef96c16d`; the
-runtime tuple is library 0.22.0, API 16, ABI 1, behavior 22, and state 19.
+`f79dbe9df15b0e9dc6366f4297177e2e46a435379185da39d9e9a2aefad76822`; the
+runtime tuple is library 0.31.0, API 19, ABI 1, behavior 22, and state 19.
+The tracked fixture files remain the ones generated from v0.22.0.
 The pinned inputs are recorded in
 [`CorePins.cmake`](../cmake/CorePins.cmake) and the
-[`v0.22.0 identity receipt`](receipts/cogmaster-v0.22.0.json).
+[`v0.31.0 identity receipt`](receipts/cogmaster-v0.31.0.json).
 
 ## Game Gear profile
 
@@ -195,12 +195,11 @@ SMS identity or its 32,768-byte SRAM extent.
 
 The original fixture is checked in at
 `tests/installed-consumer/fixtures/cogmaster-v0.22.0-eeprom.gg`. It is the
-65,536-byte generated ROM from Cogmaster v0.22.0 commit
-`7a5bb696a76ed99ac884d094f76f92f6e4f2cd96`, built from
-[`eeprom.asm`](https://github.com/szTheory/cogmaster/blob/7a5bb696a76ed99ac884d094f76f92f6e4f2cd96/tests/roms/src/eeprom.asm),
-[`eeprom.link`](https://github.com/szTheory/cogmaster/blob/7a5bb696a76ed99ac884d094f76f92f6e4f2cd96/tests/roms/src/eeprom.link),
+65,536-byte generated ROM from the Cogmaster v0.22.0 tag, built from
+[`eeprom.asm`](https://github.com/szTheory/cogmaster/blob/v0.22.0/tests/roms/src/eeprom.asm),
+[`eeprom.link`](https://github.com/szTheory/cogmaster/blob/v0.22.0/tests/roms/src/eeprom.link),
 `header.inc`, and `mailbox.inc`. The upstream
-[`ASSET_POLICY.md`](https://github.com/szTheory/cogmaster/blob/7a5bb696a76ed99ac884d094f76f92f6e4f2cd96/ASSET_POLICY.md)
+[`ASSET_POLICY.md`](https://github.com/szTheory/cogmaster/blob/v0.22.0/ASSET_POLICY.md)
 allows generated fixtures from its MIT sources. The existing verbatim MIT
 grant and attribution are in
 [`notices/cogmaster/LICENSE`](../notices/cogmaster/LICENSE). The fixture's

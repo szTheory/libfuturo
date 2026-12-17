@@ -238,7 +238,6 @@ DUAL_PROFILE_NOTICES = (
 CORE_WAVE_NOTICES = (
     "Resources/Notices/Cogmaster/LICENSE",
     "Resources/Notices/Cogmaster/THIRD-PARTY-NOTICES.md",
-    "Resources/Notices/Cogmaster/PROVENANCE-NOTE.md",
     "Resources/Notices/Genewhip/LICENSE",
     "Resources/Notices/Genewhip/SingleStepTests-LICENSE",
     "Resources/Notices/Genewhip/THIRD-PARTY-ymfm.txt",

@@ -130,7 +130,7 @@ endfunction()
 
 function(check_receipt)
   if(NOT DEFINED RECEIPT_FILE)
-    set(RECEIPT_FILE "${_checker_dir}/../docs/receipts/cogmaster-v0.22.0.json")
+    set(RECEIPT_FILE "${_checker_dir}/../docs/receipts/cogmaster-v0.31.0.json")
   endif()
   if(NOT EXISTS "${RECEIPT_FILE}")
     pins_fail(receipt file "missing")
@@ -170,9 +170,8 @@ endfunction()
 # Shipped notice files: <path under notices/>|<pinned digest variable>|<anchors separated by ~, or empty>.
 # The install destination is share/licenses/<path>.
 set(NOTICE_TABLE
-  "cogmaster/LICENSE|LF_COGMASTER_LICENSE_SHA256|muhtari contributors"
+  "cogmaster/LICENSE|LF_COGMASTER_LICENSE_SHA256|cogmaster contributors"
   "cogmaster/THIRD-PARTY-NOTICES.md|LF_COGMASTER_THIRD_PARTY_NOTICES_SHA256|Mitsutaka Okazaki"
-  "cogmaster/PROVENANCE-NOTE.md|LF_COGMASTER_PROVENANCE_NOTE_SHA256|Assumption A1"
   "genewhip/LICENSE|LF_GENEWHIP_LICENSE_SHA256|Genewhip contributors"
   "genewhip/SingleStepTests-LICENSE|LF_GENEWHIP_SINGLESTEPTESTS_LICENSE_SHA256|"
   "genewhip/THIRD-PARTY-ymfm.txt|LF_GENEWHIP_YMFM_NOTICE_SHA256|BSD 3-Clause License~Aaron Giles")
@@ -260,7 +259,7 @@ function(run_controls)
   endif()
   include("${PINS_FILE}")
   if(NOT DEFINED RECEIPT_FILE)
-    set(RECEIPT_FILE "${_checker_dir}/../docs/receipts/cogmaster-v0.22.0.json")
+    set(RECEIPT_FILE "${_checker_dir}/../docs/receipts/cogmaster-v0.31.0.json")
   endif()
   set(_scratch "${BUILD_DIR}/core-pins-controls")
   file(REMOVE_RECURSE "${_scratch}")
@@ -311,7 +310,7 @@ if(NOT DEFINED NOTICE_INSTALL_DATADIR)
   set(NOTICE_INSTALL_DATADIR "share")
 endif()
 
-# Check a staged install tree: exactly the six files, pinned digests, anchors.
+# Check a staged install tree: exactly the five files, pinned digests, anchors.
 function(check_stage stage)
   include("${PINS_FILE}")
   set(_notice_root "${stage}/${NOTICE_INSTALL_DATADIR}/licenses")
@@ -333,7 +332,7 @@ function(check_stage stage)
   list(SORT _found)
   list(SORT _expected)
   if(NOT "${_found}" STREQUAL "${_expected}")
-    pins_fail(notices "staged file set" "is not exactly the six pinned files")
+    pins_fail(notices "staged file set" "is not exactly the five pinned files")
   endif()
 endfunction()
 
@@ -381,7 +380,7 @@ function(run_install)
     endif()
   endforeach()
   file(REMOVE_RECURSE "${_scratch}" "${_stage}")
-  pins_say("core_notices: staged-install=cogmaster,genewhip files=6 digests=pinned anchors=mit,emu2413,bsd3-ymfm controls=2 result=pass")
+  pins_say("core_notices: staged-install=cogmaster,genewhip files=5 digests=pinned anchors=mit,emu2413,bsd3-ymfm controls=2 result=pass")
 endfunction()
 
 if(MODE STREQUAL "verify")
