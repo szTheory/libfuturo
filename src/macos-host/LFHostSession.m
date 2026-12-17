@@ -1207,10 +1207,10 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
         _profile.core_id != NULL && strcmp(_profile.core_id, "nesturbator") == 0 &&
         _profile.build_id != NULL &&
         strcmp(_profile.build_id,
-               "nesturbator-939bfbed1c72586fa101959794b60039f31754e8") == 0 &&
+               "nesturbator-08333b81439d586cb9ca24863fcd955123831d1f") == 0 &&
         _profile.effective_configuration_id != NULL &&
         strcmp(_profile.effective_configuration_id, "nesturbator-default") == 0 &&
-        _profile.api_revision == 1U && _profile.behavior_revision == 10U &&
+        _profile.api_revision == 1U && _profile.behavior_revision == 26U &&
         _profile.input_mask == UINT32_C(0x0000FFFF) &&
         _profile.max_work_units == 1U && _profile.max_guest_units == UINT32_MAX &&
         _profile.atomic_quantum_units == 1U &&

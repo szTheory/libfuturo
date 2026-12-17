@@ -27,8 +27,8 @@ import replay_evidence
 RELEASE = {
     "package_asset_sha256": "a" * 64,
     "receipt_sha256": "b" * 64,
-    "release_tag": "v0.1.20",
-    "core_build_id": "nesturbator-939bfbed1c72586fa101959794b60039f31754e8",
+    "release_tag": "v0.1.33",
+    "core_build_id": "nesturbator-08333b81439d586cb9ca24863fcd955123831d1f",
     "profile_id": "nesturbator-ntsc-v1",
 }
 CONSUMER_RUN_ID = "consumer:unit-001"
@@ -160,7 +160,7 @@ def consumer_evidence_record():
             },
             "profile_observation": (
                 "id=nesturbator-ntsc-v1 "
-                "core_build_id=nesturbator-939bfbed1c72586fa101959794b60039f31754e8"
+                "core_build_id=nesturbator-08333b81439d586cb9ca24863fcd955123831d1f"
             ),
             "buffer_observation": (
                 "video=RGB24/256x240 "
@@ -658,7 +658,7 @@ class ReplayEvidenceContractTests(unittest.TestCase):
         )
 
         for field, marker in (
-            ("profile_observation", "core_build_id=nesturbator-939bfbed1c72586fa101959794b60039f31754e8"),
+            ("profile_observation", "core_build_id=nesturbator-08333b81439d586cb9ca24863fcd955123831d1f"),
             ("buffer_observation", "video=RGB24/256x240"),
             ("buffer_observation", "audio=s16-native-mono/48000/1 capacity=799"),
             ("frame_observation", "audio_oracle=silence"),

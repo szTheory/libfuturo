@@ -7,7 +7,7 @@ function(lf_macos_host_validate_nesturbator_notices
   if(NOT EXISTS "${receipt}" OR IS_DIRECTORY "${receipt}" OR IS_SYMLINK "${receipt}")
     return()
   endif()
-  file(READ "${receipt}" _receipt_json LIMIT 77597)
+  file(READ "${receipt}" _receipt_json LIMIT 78164)
   string(SHA256 _receipt_sha256 "${_receipt_json}")
   if(NOT _receipt_sha256 STREQUAL expected_receipt_sha256)
     return()
@@ -16,7 +16,7 @@ function(lf_macos_host_validate_nesturbator_notices
   string(JSON _dabg_sha256 GET "${_receipt_json}" inputs dabg_license_sha256)
 
   # The receipt directly pins the notices and DABG license. The MIT license
-  # hash below is from the receipt-bound v0.1.20 archive.
+  # hash below is from the receipt-bound v0.1.33 archive.
   set(_notice_names LICENSE THIRD-PARTY-NOTICES.md DABG-ZLIB-LICENSE.txt)
   set(_notice_hashes
     "4cb11312555fd29cd753da2c92771282efbba5287d9b7167038146f57e869ca6"

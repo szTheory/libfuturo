@@ -389,7 +389,7 @@ print(len(context["scenario"]["steps"]))
 PY
       )
       /usr/bin/grep -Fq "nes-replay: checkpoints=$REPLAY_CHECKPOINT_COUNT ordered-events=pass" "$PROGRESS_FILE" || exit 1
-      /usr/bin/grep -Fq 'nes-replay: profile=nesturbator-ntsc-v1 core=nesturbator-939bfbed1c72586fa101959794b60039f31754e8' "$PROGRESS_FILE" || exit 1
+      /usr/bin/grep -Fq 'nes-replay: profile=nesturbator-ntsc-v1 core=nesturbator-08333b81439d586cb9ca24863fcd955123831d1f' "$PROGRESS_FILE" || exit 1
     else
       /usr/bin/grep -Fq 'production-view: nes-public-api-oracle=matched first-pcm=mono-s16-48000 neutral=ba3100' "$PROGRESS_FILE" || exit 1
       /usr/bin/grep -Fq 'nes-playback: app-frame-neutral=ba3100 observed' "$PROGRESS_FILE" || exit 1
@@ -466,7 +466,7 @@ boundary = {
 }
 if not module._boundary_valid(boundary, "app", context["scenario"], {
     "profile_id": module.PROFILE_ID,
-    "core_build_id": "nesturbator-939bfbed1c72586fa101959794b60039f31754e8",
+    "core_build_id": "nesturbator-08333b81439d586cb9ca24863fcd955123831d1f",
 }):
     raise SystemExit("app replay observations do not match the scenario")
 print(json.dumps(boundary, sort_keys=True, separators=(",", ":")))

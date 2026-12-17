@@ -150,3 +150,23 @@ archive and receipt. An enabled Genewhip install carries its three notices,
 library and publisher qualification through the ordinary SDK install.
 Disabled packages expose neither optional core's target, identity metadata nor
 artifacts.
+
+## Nesturbator, 2026-12-17
+
+The experimental NES release-package route moved from `v0.1.20` to `v0.1.33`
+(`08333b81439d586cb9ca24863fcd955123831d1f`, published, not a draft). The pinned
+archive is `nesturbator-0.1.33-library-macos-arm64.zip`, 147080 bytes, SHA-256
+`cca9cef4a904ffeef43a6558dff3fa4ecd5704fa91ca0f150bef91f1dff6dfb3`, with
+receipt `provider-ntsc-release.json`, SHA-256
+`9c6cbd5d0dcf6d166a3884e6ed1c29a47b255c8719d955d18ab90c81dd78d80a`. It
+declares ABI 1, behaviour 26 and state format 13. No frame, PCM, video size,
+rate or sample-count oracle value changed: direct calls into the packaged
+library give the same generated-cartridge colours and silence, and meet the
+upstream DABG scenario's state, input-response and non-silent PCM predicates.
+The new `nesturbator_load_cartridge_board` call is not exposed. The packaged
+gameplay guide still describes behaviour 23 and state format 11; the machine
+profile, header and receipt agree on 26 and 13.
+
+The Nesturbator source pin stays at `v0.1.12`
+(`2338608ab184f040620a30d17756f5e06a42d4e3`) because the qualified battery
+snapshot route is tied to that build.

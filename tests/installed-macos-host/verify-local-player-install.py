@@ -18,7 +18,7 @@ from typing import Any
 
 EXPECTED_BUNDLE_ID = "org.libfuturo.player"
 EXPECTED_EXECUTABLE = "libfuturo_player"
-EXPECTED_CORE_BUILD = "nesturbator-939bfbed1c72586fa101959794b60039f31754e8"
+EXPECTED_CORE_BUILD = "nesturbator-08333b81439d586cb9ca24863fcd955123831d1f"
 EXPECTED_NOTICES = {
     "Contents/Resources/Notices/Nesturbator/LICENSE":
         "4cb11312555fd29cd753da2c92771282efbba5287d9b7167038146f57e869ca6",

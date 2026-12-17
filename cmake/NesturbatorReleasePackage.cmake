@@ -4,13 +4,13 @@
 
 include("${CMAKE_CURRENT_LIST_DIR}/NesturbatorReleaseReceipt.cmake")
 
-set(_nesturbator_package_version "0.1.20")
+set(_nesturbator_package_version "0.1.33")
 set(_nesturbator_package_source_revision
-  "939bfbed1c72586fa101959794b60039f31754e8")
+  "08333b81439d586cb9ca24863fcd955123831d1f")
 set(_nesturbator_package_archive_name
-  "nesturbator-0.1.20-library-macos-arm64.zip")
+  "nesturbator-0.1.33-library-macos-arm64.zip")
 set(_nesturbator_package_archive_sha256
-  "a9d148778738d3946b03d9bfbfa3942ec456df709e4ce5c0607d87216994194f")
+  "cca9cef4a904ffeef43a6558dff3fa4ecd5704fa91ca0f150bef91f1dff6dfb3")
 set(_nesturbator_package_profile_id "nesturbator-ntsc-v1")
 
 function(_lf_nesturbator_package_fail message_text)
@@ -47,7 +47,7 @@ if(NOT _nesturbator_archive_name STREQUAL _nesturbator_package_archive_name)
     "archive name differs from the selected release asset")
 endif()
 file(SIZE "${LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE}" _nesturbator_archive_size)
-if(NOT _nesturbator_archive_size EQUAL 126686)
+if(NOT _nesturbator_archive_size EQUAL 147080)
   _lf_nesturbator_package_fail(
     "archive byte length differs from the selected release asset")
 endif()
@@ -116,7 +116,7 @@ set(LIBFUTURO_NESTURBATOR_RECEIPT_RELATIVE_PATH
   "${CMAKE_INSTALL_DATADIR}/libfuturo/nesturbator/provider-ntsc-release.json")
 
 set(_nesturbator_package_root
-  "${CMAKE_BINARY_DIR}/_libfuturo_nesturbator_v0.1.20")
+  "${CMAKE_BINARY_DIR}/_libfuturo_nesturbator_v0.1.33")
 if(EXISTS "${_nesturbator_package_root}")
   _lf_nesturbator_package_fail(
     "the extraction directory already exists; configure with a fresh build directory")
@@ -229,7 +229,7 @@ string(JSON _provider_audio_min ERROR_VARIABLE _provider_audio_min_error
 string(JSON _provider_audio_max ERROR_VARIABLE _provider_audio_max_error
   GET "${_nesturbator_provider_metadata}" audio maximum_samples_per_ntsc_frame)
 if(_provider_abi_error OR NOT _provider_abi EQUAL 1 OR
-   _provider_behavior_error OR NOT _provider_behavior EQUAL 10 OR
+   _provider_behavior_error OR NOT _provider_behavior EQUAL 26 OR
    _provider_route_error OR NOT _provider_timing_route STREQUAL "ntsc-only-base-api" OR
    _provider_fps_num_error OR NOT _provider_fps_num EQUAL 39375000 OR
    _provider_fps_den_error OR NOT _provider_fps_den EQUAL 655171 OR
@@ -255,12 +255,12 @@ if(NOT _nesturbator_header_identity_text MATCHES
    NOT _nesturbator_header_identity_text MATCHES
    "NESTURBATOR_VERSION_MINOR 1" OR
    NOT _nesturbator_header_identity_text MATCHES
-   "NESTURBATOR_VERSION_PATCH 20" OR
+   "NESTURBATOR_VERSION_PATCH 33" OR
    NOT _nesturbator_header_identity_text MATCHES
    "NESTURBATOR_ABI_VERSION 1" OR
    NOT _nesturbator_header_identity_text MATCHES
-   "NESTURBATOR_BEHAVIOUR_REVISION 10")
-  _lf_nesturbator_package_fail("public header identity differs from v0.1.20")
+   "NESTURBATOR_BEHAVIOUR_REVISION 26")
+  _lf_nesturbator_package_fail("public header identity differs from v0.1.33")
 endif()
 
 find_program(_nesturbator_bash NAMES bash REQUIRED)

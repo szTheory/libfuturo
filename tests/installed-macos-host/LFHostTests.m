@@ -3376,10 +3376,10 @@ static BOOL nes_profile_matches_exact_release(const lf_profile *profile) {
       strcmp(profile->profile_id, "nesturbator-ntsc-v1") == 0 &&
       profile->core_id != NULL && strcmp(profile->core_id, "nesturbator") == 0 &&
       profile->build_id != NULL && strcmp(profile->build_id,
-          "nesturbator-939bfbed1c72586fa101959794b60039f31754e8") == 0 &&
+          "nesturbator-08333b81439d586cb9ca24863fcd955123831d1f") == 0 &&
       profile->effective_configuration_id != NULL &&
       strcmp(profile->effective_configuration_id, "nesturbator-default") == 0 &&
-      profile->api_revision == 1U && profile->behavior_revision == 10U &&
+      profile->api_revision == 1U && profile->behavior_revision == 26U &&
       profile->input_mask == UINT32_C(0x0000FFFF) &&
       profile->max_work_units == 1U && profile->max_guest_units == UINT32_MAX &&
       profile->atomic_quantum_units == 1U && profile->max_overshoot_units == 0U &&
@@ -3880,7 +3880,7 @@ static int run_nes_installed_session(const char *emitterArgument) {
     return EXIT_FAILURE;
   }
   (void)puts("host_nes_session: terminal-jam=startup,steady malformed-halt=rejected cleanup=once fixtures=removed reader-alerts=allocation,access,extent,changed result=pass");
-  (void)printf("host_nes_session: profile=nesturbator-ntsc-v1 core-build=nesturbator-939bfbed1c72586fa101959794b60039f31754e8 first-frame=public-api-oracle rgb24=matched pcm=mono-s16-48000 samples=%lu/799 neutral=ba3100 steady=observed mutation=rejected-before-create result=pass\n",
+  (void)printf("host_nes_session: profile=nesturbator-ntsc-v1 core-build=nesturbator-08333b81439d586cb9ca24863fcd955123831d1f first-frame=public-api-oracle rgb24=matched pcm=mono-s16-48000 samples=%lu/799 neutral=ba3100 steady=observed mutation=rejected-before-create result=pass\n",
                (unsigned long)sampleCount);
   return EXIT_SUCCESS;
 }

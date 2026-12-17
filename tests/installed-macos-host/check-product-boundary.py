@@ -776,7 +776,7 @@ def inspect_product_behavior(executable: Path, binary_strings: bytes,
         for marker in (
             "Experimental NES",
             "nesturbator-ntsc-v1",
-            "Nesturbator v0.1.20",
+            "Nesturbator v0.1.33",
             "nominal 60/1-Hz",
         ):
             require(marker in strings, "product-profile",

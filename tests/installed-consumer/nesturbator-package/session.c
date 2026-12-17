@@ -30,7 +30,7 @@ enum {
 
 static const char k_profile_id[] = "nesturbator-ntsc-v1";
 static const char k_core_build_id[] =
-    "nesturbator-939bfbed1c72586fa101959794b60039f31754e8";
+    "nesturbator-08333b81439d586cb9ca24863fcd955123831d1f";
 static const uint8_t k_neutral_rgb[3] = {0xBAU, 0x31U, 0x00U};
 static const uint8_t k_pressed_rgb[3] = {0x69U, 0x0AU, 0x00U};
 
@@ -220,7 +220,7 @@ static int profile_matches(const lf_profile *p) {
       p->profile_id != NULL && strcmp(p->profile_id, k_profile_id) == 0 &&
       p->core_id != NULL && strcmp(p->core_id, "nesturbator") == 0 &&
       p->build_id != NULL && strcmp(p->build_id, k_core_build_id) == 0 &&
-      p->api_revision == 1U && p->behavior_revision == 10U &&
+      p->api_revision == 1U && p->behavior_revision == 26U &&
       p->input_mask == UINT32_C(0x0000FFFF) && p->max_work_units == 1U &&
       p->max_guest_units == UINT32_MAX && p->atomic_quantum_units == 1U &&
       p->max_overshoot_units == 0U && p->time_unit == LF_TIME_FRAME &&

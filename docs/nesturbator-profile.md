@@ -14,15 +14,15 @@ Shared obligations are defined in the [native contract](contract.md):
 [LC-HOST-01](contract.md#lc-host-01). This file remains authoritative for
 Nesturbator-specific values and profile behavior.
 
-## Exact v0.1.20 release-package experiment
+## Exact v0.1.33 release-package experiment
 
 The source-based v0.1.12 profile and qualification records below remain scoped
 to that source route. A separate local macOS arm64 consumer experiment uses the
-exact Nesturbator v0.1.20 library archive
-(`a9d148778738d3946b03d9bfbfa3942ec456df709e4ce5c0607d87216994194f`), source
-commit `939bfbed1c72586fa101959794b60039f31754e8`, and the paired
+exact Nesturbator v0.1.33 library archive
+(`cca9cef4a904ffeef43a6558dff3fa4ecd5704fa91ca0f150bef91f1dff6dfb3`), source
+commit `08333b81439d586cb9ca24863fcd955123831d1f`, and the paired
 `provider-ntsc-release.json` receipt
-(`1cc746f36378156af9a089072b8bf90c4846c04b8f77ac19dea926f0bedd8a66`). The
+(`9c6cbd5d0dcf6d166a3884e6ed1c29a47b255c8719d955d18ab90c81dd78d80a`). The
 receipt binds the published archive and source identity. The embedded provider
 profile still reports `candidate-only` and `release_binding=pending`. This
 remains experimental local package-consumer evidence, not formal NES support or
@@ -37,7 +37,7 @@ battery RAM or machine snapshots, so game-written progress can be lost on
 session close. The receipt does not qualify LibFuturo's host or named titles,
 and the player experiment does not change the formal support gate.
 
-The package declares API 1, behavior revision 10, state format 4, and profile
+The package declares API 1, behavior revision 26, state format 13, and profile
 `nesturbator-ntsc-v1`. Its declared NTSC cadence is 39,375,000/655,171 frames
 per second, with 714,732 nominal half-master-clock ticks per frame. The public
 consumer reports a 64 MiB content limit, a one-frame work quantum, and a
@@ -58,8 +58,9 @@ The package identity and relocated-consumer result are recorded in the
 private planning package-consumer record.
 It keeps the upstream workflow attestation result and local Sigstore verifier
 result in separate fields, along with package digests, profile values, and
-refusal controls. The exact relocated consumer, generated-cartridge player
-path, and local installation have now passed for v0.1.20. The route remains
+refusal controls. For v0.1.33 the exact relocated consumer and the windowless
+player checks pass locally. Native playback was not run locally and the app was
+not installed; those earlier results belong to v0.1.20. The route remains
 experimental because broad title and board compatibility is not qualified;
 formal support is a separate project decision.
 

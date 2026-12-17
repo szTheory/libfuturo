@@ -6,16 +6,16 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
 endif()
 find_package(libfuturo CONFIG REQUIRED)
 if(NOT libfuturo_NESTURBATOR_PACKAGE_MODE STREQUAL "release-package" OR
-   NOT libfuturo_NESTURBATOR_VERSION STREQUAL "0.1.20" OR
+   NOT libfuturo_NESTURBATOR_VERSION STREQUAL "0.1.33" OR
    NOT libfuturo_NESTURBATOR_SOURCE_REVISION STREQUAL
-     "939bfbed1c72586fa101959794b60039f31754e8" OR
+     "08333b81439d586cb9ca24863fcd955123831d1f" OR
    NOT libfuturo_NESTURBATOR_ZIP_SHA256 STREQUAL
-     "a9d148778738d3946b03d9bfbfa3942ec456df709e4ce5c0607d87216994194f" OR
+     "cca9cef4a904ffeef43a6558dff3fa4ecd5704fa91ca0f150bef91f1dff6dfb3" OR
    NOT libfuturo_NESTURBATOR_PROFILE_ID STREQUAL "nesturbator-ntsc-v1" OR
    NOT libfuturo_NESTURBATOR_RELEASE_RECEIPT STREQUAL
      "share/libfuturo/nesturbator/provider-ntsc-release.json" OR
    NOT libfuturo_NESTURBATOR_RELEASE_RECEIPT_SHA256 STREQUAL
-     "1cc746f36378156af9a089072b8bf90c4846c04b8f77ac19dea926f0bedd8a66" OR
+     "9c6cbd5d0dcf6d166a3884e6ed1c29a47b255c8719d955d18ab90c81dd78d80a" OR
    NOT libfuturo_BUILD_ID MATCHES "^sha256:[0-9a-f]+$")
   message(FATAL_ERROR
     "the installed LibFuturo config lacks the exact experimental package identity")
