@@ -510,9 +510,9 @@ reject_phrase("docs/muhtari-save-fixture.md" "${_fixture}"
 # Keep API 8 checks scoped to its own profile section and generated fixture;
 # the API 7 profile and its historical fixture retain their separate rules.
 set(_api8_profile_claims
-  "released Muhtari v0.12.0 at source commit"
-  "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a"
-  "API revision 8, ABI revision 1, behavior revision 6, and native state format 1"
+  "released Muhtari v0.18.1 at source commit"
+  "a051a3b3e3da1464c92d1e8084465411cb1f228d"
+  "API revision 8, ABI revision 1, behavior revision 8, and native state format 1"
   "existing project-generated HSC/SaveKey fixture"
   "muhtari-ntsc-battery-diagnostic"
   "effective options `none`"
@@ -562,9 +562,9 @@ reject_phrase("Muhtari API 8 profile section" "${_api8_profile_section}"
   "d58f125297c4d63a7a8108112a5eafff6f53a76a")
 
 set(_api8_pal_profile_claims
-  "released-source|released Muhtari v0.12.0 at source commit"
-  "source-commit|363b2e338f69ad7a71c4c7df93f76eea6e6fed0a"
-  "api-revisions|API revision 8, ABI revision 1, behavior revision 6, and native state format 1"
+  "released-source|released Muhtari v0.18.1 at source commit"
+  "source-commit|a051a3b3e3da1464c92d1e8084465411cb1f228d"
+  "api-revisions|API revision 8, ABI revision 1, behavior revision 8, and native state format 1"
   "profile-id|profile ID is `muhtari-pal-v1`"
   "configuration|effective configuration is `muhtari-pal-joystick-default`"
   "default-profile|API 8 NTSC remains the default selection"
@@ -632,9 +632,9 @@ foreach(_claim IN LISTS _browser_profile_claims)
     "${_claim}")
 endforeach()
 reject_phrase("Muhtari browser profile section" "${_browser_profile_section}"
-  "Muhtari v0.12.0")
+  "Muhtari v0.18.1")
 reject_phrase("Muhtari browser profile section" "${_browser_profile_section}"
-  "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a")
+  "a051a3b3e3da1464c92d1e8084465411cb1f228d")
 
 set(_api8_contract_claims
   "API 8 Muhtari exception"

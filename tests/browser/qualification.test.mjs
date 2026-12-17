@@ -700,7 +700,7 @@ test("rejects single-field mutations across source, runner, build, browser, and 
 test("binds the licensed battery fixture to the current core without changing its own provenance", () => {
   const report = consumerReport();
   assert.equal(report.package.core_source_revision,
-    "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a");
+    "a051a3b3e3da1464c92d1e8084465411cb1f228d");
   assert.equal(report.save_fixture_metadata.core_source_revision,
     report.package.core_source_revision);
   assert.deepEqual({

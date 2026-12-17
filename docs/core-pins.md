@@ -83,6 +83,17 @@ build does not check it. Release state was read with `gh release view`
 | Core | Route | Tag | Source commit | Tarball sha256 |
 |------|-------|-----|---------------|----------------|
 | GabbaBoy | macOS and Linux players, SDK | `v0.5.0` | `c2a32389046334deaa2b3004b0bf1e2268777510` | `6a66861e0acb5f06f27930922da12b23a36853ee5f0ed1643921507e88794fc8` |
+| Muhtari | API 8: browser package and PAL app | `v0.18.1` | `a051a3b3e3da1464c92d1e8084465411cb1f228d` | `2a33e06aacfc592ca481a32863ee105b2c044cd18ea51b5e55af7a4b8aa13079` |
+| Muhtari (held) | API 7: default macOS player | `v0.10.0` | `d5fd241e3f4d701d73867cc2e465c56a6fe6793d` | not recorded (unchanged) |
+
+Muhtari API 7 is held at `v0.10.0` because no newer release offers API 7. The
+API 8 route moved from `v0.12.0`: behaviour revision 6 to 8 and reported state
+format 1 to 3. The state format is per machine; the snapshot header records the
+format of the captured state, which is 1 for the qualified fixture. Frame, PCM
+and palette oracles are unchanged. `host/palette.c` is byte-identical. Upstream
+added an Emscripten section to `THIRD-PARTY-NOTICES.md` for its own release
+bundle; LibFuturo builds Muhtari from source and does not ship that bundle.
+Browser battery rows saved by the previous build are refused and left in place.
 
 ## The Cogmaster receipt
 

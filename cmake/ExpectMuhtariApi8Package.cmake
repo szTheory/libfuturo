@@ -171,8 +171,8 @@ configure_package_consumer(API7 "${_api7_prefix}" 7 0.10.0
   d5fd241e3f4d701d73867cc2e465c56a6fe6793d "${_api7_consumer}")
 
 set(_api8_consumer "${_scratch_root}/api8-consumer")
-configure_package_consumer(API8 "${PACKAGE_API8_PREFIX}" 8 0.12.0
-  363b2e338f69ad7a71c4c7df93f76eea6e6fed0a "${_api8_consumer}")
+configure_package_consumer(API8 "${PACKAGE_API8_PREFIX}" 8 0.18.1
+  a051a3b3e3da1464c92d1e8084465411cb1f228d "${_api8_consumer}")
 run_checked("API 8 downstream consumer build" 90
   "${CMAKE_COMMAND}" --build "${_api8_consumer}"
   --target muhtari_api8_consumer --parallel 2)
@@ -181,7 +181,7 @@ run_checked("API 8 downstream consumer profile" 45
   -R "^muhtari_api8_profile$" --output-on-failure --verbose --no-tests=error)
 set(_api8_output "${_stdout}\n${_stderr}")
 string(FIND "${_api8_output}"
-  "muhtari_api8_profile: source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a version=0.12.0 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass"
+  "muhtari_api8_profile: source=a051a3b3e3da1464c92d1e8084465411cb1f228d version=0.18.1 api=8 abi=1 behavior=8 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass"
   _api8_marker)
 if(_api8_marker EQUAL -1)
   message(FATAL_ERROR
@@ -200,8 +200,8 @@ run_checked("foreign Muhtari config rejection" 90
   "-DEXPECTED_INSTALL_PREFIX=${PACKAGE_API8_PREFIX}"
   -DEXPECTED_MUHTARI_ENABLED=ON
   -DEXPECTED_MUHTARI_API_REVISION=8
-  -DEXPECTED_MUHTARI_VERSION=0.12.0
-  -DEXPECTED_MUHTARI_SOURCE_REVISION=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a
+  -DEXPECTED_MUHTARI_VERSION=0.18.1
+  -DEXPECTED_MUHTARI_SOURCE_REVISION=a051a3b3e3da1464c92d1e8084465411cb1f228d
   "-Dmuhtari_DIR=${_foreign_config}"
   "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
   ${_platform_args})
@@ -222,8 +222,8 @@ run_checked("foreign Muhtari archive rejection" 90
   "-DEXPECTED_INSTALL_PREFIX=${PACKAGE_API8_PREFIX}"
   -DEXPECTED_MUHTARI_ENABLED=ON
   -DEXPECTED_MUHTARI_API_REVISION=8
-  -DEXPECTED_MUHTARI_VERSION=0.12.0
-  -DEXPECTED_MUHTARI_SOURCE_REVISION=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a
+  -DEXPECTED_MUHTARI_VERSION=0.18.1
+  -DEXPECTED_MUHTARI_SOURCE_REVISION=a051a3b3e3da1464c92d1e8084465411cb1f228d
   -DLIBFUTURO_PRELOADED_CORE_CONFLICT=muhtari
   "-DCMAKE_C_COMPILER=${PACKAGE_C_COMPILER}"
   ${_platform_args})

@@ -533,10 +533,10 @@ function validateBrowserRouteArtifacts({
   compare(api8Consumer.source_tree, sourceTree, "API8 consumer source tree does not match the executed qualification source");
   compare(api8Consumer.source_snapshot_kind, "archived-head", "API8 consumer source is not an archived committed HEAD");
   compare(api8Consumer.package?.core, "muhtari", "API8 consumer core identity is not Muhtari");
-  compare(api8Consumer.package?.core_version, "0.12.0", "API8 consumer core version is not 0.12.0");
+  compare(api8Consumer.package?.core_version, "0.18.1", "API8 consumer core version is not 0.18.1");
   compare(api8Consumer.package?.api_revision, 8, "API8 consumer package revision is not API 8");
   compare(api8Consumer.package?.abi_revision, 1, "API8 consumer ABI revision is not 1");
-  compare(api8Consumer.package?.behavior_revision, 6, "API8 consumer behavior revision is not 6");
+  compare(api8Consumer.package?.behavior_revision, 8, "API8 consumer behavior revision is not 6");
   compareJson(api8Consumer.package?.profile_configurations, [
     { profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-battery-diagnostic" },
     { profile: "muhtari-pal-v1", configuration: "muhtari-pal-joystick-default" },

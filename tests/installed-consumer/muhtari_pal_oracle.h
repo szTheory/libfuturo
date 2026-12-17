@@ -19,8 +19,8 @@ static const size_t lf_muhtari_pal_oracle_sample_counts
     [LF_MUHTARI_PAL_ORACLE_FRAME_COUNT] = {960U, 962U, 961U,
                                            962U, 961U, 962U};
 
-/* Literal PCM points from a direct Muhtari v0.12.0 public API run at commit
-   363b2e338f69ad7a71c4c7df93f76eea6e6fed0a with the project-owned generated
+/* Literal PCM points first measured by a direct Muhtari v0.12.0 public API run
+   and unchanged on the pinned v0.18.1, with the project-owned generated
    fixture and explicit PAL media region. These are fixture-specific values,
    not the upstream diagnostic's output. Missing tail indexes are ignored. */
 static const size_t lf_muhtari_pal_oracle_sample_indexes[] = {

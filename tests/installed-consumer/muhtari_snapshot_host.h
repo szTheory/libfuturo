@@ -229,7 +229,7 @@ static int lf_muhtari_host_save_encode(const uint8_t *snapshot,
           (uint64_t)(snapshot_extent - LF_MUHTARI_HOST_SNAPSHOT_HEADER_BYTES) ||
       lf_muhtari_host_get_u32(snapshot + 32U) != 1U ||
       lf_muhtari_host_get_u32(snapshot + 36U) != 1U ||
-      lf_muhtari_host_get_u32(snapshot + 40U) != 6U ||
+      lf_muhtari_host_get_u32(snapshot + 40U) != 8U ||
       lf_muhtari_host_get_u32(snapshot + 412U) != 8U ||
       lf_muhtari_host_get_u64(snapshot + 356U) !=
           (uint64_t)LF_MUHTARI_FIXTURE_TOTAL_BYTES ||

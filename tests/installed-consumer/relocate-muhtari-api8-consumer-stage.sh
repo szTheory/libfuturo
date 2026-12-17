@@ -44,8 +44,8 @@ if ! configure_consumer -S "$source_dir" -B "$conflict_dir" \
   "-DEXPECTED_INSTALL_PREFIX=$moved_prefix" \
   -DEXPECTED_MUHTARI_ENABLED=ON \
   -DEXPECTED_MUHTARI_API_REVISION=8 \
-  -DEXPECTED_MUHTARI_VERSION=0.12.0 \
-  -DEXPECTED_MUHTARI_SOURCE_REVISION=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a \
+  -DEXPECTED_MUHTARI_VERSION=0.18.1 \
+  -DEXPECTED_MUHTARI_SOURCE_REVISION=a051a3b3e3da1464c92d1e8084465411cb1f228d \
   -DLIBFUTURO_PRELOADED_CORE_CONFLICT=muhtari; then
   echo 'muhtari api8 relocation: preloaded Muhtari target was not safely rejected' >&2
   exit 8
@@ -60,8 +60,8 @@ configure_consumer -S "$source_dir" -B "$consumer_dir" \
   "-DEXPECTED_INSTALL_PREFIX=$moved_prefix" \
   -DEXPECTED_MUHTARI_ENABLED=ON \
   -DEXPECTED_MUHTARI_API_REVISION=8 \
-  -DEXPECTED_MUHTARI_VERSION=0.12.0 \
-  -DEXPECTED_MUHTARI_SOURCE_REVISION=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a
+  -DEXPECTED_MUHTARI_VERSION=0.18.1 \
+  -DEXPECTED_MUHTARI_SOURCE_REVISION=a051a3b3e3da1464c92d1e8084465411cb1f228d
 reject_cross_target_settings "$consumer_dir/CMakeCache.txt"
 
 inventory="$consumer_dir/ctest-inventory.json"

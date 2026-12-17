@@ -48,9 +48,9 @@ and `--scenario=<name>` for diagnosis. These are diagnostic-only focused modes
 and do not replace the no-argument route: a successful single scenario or build
 stage is not a complete browser qualification.
 
-Current package identity: Muhtari `0.12.0`, source
-`363b2e338f69ad7a71c4c7df93f76eea6e6fed0a`, with this ordered
-profile/configuration set:
+Current package identity: Muhtari `0.18.1`, source
+`a051a3b3e3da1464c92d1e8084465411cb1f228d` (API 8, ABI 1, behavior 8),
+with this ordered profile/configuration set:
 
 1. `muhtari-ntsc-v2` / `muhtari-ntsc-battery-diagnostic`
 2. `muhtari-pal-v1` / `muhtari-pal-joystick-default`
@@ -68,13 +68,13 @@ completed run are recorded in that run's aggregate report; this guide does not
 embed a self-referential source SHA. Treat local qualification as passed only
 when the report records `qualification-pass` and all eight scenarios pass on
 their attempt-one run. The `0.11.1` row below is historical NTSC evidence,
-not a result for the current `0.12.0` source.
+not a result for the current `0.18.1` source.
 
 ## Historical qualified row and build settings
 
 The earlier qualified NTSC route fixed these inputs in its script and relocated
 consumer. The current package identity is listed above; this historical row does
-not qualify the v0.12.0 source or PAL browser behavior.
+not qualify the v0.18.1 source or PAL browser behavior.
 
 | Input | Qualified value |
 | --- | --- |
@@ -106,9 +106,10 @@ battery media, so its save controls stay unavailable and the browser host does
 not perform media-copy or IndexedDB save/restore operations for PAL.
 
 If no matching row exists, the consumer starts a fresh session. A same-content
-row saved by Muhtari `0.11.1` is valid under its historical build identity but
-is refused by the current exact-build identity after the upgrade to Muhtari
-`0.12.0`. Refusal does not import, replace, or delete the row. Choosing **Start
+row saved by an earlier build (Muhtari `0.11.1` or `0.12.0`, or an earlier
+LibFuturo build) is valid under its historical build identity but is refused by
+the current exact-build identity. Saves from the previous build are refused,
+not deleted. Refusal does not import, replace, or delete the row. Choosing **Start
 without saving** allows non-persistent play and does not replace the preserved
 row. To save under the current build, explicitly confirm deleting the selected
 row for this game; only that selected row is removed, while other content

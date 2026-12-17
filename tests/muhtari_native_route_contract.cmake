@@ -40,8 +40,8 @@ if(NOT DEFINED BUILD_DIR OR NOT IS_DIRECTORY "${BUILD_DIR}")
 endif()
 set(_contract_script "${CMAKE_CURRENT_LIST_FILE}")
 set(_probe_path "${PROJECT_ROOT}/cmake/MuhtariProbe.cmake")
-set(_native_api8_commit "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a")
-set(_web_api8_commit "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a")
+set(_native_api8_commit "a051a3b3e3da1464c92d1e8084465411cb1f228d")
+set(_web_api8_commit "a051a3b3e3da1464c92d1e8084465411cb1f228d")
 set(_api7_commit "d5fd241e3f4d701d73867cc2e465c56a6fe6793d")
 
 function(run_selector_case name api web expected_commit expected_version
@@ -76,9 +76,9 @@ function(run_selector_case name api web expected_commit expected_version
   endif()
 endfunction()
 
-run_selector_case(native-api8 8 OFF "${_native_api8_commit}" 0.12.0
+run_selector_case(native-api8 8 OFF "${_native_api8_commit}" 0.18.1
   FALSE "" "${_probe_path}")
-run_selector_case(web-api8 8 ON "${_web_api8_commit}" 0.12.0
+run_selector_case(web-api8 8 ON "${_web_api8_commit}" 0.18.1
   FALSE "" "${_probe_path}")
 run_selector_case(native-api7 7 OFF "${_api7_commit}" 0.10.0
   FALSE "" "${_probe_path}")
@@ -88,7 +88,7 @@ run_selector_case(invalid-api 9 OFF "" "" TRUE
 file(READ "${PROJECT_ROOT}/tests/installed-consumer/relocate-consumer.sh"
   _generic_relocation_script)
 set(_generic_api8_tuple
-  "8:0.12.0:${_native_api8_commit})")
+  "8:0.18.1:${_native_api8_commit})")
 string(FIND "${_generic_relocation_script}" "${_generic_api8_tuple}"
   _generic_api8_tuple_position)
 if(_generic_api8_tuple_position LESS 0 OR
@@ -114,7 +114,7 @@ string(REPLACE "${_wrong_native_assignment}"
   _wrong_native_probe "${_original_probe}")
 set(_wrong_native_probe_path "${_mutation_dir}/wrong-native-pin.cmake")
 file(WRITE "${_wrong_native_probe_path}" "${_wrong_native_probe}")
-run_selector_case(wrong-native-pin 8 OFF "${_native_api8_commit}" 0.12.0
+run_selector_case(wrong-native-pin 8 OFF "${_native_api8_commit}" 0.18.1
   TRUE "selected source commit" "${_wrong_native_probe_path}")
 
 set(_stale_web_assignment
@@ -129,13 +129,13 @@ set(_stale_web_commit "d58f125297c4d63a7a8108112a5eafff6f53a76a")
 string(REPLACE "${_stale_web_assignment}"
   "set(_muhtari_commit \"${_stale_web_commit}\")"
   _stale_web_probe "${_original_probe}")
-string(REPLACE "set(_muhtari_expected_version \"0.12.0\")"
+string(REPLACE "set(_muhtari_expected_version \"0.18.1\")"
   "set(_muhtari_expected_version \"0.11.1\")"
   _stale_web_probe "${_stale_web_probe}")
 set(_stale_web_probe_path "${_mutation_dir}/stale-web-pin.cmake")
 file(WRITE "${_stale_web_probe_path}" "${_stale_web_probe}")
 run_selector_case(stale-web-api8-pin 8 ON
-  "${_web_api8_commit}" 0.12.0 TRUE "selected source commit"
+  "${_web_api8_commit}" 0.18.1 TRUE "selected source commit"
   "${_stale_web_probe_path}")
 
 file(READ "${PROJECT_ROOT}/src/muhtari_adapter.c" _adapter_source_text)

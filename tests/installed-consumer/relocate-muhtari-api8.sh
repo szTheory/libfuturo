@@ -26,8 +26,8 @@ for expected in \
   'LIBFUTURO_ENABLE_MUHTARI:BOOL=ON' \
   'LIBFUTURO_MUHTARI_API_REVISION:STRING=8' \
   'LIBFUTURO_MUHTARI_CONFIGURED_API_REVISION:INTERNAL=8' \
-  'LIBFUTURO_MUHTARI_CONFIGURED_VERSION:INTERNAL=0.12.0' \
-  'LIBFUTURO_MUHTARI_CONFIGURED_SOURCE_REVISION:INTERNAL=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a'; do
+  'LIBFUTURO_MUHTARI_CONFIGURED_VERSION:INTERNAL=0.18.1' \
+  'LIBFUTURO_MUHTARI_CONFIGURED_SOURCE_REVISION:INTERNAL=a051a3b3e3da1464c92d1e8084465411cb1f228d'; do
   if ! grep -Fqx "$expected" "$build_dir/CMakeCache.txt"; then
     echo "muhtari api8 relocation: build identity mismatch: $expected" >&2
     exit 3
@@ -366,8 +366,8 @@ link_audit_hash=$(sha256_file "$evidence_root/installed-link-audit.txt")
   printf 'source_commit=%s\nsource_worktree_fingerprint=sha256:%s\nbuild_fingerprint=sha256:%s\n' \
     "$source_commit" "$source_worktree_fingerprint" "$build_fingerprint"
   printf 'platform=%s\narchitecture=%s\n' "$target_os" "$target_arch"
-  printf 'api_revision=8\napi_abi=1\nbehavior_revision=6\nstate_format=1\n'
-  printf 'muhtari_version=0.12.0\nmuhtari_source_revision=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\n'
+  printf 'api_revision=8\napi_abi=1\nbehavior_revision=8\nstate_format=1\n'
+  printf 'muhtari_version=0.18.1\nmuhtari_source_revision=a051a3b3e3da1464c92d1e8084465411cb1f228d\n'
   printf 'profile=muhtari-ntsc-v2\nconfiguration=muhtari-ntsc-battery-diagnostic\n'
   printf 'effective_options=none\nreplay_frame=3\n'
   printf 'snapshot_boundary=R2-frame2-pending-savekey-write\n'

@@ -94,7 +94,7 @@ if [ -z "$SOURCE_COMMIT" ] || [ -z "$EXPECTED_CORE_ORIGIN" ] ||
 fi
 case "$EXPECTED_MUHTARI_API_REVISION:$EXPECTED_MUHTARI_VERSION:$EXPECTED_MUHTARI_COMMIT" in
   7:0.10.0:d5fd241e3f4d701d73867cc2e465c56a6fe6793d) ;;
-  8:0.12.0:363b2e338f69ad7a71c4c7df93f76eea6e6fed0a) ;;
+  8:0.18.1:a051a3b3e3da1464c92d1e8084465411cb1f228d) ;;
   *)
     echo 'relocation consumer: configured Muhtari API/version/source tuple is unsupported' >&2
     exit 1

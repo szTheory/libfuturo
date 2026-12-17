@@ -1716,7 +1716,7 @@ int main(int argc, char **argv) {
   if (profile.profile_id == NULL ||
       strcmp(profile.profile_id, LF_MUHTARI_API8_PROFILE) != 0 ||
       profile.core_id == NULL || strcmp(profile.core_id, "muhtari") != 0 ||
-      profile.api_revision != 8U || profile.behavior_revision != 6U ||
+      profile.api_revision != 8U || profile.behavior_revision != 8U ||
       profile.input_mask != UINT32_C(0x000000F1) ||
       (profile.input_mask & select_input.buttons) != 0U ||
       profile.video_format != LF_VIDEO_INDEX8 ||
@@ -1782,6 +1782,6 @@ int main(int argc, char **argv) {
   if (status != LF_OK || instance != NULL) {
     return fail("public instance destruction failed", status);
   }
-  (void)puts("muhtari_api8_profile: source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a version=0.12.0 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass");
+  (void)puts("muhtari_api8_profile: source=a051a3b3e3da1464c92d1e8084465411cb1f228d version=0.18.1 api=8 abi=1 behavior=8 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass");
   return 0;
 }

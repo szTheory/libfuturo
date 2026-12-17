@@ -10,8 +10,8 @@ adapter retains the NTSC rows and converts them into a separate opaque RGBA8
 surface; raw Muhtari INDEX8 bytes remain unchanged.
 
 `tests/web-consumer/consumer-host.js` also carries Muhtari's separate
-256-entry `palette_warm_pal` table from the released v0.12.0 `host/palette.c`
-at commit `363b2e338f69ad7a71c4c7df93f76eea6e6fed0a` (source SHA-256
+256-entry `palette_warm_pal` table from the released v0.18.1 `host/palette.c`
+at commit `a051a3b3e3da1464c92d1e8084465411cb1f228d` (source SHA-256
 `d48f699211ee046cd3921894036686fe7f741b0c56e169d6ac4c97e3476b419b`). It is
 the `pal_hue0_warm` through `pal_hue15_warm` sequence from the same
 `7800-devtools/a7800` source commit listed above. The MIT attribution for

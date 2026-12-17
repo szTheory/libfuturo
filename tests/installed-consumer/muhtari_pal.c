@@ -38,7 +38,7 @@ static int profile_matches(const lf_profile *profile,
          profile->core_id != NULL && strcmp(profile->core_id, "muhtari") == 0 &&
          profile->build_id != NULL &&
          strcmp(profile->build_id,
-                "muhtari-363b2e338f69ad7a71c4c7df93f76eea6e6fed0a") == 0 &&
+                "muhtari-a051a3b3e3da1464c92d1e8084465411cb1f228d") == 0 &&
          profile->api_revision == 8U && profile->input_mask ==
                                             LF_MUHTARI_PAL_ORACLE_INPUT_MASK &&
          (profile->input_mask &

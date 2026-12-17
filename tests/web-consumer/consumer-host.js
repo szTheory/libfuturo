@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MIT AND BSD-3-Clause
  * Warm NTSC palette copied from muhtari/host/palette.c at
  * d5fd241e3f4d701d73867cc2e465c56a6fe6793d. Warm PAL palette copied from
- * the released Muhtari v0.12.0 host/palette.c at
- * 363b2e338f69ad7a71c4c7df93f76eea6e6fed0a (source SHA-256
+ * the released Muhtari v0.18.1 host/palette.c at
+ * a051a3b3e3da1464c92d1e8084465411cb1f228d (source SHA-256
  * d48f699211ee046cd3921894036686fe7f741b0c56e169d6ac4c97e3476b419b).
  * The upstream table is derived from a7800 src/mame/drivers/a7800.cpp at
  * 7a2afdc1ea08fc331b16b750d8c1f02d4ef62fc8. Keep
@@ -25,9 +25,9 @@
       profileId: "muhtari-ntsc-v2",
       configurationId: "muhtari-ntsc-battery-diagnostic",
       coreId: "muhtari",
-      coreBuildId: "muhtari-363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
+      coreBuildId: "muhtari-a051a3b3e3da1464c92d1e8084465411cb1f228d",
       apiRevision: 8,
-      behaviorRevision: 6,
+      behaviorRevision: 8,
       videoFormat: INDEX8_FORMAT,
       width: MAX_WIDTH,
       height: NTSC_HEIGHT,
@@ -51,9 +51,9 @@
       profileId: "muhtari-pal-v1",
       configurationId: "muhtari-pal-joystick-default",
       coreId: "muhtari",
-      coreBuildId: "muhtari-363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
+      coreBuildId: "muhtari-a051a3b3e3da1464c92d1e8084465411cb1f228d",
       apiRevision: 8,
-      behaviorRevision: 6,
+      behaviorRevision: 8,
       videoFormat: INDEX8_FORMAT,
       width: MAX_WIDTH,
       height: MAX_HEIGHT,
@@ -389,7 +389,7 @@
     const positive = window.__libfuturoPageResults?.results?.positive;
     if (!profile?.mediaSupported || profile.index !== 0 ||
         !positive || positive.profile !== profile.profileId || positive.core !== profile.coreId ||
-        positive.api !== 8 || positive.behavior !== 6 ||
+        positive.api !== 8 || positive.behavior !== 8 ||
         positive.configuration !== profile.configurationId ||
         positive.core_build !== profile.coreBuildId || typeof positive.libfuturo_build !== "string") {
       return null;

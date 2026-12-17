@@ -428,10 +428,10 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_LIST_DIR)
     message(FATAL_ERROR "installed LibFuturo package lacks Muhtari support")
   endif()
   if(libfuturo_MUHTARI_API_REVISION STREQUAL "8")
-    if(NOT libfuturo_MUHTARI_VERSION STREQUAL "0.12.0" OR
+    if(NOT libfuturo_MUHTARI_VERSION STREQUAL "0.18.1" OR
        NOT libfuturo_MUHTARI_SOURCE_REVISION STREQUAL
-         "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a")
-      message(FATAL_ERROR "API 8 PAL host requires pinned Muhtari 0.12.0")
+         "a051a3b3e3da1464c92d1e8084465411cb1f228d")
+      message(FATAL_ERROR "API 8 PAL host requires pinned Muhtari 0.18.1")
     endif()
     set(LF_HOST_PROFILE_DEFINITION LF_HOST_PROFILE_PAL=1)
     set(LF_MACOS_HOST_PRODUCT_TARGET libfuturo_pal_player)

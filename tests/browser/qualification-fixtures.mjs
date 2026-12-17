@@ -94,11 +94,11 @@ export function consumerReport({
     package: {
       target: "libfuturo::web",
       core: "muhtari",
-      core_version: "0.12.0",
-      core_source_revision: "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
+      core_version: "0.18.1",
+      core_source_revision: "a051a3b3e3da1464c92d1e8084465411cb1f228d",
       api_revision: 8,
       abi_revision: 1,
-      behavior_revision: 6,
+      behavior_revision: 8,
       profile: "muhtari-ntsc-v2",
       configuration: "muhtari-ntsc-battery-diagnostic",
       profile_configurations: [
@@ -122,7 +122,7 @@ export function consumerReport({
       bytes: 16512,
       sha256: "10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4",
       fixture_source_commit: "4642ded6d026f456acf798a43efb081b76987018",
-      core_source_revision: "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
+      core_source_revision: "a051a3b3e3da1464c92d1e8084465411cb1f228d",
       license: "MIT",
       loaded_by_consumer_build: false,
     },

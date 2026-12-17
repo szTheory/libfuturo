@@ -48,8 +48,8 @@ test("browser page presents a visible NTSC-default profile selector and PAL save
 });
 
 test("PAL palette oracle pins the full released source table independently", () => {
-  assert.equal(paletteOracle.release, "Muhtari v0.12.0");
-  assert.equal(paletteOracle.source_revision, "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a");
+  assert.equal(paletteOracle.release, "Muhtari v0.18.1");
+  assert.equal(paletteOracle.source_revision, "a051a3b3e3da1464c92d1e8084465411cb1f228d");
   assert.equal(paletteOracle.source_path, "host/palette.c");
   assert.equal(paletteOracle.source_sha256,
     "d48f699211ee046cd3921894036686fe7f741b0c56e169d6ac4c97e3476b419b");
@@ -61,7 +61,7 @@ test("PAL palette oracle pins the full released source table independently", () 
 test("PAL palette attribution and both license notices ship with relocated artifacts", () => {
   assertContains(paletteNotice, /palette_warm_pal/,
     "the notice identifies the copied PAL table");
-  assertContains(paletteNotice, /363b2e338f69ad7a71c4c7df93f76eea6e6fed0a/,
+  assertContains(paletteNotice, /a051a3b3e3da1464c92d1e8084465411cb1f228d/,
     "the notice pins the released Muhtari source revision");
   assertContains(paletteNotice, /d48f699211ee046cd3921894036686fe7f741b0c56e169d6ac4c97e3476b419b/,
     "the notice records the exact source-file digest");
@@ -190,7 +190,7 @@ test("API7 Web package has its own exact identity while API8 keeps both profiles
     /EXPECTED_WEB_API_REVISION STREQUAL "7"[\s\S]*?d5fd241e3f4d701d73867cc2e465c56a6fe6793d[\s\S]*?muhtari-ntsc-joystick-default/,
     "the export check must positively pin the API7 source and profile");
   assertContains(packageCmake,
-    /EXPECTED_WEB_API_REVISION STREQUAL "8"[\s\S]*?363b2e338f69ad7a71c4c7df93f76eea6e6fed0a[\s\S]*?muhtari-pal-joystick-default/,
+    /EXPECTED_WEB_API_REVISION STREQUAL "8"[\s\S]*?a051a3b3e3da1464c92d1e8084465411cb1f228d[\s\S]*?muhtari-pal-joystick-default/,
     "the export check must preserve API8 source and PAL profile");
 });
 

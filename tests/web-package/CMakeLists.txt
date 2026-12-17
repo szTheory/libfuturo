@@ -118,13 +118,15 @@ endif()
 if(EXPECTED_WEB_API_REVISION STREQUAL "7")
   set(_expected_core_version "0.10.0")
   set(_expected_core_revision "d5fd241e3f4d701d73867cc2e465c56a6fe6793d")
+  set(_expected_behavior "6")
   set(_expected_profile "muhtari-ntsc-v1")
   set(_expected_configuration "muhtari-ntsc-joystick-default")
   set(_expected_profiles "muhtari-ntsc-v1")
   set(_expected_configurations "muhtari-ntsc-joystick-default")
 elseif(EXPECTED_WEB_API_REVISION STREQUAL "8")
-  set(_expected_core_version "0.12.0")
-  set(_expected_core_revision "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a")
+  set(_expected_core_version "0.18.1")
+  set(_expected_core_revision "a051a3b3e3da1464c92d1e8084465411cb1f228d")
+  set(_expected_behavior "8")
   set(_expected_profile "muhtari-ntsc-v2")
   set(_expected_configuration "muhtari-ntsc-battery-diagnostic")
   set(_expected_profiles "muhtari-ntsc-v2;muhtari-pal-v1")
@@ -138,7 +140,7 @@ if(NOT libfuturo_web_TARGET STREQUAL "libfuturo::web" OR
    NOT libfuturo_web_CORE_VERSION STREQUAL _expected_core_version OR
    NOT libfuturo_web_CORE_API_REVISION STREQUAL EXPECTED_WEB_API_REVISION OR
    NOT libfuturo_web_CORE_ABI_REVISION STREQUAL "1" OR
-   NOT libfuturo_web_CORE_BEHAVIOR_REVISION STREQUAL "6" OR
+   NOT libfuturo_web_CORE_BEHAVIOR_REVISION STREQUAL _expected_behavior OR
    NOT libfuturo_web_CORE_SOURCE_REVISION STREQUAL _expected_core_revision OR
    NOT libfuturo_web_PROFILE_ID STREQUAL _expected_profile OR
    NOT libfuturo_web_CONFIGURATION_ID STREQUAL _expected_configuration OR

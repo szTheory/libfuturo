@@ -57,7 +57,7 @@ string(SUBSTRING "${libfuturo_web_BUILD_ID}" 7 -1 _web_build_digest)
 string(LENGTH "${libfuturo_web_TOOLCHAIN_ID}" _toolchain_id_length)
 if(NOT libfuturo_web_CORE STREQUAL "muhtari" OR
    NOT libfuturo_web_CORE_ABI_REVISION STREQUAL "1" OR
-   NOT libfuturo_web_CORE_BEHAVIOR_REVISION STREQUAL "6" OR
+   NOT libfuturo_web_CORE_BEHAVIOR_REVISION STREQUAL "8" OR
    NOT _web_build_digest MATCHES "^[0-9a-f]+$" OR
    NOT _toolchain_id_length EQUAL 64 OR
    NOT libfuturo_web_TOOLCHAIN_ID MATCHES "^[0-9a-f]+$")

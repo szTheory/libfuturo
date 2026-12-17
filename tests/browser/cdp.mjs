@@ -28,7 +28,7 @@ const HOST_SAVES_FIXTURE = Object.freeze({
   source_path: "tests/diag/battery.a78",
   manifest_path: "tests/roms/manifest.txt",
   fixture_source_commit: "4642ded6d026f456acf798a43efb081b76987018",
-  core_source_revision: "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
+  core_source_revision: "a051a3b3e3da1464c92d1e8084465411cb1f228d",
   license: "MIT",
   bytes: 16512,
   sha256: "10f5bc279d8147b3348e102ca9f7e4dc496dd31b5099adb2ef64320e987fb4d4",
@@ -994,7 +994,7 @@ async function runHostTracer(cdp, packageInfo, pagePayload, evidenceDir) {
     }
     const noticePath = path.join(process.env.LIBFUTURO_CONSUMER_DIR, "MUHTARI-PALETTE-NOTICES.md");
     const relocatedNotice = readFileSync(noticePath, "utf8");
-    const relocatedPaletteNoticeValid = relocatedNotice.includes("363b2e338f69ad7a71c4c7df93f76eea6e6fed0a") &&
+    const relocatedPaletteNoticeValid = relocatedNotice.includes("a051a3b3e3da1464c92d1e8084465411cb1f228d") &&
       relocatedNotice.includes("7800-devtools/a7800") &&
       relocatedNotice.includes("## MIT License") &&
       relocatedNotice.includes("## BSD 3-Clause License") &&
@@ -4330,7 +4330,7 @@ async function runBrowser() {
       packageInfo?.profile !== "muhtari-ntsc-v2" ||
       packageInfo?.configuration !== "muhtari-ntsc-battery-diagnostic" ||
       packageInfo?.api_revision !== 8 || packageInfo?.abi_revision !== 1 ||
-      packageInfo?.behavior_revision !== 6 ||
+      packageInfo?.behavior_revision !== 8 ||
       consumerReport.fixture_metadata?.loaded_by_consumer_build !== false ||
       saveFixtureMetadata?.id !== HOST_SAVES_FIXTURE.id ||
       saveFixtureMetadata?.source_path !== HOST_SAVES_FIXTURE.source_path ||

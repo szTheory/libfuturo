@@ -437,9 +437,9 @@ foreach(_target IN ITEMS "Linux|x86_64" "Darwin|arm64")
   list(GET _tuple 1 _architecture)
   string(TOLOWER "${_platform}" _target_tag)
   assert_target_field_mutation(${_target_tag}-historical-version ${_platform} ${_architecture} source
-    "muhtari_version=0.12.0\n" "muhtari_version=0.11.1\n" identity-or-status-muhtari_version)
+    "muhtari_version=0.18.1\n" "muhtari_version=0.11.1\n" identity-or-status-muhtari_version)
   assert_target_field_mutation(${_target_tag}-historical-source ${_platform} ${_architecture} installed
-    "muhtari_source_revision=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a\n"
+    "muhtari_source_revision=a051a3b3e3da1464c92d1e8084465411cb1f228d\n"
     "muhtari_source_revision=d58f125297c4d63a7a8108112a5eafff6f53a76a\n"
     identity-or-status-muhtari_source_revision)
   assert_target_field_mutation(${_target_tag}-wrong-api ${_platform} ${_architecture} source
@@ -447,7 +447,7 @@ foreach(_target IN ITEMS "Linux|x86_64" "Darwin|arm64")
   assert_target_field_mutation(${_target_tag}-wrong-abi ${_platform} ${_architecture} installed
     "api_abi=1\n" "api_abi=2\n" identity-or-status-api_abi)
   assert_target_field_mutation(${_target_tag}-wrong-behavior ${_platform} ${_architecture} source
-    "behavior_revision=6\n" "behavior_revision=7\n" identity-or-status-behavior_revision)
+    "behavior_revision=8\n" "behavior_revision=7\n" identity-or-status-behavior_revision)
   assert_target_field_mutation(${_target_tag}-wrong-state-format ${_platform} ${_architecture} installed
     "state_format=1\n" "state_format=2\n" identity-or-status-state_format)
   assert_target_field_mutation(${_target_tag}-wrong-profile ${_platform} ${_architecture} source

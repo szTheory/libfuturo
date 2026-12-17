@@ -7,7 +7,7 @@ INSTALL_PREFIX="$ROOT_DIR/build/muhtari-api8-prefix"
 PAL_BUILD_ROOT="$ROOT_DIR/build/macos-player-pal"
 HOST_BUILD_DIR="$PAL_BUILD_ROOT/host"
 FIXTURE_PATH="$PAL_BUILD_ROOT/muhtari-pal-diagnostic.a78"
-EXPECTED_MUHTARI_REVISION="363b2e338f69ad7a71c4c7df93f76eea6e6fed0a"
+EXPECTED_MUHTARI_REVISION="a051a3b3e3da1464c92d1e8084465411cb1f228d"
 RELOCATED_RUN_ROOT=""
 
 usage() {
@@ -46,7 +46,7 @@ validate_api8_cache_identity() {
       'LIBFUTURO_ENABLE_MUHTARI:BOOL=ON' \
       'LIBFUTURO_MUHTARI_API_REVISION:STRING=8' \
       'LIBFUTURO_MUHTARI_CONFIGURED_API_REVISION:INTERNAL=8' \
-      'LIBFUTURO_MUHTARI_CONFIGURED_VERSION:INTERNAL=0.12.0' \
+      'LIBFUTURO_MUHTARI_CONFIGURED_VERSION:INTERNAL=0.18.1' \
       "LIBFUTURO_MUHTARI_CONFIGURED_SOURCE_REVISION:INTERNAL=$EXPECTED_MUHTARI_REVISION"; do
     if ! grep -Fqx "$identity" "$cache"; then
       printf 'error: cached API 8 package identity mismatch: %s\n' "$identity" >&2
@@ -62,10 +62,10 @@ validate_cached_api8() {
     printf '%s\n' 'error: installed API 8 package config is missing from the cached prefix' >&2
     return 1
   fi
-  if ! grep -Fq '0.12.0' "$package_config" ||
+  if ! grep -Fq '0.18.1' "$package_config" ||
      ! grep -Fq "$EXPECTED_MUHTARI_REVISION" "$package_config" ||
      ! grep -Fq '"8")' "$package_config"; then
-    printf '%s\n' 'error: installed libfuturo package metadata does not match Muhtari API 8 0.12.0 pin' >&2
+    printf '%s\n' 'error: installed libfuturo package metadata does not match Muhtari API 8 0.18.1 pin' >&2
     return 1
   fi
   for archive in liblibfuturo.a libnesturbator.a libmuhtari.a; do

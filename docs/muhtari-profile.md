@@ -187,9 +187,9 @@ its host if it fails.
 
 ## API 8 `muhtari-pal-v1` qualification
 
-The PAL profile uses released Muhtari v0.12.0 at source commit
-`363b2e338f69ad7a71c4c7df93f76eea6e6fed0a`, with API revision 8, ABI revision
-1, behavior revision 6, and native state format 1. Its profile ID is
+The PAL profile uses released Muhtari v0.18.1 at source commit
+`a051a3b3e3da1464c92d1e8084465411cb1f228d`, with API revision 8, ABI revision
+1, behavior revision 8, and native state format 1. Its profile ID is
 `muhtari-pal-v1` and its effective configuration is
 `muhtari-pal-joystick-default`. API 8 NTSC remains the default selection;
 select PAL explicitly by profile and configuration.
@@ -221,9 +221,9 @@ PAL snapshots.
 
 ## API 8 `muhtari-ntsc-v2` snapshot qualification
 
-The selected API 8 qualification uses released Muhtari v0.12.0 at source
-commit `363b2e338f69ad7a71c4c7df93f76eea6e6fed0a`. It reports API revision 8,
-ABI revision 1, behavior revision 6, and native state format 1. The sole
+The selected API 8 qualification uses released Muhtari v0.18.1 at source
+commit `a051a3b3e3da1464c92d1e8084465411cb1f228d`. It reports API revision 8,
+ABI revision 1, behavior revision 8, and native state format 1. The sole
 selected effective configuration is `muhtari-ntsc-battery-diagnostic`, with
 effective options `none`. Content is limited to the existing project-generated
 HSC/SaveKey fixture in the [snapshot fixture record](muhtari-snapshot-fixture.md):

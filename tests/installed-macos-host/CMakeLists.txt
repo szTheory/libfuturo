@@ -76,11 +76,11 @@ if(NOT libfuturo_MUHTARI_ENABLED)
 endif()
 if(LF_HOST_PAL_PROFILE)
   if(NOT libfuturo_MUHTARI_API_REVISION STREQUAL "8" OR
-     NOT libfuturo_MUHTARI_VERSION STREQUAL "0.12.0" OR
+     NOT libfuturo_MUHTARI_VERSION STREQUAL "0.18.1" OR
      NOT libfuturo_MUHTARI_SOURCE_REVISION STREQUAL
-       "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a")
+       "a051a3b3e3da1464c92d1e8084465411cb1f228d")
     message(FATAL_ERROR
-      "PAL host requires the exact Muhtari API 8 0.12.0 package identity")
+      "PAL host requires the exact Muhtari API 8 0.18.1 package identity")
   endif()
 elseif(NOT libfuturo_MUHTARI_API_REVISION STREQUAL "7")
   message(FATAL_ERROR

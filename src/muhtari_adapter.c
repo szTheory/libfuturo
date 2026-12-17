@@ -38,6 +38,10 @@
 #define LF_MUHTARI_DIAGNOSTIC_INPUT_MASK UINT32_C(0x000000F1)
 #define LF_MUHTARI_BATTERY_EXTENT ((size_t)34816U)
 #define LF_MUHTARI_BATTERY_LAYOUT_VERSION 1U
+/* API 8 pin. The core's state envelope starts with an 8-byte magic followed by
+ * a little-endian u32 format, which depends on the loaded machine. */
+#define LF_MUHTARI_BEHAVIOR_REVISION 8U
+#define LF_MUHTARI_NATIVE_FORMAT_OFFSET 8U
 #define LF_MUHTARI_VIDEO_WIDTH 320U
 #define LF_MUHTARI_VIDEO_HEIGHT 242U
 #define LF_MUHTARI_VIDEO_EXTENT \
@@ -339,7 +343,8 @@ static int versions_match_selected_api(const muhtari_versions *versions) {
   }
 #if LF_MUHTARI_API_REVISION == 8
   return versions->api == 8U && versions->abi == 1U &&
-         versions->behaviour_revision == 6U && versions->state_format == 1U;
+         versions->behaviour_revision == LF_MUHTARI_BEHAVIOR_REVISION &&
+         versions->state_format == 3U;
 #else
   return versions->api == 7U && versions->api == MUHTARI_API_VERSION &&
          versions->behaviour_revision != 0U;
@@ -1125,7 +1130,8 @@ static lf_status get_snapshot_native_size(lf_muhtari_state *state,
 }
 
 static int snapshot_build_header(
-    const lf_muhtari_state *state, size_t native_bytes, size_t total_bytes,
+    const lf_muhtari_state *state, const uint8_t *native,
+                                 size_t native_bytes, size_t total_bytes,
     uint8_t header[LF_MUHTARI_SNAPSHOT_HEADER_BYTES]) {
   uint8_t header_digest[LF_MUHTARI_SNAPSHOT_HEADER_DIGEST_BYTES];
   uint64_t total_bytes_u64 = 0U;
@@ -1147,10 +1153,11 @@ static int snapshot_build_header(
                    total_bytes_u64);
   snapshot_put_u64(header + LF_MUHTARI_SNAPSHOT_NATIVE_SIZE_OFFSET,
                    native_bytes_u64);
-  snapshot_put_u32(header + LF_MUHTARI_SNAPSHOT_STATE_FORMAT_OFFSET, 1U);
+  memcpy(header + LF_MUHTARI_SNAPSHOT_STATE_FORMAT_OFFSET,
+         native + LF_MUHTARI_NATIVE_FORMAT_OFFSET, sizeof(uint32_t));
   snapshot_put_u32(header + LF_MUHTARI_SNAPSHOT_CORE_ABI_OFFSET, 1U);
   snapshot_put_u32(header + LF_MUHTARI_SNAPSHOT_BEHAVIOR_REVISION_OFFSET,
-                   6U);
+                   LF_MUHTARI_BEHAVIOR_REVISION);
   if (!snapshot_write_identity(
           header + LF_MUHTARI_SNAPSHOT_BUILD_ID_OFFSET,
           LF_MUHTARI_SNAPSHOT_BUILD_ID_BYTES, k_build_id) ||
@@ -1229,14 +1236,16 @@ lf_status lf_muhtari_capture_snapshot(lf_muhtari_state *state,
   if (capacity_bytes < total_bytes) {
     return LF_BUFFER_TOO_SMALL;
   }
-  if (!snapshot_build_header(state, native_bytes, total_bytes, header)) {
-    return LF_LIMIT_EXCEEDED;
-  }
   core_status = muhtari_save_state(
       state->core, destination + LF_MUHTARI_SNAPSHOT_HEADER_BYTES,
       native_bytes);
   if (core_status != MUHTARI_STATUS_OK) {
     return map_core_status(core_status);
+  }
+  if (!snapshot_build_header(
+          state, destination + LF_MUHTARI_SNAPSHOT_HEADER_BYTES, native_bytes,
+          total_bytes, header)) {
+    return LF_LIMIT_EXCEEDED;
   }
   memcpy(destination, header, sizeof(header));
   return LF_OK;
@@ -1307,10 +1316,12 @@ lf_status lf_muhtari_restore_snapshot(lf_muhtari_state *state,
       encoded_native_bytes + (size_t)LF_MUHTARI_SNAPSHOT_HEADER_BYTES !=
           encoded_total_bytes ||
       snapshot_get_u32(source + LF_MUHTARI_SNAPSHOT_STATE_FORMAT_OFFSET) !=
-          1U ||
+          snapshot_get_u32(source + LF_MUHTARI_SNAPSHOT_HEADER_BYTES +
+                           LF_MUHTARI_NATIVE_FORMAT_OFFSET) ||
       snapshot_get_u32(source + LF_MUHTARI_SNAPSHOT_CORE_ABI_OFFSET) != 1U ||
       snapshot_get_u32(source +
-                       LF_MUHTARI_SNAPSHOT_BEHAVIOR_REVISION_OFFSET) != 6U ||
+                       LF_MUHTARI_SNAPSHOT_BEHAVIOR_REVISION_OFFSET) !=
+          LF_MUHTARI_BEHAVIOR_REVISION ||
       snapshot_get_u32(source +
                        LF_MUHTARI_SNAPSHOT_API_REVISION_OFFSET) != 8U ||
       !snapshot_identity_matches(

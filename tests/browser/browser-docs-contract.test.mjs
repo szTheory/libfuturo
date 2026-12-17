@@ -159,7 +159,7 @@ function routeIdentity(files) {
   assert.equal(identity.sdkPlatform, "linux/amd64");
   assert.equal(identity.apiRevision, "8");
   assert.equal(identity.abiRevision, "1");
-  assert.equal(identity.behaviorRevision, "6");
+  assert.equal(identity.behaviorRevision, "8");
   assert.equal(identity.fixtureSha256,
     cmakeArgument(script, "EXPECTED_FIXTURE_SHA256"),
     "report fixture identity and relocated-consumer fixture input must agree");
@@ -407,7 +407,7 @@ test("documentation controls reject one-fault identity, link, and scope drift", 
   const changedCore = readInputs();
   changedCore["scripts/check-browser-package.sh"] =
     changedCore["scripts/check-browser-package.sh"].replace(
-      "-DEXPECTED_MUHTARI_SOURCE_REVISION=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a",
+      "-DEXPECTED_MUHTARI_SOURCE_REVISION=a051a3b3e3da1464c92d1e8084465411cb1f228d",
       "-DEXPECTED_MUHTARI_SOURCE_REVISION=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     );
   assert.ok(validateDocumentation(changedCore).some(error => error.includes("core source revision")),

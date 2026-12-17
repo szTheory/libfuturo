@@ -382,7 +382,7 @@ assert_duplicate_heading_rejected(api8
   "API 8 profile section heading")
 assert_duplicate_heading_rejected(browser
   "## Browser execution qualification"
-  "This duplicate section falsely claims Muhtari v0.12.0."
+  "This duplicate section falsely claims Muhtari v0.18.1."
   "browser profile section heading")
 assert_hidden_heading_rejected(api8-code-fence
   "## API 8 `muhtari-ntsc-v2` snapshot qualification"
@@ -394,7 +394,7 @@ assert_hidden_heading_rejected(browser-html-comment
   "## Browser execution qualification"
   "## Browser execution qualification"
   "<!--" "-->"
-  "A hidden comment falsely claims the browser uses Muhtari v0.12.0."
+  "A hidden comment falsely claims the browser uses Muhtari v0.18.1."
   "browser profile section heading")
 assert_hidden_heading_rejected(api8-indented-code
   "## API 8 `muhtari-ntsc-v2` snapshot qualification"
@@ -437,7 +437,7 @@ assert_pal_mutation_rejected(pal-indented-claim "docs/muhtari-profile.md"
   "PAL doc missing claim [sample-sequence]")
 assert_pal_claim_moved_beyond_next_h2()
 assert_pal_mutation_rejected(pal-wrong-core-identity "docs/muhtari-profile.md"
-  "363b2e338f69ad7a71c4c7df93f76eea6e6fed0a"
+  "a051a3b3e3da1464c92d1e8084465411cb1f228d"
   "0000000000000000000000000000000000000000"
   "PAL doc missing claim [source-commit]")
 assert_pal_mutation_rejected(pal-wrong-configuration "docs/muhtari-profile.md"

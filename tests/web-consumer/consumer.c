@@ -41,7 +41,7 @@
 #define LFWEB_INVALID_PROFILE_INDEX UINT32_MAX
 #define LFWEB_INPUT_MASK_NTSC UINT32_C(0x000000F1)
 #define LFWEB_INPUT_MASK_PAL UINT32_C(0x0000F1F1)
-#define LFWEB_CORE_BUILD_ID "muhtari-363b2e338f69ad7a71c4c7df93f76eea6e6fed0a"
+#define LFWEB_CORE_BUILD_ID "muhtari-a051a3b3e3da1464c92d1e8084465411cb1f228d"
 
 static const char *const g_profile_ids[LFWEB_PROFILE_COUNT] = {
     "muhtari-ntsc-v2", "muhtari-pal-v1"};
@@ -157,7 +157,7 @@ static int selected_descriptor_matches(uint32_t profile_index,
       strcmp(profile->profile_id, g_profile_ids[profile_index]) != 0 ||
       strcmp(profile->core_id, "muhtari") != 0 ||
       strcmp(profile->build_id, LFWEB_CORE_BUILD_ID) != 0 ||
-      profile->api_revision != 8U || profile->behavior_revision != 6U ||
+      profile->api_revision != 8U || profile->behavior_revision != 8U ||
       profile->input_mask != expected_input_mask ||
       profile->max_work_units != 1U || profile->max_guest_units != UINT32_MAX ||
       profile->atomic_quantum_units != 1U || profile->max_overshoot_units != 0U ||

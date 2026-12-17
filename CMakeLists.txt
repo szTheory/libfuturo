@@ -443,15 +443,16 @@ if(LIBFUTURO_BUILD_WEB)
   if(_muhtari_verified_api_revision STREQUAL "7")
     set(LIBFUTURO_WEB_PROFILE_IDS "muhtari-ntsc-v1")
     set(LIBFUTURO_WEB_CONFIGURATION_IDS "muhtari-ntsc-joystick-default")
+    set(LIBFUTURO_WEB_BEHAVIOR_REVISION "6")
   else()
     set(LIBFUTURO_WEB_PROFILE_IDS "muhtari-ntsc-v2;muhtari-pal-v1")
     set(LIBFUTURO_WEB_CONFIGURATION_IDS
       "muhtari-ntsc-battery-diagnostic;muhtari-pal-joystick-default")
+    set(LIBFUTURO_WEB_BEHAVIOR_REVISION "8")
   endif()
   list(GET LIBFUTURO_WEB_PROFILE_IDS 0 LIBFUTURO_WEB_DEFAULT_PROFILE_ID)
   list(GET LIBFUTURO_WEB_CONFIGURATION_IDS 0
     LIBFUTURO_WEB_DEFAULT_CONFIGURATION_ID)
-  set(LIBFUTURO_WEB_BEHAVIOR_REVISION "6")
   list(LENGTH LIBFUTURO_WEB_PROFILE_IDS _libfuturo_web_profile_count)
   list(LENGTH LIBFUTURO_WEB_CONFIGURATION_IDS
     _libfuturo_web_configuration_count)
@@ -2576,7 +2577,7 @@ if(LIBFUTURO_ENABLE_MUHTARI AND
   set_tests_properties(muhtari_api8_profile PROPERTIES
     LABELS "muhtari-api8-profile"
     PASS_REGULAR_EXPRESSION
-      "muhtari_api8_profile: source=363b2e338f69ad7a71c4c7df93f76eea6e6fed0a version=0.12.0 api=8 abi=1 behavior=6 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass"
+      "muhtari_api8_profile: source=a051a3b3e3da1464c92d1e8084465411cb1f228d version=0.18.1 api=8 abi=1 behavior=8 state-format=1 profile=muhtari-ntsc-v2 fixture=owned-a78-linear-16k input=1 frame=1 video=INDEX8 audio=S16_NATIVE result=pass"
     TIMEOUT 30)
   add_executable(muhtari_api8_pal_consumer
     tests/installed-consumer/muhtari_pal.c
