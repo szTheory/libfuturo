@@ -20,6 +20,26 @@ behaviour 22, state 19. Genewhip API version: 7 (`GW_API_VERSION`, and
 `api_version` in the archive metadata). Genewhip ships its own qualification
 asset, pinned by digest, so LibFuturo authors no receipt for it.
 
+## Every core in 0.4.0
+
+| Core | Version | Source commit | Archive or tarball SHA-256 | Status |
+|---|---|---|---|---|
+| Cogmaster | `v0.31.0` | `4c744bd956cce682c0b96d853e50c04f3868eec6` | `e9436231adbc9e03a2e1b26e44e012fc4686e566b001227d7514c0658074afcc` | Current |
+| Genewhip | `v0.6.0` (pre-release) | `c21102c7f8283e53cc4b035b0763aaeb9fcbfb8e` | `af19c54cb941db0f5aceba4b1793c45a59853e2f2f1ed10edb3991e2e5f60ea5` | Current |
+| GabbaBoy | `v0.5.0` | `c2a32389046334deaa2b3004b0bf1e2268777510` | `6a66861e0acb5f06f27930922da12b23a36853ee5f0ed1643921507e88794fc8` | Current |
+| Muhtari, API 8 | `v0.18.1` | `a051a3b3e3da1464c92d1e8084465411cb1f228d` | `2a33e06aacfc592ca481a32863ee105b2c044cd18ea51b5e55af7a4b8aa13079` | Current |
+| Muhtari, API 7 | `v0.10.0` | `d5fd241e3f4d701d73867cc2e465c56a6fe6793d` | `379f5948cd2029ed489fdd075d84b7675df61d2bf69c102e6c4bea722247d812` | Held: no newer release offers API 7 |
+| Nesturbator, experimental package | `v0.1.33` | `08333b81439d586cb9ca24863fcd955123831d1f` | `cca9cef4a904ffeef43a6558dff3fa4ecd5704fa91ca0f150bef91f1dff6dfb3` | Current |
+| Nesturbator, source route | `v0.1.12` | `2338608ab184f040620a30d17756f5e06a42d4e3` | `1f91c2f0d65ef9f30ebef0bea4669035dc7e9908678f4c6e7a5ae2866b79a70d` | Held: the qualified battery snapshot route is tied to this build |
+| twentysixhundo | `v0.8.0-preview.1` | `e7e0a34e666864ff7b904fda1752562ba1dacd98` | `8c079be0396262e68b35923670d83af060a110e4b0032fc7810bbdd46fce3468` | Unchanged in 0.4.0 |
+| ColecoLoco | `v0.6.0-preview.1` | `4b836b4029601d013a03caefb1a65b8e88407781` | `0af008ab26e773f028960791887dadee66127df1af2cfabe912231f33a567101` | Unchanged in 0.4.0 |
+
+The SHA-256 is of the pinned release archive for Cogmaster, Genewhip and the
+Nesturbator package, and of the source tarball for the others. GitHub does not
+promise stable bytes for generated source tarballs.
+
+The two held source-route tarball digests were read on 2026-12-17.
+
 ## What "archive digest" means
 
 LibFuturo pins the macOS arm64 release archive each adapter will link, because
@@ -84,7 +104,7 @@ build does not check it. Release state was read with `gh release view`
 |------|-------|-----|---------------|----------------|
 | GabbaBoy | macOS and Linux players, SDK | `v0.5.0` | `c2a32389046334deaa2b3004b0bf1e2268777510` | `6a66861e0acb5f06f27930922da12b23a36853ee5f0ed1643921507e88794fc8` |
 | Muhtari | API 8: browser package and PAL app | `v0.18.1` | `a051a3b3e3da1464c92d1e8084465411cb1f228d` | `2a33e06aacfc592ca481a32863ee105b2c044cd18ea51b5e55af7a4b8aa13079` |
-| Muhtari (held) | API 7: default macOS player | `v0.10.0` | `d5fd241e3f4d701d73867cc2e465c56a6fe6793d` | not recorded (unchanged) |
+| Muhtari (held) | API 7: default macOS player | `v0.10.0` | `d5fd241e3f4d701d73867cc2e465c56a6fe6793d` | `379f5948cd2029ed489fdd075d84b7675df61d2bf69c102e6c4bea722247d812` |
 
 Muhtari API 7 is held at `v0.10.0` because no newer release offers API 7. The
 API 8 route moved from `v0.12.0`: behaviour revision 6 to 8 and reported state
