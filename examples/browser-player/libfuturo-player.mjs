@@ -341,6 +341,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   // Widens the last frame, then enlarges it by a whole number without smoothing.
   function paint() {
     const { frame: bytes, width, height, table, wide, outW, outH } = picture;
+    if (!table) return; // not laid out: the canvas has had no box yet
     resampleColumns(bytes, width, height, table, wide.data);
     widening.putImageData(wide, 0, 0);
     drawing.imageSmoothingEnabled = false; // a canvas resize turns it back on
@@ -387,6 +388,8 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   function observeBox() {
     boxSize = null;
     observer?.disconnect();
+    watched = canvas.parentElement;
+    if (!watched) return;
     try {
       observer?.observe(canvas.parentElement, { box: "device-pixel-content-box" });
     } catch {
@@ -404,13 +407,15 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     arrange();
   }
 
-  // Starts following the box; the host may attach the canvas after createPlayer.
-  let watching = false;
+  // Follows the box; the host may attach or move the canvas at any time.
+  let watched = null; // the parent being observed
+  let listening = false;
   function watchSize() {
-    if (watching || !canvas.parentElement) return;
-    watching = true;
-    if (globalThis.ResizeObserver) observer = new ResizeObserver(onBoxResize);
+    if (!canvas.parentElement || canvas.parentElement === watched) return;
+    if (!listening && globalThis.ResizeObserver) observer = new ResizeObserver(onBoxResize);
     observeBox();
+    if (listening) return;
+    listening = true;
     watchRatio();
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
@@ -459,6 +464,10 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   function draw() {
     const start = core._lfweb_video();
     picture.frame.set(core.HEAPU8.subarray(start, start + picture.frame.length));
+    if (!picture.table || canvas.parentElement !== watched) {
+      watchSize();
+      arrange();
+    }
     paint();
   }
 

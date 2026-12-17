@@ -180,6 +180,35 @@ test("sound that is allowed is never reported blocked while it starts", async ()
   assert.deepEqual(states.filter(state => state.audioBlocked), []);
 });
 
+test("a game loaded into a detached canvas lays out once it is attached", async () => {
+  const { page, player, last } = open();
+  const box = page.canvas.parentElement;
+  page.canvas.parentElement = null;
+  await player.load(cartridge());
+  await settle();
+  const frames = fakeCore.frames.length;
+  page.ticks(3);
+  assert.equal(fakeCore.frames.length, frames + 3, "the loop keeps running");
+  page.canvas.parentElement = box;
+  page.tick();
+  assert.deepEqual([page.canvas.width, page.canvas.height], [638, 372]);
+  assert.equal(last().state, "playing");
+});
+
+test("a canvas unmounted, reloaded and moved to a new box follows the new one", async () => {
+  const { page, player } = await playing();
+  page.canvas.parentElement = null;
+  page.ratio(2);
+  await player.load(cartridge(2));
+  await settle();
+  page.ticks(2);
+  assert.equal(page.requests.size, 1);
+  page.canvas.parentElement = { getBoundingClientRect: () => ({ width: 5, height: 3 }) };
+  page.tick();
+  assert.deepEqual([page.canvas.width, page.canvas.height], [7, 4]);
+  assert.equal(page.observers, 1);
+});
+
 const resets = () => fakeCore.frames.filter(buttons => buttons === RESET).length;
 
 test("reset() holds the console Reset switch for 6 frames", async () => {
