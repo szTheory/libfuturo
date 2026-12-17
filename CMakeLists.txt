@@ -389,6 +389,14 @@ if(NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "7" AND
   message(FATAL_ERROR
     "LIBFUTURO_MUHTARI_API_REVISION must be exactly 7 or 8")
 endif()
+option(LIBFUTURO_WEB_PLAYER_CORE
+  "Browser player core pin (Muhtari 0.18.2, behaviour revision 9)" OFF)
+if(LIBFUTURO_WEB_PLAYER_CORE AND
+   (NOT LIBFUTURO_BUILD_WEB OR
+    NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "8"))
+  message(FATAL_ERROR
+    "LIBFUTURO_WEB_PLAYER_CORE requires LIBFUTURO_BUILD_WEB=ON and API revision 8")
+endif()
 
 find_package(Git QUIET)
 set(LIBFUTURO_GIT_REVISION "unversioned")
@@ -449,6 +457,9 @@ if(LIBFUTURO_BUILD_WEB)
     set(LIBFUTURO_WEB_CONFIGURATION_IDS
       "muhtari-ntsc-battery-diagnostic;muhtari-pal-joystick-default")
     set(LIBFUTURO_WEB_BEHAVIOR_REVISION "8")
+  endif()
+  if(LIBFUTURO_WEB_PLAYER_CORE)
+    set(LIBFUTURO_WEB_BEHAVIOR_REVISION "9")
   endif()
   list(GET LIBFUTURO_WEB_PROFILE_IDS 0 LIBFUTURO_WEB_DEFAULT_PROFILE_ID)
   list(GET LIBFUTURO_WEB_CONFIGURATION_IDS 0
@@ -514,6 +525,10 @@ if(LIBFUTURO_BUILD_WEB)
     "LF_MUHTARI_API_REVISION=${_muhtari_verified_api_revision}"
     "LF_MUHTARI_SOURCE_REVISION=\"${_muhtari_verified_revision}\""
     "LF_BUILD_ID=\"${LIBFUTURO_WEB_BUILD_ID}\"")
+  if(LIBFUTURO_WEB_PLAYER_CORE)
+    target_compile_definitions(libfuturo_web PRIVATE
+      LF_MUHTARI_BEHAVIOR_REVISION=9U)
+  endif()
 
   function(lf_assert_web_graph_directory directory_path)
     get_property(_graph_targets DIRECTORY "${directory_path}"

@@ -40,7 +40,9 @@
 #define LF_MUHTARI_BATTERY_LAYOUT_VERSION 1U
 /* API 8 pin. The core's state envelope starts with an 8-byte magic followed by
  * a little-endian u32 format, which depends on the loaded machine. */
+#ifndef LF_MUHTARI_BEHAVIOR_REVISION
 #define LF_MUHTARI_BEHAVIOR_REVISION 8U
+#endif
 #define LF_MUHTARI_NATIVE_FORMAT_OFFSET 8U
 #define LF_MUHTARI_VIDEO_WIDTH 320U
 #define LF_MUHTARI_VIDEO_HEIGHT 242U
