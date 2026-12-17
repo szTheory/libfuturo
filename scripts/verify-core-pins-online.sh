@@ -51,6 +51,10 @@ observe_core() {
   local prerelease
   prerelease="$(gh api "repos/$repo/releases/tags/$tag" --jq .prerelease)"
 
+  local draft
+  draft="$(gh release view "$tag" -R "$repo" --json isDraft --jq .isDraft)"
+  [[ "$draft" == "false" ]] || { echo "error: $name release is a draft" >&2; exit 1; }
+
   dir="$SCRATCH/$name"
   mkdir -p "$dir/download"
   gh release download "$tag" -R "$repo" -p "$archive" -p SHA256SUMS -D "$dir/download"
@@ -62,7 +66,7 @@ observe_core() {
   [[ "$sums_line" == "$sha" ]] || { echo "error: $name SHA256SUMS line differs from the downloaded archive" >&2; exit 1; }
   [[ "$actual_size" == "$size" ]] || { echo "error: $name archive size differs from the pin" >&2; exit 1; }
   [[ "$sums_sha" == "$(pinned "LF_${upper}_CHECKSUMS_SHA256")" ]] || { echo "error: $name SHA256SUMS digest differs from the pin" >&2; exit 1; }
-  echo "$name: tag=$tag commit=$commit prerelease=$prerelease archive_sha256=$sha size=$actual_size"
+  echo "$name: tag=$tag commit=$commit draft=$draft prerelease=$prerelease archive_sha256=$sha size=$actual_size"
   OBSERVED_ARGS+=("-DOBSERVED_${upper}_TAG=$tag" "-DOBSERVED_${upper}_COMMIT=$commit" "-DOBSERVED_${upper}_ARCHIVE_SHA256=$sha")
 }
 
