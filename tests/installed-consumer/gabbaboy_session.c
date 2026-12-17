@@ -52,7 +52,7 @@
    SAVE_PROFILE_CAPACITY + SAVE_CONFIGURATION_CAPACITY + SAVE_MEDIA_CAPACITY)
 #define SAVE_ENVELOPE_MAX_BYTES \
   ((size_t)SAVE_ENVELOPE_HEADER_BYTES + GABBABOY_BATTERY_EXTENT)
-#define SNAPSHOT_SAVE_EXPECTED_BYTES ((size_t)197880U)
+#define SNAPSHOT_SAVE_EXPECTED_BYTES ((size_t)198386U)
 #define SNAPSHOT_SAVE_MAX_BYTES ((size_t)(1024U * 1024U))
 #define SAVE_HOST_PROFILE "gabbaboy-dmg-v1"
 #define SAVE_HOST_CONFIGURATION "gabbaboy-dmg-default"
@@ -3017,7 +3017,7 @@ static int verify_snapshot_capture(void) {
   if (!okay) {
     return fail("snapshot-capture assertion: exact bounds, zero-work, independent continuation, or unsupported route differed");
   }
-  (void)puts("gabbaboy_source_snapshot_capture: size=197880 native=197368 preadvance=empty-and-imported-media-self-restore bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass");
+  (void)puts("gabbaboy_source_snapshot_capture: size=198386 native=197874 preadvance=empty-and-imported-media-self-restore bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass");
   return EXIT_SUCCESS;
 }
 

@@ -868,7 +868,7 @@ if(EXPECTED_GABBABOY_ENABLED)
     COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --snapshot-capture)
   set_tests_properties(gabbaboy_installed_snapshot_capture PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_snapshot_capture: size=197880 native=197368 preadvance=empty-and-imported-media-self-restore bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass"
+      "gabbaboy_source_snapshot_capture: size=198386 native=197874 preadvance=empty-and-imported-media-self-restore bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass"
     TIMEOUT 30)
   add_test(NAME gabbaboy_installed_snapshot_refusals
     COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --snapshot-refusals)

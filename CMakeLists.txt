@@ -2088,7 +2088,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_source_snapshot_capture PROPERTIES
     LABELS "gabbaboy-snapshot"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_snapshot_capture: size=197880 native=197368 preadvance=empty-and-imported-media-self-restore bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass"
+      "gabbaboy_source_snapshot_capture: size=198386 native=197874 preadvance=empty-and-imported-media-self-restore bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass"
     TIMEOUT 30)
   add_required_consumer_test(gabbaboy_source_snapshot_refusals
     gabbaboy_source_consumer --snapshot-refusals)
