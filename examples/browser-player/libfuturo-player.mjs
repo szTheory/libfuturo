@@ -223,6 +223,8 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   let pacer = null;
   let audio = null; // { context, gain, node, ready, failed }
   let observer = null;
+  let bodyObserver = null; // content around the box can move it without resizing it
+  let placed = null; // where place() last left the canvas
   let ratioQuery = null; // fires when devicePixelRatio leaves its current value
   let boxSize = null; // the parent's content box in device pixels, once observed
   let resetFrames = 0; // frames the Reset switch is still held
@@ -336,6 +338,14 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     };
     canvas.style.left = offset(left);
     canvas.style.top = offset(top);
+    placed = canvas.getBoundingClientRect();
+  }
+
+  // A layout shift fires no event of its own, so look for one.
+  function realign() {
+    if (!placed) return;
+    const { left, top } = canvas.getBoundingClientRect();
+    if (left !== placed.left || top !== placed.top) place();
   }
 
   // Widens the last frame, then enlarges it by a whole number without smoothing.
@@ -412,7 +422,11 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   let listening = false;
   function watchSize() {
     if (!canvas.parentElement || canvas.parentElement === watched) return;
-    if (!listening && globalThis.ResizeObserver) observer = new ResizeObserver(onBoxResize);
+    if (!listening && globalThis.ResizeObserver) {
+      observer = new ResizeObserver(onBoxResize);
+      bodyObserver = new ResizeObserver(place); // also covers a paused game
+      if (document.body) bodyObserver.observe(document.body);
+    }
     observeBox();
     if (listening) return;
     listening = true;
@@ -492,6 +506,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
       fail("stopped");
       return;
     }
+    realign();
     frameRequest = requestAnimationFrame(frame);
   }
 
@@ -692,6 +707,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     window.removeEventListener("focus", onFocus);
     document.removeEventListener("visibilitychange", presence);
     observer?.disconnect();
+    bodyObserver?.disconnect();
     ratioQuery?.removeEventListener("change", onRatio);
     window.removeEventListener("resize", place);
     window.removeEventListener("scroll", place, true);

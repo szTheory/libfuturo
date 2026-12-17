@@ -83,8 +83,14 @@ export function installPage({ audioAllowed = true } = {}) {
   }
 
   class ResizeObserver {
-    constructor(callback) { page.resize = () => callback([]); this.targets = 0; }
-    observe() { this.targets += 1; page.observers += 1; }
+    constructor(callback) { this.callback = callback; this.targets = 0; }
+    observe(target) {
+      this.targets += 1;
+      page.observers += 1;
+      const fire = () => this.callback([]);
+      if (target === document.body) page.resizeBody = fire;
+      else page.resize = fire;
+    }
     disconnect() { page.observers -= this.targets; this.targets = 0; }
   }
 
@@ -103,6 +109,8 @@ export function installPage({ audioAllowed = true } = {}) {
     return canvas;
   };
   document.createElement = element;
+
+  document.body = {};
 
   window.devicePixelRatio = 1;
   window.media = new Set();
@@ -135,6 +143,7 @@ export function installPage({ audioAllowed = true } = {}) {
 
   // The box is what the host gives the picture; origin is where the page puts
   // the canvas before the player's own offsets.
+  page.resizeBody = () => {};
   page.box = { width: 640, height: 480 };
   page.origin = { left: 0, top: 0 };
   const attributes = new Map();

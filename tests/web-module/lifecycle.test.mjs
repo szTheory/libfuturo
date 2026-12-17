@@ -206,7 +206,7 @@ test("a canvas unmounted, reloaded and moved to a new box follows the new one", 
   page.canvas.parentElement = { getBoundingClientRect: () => ({ width: 5, height: 3 }) };
   page.tick();
   assert.deepEqual([page.canvas.width, page.canvas.height], [7, 4]);
-  assert.equal(page.observers, 1);
+  assert.equal(page.observers, 2, "the new box and the body");
 });
 
 test("a trap while running is reported and the next load gets a new core", async () => {
@@ -370,6 +370,23 @@ test("the canvas is moved onto whole device pixels", async () => {
   page.window.dispatch("scroll");
   assert.equal(moved("left"), 5 - 5.25);
 });
+
+for (const [when, shift] of [
+  ["on the next refresh while playing", page => page.tick()],
+  ["when the body changes size while paused", (page, player) => { player.pause(); page.resizeBody(); }],
+]) {
+  test(`a canvas moved without resizing is aligned again ${when}`, async () => {
+    const { page, player } = await playing();
+    page.ratio(1.25);
+    page.origin = { left: 10.3, top: 20.7 }; // no resize or scroll event
+    shift(page, player);
+    const moved = side => Math.trunc(parseFloat(page.canvas.style[side]) * 1.25 * 64) / 64;
+    assert.equal(moved("left"), 13 - 12.875);
+    assert.equal(moved("top"), 26 - 25.875);
+    player.destroy();
+    assert.equal(page.observers, 0);
+  });
+}
 
 test("setSharpPixels redraws while paused and holds across loads", async () => {
   const { page, player, last } = await playing();
