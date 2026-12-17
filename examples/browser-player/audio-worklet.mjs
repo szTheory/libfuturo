@@ -4,6 +4,8 @@
 
 export const RING_CAPACITY = 7200; // 150 ms at 48 kHz
 export const RING_TARGET = 2880; // 60 ms at 48 kHz
+// The most the read speed moves to hold the target; too little to hear.
+export const RING_RATE_ADJUST = 0.005;
 
 export class AudioRing {
   constructor(capacity = RING_CAPACITY, target = RING_TARGET) {
@@ -17,6 +19,7 @@ export class AudioRing {
 
   flush() {
     this.read = 0;
+    this.fraction = 0; // read position between samples
     this.fill = 0;
     this.primed = false;
   }
@@ -37,18 +40,29 @@ export class AudioRing {
 
   pull(output) {
     if (!this.primed && this.fill >= this.target) this.primed = true;
+    const capacity = this.data.length;
+    // Read a little faster above the target and a little slower below it.
+    const step = 1 + RING_RATE_ADJUST
+      * Math.max(-1, Math.min(1, (this.fill - this.target) / this.target));
     for (let index = 0; index < output.length; index += 1) {
       if (!this.primed || this.fill === 0) {
         if (this.primed) {
           this.underruns += 1;
           this.primed = false;
+          this.fraction = 0;
         }
         output[index] = 0;
         continue;
       }
-      output[index] = this.data[this.read];
-      this.read = (this.read + 1) % this.data.length;
-      this.fill -= 1;
+      const here = this.data[this.read];
+      const after = this.fill > 1 ? this.data[(this.read + 1) % capacity] : here;
+      output[index] = here + (after - here) * this.fraction;
+      this.fraction += step;
+      while (this.fraction >= 1 && this.fill > 0) {
+        this.fraction -= 1;
+        this.read = (this.read + 1) % capacity;
+        this.fill -= 1;
+      }
     }
   }
 

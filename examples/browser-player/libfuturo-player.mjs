@@ -4,6 +4,11 @@
 
 const MAX_CONTENT_BYTES = 1048704;
 const MAX_FRAMES_PER_CALLBACK = 4;
+const PACER_WINDOW = 60; // refresh intervals kept for the period estimate
+const PACER_WARMUP = 10;
+const PACER_LOCK = 0.005; // largest speed error accepted for locking
+const PACER_SETTLE = 30; // refreshes a new lock verdict must hold
+const PACER_GAP_MS = 100; // longer than this is a stall: start again
 // Keyed by file extension. Bytes passed without a file are matched by magic.
 const SYSTEMS = {
   a78: { glue: "libfuturo-a7800.mjs", audioRate: 48000, magic: "ATARI7800", magicOffset: 1 },
@@ -23,6 +28,67 @@ const unsupportedReason = bytes => (bytes[57] & 1) !== 0
   ? "PAL cartridges are not supported"
   : "this cartridge type is not supported";
 
+// Decides how many emulated frames are due at each display refresh. When a whole
+// number of refreshes lasts within 0.5% of one frame, it runs exactly one frame
+// per that many refreshes, so timestamp jitter cannot make 0 and 2 patterns;
+// otherwise it accumulates elapsed time.
+export function createPacer({ fpsNum, fpsDen }) {
+  const frameMs = (1000 * fpsDen) / fpsNum;
+  let last;
+  let deltas;
+  let owed; // ms of emulated time due, in either mode, so switching loses none
+  let locked;
+  let against; // refreshes in a row that disagreed with the current mode
+
+  function reset() {
+    last = null;
+    deltas = [];
+    // Half a frame ahead, so jitter around one frame per refresh stays at one.
+    owed = frameMs / 2;
+    locked = false;
+    against = 0;
+  }
+
+  // Missed refreshes span several periods, so divide each by how many it spans.
+  function period() {
+    const median = [...deltas].sort((a, b) => a - b)[deltas.length >> 1];
+    return deltas.reduce((sum, delta) =>
+      sum + delta / Math.max(1, Math.round(delta / median)), 0) / deltas.length;
+  }
+
+  function framesDue(nowMs) {
+    if (last === null || nowMs - last > PACER_GAP_MS) {
+      reset();
+      last = nowMs;
+      return 1;
+    }
+    const delta = nowMs - last;
+    if (delta <= 0) return 0;
+    last = nowMs;
+    deltas.push(delta);
+    if (deltas.length > PACER_WINDOW) deltas.shift();
+
+    const refresh = deltas.length < PACER_WARMUP ? 0 : period();
+    const each = refresh ? Math.round(frameMs / refresh) : 0;
+    const fits = each >= 1 && Math.abs(each * refresh - frameMs) / frameMs <= PACER_LOCK;
+    // A noisy estimate near the limit must not flip the mode back and forth.
+    against = fits === locked ? 0 : against + 1;
+    if (against >= PACER_SETTLE || (locked && each < 1)) {
+      locked = fits;
+      against = 0;
+    }
+    // Locked, every refresh is worth exactly its share of a frame.
+    owed += locked ? (Math.round(delta / refresh) * frameMs) / each : delta;
+    const frames = Math.floor(owed / frameMs + 1e-9);
+    owed -= frames * frameMs;
+    // Anything above the cap is dropped, never caught up later.
+    return Math.min(frames, MAX_FRAMES_PER_CALLBACK);
+  }
+
+  reset();
+  return { framesDue, reset };
+}
+
 export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = {}) {
   if (globalThis.isSecureContext !== true) {
     throw playerError("insecure-context", "The player needs HTTPS or localhost");
@@ -40,9 +106,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   let image = null;
   let pixelAspect = null; // { num, den }, width to height, from the core
   let frameRequest = 0;
-  let frameMs = 0;
-  let lastTime = null;
-  let owed = 0;
+  let pacer = null;
   let audio = null; // { context, node, ready }
   let observer = null;
 
@@ -82,7 +146,12 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
       try {
         const context = new AudioContext({ sampleRate: SYSTEMS.a78.audioRate });
         const opened = { context, node: null };
-        context.onstatechange = () => { if (!destroyed) emit(); };
+        context.onstatechange = () => {
+          if (destroyed) return;
+          // Nothing queued before a pause or a block should play after it.
+          if (context.state === "running") opened.node?.port.postMessage({ flush: true });
+          emit();
+        };
         opened.ready = context.audioWorklet
           .addModule(new URL("audio-worklet.mjs", base).href)
           .then(() => {
@@ -116,8 +185,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   function stopLoop() {
     if (frameRequest) cancelAnimationFrame(frameRequest);
     frameRequest = 0;
-    lastTime = null;
-    owed = 0;
+    pacer?.reset();
   }
 
   function fail(detail) {
@@ -149,18 +217,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   function frame(now) {
     frameRequest = 0;
     if (state !== "playing") return;
-    let frames = 0;
-    if (lastTime === null) {
-      frames = 1;
-    } else {
-      owed += now - lastTime;
-      while (owed >= frameMs && frames < MAX_FRAMES_PER_CALLBACK) {
-        owed -= frameMs;
-        frames += 1;
-      }
-      if (owed >= frameMs) owed = 0;
-    }
-    lastTime = now;
+    const frames = pacer.framesDue(now);
     for (let index = 0; index < frames; index += 1) {
       if (!advanceFrame()) return;
     }
@@ -235,7 +292,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     if (status !== 0) reject("failed", "unreadable");
 
     content = bytes;
-    frameMs = (1000 * core._lfweb_fps_den()) / core._lfweb_fps_num();
+    pacer = createPacer({ fpsNum: core._lfweb_fps_num(), fpsDen: core._lfweb_fps_den() });
     pixelAspect = { num: core._lfweb_par_num(), den: core._lfweb_par_den() };
     canvas.width = core._lfweb_width();
     canvas.height = core._lfweb_height();
