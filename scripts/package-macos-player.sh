@@ -11,7 +11,7 @@ SUPERVISOR="$HOST_BUILD/product_app_supervisor"
 ARCHIVE_CHECKER="$ROOT_DIR/tests/installed-macos-host/check-product-archive.py"
 ARTIFACT_PARENT="$BUILD_ROOT/macos-player-artifacts"
 STAGING_PARENT="$BUILD_ROOT/macos-player-staging"
-ARCHIVE_NAME="LibFuturo-0.3.0-local.zip"
+ARCHIVE_NAME="LibFuturo-0.4.0-local.zip"
 SKIP_LAUNCH=false
 
 if [[ $# -gt 0 ]]; then

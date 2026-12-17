@@ -104,7 +104,7 @@ if(NOT DEFINED EXPECTED_WEB_SOURCE_REVISION OR
 endif()
 file(REAL_PATH "${EXPECTED_WEB_PREFIX}" _expected_web_prefix)
 
-find_package(libfuturo_web 0.3.0 EXACT CONFIG REQUIRED
+find_package(libfuturo_web 0.4.0 EXACT CONFIG REQUIRED
   PATHS "${_expected_web_prefix}/lib/cmake/libfuturo-web"
   NO_DEFAULT_PATH)
 

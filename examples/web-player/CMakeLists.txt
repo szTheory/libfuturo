@@ -17,7 +17,7 @@ endif()
 
 set(libfuturo_web_DIR
   "${EXPECTED_INSTALL_PREFIX}/lib/cmake/libfuturo-web")
-find_package(libfuturo_web 0.3.0 EXACT CONFIG REQUIRED NO_DEFAULT_PATH)
+find_package(libfuturo_web 0.4.0 EXACT CONFIG REQUIRED NO_DEFAULT_PATH)
 
 if(NOT TARGET libfuturo::web OR
    NOT libfuturo_web_CORE STREQUAL "muhtari" OR

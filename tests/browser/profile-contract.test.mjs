@@ -216,7 +216,7 @@ test("API7 relocated consumer verifies output, capabilities, inputs, and mismatc
     /SWCHB D0[\s\S]*?AND #\$01[\s\S]*?0x72[\s\S]*?0x36/,
     "Reset fixture must read the guest switch pin and render distinct asserted/released states");
   assertContains(api7ConsumerCmake,
-    /set\(libfuturo_web_DIR[\s\S]*?EXPECTED_INSTALL_PREFIX[\s\S]*?find_package\(libfuturo_web 0\.3\.0 EXACT CONFIG REQUIRED NO_DEFAULT_PATH/,
+    /set\(libfuturo_web_DIR[\s\S]*?EXPECTED_INSTALL_PREFIX[\s\S]*?find_package\(libfuturo_web 0\.4\.0 EXACT CONFIG REQUIRED NO_DEFAULT_PATH/,
     "consumer must resolve only the relocated package prefix");
   assertContains(api7ConsumerCmake,
     /message\(FATAL_ERROR "installed browser package identity mismatch"\)/,

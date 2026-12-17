@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 BUILD_ROOT="$ROOT_DIR/build"
 ARTIFACT_PARENT="$BUILD_ROOT/macos-player-artifacts"
-ARCHIVE="$ARTIFACT_PARENT/LibFuturo-0.3.0-local.zip"
+ARCHIVE="$ARTIFACT_PARENT/LibFuturo-0.4.0-local.zip"
 HOST_BUILD="$BUILD_ROOT/macos-player"
 
 fail() {

@@ -270,7 +270,7 @@ set_target_properties(installed_macos_host PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER org.libfuturo.installed-host
   MACOSX_BUNDLE_BUNDLE_NAME libfuturo
   MACOSX_BUNDLE_SHORT_VERSION_STRING 0.1
-  MACOSX_BUNDLE_BUNDLE_VERSION 0.3.0
+  MACOSX_BUNDLE_BUNDLE_VERSION 0.4.0
 )
 add_custom_command(TARGET installed_macos_host POST_BUILD
   COMMAND "${CODESIGN_EXECUTABLE}" --force --sign -
@@ -352,8 +352,8 @@ endif()
 set_target_properties(${_lf_product_target} PROPERTIES
   MACOSX_BUNDLE_GUI_IDENTIFIER ${_lf_product_bundle_identifier}
   MACOSX_BUNDLE_BUNDLE_NAME "${_lf_product_bundle_name}"
-  MACOSX_BUNDLE_SHORT_VERSION_STRING 0.3.0
-  MACOSX_BUNDLE_BUNDLE_VERSION 0.3.0
+  MACOSX_BUNDLE_SHORT_VERSION_STRING 0.4.0
+  MACOSX_BUNDLE_BUNDLE_VERSION 0.4.0
 )
 if(LF_HOST_PAL_PROFILE)
   set_target_properties(${_lf_product_target} PROPERTIES
