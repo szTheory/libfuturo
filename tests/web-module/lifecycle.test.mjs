@@ -256,12 +256,17 @@ test("the canvas is moved onto whole device pixels", async () => {
   page.origin = { left: 10.3, top: 20.7 };
   page.ratio(1.25);
   assert.equal(page.canvas.style.position, "relative");
+  // The offset in device pixels, cut down to 1/64 as Chrome does.
+  const moved = side => Math.trunc(parseFloat(page.canvas.style[side]) * 1.25 * 64) / 64;
   // 10.3 * 1.25 = 12.875 and 20.7 * 1.25 = 25.875 both round up.
-  assert.ok(Math.abs(parseFloat(page.canvas.style.left) - (13 - 12.875) / 1.25) < 1e-9);
-  assert.ok(Math.abs(parseFloat(page.canvas.style.top) - (26 - 25.875) / 1.25) < 1e-9);
+  assert.equal(moved("left"), 13 - 12.875);
+  assert.equal(moved("top"), 26 - 25.875);
   page.origin = { left: 4.4, top: 0 };
   page.window.dispatch("scroll");
-  assert.ok(Math.abs(parseFloat(page.canvas.style.left) - (6 - 5.5) / 1.25) < 1e-9);
+  assert.equal(moved("left"), 6 - 5.5);
+  page.origin = { left: 4.2, top: 0 }; // 5.25 rounds down
+  page.window.dispatch("scroll");
+  assert.equal(moved("left"), 5 - 5.25);
 });
 
 test("setSharpPixels redraws while paused and holds across loads", async () => {

@@ -58,11 +58,13 @@ function connect(url) {
   });
 }
 
-/** Start headless Chrome (no window) with a temporary profile and one page. */
-export async function launchChrome(extraArgs = []) {
+/** Start Chrome with a temporary profile and one page. Headless (no window)
+ * unless headed is set, which opens a visible window. */
+export async function launchChrome(extraArgs = [], { headed = false } = {}) {
   const profile = await mkdtemp(join(tmpdir(), "libfuturo-chrome-"));
   const child = spawn(CHROME, [
-    "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`,
+    ...(headed ? [] : ["--headless=new"]),
+    "--remote-debugging-port=0", `--user-data-dir=${profile}`,
     "--no-first-run", "--no-default-browser-check", "--use-mock-keychain",
     "--password-store=basic", ...extraArgs, "about:blank",
   ], { stdio: "ignore" });
@@ -92,7 +94,13 @@ export async function launchChrome(extraArgs = []) {
       return targets.find(entry => entry.type === "page");
     }, "a Chrome page");
     const page = await connect(target.webSocketDebuggerUrl);
-    return { page, async close() { page.close(); await close(); } };
+    let closed = false;
+    return { page, async close() {
+      if (closed) return;
+      closed = true;
+      page.close();
+      await close();
+    } };
   } catch (error) {
     await close();
     throw error;

@@ -309,8 +309,14 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     canvas.style.top = "0px";
     const { left, top } = canvas.getBoundingClientRect();
     const scale = ratio();
-    canvas.style.left = `${(Math.round(left * scale) - left * scale) / scale}px`;
-    canvas.style.top = `${(Math.round(top * scale) - top * scale) / scale}px`;
+    // Chrome cuts a length down to its layout step (1/64 device pixel), so aim
+    // a quarter step past the whole pixel or it lands one step short.
+    const offset = position => {
+      const delta = Math.round(position * scale) - position * scale;
+      return `${(delta + Math.sign(delta) / 256) / scale}px`;
+    };
+    canvas.style.left = offset(left);
+    canvas.style.top = offset(top);
   }
 
   // Widens the last frame, then enlarges it by a whole number without smoothing.
