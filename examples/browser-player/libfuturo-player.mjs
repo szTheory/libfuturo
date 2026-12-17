@@ -427,6 +427,12 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     pacer?.reset();
   }
 
+  // A trapped wasm instance cannot be used again; the next load makes a new one.
+  function discardCore() {
+    corePromise = null;
+    core = null;
+  }
+
   function fail(detail) {
     stopLoop();
     flush();
@@ -448,10 +454,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     const buttons = input | (resetFrames > 0 ? SYSTEMS[game].resetBits : 0);
     const samples = core._lfweb_advance(buttons);
     if (resetFrames > 0) resetFrames -= 1;
-    if (samples < 0) {
-      fail("stopped");
-      return false;
-    }
+    if (samples < 0) return false; // the core halted
     if (samples > 0 && audio?.node && audio.context.state === "running") {
       // Views are re-read each call (memory can grow) and the copy is sent.
       const start = core._lfweb_audio() / 2;
@@ -477,18 +480,27 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     const frames = pacer.framesDue(now);
     // Controllers are polled once for each refresh.
     const input = keyboardBits(keys, game) | controllerBits();
-    for (let index = 0; index < frames; index += 1) {
-      if (!advanceFrame(input)) return;
+    let running = true;
+    try {
+      for (let index = 0; running && index < frames; index += 1) running = advanceFrame(input);
+      if (running && frames > 0) draw();
+    } catch {
+      discardCore();
+      running = false;
     }
-    if (frames > 0) draw();
+    if (!running) {
+      fail("stopped");
+      return;
+    }
     frameRequest = requestAnimationFrame(frame);
   }
 
   function start() {
     stopLoop();
     wake();
-    setState("playing");
+    // Requested first: onState may throw, or stop the loop by calling back in.
     frameRequest = requestAnimationFrame(frame);
+    setState("playing");
   }
 
   // Stops frames and sound. Play restarts from the time it is resumed.
@@ -551,20 +563,20 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     stopLoop();
     game = null;
     resetFrames = 0;
-    // A blur the browser never paired with a focus must not hold this game.
-    if (document.hasFocus()) blurred = false;
-    const output = openAudio();
-    flush();
-    setState("loading");
-
     const reject = (code, detail) => {
       setState("error", { code, detail });
       throw playerError(code, detail);
     };
     const raw = source instanceof Uint8Array;
+    if (!raw && typeof source?.arrayBuffer !== "function") reject("failed", "unreadable");
+    // A blur the browser never paired with a focus must not hold this game.
+    if (document.hasFocus()) blurred = false;
+    const output = openAudio();
+    flush();
+    setState("loading");
     const size = raw ? source.byteLength : source.size;
     if (size > MAX_CONTENT_BYTES) reject("unsupported", "the file is too large");
-    let name = raw ? null : source.name?.split(".").pop().toLowerCase();
+    let name = raw ? null : String(source.name ?? "").split(".").pop().toLowerCase();
     if (!raw && !Object.hasOwn(SYSTEMS, name)) reject("failed", "unreadable");
 
     let bytes;
@@ -591,11 +603,25 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     if (!current()) return;
 
     core = module;
-    const status = insert(bytes);
+    let status;
+    try {
+      status = insert(bytes);
+      if (status === 0) present(name);
+    } catch {
+      game = null;
+      discardCore();
+      reject("failed", "startup");
+    }
     if (status === LF_LIMIT_EXCEEDED) reject("unsupported", "the file is too large");
     if (status === LF_UNSUPPORTED) reject("unsupported", unsupportedReason(bytes));
     if (status !== 0) reject("failed", "unreadable");
+    flush();
+    if (away()) halt("suspended");
+    else start();
+  }
 
+  // Sets up the pacer and the picture for the cartridge the core accepted.
+  function present(name) {
     game = name;
     pacer = createPacer({ fpsNum: core._lfweb_fps_num(), fpsDen: core._lfweb_fps_den() });
     const width = core._lfweb_width();
@@ -614,9 +640,6 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     canvas.style.imageRendering = "pixelated";
     watchSize();
     arrange();
-    flush();
-    if (away()) halt("suspended");
-    else start();
   }
 
   function pause() {

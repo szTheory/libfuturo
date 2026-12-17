@@ -209,6 +209,64 @@ test("a canvas unmounted, reloaded and moved to a new box follows the new one", 
   assert.equal(page.observers, 1);
 });
 
+test("a trap while running is reported and the next load gets a new core", async () => {
+  const { page, player, last } = await playing();
+  fakeCore.trap = "advance";
+  page.tick();
+  assert.deepEqual([last().state, last().code, last().detail], ["error", "failed", "stopped"]);
+  assert.equal(page.requests.size, 0);
+  fakeCore.trap = null;
+  await player.load(cartridge(2));
+  assert.equal(last().state, "playing");
+  assert.equal(fakeCore.created, 2);
+});
+
+test("a trap while loading is a startup failure, not a stuck load", async () => {
+  const { player, last } = open();
+  fakeCore.trap = "load";
+  await assert.rejects(player.load(cartridge()), { code: "failed", detail: "startup" });
+  assert.deepEqual([last().state, last().detail], ["error", "startup"]);
+  fakeCore.trap = null;
+  await player.load(cartridge(2));
+  assert.equal(last().state, "playing");
+  assert.equal(fakeCore.created, 2);
+});
+
+test("something that is not a file is refused before loading starts", async () => {
+  const { player, states, last } = open();
+  for (const source of [null, undefined, {}]) {
+    await assert.rejects(player.load(source), { code: "failed", detail: "unreadable" });
+    assert.equal(last().state, "error");
+  }
+  assert.ok(states.every(state => state.state !== "loading"));
+});
+
+// onState is the host's code, so it may throw or call back into the player.
+function reacting(react) {
+  const page = installPage();
+  let player = null;
+  player = createPlayer(page.canvas, { assetBase, onState: state => react(state, player) });
+  return { page, player };
+}
+
+test("an onState that throws does not freeze the game", async () => {
+  const { page, player } = reacting(({ state }) => {
+    if (state === "playing") throw new Error("host bug");
+  });
+  await assert.rejects(player.load(cartridge()), /host bug/);
+  page.ticks(3);
+  assert.equal(fakeCore.frames.length, 3);
+});
+
+test("an onState that destroys the player leaves no frame scheduled", async () => {
+  const { page, player } = reacting(({ state }, self) => {
+    if (state === "playing") self.destroy();
+  });
+  await player.load(cartridge());
+  assert.equal(page.requests.size, 0);
+  page.tick();
+});
+
 const resets = () => fakeCore.frames.filter(buttons => buttons === RESET).length;
 
 test("reset() holds the console Reset switch for 6 frames", async () => {

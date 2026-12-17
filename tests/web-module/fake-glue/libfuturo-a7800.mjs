@@ -3,6 +3,11 @@
 // through assetBase; the test watches and steers it through globalThis.fakeCore.
 export default async function create() {
   const fake = globalThis.fakeCore;
+  fake.created = (fake.created ?? 0) + 1;
+  // Set fake.trap to "load" or "advance" for a wasm trap in that call.
+  const trap = call => {
+    if (fake.trap === call) throw new Error("unreachable");
+  };
   const HEAPU8 = new Uint8Array(1 << 16);
   return {
     HEAPU8,
@@ -12,10 +17,12 @@ export default async function create() {
     _lfweb_create: () => 0,
     _lfweb_destroy: () => { fake.destroyed += 1; },
     _lfweb_load: (pointer, size) => {
+      trap("load");
       fake.loads.push(HEAPU8[pointer + size - 1]);
       return 0;
     },
     _lfweb_advance: buttons => {
+      trap("advance");
       if (fake.halt) return -2;
       fake.frames.push(buttons);
       return 800;
