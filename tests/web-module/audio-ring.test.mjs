@@ -115,7 +115,7 @@ function simulate(hz, { skew = 0, seed = 7 } = {}) {
 }
 
 const clean = { underruns: 0, drops: 0 };
-const SEEDS = [1, 2, 3, 7, 11];
+const SEEDS = [1, 2, 3, 5, 7, 11, 13, 17, 19, 23];
 
 for (const hz of REFRESH_RATES) {
   test(`${hz} Hz: no underrun or drop after 2 s, output clock 0.1% off`, () => {
@@ -127,11 +127,10 @@ for (const hz of REFRESH_RATES) {
   });
 }
 
-// At 59.7 Hz the pacer locks and runs 0.43% slow. The ring then settles near
-// 400 samples while each frame swings it by 800, so it can still underrun: a
-// known failure, recorded in .planning/WINDOWS.md and awaiting a decision.
-for (const [hz, todo] of [[60.25, false], [59.7, "underruns at the slow edge of the lock"]]) {
-  test(`${hz} Hz: no underrun or drop after 2 s at the edge of the lock`, { todo }, () => {
+// Displays about 0.45% off the console: too far to lock, so the pacer keeps the
+// console's speed and the ring stays near its target.
+for (const hz of [60.25, 59.7]) {
+  test(`${hz} Hz: no underrun or drop after 2 s on a display the pacer does not lock to`, () => {
     for (const seed of SEEDS) assert.deepEqual(simulate(hz, { seed }), clean, `seed ${seed}`);
   });
 }

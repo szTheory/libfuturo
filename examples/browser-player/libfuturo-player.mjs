@@ -5,9 +5,11 @@
 const MAX_CONTENT_BYTES = 1048704;
 const RESET_HOLD_FRAMES = 6; // how long reset() keeps the console switch down
 const MAX_FRAMES_PER_CALLBACK = 4;
-const PACER_WINDOW = 60; // refresh intervals kept for the period estimate
+const PACER_WINDOW = 120; // refresh intervals kept for the period estimate
 const PACER_WARMUP = 10;
-const PACER_LOCK = 0.005; // largest speed error accepted for locking
+// Largest speed error accepted for locking. Much above this, a locked display
+// drains or fills the audio ring faster than its rate control can follow.
+const PACER_LOCK = 0.003;
 const PACER_SETTLE = 30; // refreshes a new lock verdict must hold
 const PACER_GAP_MS = 100; // longer than this is a stall: start again
 // Keyed by file extension. Bytes passed without a file are matched by magic.
@@ -33,7 +35,7 @@ const unsupportedReason = bytes => (bytes[57] & 1) !== 0
   : "this cartridge type is not supported";
 
 // Decides how many emulated frames are due at each display refresh. When a whole
-// number of refreshes lasts within 0.5% of one frame, it runs exactly one frame
+// number of refreshes lasts within 0.3% of one frame, it runs exactly one frame
 // per that many refreshes, so timestamp jitter cannot make 0 and 2 patterns;
 // otherwise it accumulates elapsed time.
 export function createPacer({ fpsNum, fpsDen }) {

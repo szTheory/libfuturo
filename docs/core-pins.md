@@ -115,6 +115,9 @@ added an Emscripten section to `THIRD-PARTY-NOTICES.md` for its own release
 bundle; LibFuturo builds Muhtari from source and does not ship that bundle.
 Browser battery rows saved by the previous build are refused and left in place.
 
+The browser player alone (`LIBFUTURO_WEB_PLAYER_CORE=ON`) pins Muhtari 0.18.2 at
+`9a16023de2c5445653d877c4af3ca4ed051c451b`.
+
 ## The Cogmaster receipt
 
 `docs/receipts/cogmaster-v0.31.0.json` is authored by LibFuturo; the publisher
