@@ -106,6 +106,7 @@ assert_workflow_rejects_event "'pull_request'" "single-quoted"
 assert_workflow_rejects_event '"\u0070ush"' "escaped"
 assert_workflow_rejects_event '<<' "merge-key"
 cleanup_workflow_controls
+python3 -B "$ROOT_DIR/tests/public-boundary/test_check_public_boundary.py"
 trap - EXIT
 
 run_bounded() {
