@@ -104,6 +104,12 @@ wall-clock time. `lf_profile.frame_rate_numerator` and
 positive. `0/0` means cadence is undeclared or inapplicable; callers MUST NOT
 substitute an assumed rate. Synthetic and Nesturbator currently report `0/0`.
 
+`lf_profile.pixel_aspect_numerator` and `pixel_aspect_denominator` declare the
+width to height ratio of one video pixel as the console displays it, when both
+are positive. `0/0` means it is undeclared; callers MUST NOT substitute an
+assumed ratio. The Muhtari profiles report the figure their core reports;
+other profiles currently report `0/0`.
+
 `LF_VIDEO_INDEX8` means each output byte is the raw color-number value defined
 by the selected profile. It is neither grayscale nor RGB, and the library does
 not apply palette lookup or color conversion. Presentation and palette policy
@@ -423,7 +429,8 @@ profiles and evidence linked here.
 ## Source and binary compatibility
 
 The appended cadence fields change the size of `lf_profile`, and
-`LF_VIDEO_INDEX8` adds a public enum value. Consumers must rebuild against the
+`LF_VIDEO_INDEX8` adds a public enum value. The appended pixel aspect fields
+change the size of `lf_profile` again. Consumers must rebuild against the
 matching header and library after these experimental source changes; an older
 binary consumer is not promised layout or enum compatibility. A profile's
 `api_revision` identifies the linked source core's API revision. It is not a

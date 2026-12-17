@@ -89,7 +89,9 @@ typedef struct lf_input {
      bits 8-9 for port 1 Button 1/right and Button 2/left, bits 12-15 for its
      directions, bit 16 for the global console Reset switch, and bit 17 for
      the global console Select switch. API 8's separate muhtari-ntsc-v2
-     profile does not use Button 2 or bits 16-17. */
+     profile uses the same bits only in its muhtari-ntsc-proline
+     configuration; its other configurations do not use Button 2 or bits
+     16-17. */
   uint32_t buttons;
 } lf_input;
 
@@ -201,6 +203,10 @@ typedef struct lf_profile {
      or both are zero when cadence is undeclared or inapplicable. */
   uint32_t frame_rate_numerator;
   uint32_t frame_rate_denominator;
+  /* Width to height of one video pixel as the console displays it. Both are
+     positive integers, or both are zero when undeclared. */
+  uint32_t pixel_aspect_numerator;
+  uint32_t pixel_aspect_denominator;
 } lf_profile;
 
 /* Profile values and bounds are profile-owned: LC-LIMIT-01. */

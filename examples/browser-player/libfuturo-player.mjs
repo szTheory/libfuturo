@@ -4,13 +4,24 @@
 
 const MAX_CONTENT_BYTES = 1048704;
 const MAX_FRAMES_PER_CALLBACK = 4;
-const SYSTEM = { glue: "libfuturo-a7800.mjs", audioRate: 48000 };
+// Keyed by file extension. Bytes passed without a file are matched by magic.
+const SYSTEMS = {
+  a78: { glue: "libfuturo-a7800.mjs", audioRate: 48000, magic: "ATARI7800", magicOffset: 1 },
+};
 const LF_UNSUPPORTED = 2;
 const LF_LIMIT_EXCEEDED = 3;
 
 function playerError(code, detail) {
   return Object.assign(new Error(detail ?? code), { code, detail });
 }
+
+const hasMagic = (bytes, system) => [...system.magic].every(
+  (letter, at) => bytes[system.magicOffset + at] === letter.charCodeAt(0));
+
+// The core refuses PAL; this only names the reason (A78 header byte 57, bit 0).
+const unsupportedReason = bytes => (bytes[57] & 1) !== 0
+  ? "PAL cartridges are not supported"
+  : "this cartridge type is not supported";
 
 export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = {}) {
   if (globalThis.isSecureContext !== true) {
@@ -27,6 +38,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   let core = null;
   let content = null;
   let image = null;
+  let pixelAspect = null; // { num, den }, width to height, from the core
   let frameRequest = 0;
   let frameMs = 0;
   let lastTime = null;
@@ -46,13 +58,14 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     emit();
   };
 
-  function loadCore() {
+  // One system today; a second needs its own cached module here.
+  function loadCore(system) {
     corePromise ??= (async () => {
-      const glue = await import(new URL(SYSTEM.glue, base).href);
+      const glue = await import(new URL(system.glue, base).href);
       const module = await glue.default({
         locateFile: name => new URL(name, base).href,
       });
-      if (module._lfweb_create() !== 0 || module._lfweb_audio_rate() !== SYSTEM.audioRate) {
+      if (module._lfweb_create() !== 0 || module._lfweb_audio_rate() !== system.audioRate) {
         throw new Error("core profile mismatch");
       }
       return module;
@@ -67,7 +80,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   function openAudio() {
     if (audio === null) {
       try {
-        const context = new AudioContext({ sampleRate: SYSTEM.audioRate });
+        const context = new AudioContext({ sampleRate: SYSTEMS.a78.audioRate });
         const opened = { context, node: null };
         context.onstatechange = () => { if (!destroyed) emit(); };
         opened.ready = context.audioWorklet
@@ -187,8 +200,11 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
       setState("error", { code, detail });
       throw playerError(code, detail);
     };
-    const size = source instanceof Uint8Array ? source.byteLength : source.size;
+    const raw = source instanceof Uint8Array;
+    const size = raw ? source.byteLength : source.size;
     if (size > MAX_CONTENT_BYTES) reject("unsupported", "the file is too large");
+    let system = raw ? null : SYSTEMS[source.name?.split(".").pop().toLowerCase()];
+    if (!raw && !system) reject("failed", "unreadable");
 
     let bytes;
     try {
@@ -199,9 +215,12 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
       if (current()) reject("failed", "unreadable");
       return;
     }
+    system ??= Object.values(SYSTEMS).find(entry => hasMagic(bytes, entry));
+    if (!current()) return;
+    if (!system || !hasMagic(bytes, system)) reject("failed", "unreadable");
     let module;
     try {
-      module = await loadCore();
+      module = await loadCore(system);
     } catch {
       if (current()) reject("failed", "startup");
       return;
@@ -212,11 +231,12 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     core = module;
     const status = insert(bytes);
     if (status === LF_LIMIT_EXCEEDED) reject("unsupported", "the file is too large");
-    if (status === LF_UNSUPPORTED) reject("unsupported", "this cartridge type is not supported");
+    if (status === LF_UNSUPPORTED) reject("unsupported", unsupportedReason(bytes));
     if (status !== 0) reject("failed", "unreadable");
 
     content = bytes;
     frameMs = (1000 * core._lfweb_fps_den()) / core._lfweb_fps_num();
+    pixelAspect = { num: core._lfweb_par_num(), den: core._lfweb_par_den() };
     canvas.width = core._lfweb_width();
     canvas.height = core._lfweb_height();
     canvas.style.imageRendering = "pixelated";

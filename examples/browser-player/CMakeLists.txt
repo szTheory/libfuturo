@@ -29,7 +29,7 @@ add_executable(libfuturo_a7800 bridge.c)
 target_link_libraries(libfuturo_a7800 PRIVATE libfuturo::web)
 target_compile_definitions(libfuturo_a7800 PRIVATE
   "LFWEB_PROFILE_ID=\"muhtari-ntsc-v2\""
-  "LFWEB_CONFIGURATION_ID=\"muhtari-ntsc-joystick-default\"")
+  "LFWEB_CONFIGURATION_ID=\"muhtari-ntsc-proline\"")
 target_compile_options(libfuturo_a7800 PRIVATE
   -Wall -Wextra -Wconversion -Wshadow -Werror)
 target_link_options(libfuturo_a7800 PRIVATE

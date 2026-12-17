@@ -737,9 +737,12 @@ foreach(_symbol IN ITEMS
   require_text("src/muhtari_adapter.c" "${_symbol}"
     "integrated API 8 adapter entry ${_symbol}")
 endforeach()
+# muhtari_probe reads only the region, so the muhtari-ntsc-proline
+# configuration can refuse a PAL cartridge; muhtari_load still validates it.
+require_text("src/muhtari_adapter.c" "muhtari_probe("
+  "API 8 PAL refusal probe")
 file(READ "${_project_root}/src/muhtari_adapter.c" _muhtari_adapter)
 foreach(_symbol IN ITEMS
-    "muhtari_probe("
     "muhtari_get_hsc_rom("
     "muhtari_power_cycle("
     "core_status = muhtari_set_input("

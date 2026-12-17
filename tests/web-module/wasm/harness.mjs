@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: Apache-2.0
+// Drives the built wasm bridge in Node. Run scripts/play-web.sh --build-only
+// first.
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { buildFixtures, ROOT } from "../fixtures.mjs";
+
+const glue = join(ROOT, "build/browser-player/dist/libfuturo-a7800.mjs");
+
+export const fixtures = buildFixtures();
+export const cartridge = async name => new Uint8Array(await readFile(fixtures[name]));
+
+export async function openCore() {
+  assert.ok(existsSync(glue), "run scripts/play-web.sh --build-only first");
+  const { default: create } = await import(pathToFileURL(glue).href);
+  const module = await create();
+  assert.equal(module._lfweb_create(), 0);
+
+  return {
+    module,
+    load(bytes) {
+      const pointer = module._malloc(bytes.length || 1);
+      assert.ok(pointer);
+      module.HEAPU8.set(bytes, pointer);
+      const status = module._lfweb_load(pointer, bytes.length);
+      module._free(pointer);
+      return status;
+    },
+    // Holds the buttons for some frames and returns the last picture.
+    run(buttons, frames = 3) {
+      for (let frame = 0; frame < frames; frame += 1) {
+        assert.ok(module._lfweb_advance(buttons) >= 0, `advance(${buttons}) failed`);
+      }
+      const start = module._lfweb_video();
+      const bytes = module._lfweb_width() * module._lfweb_height() * 4;
+      return Buffer.from(module.HEAPU8.slice(start, start + bytes));
+    },
+  };
+}

@@ -14,20 +14,25 @@ import { buildFixtures, ROOT } from "../fixtures.mjs";
 const COMMIT = "9a16023de2c5445653d877c4af3ca4ed051c451b";
 const FRAMES = 120;
 const BUTTON_1 = 1 << 0;
+const BUTTON_2 = 1 << 1;
 const UP = 1 << 4;
 const DOWN = 1 << 5;
 const LEFT = 1 << 6;
 const RIGHT = 1 << 7;
+const RESET = 1 << 16;
+const SELECT = 1 << 17;
 
 // Ten frames per step, repeating.
-const STEPS = [0, BUTTON_1, 0, UP, DOWN, LEFT, RIGHT, UP | BUTTON_1, 0, RIGHT, BUTTON_1, 0];
+const STEPS = [0, BUTTON_1, BUTTON_2, UP, DOWN, LEFT, RIGHT, UP | BUTTON_1,
+  RESET, SELECT, BUTTON_1 | BUTTON_2, 0];
 const script = Array.from({ length: FRAMES }, (_, frame) => STEPS[Math.floor(frame / 10) % STEPS.length]);
 
 const source = join(ROOT, "build/browser-player/lib/_deps/muhtari-src");
 const glue = join(ROOT, "build/browser-player/dist/libfuturo-a7800.mjs");
 const work = join(ROOT, "build/browser-player/parity");
 
-test("wasm picture and PCM match the native build for every frame", async () => {
+for (const name of ["input", "twoButton"]) {
+test(`wasm picture and PCM match the native build for every frame (${name})`, async () => {
   assert.ok(existsSync(glue), "run scripts/play-web.sh --build-only first");
   const head = execFileSync("git", ["-C", source, "rev-parse", "HEAD"]).toString().trim();
   assert.equal(head, COMMIT, "the fetched core is not Muhtari 0.18.2");
@@ -43,13 +48,13 @@ test("wasm picture and PCM match the native build for every frame", async () => 
   const words = Buffer.alloc(FRAMES * 4);
   script.forEach((buttons, frame) => words.writeUInt32LE(buttons, frame * 4));
   await writeFile(join(work, "script.bin"), words);
-  run(join(work, "dump"), [fixtures.input, join(work, "script.bin"), join(work, "native.bin")]);
+  run(join(work, "dump"), [fixtures[name], join(work, "script.bin"), join(work, "native.bin")]);
   const native = await readFile(join(work, "native.bin"));
 
   const { default: create } = await import(pathToFileURL(glue).href);
   const core = await create();
   assert.equal(core._lfweb_create(), 0);
-  const content = await readFile(fixtures.input);
+  const content = await readFile(fixtures[name]);
   const pointer = core._malloc(content.length);
   core.HEAPU8.set(content, pointer);
   assert.equal(core._lfweb_load(pointer, content.length), 0);
@@ -79,7 +84,9 @@ test("wasm picture and PCM match the native build for every frame", async () => 
     pictures.add(picture.toString("base64"));
   }
   assert.equal(at, native.length, "the native dump holds more frames than were compared");
-  assert.ok(audible, "the native dump is silent");
+  // The two button cartridge plays no tone.
+  assert.equal(audible, name === "input", "unexpected silence or sound");
   assert.ok(pictures.size > 1, "the native dump never changes its picture");
   core._lfweb_destroy();
 });
+}

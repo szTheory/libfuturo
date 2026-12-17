@@ -29,7 +29,9 @@ typedef struct lf_nesturbator_state lf_nesturbator_state;
 typedef enum lf_muhtari_configuration {
   LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT = 0,
   LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC = 1,
-  LF_MUHTARI_CONFIGURATION_PAL_JOYSTICK_DEFAULT = 2
+  LF_MUHTARI_CONFIGURATION_PAL_JOYSTICK_DEFAULT = 2,
+  /* API 8 NTSC only: two-button ProLine pads and the console switches. */
+  LF_MUHTARI_CONFIGURATION_PROLINE = 3
 } lf_muhtari_configuration;
 
 #if !defined(LF_WEB_BUILD)

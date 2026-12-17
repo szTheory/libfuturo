@@ -189,6 +189,14 @@ EMSCRIPTEN_KEEPALIVE uint32_t lfweb_fps_den(void) {
   return lfweb_profile.frame_rate_denominator;
 }
 
+EMSCRIPTEN_KEEPALIVE uint32_t lfweb_par_num(void) {
+  return lfweb_profile.pixel_aspect_numerator;
+}
+
+EMSCRIPTEN_KEEPALIVE uint32_t lfweb_par_den(void) {
+  return lfweb_profile.pixel_aspect_denominator;
+}
+
 EMSCRIPTEN_KEEPALIVE uint32_t lfweb_audio_rate(void) {
   return lfweb_profile.audio_rate_numerator;
 }

@@ -36,6 +36,7 @@
 #define LF_MUHTARI_INPUT_MASK UINT32_C(0x0001F3F3)
 #endif
 #define LF_MUHTARI_DIAGNOSTIC_INPUT_MASK UINT32_C(0x000000F1)
+#define LF_MUHTARI_PROLINE_INPUT_MASK UINT32_C(0x0003F3F3)
 #define LF_MUHTARI_BATTERY_EXTENT ((size_t)34816U)
 #define LF_MUHTARI_BATTERY_LAYOUT_VERSION 1U
 /* API 8 pin. The core's state envelope starts with an 8-byte magic followed by
@@ -98,6 +99,7 @@ enum {
 static const char k_profile_id[] = "muhtari-ntsc-v2";
 static const char k_pal_profile_id[] = "muhtari-pal-v1";
 static const char k_pal_configuration_id[] = "muhtari-pal-joystick-default";
+static const char k_proline_configuration_id[] = "muhtari-ntsc-proline";
 #else
 static const char k_profile_id[] = "muhtari-ntsc-v1";
 #endif
@@ -237,6 +239,12 @@ lf_status lf_muhtari_resolve_configuration(
     *out = LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC;
     return LF_OK;
   }
+#if LF_MUHTARI_API_REVISION == 8
+  if (strcmp(configuration_id, k_proline_configuration_id) == 0) {
+    *out = LF_MUHTARI_CONFIGURATION_PROLINE;
+    return LF_OK;
+  }
+#endif
   return LF_UNSUPPORTED;
 }
 
@@ -245,6 +253,10 @@ static const char *configuration_id_for(
   switch (configuration) {
     case LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC:
       return k_battery_configuration_id;
+#if LF_MUHTARI_API_REVISION == 8
+    case LF_MUHTARI_CONFIGURATION_PROLINE:
+      return k_proline_configuration_id;
+#endif
     case LF_MUHTARI_CONFIGURATION_PAL_JOYSTICK_DEFAULT:
 #if LF_MUHTARI_API_REVISION == 8
       return k_pal_configuration_id;
@@ -261,6 +273,9 @@ static uint32_t muhtari_logical_input_mask(
     lf_muhtari_profile profile, lf_muhtari_configuration configuration) {
   if (configuration == LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC) {
     return LF_MUHTARI_DIAGNOSTIC_INPUT_MASK;
+  }
+  if (configuration == LF_MUHTARI_CONFIGURATION_PROLINE) {
+    return LF_MUHTARI_PROLINE_INPUT_MASK;
   }
 
   uint32_t input_mask = LF_MUHTARI_INPUT_MASK;
@@ -335,6 +350,8 @@ static int info_matches_profile(const muhtari_info *info,
          info->height == profile_video_height(profile) &&
          info->fps_num == (is_pal ? 3546894U : 39375000U) &&
          info->fps_den == (is_pal ? 71051U : 656711U) &&
+         info->par_num == (is_pal ? 1843750U : 6U) &&
+         info->par_den == (is_pal ? 1773447U : 7U) &&
          info->sample_rate_num == 48000U && info->sample_rate_den == 1U &&
          info->max_audio_samples == profile_max_audio_samples(profile);
 }
@@ -399,6 +416,8 @@ static void fill_profile(lf_profile *out, const muhtari_versions *versions,
       .effective_configuration_id = configuration_id_for(configuration),
       .frame_rate_numerator = is_pal ? 3546894U : 39375000U,
       .frame_rate_denominator = is_pal ? 71051U : 656711U,
+      .pixel_aspect_numerator = is_pal ? 1843750U : 6U,
+      .pixel_aspect_denominator = is_pal ? 1773447U : 7U,
   };
 }
 
@@ -637,6 +656,22 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
   }
 #endif
   media.expansion = MUHTARI_EXPANSION_OFF;
+#if LF_MUHTARI_API_REVISION == 8
+  if (configuration == LF_MUHTARI_CONFIGURATION_PROLINE) {
+    /* The NTSC region above overrides the cartridge's, so a PAL image would
+       load and run wrong. Other probe failures are left to the load. */
+    muhtari_cart_info cart;
+    memset(&cart, 0, sizeof(cart));
+    cart.size = (uint32_t)sizeof(cart);
+    if (muhtari_probe(request->content_data, request->content_size_bytes,
+                      &cart) == MUHTARI_STATUS_OK &&
+        cart.region == MUHTARI_REGION_PAL) {
+      return LF_UNSUPPORTED;
+    }
+    media.port[0] = MUHTARI_PORT_PROLINE;
+    media.port[1] = MUHTARI_PORT_PROLINE;
+  }
+#endif
   core_status = muhtari_load(state->core, &media);
   if (core_status != MUHTARI_STATUS_OK) {
     return map_core_status(core_status);
@@ -711,6 +746,11 @@ static muhtari_input_ex make_core_input(
     input.port[0].device = MUHTARI_PORT_PROLINE;
     input.port[1].device = MUHTARI_PORT_PROLINE;
   }
+#else
+  if (configuration == LF_MUHTARI_CONFIGURATION_PROLINE) {
+    input.port[0].device = MUHTARI_PORT_PROLINE;
+    input.port[1].device = MUHTARI_PORT_PROLINE;
+  }
 #endif
   for (size_t port = 0U; port < 2U; ++port) {
     const uint32_t shift = (uint32_t)(port * 8U);
@@ -746,6 +786,14 @@ static muhtari_input_ex make_core_input(
   }
 #else
   (void)profile;
+  if (configuration == LF_MUHTARI_CONFIGURATION_PROLINE) {
+    if ((buttons & LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_RESET) != 0U) {
+      input.switches |= MUHTARI_SWITCH_RESET;
+    }
+    if ((buttons & LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT) != 0U) {
+      input.switches |= MUHTARI_SWITCH_SELECT;
+    }
+  }
 #endif
   return input;
 }

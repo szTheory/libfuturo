@@ -185,6 +185,42 @@ capacity returns `LF_BUFFER_TOO_SMALL`; allocation refusal returns
 advance the guest. The accepted in-process core remains trusted and can affect
 its host if it fails.
 
+## API 8 `muhtari-ntsc-proline` play configuration
+
+`muhtari-ntsc-proline` is an additional configuration of the API 8
+`muhtari-ntsc-v2` profile, used by the browser player. It selects two-button
+ProLine pads on both ports with no BIOS, HSC off and expansion off. Its input
+mask is `0x0003F3F3`: the joystick and both buttons for each port, console
+Reset at bit 16 and console Select at bit 17. In-memory media and snapshots
+are `LF_UNSUPPORTED`. The other configurations and their masks are unchanged,
+and it is not the NULL selector.
+
+Before loading, the adapter reads the cartridge's region with `muhtari_probe`
+and returns `LF_UNSUPPORTED` for PAL, because this profile would otherwise run
+a PAL cartridge with NTSC timing. `muhtari_load` still validates the content.
+
+Only the browser player, built with `LIBFUTURO_WEB_PLAYER_CORE=ON`, is on
+Muhtari 0.18.2 (commit `9a16023de2c5445653d877c4af3ca4ed051c451b`, behavior
+revision 9). Native builds, the macOS player and the other web routes keep the
+pins described in this file.
+
+### Pixel aspect
+
+The profile reports the core's figure: 6:7 (width to height) for NTSC.
+`muhtari-pal-v1` reports the core's 1843750:1773447, which has not been checked
+against a primary source.
+
+NTSC 6:7 is VERIFIED. MARIA runs at 7.16 MHz, half the 14.318180 MHz crystal
+on Atari's
+[7800 schematic](https://archive.org/details/7800_NTSC_Schematic_Diagram_1984_U),
+and one 320-mode pixel lasts one such cycle (Atari's
+[7800 Software Guide](https://archive.org/details/7800_Software_Guide_1987_U),
+Appendix 4: 160 double-width pixels in 320 cycles). NTSC square pixels are
+sampled at 12.2727 MHz on 525 interlaced lines
+([TI TVP5146 data manual](https://www.ti.com/lit/ds/symlink/tvp5146.pdf),
+Table 2-2), so at half that, 135/22 MHz, on the console's progressive field.
+The ratio is (135/22) / (315/44) = 6/7.
+
 ## API 8 `muhtari-pal-v1` qualification
 
 The PAL profile uses released Muhtari v0.18.1 at source commit

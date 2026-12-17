@@ -13,10 +13,38 @@
 #include "palette.h"
 
 #define PROFILE_ID "muhtari-ntsc-v2"
-#define CONFIGURATION_ID "muhtari-ntsc-joystick-default"
+#define CONFIGURATION_ID "muhtari-ntsc-proline"
 
 static int fail(const char *what) {
   fprintf(stderr, "dump: %s failed\n", what);
+  return 1;
+}
+
+/* What the profiles declare natively: the player's inputs and each pixel
+ * aspect, and none where a profile has none. */
+static int profiles_declare(void) {
+  static const struct {
+    const char *profile;
+    const char *configuration;
+    uint32_t input_mask, numerator, denominator;
+  } expected[] = {
+      {PROFILE_ID, CONFIGURATION_ID, 0x0003F3F3U, 6U, 7U},
+      {"muhtari-pal-v1", "muhtari-pal-joystick-default", 0x0000F1F1U,
+       1843750U, 1773447U},
+      {"synthetic-v1", NULL, 0x00000003U, 0U, 0U},
+  };
+  for (size_t at = 0U; at < sizeof(expected) / sizeof(expected[0]); ++at) {
+    lf_profile profile = {.struct_size = sizeof(profile)};
+    if (lf_get_profile(expected[at].profile, expected[at].configuration,
+                       &profile) != LF_OK ||
+        profile.input_mask != expected[at].input_mask ||
+        profile.pixel_aspect_numerator != expected[at].numerator ||
+        profile.pixel_aspect_denominator != expected[at].denominator) {
+      fprintf(stderr, "dump: %s declares something else\n",
+              expected[at].profile);
+      return 0;
+    }
+  }
   return 1;
 }
 
@@ -33,6 +61,9 @@ int main(int argc, char **argv) {
 
   if (argc != 4) {
     return fail("usage");
+  }
+  if (!profiles_declare()) {
+    return fail("profile");
   }
   cartridge = fopen(argv[1], "rb");
   script = fopen(argv[2], "rb");
