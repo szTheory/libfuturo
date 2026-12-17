@@ -468,17 +468,15 @@ async function pageChecks(url) {
 async function blockedSoundCheck(url) {
   const player = await openPlayer(url, { autoplay: false });
   await player.choose(fixtures.input);
-  await waitFor(async () => (await player.status()).startsWith("Playing"), "Playing");
-  if (await player.status() !== "Playing without sound. Select Turn on sound.") {
-    notRun("blocked sound shows Turn on sound", "this Chrome allowed sound without a gesture");
-  } else {
-    await check("blocked sound: the game runs and Turn on sound starts it", async () => {
-      await player.click("#sound");
-      await player.says("Playing input.a78.");
-      assert.ok(await player.page.evaluate("document.querySelector('#sound').hidden"));
-      await waitFor(() => player.page.evaluate("__audio.report?.received > 0"), "PCM");
-    });
-  }
+  await check("blocked sound: the game runs and Turn on sound starts it", async () => {
+    // Blocked sound is reported up to 250 ms after "Playing", so wait for it.
+    await waitFor(async () => await player.status() === "Playing without sound. Select Turn on sound.",
+      "the blocked-sound status", 5000);
+    await player.click("#sound");
+    await player.says("Playing input.a78.");
+    assert.ok(await player.page.evaluate("document.querySelector('#sound').hidden"));
+    await waitFor(() => player.page.evaluate("__audio.report?.received > 0"), "PCM");
+  });
   await player.close();
 }
 
