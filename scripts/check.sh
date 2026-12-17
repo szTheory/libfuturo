@@ -997,7 +997,7 @@ cogmaster_gg_reference|cogmaster_gg_reference: fixture bytes=16384 cart=6/11/1 i
 cogmaster_battery_reference|cogmaster_battery_reference: fixture_bytes=65536 sha256=bebe7dd486c9e0f4c903d0f2b83ddba312b5bf8c1ef1d199d372e50f4845c7fb sha1=d9f9fbc463a136cdd5349da772abd0b4347787cb board=2 persistence=2 geometry=1 extent=32768
 cogmaster_battery_contract|cogmaster_battery_contract: classified-copy-import=pass unknown-media-refusal=pass guard-and-continuation=pass
 cogmaster_battery_source|cogmaster_battery_source_save_restart: fixture_sha256=bebe7dd486c9e0f4c903d0f2b83ddba312b5bf8c1ef1d199d372e50f4845c7fb children=5 unique_pids=pass import_diverged=pass no_import=pass partial_stage=97 preserved_bytes=32768 recovery=pass
-genewhip_source|1..226
+genewhip_source|1..228
 genewhip_source|# genewhip_source_h32: fields=2 native_width=256 public=320x224 active=pinned sidebands=black mutations=detected result=pass
 genewhip_reference|1..146
 genewhip_reference|# genewhip_reference_h32: ports=2 fields=2 width=256 active=pinned edges=pinned nonuniform=yes result=pass
@@ -1005,7 +1005,7 @@ genewhip_reference|# genewhip_reference_sram: fixture=sha256:4087e3a1063bc4d89d8
 genewhip_sram_contract|# genewhip_sram_contract: config=explicit extent=8192 slot=genewhip-sram8k-v1 import=pre-advance generation=0,1,stable refusals=preserved result=pass
 genewhip_sram_source|genewhip_sram_source: fixture=sha256:4087e3a1063bc4d89d8460813cb76f7de7471e6afda5d0b8d71a87507134d243 bytes=8192 children=A,B,C,no-import,wrong-rom,linear-record unique-pids=pass records=exact-full-length-and-digests continuation=0001,0002,0003 wrong-rom=pre-import-refusal linear-record=unsupported result=pass
 genewhip_output_faults|1..25
-genewhip_relocated|genewhip_relocated: package=relocated profile=genewhip-ntsc-v1 assertions=226 h32=verified sram=verified denial=verified mutations=archive,qualification,notice,target private-seam=absent result=pass
+genewhip_relocated|genewhip_relocated: package=relocated profile=genewhip-ntsc-v1 assertions=228 h32=verified sram=verified denial=verified mutations=archive,qualification,notice,target private-seam=absent result=pass
 cogmaster_sms_source|cogmaster_sms: frames=14 video=256x192 audio=11214 samples pixel_left=ff0000 pixel_right=00ff00 result=pass
 cogmaster_sms_reference|cogmaster_sms_reference: frames=14 display=1 audio=11214 pixels=(000f,00f0)
 cogmaster_sms_oracle_controls|cogmaster_sms: video,PCM,input oracle mutations isolated result=pass

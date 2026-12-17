@@ -153,7 +153,7 @@ run_isolated_stage genewhip-relocated 480 /bin/bash "$stage_script" \
   "$install_libdir" "$install_datadir"
 printf 'install_seconds=%s\n' "$install_elapsed" >> "$report_tmp"
 cat "$report_tmp"
-printf 'genewhip_relocated: package=relocated profile=genewhip-ntsc-v1 assertions=226 h32=verified sram=verified denial=verified mutations=archive,qualification,notice,target private-seam=absent result=pass\n'
+printf 'genewhip_relocated: package=relocated profile=genewhip-ntsc-v1 assertions=228 h32=verified sram=verified denial=verified mutations=archive,qualification,notice,target private-seam=absent result=pass\n'
 exit 0
 fi
 

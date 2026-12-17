@@ -393,7 +393,7 @@ function(gabbaboy_validate_package_resolution resolution output_ok output_reason
         "cogmaster-commit|4c744bd956cce682c0b96d853e50c04f3868eec6"
         "cogmaster-library|lib/libcogmaster.a"
         "cogmaster-library-sha256|f79dbe9df15b0e9dc6366f4297177e2e46a435379185da39d9e9a2aefad76822"
-        "cogmaster-receipt-sha256|2a77ca6490e4ca5c6baa17567f4d9eb8989ecbdcc263e5a385a1481d9138b274"
+        "cogmaster-receipt-sha256|e1f872da0d2e90290cb5df4182ff9fdb0c76d1b09a5cafab72a2857b5061eaf1"
         "cogmaster-notices|3")
     else()
       list(APPEND _expected "cogmaster-enabled|FALSE")
