@@ -19,8 +19,8 @@ others are opt-in through CMake flags.
 | --- | --- | --- | --- |
 | `synthetic-v1` | Conformance fixture, no console | default | macOS arm64 |
 | Nesturbator (experimental) | NES | default | macOS arm64 |
-| Muhtari NTSC | Atari 7800 | `-DLIBFUTURO_ENABLE_MUHTARI=ON` | macOS arm64; see the [browser-host guide](docs/browser-host.md) for the browser route |
-| Muhtari PAL | Atari 7800 | `-DLIBFUTURO_ENABLE_MUHTARI=ON -DLIBFUTURO_MUHTARI_API_REVISION=8` | macOS arm64; see the [browser-host guide](docs/browser-host.md) for the browser route |
+| Muhtari NTSC | Atari 7800 | `-DLIBFUTURO_ENABLE_MUHTARI=ON` | macOS arm64; browser route described below |
+| Muhtari PAL | Atari 7800 | `-DLIBFUTURO_ENABLE_MUHTARI=ON -DLIBFUTURO_MUHTARI_API_REVISION=8` | macOS arm64; browser route described below |
 | GabbaBoy | Game Boy (DMG) | `-DLIBFUTURO_ENABLE_GABBABOY=ON` | macOS arm64 |
 | [Cogmaster](docs/cogmaster-profile.md) | Master System and Game Gear | `-DLIBFUTURO_ENABLE_COGMASTER=ON` | macOS arm64 |
 | [Genewhip](docs/genewhip-profile.md) | Genesis | `-DLIBFUTURO_ENABLE_GENEWHIP=ON` | macOS arm64 |
