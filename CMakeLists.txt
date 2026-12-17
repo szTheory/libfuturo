@@ -27,12 +27,12 @@ option(LIBFUTURO_BUILD_WEB
 # boundary check requires the browser cache to carry no Nesturbator reference.
 if(NOT LIBFUTURO_BUILD_WEB)
   option(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE
-    "Use the exact Nesturbator v0.1.33 macOS arm64 release package experimentally" OFF)
+    "Use the exact Nesturbator v0.1.35 macOS arm64 release package experimentally" OFF)
   set(LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE "" CACHE FILEPATH
-    "Exact Nesturbator v0.1.33 macOS arm64 release ZIP")
+    "Exact Nesturbator v0.1.35 macOS arm64 release ZIP")
   # FILEPATH cache conversion can open a FIFO before the bounded receipt reader.
   set(LIBFUTURO_NESTURBATOR_PACKAGE_RECEIPT "" CACHE STRING
-    "Paired immutable Nesturbator v0.1.33 provider release receipt")
+    "Paired immutable Nesturbator v0.1.35 provider release receipt")
 endif()
 
 if(LIBFUTURO_ENABLE_TWENTYSIXHUNDO OR LIBFUTURO_ENABLE_COLECOLOCO)
@@ -886,7 +886,7 @@ if(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE)
     message(STATUS
       "libfuturo combined experimental package: Nesturbator ${LIBFUTURO_NESTURBATOR_PACKAGE_VERSION}, Muhtari API ${_muhtari_verified_api_revision}, GabbaBoy ${_gabbaboy_verified_version}")
     message(STATUS
-      "Nesturbator v0.1.33 release receipt: ${LIBFUTURO_NESTURBATOR_RECEIPT_SHA256}; formal NES support remains unqualified")
+      "Nesturbator v0.1.35 release receipt: ${LIBFUTURO_NESTURBATOR_RECEIPT_SHA256}; formal NES support remains unqualified")
     return()
   endif()
 
@@ -993,7 +993,7 @@ if(LIBFUTURO_NESTURBATOR_EXPERIMENTAL_PACKAGE)
   message(STATUS
     "libfuturo experimental Nesturbator package: v${LIBFUTURO_NESTURBATOR_PACKAGE_VERSION} profile=${LIBFUTURO_NESTURBATOR_PROFILE_ID} source=${LIBFUTURO_NESTURBATOR_SOURCE_REVISION}")
   message(STATUS
-    "Nesturbator v0.1.33 release receipt: ${LIBFUTURO_NESTURBATOR_RECEIPT_SHA256}; formal NES support remains unqualified")
+    "Nesturbator v0.1.35 release receipt: ${LIBFUTURO_NESTURBATOR_RECEIPT_SHA256}; formal NES support remains unqualified")
   return()
 endif()
 

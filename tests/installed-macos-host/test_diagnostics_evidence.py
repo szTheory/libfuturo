@@ -19,7 +19,7 @@ import diagnostics_evidence as de
 
 STARTED = "2026-12-09T10:00:00-08:00"
 ENDED = "2026-12-09T10:00:05-08:00"
-PROFILE = "Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.33"
+PROFILE = "Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.35"
 CONTENT_SHA = "a" * 64
 WIDTH = 4
 HEIGHT = 3

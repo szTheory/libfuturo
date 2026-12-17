@@ -4,13 +4,13 @@
 
 include("${CMAKE_CURRENT_LIST_DIR}/NesturbatorReleaseReceipt.cmake")
 
-set(_nesturbator_package_version "0.1.33")
+set(_nesturbator_package_version "0.1.35")
 set(_nesturbator_package_source_revision
-  "08333b81439d586cb9ca24863fcd955123831d1f")
+  "4053e59bc654997383844dc7b9de39436123d7bb")
 set(_nesturbator_package_archive_name
-  "nesturbator-0.1.33-library-macos-arm64.zip")
+  "nesturbator-0.1.35-library-macos-arm64.zip")
 set(_nesturbator_package_archive_sha256
-  "cca9cef4a904ffeef43a6558dff3fa4ecd5704fa91ca0f150bef91f1dff6dfb3")
+  "281728b16b7cc541bf022307d580cb4629491502c3017e0d8c785ba4bb9fb0e2")
 set(_nesturbator_package_profile_id "nesturbator-ntsc-v1")
 
 function(_lf_nesturbator_package_fail message_text)
@@ -47,7 +47,7 @@ if(NOT _nesturbator_archive_name STREQUAL _nesturbator_package_archive_name)
     "archive name differs from the selected release asset")
 endif()
 file(SIZE "${LIBFUTURO_NESTURBATOR_PACKAGE_ARCHIVE}" _nesturbator_archive_size)
-if(NOT _nesturbator_archive_size EQUAL 147080)
+if(NOT _nesturbator_archive_size EQUAL 147087)
   _lf_nesturbator_package_fail(
     "archive byte length differs from the selected release asset")
 endif()
@@ -116,7 +116,7 @@ set(LIBFUTURO_NESTURBATOR_RECEIPT_RELATIVE_PATH
   "${CMAKE_INSTALL_DATADIR}/libfuturo/nesturbator/provider-ntsc-release.json")
 
 set(_nesturbator_package_root
-  "${CMAKE_BINARY_DIR}/_libfuturo_nesturbator_v0.1.33")
+  "${CMAKE_BINARY_DIR}/_libfuturo_nesturbator_v0.1.35")
 if(EXISTS "${_nesturbator_package_root}")
   _lf_nesturbator_package_fail(
     "the extraction directory already exists; configure with a fresh build directory")
@@ -255,12 +255,12 @@ if(NOT _nesturbator_header_identity_text MATCHES
    NOT _nesturbator_header_identity_text MATCHES
    "NESTURBATOR_VERSION_MINOR 1" OR
    NOT _nesturbator_header_identity_text MATCHES
-   "NESTURBATOR_VERSION_PATCH 33" OR
+   "NESTURBATOR_VERSION_PATCH 35" OR
    NOT _nesturbator_header_identity_text MATCHES
    "NESTURBATOR_ABI_VERSION 1" OR
    NOT _nesturbator_header_identity_text MATCHES
    "NESTURBATOR_BEHAVIOUR_REVISION 26")
-  _lf_nesturbator_package_fail("public header identity differs from v0.1.33")
+  _lf_nesturbator_package_fail("public header identity differs from v0.1.35")
 endif()
 
 find_program(_nesturbator_bash NAMES bash REQUIRED)

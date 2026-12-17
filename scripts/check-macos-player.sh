@@ -89,10 +89,10 @@ check_docs() {
   require_doc_text './scripts/check-macos-player.sh --build'
   require_doc_text 'LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1'
   require_doc_text 'LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL=1'
-  require_doc_text 'Nesturbator v0.1.33'
-  require_doc_text 'cca9cef4a904ffeef43a6558dff3fa4ecd5704fa91ca0f150bef91f1dff6dfb3'
-  require_doc_text '08333b81439d586cb9ca24863fcd955123831d1f'
-  require_doc_text '9c6cbd5d0dcf6d166a3884e6ed1c29a47b255c8719d955d18ab90c81dd78d80a'
+  require_doc_text 'Nesturbator v0.1.35'
+  require_doc_text '281728b16b7cc541bf022307d580cb4629491502c3017e0d8c785ba4bb9fb0e2'
+  require_doc_text '4053e59bc654997383844dc7b9de39436123d7bb'
+  require_doc_text '901c2bfe742436f3657ae2404e509937933b0677449d2ba1f6ec09b6eb730e3b'
   require_doc_text 'nesturbator-ntsc-v1'
   require_doc_text 'up to 64 MiB'
   require_doc_text 'nominal 60/1-Hz presentation pacing'
@@ -920,10 +920,10 @@ spec.loader.exec_module(module)
 definition = module.load_definition(definition_path)
 consumer = None
 release = {
-    "package_asset_sha256": "cca9cef4a904ffeef43a6558dff3fa4ecd5704fa91ca0f150bef91f1dff6dfb3",
-    "receipt_sha256": "9c6cbd5d0dcf6d166a3884e6ed1c29a47b255c8719d955d18ab90c81dd78d80a",
-    "release_tag": "v0.1.33",
-    "core_build_id": "nesturbator-08333b81439d586cb9ca24863fcd955123831d1f",
+    "package_asset_sha256": "281728b16b7cc541bf022307d580cb4629491502c3017e0d8c785ba4bb9fb0e2",
+    "receipt_sha256": "901c2bfe742436f3657ae2404e509937933b0677449d2ba1f6ec09b6eb730e3b",
+    "release_tag": "v0.1.35",
+    "core_build_id": "nesturbator-4053e59bc654997383844dc7b9de39436123d7bb",
     "profile_id": "nesturbator-ntsc-v1",
 }
 try:
@@ -1111,7 +1111,7 @@ build_experimental_nes_player() {
   command -v curl >/dev/null 2>&1 || fail "curl is unavailable"
   local clang_path sdk_path archive_name archive_sha archive_url archive
   local receipt_name receipt_sha receipt_url receipt archive_source receipt_source
-  local archive_bytes=147080 receipt_bytes=78163
+  local archive_bytes=147087 receipt_bytes=76529
   local fixture fixture_log fixture_digest dmg_fixture dmg_log cgb_fixture
   local stop_fixture audio_fixture consumer_build app_bundle product_only_app resolved
   local consumer_log package_smoke_log boundary_log product_launch_log
@@ -1119,12 +1119,12 @@ build_experimental_nes_player() {
   sdk_path="$(xcrun --show-sdk-path)"
   [[ -x "$clang_path" && -d "$sdk_path" ]] ||
     fail "the selected Apple clang or macOS SDK is unavailable"
-  archive_name='nesturbator-0.1.33-library-macos-arm64.zip'
-  archive_sha='cca9cef4a904ffeef43a6558dff3fa4ecd5704fa91ca0f150bef91f1dff6dfb3'
-  archive_url="https://github.com/szTheory/nesturbator/releases/download/v0.1.33/${archive_name}"
+  archive_name='nesturbator-0.1.35-library-macos-arm64.zip'
+  archive_sha='281728b16b7cc541bf022307d580cb4629491502c3017e0d8c785ba4bb9fb0e2'
+  archive_url="https://github.com/szTheory/nesturbator/releases/download/v0.1.35/${archive_name}"
   receipt_name='provider-ntsc-release.json'
-  receipt_sha='9c6cbd5d0dcf6d166a3884e6ed1c29a47b255c8719d955d18ab90c81dd78d80a'
-  receipt_url='https://github.com/szTheory/nesturbator/releases/download/v0.1.33/provider-ntsc-release.json'
+  receipt_sha='901c2bfe742436f3657ae2404e509937933b0677449d2ba1f6ec09b6eb730e3b'
+  receipt_url='https://github.com/szTheory/nesturbator/releases/download/v0.1.35/provider-ntsc-release.json'
   NES_PACKAGE_SCRATCH_DIR="$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-nes.XXXXXX")" ||
     fail "could not create task-owned package scratch"
   trap 'if [[ -n "${NES_PACKAGE_SCRATCH_DIR:-}" ]]; then rm -rf -- "$NES_PACKAGE_SCRATCH_DIR"; fi' EXIT
@@ -1164,11 +1164,11 @@ build_experimental_nes_player() {
     "$ROOT_DIR"/build/macos-player-nes-sdk) ;;
     *) fail "refusing to clear package scratch outside the experimental SDK build directory" ;;
   esac
-  if [[ -L "$NES_SDK_BUILD/_libfuturo_nesturbator_v0.1.33" ||
+  if [[ -L "$NES_SDK_BUILD/_libfuturo_nesturbator_v0.1.35" ||
         -L "$NES_SDK_BUILD/$archive_name" ]]; then
     fail "refusing to clear symlinked experimental package scratch"
   fi
-  rm -rf -- "$NES_SDK_BUILD/_libfuturo_nesturbator_v0.1.33"
+  rm -rf -- "$NES_SDK_BUILD/_libfuturo_nesturbator_v0.1.35"
   rm -f -- "$NES_SDK_BUILD/$archive_name" \
     "$NES_SDK_BUILD/provider-ntsc-release.json"
   case "$NES_PRODUCT_PREFIX" in
@@ -1331,7 +1331,7 @@ b[0x14D]=c; pathlib.Path(sys.argv[2]).write_bytes(b)' "$dmg_fixture" "$cgb_fixtu
   verify_experimental_installer_staging "$product_only_app"
   # The separate package verifier moves the prefix and denies access to the original paths.
   printf '%s\n' 'macos_player_nes_relocation_evidence: docs/nesturbator-profile.md'
-  printf '%s\n' 'macos_player_experimental_nes: package=v0.1.33 source=08333b81439d586cb9ca24863fcd955123831d1f profile=nesturbator-ntsc-v1 receipt=verified installed-prefix-consumer=pass product-only=pass controls=pass notices=exact content-free=pass tests=pass installer-staging=pass'
+  printf '%s\n' 'macos_player_experimental_nes: package=v0.1.35 source=4053e59bc654997383844dc7b9de39436123d7bb profile=nesturbator-ntsc-v1 receipt=verified installed-prefix-consumer=pass product-only=pass controls=pass notices=exact content-free=pass tests=pass installer-staging=pass'
   run_experimental_local_install
 }
 

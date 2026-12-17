@@ -7,7 +7,7 @@ Usage:
   scripts/check-nesturbator-package.sh --smoke
   scripts/check-nesturbator-package.sh --verify [--evidence PATH] [--replay-context PATH]
 
-Builds the exact Nesturbator v0.1.33 macOS arm64 release package, installs
+Builds the exact Nesturbator v0.1.35 macOS arm64 release package, installs
 LibFuturo, moves the prefix, and verifies a public consumer without repository,
 build-tree, or original-stage access. --verify adds refusal controls. Evidence
 contains identifiers and results only; the generated cartridge stays in memory.
@@ -93,16 +93,16 @@ fi
 . "$ROOT_DIR/scripts/nesturbator-package-acquisition.sh"
 . "$ROOT_DIR/tests/installed-consumer/relocate-bounded-stage.sh"
 
-EXPECTED_URL='https://github.com/szTheory/nesturbator/releases/download/v0.1.33/nesturbator-0.1.33-library-macos-arm64.zip'
-EXPECTED_ARCHIVE='nesturbator-0.1.33-library-macos-arm64.zip'
-EXPECTED_SHA256='cca9cef4a904ffeef43a6558dff3fa4ecd5704fa91ca0f150bef91f1dff6dfb3'
-EXPECTED_SOURCE='08333b81439d586cb9ca24863fcd955123831d1f'
-EXPECTED_ARCHIVE_BYTES=147080
-EXPECTED_RECEIPT_URL='https://github.com/szTheory/nesturbator/releases/download/v0.1.33/provider-ntsc-release.json'
+EXPECTED_URL='https://github.com/szTheory/nesturbator/releases/download/v0.1.35/nesturbator-0.1.35-library-macos-arm64.zip'
+EXPECTED_ARCHIVE='nesturbator-0.1.35-library-macos-arm64.zip'
+EXPECTED_SHA256='281728b16b7cc541bf022307d580cb4629491502c3017e0d8c785ba4bb9fb0e2'
+EXPECTED_SOURCE='4053e59bc654997383844dc7b9de39436123d7bb'
+EXPECTED_ARCHIVE_BYTES=147087
+EXPECTED_RECEIPT_URL='https://github.com/szTheory/nesturbator/releases/download/v0.1.35/provider-ntsc-release.json'
 EXPECTED_RECEIPT='provider-ntsc-release.json'
-EXPECTED_RECEIPT_SHA256='9c6cbd5d0dcf6d166a3884e6ed1c29a47b255c8719d955d18ab90c81dd78d80a'
-EXPECTED_RECEIPT_BYTES=78163
-EXPECTED_RELEASE_RUN=50034970773
+EXPECTED_RECEIPT_SHA256='901c2bfe742436f3657ae2404e509937933b0677449d2ba1f6ec09b6eb730e3b'
+EXPECTED_RECEIPT_BYTES=76529
+EXPECTED_RELEASE_RUN=50048965661
 # The release workflow runs from main; the tag names the resulting commit.
 EXPECTED_RELEASE_SOURCE_REF='refs/heads/main'
 EXPECTED_SIGNER_WORKFLOW='szTheory/nesturbator/.github/workflows/release.yml'
@@ -338,7 +338,7 @@ refuse_package_configuration() {
       -DLIBFUTURO_NESTURBATOR_PACKAGE_RECEIPT="$receipt" \
       -DLIBFUTURO_ENABLE_MUHTARI=OFF -DLIBFUTURO_ENABLE_GABBABOY=OFF \
       -DLIBFUTURO_BUILD_WEB=OFF -DBUILD_TESTING=OFF "$@"
-  if [[ -e "$build/_libfuturo_nesturbator_v0.1.33" || -e "$build/$EXPECTED_ARCHIVE" ]]; then
+  if [[ -e "$build/_libfuturo_nesturbator_v0.1.35" || -e "$build/$EXPECTED_ARCHIVE" ]]; then
     printf 'nesturbator exact package: %s reached archive acquisition\n' "$case_name" >&2
     return 1
   fi
@@ -447,8 +447,8 @@ wrong_source["release"]["source_commit"] = "000000000000000000000000000000000000
 cases["wrong-source"] = json.dumps(wrong_source).encode()
 wrong_package = copy.deepcopy(source)
 for asset in wrong_package["release"]["assets"]:
-    if asset["name"] == "nesturbator-0.1.33-library-macos-arm64.zip":
-        asset["name"] = "nesturbator-0.1.33-library-macos-arm64-wrong.zip"
+    if asset["name"] == "nesturbator-0.1.35-library-macos-arm64.zip":
+        asset["name"] = "nesturbator-0.1.35-library-macos-arm64-wrong.zip"
 cases["wrong-package"] = json.dumps(wrong_package).encode()
 rom_included = copy.deepcopy(source)
 rom_included["distribution"]["rom_in_component_archives"] = True
@@ -631,7 +631,7 @@ receipt_name, receipt_sha, receipt_size, run_id = sys.argv[6:10]
 release = json.loads(pathlib.Path(sys.argv[10]).read_text())
 run = json.loads((root / "release-run-api.json").read_text())
 jobs = json.loads((root / "release-jobs-api.json").read_text()).get("jobs", [])
-if release.get("tag_name") != "v0.1.33" or release.get("target_commitish") != source or \
+if release.get("tag_name") != "v0.1.35" or release.get("target_commitish") != source or \
    release.get("draft") is not False or release.get("prerelease") is not False:
     raise SystemExit("published release tag/source metadata differs")
 if release.get("immutable") is not True:
@@ -680,7 +680,7 @@ verify_public_release_metadata() {
     -H 'Accept: application/vnd.github+json' \
     -H 'X-GitHub-Api-Version: 2022-11-28' \
     ${GITHUB_API_AUTH[@]+"${GITHUB_API_AUTH[@]}"} \
-    'https://api.github.com/repos/szTheory/nesturbator/releases/tags/v0.1.33' \
+    'https://api.github.com/repos/szTheory/nesturbator/releases/tags/v0.1.35' \
     --output "$SCRATCH/release-api.json"
   run_stage release-source-run 45 curl --fail --silent --show-error --location \
     --retry 0 --connect-timeout 15 --max-time 30 \
@@ -1164,12 +1164,12 @@ evidence = {
         "receipt": provider_metadata["qualification"],
     },
     "artifact": {
-        "release": "Nesturbator v0.1.33",
-        "asset": "nesturbator-0.1.33-library-macos-arm64.zip",
+        "release": "Nesturbator v0.1.35",
+        "asset": "nesturbator-0.1.35-library-macos-arm64.zip",
         "url": os.environ["LIBFUTURO_EXPECTED_URL"],
         "sha256": os.environ["LIBFUTURO_ARCHIVE_SHA"],
         "bytes": int(os.environ["LIBFUTURO_ARCHIVE_BYTES"]),
-        "tag": "v0.1.33",
+        "tag": "v0.1.35",
         "tag_commit": os.environ["LIBFUTURO_TAG_COMMIT"],
         "tag_commit_check": "passed",
         "archive_to_source_binding": "schema-v3 provider receipt binds archive digest and release source commit",
@@ -1180,11 +1180,11 @@ evidence = {
             "bytes": int(os.environ["LIBFUTURO_RECEIPT_BYTES"]),
             "installed_path": os.environ["LIBFUTURO_RECEIPT_RELATIVE"],
             "installed_sha256": os.environ["LIBFUTURO_RECEIPT_INSTALLED_SHA"],
-            "release_source_run": 50034970773,
+            "release_source_run": 50048965661,
         },
     },
     "provider_package": {
-        "version": "0.1.33",
+        "version": "0.1.35",
         "source_revision_pin": os.environ["LIBFUTURO_TAG_COMMIT"],
         "profile_id": "nesturbator-ntsc-v1",
         "abi": int(provider_metadata["compatibility"]["abi"]),
@@ -1272,7 +1272,7 @@ evidence = {
     },
     "attestation": {
         "upstream": {
-            "release_source_run": 50034970773,
+            "release_source_run": 50048965661,
             "release_status": os.environ["LIBFUTURO_UPSTREAM_RELEASE_STATUS"],
             "run_status": os.environ["LIBFUTURO_UPSTREAM_RELEASE_RUN_STATUS"],
             "macos_arm64_build_status": os.environ["LIBFUTURO_UPSTREAM_RELEASE_BUILD_STATUS"],
@@ -1340,10 +1340,10 @@ if os.environ.get("LIBFUTURO_REPLAY_CONTEXT_PATH"):
         raise SystemExit("fixed guest replay isolation stage did not pass")
     evidence["consumer"]["replay"] = replay
     expected_release = {
-        "package_asset_sha256": "cca9cef4a904ffeef43a6558dff3fa4ecd5704fa91ca0f150bef91f1dff6dfb3",
-        "receipt_sha256": "9c6cbd5d0dcf6d166a3884e6ed1c29a47b255c8719d955d18ab90c81dd78d80a",
-        "release_tag": "v0.1.33",
-        "core_build_id": "nesturbator-08333b81439d586cb9ca24863fcd955123831d1f",
+        "package_asset_sha256": "281728b16b7cc541bf022307d580cb4629491502c3017e0d8c785ba4bb9fb0e2",
+        "receipt_sha256": "901c2bfe742436f3657ae2404e509937933b0677449d2ba1f6ec09b6eb730e3b",
+        "release_tag": "v0.1.35",
+        "core_build_id": "nesturbator-4053e59bc654997383844dc7b9de39436123d7bb",
         "profile_id": "nesturbator-ntsc-v1",
     }
     if helper.consumer_boundary_from_evidence(
@@ -1386,7 +1386,7 @@ fi
 archive_safety_check "$ARCHIVE_PARTIAL"
 mv "$ARCHIVE_PARTIAL" "$ARCHIVE_PATH"
 mv "$RECEIPT_PARTIAL" "$RECEIPT_PATH"
-tag_line=$(git ls-remote https://github.com/szTheory/nesturbator.git 'refs/tags/v0.1.33')
+tag_line=$(git ls-remote https://github.com/szTheory/nesturbator.git 'refs/tags/v0.1.35')
 tag_commit=${tag_line%%$'\t'*}
 if [[ "$tag_commit" != "$EXPECTED_SOURCE" ]]; then
   printf 'nesturbator exact package: release tag commit differs result=refused\n' >&2
@@ -1479,7 +1479,7 @@ run_stage consumer-run 60 "$SANDBOX_EXEC" -f "$PROFILE_PATH" \
 
 for marker in \
   'nesturbator_profile: id=nesturbator-ntsc-v1 core=nesturbator' \
-  'core_build_id=nesturbator-08333b81439d586cb9ca24863fcd955123831d1f' \
+  'core_build_id=nesturbator-4053e59bc654997383844dc7b9de39436123d7bb' \
   'api=1 behavior=26 config=nesturbator-default' \
   'video=RGB24/256x240 bpp=3 stride_min=768' \
   'audio=s16-native-mono/48000/1 capacity=799' \

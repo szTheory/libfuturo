@@ -14,15 +14,15 @@ Shared obligations are defined in the [native contract](contract.md):
 [LC-HOST-01](contract.md#lc-host-01). This file remains authoritative for
 Nesturbator-specific values and profile behavior.
 
-## Exact v0.1.33 release-package experiment
+## Exact v0.1.35 release-package experiment
 
 The source-based v0.1.12 profile and qualification records below remain scoped
 to that source route. A separate local macOS arm64 consumer experiment uses the
-exact Nesturbator v0.1.33 library archive
-(`cca9cef4a904ffeef43a6558dff3fa4ecd5704fa91ca0f150bef91f1dff6dfb3`), source
-commit `08333b81439d586cb9ca24863fcd955123831d1f`, and the paired
+exact Nesturbator v0.1.35 library archive
+(`281728b16b7cc541bf022307d580cb4629491502c3017e0d8c785ba4bb9fb0e2`), source
+commit `4053e59bc654997383844dc7b9de39436123d7bb`, and the paired
 `provider-ntsc-release.json` receipt
-(`9c6cbd5d0dcf6d166a3884e6ed1c29a47b255c8719d955d18ab90c81dd78d80a`). The
+(`901c2bfe742436f3657ae2404e509937933b0677449d2ba1f6ec09b6eb730e3b`). The
 receipt binds the published archive and source identity. The embedded provider
 profile still reports `candidate-only` and `release_binding=pending`. This
 remains experimental local package-consumer evidence, not formal NES support or
@@ -58,7 +58,7 @@ The package identity and relocated-consumer result are recorded in the
 private planning package-consumer record.
 It keeps the upstream workflow attestation result and local Sigstore verifier
 result in separate fields, along with package digests, profile values, and
-refusal controls. For v0.1.33 the exact relocated consumer and the windowless
+refusal controls. For v0.1.35 the exact relocated consumer and the windowless
 player checks pass locally. Native playback was not run locally and the app was
 not installed; those earlier results belong to v0.1.20. The route remains
 experimental because broad title and board compatibility is not qualified;

@@ -25,7 +25,7 @@ fixtures on macOS arm64 and makes no claim about commercial game compatibility.
 2600 and ColecoVision, with separate firmware selection for ColecoVision.
 
 An explicit macOS arm64 opt-in build also carries the experimental NES profile
-from the receipt-bound Nesturbator v0.1.33 package. LibFuturo's exact public consumer and windowless player
+from the receipt-bound Nesturbator v0.1.35 package. LibFuturo's exact public consumer and windowless player
 checks pass for this package; native playback and local install were not run on
 it. The route remains explicitly experimental because this covers only the
 generated test cartridge, not broad title or board compatibility; a
@@ -64,7 +64,7 @@ absolute home paths are not stored in the repository.
 To build and verify the experimental NES candidate, set
 `LIBFUTURO_MACOS_PLAYER_EXPERIMENTAL_NES=1` for `--build`. Add
 `LIBFUTURO_SKIP_LOCAL_PLAYER_INSTALL=1` to run the complete preinstall checks
-without replacing the local app. The NES path pins the v0.1.33 macOS arm64
+without replacing the local app. The NES path pins the v0.1.35 macOS arm64
 library archive and provider receipt by SHA-256 and source commit; it never
 follows a floating latest release. A successful experimental build can update the same local app
 only after its package, consumer, product-boundary, native playback, recovery,
@@ -188,22 +188,22 @@ independently of the active configuration reused by Reset.
 
 ## Experimental NES local route
 
-The opt-in local route uses the exact Nesturbator v0.1.33 macOS arm64 library
+The opt-in local route uses the exact Nesturbator v0.1.35 macOS arm64 library
 archive, SHA-256
-`cca9cef4a904ffeef43a6558dff3fa4ecd5704fa91ca0f150bef91f1dff6dfb3`, pinned
-to source commit `08333b81439d586cb9ca24863fcd955123831d1f`, together with
+`281728b16b7cc541bf022307d580cb4629491502c3017e0d8c785ba4bb9fb0e2`, pinned
+to source commit `4053e59bc654997383844dc7b9de39436123d7bb`, together with
 `provider-ntsc-release.json`, SHA-256
-`9c6cbd5d0dcf6d166a3884e6ed1c29a47b255c8719d955d18ab90c81dd78d80a`, and
+`901c2bfe742436f3657ae2404e509937933b0677449d2ba1f6ec09b6eb730e3b`, and
 profile `nesturbator-ntsc-v1`. The release-bound provider receipt binds the published archive and
 source identity. The embedded provider profile still reports
 `candidate-only` and `release_binding=pending`; the receipt does not establish
 LibFuturo host behavior, formal NES support, or broad title compatibility.
 
-The published release-source workflow run `50034970773` completed successfully
+The published release-source workflow run `50048965661` completed successfully
 and reported both asset attestations verified. A local `gh attestation verify`
 separately verified both files against that workflow and source commit. Upstream and local attestation results are recorded separately
 in the private planning package-consumer record.
-For v0.1.33, LibFuturo's exact public consumer and windowless player
+For v0.1.35, LibFuturo's exact public consumer and windowless player
 checks pass locally. Native playback was not run locally and the app was not
 installed. The player remains explicitly experimental: this proves the generated test cartridge through the exact
 package, not broad title or board compatibility. Formal support and broader
@@ -227,7 +227,7 @@ private generated fixtures and do not retain ROM bytes.
 ### Deterministic generated NES replay
 
 The local replay command runs the same bounded generated NROM scenario through
-two separate checks: a public consumer linked to the exact v0.1.33 package
+two separate checks: a public consumer linked to the exact v0.1.35 package
 after its prefix has been moved, and the test app bundle built by the host
 checks. The consumer run is isolated from the checkout, package build tree,
 and original install location. The app report records its bundle and unchanged

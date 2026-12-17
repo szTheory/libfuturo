@@ -33,7 +33,7 @@ static const char *gFailure = NULL;
   } while (0)
 
 static NSString *lf_test_profile_identity(void) {
-  return @"Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.33";
+  return @"Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.35";
 }
 
 static NSString *lf_test_digest(void) {

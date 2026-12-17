@@ -898,7 +898,7 @@ static BOOL lf_nes_replay_live_profile_matches(NSString **profileID,
       strcmp(profile.profile_id, "nesturbator-ntsc-v1") != 0 ||
       strcmp(profile.core_id, "nesturbator") != 0 ||
       strcmp(profile.build_id,
-             "nesturbator-08333b81439d586cb9ca24863fcd955123831d1f") != 0 ||
+             "nesturbator-4053e59bc654997383844dc7b9de39436123d7bb") != 0 ||
       profile.video_format != LF_VIDEO_RGB24 || profile.video_width != 256U ||
       profile.video_height != 240U || profile.audio_channels != 1U ||
       profile.max_audio_samples_per_call != 799U) {
@@ -3524,7 +3524,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
 #if defined(LF_HOST_EXPERIMENTAL_NES)
   if (_presentationProfileKind == LFHostProfileKindNES) {
     base = [NSString stringWithFormat:
-        @"Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.33   Arrows Move · Z A · X B · Return Start · Shift Select   Audio: %@",
+        @"Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.35   Arrows Move · Z A · X B · Return Start · Shift Select   Audio: %@",
         muted ? @"Muted" : @"On"];
   } else
 #endif
@@ -3676,7 +3676,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   if (profileKind == LFHostProfileKindNES) {
     _gameView.accessibilityLabel = @"Experimental NES display";
     _gameView.accessibilityHelp =
-        @"Experimental NES uses nesturbator-ntsc-v1 from Nesturbator v0.1.33. The RGB24 display is 256 by 240 pixels. Arrow keys move, Z is A, X is B, Return is Start, and Shift is Select. The player uses its host-owned nominal 60/1-Hz presentation timing; this is not a cadence reported by the core. NES battery RAM and machine snapshots are not persisted, so game-written progress may be lost when the session closes.";
+        @"Experimental NES uses nesturbator-ntsc-v1 from Nesturbator v0.1.35. The RGB24 display is 256 by 240 pixels. Arrow keys move, Z is A, X is B, Return is Start, and Shift is Select. The player uses its host-owned nominal 60/1-Hz presentation timing; this is not a cadence reported by the core. NES battery RAM and machine snapshots are not persisted, so game-written progress may be lost when the session closes.";
     _statusLabel.accessibilityHelp = _gameView.accessibilityHelp;
   } else
 #endif
@@ -7416,7 +7416,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
         [_gameView.accessibilityHelp containsString:
             @"Arrow keys move, Z is A, X is B"] &&
         [_statusLabel.stringValue hasPrefix:
-            @"Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.33"] &&
+            @"Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.35"] &&
         [_statusLabel.stringValue containsString:
             @"Arrows Move · Z A · X B · Return Start · Shift Select"] &&
         !_statusLabel.isHidden && _contentBasename.length >= 60U &&
@@ -14167,7 +14167,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
       @"help-cadence" : @((BOOL)([_gameView.accessibilityHelp containsString:@"nominal 60/1-Hz"])),
       @"help-persistence" : @((BOOL)([_gameView.accessibilityHelp containsString:@"NES battery RAM and machine snapshots are not persisted"])),
       @"status-help" : @((BOOL)([_statusLabel.accessibilityHelp isEqualToString:_gameView.accessibilityHelp])),
-      @"status-title" : @((BOOL)([_statusLabel.stringValue hasPrefix: @"Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.33"])),
+      @"status-title" : @((BOOL)([_statusLabel.stringValue hasPrefix: @"Experimental NES · nesturbator-ntsc-v1 · Nesturbator v0.1.35"])),
       @"window-title" : @((BOOL)([_window.title isEqualToString:expectedTitle])),
       @"window-accessibility-title" : @((BOOL)([_window.accessibilityTitle isEqualToString:expectedTitle])),
       @"ready-announcement" : @((BOOL)([_testLastAccessibilityAnnouncement isEqualToString: [NSString stringWithFormat:@"Ready: %@", _contentBasename]])),

@@ -1,14 +1,14 @@
-# Dependency-free validation for the immutable Nesturbator v0.1.33 release
+# Dependency-free validation for the immutable Nesturbator v0.1.35 release
 # receipt. The archive SHA-256 is the trust anchor; this parser checks that the
 # receipt's semantic bindings agree with that exact archive and source.
 
 set(_lf_nesturbator_receipt_sha256
-  "9c6cbd5d0dcf6d166a3884e6ed1c29a47b255c8719d955d18ab90c81dd78d80a")
+  "901c2bfe742436f3657ae2404e509937933b0677449d2ba1f6ec09b6eb730e3b")
 set(_lf_nesturbator_archive_name
-  "nesturbator-0.1.33-library-macos-arm64.zip")
+  "nesturbator-0.1.35-library-macos-arm64.zip")
 set(_lf_nesturbator_archive_sha256
-  "cca9cef4a904ffeef43a6558dff3fa4ecd5704fa91ca0f150bef91f1dff6dfb3")
-set(_lf_nesturbator_source_commit "08333b81439d586cb9ca24863fcd955123831d1f")
+  "281728b16b7cc541bf022307d580cb4629491502c3017e0d8c785ba4bb9fb0e2")
+set(_lf_nesturbator_source_commit "4053e59bc654997383844dc7b9de39436123d7bb")
 
 function(_lf_nesturbator_receipt_read json out_value expected_type)
   set(_path ${ARGN})
@@ -60,38 +60,38 @@ function(lf_nesturbator_validate_release_receipt_json receipt_json)
   _lf_nesturbator_receipt_expect("${receipt_json}" NUMBER 3 schema_version)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
     provider-release-asset receipt_kind)
-  _lf_nesturbator_receipt_expect("${receipt_json}" STRING 0.1.33 release version)
-  _lf_nesturbator_receipt_expect("${receipt_json}" STRING v0.1.33 release tag)
+  _lf_nesturbator_receipt_expect("${receipt_json}" STRING 0.1.35 release version)
+  _lf_nesturbator_receipt_expect("${receipt_json}" STRING v0.1.35 release tag)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
     "${_lf_nesturbator_source_commit}" release source_commit)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
     provider-ntsc-release.json release receipt_asset_name)
-  _lf_nesturbator_receipt_expect("${receipt_json}" NUMBER 132 release candidate_pr_number)
-  _lf_nesturbator_receipt_expect("${receipt_json}" NUMBER 139 release release_pr_number)
+  _lf_nesturbator_receipt_expect("${receipt_json}" NUMBER 144 release candidate_pr_number)
+  _lf_nesturbator_receipt_expect("${receipt_json}" NUMBER 145 release release_pr_number)
 
   # Bind the candidate PR, tested merge, main commit, release PR, and published
   # release commit to one another. The receipt records the source workflow
   # before publication, so its in-progress status is expected here; the public
   # run's final status is checked by the standalone verifier.
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
-    4b5079ec50d0c9b620bf442344c8ab0ef9d8cd2a release candidate_pr_head_sha)
+    768794e0f4ef70e3b79197b0a024904a4eee525a release candidate_pr_head_sha)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
-    c6781e48553b751e9775bc08377eb7999c50896f release candidate_pr_tested_merge_sha)
+    e161d30c2244f39fceca297a967b3d6ed027ab9c release candidate_pr_tested_merge_sha)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
-    66b9be5400be75e103f79c8c2b3f17884e970e1d release candidate_pr_merge_commit_sha)
+    48a4681006e083fba3fbd7fd802f9fafeb7688f0 release candidate_pr_merge_commit_sha)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
-    66b9be5400be75e103f79c8c2b3f17884e970e1d release implementation_main_commit)
+    48a4681006e083fba3fbd7fd802f9fafeb7688f0 release implementation_main_commit)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
     release-please--branches--main release release_pr_head_ref)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
-    aa70dda1ebdbe8fbb09d3bee696ceee11913e6db release release_pr_head_sha)
+    aa166b423aab20ce43097add0f0e4b69c0c4a45a release release_pr_head_sha)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
-    02bff372edfd8afb2e0dace81d58a9fb5cc1bc4d release release_pr_tested_merge_sha)
+    063fc3a06fbb1154986a6f89b00181aac0d92795 release release_pr_tested_merge_sha)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
     "${_lf_nesturbator_source_commit}" release release_pr_merge_commit_sha)
 
   foreach(_ci_binding exact_candidate)
-    _lf_nesturbator_receipt_expect("${receipt_json}" NUMBER 132
+    _lf_nesturbator_receipt_expect("${receipt_json}" NUMBER 144
       linked_ci ${_ci_binding} pr_number)
     _lf_nesturbator_receipt_expect("${receipt_json}" STRING pull_request
       linked_ci ${_ci_binding} event)
@@ -103,9 +103,9 @@ function(lf_nesturbator_validate_release_receipt_json receipt_json)
       .github/workflows/ci.yml linked_ci ${_ci_binding} workflow_path)
   endforeach()
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
-    4b5079ec50d0c9b620bf442344c8ab0ef9d8cd2a linked_ci exact_candidate head_sha)
+    768794e0f4ef70e3b79197b0a024904a4eee525a linked_ci exact_candidate head_sha)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
-    c6781e48553b751e9775bc08377eb7999c50896f
+    e161d30c2244f39fceca297a967b3d6ed027ab9c
     linked_ci exact_candidate tested_checkout_sha)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING push
     linked_ci main event)
@@ -114,11 +114,11 @@ function(lf_nesturbator_validate_release_receipt_json receipt_json)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING success
     linked_ci main conclusion)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
-    66b9be5400be75e103f79c8c2b3f17884e970e1d linked_ci main head_sha)
+    48a4681006e083fba3fbd7fd802f9fafeb7688f0 linked_ci main head_sha)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
-    66b9be5400be75e103f79c8c2b3f17884e970e1d
+    48a4681006e083fba3fbd7fd802f9fafeb7688f0
     linked_ci main tested_checkout_sha)
-  _lf_nesturbator_receipt_expect("${receipt_json}" NUMBER 139
+  _lf_nesturbator_receipt_expect("${receipt_json}" NUMBER 145
     linked_ci release_pr pr_number)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING pull_request
     linked_ci release_pr event)
@@ -127,13 +127,13 @@ function(lf_nesturbator_validate_release_receipt_json receipt_json)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING success
     linked_ci release_pr conclusion)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
-    aa70dda1ebdbe8fbb09d3bee696ceee11913e6db linked_ci release_pr head_sha)
+    aa166b423aab20ce43097add0f0e4b69c0c4a45a linked_ci release_pr head_sha)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
-    02bff372edfd8afb2e0dace81d58a9fb5cc1bc4d
+    063fc3a06fbb1154986a6f89b00181aac0d92795
     linked_ci release_pr tested_checkout_sha)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING push
     linked_ci release_source event)
-  _lf_nesturbator_receipt_expect("${receipt_json}" NUMBER 50034970773
+  _lf_nesturbator_receipt_expect("${receipt_json}" NUMBER 50048965661
     linked_ci release_source run_id)
   _lf_nesturbator_receipt_expect("${receipt_json}" STRING
     "${_lf_nesturbator_source_commit}" linked_ci release_source head_sha)
@@ -168,7 +168,7 @@ function(lf_nesturbator_validate_release_receipt_json receipt_json)
       release assets ${_index} name)
     if(_name STREQUAL _lf_nesturbator_archive_name)
       math(EXPR _matching_assets "${_matching_assets} + 1")
-      _lf_nesturbator_receipt_expect("${receipt_json}" NUMBER 147080
+      _lf_nesturbator_receipt_expect("${receipt_json}" NUMBER 147087
         release assets ${_index} size)
       _lf_nesturbator_receipt_expect("${receipt_json}" STRING
         "${_lf_nesturbator_archive_sha256}" release assets ${_index} sha256)
@@ -240,7 +240,7 @@ function(lf_nesturbator_prepare_release_receipt source_file private_file out_sha
   # Check the opened file descriptor so replacing a path with a FIFO or
   # symlink cannot block or redirect the copy. Bound reads even if it grows.
   find_program(_nesturbator_python NAMES python3 REQUIRED)
-  set(_receipt_bytes 78163)
+  set(_receipt_bytes 76529)
   execute_process(COMMAND "${_nesturbator_python}" -I -c [=[
 import os, stat, sys
 source, destination, size_text = sys.argv[1:]

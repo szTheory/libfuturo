@@ -1092,7 +1092,7 @@ if(BUILD_TESTING)
         "${_lf_nes_fixture_emitter}")
     set_tests_properties(host_nes_session PROPERTIES
       PASS_REGULAR_EXPRESSION
-        "host_nes_session: profile=nesturbator-ntsc-v1 core-build=nesturbator-08333b81439d586cb9ca24863fcd955123831d1f first-frame=public-api-oracle rgb24=matched pcm=mono-s16-48000 samples=[0-9]+/799 neutral=ba3100 steady=observed mutation=rejected-before-create result=pass"
+        "host_nes_session: profile=nesturbator-ntsc-v1 core-build=nesturbator-4053e59bc654997383844dc7b9de39436123d7bb first-frame=public-api-oracle rgb24=matched pcm=mono-s16-48000 samples=[0-9]+/799 neutral=ba3100 steady=observed mutation=rejected-before-create result=pass"
       TIMEOUT 30)
 
     add_test(NAME host_nes_display

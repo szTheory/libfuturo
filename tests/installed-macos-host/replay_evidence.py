@@ -1278,7 +1278,7 @@ def write_consumer_arguments(
     argv = [
         "--replay", context["run_id"], context["scenario_sha256"],
         definition["profile_id"],
-        "nesturbator-08333b81439d586cb9ca24863fcd955123831d1f",
+        "nesturbator-4053e59bc654997383844dc7b9de39436123d7bb",
         fixture["id"], str(fixture["bytes"]), fixture["sha256"],
         str(len(definition["steps"])),
     ]
