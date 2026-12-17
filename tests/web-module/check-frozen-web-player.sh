@@ -23,14 +23,18 @@ readonly SOURCE_REVISION
 mkdir -p "$WORK_DIR"
 
 # Remove only the container this run created.
+client=''
 cleanup() {
+  if [[ -n "$client" ]]; then kill -KILL "$client" 2>/dev/null || true; fi
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-docker run --rm --name "$CONTAINER" \
+# In the background: bash holds traps back while a foreground command runs.
+# --init passes signals on to the build inside the container.
+docker run --rm --init --name "$CONTAINER" \
   --label 'com.libfuturo.project=libfuturo' \
   --label 'com.libfuturo.task=browser-player' \
   --platform "$SDK_PLATFORM" \
@@ -61,5 +65,8 @@ docker run --rm --name "$CONTAINER" \
     cmake --build /work/player --target libfuturo_web_player
     test -s /work/player/assets/player-wasm.wasm
     test -s /work/player/assets/player-wasm.mjs
-  '
+  ' &
+client=$!
+wait "$client"
+client=''
 printf '%s\n' 'frozen API 7 web player: build pass'

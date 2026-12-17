@@ -37,14 +37,18 @@ readonly SOURCE_REVISION
 mkdir -p "$WORK_DIR"
 
 # Remove only the container this run created.
+client=''
 cleanup() {
+  if [[ -n "$client" ]]; then kill -KILL "$client" 2>/dev/null || true; fi
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-docker run --rm --name "$CONTAINER" \
+# In the background: bash holds traps back while a foreground command runs.
+# --init passes signals on to the build inside the container.
+docker run --rm --init --name "$CONTAINER" \
   --label 'com.libfuturo.project=libfuturo' \
   --label 'com.libfuturo.task=browser-player' \
   --platform "$SDK_PLATFORM" \
@@ -75,7 +79,10 @@ docker run --rm --name "$CONTAINER" \
       /work/player/index.html /work/player/page.mjs /work/player/player.css \
       /work/player/libfuturo-player.mjs /work/player/audio-worklet.mjs \
       /work/player/NOTICE-palette.md /work/dist/
-  '
+  ' &
+client=$!
+wait "$client"
+client=''
 trap - EXIT INT TERM
 cleanup
 
