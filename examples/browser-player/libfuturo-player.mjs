@@ -1146,6 +1146,9 @@ export function createPlayer(canvas, {
     save.record = null;
     save.revision = null;
     save.disabled = true;
+    // A terminal state of its own: a later emit must not re-render "Saved"
+    // or re-enable export, import and delete (WR-01).
+    setSave({ saveState: "deleted", saveStatus: "idle", saveNotice: null });
     return result;
   }
 

@@ -40,6 +40,7 @@ const SAVE_STATE_COPY = {
   busy: "Saves are off in this tab because another tab is playing this game.",
   unavailable: "Saves aren't available in this browser. You can keep playing.",
   conflict: "Another tab changed this save. Saving is off in this tab; reload to continue.",
+  deleted: "Stored save deleted. Saving is off for this game.",
 };
 let fileName = "";
 let systemName = "a78"; // until a loaded game says otherwise
@@ -209,8 +210,9 @@ function askDelete() {
         const result = await player.deleteSave();
         historyKey = null;
         renderHistory();
-        saveLine.textContent = result.deleted
-          ? "Stored save deleted." : "There was no stored save.";
+        // deleteSave() emits the deleted state; only the no-row case needs
+        // its own line here.
+        if (!result.deleted) saveLine.textContent = "There was no stored save.";
         deleteButton.disabled = true;
       } catch {
         saveLine.textContent = "The stored save could not be deleted.";

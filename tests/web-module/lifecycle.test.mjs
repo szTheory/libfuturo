@@ -691,6 +691,32 @@ test("an identical import is a no-op that adds no history", async () => {
   player.destroy();
 });
 
+test("deleting the stored save reports deleted and never re-renders Saved", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const { player, last } = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+  fakeCore.media = savedBytes(A78_EXTENT, 2);
+  await player.flushSave();
+  assert.equal(last().saveStatus, "saved");
+
+  assert.deepEqual(await player.deleteSave(), { deleted: true });
+  assert.equal(store.entries.size, 0);
+  assert.equal(last().saveState, "deleted");
+  assert.equal(last().saveStatus, "idle");
+  assert.equal(last().saveNotice, null);
+
+  // A later state change re-emits the deleted verdict, not "Saved".
+  player.pause();
+  assert.equal(last().saveState, "deleted");
+  assert.equal(last().saveStatus, "idle");
+  fakeCore.media = savedBytes(A78_EXTENT, 3);
+  await player.flushSave();
+  assert.equal(store.writes.length, 1, "a deleted session writes nothing");
+  player.destroy();
+});
+
 test("a conflict disables saving and keeps the newer row", async () => {
   const store = makeStore();
   const locks = makeLocks();
