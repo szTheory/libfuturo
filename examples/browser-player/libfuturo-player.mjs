@@ -302,7 +302,6 @@ export function createPlayer(canvas, {
   let saveStatus = "idle";
   let saveNotice = null;
   let save = null; // the current session's save record, lock and baselines
-  const saveSessions = new Map(); // lock name -> session state for this page
   let defaultStore = null; // created lazily, only when no store was injected
   let saveTimer = null;
   let loadedBytes = null; // the exact accepted content, for a same-content reload
@@ -757,7 +756,6 @@ export function createPlayer(canvas, {
     if (!save) return;
     releaseSaveLock();
     save.disabled = true;
-    saveSessions.delete(save.lockName);
     save = null;
   }
 
@@ -896,7 +894,6 @@ export function createPlayer(canvas, {
       advances: 0,
     };
     save = session;
-    saveSessions.set(lockName, session);
 
     let held = null;
     try {
