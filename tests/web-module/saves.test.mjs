@@ -204,6 +204,23 @@ test("a readback that differs is uncertain, never saved", async () => {
   await assert.rejects(store.write(key, next, first.revision), { code: "uncertain" });
 });
 
+test("a readback that loses any record field is uncertain", async () => {
+  const fields = ["saveFormat", "history", "namespace", "contentSha256", "kind", "slot",
+    "committedAt", "provenance", "extentBytes"];
+  for (const field of fields) {
+    const indexedDB = makeIndexedDb();
+    const store = createIndexedDbStore({ indexedDB });
+    const key = saveKey("libfuturo", HASH);
+    const first = await record();
+    await store.write(key, first, null);
+    const next = await record({ seed: 2 });
+    commitRecord(first, next); // a non-empty history, so losing it is visible
+    indexedDB.corruptNextReadbackField = field;
+    indexedDB.corruptNextReadback = true;
+    await assert.rejects(store.write(key, next, first.revision), { code: "uncertain" }, field);
+  }
+});
+
 test("an unavailable store and a failed put surface as errors", async () => {
   const missing = createIndexedDbStore({ indexedDB: undefined });
   await assert.rejects(missing.read(saveKey("libfuturo", HASH)), { code: "unavailable" });

@@ -40,6 +40,7 @@ export function makeIndexedDb({ seed = [] } = {}) {
     blockNextOpen: false,
     failNextPut: null,
     corruptNextReadback: false,
+    corruptNextReadbackField: "payloadDigest",
     corruptOnNextRead: false,
     holdNextWriteComplete: false,
     cloneReads: false,
@@ -108,7 +109,7 @@ export function makeIndexedDb({ seed = [] } = {}) {
           if (controls.corruptOnNextRead && result) {
             controls.corruptOnNextRead = false;
             result = clone(result);
-            result.payloadDigest = "corrupt-readback";
+            result[controls.corruptNextReadbackField] = "corrupt-readback";
           }
           request.result = result;
           request.onsuccess?.({ target: request });
@@ -206,6 +207,8 @@ export function makeIndexedDb({ seed = [] } = {}) {
     set failNextPut(value) { controls.failNextPut = value; },
     get corruptNextReadback() { return controls.corruptNextReadback; },
     set corruptNextReadback(value) { controls.corruptNextReadback = value; },
+    get corruptNextReadbackField() { return controls.corruptNextReadbackField; },
+    set corruptNextReadbackField(value) { controls.corruptNextReadbackField = value; },
     get holdNextWriteComplete() { return controls.holdNextWriteComplete; },
     set holdNextWriteComplete(value) { controls.holdNextWriteComplete = value; },
     get cloneReads() { return controls.cloneReads; },

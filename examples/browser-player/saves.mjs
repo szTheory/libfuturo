@@ -179,15 +179,51 @@ function keyId(key) {
   return [key.namespace, key.contentSha256, key.kind, key.slot];
 }
 
+function sameProvenance(left, right) {
+  if (!left || typeof left !== "object" || !right || typeof right !== "object") return false;
+  const keys = Object.keys(left);
+  if (keys.length !== Object.keys(right).length) return false;
+  return keys.every(key => Object.hasOwn(right, key) && left[key] === right[key]);
+}
+
+function sameHistory(left, right) {
+  if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) {
+    return false;
+  }
+  return left.every((entry, index) => {
+    const other = right[index];
+    return Boolean(entry) && Boolean(other) &&
+      entry.revision === other.revision &&
+      entry.payloadDigest === other.payloadDigest &&
+      entry.extentBytes === other.extentBytes &&
+      entry.saveFormat === other.saveFormat &&
+      entry.committedAt === other.committedAt &&
+      sameProvenance(entry.provenance, other.provenance) &&
+      entry.payload instanceof Uint8Array && other.payload instanceof Uint8Array &&
+      bytesEqual(entry.payload, other.payload);
+  });
+}
+
+// The readback must carry the whole record, not just the current payload: a
+// store that dropped the format or history would make the next load refuse
+// the row, which this check is meant to catch (WR-08).
 function sameRecord(left, right) {
   if (!left || !right) return false;
   if (left.revision !== right.revision ||
+      left.namespace !== right.namespace ||
+      left.contentSha256 !== right.contentSha256 ||
+      left.kind !== right.kind ||
+      left.slot !== right.slot ||
+      left.saveFormat !== right.saveFormat ||
       left.extentBytes !== right.extentBytes ||
       left.payloadDigest !== right.payloadDigest ||
+      left.committedAt !== right.committedAt ||
       typeof left.payloadDigest !== "string" ||
       !(left.payload instanceof Uint8Array) ||
       !(right.payload instanceof Uint8Array)) return false;
-  return bytesEqual(left.payload, right.payload);
+  return sameProvenance(left.provenance, right.provenance) &&
+    sameHistory(left.history, right.history) &&
+    bytesEqual(left.payload, right.payload);
 }
 
 // The default store. Every operation opens a short-lived connection, so a
