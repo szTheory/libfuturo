@@ -714,6 +714,13 @@ async function saveJourneys(url) {
       await player.saveContains("not the right size");
       assert.equal((await readSaves(player.page))[0].revision, row.revision);
 
+      // The declared size is refused before the file is buffered.
+      const huge = join(scratch, "huge.sav");
+      await writeFile(huge, Buffer.alloc(2 * 1024 * 1024, 1));
+      await player.chooseImport(huge);
+      await player.saveContains("not the right size");
+      assert.equal((await readSaves(player.page))[0].revision, row.revision);
+
       const changed = Buffer.from(download.bytes);
       changed[changed.length - 1] ^= 0x5a;
       const imported = join(scratch, "imported.sav");
@@ -773,6 +780,27 @@ async function saveJourneys(url) {
       const restored = (await readSaves(player.page, { full: true }))[0];
       assert.ok(restored.history.some(entry => entry.revision === current.revision),
         "the pre-restore copy was not backed up");
+      assert.deepEqual(player.errors, []);
+    } finally {
+      await player.close();
+    }
+  });
+
+  await check("deleting the stored save turns saving off and keeps it off", async () => {
+    const player = await openPlayer(url);
+    try {
+      await player.play(fixtures.battery, "battery.nes");
+      await player.saveSays("Saved");
+      await player.click("#delete-save");
+      await player.pendingContains("Delete the stored save for");
+      await player.click('#pending button[data-action="confirm"]');
+      await player.saveSays("Stored save deleted. Saving is off for this game.");
+      assert.equal(await player.page.evaluate("document.querySelector('#export').disabled"), true);
+      assert.equal(await player.page.evaluate("document.querySelector('#import').disabled"), true);
+      assert.equal(await player.page.evaluate("document.querySelector('#delete-save').disabled"), true);
+      // A later state change must not re-report "Saved".
+      await player.click("#pause");
+      assert.equal(await player.text("#save"), "Stored save deleted. Saving is off for this game.");
       assert.deepEqual(player.errors, []);
     } finally {
       await player.close();
