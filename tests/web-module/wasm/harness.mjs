@@ -10,13 +10,14 @@ import { pathToFileURL } from "node:url";
 import { buildFixtures, ROOT } from "../fixtures.mjs";
 
 const glue = join(ROOT, "build/browser-player/dist/libfuturo-a7800.mjs");
+const nesGlue = join(ROOT, "build/browser-player/dist/libfuturo-nes.mjs");
 
 export const fixtures = buildFixtures();
 export const cartridge = async name => new Uint8Array(await readFile(fixtures[name]));
 
-export async function openCore() {
-  assert.ok(existsSync(glue), "run scripts/play-web.sh --build-only first");
-  const { default: create } = await import(pathToFileURL(glue).href);
+async function open(gluePath) {
+  assert.ok(existsSync(gluePath), "run scripts/play-web.sh --build-only first");
+  const { default: create } = await import(pathToFileURL(gluePath).href);
   const module = await create();
   assert.equal(module._lfweb_create(), 0);
 
@@ -40,4 +41,12 @@ export async function openCore() {
       return Buffer.from(module.HEAPU8.slice(start, start + bytes));
     },
   };
+}
+
+export async function openCore() {
+  return open(glue);
+}
+
+export async function openNesCore() {
+  return open(nesGlue);
 }

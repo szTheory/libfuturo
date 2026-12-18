@@ -376,6 +376,9 @@ set(LIBFUTURO_WEB_SDK_PLATFORM "" CACHE STRING
   "Pinned SDK image platform included in the browser package fingerprint")
 set(LIBFUTURO_WEB_SOURCE_REVISION "" CACHE STRING
   "Source commit identity supplied by the pinned browser build driver")
+set(LIBFUTURO_WEB_CORE "muhtari" CACHE STRING
+  "Browser package core: muhtari or nesturbator")
+set_property(CACHE LIBFUTURO_WEB_CORE PROPERTY STRINGS muhtari nesturbator)
 option(LIBFUTURO_WEB_TEST_IDENTITY
   "Build and run the Emscripten cross-runtime snapshot identity control" OFF)
 
@@ -431,35 +434,90 @@ if(LIBFUTURO_BUILD_WEB)
     message(FATAL_ERROR
       "LIBFUTURO_BUILD_WEB requires the Emscripten CMake toolchain (emcmake)")
   endif()
-  if(NOT LIBFUTURO_ENABLE_MUHTARI OR
-     (NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "7" AND
-      NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "8"))
+  if(NOT LIBFUTURO_WEB_CORE STREQUAL "muhtari" AND
+     NOT LIBFUTURO_WEB_CORE STREQUAL "nesturbator")
     message(FATAL_ERROR
-      "LIBFUTURO_BUILD_WEB requires LIBFUTURO_ENABLE_MUHTARI=ON and API revision 7 or 8")
+      "LIBFUTURO_WEB_CORE must be exactly muhtari or nesturbator")
   endif()
   if(LIBFUTURO_ENABLE_GABBABOY)
     message(FATAL_ERROR
       "LIBFUTURO_BUILD_WEB does not include the native-only GabbaBoy profile")
   endif()
 
-  include(cmake/MuhtariProbe.cmake)
+  # One package per selected core: each build fetches, links and installs only
+  # its own core, so the exact-core identity rule covers the pair.
+  if(LIBFUTURO_WEB_CORE STREQUAL "muhtari")
+    if(NOT LIBFUTURO_ENABLE_MUHTARI OR
+       (NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "7" AND
+        NOT LIBFUTURO_MUHTARI_API_REVISION STREQUAL "8"))
+      message(FATAL_ERROR
+        "The Muhtari browser core requires LIBFUTURO_ENABLE_MUHTARI=ON and API revision 7 or 8")
+    endif()
+    include(cmake/MuhtariProbe.cmake)
+  else()
+    if(LIBFUTURO_ENABLE_MUHTARI)
+      message(FATAL_ERROR
+        "The Nesturbator browser core requires LIBFUTURO_ENABLE_MUHTARI=OFF")
+    endif()
+    include(cmake/NesturbatorProbe.cmake)
+  endif()
 
   if(NOT LIBFUTURO_WEB_SOURCE_REVISION STREQUAL "")
     set(LIBFUTURO_GIT_REVISION "${LIBFUTURO_WEB_SOURCE_REVISION}")
   endif()
 
-  if(_muhtari_verified_api_revision STREQUAL "7")
-    set(LIBFUTURO_WEB_PROFILE_IDS "muhtari-ntsc-v1")
-    set(LIBFUTURO_WEB_CONFIGURATION_IDS "muhtari-ntsc-joystick-default")
-    set(LIBFUTURO_WEB_BEHAVIOR_REVISION "6")
+  if(LIBFUTURO_WEB_CORE STREQUAL "muhtari")
+    if(_muhtari_verified_api_revision STREQUAL "7")
+      set(LIBFUTURO_WEB_PROFILE_IDS "muhtari-ntsc-v1")
+      set(LIBFUTURO_WEB_CONFIGURATION_IDS "muhtari-ntsc-joystick-default")
+      set(LIBFUTURO_WEB_BEHAVIOR_REVISION "6")
+    else()
+      set(LIBFUTURO_WEB_PROFILE_IDS "muhtari-ntsc-v2;muhtari-pal-v1")
+      set(LIBFUTURO_WEB_CONFIGURATION_IDS
+        "muhtari-ntsc-battery-diagnostic;muhtari-pal-joystick-default")
+      set(LIBFUTURO_WEB_BEHAVIOR_REVISION "8")
+    endif()
+    if(LIBFUTURO_WEB_PLAYER_CORE)
+      set(LIBFUTURO_WEB_BEHAVIOR_REVISION "9")
+    endif()
+    set(_libfuturo_web_core_version "${_muhtari_verified_version}")
+    set(_libfuturo_web_core_api_revision "${_muhtari_verified_api_revision}")
+    set(_libfuturo_web_core_source_revision "${_muhtari_verified_revision}")
+    set(_libfuturo_web_core_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
+    set(_libfuturo_web_core_target "muhtari::muhtari")
+    set(_libfuturo_web_sources
+      src/synthetic.c
+      src/muhtari_adapter.c
+      src/sha256.c
+    )
+    set(_libfuturo_web_definitions
+      LF_WEB_BUILD=1
+      LF_HAS_MUHTARI=1
+      "LF_MUHTARI_API_REVISION=${_muhtari_verified_api_revision}"
+      "LF_MUHTARI_SOURCE_REVISION=\"${_muhtari_verified_revision}\"")
+    set(_libfuturo_web_forbidden_core_pattern "[Nn]esturbator")
+    set(_libfuturo_web_forbidden_core_name "Nesturbator")
   else()
-    set(LIBFUTURO_WEB_PROFILE_IDS "muhtari-ntsc-v2;muhtari-pal-v1")
-    set(LIBFUTURO_WEB_CONFIGURATION_IDS
-      "muhtari-ntsc-battery-diagnostic;muhtari-pal-joystick-default")
-    set(LIBFUTURO_WEB_BEHAVIOR_REVISION "8")
-  endif()
-  if(LIBFUTURO_WEB_PLAYER_CORE)
-    set(LIBFUTURO_WEB_BEHAVIOR_REVISION "9")
+    set(LIBFUTURO_WEB_PROFILE_IDS "nesturbator-ntsc-v1")
+    set(LIBFUTURO_WEB_CONFIGURATION_IDS "nesturbator-default")
+    set(LIBFUTURO_WEB_BEHAVIOR_REVISION "26")
+    set(_libfuturo_web_core_version "${_nesturbator_verified_version}")
+    set(_libfuturo_web_core_api_revision "1")
+    set(_libfuturo_web_core_source_revision "${_nesturbator_verified_revision}")
+    set(_libfuturo_web_core_cmake_dir
+      "${CMAKE_INSTALL_LIBDIR}/cmake/nesturbator")
+    set(_libfuturo_web_core_target "nesturbator::nesturbator")
+    set(_libfuturo_web_sources
+      src/synthetic.c
+      src/nesturbator_adapter.c
+      src/sha256.c
+    )
+    set(_libfuturo_web_definitions
+      LF_WEB_BUILD=1
+      LF_HAS_NESTURBATOR=1
+      "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
+    set(_libfuturo_web_forbidden_core_pattern "[Mm]uhtari")
+    set(_libfuturo_web_forbidden_core_name "Muhtari")
   endif()
   list(GET LIBFUTURO_WEB_PROFILE_IDS 0 LIBFUTURO_WEB_DEFAULT_PROFILE_ID)
   list(GET LIBFUTURO_WEB_CONFIGURATION_IDS 0
@@ -485,7 +543,7 @@ if(LIBFUTURO_BUILD_WEB)
   endforeach()
 
   set(_libfuturo_web_identity
-    "package=libfuturo-web\ncore=muhtari\napi=${_muhtari_verified_api_revision}\nversion=${_muhtari_verified_version}\nsource=${_muhtari_verified_revision}\nprofile=${LIBFUTURO_WEB_DEFAULT_PROFILE_ID}\nconfiguration=${LIBFUTURO_WEB_DEFAULT_CONFIGURATION_ID}\n${_libfuturo_web_profile_set_identity}sdk-image=${LIBFUTURO_WEB_SDK_IMAGE}\nsdk-platform=${LIBFUTURO_WEB_SDK_PLATFORM}\n")
+    "package=libfuturo-web\ncore=${LIBFUTURO_WEB_CORE}\napi=${_libfuturo_web_core_api_revision}\nversion=${_libfuturo_web_core_version}\nsource=${_libfuturo_web_core_source_revision}\nprofile=${LIBFUTURO_WEB_DEFAULT_PROFILE_ID}\nconfiguration=${LIBFUTURO_WEB_DEFAULT_CONFIGURATION_ID}\n${_libfuturo_web_profile_set_identity}sdk-image=${LIBFUTURO_WEB_SDK_IMAGE}\nsdk-platform=${LIBFUTURO_WEB_SDK_PLATFORM}\n")
   foreach(_web_identity_variable
       CMAKE_SYSTEM_NAME CMAKE_SYSTEM_PROCESSOR CMAKE_C_COMPILER_ID
       CMAKE_C_COMPILER_VERSION CMAKE_C_COMPILER_TARGET CMAKE_C_FLAGS
@@ -506,26 +564,21 @@ if(LIBFUTURO_BUILD_WEB)
   set(LIBFUTURO_WEB_BUILD_ID "sha256:${_libfuturo_web_build_fingerprint}")
 
   add_library(libfuturo_web STATIC
-    src/synthetic.c
-    src/muhtari_adapter.c
-    src/sha256.c
+    ${_libfuturo_web_sources}
   )
   add_library(libfuturo::web ALIAS libfuturo_web)
   set_target_properties(libfuturo_web PROPERTIES
     OUTPUT_NAME futuro-web
     EXPORT_NAME web
   )
-  target_link_libraries(libfuturo_web PRIVATE muhtari::muhtari)
+  target_link_libraries(libfuturo_web PRIVATE ${_libfuturo_web_core_target})
   target_include_directories(libfuturo_web PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
     "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>")
   target_compile_definitions(libfuturo_web PRIVATE
-    LF_WEB_BUILD=1
-    LF_HAS_MUHTARI=1
-    "LF_MUHTARI_API_REVISION=${_muhtari_verified_api_revision}"
-    "LF_MUHTARI_SOURCE_REVISION=\"${_muhtari_verified_revision}\""
+    ${_libfuturo_web_definitions}
     "LF_BUILD_ID=\"${LIBFUTURO_WEB_BUILD_ID}\"")
-  if(LIBFUTURO_WEB_PLAYER_CORE)
+  if(LIBFUTURO_WEB_CORE STREQUAL "muhtari" AND LIBFUTURO_WEB_PLAYER_CORE)
     target_compile_definitions(libfuturo_web PRIVATE
       LF_MUHTARI_BEHAVIOR_REVISION=9U)
   endif()
@@ -534,15 +587,16 @@ if(LIBFUTURO_BUILD_WEB)
     get_property(_graph_targets DIRECTORY "${directory_path}"
       PROPERTY BUILDSYSTEM_TARGETS)
     foreach(_graph_target IN LISTS _graph_targets)
-      if(_graph_target MATCHES "[Nn]esturbator")
+      if(_graph_target MATCHES "${_libfuturo_web_forbidden_core_pattern}")
         message(FATAL_ERROR
           "The browser build graph contains forbidden target ${_graph_target}")
       endif()
       foreach(_graph_property LINK_LIBRARIES INTERFACE_LINK_LIBRARIES)
         get_target_property(_graph_links "${_graph_target}" "${_graph_property}")
-        if(_graph_links AND _graph_links MATCHES "[Nn]esturbator")
+        if(_graph_links AND
+           _graph_links MATCHES "${_libfuturo_web_forbidden_core_pattern}")
           message(FATAL_ERROR
-            "The browser build target ${_graph_target} has a forbidden Nesturbator dependency")
+            "The browser build target ${_graph_target} has a forbidden ${_libfuturo_web_forbidden_core_name} dependency")
         endif()
       endforeach()
     endforeach()
@@ -555,9 +609,9 @@ if(LIBFUTURO_BUILD_WEB)
 
   lf_assert_web_graph_directory("${CMAKE_CURRENT_SOURCE_DIR}")
   get_target_property(_web_core_links libfuturo_web LINK_LIBRARIES)
-  if(_web_core_links MATCHES "[Nn]esturbator")
+  if(_web_core_links MATCHES "${_libfuturo_web_forbidden_core_pattern}")
     message(FATAL_ERROR
-      "The browser target must link only the selected Muhtari core")
+      "The browser target must link only the selected ${LIBFUTURO_WEB_CORE} core")
   endif()
 
   if(BUILD_TESTING)
@@ -568,6 +622,8 @@ if(LIBFUTURO_BUILD_WEB)
         "-DLIBFUTURO_WEB_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
         "-DLIBFUTURO_WEB_ARCHIVE=${CMAKE_CURRENT_BINARY_DIR}/${CMAKE_STATIC_LIBRARY_PREFIX}futuro-web${CMAKE_STATIC_LIBRARY_SUFFIX}"
         "-DLIBFUTURO_WEB_NM=${CMAKE_NM}"
+        "-DLIBFUTURO_WEB_CORE=${LIBFUTURO_WEB_CORE}"
+        "-DEXPECTED_WEB_CORE=${LIBFUTURO_WEB_CORE}"
         -S "${CMAKE_CURRENT_SOURCE_DIR}/tests/web-package"
         -B "${CMAKE_BINARY_DIR}/web-package-graph-check")
     set_tests_properties(web_package_graph PROPERTIES TIMEOUT 30)
@@ -577,9 +633,10 @@ if(LIBFUTURO_BUILD_WEB)
       add_test(NAME web_package_export
         COMMAND "${CMAKE_COMMAND}"
           "-DEXPECTED_WEB_PREFIX=${LIBFUTURO_WEB_TEST_PREFIX}"
-          "-DEXPECTED_WEB_API_REVISION=${_muhtari_verified_api_revision}"
+          "-DEXPECTED_WEB_API_REVISION=${_libfuturo_web_core_api_revision}"
           "-DEXPECTED_WEB_BUILD_ID=${LIBFUTURO_WEB_BUILD_ID}"
           "-DEXPECTED_WEB_SOURCE_REVISION=${LIBFUTURO_GIT_REVISION}"
+          "-DEXPECTED_WEB_CORE=${LIBFUTURO_WEB_CORE}"
           -S "${CMAKE_CURRENT_SOURCE_DIR}/tests/web-package"
           -B "${CMAKE_BINARY_DIR}/web-package-export-check")
       set_tests_properties(web_package_export PROPERTIES TIMEOUT 30)
@@ -607,14 +664,15 @@ if(LIBFUTURO_BUILD_WEB)
   endif()
 
   set(_libfuturo_web_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/libfuturo-web")
-  set(LIBFUTURO_WEB_MUHTARI_CMAKE_DIR
-    "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
+  set(LIBFUTURO_WEB_CORE_CMAKE_DIR "${_libfuturo_web_core_cmake_dir}")
+  set(LIBFUTURO_WEB_PACKAGE_CORE "${LIBFUTURO_WEB_CORE}")
   set(LIBFUTURO_WEB_PACKAGE_API_REVISION
-    "${_muhtari_verified_api_revision}")
+    "${_libfuturo_web_core_api_revision}")
   set(LIBFUTURO_WEB_PACKAGE_BEHAVIOR_REVISION
     "${LIBFUTURO_WEB_BEHAVIOR_REVISION}")
-  set(LIBFUTURO_WEB_PACKAGE_VERSION "${_muhtari_verified_version}")
-  set(LIBFUTURO_WEB_PACKAGE_SOURCE_REVISION "${_muhtari_verified_revision}")
+  set(LIBFUTURO_WEB_PACKAGE_VERSION "${_libfuturo_web_core_version}")
+  set(LIBFUTURO_WEB_PACKAGE_SOURCE_REVISION
+    "${_libfuturo_web_core_source_revision}")
   set(LIBFUTURO_WEB_PACKAGE_LIBFUTURO_SOURCE_REVISION
     "${LIBFUTURO_GIT_REVISION}")
   set(LIBFUTURO_WEB_PACKAGE_PROFILE_ID
@@ -625,16 +683,18 @@ if(LIBFUTURO_BUILD_WEB)
     "${LIBFUTURO_WEB_PROFILE_IDS}")
   set(LIBFUTURO_WEB_PACKAGE_CONFIGURATION_IDS
     "${LIBFUTURO_WEB_CONFIGURATION_IDS}")
-  set(LIBFUTURO_MUHTARI_PACKAGE_API_REVISION
-    "${_muhtari_verified_api_revision}")
-  set(LIBFUTURO_MUHTARI_PACKAGE_VERSION "${_muhtari_verified_version}")
-  set(LIBFUTURO_MUHTARI_PACKAGE_SOURCE_REVISION
-    "${_muhtari_verified_revision}")
+  if(LIBFUTURO_WEB_CORE STREQUAL "muhtari")
+    set(LIBFUTURO_MUHTARI_PACKAGE_API_REVISION
+      "${_muhtari_verified_api_revision}")
+    set(LIBFUTURO_MUHTARI_PACKAGE_VERSION "${_muhtari_verified_version}")
+    set(LIBFUTURO_MUHTARI_PACKAGE_SOURCE_REVISION
+      "${_muhtari_verified_revision}")
+  endif()
   configure_package_config_file(
     cmake/libfuturoWebConfig.cmake.in
     "${CMAKE_CURRENT_BINARY_DIR}/libfuturo_webConfig.cmake"
     INSTALL_DESTINATION "${_libfuturo_web_cmake_dir}"
-    PATH_VARS LIBFUTURO_WEB_MUHTARI_CMAKE_DIR)
+    PATH_VARS LIBFUTURO_WEB_CORE_CMAKE_DIR)
   write_basic_package_version_file(
     "${CMAKE_CURRENT_BINARY_DIR}/libfuturo_webConfigVersion.cmake"
     VERSION "${PROJECT_VERSION}"
@@ -651,35 +711,37 @@ if(LIBFUTURO_BUILD_WEB)
       "${CMAKE_CURRENT_BINARY_DIR}/libfuturo_webConfigVersion.cmake"
     DESTINATION "${_libfuturo_web_cmake_dir}")
 
-  set(_muhtari_web_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
-  configure_package_config_file(
-    cmake/muhtariConfig.cmake.in
-    "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfig.cmake"
-    INSTALL_DESTINATION "${_muhtari_web_cmake_dir}")
-  write_basic_package_version_file(
-    "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfigVersion.cmake"
-    VERSION "${LIBFUTURO_WEB_PACKAGE_VERSION}"
-    COMPATIBILITY ExactVersion)
-  install(TARGETS muhtari EXPORT muhtariTargets
-    ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
-    INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
-  install(FILES "${muhtari_SOURCE_DIR}/include/muhtari.h"
-    DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
-  install(EXPORT muhtariTargets FILE muhtariTargets.cmake
-    NAMESPACE muhtari:: DESTINATION "${_muhtari_web_cmake_dir}")
-  install(FILES
+  if(LIBFUTURO_WEB_CORE STREQUAL "muhtari")
+    set(_muhtari_web_cmake_dir "${CMAKE_INSTALL_LIBDIR}/cmake/muhtari")
+    configure_package_config_file(
+      cmake/muhtariConfig.cmake.in
       "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfig.cmake"
+      INSTALL_DESTINATION "${_muhtari_web_cmake_dir}")
+    write_basic_package_version_file(
       "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfigVersion.cmake"
-    DESTINATION "${_muhtari_web_cmake_dir}")
-  install(FILES
-      "${muhtari_SOURCE_DIR}/LICENSE"
-      "${muhtari_SOURCE_DIR}/THIRD-PARTY-NOTICES.md"
-    DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/muhtari")
+      VERSION "${LIBFUTURO_WEB_PACKAGE_VERSION}"
+      COMPATIBILITY ExactVersion)
+    install(TARGETS muhtari EXPORT muhtariTargets
+      ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
+      INCLUDES DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+    install(FILES "${muhtari_SOURCE_DIR}/include/muhtari.h"
+      DESTINATION "${CMAKE_INSTALL_INCLUDEDIR}")
+    install(EXPORT muhtariTargets FILE muhtariTargets.cmake
+      NAMESPACE muhtari:: DESTINATION "${_muhtari_web_cmake_dir}")
+    install(FILES
+        "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfig.cmake"
+        "${CMAKE_CURRENT_BINARY_DIR}/muhtariConfigVersion.cmake"
+      DESTINATION "${_muhtari_web_cmake_dir}")
+    install(FILES
+        "${muhtari_SOURCE_DIR}/LICENSE"
+        "${muhtari_SOURCE_DIR}/THIRD-PARTY-NOTICES.md"
+      DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/muhtari")
+  endif()
   install(FILES LICENSE
     DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/libfuturo")
 
   message(STATUS
-    "libfuturo web package: core=Muhtari ${_muhtari_verified_version} API=${_muhtari_verified_api_revision} source=${_muhtari_verified_revision}")
+    "libfuturo web package: core=${LIBFUTURO_WEB_CORE} ${_libfuturo_web_core_version} API=${_libfuturo_web_core_api_revision} source=${_libfuturo_web_core_source_revision}")
   message(STATUS "libfuturo web toolchain identity: ${LIBFUTURO_WEB_TOOLCHAIN_ID}")
   message(STATUS "libfuturo web build identity: ${LIBFUTURO_WEB_BUILD_ID}")
   return()

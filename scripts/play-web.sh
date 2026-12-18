@@ -72,13 +72,70 @@ docker run --rm --init --name "$CONTAINER" \
     rm -rf /work/prefix
     cmake --install /work/lib --prefix /work/prefix
     emcmake cmake -S /src/examples/browser-player -B /work/player \
-      -DCMAKE_BUILD_TYPE=Release -DEXPECTED_INSTALL_PREFIX=/work/prefix
+      -DCMAKE_BUILD_TYPE=Release -DEXPECTED_INSTALL_PREFIX=/work/prefix \
+      -DLFWEB_CORE=a7800
     cmake --build /work/player --parallel
+
+    # Second core: its own source pin, install prefix and player build.
+    emcmake cmake -S /src -B /work/lib-nes -DCMAKE_BUILD_TYPE=Release \
+      -DBUILD_TESTING=OFF \
+      -DLIBFUTURO_BUILD_WEB=ON \
+      -DLIBFUTURO_WEB_CORE=nesturbator \
+      -DLIBFUTURO_ENABLE_MUHTARI=OFF \
+      -DLIBFUTURO_WEB_PLAYER_CORE=OFF \
+      "-DLIBFUTURO_WEB_SDK_IMAGE=$SDK_IMAGE" \
+      "-DLIBFUTURO_WEB_SDK_PLATFORM=$SDK_PLATFORM" \
+      "-DLIBFUTURO_WEB_SOURCE_REVISION=$SOURCE_REVISION"
+    cmake --build /work/lib-nes --parallel
+    rm -rf /work/prefix-nes
+    cmake --install /work/lib-nes --prefix /work/prefix-nes
+    emcmake cmake -S /src/examples/browser-player -B /work/player-nes \
+      -DCMAKE_BUILD_TYPE=Release -DEXPECTED_INSTALL_PREFIX=/work/prefix-nes \
+      -DLFWEB_CORE=nes
+    cmake --build /work/player-nes --parallel
+
+    # The same package checks, selecting the NES core and exact tuple.
+    if command -v llvm-nm >/dev/null 2>&1; then
+      NES_NM=$(command -v llvm-nm)
+    elif [ -x /emsdk/upstream/bin/llvm-nm ]; then
+      NES_NM=/emsdk/upstream/bin/llvm-nm
+    else
+      NES_NM=$(command -v nm)
+    fi
+    test -n "$NES_NM"
+    printf "Checking the NES package graph with %s\n" "$NES_NM"
+    cmake -S /src/tests/web-package -B /work/package-graph-nes \
+      -DLIBFUTURO_WEB_GRAPH_ONLY=ON \
+      -DLIBFUTURO_WEB_BUILD_DIR=/work/lib-nes \
+      -DLIBFUTURO_WEB_SOURCE_DIR=/src \
+      -DLIBFUTURO_WEB_ARCHIVE=/work/lib-nes/libfuturo-web.a \
+      "-DLIBFUTURO_WEB_NM=$NES_NM" \
+      -DLIBFUTURO_WEB_CORE=nesturbator \
+      -DEXPECTED_WEB_CORE=nesturbator
+    NES_BUILD_ID=$(sed -nE \
+      "s/^set\\(libfuturo_web_BUILD_ID \"([^\"]+)\"\\)$/\\1/p" \
+      /work/prefix-nes/lib/cmake/libfuturo-web/libfuturo_webConfig.cmake)
+    test -n "$NES_BUILD_ID"
+    cmake -S /src/tests/web-package -B /work/package-export-nes \
+      -DEXPECTED_WEB_PREFIX=/work/prefix-nes \
+      -DLIBFUTURO_WEB_CORE=nesturbator \
+      -DEXPECTED_WEB_CORE=nesturbator \
+      -DEXPECTED_WEB_API_REVISION=1 \
+      "-DEXPECTED_WEB_BUILD_ID=$NES_BUILD_ID" \
+      "-DEXPECTED_WEB_SOURCE_REVISION=$SOURCE_REVISION"
+
+    rm -rf /work/dist
     mkdir -p /work/dist
     cp /work/player/libfuturo-a7800.mjs /work/player/libfuturo-a7800.wasm \
       /work/player/index.html /work/player/page.mjs /work/player/player.css \
       /work/player/libfuturo-player.mjs /work/player/audio-worklet.mjs \
       /work/player/NOTICE-palette.md /work/dist/
+    cp /work/player-nes/libfuturo-nes.mjs /work/player-nes/libfuturo-nes.wasm \
+      /work/dist/
+    for artifact in libfuturo-a7800.mjs libfuturo-a7800.wasm \
+        libfuturo-nes.mjs libfuturo-nes.wasm; do
+      test -s "/work/dist/$artifact"
+    done
   ' &
 client=$!
 wait "$client"

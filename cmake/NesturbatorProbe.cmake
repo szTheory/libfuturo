@@ -1,6 +1,14 @@
 include(FetchContent)
 
-set(_nesturbator_commit "2338608ab184f040620a30d17756f5e06a42d4e3")
+# Two pins: the native package and the browser core. The browser pin moves with
+# the player; the native pin stays where the native package contract left it.
+if(LIBFUTURO_BUILD_WEB AND LIBFUTURO_WEB_CORE STREQUAL "nesturbator")
+  set(_nesturbator_commit "19556cf174d65aee0793b61d188b3ae3e6a25ba3")
+  set(_nesturbator_expected_version "0.1.38")
+else()
+  set(_nesturbator_commit "2338608ab184f040620a30d17756f5e06a42d4e3")
+  set(_nesturbator_expected_version "0.1.12")
+endif()
 set(_nesturbator_repository "https://github.com/szTheory/nesturbator.git")
 
 if(DEFINED FETCHCONTENT_SOURCE_DIR_NESTURBATOR
@@ -14,6 +22,8 @@ FetchContent_Declare(nesturbator
   GIT_TAG "${_nesturbator_commit}"
   GIT_SHALLOW FALSE
   GIT_PROGRESS TRUE
+  # v0.1.38 carries a private planning submodule the public build never reads.
+  GIT_SUBMODULES ""
   GIT_CONFIG
     http.connectTimeout=15
     http.lowSpeedLimit=1024
@@ -83,7 +93,15 @@ if(NOT _nesturbator_status STREQUAL "")
     "Pinned nesturbator source must be clean, including untracked files:\n${_nesturbator_status}")
 endif()
 
+file(STRINGS "${nesturbator_SOURCE_DIR}/version.txt" _nesturbator_source_version
+  LIMIT_COUNT 1)
+if(NOT _nesturbator_source_version STREQUAL _nesturbator_expected_version)
+  message(FATAL_ERROR
+    "Pinned nesturbator version.txt is '${_nesturbator_source_version}'; expected ${_nesturbator_expected_version}")
+endif()
+
 set(_nesturbator_verified_revision "${_nesturbator_revision}")
+set(_nesturbator_verified_version "${_nesturbator_source_version}")
 
 # Only expose the source after origin, full revision, and worktree contents
 # have all been verified. This executes the dependency's CMakeLists.txt.

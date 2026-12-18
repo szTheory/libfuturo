@@ -31,7 +31,7 @@ static const char k_synthetic_profile_id[] = "synthetic-v1";
 static const char k_synthetic_core_id[] = "synthetic";
 static const char k_synthetic_media_identity[] = "synthetic-media-v1";
 static const char k_synthetic_configuration_id[] = "synthetic-default";
-#if !defined(LF_WEB_BUILD)
+#if !defined(LF_WEB_BUILD) || defined(LF_HAS_NESTURBATOR)
 static const char k_nesturbator_profile_id[] = "nesturbator-ntsc-v1";
 #endif
 #if defined(LF_HAS_MUHTARI)
@@ -56,7 +56,7 @@ static const char k_genewhip_profile_id[] = "genewhip-ntsc-v1";
 
 typedef enum lf_owner_kind {
   LF_OWNER_SYNTHETIC = 1,
-#if !defined(LF_WEB_BUILD)
+#if !defined(LF_WEB_BUILD) || defined(LF_HAS_NESTURBATOR)
   LF_OWNER_NESTURBATOR = 2,
 #endif
   LF_OWNER_MUHTARI = 3,
@@ -86,7 +86,7 @@ struct lf_instance {
   lf_allocate_fn allocate;
   lf_deallocate_fn deallocate;
   void *allocator_context;
-#if !defined(LF_WEB_BUILD)
+#if !defined(LF_WEB_BUILD) || defined(LF_HAS_NESTURBATOR)
   lf_nesturbator_state *nesturbator;
 #endif
   lf_muhtari_state *muhtari;
@@ -477,14 +477,19 @@ static lf_status synthetic_import_media(lf_instance *instance,
   return LF_OK;
 }
 
-#if !defined(LF_WEB_BUILD)
+#if !defined(LF_WEB_BUILD) || defined(LF_HAS_NESTURBATOR)
 /* Nesturbator profile. */
 
+static const char k_nesturbator_configuration_id[] = "nesturbator-default";
+
+/* The profile declares one configuration id. A caller that names it (the
+   browser bridge does) is valid; any other non-NULL id is refused. */
 static lf_status nesturbator_query_profile(const char *profile_id,
                                            const char *configuration_id,
                                            lf_profile *out) {
   (void)profile_id;
-  if (configuration_id != NULL) {
+  if (configuration_id != NULL &&
+      strcmp(configuration_id, k_nesturbator_configuration_id) != 0) {
     return LF_UNSUPPORTED;
   }
   return lf_nesturbator_query_profile(out);
@@ -495,8 +500,11 @@ static lf_status nesturbator_capability(const char *profile_id,
                                         lf_capability capability,
                                         uint32_t *supported) {
   (void)profile_id;
-  return capability_without_configuration(configuration_id, capability,
-                                          supported, 1);
+  if (configuration_id != NULL &&
+      strcmp(configuration_id, k_nesturbator_configuration_id) != 0) {
+    return LF_UNSUPPORTED;
+  }
+  return capability_without_configuration(NULL, capability, supported, 1);
 }
 
 static lf_status nesturbator_create(const char *profile_id,
@@ -1010,7 +1018,7 @@ static const lf_profile_descriptor k_profile_descriptors[] = {
         .copy_media = synthetic_copy_media,
         .import_media = synthetic_import_media,
     },
-#if !defined(LF_WEB_BUILD)
+#if !defined(LF_WEB_BUILD) || defined(LF_HAS_NESTURBATOR)
     {
         .profile_id = k_nesturbator_profile_id,
         .owner_kind = LF_OWNER_NESTURBATOR,

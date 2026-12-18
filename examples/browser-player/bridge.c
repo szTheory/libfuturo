@@ -61,7 +61,10 @@ EMSCRIPTEN_KEEPALIVE int lfweb_create(void) {
   if (status != LF_OK) {
     return (int)status;
   }
-  if (lfweb_profile.video_format != LF_VIDEO_INDEX8 ||
+  if ((lfweb_profile.video_format != LF_VIDEO_INDEX8 &&
+       lfweb_profile.video_format != LF_VIDEO_RGB24) ||
+      lfweb_profile.video_bytes_per_pixel !=
+          (lfweb_profile.video_format == LF_VIDEO_INDEX8 ? 1U : 3U) ||
       lfweb_profile.audio_encoding != LF_AUDIO_S16_NATIVE ||
       lfweb_profile.audio_channels != 1U ||
       lfweb_profile.audio_rate_denominator != 1U ||
@@ -159,10 +162,16 @@ EMSCRIPTEN_KEEPALIVE int lfweb_advance(uint32_t buttons) {
     const uint8_t *row = lfweb_indexed + y * result.video_stride_bytes;
     uint8_t *out = lfweb_rgba + y * (size_t)lfweb_profile.video_width * 4U;
     for (size_t x = 0U; x < (size_t)lfweb_profile.video_width; ++x) {
-      const uint32_t color = lfweb_warm_ntsc_palette[row[x]];
-      out[x * 4U] = (uint8_t)(color >> 16U);
-      out[x * 4U + 1U] = (uint8_t)(color >> 8U);
-      out[x * 4U + 2U] = (uint8_t)color;
+      if (lfweb_profile.video_format == LF_VIDEO_INDEX8) {
+        const uint32_t color = lfweb_warm_ntsc_palette[row[x]];
+        out[x * 4U] = (uint8_t)(color >> 16U);
+        out[x * 4U + 1U] = (uint8_t)(color >> 8U);
+        out[x * 4U + 2U] = (uint8_t)color;
+      } else {
+        out[x * 4U] = row[x * 3U];
+        out[x * 4U + 1U] = row[x * 3U + 1U];
+        out[x * 4U + 2U] = row[x * 3U + 2U];
+      }
       out[x * 4U + 3U] = UINT8_C(0xFF);
     }
   }

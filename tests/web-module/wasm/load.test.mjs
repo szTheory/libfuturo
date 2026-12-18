@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { cartridge, openCore } from "./harness.mjs";
+import { cartridge, openCore, openNesCore } from "./harness.mjs";
 
 // lf_status values.
 const OK = 0;
@@ -11,11 +11,65 @@ const INVALID = 1;
 const UNSUPPORTED = 2;
 const LIMIT = 3;
 
+// A project-authored minimal NROM image: NES 1.0 header, one 16 KiB PRG bank,
+// zero CHR banks (CHR RAM), mapper 0. The program disables rendering and loops,
+// so one frame produces the reset backdrop and no sound.
+function nrom() {
+  const header = 16;
+  const prg = 16 * 1024;
+  const image = new Uint8Array(header + prg);
+  image.set([0x4E, 0x45, 0x53, 0x1A], 0); // "NES" 0x1A
+  image[4] = 1; // one 16 KiB PRG bank
+  image[5] = 0; // CHR RAM
+  image[6] = 0; // mapper 0, no battery
+  image[7] = 0;
+  const program = [
+    0x78, // SEI
+    0xD8, // CLD
+    0xA9, 0x00, // LDA #$00
+    0x8D, 0x00, 0x20, // STA $2000 (NMI off)
+    0x8D, 0x01, 0x20, // STA $2001 (rendering off)
+    0x4C, 0x0A, 0x80, // JMP $800A
+  ];
+  image.set(program, header);
+  // Reset/NMI/IRQ vectors all point at the program start.
+  image.set([0x00, 0x80, 0x00, 0x80, 0x00, 0x80], header + prg - 6);
+  return image;
+}
+
 test("the console's pixel aspect comes from the core", async () => {
   const core = await openCore();
   assert.equal(core.module._lfweb_par_num(), 6);
   assert.equal(core.module._lfweb_par_den(), 7);
 });
+
+test("the NES profile is 256x240 RGB24 at the core cadence", async () => {
+  const core = await openNesCore();
+  assert.equal(core.module._lfweb_width(), 256);
+  assert.equal(core.module._lfweb_height(), 240);
+  assert.equal(core.module._lfweb_fps_num(), 39375000);
+  assert.equal(core.module._lfweb_fps_den(), 655171);
+  assert.equal(core.module._lfweb_par_num(), 8);
+  assert.equal(core.module._lfweb_par_den(), 7);
+  assert.equal(core.module._lfweb_audio_rate(), 48000);
+});
+
+test("a NES cartridge loads, advances and presents a full RGBA picture", async () => {
+  const core = await openNesCore();
+  assert.equal(core.load(nrom()), OK);
+  const samples = core.module._lfweb_advance(0);
+  assert.ok(samples >= 0, `advance returned ${samples}`);
+  const start = core.module._lfweb_video();
+  const width = core.module._lfweb_width();
+  const height = core.module._lfweb_height();
+  const picture = Buffer.from(
+    core.module.HEAPU8.slice(start, start + width * height * 4));
+  assert.equal(width, 256);
+  assert.equal(height, 240);
+  assert.equal(picture.length, 256 * 240 * 4);
+  assert.equal(picture[3], 0xFF, "the RGB24 path writes an opaque alpha");
+});
+
 
 test("bad cartridges are refused and a good one then loads", async () => {
   const core = await openCore();

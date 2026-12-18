@@ -22,7 +22,7 @@ typedef enum lf_muhtari_profile {
   LF_MUHTARI_PROFILE_PAL = 1
 } lf_muhtari_profile;
 
-#if !defined(LF_WEB_BUILD)
+#if !defined(LF_WEB_BUILD) || defined(LF_HAS_NESTURBATOR)
 typedef struct lf_nesturbator_state lf_nesturbator_state;
 #endif
 
@@ -34,7 +34,7 @@ typedef enum lf_muhtari_configuration {
   LF_MUHTARI_CONFIGURATION_PROLINE = 3
 } lf_muhtari_configuration;
 
-#if !defined(LF_WEB_BUILD)
+#if !defined(LF_WEB_BUILD) || defined(LF_HAS_NESTURBATOR)
 lf_status lf_nesturbator_query_profile(lf_profile *out);
 lf_status lf_nesturbator_create(lf_allocate_fn allocate,
                                 lf_deallocate_fn deallocate,

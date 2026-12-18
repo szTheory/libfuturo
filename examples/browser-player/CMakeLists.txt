@@ -8,43 +8,79 @@ if(NOT DEFINED EXPECTED_INSTALL_PREFIX OR EXPECTED_INSTALL_PREFIX STREQUAL "")
   message(FATAL_ERROR "EXPECTED_INSTALL_PREFIX is required")
 endif()
 
+set(LFWEB_CORE "a7800" CACHE STRING
+  "Browser player core: a7800 or nes")
+set_property(CACHE LFWEB_CORE PROPERTY STRINGS a7800 nes)
+
 set(libfuturo_web_DIR
   "${EXPECTED_INSTALL_PREFIX}/lib/cmake/libfuturo-web")
 find_package(libfuturo_web 0.4.0 EXACT CONFIG REQUIRED NO_DEFAULT_PATH)
 
-if(NOT TARGET libfuturo::web OR
-   NOT libfuturo_web_CORE STREQUAL "muhtari" OR
-   NOT libfuturo_web_CORE_VERSION STREQUAL "0.18.2" OR
-   NOT libfuturo_web_CORE_API_REVISION STREQUAL "8" OR
-   NOT libfuturo_web_CORE_ABI_REVISION STREQUAL "1" OR
-   NOT libfuturo_web_CORE_BEHAVIOR_REVISION STREQUAL "9" OR
-   NOT libfuturo_web_CORE_SOURCE_REVISION STREQUAL
-       "9a16023de2c5445653d877c4af3ca4ed051c451b" OR
-   NOT "muhtari-ntsc-v2" IN_LIST libfuturo_web_PROFILE_IDS)
-  message(FATAL_ERROR
-    "installed browser package is not the exact Muhtari 0.18.2 player tuple")
+# One bridge source compiled twice; each target states the exact core tuple it
+# was built against and the bridge reports it as provenance.
+if(LFWEB_CORE STREQUAL "a7800")
+  if(NOT TARGET libfuturo::web OR
+     NOT libfuturo_web_CORE STREQUAL "muhtari" OR
+     NOT libfuturo_web_CORE_VERSION STREQUAL "0.18.2" OR
+     NOT libfuturo_web_CORE_API_REVISION STREQUAL "8" OR
+     NOT libfuturo_web_CORE_ABI_REVISION STREQUAL "1" OR
+     NOT libfuturo_web_CORE_BEHAVIOR_REVISION STREQUAL "9" OR
+     NOT libfuturo_web_CORE_SOURCE_REVISION STREQUAL
+         "9a16023de2c5445653d877c4af3ca4ed051c451b" OR
+     NOT "muhtari-ntsc-v2" IN_LIST libfuturo_web_PROFILE_IDS)
+    message(FATAL_ERROR
+      "installed browser package is not the exact Muhtari 0.18.2 player tuple")
+  endif()
+  set(_lfweb_target libfuturo_a7800)
+  set(_lfweb_output libfuturo-a7800)
+  set(_lfweb_export_name createLibFuturoA7800)
+  set(_lfweb_profile_id "muhtari-ntsc-v2")
+  set(_lfweb_configuration_id "muhtari-ntsc-proline")
+  set(_lfweb_core_version "0.18.2")
+elseif(LFWEB_CORE STREQUAL "nes")
+  if(NOT TARGET libfuturo::web OR
+     NOT libfuturo_web_CORE STREQUAL "nesturbator" OR
+     NOT libfuturo_web_CORE_VERSION STREQUAL "0.1.38" OR
+     NOT libfuturo_web_CORE_API_REVISION STREQUAL "1" OR
+     NOT libfuturo_web_CORE_ABI_REVISION STREQUAL "1" OR
+     NOT libfuturo_web_CORE_BEHAVIOR_REVISION STREQUAL "26" OR
+     NOT libfuturo_web_CORE_SOURCE_REVISION STREQUAL
+         "19556cf174d65aee0793b61d188b3ae3e6a25ba3" OR
+     NOT "nesturbator-ntsc-v1" IN_LIST libfuturo_web_PROFILE_IDS)
+    message(FATAL_ERROR
+      "installed browser package is not the exact Nesturbator 0.1.38 player tuple")
+  endif()
+  set(_lfweb_target libfuturo_nes)
+  set(_lfweb_output libfuturo-nes)
+  set(_lfweb_export_name createLibFuturoNes)
+  set(_lfweb_profile_id "nesturbator-ntsc-v1")
+  set(_lfweb_configuration_id "nesturbator-default")
+  set(_lfweb_core_version "0.1.38")
+else()
+  message(FATAL_ERROR "LFWEB_CORE must be exactly a7800 or nes")
 endif()
 
-add_executable(libfuturo_a7800 bridge.c)
-target_link_libraries(libfuturo_a7800 PRIVATE libfuturo::web)
-target_compile_definitions(libfuturo_a7800 PRIVATE
-  "LFWEB_PROFILE_ID=\"muhtari-ntsc-v2\""
-  "LFWEB_CONFIGURATION_ID=\"muhtari-ntsc-proline\"")
-target_compile_options(libfuturo_a7800 PRIVATE
+add_executable(${_lfweb_target} bridge.c)
+target_link_libraries(${_lfweb_target} PRIVATE libfuturo::web)
+target_compile_definitions(${_lfweb_target} PRIVATE
+  "LFWEB_PROFILE_ID=\"${_lfweb_profile_id}\""
+  "LFWEB_CONFIGURATION_ID=\"${_lfweb_configuration_id}\""
+  "LFWEB_CORE_VERSION=\"${_lfweb_core_version}\"")
+target_compile_options(${_lfweb_target} PRIVATE
   -Wall -Wextra -Wconversion -Wshadow -Werror)
-target_link_options(libfuturo_a7800 PRIVATE
+target_link_options(${_lfweb_target} PRIVATE
   "-sENVIRONMENT=web,node"
   "-sMODULARIZE=1"
   "-sEXPORT_ES6=1"
-  "-sEXPORT_NAME=createLibFuturoA7800"
+  "-sEXPORT_NAME=${_lfweb_export_name}"
   "-sEXPORTED_FUNCTIONS=_main,_malloc,_free"
   "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16"
   "-sALLOW_MEMORY_GROWTH=1"
   "-sEXIT_RUNTIME=0"
   "-sSTACK_SIZE=262144"
   "-sERROR_ON_UNDEFINED_SYMBOLS=1")
-set_target_properties(libfuturo_a7800 PROPERTIES
-  OUTPUT_NAME libfuturo-a7800
+set_target_properties(${_lfweb_target} PROPERTIES
+  OUTPUT_NAME ${_lfweb_output}
   SUFFIX .mjs
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 

@@ -1,7 +1,7 @@
 @PACKAGE_INIT@
 
 set(libfuturo_web_TARGET "libfuturo::web")
-set(libfuturo_web_CORE "muhtari")
+set(libfuturo_web_CORE "@LIBFUTURO_WEB_PACKAGE_CORE@")
 set(libfuturo_web_CORE_VERSION "@LIBFUTURO_WEB_PACKAGE_VERSION@")
 set(libfuturo_web_CORE_API_REVISION
   "@LIBFUTURO_WEB_PACKAGE_API_REVISION@")
@@ -82,49 +82,122 @@ function(_libfuturo_web_validate_archive target package_cmake_dir archive_name
   set("${out_message}" "" PARENT_SCOPE)
 endfunction()
 
-if(TARGET nesturbator::nesturbator)
-  set(libfuturo_web_FOUND FALSE)
-  set(libfuturo_web_NOT_FOUND_MESSAGE
-    "The browser package must not use a Nesturbator target")
-  return()
-endif()
+if(libfuturo_web_CORE STREQUAL "muhtari")
+  if(TARGET nesturbator::nesturbator)
+    set(libfuturo_web_FOUND FALSE)
+    set(libfuturo_web_NOT_FOUND_MESSAGE
+      "The Muhtari browser package must not use a Nesturbator target")
+    return()
+  endif()
 
-set(_libfuturo_web_muhtari_cmake_dir
-  "@PACKAGE_LIBFUTURO_WEB_MUHTARI_CMAKE_DIR@")
-if(NOT EXISTS "${_libfuturo_web_muhtari_cmake_dir}/muhtariConfig.cmake")
-  set(libfuturo_web_FOUND FALSE)
-  set(libfuturo_web_NOT_FOUND_MESSAGE
-    "The colocated Muhtari package is missing from ${_libfuturo_web_muhtari_cmake_dir}")
-  return()
-endif()
+  set(_libfuturo_web_core_cmake_dir
+    "@PACKAGE_LIBFUTURO_WEB_CORE_CMAKE_DIR@")
+  if(NOT EXISTS "${_libfuturo_web_core_cmake_dir}/muhtariConfig.cmake")
+    set(libfuturo_web_FOUND FALSE)
+    set(libfuturo_web_NOT_FOUND_MESSAGE
+      "The colocated Muhtari package is missing from ${_libfuturo_web_core_cmake_dir}")
+    return()
+  endif()
 
-# Load the colocated core directly so package redirects and unrelated search
-# prefixes cannot replace the core selected by this browser package.
-set(muhtari_DIR "${_libfuturo_web_muhtari_cmake_dir}")
-set(muhtari_FOUND TRUE)
-include("${_libfuturo_web_muhtari_cmake_dir}/muhtariConfig.cmake")
-if(NOT TARGET muhtari::muhtari OR NOT muhtari_FOUND)
-  set(libfuturo_web_FOUND FALSE)
-  set(libfuturo_web_NOT_FOUND_MESSAGE
-    "The colocated Muhtari package did not provide muhtari::muhtari")
-  return()
-endif()
-_libfuturo_web_validate_archive(muhtari::muhtari
-  "${_libfuturo_web_muhtari_cmake_dir}" muhtari
-  _libfuturo_web_muhtari_valid _libfuturo_web_muhtari_message)
-if(NOT _libfuturo_web_muhtari_valid)
-  set(libfuturo_web_FOUND FALSE)
-  set(libfuturo_web_NOT_FOUND_MESSAGE "${_libfuturo_web_muhtari_message}")
-  return()
-endif()
-if(NOT muhtari_API_REVISION STREQUAL libfuturo_web_CORE_API_REVISION OR
-   NOT muhtari_VERSION STREQUAL libfuturo_web_CORE_VERSION OR
-   NOT muhtari_SOURCE_REVISION STREQUAL
-       libfuturo_web_CORE_SOURCE_REVISION)
-  set(libfuturo_web_FOUND FALSE)
-  set(libfuturo_web_NOT_FOUND_MESSAGE
-    "The colocated Muhtari package identity differs from the selected browser core")
-  return()
+  # Load the colocated core directly so package redirects and unrelated search
+  # prefixes cannot replace the core selected by this browser package.
+  set(muhtari_DIR "${_libfuturo_web_core_cmake_dir}")
+  set(muhtari_FOUND TRUE)
+  include("${_libfuturo_web_core_cmake_dir}/muhtariConfig.cmake")
+  if(NOT TARGET muhtari::muhtari OR NOT muhtari_FOUND)
+    set(libfuturo_web_FOUND FALSE)
+    set(libfuturo_web_NOT_FOUND_MESSAGE
+      "The colocated Muhtari package did not provide muhtari::muhtari")
+    return()
+  endif()
+  _libfuturo_web_validate_archive(muhtari::muhtari
+    "${_libfuturo_web_core_cmake_dir}" muhtari
+    _libfuturo_web_muhtari_valid _libfuturo_web_muhtari_message)
+  if(NOT _libfuturo_web_muhtari_valid)
+    set(libfuturo_web_FOUND FALSE)
+    set(libfuturo_web_NOT_FOUND_MESSAGE "${_libfuturo_web_muhtari_message}")
+    return()
+  endif()
+  if(NOT muhtari_API_REVISION STREQUAL libfuturo_web_CORE_API_REVISION OR
+     NOT muhtari_VERSION STREQUAL libfuturo_web_CORE_VERSION OR
+     NOT muhtari_SOURCE_REVISION STREQUAL
+         libfuturo_web_CORE_SOURCE_REVISION)
+    set(libfuturo_web_FOUND FALSE)
+    set(libfuturo_web_NOT_FOUND_MESSAGE
+      "The colocated Muhtari package identity differs from the selected browser core")
+    return()
+  endif()
+  unset(_libfuturo_web_muhtari_valid)
+  unset(_libfuturo_web_muhtari_message)
+else()
+  if(TARGET muhtari::muhtari)
+    set(libfuturo_web_FOUND FALSE)
+    set(libfuturo_web_NOT_FOUND_MESSAGE
+      "The Nesturbator browser package must not use a Muhtari target")
+    return()
+  endif()
+
+  set(_libfuturo_web_core_cmake_dir
+    "@PACKAGE_LIBFUTURO_WEB_CORE_CMAKE_DIR@")
+  if(NOT EXISTS "${_libfuturo_web_core_cmake_dir}/nesturbatorConfig.cmake")
+    set(libfuturo_web_FOUND FALSE)
+    set(libfuturo_web_NOT_FOUND_MESSAGE
+      "The colocated Nesturbator package is missing from ${_libfuturo_web_core_cmake_dir}")
+    return()
+  endif()
+
+  set(nesturbator_DIR "${_libfuturo_web_core_cmake_dir}")
+  find_package(nesturbator 0.1.38 EXACT CONFIG REQUIRED)
+  if(NOT TARGET nesturbator::nesturbator OR
+     NOT nesturbator_VERSION STREQUAL "0.1.38")
+    set(libfuturo_web_FOUND FALSE)
+    set(libfuturo_web_NOT_FOUND_MESSAGE
+      "The colocated Nesturbator package did not provide the exact 0.1.38 target")
+    return()
+  endif()
+  _libfuturo_web_validate_archive(nesturbator::nesturbator
+    "${_libfuturo_web_core_cmake_dir}" nesturbator
+    _libfuturo_web_nesturbator_valid _libfuturo_web_nesturbator_message)
+  if(NOT _libfuturo_web_nesturbator_valid)
+    set(libfuturo_web_FOUND FALSE)
+    set(libfuturo_web_NOT_FOUND_MESSAGE "${_libfuturo_web_nesturbator_message}")
+    return()
+  endif()
+  # v0.1.38 publishes no API or source revision variable, so the exact ABI,
+  # behaviour and version facts come from the installed header.
+  get_filename_component(_libfuturo_web_core_include_dir
+    "${_libfuturo_web_core_cmake_dir}/../../../include" REALPATH)
+  set(_libfuturo_web_core_header
+    "${_libfuturo_web_core_include_dir}/nesturbator.h")
+  if(NOT EXISTS "${_libfuturo_web_core_header}")
+    set(libfuturo_web_FOUND FALSE)
+    set(libfuturo_web_NOT_FOUND_MESSAGE
+      "The colocated Nesturbator header is missing: ${_libfuturo_web_core_header}")
+    return()
+  endif()
+  foreach(_requirement
+      "NESTURBATOR_VERSION_MAJOR 0"
+      "NESTURBATOR_VERSION_MINOR 1"
+      "NESTURBATOR_VERSION_PATCH 38"
+      "NESTURBATOR_ABI_VERSION 1"
+      "NESTURBATOR_BEHAVIOUR_REVISION 26")
+    string(REGEX REPLACE "^([^ ]+) ([0-9]+)$" "\\1" _fact_name "${_requirement}")
+    string(REGEX REPLACE "^([^ ]+) ([0-9]+)$" "\\2" _fact_value "${_requirement}")
+    file(STRINGS "${_libfuturo_web_core_header}" _fact_match
+      REGEX "^[ \t]*#[ \t]*define[ \t]+${_fact_name}[ \t]+${_fact_value}([ \t]|$)")
+    if(NOT _fact_match)
+      set(libfuturo_web_FOUND FALSE)
+      set(libfuturo_web_NOT_FOUND_MESSAGE
+        "The colocated Nesturbator header does not declare ${_fact_name} ${_fact_value}")
+      return()
+    endif()
+  endforeach()
+  unset(_requirement)
+  unset(_fact_name)
+  unset(_fact_value)
+  unset(_fact_match)
+  unset(_libfuturo_web_nesturbator_valid)
+  unset(_libfuturo_web_nesturbator_message)
 endif()
 
 include("${CMAKE_CURRENT_LIST_DIR}/libfuturoWebTargets.cmake")
@@ -143,12 +216,22 @@ if(NOT _libfuturo_web_target_valid)
   return()
 endif()
 get_target_property(_libfuturo_web_links libfuturo::web INTERFACE_LINK_LIBRARIES)
-if(_libfuturo_web_links MATCHES "[Nn]esturbator")
-  set(libfuturo_web_FOUND FALSE)
-  set(libfuturo_web_NOT_FOUND_MESSAGE
-    "The browser target contains a forbidden Nesturbator dependency")
-  return()
+if(libfuturo_web_CORE STREQUAL "muhtari")
+  if(_libfuturo_web_links MATCHES "[Nn]esturbator")
+    set(libfuturo_web_FOUND FALSE)
+    set(libfuturo_web_NOT_FOUND_MESSAGE
+      "The browser target contains a forbidden Nesturbator dependency")
+    return()
+  endif()
+else()
+  if(NOT _libfuturo_web_links MATCHES "nesturbator::nesturbator" OR
+     _libfuturo_web_links MATCHES "[Mm]uhtari")
+    set(libfuturo_web_FOUND FALSE)
+    set(libfuturo_web_NOT_FOUND_MESSAGE
+      "The browser target does not link exclusively to the colocated Nesturbator core")
+    return()
+  endif()
 endif()
 
-unset(_libfuturo_web_muhtari_cmake_dir)
+unset(_libfuturo_web_core_cmake_dir)
 check_required_components(libfuturo_web)

@@ -191,8 +191,17 @@ static void fill_profile(lf_profile *out) {
       .media_extent_bytes = 0U,
       .max_content_bytes = LF_NESTURBATOR_MAX_CONTENT_BYTES,
       .effective_configuration_id = k_configuration_id,
+#if defined(LF_WEB_BUILD)
+      /* The browser module needs the cadence and pixel shape; native
+         consumers keep the undeclared 0/0 values they already assert. */
+      .frame_rate_numerator = 39375000U,
+      .frame_rate_denominator = 655171U,
+      .pixel_aspect_numerator = 8U,
+      .pixel_aspect_denominator = 7U,
+#else
       .frame_rate_numerator = 0U,
       .frame_rate_denominator = 0U,
+#endif
   };
 }
 
