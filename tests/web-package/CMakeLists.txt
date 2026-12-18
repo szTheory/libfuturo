@@ -42,6 +42,12 @@ if(LIBFUTURO_WEB_GRAPH_ONLY)
     _web_compile_commands)
 
   if(LIBFUTURO_WEB_CORE STREQUAL "muhtari")
+    # The core selector itself names both choices in the cache. That metadata is
+    # not a Nesturbator target or fetch, so ignore it for a Muhtari build.
+    string(REGEX REPLACE
+      "//Browser package core: muhtari or nesturbator\n" "" _web_cache "${_web_cache}")
+    string(REGEX REPLACE
+      "LIBFUTURO_WEB_CORE[^\n]*\n" "" _web_cache "${_web_cache}")
     foreach(_web_graph_text IN ITEMS
         _web_cache _web_target_directories _web_compile_commands)
       if("${${_web_graph_text}}" MATCHES "[Nn]esturbator")
