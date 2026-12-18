@@ -128,7 +128,8 @@ docker run --rm --init --name "$CONTAINER" \
     mkdir -p /work/dist
     cp /work/player/libfuturo-a7800.mjs /work/player/libfuturo-a7800.wasm \
       /work/player/index.html /work/player/page.mjs /work/player/player.css \
-      /work/player/libfuturo-player.mjs /work/player/audio-worklet.mjs \
+      /work/player/libfuturo-player.mjs /work/player/saves.mjs \
+      /work/player/audio-worklet.mjs \
       /work/player/NOTICE-palette.md /work/dist/
     cp /work/player-nes/libfuturo-nes.mjs /work/player-nes/libfuturo-nes.wasm \
       /work/dist/
