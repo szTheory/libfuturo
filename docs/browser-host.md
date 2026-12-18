@@ -156,6 +156,71 @@ identities. It records the browser runtime package inventory as
 versions are not independently pinned. Identity and hashes support lineage
 and mismatch detection; they are not authentication or attestation.
 
+## Browser player saves
+
+This section describes the shipped player in `examples/browser-player`, not the
+frozen API 8 qualification consumer above. The qualification route is unchanged
+and still runs `muhtari-battery-v1` at 34,816 bytes in its own `host-saves`
+scenario.
+
+The shipped player stores battery saves in the IndexedDB database
+`libfuturo-saves`, object store `saves`, under the compound key
+`(namespace, contentSha256, kind="battery", slot="0")`. `contentSha256` is the
+bare whole-file SHA-256 of the loaded cartridge. The cartridge name, its path and
+its bytes are never stored; only the digest, the save payload and its metadata
+are.
+
+`saveFormat` is the core's media identity verbatim: `nesturbator-save-ram-v1` for
+NES and `muhtari-battery-v1` for the 7800. A media layout change mints a new
+`-vN` identity. A stored save loads only when the content hash matches, the
+format is accepted for that system, the stored extent equals the live media
+extent and the payload digest verifies. Core, LibFuturo and module build ids,
+API and behaviour revisions, profile and configuration are recorded as
+provenance; they are never compared. A save written by an older build therefore
+loads under a newer one when its content, format and extent still match.
+
+The player saves about one second after a battery byte changes, and on pause,
+when the tab is hidden and when the page is left. `pagehide` writes are best
+effort, so only the last moment can be lost if the page closes suddenly. Browser
+storage is best effort: the browser or the player can clear it, and the player
+does not request persistent storage.
+
+History keeps the current committed copy plus the five most recent earlier copies
+(six payloads per game). "Restore earlier save" lists the earlier copies with
+their timestamps; restoring asks for confirmation and backs up the current copy
+first. "Export save" writes the live battery bytes as a raw `.sav` file named
+after the chosen game file (its basename with the extension replaced by `.sav`).
+Import checks that the file size equals the live media extent, names the game,
+asks for confirmation and backs up the current save before importing. An
+identical import is reported without adding history.
+
+One tab writes a given game at a time: a Web Lock per save key plus
+compare-and-swap in the store. A second tab still plays, but its saves are off
+with a clear notice, and a stale write is refused so the newer row survives. A
+refused or damaged row is kept unchanged, saving is off for that game, and only
+an explicit delete removes it.
+
+On a new-store miss the 7800 path can read one row from the old
+`libfuturo-battery-saves` database. The reader requires the exact old identity
+(`muhtari`, `muhtari-battery-v1`, 34,816 bytes, matching content and payload
+digests); it never creates, modifies or deletes the old database, and it writes a
+new record only at the next commit. The NES path has no legacy row.
+
+NES support: the shipped player accepts `.nes` files by the iNES or NES 2.0
+header, plays them through `libfuturo-nes` (Nesturbator v0.1.38) at 256x240
+RGB24 and 39375000/655171 frames per second with 8:7 pixels, and maps the D-pad,
+A, B, Select and Start. PAL and unsupported cartridges are refused with a
+specific reason. The NES has no Reset control in this release.
+
+The shipped 7800 player uses the `muhtari-ntsc-proline` configuration, which
+reports no battery media. It therefore cannot apply or migrate a 7800 save in
+this release: 7800 player saves write nothing and stay off. Enabling 7800 player
+saves and choosing their configuration is Phase 16.
+
+The frozen API 8 `host-saves` qualification route above is unchanged. It still
+runs the pinned Muhtari battery diagnostic with `muhtari-battery-v1` at 34,816
+bytes; the shipped player's store and rules do not alter that route.
+
 ## Reports and pass interpretation
 
 The ignored run directory is `build/browser-package/<run-id>/`. The aggregate
