@@ -783,6 +783,16 @@ export function createPlayer(canvas, {
       setSave({ saveStatus: "error", saveState: "unavailable", saveNotice: SAVE_MESSAGES.unavailable });
       return;
     }
+    if (error?.code === "uncertain") {
+      // The commit may or may not have landed; do not keep writing over an
+      // unknown row (IN-03).
+      session.disabled = true;
+      setSave({
+        saveStatus: "error",
+        saveNotice: "Couldn't confirm the save. Reload to check the stored save.",
+      });
+      return;
+    }
     setSave({ saveStatus: "error", saveNotice: "Couldn't save. The stored save is unchanged." });
   }
 

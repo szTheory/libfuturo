@@ -88,13 +88,17 @@ function showError(text) {
 }
 
 function saveText(update) {
-  if (update.saveState && SAVE_STATE_COPY[update.saveState]) {
+  // A terminal verdict outranks the transient status. "restored" is an
+  // acknowledgement, so a later Saving/Saved/error still replaces it.
+  if (update.saveState && update.saveState !== "restored" &&
+      SAVE_STATE_COPY[update.saveState]) {
     return SAVE_STATE_COPY[update.saveState];
   }
-  if (update.saveNotice) return update.saveNotice;
   if (update.saveStatus === "saving") return "Saving…";
+  if (update.saveNotice) return update.saveNotice;
   if (update.saveStatus === "saved") return "Saved";
   if (update.saveStatus === "error") return "Couldn't save";
+  if (update.saveState === "restored") return SAVE_STATE_COPY.restored;
   return "";
 }
 

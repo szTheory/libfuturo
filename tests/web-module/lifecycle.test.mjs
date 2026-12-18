@@ -423,6 +423,7 @@ function makeStore(rows = []) {
   return {
     entries, writes,
     failNextRead: false,
+    uncertainNextWrite: false,
     keyOf,
     async read(key) {
       if (this.failNextRead) {
@@ -435,6 +436,10 @@ function makeStore(rows = []) {
       const id = keyOf(key);
       const current = entries.get(id) ?? null;
       writes.push({ key, record, expectedRevision });
+      if (this.uncertainNextWrite) {
+        this.uncertainNextWrite = false;
+        throw Object.assign(new Error("injected uncertain write"), { code: "uncertain" });
+      }
       if ((current?.revision ?? null) !== (expectedRevision ?? null)) {
         throw Object.assign(new Error("conflict"), { code: "conflict" });
       }
@@ -761,6 +766,25 @@ test("a conflict disables saving and keeps the newer row", async () => {
   fakeCore.media = savedBytes(A78_EXTENT, 4);
   await player.flushSave();
   assert.equal(store.writes.length, writes, "saving stays off after a conflict");
+  player.destroy();
+});
+
+test("an uncertain write says the outcome is unknown and stops writing", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const { player, last } = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+  store.uncertainNextWrite = true;
+  fakeCore.media = savedBytes(A78_EXTENT, 2);
+  assert.equal((await player.flushSave()).ok, false);
+  assert.equal(last().saveStatus, "error");
+  assert.match(last().saveNotice, /Couldn't confirm the save/);
+
+  const writes = store.writes.length;
+  fakeCore.media = savedBytes(A78_EXTENT, 3);
+  await player.flushSave();
+  assert.equal(store.writes.length, writes, "saving stays off after an uncertain write");
   player.destroy();
 });
 
