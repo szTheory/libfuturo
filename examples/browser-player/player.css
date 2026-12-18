@@ -79,7 +79,8 @@ p { margin: 0; }
   flex: 1;
   align-items: center;
   justify-content: center;
-  min-width: 320px;
+  /* sizeScreen() sets a per-system minimum that never exceeds the viewport */
+  min-width: 0;
   min-height: 244px;
   overflow: hidden;
   contain: size; /* the canvas must not size the box it is fitted to */

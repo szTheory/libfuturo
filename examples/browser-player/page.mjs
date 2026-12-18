@@ -30,6 +30,12 @@ const SCREEN_LABELS = {
   a78: "Atari 7800 game screen",
   nes: "NES game screen",
 };
+// The 1x picture each system can need in CSS pixels: the wider of its TV shape
+// and Sharp pixels. The box never forces the page wider than the viewport.
+const SCREEN_MINIMUM = {
+  a78: { width: 320, height: 242 }, // 320 sharp; TV shape is 274 wide
+  nes: { width: 293, height: 240 }, // 293 TV shape; sharp is 256 wide
+};
 const HELP = {
   a78: "Arrows move. Z or Space: button 1. X: button 2. Enter: Reset. Right Shift: Select. A standard game controller also works.",
   nes: "Arrows move. Z or Space: A. X: B. Enter: Start. Right Shift: Select. A standard game controller also works.",
@@ -257,7 +263,9 @@ function exportSave() {
 function show(update) {
   latest = update;
   const { state, muted, audioBlocked } = update;
+  const previousSystem = systemName;
   if (update.system) systemName = update.system;
+  if (update.system && update.system !== previousSystem) sizeScreen();
   const loaded = state === "playing" || state === "paused" || state === "suspended";
   if (state === "error") {
     showError(message(update));
@@ -287,11 +295,13 @@ function show(update) {
 }
 
 // The box must hold the picture at 1x, which needs more CSS pixels when the
-// browser is zoomed out.
+// browser is zoomed out. The per-system minimum never exceeds the viewport, so
+// a narrow window cannot force a horizontal scroll (WR-05).
 function sizeScreen() {
   const scale = Math.min(1, window.devicePixelRatio || 1);
-  screen.style.minWidth = `${320 / scale}px`;
-  screen.style.minHeight = `${244 / scale}px`;
+  const minimum = SCREEN_MINIMUM[systemName] ?? SCREEN_MINIMUM.a78;
+  screen.style.minWidth = `min(${minimum.width / scale}px, 100%)`;
+  screen.style.minHeight = `${minimum.height / scale}px`;
 }
 
 try {

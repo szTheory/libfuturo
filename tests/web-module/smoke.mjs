@@ -561,6 +561,15 @@ async function pageChecks(url) {
     await page.send("Emulation.clearDeviceMetricsOverride");
   });
 
+  await check("a 320 px viewport does not scroll sideways", async () => {
+    await page.send("Emulation.setDeviceMetricsOverride",
+      { width: 320, height: 568, deviceScaleFactor: 1, mobile: false });
+    await player.play(fixtures.input, "input.a78");
+    await delay(100);
+    assert.ok(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "scrolls sideways");
+    await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
   // NES: both PAL header shapes, an unsupported mapper and a playable control
   // fixture, then the 7800 still works in the same page.
   const refuse = async (fixture, file, copy) => {
