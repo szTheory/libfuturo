@@ -31,7 +31,7 @@ const OBSERVE = `(() => {
   const seen = window.__audio = {
     contexts: [], gains: [], pushes: 0, samples: 0, report: null, reports: [] };
   window.AudioContext = class extends window.AudioContext {
-    constructor(...args) { super(...args); seen.contexts.push(this); }
+    constructor(...args) { super(...args); seen.contexts.push(this); seen.options = args[0]; }
     createGain() { const gain = super.createGain(); seen.gains.push(gain); return gain; }
   };
   window.AudioWorkletNode = class extends window.AudioWorkletNode {
@@ -507,6 +507,8 @@ async function measure(url) {
     return {
       refresh: 1000 / intervals[intervals.length >> 1], intervals: intervals.length,
       start: reports[0], end: reports.at(-1), interrupted: window.__states.slice(states),
+      fills: reports.map(report => report.fill).sort((a, b) => a - b),
+      baseLatency: __audio.contexts[0].baseLatency, outputLatency: __audio.contexts[0].outputLatency,
     };
   })()`);
   const seconds = (run.end.at - run.start.at) / 1000;
@@ -516,6 +518,10 @@ async function measure(url) {
   console.log(`measured ${seconds.toFixed(1)} s ${headed ? "in a visible window" : "HEADLESS (does not count)"}: `
     + `display ${run.refresh.toFixed(3)} Hz (${run.intervals} refreshes), speed ${speed.toFixed(5)}, `
     + `underruns ${underruns}, drops ${drops} after warm-up`);
+  const medianFill = run.fills[run.fills.length >> 1] / 48;
+  console.log(`ring fill median ${medianFill.toFixed(1)} ms, min ${(run.fills[0] / 48).toFixed(1)} ms, `
+    + `max ${(run.fills.at(-1) / 48).toFixed(1)} ms; baseLatency ${run.baseLatency} s, `
+    + `outputLatency ${run.outputLatency} s (browser-reported, not relied on)`);
   await check("speed within 0.5% and no underruns", () => {
     assert.deepEqual(run.interrupted, [], "the game was interrupted; run again without touching the window");
     assert.ok(seconds >= 29, `only ${seconds} s of reports`);

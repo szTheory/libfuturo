@@ -28,3 +28,61 @@ export function timestamps(hz, seconds, { jitterMs = 1, missEvery = 97, seed = 7
   }
   return times;
 }
+
+// 60 s of the player against a simulated sound output: the pacer decides how
+// many frames run at each refresh, each frame pushes its samples (delivered
+// 0 to deliveryMs later, like a message to the worklet), and the output pulls
+// 128 samples at a time, burst quanta at once, on a clock skew off the display's.
+// Counts and fill are for the time after the first 2 s.
+export function simulateRing({
+  AudioRing, createPacer, fps = FPS_7800, hz, skew = 0, seed = 7, target, capacity,
+  deliveryMs = 0, burst = 1, missEvery, seconds = 60,
+}) {
+  const RATE = 48000;
+  const QUANTUM = 128;
+  const ring = new AudioRing(capacity, target);
+  const pacer = createPacer(fps);
+  const output = new Float32Array(QUANTUM);
+  const perFrame = (RATE * fps.fpsDen) / fps.fpsNum;
+  const quantumMs = (1000 * QUANTUM) / (RATE * (1 + skew));
+  const next = random(seed * 7919 + 1);
+  const pending = [];
+  let at = quantumMs * burst;
+  let produced = 0;
+  let frame = 0;
+  let settled = null;
+  const fills = [];
+  const deliver = time => {
+    while (pending.length && pending[0].at <= time) ring.push(pending.shift().samples);
+  };
+  const pullUntil = now => {
+    for (; at <= now; at += quantumMs * burst) {
+      deliver(at);
+      for (let index = 0; index < burst; index += 1) ring.pull(output);
+      if (settled) fills.push(ring.fill);
+    }
+  };
+  const gap = missEvery ?? (hz >= 59 ? 307 : 0);
+  for (const { now } of timestamps(hz, seconds, { seed, missEvery: gap })) {
+    pullUntil(now);
+    if (now > 2000) settled ??= { underruns: ring.underruns, drops: ring.drops };
+    for (let count = pacer.framesDue(now); count > 0; count -= 1) {
+      let samples = 54; // the first 7800 frame is partial
+      if (frame > 0) {
+        samples = Math.floor(frame * perFrame) - produced;
+        produced += samples;
+      }
+      frame += 1;
+      pending.push({ at: now + next() * deliveryMs, samples: new Int16Array(samples).fill(16384) });
+      pending.sort((a, b) => a.at - b.at);
+    }
+  }
+  fills.sort((a, b) => a - b);
+  return {
+    underruns: ring.underruns - settled.underruns,
+    drops: ring.drops - settled.drops,
+    minFill: fills[0],
+    medianFill: fills[fills.length >> 1],
+    received: ring.received,
+  };
+}
