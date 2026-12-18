@@ -95,7 +95,7 @@ export async function launchChrome(extraArgs = [], { headed = false } = {}) {
     }, "a Chrome page");
     const page = await connect(target.webSocketDebuggerUrl);
     let closed = false;
-    return { page, async close() {
+    return { page, pid: child.pid, async close() {
       if (closed) return;
       closed = true;
       page.close();
