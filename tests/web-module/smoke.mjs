@@ -8,11 +8,12 @@
 //                                   window; it does not count as the measurement
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
+import { sha256Hex } from "../../examples/browser-player/saves.mjs";
 import { launchChrome, waitFor } from "./cdp.mjs";
 import { buildFixtures, ROOT } from "./fixtures.mjs";
 
@@ -52,10 +53,20 @@ const OBSERVE = `(() => {
   window.__pads = [];
   navigator.getGamepads = () => window.__pads;
   window.__states = [];
+  window.__saves = [];
+  window.__idb = { opens: [] };
+  const idbOpen = indexedDB.open.bind(indexedDB);
+  indexedDB.open = (name, version) => {
+    window.__idb.opens.push(name);
+    return idbOpen(name, version);
+  };
   document.addEventListener("DOMContentLoaded", () => {
     const status = document.querySelector("#status");
     new MutationObserver(() => window.__states.push(status.textContent))
       .observe(status, { childList: true });
+    const save = document.querySelector("#save");
+    new MutationObserver(() => window.__saves.push(save.textContent))
+      .observe(save, { childList: true });
   });
 })()`;
 
@@ -101,18 +112,58 @@ const record = join(scratch, "arguments");
 let server = null;
 const browsers = [];
 
-// A page in its own Chrome, with the player loaded and errors collected.
-async function openPlayer(url,
-  { autoplay = true, patternCore = false, window = false, ratio, size = "1280,900" } = {}) {
-  const chrome = await launchChrome([
-    `--window-size=${size}`,
-    // A real device scale factor. DevTools emulation is no substitute: under it
-    // Chrome lays out in CSS pixels and reports the box in them.
-    ...(ratio ? [`--force-device-scale-factor=${ratio}`] : []),
-    ...(autoplay ? ["--autoplay-policy=no-user-gesture-required"] : []),
-  ], { headed: window });
-  browsers.push(chrome);
-  const { page } = chrome;
+// Helpers for one page: text, file pickers, clicks and frames.
+function pageApi(page, errors) {
+  const text = selector => page.evaluate(
+    `document.querySelector(${JSON.stringify(selector)}).textContent`);
+  const status = () => text("#status");
+  const save = () => text("#save");
+  const choose = async (file, selector = "#file") => {
+    const { root } = await page.send("DOM.getDocument");
+    const { nodeId } = await page.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+    await page.send("DOM.setFileInputFiles", { nodeId, files: [file] });
+  };
+  const says = wanted => waitFor(async () => await status() === wanted, `status "${wanted}"`)
+    .catch(async error => { throw new Error(`${error.message}; it says "${await status()}"`); });
+  const saveSays = wanted => waitFor(async () => await save() === wanted, `save line "${wanted}"`)
+    .catch(async error => { throw new Error(`${error.message}; it says "${await save()}"`); });
+  const saveContains = fragment => waitFor(
+    async () => (await save()).includes(fragment), `save line containing "${fragment}"`)
+    .catch(async error => { throw new Error(`${error.message}; it says "${await save()}"`); });
+  const pendingText = () => text("#pending");
+  const pendingContains = fragment => waitFor(
+    async () => (await pendingText()).includes(fragment),
+    `pending line containing "${fragment}"`)
+    .catch(async error => { throw new Error(`${error.message}; it says "${await pendingText()}"`); });
+  const play = async (file, name) => {
+    await choose(file);
+    await says(`Playing ${name}.`);
+  };
+  const chooseImport = file => choose(file, "#import-file");
+  // A real pointer click, which counts as a user gesture.
+  const click = async selector => {
+    const { x, y } = await page.evaluate(`(() => {
+      const button = document.querySelector(${JSON.stringify(selector)});
+      button.scrollIntoView({ block: "nearest" });
+      const rect = button.getBoundingClientRect();
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    })()`);
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+    }
+  };
+  const key = (type, code, keyCode) => page.send("Input.dispatchKeyEvent",
+    { type, code, key: code, windowsVirtualKeyCode: keyCode });
+  const frames = () => page.evaluate(
+    "new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))");
+  return {
+    page, errors, status, save, says, saveSays, saveContains, pendingText, pendingContains,
+    choose, chooseImport, play, click, key, frames, text,
+  };
+}
+
+// Adds the observer, navigates and waits for the page.
+async function attachPage(page, url, { patternCore = false } = {}) {
   const errors = [];
   page.onEvent((method, params) => {
     if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.text);
@@ -142,37 +193,90 @@ async function openPlayer(url,
   await page.send("Page.navigate", { url });
   await waitFor(() => page.evaluate(
     "document.readyState === 'complete' && !!document.querySelector('#file')"), "the page");
+  return pageApi(page, errors);
+}
 
-  const text = selector => page.evaluate(`document.querySelector("${selector}").textContent`);
-  const status = () => text("#status");
-  const choose = async file => {
-    const { root } = await page.send("DOM.getDocument");
-    const { nodeId } = await page.send("DOM.querySelector", { nodeId: root.nodeId, selector: "#file" });
-    await page.send("DOM.setFileInputFiles", { nodeId, files: [file] });
-  };
-  const says = wanted => waitFor(async () => await status() === wanted, `status "${wanted}"`)
-    .catch(async error => { throw new Error(`${error.message}; it says "${await status()}"`); });
-  const play = async (file, name) => {
-    await choose(file);
-    await says(`Playing ${name}.`);
-  };
-  // A real pointer click, which counts as a user gesture.
-  const click = async selector => {
-    const { x, y } = await page.evaluate(`(() => {
-      const button = document.querySelector("${selector}");
-      button.scrollIntoView({ block: "nearest" });
-      const rect = button.getBoundingClientRect();
-      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    })()`);
-    for (const type of ["mousePressed", "mouseReleased"]) {
-      await page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+// A page in its own Chrome, with the player loaded and errors collected.
+async function openPlayer(url,
+  { autoplay = true, patternCore = false, window = false, ratio, size = "1280,900" } = {}) {
+  const chrome = await launchChrome([
+    `--window-size=${size}`,
+    // A real device scale factor. DevTools emulation is no substitute: under it
+    // Chrome lays out in CSS pixels and reports the box in them.
+    ...(ratio ? [`--force-device-scale-factor=${ratio}`] : []),
+    ...(autoplay ? ["--autoplay-policy=no-user-gesture-required"] : []),
+  ], { headed: window });
+  browsers.push(chrome);
+  const player = await attachPage(chrome.page, url, { patternCore });
+  player.newPage = async target => attachPage(await chrome.newPage("about:blank"), target);
+  player.close = chrome.close;
+  return player;
+}
+
+// One source pixel from the middle of the picture, as a string.
+const pixel = page => page.evaluate(`(() => {
+  const canvas = document.querySelector("#screen");
+  return String(canvas.getContext("2d").getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data);
+})()`);
+
+// The whole drawn picture, so a frozen tab can be compared exactly.
+const picture = page => page.evaluate("document.querySelector('#screen').toDataURL()");
+
+// The libfuturo-saves rows, read from the page's own IndexedDB.
+async function readSaves(page, { full = false } = {}) {
+  return page.evaluate(`(async () => {
+    const names = await (indexedDB.databases ? indexedDB.databases() : Promise.resolve([]))
+      .then(list => list.map(entry => entry.name)).catch(() => []);
+    if (!names.includes("libfuturo-saves")) return [];
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("libfuturo-saves");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const rows = await new Promise((resolve, reject) => {
+        const transaction = database.transaction("saves", "readonly");
+        const get = transaction.objectStore("saves").getAll();
+        get.onsuccess = () => resolve(get.result);
+        get.onerror = () => reject(get.error);
+      });
+      return rows.map(row => ({
+        revision: row.revision,
+        saveFormat: row.saveFormat,
+        extentBytes: row.extentBytes,
+        payloadLength: row.payload?.length ?? 0,
+        firstByte: row.payload?.[0] ?? null,
+        lastByte: row.payload?.[row.payload.length - 1] ?? null,
+        payload: ${full} ? Array.from(row.payload ?? []) : undefined,
+        history: (row.history ?? []).map(entry => ({
+          revision: entry.revision,
+          committedAt: entry.committedAt,
+          payload: ${full} ? Array.from(entry.payload ?? []) : undefined,
+        })),
+      }));
+    } finally {
+      database.close();
     }
-  };
-  const key = (type, code, keyCode) => page.send("Input.dispatchKeyEvent",
-    { type, code, key: code, windowsVirtualKeyCode: keyCode });
-  const frames = () => page.evaluate(
-    "new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))");
-  return { page, errors, status, says, choose, play, click, key, frames, text, close: chrome.close };
+  })()`);
+}
+
+async function setDownloads(page, directory) {
+  try {
+    await page.send("Browser.setDownloadBehavior",
+      { behavior: "allow", downloadPath: directory, eventsEnabled: true });
+  } catch {
+    await page.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: directory });
+  }
+}
+
+async function waitForDownload(directory, timeoutMs = 15000) {
+  return waitFor(async () => {
+    const names = await readdir(directory).catch(() => []);
+    const name = names.find(entry => entry.endsWith(".sav"));
+    if (!name) return null;
+    const path = join(directory, name);
+    return { name, path, bytes: await readFile(path) };
+  }, "a .sav download", timeoutMs);
 }
 
 // Everything measured about the picture as laid out now.
@@ -510,6 +614,242 @@ async function pageChecks(url) {
   await player.close();
 }
 
+async function saveJourneys(url) {
+  await check("a reload restores the committed save before the first advance and continues", async () => {
+    const player = await openPlayer(url);
+    try {
+      await player.play(fixtures.battery, "battery.nes");
+      await player.saveSays("Saved");
+      const before = (await readSaves(player.page))[0];
+      assert.equal(before.extentBytes, 8192);
+      assert.ok(before.firstByte > 0);
+      await player.page.send("Page.reload");
+      await waitFor(() => player.page.evaluate(
+        "document.readyState === 'complete' && !!document.querySelector('#file')"), "the reloaded page");
+      await player.play(fixtures.battery, "battery.nes");
+      await player.saveSays("Saved");
+      const after = (await readSaves(player.page))[0];
+      assert.equal(after.extentBytes, 8192);
+      assert.ok(after.firstByte > before.firstByte,
+        `first byte ${after.firstByte} did not advance past ${before.firstByte}`);
+      assert.deepEqual(player.errors, []);
+    } finally {
+      await player.close();
+    }
+  });
+
+  await check("two tabs both play, only the first writes and the second picture is unchanged", async () => {
+    const one = await openPlayer(url);
+    try {
+      await one.play(fixtures.battery, "battery.nes");
+      await one.saveSays("Saved");
+      await waitFor(async () => (await pixel(one.page)) !== "0,0,0,255", "the first picture");
+      await waitFor(() => one.page.evaluate("__audio.report?.received > 0"), "first-tab audio");
+
+      const two = await one.newPage(url);
+      await two.play(fixtures.battery, "battery.nes");
+      await two.saveContains("Saves are off in this tab");
+      assert.equal(await two.page.evaluate("document.querySelector('#export').disabled"), true);
+      assert.equal(await two.page.evaluate("document.querySelector('#import').disabled"), true);
+      assert.equal(await two.page.evaluate("document.querySelector('#delete-save').disabled"), true);
+      await waitFor(async () => (await pixel(two.page)) !== "0,0,0,255", "the second picture");
+      await waitFor(() => two.page.evaluate("__audio.report?.received > 0"), "second-tab audio");
+
+      await two.click("#pause");
+      await two.says("Paused. Select Resume to continue.");
+      const frozen = await picture(two.page);
+      const before = (await readSaves(two.page))[0];
+      await one.page.send("Page.bringToFront");
+      await waitFor(async () => {
+        const row = (await readSaves(two.page))[0];
+        return row && row.revision !== before.revision;
+      }, "the first tab's commit", 5000);
+      assert.equal(await picture(two.page), frozen, "the second tab's picture changed");
+      const row = (await readSaves(two.page))[0];
+      assert.equal(row.extentBytes, 8192);
+      assert.equal(await two.text("#save"),
+        "Saves are off in this tab because another tab is playing this game.");
+      assert.deepEqual(one.errors, []);
+      assert.deepEqual(two.errors, []);
+    } finally {
+      await one.close();
+    }
+  });
+
+  await check("export writes the live .sav bytes and import refuses, confirms and backs up", async () => {
+    const downloads = join(scratch, "downloads");
+    await mkdir(downloads, { recursive: true });
+    const player = await openPlayer(url);
+    try {
+      await player.play(fixtures.battery, "battery.nes");
+      await player.saveSays("Saved");
+      await player.click("#pause");
+      await player.says("Paused. Select Resume to continue.");
+      const row = (await readSaves(player.page, { full: true }))[0];
+      await setDownloads(player.page, downloads);
+      await player.click("#export");
+      const download = await waitForDownload(downloads);
+      assert.equal(download.name, "battery.sav");
+      assert.equal(download.bytes.length, 8192);
+      assert.equal(download.bytes[0], row.firstByte);
+
+      const wrong = join(scratch, "wrong.sav");
+      await writeFile(wrong, Buffer.alloc(4096, 1));
+      await player.chooseImport(wrong);
+      await player.saveContains("not the right size");
+      assert.equal((await readSaves(player.page))[0].revision, row.revision);
+
+      const changed = Buffer.from(download.bytes);
+      changed[changed.length - 1] ^= 0x5a;
+      const imported = join(scratch, "imported.sav");
+      await writeFile(imported, changed);
+      await player.chooseImport(imported);
+      await player.pendingContains("Import this save? Your current save is backed up first.");
+      await player.click('#pending button[data-action="confirm"]');
+      await waitFor(async () => {
+        const now = (await readSaves(player.page, { full: true }))[0];
+        return now && now.payload[8191] === changed[8191];
+      }, "the imported payload", 10000);
+      const afterImport = (await readSaves(player.page, { full: true }))[0];
+      assert.ok(afterImport.history.some(entry => entry.revision === row.revision),
+        "the pre-import copy was not backed up");
+
+      await player.click("#pause");
+      await player.says("Paused. Select Resume to continue.");
+      const current = (await readSaves(player.page, { full: true }))[0];
+      const same = join(scratch, "same.sav");
+      await writeFile(same, Buffer.from(current.payload));
+      await player.chooseImport(same);
+      await player.saveSays("That is already your saved game.");
+      const afterSame = (await readSaves(player.page, { full: true }))[0];
+      assert.equal(afterSame.revision, current.revision);
+      assert.equal(afterSame.history.length, current.history.length);
+      assert.deepEqual(player.errors, []);
+    } finally {
+      await player.close();
+    }
+  });
+
+  await check("an earlier history copy restores with a backup", async () => {
+    const player = await openPlayer(url);
+    try {
+      await player.play(fixtures.battery, "battery.nes");
+      await player.saveSays("Saved");
+      const first = (await readSaves(player.page))[0];
+      await waitFor(async () => {
+        const row = (await readSaves(player.page))[0];
+        return row && row.revision !== first.revision;
+      }, "a second commit", 5000);
+      await player.click("#pause");
+      await player.says("Paused. Select Resume to continue.");
+      const current = (await readSaves(player.page, { full: true }))[0];
+      assert.ok(current.history.length >= 1, "no earlier copy");
+      const earlier = current.history[0];
+      await waitFor(() => player.page.evaluate(
+        `!!document.querySelector('#history button[data-revision="${earlier.revision}"]')`),
+      "the earlier save button");
+      await player.click(`#history button[data-revision="${earlier.revision}"]`);
+      await player.pendingContains("Restore the save from");
+      await player.click('#pending button[data-action="confirm"]');
+      await waitFor(async () => {
+        const row = (await readSaves(player.page, { full: true }))[0];
+        return row && row.payload.join(",") === earlier.payload.join(",");
+      }, "the restored payload", 10000);
+      const restored = (await readSaves(player.page, { full: true }))[0];
+      assert.ok(restored.history.some(entry => entry.revision === current.revision),
+        "the pre-restore copy was not backed up");
+      assert.deepEqual(player.errors, []);
+    } finally {
+      await player.close();
+    }
+  });
+
+  await check("a damaged row is refused, kept across a reload and the game still plays", async () => {
+    const player = await openPlayer(url);
+    try {
+      const content = await readFile(fixtures.battery);
+      const contentSha256 = await sha256Hex(new Uint8Array(content));
+      await player.page.evaluate(`(async () => {
+        const database = await new Promise((resolve, reject) => {
+          const request = indexedDB.open("libfuturo-saves", 1);
+          request.onupgradeneeded = () => {
+            const opened = request.result;
+            if (!opened.objectStoreNames.contains("saves")) {
+              opened.createObjectStore("saves",
+                { keyPath: ["namespace", "contentSha256", "kind", "slot"] });
+            }
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        const payload = new Uint8Array(8192);
+        payload[0] = 0x7f;
+        const record = {
+          namespace: "libfuturo", contentSha256: "${contentSha256}",
+          kind: "battery", slot: "0", revision: crypto.randomUUID(),
+          saveFormat: "nesturbator-save-ram-v1", extentBytes: 8192,
+          payload, payloadDigest: "0".repeat(64), committedAt: new Date().toISOString(),
+          provenance: {}, history: [],
+        };
+        await new Promise((resolve, reject) => {
+          const transaction = database.transaction("saves", "readwrite");
+          transaction.objectStore("saves").put(record);
+          transaction.oncomplete = resolve;
+          transaction.onerror = () => reject(transaction.error);
+        });
+        database.close();
+        return true;
+      })()`);
+      await player.page.send("Page.reload");
+      await waitFor(() => player.page.evaluate(
+        "document.readyState === 'complete' && !!document.querySelector('#file')"), "the reloaded page");
+      await player.play(fixtures.battery, "battery.nes");
+      await player.saveContains("damaged or incompatible");
+      assert.equal(await player.page.evaluate("document.querySelector('#export').disabled"), true);
+      assert.equal(await player.page.evaluate("document.querySelector('#import').disabled"), true);
+      assert.equal(await player.page.evaluate("document.querySelector('#delete-save').disabled"), false);
+      await waitFor(async () => (await pixel(player.page)) !== "0,0,0,255", "the picture");
+      const before = (await readSaves(player.page, { full: true }))[0];
+
+      await player.page.send("Page.reload");
+      await waitFor(() => player.page.evaluate(
+        "document.readyState === 'complete' && !!document.querySelector('#file')"), "the reloaded page");
+      await player.play(fixtures.battery, "battery.nes");
+      await player.saveContains("damaged or incompatible");
+      const after = (await readSaves(player.page, { full: true }))[0];
+      assert.equal(after.revision, before.revision);
+      assert.deepEqual(after.payload, before.payload);
+      assert.deepEqual(player.errors, []);
+    } finally {
+      await player.close();
+    }
+  });
+
+  await check("the prior committed row survives a pagehide and an immediate reload", async () => {
+    const player = await openPlayer(url);
+    try {
+      await player.play(fixtures.battery, "battery.nes");
+      await player.saveSays("Saved");
+      const before = (await readSaves(player.page))[0];
+      await delay(200);
+      await player.page.evaluate("window.dispatchEvent(new Event('pagehide')), true");
+      await player.page.send("Page.reload");
+      await waitFor(() => player.page.evaluate(
+        "document.readyState === 'complete' && !!document.querySelector('#file')"), "the reloaded page");
+      await player.play(fixtures.battery, "battery.nes");
+      await player.saveSays("Saved");
+      const after = (await readSaves(player.page))[0];
+      assert.ok(after, "the prior committed row was lost");
+      assert.equal(after.extentBytes, 8192);
+      assert.ok(after.firstByte > before.firstByte,
+        `first byte ${after.firstByte} did not advance past ${before.firstByte}`);
+      assert.deepEqual(player.errors, []);
+    } finally {
+      await player.close();
+    }
+  });
+}
+
 async function blockedSoundCheck(url) {
   const player = await openPlayer(url, { autoplay: false });
   await player.choose(fixtures.input);
@@ -606,6 +946,7 @@ try {
     await measure(url);
   } else {
     await pageChecks(url);
+    await saveJourneys(url);
     await blockedSoundCheck(url);
     await pictureChecks(url);
     notRun("speed on a visible display", "run with --headed --measure; it opens a window");

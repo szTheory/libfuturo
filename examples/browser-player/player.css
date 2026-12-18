@@ -19,10 +19,34 @@ body {
 h1 { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 600; }
 p { margin: 0; }
 
-.toolbar, #status { background: #1d2b35; padding: 8px; }
+.toolbar, #status, #save, #history { background: #1d2b35; padding: 8px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
 #status { overflow-wrap: anywhere; }
 #status.error { color: #ff8a80; }
+#save { overflow-wrap: anywhere; }
+#save:empty { display: none; }
+
+#history h2 { margin: 0 0 8px; font-size: 16px; line-height: 1.2; }
+#history ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid #8797a3;
+  border-radius: 4px;
+  background: #263843;
+  padding: 8px;
+}
+#pending p { flex: 1 1 100%; }
+#history[hidden], #pending[hidden] { display: none; }
 
 #file { position: absolute; width: 1px; height: 1px; opacity: 0; }
 

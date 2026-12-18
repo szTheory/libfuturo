@@ -71,7 +71,7 @@ export async function launchChrome(extraArgs = [], { headed = false } = {}) {
   let failure = null;
   child.on("error", error => { failure = error; });
 
-  async function close() {
+  async function stopChrome() {
     if (child.exitCode === null && child.signalCode === null && !failure) {
       const exited = new Promise(done => child.once("exit", done));
       child.kill("SIGTERM");
@@ -94,15 +94,34 @@ export async function launchChrome(extraArgs = [], { headed = false } = {}) {
       return targets.find(entry => entry.type === "page");
     }, "a Chrome page");
     const page = await connect(target.webSocketDebuggerUrl);
+    const pages = [page];
     let closed = false;
-    return { page, pid: child.pid, async close() {
-      if (closed) return;
-      closed = true;
-      page.close();
-      await close();
-    } };
+    return {
+      page,
+      pid: child.pid,
+      // A same-window tab would hide the first page, and the player suspends a
+      // hidden tab; one profile still shares IndexedDB and Web Locks with it.
+      async newPage(url = "about:blank") {
+        const response = await fetch(
+          `http://127.0.0.1:${port}/json/new?${encodeURIComponent(url)}`,
+          { method: "PUT" });
+        if (!response.ok) {
+          throw new Error(`Chrome refused a new page (${response.status})`);
+        }
+        const opened = await response.json();
+        const connection = await connect(opened.webSocketDebuggerUrl);
+        pages.push(connection);
+        return connection;
+      },
+      async close() {
+        if (closed) return;
+        closed = true;
+        for (const connection of pages) connection.close();
+        await stopChrome();
+      },
+    };
   } catch (error) {
-    await close();
+    await stopChrome();
     throw error;
   }
 }

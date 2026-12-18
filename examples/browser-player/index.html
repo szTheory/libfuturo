@@ -21,10 +21,19 @@
     <button id="sound" type="button" class="button primary" hidden>Turn on sound</button>
   </div>
   <p id="status" role="status" aria-live="polite">No game loaded. Choose a .nes or .a78 file to play.</p>
+  <p id="save" role="status" aria-live="polite"></p>
   <div class="screen">
     <canvas id="screen" class="empty" width="320" height="242" tabindex="0" aria-label="Atari 7800 game screen"></canvas>
   </div>
   <p class="help">Arrows move. Z or Space: button 1. X: button 2. Enter: Reset. Right Shift: Select. A standard game controller also works.</p>
-  <footer>Your file stays in this tab. Nothing is uploaded or saved. Progress is lost when you reset, load another game or close the page. <a href="NOTICE-palette.md">Licence notices</a></footer>
+  <div class="toolbar savebar">
+    <button id="export" type="button" class="button" disabled>Export save</button>
+    <button id="import" type="button" class="button" disabled>Import .sav</button>
+    <input id="import-file" type="file" accept=".sav" hidden>
+    <button id="delete-save" type="button" class="button" disabled>Delete stored save</button>
+  </div>
+  <div id="history" hidden></div>
+  <div id="pending" hidden></div>
+  <footer>Progress is saved in this browser. Only the last moment can be lost if the page closes suddenly. Storage is best effort and the browser can clear it. <a href="NOTICE-palette.md">Licence notices</a></footer>
 </body>
 </html>
