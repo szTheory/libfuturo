@@ -164,6 +164,11 @@ function showPending(text, label, run) {
   });
   pending.append(copy, confirm, cancel);
   pending.hidden = false;
+  // The prompt sits after the screen and history, so bring it into view and
+  // put focus on the confirm button; the screen-reader announcement comes
+  // from role="alert" on #pending (WR-04).
+  confirm.focus();
+  pending.scrollIntoView?.({ block: "nearest" });
 }
 
 function askRestore(entry) {
