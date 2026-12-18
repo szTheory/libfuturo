@@ -544,6 +544,7 @@ test("a stored save is imported before the first advance and it is restored", as
   const result = await player.load(cartridge());
   assert.equal(result.saveState, "restored");
   assert.equal(last().saveState, "restored");
+  assert.equal(last().saveNotice, null);
   // The import happens between load and the first advance.
   assert.deepEqual(fakeCore.events.filter(event => event === "advance"), []);
   assert.equal(fakeCore.events.includes("media_import"), true);
@@ -917,6 +918,7 @@ test("the tab that becomes the writer autosaves a later byte change", async () =
   two.page.show();
   await settle();
   assert.notEqual(two.last().saveState, "busy");
+  assert.equal(two.last().saveNotice, "Saving is on again.");
 
   // No manual flush: the hand-off must have armed the autosave timer.
   fakeCore.media = savedBytes(A78_EXTENT, 7);

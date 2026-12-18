@@ -52,6 +52,7 @@ const SAVE_STATE_COPY = {
   busy: "Saves are off in this tab because another tab is playing this game.",
   unavailable: "Saves aren't available in this browser. You can keep playing.",
   conflict: "Another tab changed this save. Saving is off in this tab; reload to continue.",
+  restored: "Restored your saved game.",
   deleted: "Stored save deleted. Saving is off for this game.",
 };
 let fileName = "";

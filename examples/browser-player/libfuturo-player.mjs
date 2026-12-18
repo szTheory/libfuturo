@@ -1024,7 +1024,9 @@ export function createPlayer(canvas, {
     if (!stored) {
       save.disabled = false;
       save.revision = null;
-      setSave({ saveState: "fresh", saveStatus: "idle", saveNotice: null });
+      // The page has no copy for "fresh", so the notice is how the player
+      // learns the hand-off enabled saving (WR-07).
+      setSave({ saveState: "fresh", saveStatus: "idle", saveNotice: "Saving is on again." });
       // The session became writable after start()'s scheduleSave() saw it
       // disabled, so arm the autosave timer here (CR-01).
       scheduleSave();
