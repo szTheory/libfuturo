@@ -426,10 +426,13 @@ export async function readLegacyRecord({ indexedDB, contentSha256 } = {}) {
 }
 
 // One writer per game. The returned release() ends the held callback, which is
-// what lets the browser hand the lock to another tab.
+// what lets the browser hand the lock to another tab. A host without Web Locks
+// resolves { unavailable: true }, which is not the same as a held lock (null).
 export function holdSaveLock(name) {
   const locks = globalThis.navigator?.locks;
-  if (!locks || typeof locks.request !== "function") return Promise.resolve(null);
+  if (!locks || typeof locks.request !== "function") {
+    return Promise.resolve({ unavailable: true });
+  }
   return new Promise(resolve => {
     let ended = false;
     let finish;
@@ -450,9 +453,9 @@ export function holdSaveLock(name) {
         return held;
       });
     } catch {
-      resolve(null);
+      resolve({ unavailable: true });
       return;
     }
-    Promise.resolve(request).catch(() => resolve(null));
+    Promise.resolve(request).catch(() => resolve({ unavailable: true }));
   });
 }

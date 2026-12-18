@@ -902,7 +902,14 @@ export function createPlayer(canvas, {
     try {
       held = await saveLock(lockName);
     } catch {
-      held = null;
+      held = { unavailable: true };
+    }
+    if (held?.unavailable) {
+      session.disabled = true;
+      saveState = "unavailable";
+      saveStatus = "error";
+      saveNotice = SAVE_MESSAGES.unavailable;
+      return session;
     }
     if (!held) {
       session.disabled = true;
@@ -996,9 +1003,15 @@ export function createPlayer(canvas, {
     try {
       held = await saveLock(save.lockName);
     } catch {
-      held = null;
+      held = { unavailable: true };
     }
-    if (!held || destroyed) return;
+    if (destroyed) return;
+    if (held?.unavailable) {
+      save.disabled = true;
+      setSave({ saveStatus: "error", saveState: "unavailable", saveNotice: SAVE_MESSAGES.unavailable });
+      return;
+    }
+    if (!held) return;
     save.lock = held;
     let stored = null;
     try {

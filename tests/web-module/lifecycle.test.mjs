@@ -880,6 +880,22 @@ test("a busy tab becomes the writer when the first tab goes away", async () => {
   two.player.destroy();
 });
 
+test("without Web Locks the session reports unavailable, not another tab", async () => {
+  const store = makeStore();
+  const { player, last } = openSaved({
+    store, lock: async () => ({ unavailable: true }),
+  });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  const result = await player.load(cartridge());
+  assert.equal(result.saveState, "unavailable");
+  assert.equal(last().saveNotice, "Saves are unavailable in this browser.");
+  assert.notEqual(last().saveState, "busy");
+  fakeCore.media = savedBytes(A78_EXTENT, 2);
+  await player.flushSave();
+  assert.equal(store.writes.length, 0, "an unavailable session writes nothing");
+  player.destroy();
+});
+
 test("the tab that becomes the writer autosaves a later byte change", async () => {
   const store = makeStore();
   const locks = makeLocks();

@@ -15,6 +15,7 @@ import {
   createSaveRecord,
   historyOf,
   historyPayload,
+  holdSaveLock,
   inspectImportBytes,
   readLegacyRecord,
   saveKey,
@@ -328,4 +329,15 @@ test("inspectImportBytes refuses the wrong size and reports an identical payload
   assert.deepEqual(inspectImportBytes(payload(NES_EXTENT, 10), {
     liveExtentBytes: NES_EXTENT, currentPayload: current,
   }), { ok: true, unchanged: false });
+});
+
+test("holdSaveLock reports unavailable when Web Locks are missing", async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} });
+  try {
+    assert.deepEqual(await holdSaveLock("libfuturo-save:test"), { unavailable: true });
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, "navigator", descriptor);
+    else delete globalThis.navigator;
+  }
 });
