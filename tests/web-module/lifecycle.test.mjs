@@ -7,6 +7,9 @@ import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { createPlayer } from "../../examples/browser-player/libfuturo-player.mjs";
+import {
+  createSaveRecord, saveKey, sha256Hex,
+} from "../../examples/browser-player/saves.mjs";
 import { installPage, settle } from "./fake-dom.mjs";
 
 const RESET = 1 << 16;
@@ -402,4 +405,451 @@ test("setSharpPixels redraws while paused and holds across loads", async () => {
   await settle();
   page.tick();
   assert.deepEqual([page.canvas.width, page.canvas.height], [640, 320]);
+});
+
+// ---- Save lifecycle -------------------------------------------------------
+
+const A78_EXTENT = 34816;
+
+// A rammed save: the live bytes and the generation a later poll compares with.
+const savedBytes = (extent, seed = 1) => Uint8Array.from(
+  { length: extent }, (_unused, index) => (index * 7 + seed) & 0xff);
+
+function makeStore(rows = []) {
+  const entries = new Map();
+  const writes = [];
+  const keyOf = key => JSON.stringify([key.namespace, key.contentSha256, key.kind, key.slot]);
+  for (const row of rows) entries.set(keyOf(row), structuredClone(row));
+  return {
+    entries, writes,
+    failNextRead: false,
+    keyOf,
+    async read(key) {
+      if (this.failNextRead) {
+        this.failNextRead = false;
+        throw Object.assign(new Error("injected store failure"), { code: "unavailable" });
+      }
+      return entries.get(keyOf(key)) ?? null;
+    },
+    async write(key, record, expectedRevision) {
+      const id = keyOf(key);
+      const current = entries.get(id) ?? null;
+      writes.push({ key, record, expectedRevision });
+      if ((current?.revision ?? null) !== (expectedRevision ?? null)) {
+        throw Object.assign(new Error("conflict"), { code: "conflict" });
+      }
+      entries.set(id, structuredClone(record));
+      return { status: "saved", revision: record.revision };
+    },
+    async delete(key, revision) {
+      const id = keyOf(key);
+      const current = entries.get(id) ?? null;
+      if (!current || current.revision !== revision) {
+        throw Object.assign(new Error("conflict"), { code: "conflict" });
+      }
+      entries.delete(id);
+      return { deleted: true };
+    },
+  };
+}
+
+// One exclusive writer per name, like the Web Locks API with ifAvailable.
+function makeLocks() {
+  const held = new Set();
+  const events = [];
+  return {
+    events, held,
+    async request(name) {
+      if (held.has(name)) {
+        events.push({ event: "busy", name });
+        return null;
+      }
+      held.add(name);
+      events.push({ event: "acquire", name });
+      return {
+        release() {
+          if (!held.delete(name)) return;
+          events.push({ event: "release", name });
+          fakeCore.events.push("lock_release");
+        },
+      };
+    },
+  };
+}
+
+function nesCartridge(mark = 1) {
+  const bytes = new Uint8Array(64);
+  bytes.set([..."NES\x1A"].map(letter => letter.charCodeAt(0)), 0);
+  bytes[63] = mark;
+  return bytes;
+}
+
+function openSaved({ store, lock, saveIntervalMs = 5, onState } = {}) {
+  const page = installPage();
+  const states = [];
+  const player = createPlayer(page.canvas, {
+    assetBase,
+    onState: state => {
+      states.push(state);
+      onState?.(state);
+    },
+    saveStore: store,
+    saveLock: lock,
+    legacyIndexedDB: null,
+    saveIntervalMs,
+  });
+  return { page, player, states, last: () => states.at(-1) };
+}
+
+// The save key is the whole cartridge's hash, not the payload's.
+async function seededRow(content, payload, saveFormat, extent,
+  committedAt = "2026-12-18T00:00:00.000Z") {
+  const key = saveKey("libfuturo", await sha256Hex(content));
+  return createSaveRecord({
+    key, payload, saveFormat, extentBytes: extent,
+    provenance: { coreId: "nesturbator" }, committedAt,
+  });
+}
+
+test("a NES battery game stores 8192 bytes under its own format and provenance", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const { player } = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(8192, 1);
+  const result = await player.load(nesCartridge());
+  assert.equal(result.saveState, "fresh");
+  assert.equal(result.saveFormat, "nesturbator-save-ram-v1");
+  fakeCore.media = savedBytes(8192, 2);
+  await player.flushSave();
+  const record = store.writes.at(-1).record;
+  assert.equal(record.extentBytes, 8192);
+  assert.equal(record.saveFormat, "nesturbator-save-ram-v1");
+  assert.equal(record.provenance.coreId, "nesturbator");
+  assert.equal(record.provenance.apiRevision, 1);
+  assert.equal(record.provenance.behaviourRevision, 26);
+  player.destroy();
+});
+
+test("a stored save is imported before the first advance and it is restored", async () => {
+  const saved = savedBytes(A78_EXTENT, 3);
+  const store = makeStore([
+    await seededRow(cartridge(1), saved, "muhtari-battery-v1", A78_EXTENT),
+  ]);
+  const locks = makeLocks();
+  const { page, player, last } = openSaved({ store, lock: locks.request });
+  fakeCore.media = new Uint8Array(A78_EXTENT); // the fresh session's live bytes
+  fakeCore.events = [];
+
+  const result = await player.load(cartridge());
+  assert.equal(result.saveState, "restored");
+  assert.equal(last().saveState, "restored");
+  // The import happens between load and the first advance.
+  assert.deepEqual(fakeCore.events.filter(event => event === "advance"), []);
+  assert.equal(fakeCore.events.includes("media_import"), true);
+  page.tick();
+  const order = fakeCore.events;
+  assert.ok(order.lastIndexOf("media_import") < order.indexOf("advance"));
+  assert.deepEqual(Array.from(fakeCore.imports.at(-1).bytes), Array.from(saved));
+  player.destroy();
+});
+
+test("the first committed record carries the bridge provenance", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const { page, player, last } = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+  assert.equal(last().saveState, "fresh");
+
+  fakeCore.media = savedBytes(A78_EXTENT, 2);
+  assert.deepEqual(await player.flushSave(), { ok: true });
+  const record = store.writes.at(-1).record;
+  assert.deepEqual(record.provenance, {
+    coreId: "muhtari",
+    coreVersion: "0.18.2",
+    buildId: "libfuturo-test-build",
+    profileId: "muhtari-ntsc-v2",
+    configurationId: "muhtari-ntsc-proline",
+    apiRevision: 8,
+    behaviourRevision: 9,
+    moduleVersion: "0.4.0",
+  });
+  assert.equal(record.saveFormat, "muhtari-battery-v1");
+  assert.equal(record.extentBytes, A78_EXTENT);
+  assert.deepEqual(Array.from(record.payload), Array.from(fakeCore.media));
+  player.destroy();
+});
+
+test("a rejected store read still plays and reports unavailable", async () => {
+  const store = makeStore();
+  store.failNextRead = true;
+  const locks = makeLocks();
+  const { page, player, last } = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  const result = await player.load(cartridge());
+  assert.equal(result.saveState, "unavailable");
+  assert.equal(last().state, "playing");
+  const frames = fakeCore.frames.length;
+  page.ticks(2);
+  assert.equal(fakeCore.frames.length, frames + 2, "playback is independent of storage");
+  player.destroy();
+});
+
+test("a throwing default store is unavailable and never blocks playback", async () => {
+  const lock = makeLocks();
+  const previous = globalThis.indexedDB;
+  globalThis.indexedDB = { open() { throw new Error("storage is broken"); } };
+  try {
+    const page = installPage();
+    const states = [];
+    const player = createPlayer(page.canvas, {
+      assetBase, onState: state => states.push(state),
+      saveLock: lock.request, saveIntervalMs: 5,
+    });
+    fakeCore.media = savedBytes(A78_EXTENT, 1);
+    const result = await player.load(cartridge());
+    assert.equal(result.saveState, "unavailable");
+    const frames = fakeCore.frames.length;
+    page.ticks(2);
+    assert.equal(fakeCore.frames.length, frames + 2);
+    player.destroy();
+  } finally {
+    globalThis.indexedDB = previous;
+  }
+});
+
+test("a refused record is never written over and the session does not save", async () => {
+  const saved = savedBytes(A78_EXTENT, 3);
+  const row = await seededRow(
+    cartridge(1), saved, "muhtari-battery-v1", A78_EXTENT);
+  row.payloadDigest = "0".repeat(64); // damaged
+  const store = makeStore([row]);
+  const before = structuredClone(store.entries.get(store.keyOf(row)));
+  const locks = makeLocks();
+  const { page, player, last } = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 4);
+  const result = await player.load(cartridge());
+  assert.equal(result.saveState, "refused");
+  assert.equal(last().state, "playing");
+  fakeCore.media = savedBytes(A78_EXTENT, 5);
+  await player.flushSave();
+  assert.equal(store.writes.length, 0, "a refused session never writes");
+  assert.deepEqual(store.entries.get(store.keyOf(row)), before);
+  player.destroy();
+});
+
+test("a byte change commits about a second later and a stale generation does not", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const { page, player } = openSaved({ store, lock: locks.request, saveIntervalMs: 5 });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+
+  fakeCore.media = savedBytes(A78_EXTENT, 9); // the guest wrote
+  await delay(40);
+  assert.equal(store.writes.length, 1);
+  assert.deepEqual(Array.from(store.writes[0].record.payload), Array.from(fakeCore.media));
+
+  fakeCore.generation = 77; // same bytes, new generation: no duplicate write
+  await delay(40);
+  assert.equal(store.writes.length, 1);
+  player.destroy();
+});
+
+test("import applies immediately and leaves no duplicate commit", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const { page, player, last } = openSaved({ store, lock: locks.request, saveIntervalMs: 5 });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+  assert.equal(player.inspectImport(new Uint8Array(3)).reason, "size");
+
+  const imported = savedBytes(A78_EXTENT, 12);
+  assert.deepEqual(player.inspectImport(imported), { ok: true, unchanged: false });
+  await player.applyImport(imported);
+  assert.equal(store.writes.length, 1);
+  assert.deepEqual(Array.from(fakeCore.media), Array.from(imported));
+  assert.equal(last().state, "playing");
+
+  await delay(40);
+  assert.equal(store.writes.length, 1, "the baselines were reset after import");
+  player.destroy();
+});
+
+test("an identical import is a no-op that adds no history", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const { player } = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+  fakeCore.media = savedBytes(A78_EXTENT, 2);
+  await player.flushSave();
+  const current = store.writes.at(-1).record;
+  assert.deepEqual(player.inspectImport(current.payload), { ok: true, unchanged: true });
+  assert.deepEqual(await player.applyImport(current.payload), { applied: false, unchanged: true });
+  assert.equal(store.writes.length, 1);
+  player.destroy();
+});
+
+test("a conflict disables saving and keeps the newer row", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const { player, last } = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+  fakeCore.media = savedBytes(A78_EXTENT, 2);
+  await player.flushSave();
+  assert.equal(store.writes.length, 1);
+
+  // Another tab commits a newer revision behind this tab's back.
+  const id = store.keyOf(store.writes[0].key);
+  const newer = await seededRow(
+    cartridge(1), savedBytes(A78_EXTENT, 42), "muhtari-battery-v1", A78_EXTENT);
+  store.entries.set(id, structuredClone(newer));
+
+  fakeCore.media = savedBytes(A78_EXTENT, 3);
+  await player.flushSave();
+  assert.equal(last().saveState, "conflict");
+  assert.equal(last().saveStatus, "error");
+  assert.equal(store.entries.get(id).revision, newer.revision, "the newer row survives");
+
+  const writes = store.writes.length;
+  fakeCore.media = savedBytes(A78_EXTENT, 4);
+  await player.flushSave();
+  assert.equal(store.writes.length, writes, "saving stays off after a conflict");
+  player.destroy();
+});
+
+test("loading another game flushes the first and neither session is busy", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const { player } = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  const first = await player.load(cartridge(1));
+  assert.equal(first.saveState, "fresh");
+  fakeCore.media = savedBytes(A78_EXTENT, 2);
+  const second = await player.load(cartridge(2));
+  assert.equal(second.saveState, "fresh");
+  assert.equal(store.writes.length, 1);
+  assert.equal(store.writes[0].record.contentSha256, first.contentSha256);
+  const names = new Set(locks.events.map(event => event.name));
+  assert.equal(names.size, 2, "two games use two locks");
+  const acquired = locks.events.filter(event => event.event === "acquire");
+  const released = locks.events.filter(event => event.event === "release");
+  assert.ok(released.length >= 1);
+  assert.equal(locks.held.size, 1, "only the new game's lock is held");
+  assert.equal(acquired.length, 2);
+  player.destroy();
+});
+
+test("pagehide and a hidden tab each flush the live bytes", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const { page, player } = openSaved({ store, lock: locks.request, saveIntervalMs: 1000 });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+
+  fakeCore.media = savedBytes(A78_EXTENT, 2);
+  page.window.dispatch("pagehide");
+  await settle();
+  assert.equal(store.writes.length, 1);
+
+  fakeCore.media = savedBytes(A78_EXTENT, 3);
+  page.hide();
+  await settle();
+  assert.equal(store.writes.length, 2);
+  page.show();
+  player.destroy();
+});
+
+test("destroy makes the final save and releases the lock before the core goes", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const { page, player } = openSaved({ store, lock: locks.request, saveIntervalMs: 1000 });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+  fakeCore.media = savedBytes(A78_EXTENT, 2);
+  fakeCore.events = [];
+
+  player.destroy();
+  await settle();
+  assert.equal(store.writes.length, 1);
+  assert.equal(fakeCore.destroyed, 1);
+  assert.equal(locks.held.size, 0, "the lock was released");
+  assert.ok(fakeCore.events.indexOf("lock_release") < fakeCore.events.indexOf("destroy"));
+  assert.equal(page.listeners(), 0);
+});
+
+test("a restore after play reloads the same game, releases the old lock and is not busy", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const { page, player, last } = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  const result = await player.load(cartridge());
+  // One commit creates the current copy plus an earlier copy on the next write.
+  fakeCore.media = savedBytes(A78_EXTENT, 2);
+  await player.flushSave();
+  fakeCore.media = savedBytes(A78_EXTENT, 3);
+  await player.flushSave();
+  page.tick(); // a positive advance, so an in-place import is no longer legal
+  const history = player.listHistory();
+  assert.equal(history.length, 1);
+  assert.equal(Object.hasOwn(history[0], "payload"), false);
+  const releasesBefore = locks.events.filter(event => event.event === "release").length;
+
+  await player.restore(history[0].revision);
+  const releasesAfter = locks.events.filter(event => event.event === "release").length;
+  assert.ok(releasesAfter > releasesBefore, "the reload released the old lock");
+  assert.equal(locks.held.size, 1, "the reload acquired the lock again");
+  assert.notEqual(last().saveState, "busy");
+  assert.equal(last().saveState, "restored");
+  assert.equal(last().state, "playing");
+  // The reloaded instance imported before its first advance.
+  assert.ok(fakeCore.imports.length >= 1);
+  player.destroy();
+});
+
+test("a second tab plays but is busy with no writes while the first holds the lock", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const one = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await one.player.load(cartridge());
+  const held = locks.held.size;
+
+  const two = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 2);
+  const result = await two.player.load(cartridge());
+  assert.equal(result.saveState, "busy");
+  assert.equal(two.last().state, "playing");
+  const frames = fakeCore.frames.length;
+  two.page.ticks(2);
+  assert.equal(fakeCore.frames.length, frames + 2);
+  await two.player.flushSave();
+  assert.equal(store.writes.length, 0, "the busy tab writes nothing");
+  assert.equal(locks.held.size, held);
+  one.player.destroy();
+  two.player.destroy();
+});
+
+test("a busy tab becomes the writer when the first tab goes away", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const one = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await one.player.load(cartridge());
+
+  const two = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 2);
+  const result = await two.player.load(cartridge());
+  assert.equal(result.saveState, "busy");
+
+  one.player.destroy();
+  await settle();
+  two.page.hide();
+  two.page.show();
+  await settle();
+  assert.notEqual(two.last().saveState, "busy");
+  assert.equal(locks.held.size >= 1, true);
+  two.player.destroy();
 });

@@ -1,8 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
-// LibFuturo browser player. Serve this file, audio-worklet.mjs and the
-// libfuturo-a7800 wasm files from one folder and pass that folder as assetBase.
+// LibFuturo browser player. Serve this file, saves.mjs, audio-worklet.mjs and the
+// libfuturo-a7800/libfuturo-nes wasm files from one folder and pass that folder
+// as assetBase.
+
+import {
+  ACCEPTED_FORMATS,
+  bytesEqual,
+  commitRecord,
+  createIndexedDbStore,
+  createSaveRecord,
+  historyOf,
+  historyPayload,
+  holdSaveLock,
+  inspectImportBytes,
+  readLegacyRecord,
+  saveKey,
+  saveLockName,
+  sha256Hex,
+  validateRecord,
+} from "./saves.mjs";
 
 const AUDIO_RATE = 48000; // both supported cores produce 48 kHz mono
+const MODULE_VERSION = "0.4.0"; // the LibFuturo browser module, recorded as provenance
 const RESET_HOLD_FRAMES = 6; // how long reset() keeps the console switch down
 const MAX_FRAMES_PER_CALLBACK = 4;
 const PACER_WINDOW = 120; // refresh intervals kept for the period estimate
@@ -55,6 +74,15 @@ const SYSTEMS = {
 const STICK = 0.5; // how far the left stick moves before it counts
 const LF_UNSUPPORTED = 2;
 const LF_LIMIT_EXCEEDED = 3;
+const LF_BUFFER_TOO_SMALL = 4;
+
+// Save lifecycle messages. The page maps saveState/saveStatus to its own text.
+const SAVE_MESSAGES = {
+  busy: "Saves are off in this tab because another tab is playing this game.",
+  conflict: "Another tab saved this game more recently. Saving is off in this tab.",
+  unavailable: "Saves are unavailable in this browser.",
+  refused: "The stored save was refused and left unchanged. Saving is off for this game.",
+};
 
 function playerError(code, detail) {
   return Object.assign(new Error(detail ?? code), { code, detail });
@@ -224,7 +252,15 @@ export function createPacer({ fpsNum, fpsDen }) {
   return { framesDue, reset };
 }
 
-export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = {}) {
+export function createPlayer(canvas, {
+  assetBase = "./",
+  onState = () => {},
+  saveStore = null,
+  saveLock = holdSaveLock,
+  saveNamespace = "libfuturo",
+  legacyIndexedDB = globalThis.indexedDB,
+  saveIntervalMs = 1000,
+} = {}) {
   if (globalThis.isSecureContext !== true) {
     throw playerError("insecure-context", "The player needs HTTPS or localhost");
   }
@@ -260,6 +296,16 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   let waking = null; // timer running while a resume() may still succeed
   let wakes = 0;
   let reportedBlocked = false;
+  // Save state. saveState is the compatibility verdict for the loaded game;
+  // saveStatus is the small Saving/Saved/Couldn't save indicator.
+  let saveState = null;
+  let saveStatus = "idle";
+  let saveNotice = null;
+  let save = null; // the current session's save record, lock and baselines
+  const saveSessions = new Map(); // lock name -> session state for this page
+  let defaultStore = null; // created lazily, only when no store was injected
+  let saveTimer = null;
+  let loadedBytes = null; // the exact accepted content, for a same-content reload
 
   // Only while playing: the player itself suspends audio otherwise.
   const blocked = () => state === "playing" && audio !== null && (audio.failed
@@ -267,7 +313,10 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
 
   const emit = () => {
     reportedBlocked = blocked();
-    onState({ state, ...failure, system: game, audioBlocked: reportedBlocked, muted });
+    onState({
+      state, ...failure, system: game, audioBlocked: reportedBlocked, muted,
+      saveState, saveStatus, saveNotice, provenance: provenance(),
+    });
   };
   const setState = (next, detail = {}) => {
     state = next;
@@ -475,8 +524,8 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   }
 
   // A trapped wasm instance cannot be used again; the next load makes a new one.
-  function discardCore() {
-    if (loadedName !== null) corePromises.delete(loadedName);
+  function discardCore(name = loadedName) {
+    if (name !== null) corePromises.delete(name);
     loadedName = null;
     core = null;
   }
@@ -503,6 +552,8 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     const samples = core._lfweb_advance(buttons);
     if (resetFrames > 0) resetFrames -= 1;
     if (samples < 0) return false; // the core halted
+    // Host-side media writes are legal only until the first positive advance.
+    if (save) save.advances += 1;
     if (samples > 0 && audio?.node && audio.context.state === "running") {
       // Views are re-read each call (memory can grow) and the copy is sent.
       const start = core._lfweb_audio() / 2;
@@ -550,13 +601,18 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     // Requested first: onState may throw, or stop the loop by calling back in.
     frameRequest = requestAnimationFrame(frame);
     setState("playing");
+    scheduleSave();
   }
 
   // Stops frames and sound. Play restarts from the time it is resumed.
   function halt(next) {
     keys.clear();
     stopLoop();
+    clearTimeout(saveTimer);
+    saveTimer = null;
     flush();
+    // The copy happens synchronously here, while the core is still alive.
+    void flushSave();
     audio?.context.suspend().catch(() => {});
     setState(next);
   }
@@ -566,12 +622,14 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   function presence() {
     if (away()) {
       if (state === "playing") halt("suspended");
-    } else if (state === "suspended") {
-      start();
+    } else {
+      if (saveState === "busy") void retrySaveLock();
+      if (state === "suspended") start();
     }
   }
   const onBlur = () => { keys.clear(); blurred = true; presence(); };
   const onFocus = () => { blurred = false; presence(); };
+  const onPageHide = () => { void flushSave(); }; // best effort, never the only save
   // Keys are read from the canvas only, so the page keeps the rest; Tab is not
   // mapped, so it still leaves the canvas.
   const mapped = code => Object.values(SYSTEMS).some(system => code in system.keys);
@@ -591,7 +649,500 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   canvas.addEventListener("blur", releaseKeys);
   window.addEventListener("blur", onBlur);
   window.addEventListener("focus", onFocus);
+  window.addEventListener("pagehide", onPageHide);
   document.addEventListener("visibilitychange", presence);
+
+  // ---- Saves -------------------------------------------------------------
+
+  function setSave(patch) {
+    if ("saveState" in patch) saveState = patch.saveState;
+    if ("saveStatus" in patch) saveStatus = patch.saveStatus;
+    if ("saveNotice" in patch) saveNotice = patch.saveNotice;
+    if (destroyed) return;
+    try {
+      emit();
+    } catch {
+      // A host's onState must not break a background save update.
+    }
+  }
+
+  // C strings from the bridge. The pointer is only read immediately.
+  function bridgeText(name) {
+    const getter = core?.[name];
+    if (typeof getter !== "function") return null;
+    try {
+      const pointer = getter();
+      if (typeof pointer !== "number") return null;
+      return core.UTF8ToString(pointer);
+    } catch {
+      return null;
+    }
+  }
+
+  function bridgeNumber(name) {
+    const getter = core?.[name];
+    if (typeof getter !== "function") return null;
+    try {
+      const value = getter();
+      return typeof value === "number" ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Recorded with every save; never compared as a compatibility gate (D-03).
+  function provenance() {
+    return {
+      coreId: bridgeText("_lfweb_core_id"),
+      coreVersion: bridgeText("_lfweb_core_version"),
+      buildId: bridgeText("_lfweb_build_id"),
+      profileId: bridgeText("_lfweb_profile_id"),
+      configurationId: bridgeText("_lfweb_configuration_id"),
+      apiRevision: bridgeNumber("_lfweb_api_revision"),
+      behaviourRevision: bridgeNumber("_lfweb_behavior_revision"),
+      moduleVersion: MODULE_VERSION,
+    };
+  }
+
+  // One bounded synchronous copy. Everything the caller needs is sliced out
+  // before any await, so a later wasm allocation cannot move memory under it.
+  function copyMedia() {
+    if (!core) return { status: LF_UNSUPPORTED };
+    const status = core._lfweb_media_copy();
+    if (status !== 0) return { status };
+    const extent = core._lfweb_media_extent();
+    const pointer = core._lfweb_media();
+    const bytes = core.HEAPU8.slice(pointer, pointer + extent);
+    return {
+      status, extent, bytes,
+      identity: bridgeText("_lfweb_media_identity"),
+      generation: core._lfweb_media_generation(),
+    };
+  }
+
+  // Import is legal only before the instance's first positive advance.
+  function importMedia(bytes) {
+    if (!core || !(bytes instanceof Uint8Array)) return { status: 1 };
+    const pointer = core._malloc(bytes.length || 1);
+    if (!pointer) return { status: 1 };
+    try {
+      core.HEAPU8.set(bytes, pointer);
+      return { status: core._lfweb_media_import(pointer, bytes.length) };
+    } finally {
+      core._free(pointer);
+    }
+  }
+
+  // Only when no store was injected. A failure surfaces as unavailable and
+  // never blocks playback.
+  function storeInstance() {
+    if (saveStore) return saveStore;
+    defaultStore ??= createIndexedDbStore({ indexedDB: globalThis.indexedDB, namespace: saveNamespace });
+    return defaultStore;
+  }
+
+  function releaseSaveLock() {
+    if (!save?.lock) return;
+    try {
+      save.lock.release?.();
+    } catch {
+      // The browser may already have freed it.
+    }
+    save.lock = null;
+  }
+
+  // Gives up the lock and marks the session read-only. The write closure keeps
+  // its own bytes, so a final flush can finish after this.
+  function finishSaveSession() {
+    if (!save) return;
+    releaseSaveLock();
+    save.disabled = true;
+    saveSessions.delete(save.lockName);
+    save = null;
+  }
+
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    if (destroyed || state !== "playing" || !save || save.disabled) return;
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      if (destroyed || state !== "playing") return;
+      Promise.resolve(flushSave()).catch(() => {}).finally(scheduleSave);
+    }, saveIntervalMs);
+  }
+
+  function handleWriteError(session, error) {
+    if (session !== save) return;
+    if (error?.code === "conflict") {
+      session.disabled = true;
+      session.conflict = true;
+      setSave({ saveStatus: "error", saveState: "conflict", saveNotice: SAVE_MESSAGES.conflict });
+      return;
+    }
+    if (error?.code === "unavailable") {
+      session.disabled = true;
+      setSave({ saveStatus: "error", saveState: "unavailable", saveNotice: SAVE_MESSAGES.unavailable });
+      return;
+    }
+    setSave({ saveStatus: "error", saveNotice: "Couldn't save. The stored save is unchanged." });
+  }
+
+  function writeSave(copied) {
+    const session = save;
+    const task = (async () => {
+      setSave({ saveStatus: "saving" });
+      let record;
+      try {
+        record = await createSaveRecord({
+          key: session.key,
+          payload: copied.bytes,
+          saveFormat: session.saveFormat ?? copied.identity,
+          extentBytes: copied.extent,
+          provenance: provenance(),
+          committedAt: new Date().toISOString(),
+        });
+        if (session.record) commitRecord(session.record, record);
+        await session.store.write(session.key, record, session.revision);
+      } catch (error) {
+        handleWriteError(session, error);
+        return { ok: false, code: error?.code ?? "error" };
+      }
+      session.record = record;
+      session.revision = record.revision;
+      session.saveFormat = record.saveFormat;
+      session.baselineBytes = Uint8Array.from(copied.bytes);
+      session.baselineGeneration = copied.generation;
+      if (!destroyed && !session.disabled) {
+        setSave({ saveStatus: "saved", saveNotice: null });
+      }
+      return { ok: true };
+    })();
+    session.write = task;
+    task.finally(() => {
+      if (session.write === task) session.write = null;
+      const queued = session.pending;
+      session.pending = null;
+      if (queued && !destroyed && !session.disabled) void writeSave(queued);
+    });
+    return task;
+  }
+
+  // Copies synchronously, then commits only when the bytes changed. A write in
+  // flight coalesces the newer copy instead of stacking a second write.
+  function flushSave() {
+    if (!save || !save.key || save.disabled || !core) return Promise.resolve({ skipped: true });
+    const copied = copyMedia();
+    if (copied.status !== 0) return Promise.resolve({ skipped: true });
+    if (save.write) {
+      save.pending = copied;
+      return save.write;
+    }
+    if (save.baselineBytes instanceof Uint8Array &&
+        bytesEqual(copied.bytes, save.baselineBytes)) {
+      save.baselineGeneration = copied.generation;
+      return Promise.resolve({ skipped: true });
+    }
+    return writeSave(copied);
+  }
+
+  // Used when leaving a game: lets a coalesced copy land before the lock goes.
+  async function drainSave() {
+    await flushSave().catch(() => {});
+    while (save && save.write) await save.write.catch(() => {});
+  }
+
+  // The restore decision sits between a successful load and the first advance.
+  async function decideSave({ contentSha256, system }) {
+    const copied = copyMedia();
+    if (copied.status === LF_UNSUPPORTED) {
+      saveState = "none";
+      saveStatus = "idle";
+      saveNotice = null;
+      return null;
+    }
+    if (copied.status !== 0) {
+      saveState = "unavailable";
+      saveStatus = "error";
+      saveNotice = copied.status === LF_BUFFER_TOO_SMALL
+        ? SAVE_MESSAGES.unavailable
+        : SAVE_MESSAGES.unavailable;
+      return null;
+    }
+    let store;
+    try {
+      store = storeInstance();
+    } catch {
+      saveState = "unavailable";
+      saveStatus = "error";
+      saveNotice = SAVE_MESSAGES.unavailable;
+      return null;
+    }
+    const key = saveKey(saveNamespace, contentSha256);
+    const lockName = saveLockName(key);
+    const session = {
+      key, lockName, contentSha256, store, lock: null,
+      saveFormat: copied.identity,
+      extent: copied.extent,
+      record: null,
+      revision: null,
+      baselineBytes: Uint8Array.from(copied.bytes),
+      baselineGeneration: copied.generation,
+      legacy: false,
+      disabled: false,
+      conflict: false,
+      write: null,
+      pending: null,
+      advances: 0,
+    };
+    save = session;
+    saveSessions.set(lockName, session);
+
+    let held = null;
+    try {
+      held = await saveLock(lockName);
+    } catch {
+      held = null;
+    }
+    if (!held) {
+      session.disabled = true;
+      saveState = "busy";
+      saveStatus = "idle";
+      saveNotice = SAVE_MESSAGES.busy;
+      return session;
+    }
+    session.lock = held;
+
+    let stored = null;
+    try {
+      stored = await store.read(key);
+    } catch {
+      session.disabled = true;
+      saveState = "unavailable";
+      saveStatus = "error";
+      saveNotice = SAVE_MESSAGES.unavailable;
+      return session;
+    }
+
+    if (stored) {
+      session.record = stored;
+      let check;
+      try {
+        check = await validateRecord(stored, key, {
+          liveExtentBytes: copied.extent,
+          acceptedFormats: ACCEPTED_FORMATS[system],
+        });
+      } catch {
+        check = { ok: false, reason: "digest" };
+      }
+      if (!check.ok) {
+        session.disabled = true;
+        saveState = "refused";
+        saveStatus = "idle";
+        saveNotice = SAVE_MESSAGES.refused;
+        return session;
+      }
+      const imported = importMedia(stored.payload);
+      if (imported.status !== 0) {
+        session.disabled = true;
+        saveState = "refused";
+        saveStatus = "idle";
+        saveNotice = SAVE_MESSAGES.refused;
+        return session;
+      }
+      session.revision = stored.revision;
+      session.saveFormat = stored.saveFormat;
+      session.baselineBytes = Uint8Array.from(stored.payload);
+      session.baselineGeneration = core._lfweb_media_generation();
+      saveState = "restored";
+      saveStatus = "idle";
+      saveNotice = null;
+      return session;
+    }
+
+    // D-05: the 7800 alone can have an old row; the refusals above are final.
+    if (system === "a78") {
+      let candidate = null;
+      try {
+        candidate = await readLegacyRecord({ indexedDB: legacyIndexedDB, contentSha256 });
+      } catch {
+        candidate = null;
+      }
+      if (candidate && candidate.extentBytes === copied.extent) {
+        const imported = importMedia(candidate.payload);
+        if (imported.status === 0) {
+          session.legacy = true;
+          session.saveFormat = candidate.saveFormat;
+          session.baselineBytes = Uint8Array.from(candidate.payload);
+          session.baselineGeneration = core._lfweb_media_generation();
+          saveState = "fresh"; // a new record is written only at the next commit
+          saveStatus = "idle";
+          saveNotice = null;
+          return session;
+        }
+      }
+    }
+
+    saveState = "fresh";
+    saveStatus = "idle";
+    saveNotice = null;
+    return session;
+  }
+
+  // A second tab may become the writer after the first closes.
+  async function retrySaveLock() {
+    if (destroyed || !save || save.lock || saveState !== "busy") return;
+    let held = null;
+    try {
+      held = await saveLock(save.lockName);
+    } catch {
+      held = null;
+    }
+    if (!held || destroyed) return;
+    save.lock = held;
+    let stored = null;
+    try {
+      stored = await save.store.read(save.key);
+    } catch {
+      save.disabled = true;
+      setSave({ saveStatus: "error", saveState: "unavailable", saveNotice: SAVE_MESSAGES.unavailable });
+      return;
+    }
+    if (!stored) {
+      save.disabled = false;
+      save.revision = null;
+      setSave({ saveState: "fresh", saveStatus: "idle", saveNotice: null });
+      return;
+    }
+    let check;
+    try {
+      check = await validateRecord(stored, save.key, {
+        liveExtentBytes: save.extent,
+        acceptedFormats: ACCEPTED_FORMATS[game],
+      });
+    } catch {
+      check = { ok: false };
+    }
+    // A different committed payload cannot be applied after play has started;
+    // refuse rather than overwrite it (D-07, D-15).
+    if (!check.ok || !bytesEqual(stored.payload, save.baselineBytes)) {
+      save.record = stored;
+      save.disabled = true;
+      setSave({ saveState: "refused", saveStatus: "idle", saveNotice: SAVE_MESSAGES.refused });
+      return;
+    }
+    save.record = stored;
+    save.revision = stored.revision;
+    save.disabled = false;
+    setSave({ saveState: "restored", saveStatus: "idle", saveNotice: null });
+  }
+
+  // Writes a new current copy (import or restore), backing up the old one into
+  // history, then applies it by the legal path: import now, or reload first.
+  async function replaceCurrent(bytes, meta) {
+    const session = save;
+    if (!session || !session.store) throw playerError("refused");
+    const record = await createSaveRecord({
+      key: session.key,
+      payload: bytes,
+      saveFormat: meta.saveFormat ?? session.saveFormat,
+      extentBytes: meta.extentBytes ?? session.extent,
+      provenance: provenance(),
+      committedAt: new Date().toISOString(),
+    });
+    if (session.record) commitRecord(session.record, record);
+    try {
+      await session.store.write(session.key, record, session.revision);
+    } catch (error) {
+      handleWriteError(session, error);
+      throw playerError(error?.code ?? "error");
+    }
+    session.record = record;
+    session.revision = record.revision;
+    session.baselineBytes = Uint8Array.from(bytes);
+    session.baselineGeneration = core._lfweb_media_generation();
+
+    if (session.advances === 0) {
+      const imported = importMedia(bytes);
+      if (imported.status !== 0) {
+        setSave({ saveStatus: "error", saveNotice: "Couldn't apply the save to the game." });
+      } else {
+        session.baselineBytes = Uint8Array.from(bytes);
+        session.baselineGeneration = core._lfweb_media_generation();
+        setSave({ saveStatus: "saved", saveState: "restored", saveNotice: null });
+      }
+      return { applied: true };
+    }
+    // D-15: no in-place swap after play. Release the lock, then reload the same
+    // content; the new instance imports before its first advance.
+    if (!(loadedBytes instanceof Uint8Array)) throw playerError("refused", "no content to reload");
+    finishSaveSession();
+    await load(loadedBytes);
+    return { applied: true };
+  }
+
+  function exportSave() {
+    if (destroyed || !save || !save.key || save.disabled || !core) return null;
+    const copied = copyMedia();
+    if (copied.status !== 0) return null;
+    return { bytes: copied.bytes, extent: copied.extent, identity: copied.identity };
+  }
+
+  function inspectImport(bytes) {
+    if (!save || !save.key || save.disabled) return { ok: false, reason: "refused" };
+    return inspectImportBytes(bytes, {
+      liveExtentBytes: save.extent,
+      currentPayload: save.record?.payload ?? null,
+    });
+  }
+
+  async function applyImport(bytes) {
+    if (destroyed || !save || !save.key) throw playerError("refused");
+    if (save.disabled) throw playerError("refused", saveState);
+    const check = inspectImport(bytes);
+    if (!check.ok) throw playerError("refused", check.reason);
+    if (check.unchanged) return { applied: false, unchanged: true };
+    return replaceCurrent(Uint8Array.from(bytes), {
+      saveFormat: save.saveFormat,
+      extentBytes: save.extent,
+    });
+  }
+
+  function listHistory() {
+    if (!save?.record) return [];
+    return historyOf(save.record).map(({ revision, committedAt, extentBytes }) => ({
+      revision, committedAt, extentBytes,
+    }));
+  }
+
+  async function restore(revision) {
+    if (destroyed || !save || !save.key || save.disabled) throw playerError("refused", saveState);
+    const entry = historyPayload(save.record, revision);
+    if (!entry) throw playerError("refused", "unknown revision");
+    return replaceCurrent(entry.payload, {
+      saveFormat: entry.saveFormat,
+      extentBytes: entry.extentBytes,
+    });
+  }
+
+  // Explicit only. A refused row is removed only by this player action.
+  async function deleteSave() {
+    if (!save || !save.key || !save.store) throw playerError("refused");
+    let record = save.record;
+    if (!record) {
+      try {
+        record = await save.store.read(save.key);
+      } catch {
+        throw playerError("unavailable");
+      }
+    }
+    if (!record) return { deleted: false };
+    const result = await save.store.delete(save.key, record.revision);
+    save.record = null;
+    save.revision = null;
+    save.disabled = true;
+    return result;
+  }
 
   // Copies the cartridge into wasm memory and loads it.
   function insert(bytes) {
@@ -609,6 +1160,10 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     if (destroyed) return;
     const mine = ++generation;
     const current = () => !destroyed && mine === generation;
+    // Finish the previous game while its core is still alive. The write runs
+    // while the rest of the load proceeds, and is awaited before the next
+    // session takes the save lock.
+    const finishing = drainSave();
     stopLoop();
     game = null;
     resetFrames = 0;
@@ -664,7 +1219,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
       if (status === 0) present(name);
     } catch {
       game = null;
-      discardCore();
+      discardCore(name);
       reject("failed", "startup");
     }
     if (status === LF_LIMIT_EXCEEDED) reject("unsupported", "the file is too large");
@@ -675,10 +1230,36 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     }
     if (status === LF_UNSUPPORTED) reject("unsupported", unsupportedReason(bytes, name));
     if (status !== 0) reject("failed", "unreadable");
+    // The old session's final write and lock settle before this instance
+    // takes the lock again; a same-content reload would otherwise see its own
+    // still-held lock and become busy.
+    await finishing;
+    if (!current()) return;
+    finishSaveSession();
+    let contentSha256 = null;
+    try {
+      contentSha256 = await sha256Hex(bytes);
+      await decideSave({ contentSha256, system: name });
+    } catch {
+      saveState = "unavailable";
+      saveStatus = "error";
+      saveNotice = SAVE_MESSAGES.unavailable;
+    }
+    if (!current()) return;
+    loadedBytes = bytes.slice();
     flush();
     if (away()) halt("suspended");
     else start();
-    return { system: name };
+    return {
+      system: name,
+      contentSha256,
+      provenance: provenance(),
+      saveFormat: save?.saveFormat ?? null,
+      region: "ntsc",
+      saveState,
+      saveStatus,
+      saveNotice,
+    };
   }
 
   // Sets up the pacer and the picture for the cartridge the core accepted.
@@ -742,9 +1323,16 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
 
   function destroy() {
     if (destroyed) return;
+    // Copy and start the final save while the wasm instance still exists.
+    const finishing = flushSave();
+    if (save) save.disabled = true;
+    // The lock goes before the instance is torn down; the write has its bytes.
+    releaseSaveLock();
     destroyed = true;
     generation += 1;
     stopLoop();
+    clearTimeout(saveTimer);
+    saveTimer = null;
     clearTimeout(waking);
     keys.clear();
     canvas.removeEventListener("keydown", onKeyDown);
@@ -752,6 +1340,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     canvas.removeEventListener("blur", releaseKeys);
     window.removeEventListener("blur", onBlur);
     window.removeEventListener("focus", onFocus);
+    window.removeEventListener("pagehide", onPageHide);
     document.removeEventListener("visibilitychange", presence);
     observer?.disconnect();
     bodyObserver?.disconnect();
@@ -768,7 +1357,12 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     core?._lfweb_destroy();
     core = null;
     game = null;
+    save = null;
+    void finishing;
   }
 
-  return { load, pause, resume, reset, destroy, setMuted, setSharpPixels };
+  return {
+    load, pause, resume, reset, destroy, setMuted, setSharpPixels,
+    flushSave, exportSave, inspectImport, applyImport, listHistory, restore, deleteSave,
+  };
 }
