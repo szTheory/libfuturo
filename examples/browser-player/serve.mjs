@@ -15,6 +15,8 @@ const ASSETS = new Map([
   ["/audio-worklet.mjs", ["audio-worklet.mjs", "text/javascript; charset=utf-8"]],
   ["/libfuturo-a7800.mjs", ["libfuturo-a7800.mjs", "text/javascript; charset=utf-8"]],
   ["/libfuturo-a7800.wasm", ["libfuturo-a7800.wasm", "application/wasm"]],
+  ["/libfuturo-nes.mjs", ["libfuturo-nes.mjs", "text/javascript; charset=utf-8"]],
+  ["/libfuturo-nes.wasm", ["libfuturo-nes.wasm", "application/wasm"]],
   ["/NOTICE-palette.md", ["NOTICE-palette.md", "text/markdown; charset=utf-8"]],
 ]);
 

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { cartridge, openCore } from "./harness.mjs";
+import { cartridge, openCore, openNesCore } from "./harness.mjs";
 
 const BUTTON_1 = 1 << 0;
 const BUTTON_2 = 1 << 1;
@@ -46,4 +46,33 @@ test("each direction changes the picture", async () => {
   const pictures = DIRECTIONS.map(bits => core.run(bits));
   for (const picture of pictures) assert.ok(!picture.equals(idle));
   assert.equal(new Set(pictures.map(picture => picture.toString("base64"))).size, 4);
+});
+
+// NES: two ports of eight buttons; the mask is 0x0000FFFF and there is no
+// Reset bit. A = 0, B = 1, Select = 2, Start = 3, Up/Down/Left/Right = 4-7.
+const NES_BUTTONS = [
+  ["A", 1 << 0], ["B", 1 << 1], ["Select", 1 << 2], ["Start", 1 << 3],
+  ["Up", 1 << 4], ["Down", 1 << 5], ["Left", 1 << 6], ["Right", 1 << 7],
+];
+
+async function loadedNes() {
+  const core = await openNesCore();
+  assert.equal(core.load(await cartridge("nesInput")), 0);
+  return core;
+}
+
+test("the NES input mask is 0x0000FFFF", async () => {
+  const core = await loadedNes();
+  assert.ok(core.module._lfweb_advance(0x0000FFFF) >= 0, "the full mask");
+  assert.ok(core.module._lfweb_advance(1 << 16) < 0, "bit 16 is outside the mask");
+  assert.ok(core.module._lfweb_advance(1 << 17) < 0, "bit 17 is outside the mask");
+});
+
+test("each NES button changes the picture and lets go", async () => {
+  const core = await loadedNes();
+  const idle = core.run(0);
+  for (const [name, bits] of NES_BUTTONS) {
+    assert.ok(!core.run(bits).equals(idle), `${name} held`);
+    assert.ok(core.run(0).equals(idle), `${name} released`);
+  }
 });

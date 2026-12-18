@@ -46,6 +46,32 @@ test("a standard pad maps to the same bits", () => {
   assert.equal(gamepadBits([pad({ pressed: [2, 3, 4, 16] })], "a78"), 0);
 });
 
+// NES: A = 0, B = 1, Select = 2, Start = 3, Up/Down/Left/Right = 4-7. The
+// keyboard keeps the layout (Z/Space is A, X is B) and the standard pad's
+// bottom button is B while the right button is A (D-12).
+test("each NES key maps to its core bit", () => {
+  for (const [code, bit] of [
+    ["KeyZ", 1 << 0], ["Space", 1 << 0], ["KeyX", 1 << 1],
+    ["ShiftRight", 1 << 2], ["Enter", 1 << 3],
+    ["ArrowUp", 1 << 4], ["ArrowDown", 1 << 5],
+    ["ArrowLeft", 1 << 6], ["ArrowRight", 1 << 7],
+  ]) {
+    assert.equal(keyboardBits([code], "nes"), bit, code);
+  }
+  assert.equal(keyboardBits(["KeyZ", "Space", "ArrowUp"], "nes"), (1 << 0) | (1 << 4));
+  assert.equal(keyboardBits(["Tab", "ShiftLeft", "KeyA"], "nes"), 0);
+});
+
+test("the NES pad puts the bottom button on B and the right button on A", () => {
+  for (const [button, bit] of [
+    [0, 1 << 1], [1, 1 << 0], [8, 1 << 2], [9, 1 << 3],
+    [12, 1 << 4], [13, 1 << 5], [14, 1 << 6], [15, 1 << 7],
+  ]) {
+    assert.equal(gamepadBits([pad({ pressed: [button] })], "nes"), bit, `button ${button}`);
+  }
+  assert.equal(gamepadBits([pad({ pressed: [2, 3, 4, 16] })], "nes"), 0);
+});
+
 test("the left stick is a joystick beyond half travel", () => {
   const stick = (x, y) => gamepadBits([pad({ axes: [x, y] })], "a78");
   assert.equal(stick(0.5, -0.5), 0);

@@ -8,11 +8,26 @@ const choose = find("label[for=file]");
 const status = find("#status");
 const screen = find(".screen");
 const canvas = find("#screen");
+const heading = find("h1");
+const help = find(".help");
 const buttons = {
   pause: find("#pause"), reset: find("#reset"), mute: find("#mute"),
   sharp: find("#sharp"), fullscreen: find("#fullscreen"), sound: find("#sound"),
 };
+const TITLES = {
+  a78: "LibFuturo Atari 7800 Player",
+  nes: "LibFuturo NES Player",
+};
+const SCREEN_LABELS = {
+  a78: "Atari 7800 game screen",
+  nes: "NES game screen",
+};
+const HELP = {
+  a78: "Arrows move. Z or Space: button 1. X: button 2. Enter: Reset. Right Shift: Select. A standard game controller also works.",
+  nes: "Arrows move. Z or Space: A. X: B. Enter: Start. Right Shift: Select. A standard game controller also works.",
+};
 let fileName = "";
+let systemName = "a78"; // until a loaded game says otherwise
 let latest = { state: "idle", muted: false };
 
 function message({ state, code, detail, audioBlocked }) {
@@ -24,15 +39,15 @@ function message({ state, code, detail, audioBlocked }) {
   }
   if (state === "paused") return "Paused. Select Resume to continue.";
   if (state === "suspended") return "Paused while you are away.";
-  if (state !== "error") return "No game loaded. Choose a .a78 file to play.";
+  if (state !== "error") return "No game loaded. Choose a .nes or .a78 file to play.";
   if (code === "unsupported") {
-    return `This cartridge is not supported: ${detail}. Choose another file.`;
+    return `This cartridge is not supported: ${detail}. Choose another .nes or .a78 file.`;
   }
   if (detail === "startup") return "The player could not start. Reload the page.";
   if (detail === "stopped") {
     return "The game stopped unexpectedly. Choose a file to start again.";
   }
-  return "This file is not an Atari 7800 game that can be loaded. Choose another .a78 file.";
+  return "This file is not a game that can be loaded. Choose another .nes or .a78 file.";
 }
 
 function showError(text) {
@@ -44,6 +59,7 @@ function showError(text) {
 function show(update) {
   latest = update;
   const { state, muted, audioBlocked } = update;
+  if (update.system) systemName = update.system;
   const loaded = state === "playing" || state === "paused" || state === "suspended";
   if (state === "error") {
     showError(message(update));
@@ -56,6 +72,12 @@ function show(update) {
   buttons.pause.textContent = state === "paused" ? "Resume" : "Pause";
   buttons.mute.textContent = muted ? "Unmute" : "Mute";
   buttons.sound.hidden = !(state === "playing" && audioBlocked);
+  // The NES has no Reset control in this phase.
+  buttons.reset.hidden = systemName === "nes";
+  document.title = TITLES[systemName];
+  heading.textContent = TITLES[systemName];
+  canvas.setAttribute("aria-label", SCREEN_LABELS[systemName]);
+  help.textContent = HELP[systemName];
   if (state !== "loading") choose.classList.toggle("primary", !loaded);
   if (loaded) canvas.classList.remove("empty");
 }

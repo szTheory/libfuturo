@@ -2,7 +2,7 @@
 // LibFuturo browser player. Serve this file, audio-worklet.mjs and the
 // libfuturo-a7800 wasm files from one folder and pass that folder as assetBase.
 
-const MAX_CONTENT_BYTES = 1048704;
+const AUDIO_RATE = 48000; // both supported cores produce 48 kHz mono
 const RESET_HOLD_FRAMES = 6; // how long reset() keeps the console switch down
 const MAX_FRAMES_PER_CALLBACK = 4;
 const PACER_WINDOW = 120; // refresh intervals kept for the period estimate
@@ -17,9 +17,10 @@ const AUDIO_WAKE_MS = 250; // a resume() still pending after this has failed
 const SYSTEMS = {
   a78: {
     glue: "libfuturo-a7800.mjs", audioRate: 48000, magic: "ATARI7800", magicOffset: 1,
+    maxBytes: 1048704,
     resetBits: 1 << 16,
     // Logical controls to core bits, and keys and standard pad buttons to
-    // controls. Per system: NES will put the bottom pad button on B.
+    // controls. Per system: NES puts the bottom pad button on B.
     bits: {
       a: 1 << 0, b: 1 << 1, up: 1 << 4, down: 1 << 5, left: 1 << 6, right: 1 << 7,
       start: 1 << 16, select: 1 << 17, // the 7800 console's Reset and Select
@@ -30,6 +31,23 @@ const SYSTEMS = {
     },
     pad: {
       0: "a", 1: "b", 8: "select", 9: "start",
+      12: "up", 13: "down", 14: "left", 15: "right",
+    },
+  },
+  nes: {
+    glue: "libfuturo-nes.mjs", audioRate: 48000, magic: "NES\x1A", magicOffset: 0,
+    maxBytes: 64 * 1024 * 1024,
+    resetBits: 0, // NES has no Reset control in this phase
+    bits: {
+      a: 1 << 0, b: 1 << 1, select: 1 << 2, start: 1 << 3,
+      up: 1 << 4, down: 1 << 5, left: 1 << 6, right: 1 << 7,
+    },
+    keys: {
+      ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+      KeyZ: "a", Space: "a", KeyX: "b", Enter: "start", ShiftRight: "select",
+    },
+    pad: {
+      0: "b", 1: "a", 8: "select", 9: "start",
       12: "up", 13: "down", 14: "left", 15: "right",
     },
   },
@@ -45,10 +63,17 @@ function playerError(code, detail) {
 const hasMagic = (bytes, system) => [...system.magic].every(
   (letter, at) => bytes[system.magicOffset + at] === letter.charCodeAt(0));
 
-// The core refuses PAL; this only names the reason (A78 header byte 57, bit 0).
-const unsupportedReason = bytes => (bytes[57] & 1) !== 0
-  ? "PAL cartridges are not supported"
-  : "this cartridge type is not supported";
+// The core refuses PAL; this only names the reason. The 7800 declares PAL in
+// header byte 57 bit 0; a NES cartridge declares it in NES 2.0 byte 12 bits 0-1
+// or iNES 1 byte 9 bit 0.
+function unsupportedReason(bytes, system) {
+  const pal = system === "nes"
+    ? ((bytes[7] & 0x0C) === 0x08
+      ? (bytes[12] & 0x03) !== 0
+      : (bytes[9] & 0x01) !== 0)
+    : (bytes[57] & 1) !== 0;
+  return pal ? "PAL cartridges are not supported" : "this cartridge type is not supported";
+}
 
 // Core input bits for the held keys (KeyboardEvent.code values).
 export function keyboardBits(codes, system) {
@@ -213,9 +238,11 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   let failure = {};
   let generation = 0;
   let destroyed = false;
-  let corePromise = null;
+  // One cached module per system, so both cores can coexist in one page.
+  const corePromises = new Map();
   let core = null;
   let game = null; // the loaded cartridge's system name, or null
+  let loadedName = null; // the system whose module core belongs to
   const keys = new Set(); // codes of the mapped keys held on the canvas
   let picture = null; // the last frame and how it is laid out
   let sharpPixels = false;
@@ -240,7 +267,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
 
   const emit = () => {
     reportedBlocked = blocked();
-    onState({ state, ...failure, audioBlocked: reportedBlocked, muted });
+    onState({ state, ...failure, system: game, audioBlocked: reportedBlocked, muted });
   };
   const setState = (next, detail = {}) => {
     state = next;
@@ -251,22 +278,26 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   const away = () => blurred || document.visibilityState !== "visible";
   const flush = () => audio?.node?.port.postMessage({ flush: true });
 
-  // One system today; a second needs its own cached module here.
-  function loadCore(system) {
-    corePromise ??= (async () => {
-      const glue = await import(new URL(system.glue, base).href);
-      const module = await glue.default({
-        locateFile: name => new URL(name, base).href,
+  // One module per system; a failed load forgets only that system.
+  function loadCore(name) {
+    const system = SYSTEMS[name];
+    if (!corePromises.has(name)) {
+      const loading = (async () => {
+        const glue = await import(new URL(system.glue, base).href);
+        const module = await glue.default({
+          locateFile: file => new URL(file, base).href,
+        });
+        if (module._lfweb_create() !== 0 || module._lfweb_audio_rate() !== system.audioRate) {
+          throw new Error("core profile mismatch");
+        }
+        return module;
+      })().catch(error => {
+        corePromises.delete(name);
+        throw error;
       });
-      if (module._lfweb_create() !== 0 || module._lfweb_audio_rate() !== system.audioRate) {
-        throw new Error("core profile mismatch");
-      }
-      return module;
-    })().catch(error => {
-      corePromise = null;
-      throw error;
-    });
-    return corePromise;
+      corePromises.set(name, loading);
+    }
+    return corePromises.get(name);
   }
 
   // The context's state changes some time after resume() is called, and without
@@ -290,7 +321,7 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     if (audio === null) {
       try {
         const context = new AudioContext({
-          sampleRate: SYSTEMS.a78.audioRate, latencyHint: "interactive",
+          sampleRate: AUDIO_RATE, latencyHint: "interactive",
         });
         const gain = context.createGain();
         gain.gain.value = muted ? 0 : 1;
@@ -445,7 +476,8 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
 
   // A trapped wasm instance cannot be used again; the next load makes a new one.
   function discardCore() {
-    corePromise = null;
+    if (loadedName !== null) corePromises.delete(loadedName);
+    loadedName = null;
     core = null;
   }
 
@@ -592,9 +624,13 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     flush();
     setState("loading");
     const size = raw ? source.byteLength : source.size;
-    if (size > MAX_CONTENT_BYTES) reject("unsupported", "the file is too large");
     let name = raw ? null : String(source.name ?? "").split(".").pop().toLowerCase();
     if (!raw && !Object.hasOwn(SYSTEMS, name)) reject("failed", "unreadable");
+    // A named file's system is known before its bytes are read, so refuse an
+    // oversized one without reading it.
+    if (!raw && size > SYSTEMS[name].maxBytes) {
+      reject("unsupported", "the file is too large");
+    }
 
     let bytes;
     try {
@@ -609,9 +645,11 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     const system = SYSTEMS[name];
     if (!current()) return;
     if (!system || !hasMagic(bytes, system)) reject("failed", "unreadable");
+    // Each system caps content at its own core limit.
+    if (size > system.maxBytes) reject("unsupported", "the file is too large");
     let module;
     try {
-      module = await loadCore(system);
+      module = await loadCore(name);
     } catch {
       if (current()) reject("failed", "startup");
       return;
@@ -630,16 +668,23 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
       reject("failed", "startup");
     }
     if (status === LF_LIMIT_EXCEEDED) reject("unsupported", "the file is too large");
-    if (status === LF_UNSUPPORTED) reject("unsupported", unsupportedReason(bytes));
+    // The adapter collapses cartridge refusals to one status, so a NES file
+    // that matched the magic but was refused is an unsupported cartridge.
+    if (name === "nes" && status !== 0) {
+      reject("unsupported", unsupportedReason(bytes, name));
+    }
+    if (status === LF_UNSUPPORTED) reject("unsupported", unsupportedReason(bytes, name));
     if (status !== 0) reject("failed", "unreadable");
     flush();
     if (away()) halt("suspended");
     else start();
+    return { system: name };
   }
 
   // Sets up the pacer and the picture for the cartridge the core accepted.
   function present(name) {
     game = name;
+    loadedName = name;
     pacer = createPacer({ fpsNum: core._lfweb_fps_num(), fpsDen: core._lfweb_fps_den() });
     const width = core._lfweb_width();
     const height = core._lfweb_height();
@@ -675,9 +720,9 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
     }
   }
 
-  // The console's Reset switch, held for a few emulated frames.
+  // The console's Reset switch, held for a few emulated frames. NES has none.
   function reset() {
-    if (destroyed || !game) return;
+    if (destroyed || !game || SYSTEMS[game].resetBits === 0) return;
     resetFrames = RESET_HOLD_FRAMES;
   }
 

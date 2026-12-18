@@ -328,7 +328,7 @@ async function pageChecks(url) {
   const returns = (to, what) => waitFor(async () => await colour() === to, what, 3000);
 
   await check("empty state", async () => {
-    assert.equal(await player.status(), "No game loaded. Choose a .a78 file to play.");
+    assert.equal(await player.status(), "No game loaded. Choose a .nes or .a78 file to play.");
     assert.deepEqual(await disabled(), [true, true, true]);
     assert.equal(await page.evaluate(
       "getComputedStyle(document.querySelector('#screen')).visibility"), "hidden");
@@ -425,11 +425,13 @@ async function pageChecks(url) {
   pal[57] |= 1;
   const rejected = [
     ["a PAL file", "pal.a78", pal,
-      "This cartridge is not supported: PAL cartridges are not supported. Choose another file."],
+      "This cartridge is not supported: PAL cartridges are not supported. Choose another .nes or .a78 file."],
     ["an unreadable file", "noise.a78", Buffer.alloc(4096, 7),
-      "This file is not an Atari 7800 game that can be loaded. Choose another .a78 file."],
+      "This file is not a game that can be loaded. Choose another .nes or .a78 file."],
     ["an oversize file", "huge.a78", Buffer.alloc(1048705),
-      "This cartridge is not supported: the file is too large. Choose another file."],
+      "This cartridge is not supported: the file is too large. Choose another .nes or .a78 file."],
+    ["an oversize NES file", "huge.nes", Buffer.alloc(64 * 1024 * 1024 + 1),
+      "This cartridge is not supported: the file is too large. Choose another .nes or .a78 file."],
   ];
   for (const [what, name, bytes, copy] of rejected) {
     await check(`${what} gives its reason, then a good file plays`, async () => {
@@ -453,6 +455,49 @@ async function pageChecks(url) {
     await player.play(file, name);
     assert.ok(await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "scrolls sideways");
     await page.send("Emulation.clearDeviceMetricsOverride");
+  });
+
+  // NES: both PAL header shapes, an unsupported mapper and a playable control
+  // fixture, then the 7800 still works in the same page.
+  const refuse = async (fixture, file, copy) => {
+    const path = join(scratch, file);
+    await writeFile(path, await readFile(fixtures[fixture]));
+    await player.choose(path);
+    await player.says(copy);
+    assert.equal(await page.evaluate("document.querySelector('#status').getAttribute('role')"), "alert");
+    assert.deepEqual(await disabled(), [true, true, true]);
+  };
+  const palNesCopy = "This cartridge is not supported: PAL cartridges are not supported. Choose another .nes or .a78 file.";
+
+  await check("a PAL iNES 1 NES file gives its reason",
+    () => refuse("pal", "pal.nes", palNesCopy));
+  await check("a PAL NES 2.0 file gives its reason",
+    () => refuse("palNes2", "pal-nes2.nes", palNesCopy));
+  await check("an unsupported NES mapper gives its reason",
+    () => refuse("unsupported", "unsupported.nes",
+      "This cartridge is not supported: this cartridge type is not supported. Choose another .nes or .a78 file."));
+
+  await check("a NES cartridge plays with picture, sound, controls and no Reset", async () => {
+    await player.play(fixtures.nesInput, "input.nes");
+    await waitFor(async () => (await colour()) !== "0,0,0,255", "a NES picture");
+    // The first non-black frame can still be the PPU's reset backdrop; let the
+    // cartridge's own palette settle before taking the idle picture.
+    await delay(300);
+    assert.equal(await page.evaluate("document.getElementById('reset').hidden"), true);
+    assert.equal(await page.evaluate("document.title"), "LibFuturo NES Player");
+    await waitFor(() => page.evaluate("__audio.report?.received > 0"), "NES PCM in the worklet");
+    const idle = await colour();
+    await player.key("rawKeyDown", "ArrowUp", 38);
+    await changes(idle, "the held NES key");
+    await player.key("keyUp", "ArrowUp", 38);
+    await returns(idle, "the NES release");
+  });
+
+  await check("a .a78 load still works after a NES game", async () => {
+    await player.play(fixtures.input, "input.a78");
+    assert.equal(await page.evaluate("document.title"), "LibFuturo Atari 7800 Player");
+    assert.equal(await page.evaluate("document.getElementById('reset').hidden"), false);
+    await waitFor(async () => (await colour()) !== "0,0,0,255", "the 7800 picture");
   });
 
   await check("no console errors", () => assert.deepEqual(player.errors, []));
