@@ -167,6 +167,14 @@ export function inspectImportBytes(bytes, { liveExtentBytes, currentPayload } = 
   return { ok: true, unchanged: bytesEqual(payload, currentPayload) };
 }
 
+// A chosen file is checked by its declared size before it is read, so an
+// accidental multi-gigabyte file is refused without buffering it (WR-03).
+export function importSizeMatches(fileSize, liveExtentBytes) {
+  return Number.isSafeInteger(fileSize) && fileSize >= 0 &&
+    Number.isSafeInteger(liveExtentBytes) && liveExtentBytes > 0 &&
+    fileSize === liveExtentBytes;
+}
+
 function keyId(key) {
   return [key.namespace, key.contentSha256, key.kind, key.slot];
 }

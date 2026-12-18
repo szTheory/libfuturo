@@ -1114,6 +1114,12 @@ export function createPlayer(canvas, {
     });
   }
 
+  // The size a chosen .sav must have, so the page can refuse a wrong one
+  // before reading it into memory.
+  function importExtent() {
+    return save?.extent ?? 0;
+  }
+
   async function applyImport(bytes) {
     if (destroyed || !save || !save.key) throw playerError("refused");
     if (save.disabled) throw playerError("refused", saveState);
@@ -1384,6 +1390,7 @@ export function createPlayer(canvas, {
 
   return {
     load, pause, resume, reset, destroy, setMuted, setSharpPixels,
-    flushSave, exportSave, inspectImport, applyImport, listHistory, restore, deleteSave,
+    flushSave, exportSave, inspectImport, importExtent, applyImport,
+    listHistory, restore, deleteSave,
   };
 }

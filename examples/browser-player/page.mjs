@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The page owns all visible text, the file pickers, save controls and fullscreen.
 import { createPlayer } from "./libfuturo-player.mjs";
+import { importSizeMatches } from "./saves.mjs";
 
 const find = selector => document.querySelector(selector);
 const input = find("#file");
@@ -313,6 +314,13 @@ try {
     const [file] = importFile.files;
     importFile.value = "";
     if (!file || !player) return;
+    // The declared size is checked before the bytes are read, so a huge file
+    // selected by accident is refused without buffering it (WR-03).
+    if (!importSizeMatches(file.size, player.importExtent())) {
+      saveLine.textContent =
+        `That save file is ${file.size} bytes; it is not the right size for this game.`;
+      return;
+    }
     let bytes;
     try {
       bytes = new Uint8Array(await file.arrayBuffer());

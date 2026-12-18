@@ -519,6 +519,7 @@ test("a NES battery game stores 8192 bytes under its own format and provenance",
   const result = await player.load(nesCartridge());
   assert.equal(result.saveState, "fresh");
   assert.equal(result.saveFormat, "nesturbator-save-ram-v1");
+  assert.equal(player.importExtent(), 8192, "the page can check a file before reading it");
   fakeCore.media = savedBytes(8192, 2);
   await player.flushSave();
   const record = store.writes.at(-1).record;

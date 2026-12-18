@@ -16,6 +16,7 @@ import {
   historyOf,
   historyPayload,
   holdSaveLock,
+  importSizeMatches,
   inspectImportBytes,
   readLegacyRecord,
   saveKey,
@@ -329,6 +330,15 @@ test("inspectImportBytes refuses the wrong size and reports an identical payload
   assert.deepEqual(inspectImportBytes(payload(NES_EXTENT, 10), {
     liveExtentBytes: NES_EXTENT, currentPayload: current,
   }), { ok: true, unchanged: false });
+});
+
+test("importSizeMatches refuses a wrong-sized file before it is read", () => {
+  assert.equal(importSizeMatches(NES_EXTENT, NES_EXTENT), true);
+  assert.equal(importSizeMatches(A78_EXTENT, A78_EXTENT), true);
+  assert.equal(importSizeMatches(NES_EXTENT + 1, NES_EXTENT), false);
+  assert.equal(importSizeMatches(2 * 1024 * 1024, NES_EXTENT), false);
+  assert.equal(importSizeMatches(NES_EXTENT, 0), false);
+  assert.equal(importSizeMatches(0, NES_EXTENT), false);
 });
 
 test("holdSaveLock reports unavailable when Web Locks are missing", async () => {
