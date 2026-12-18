@@ -65,7 +65,8 @@ target_link_libraries(${_lfweb_target} PRIVATE libfuturo::web)
 target_compile_definitions(${_lfweb_target} PRIVATE
   "LFWEB_PROFILE_ID=\"${_lfweb_profile_id}\""
   "LFWEB_CONFIGURATION_ID=\"${_lfweb_configuration_id}\""
-  "LFWEB_CORE_VERSION=\"${_lfweb_core_version}\"")
+  "LFWEB_CORE_VERSION=\"${_lfweb_core_version}\""
+  "LF_BUILD_ID=\"${libfuturo_web_BUILD_ID}\"")
 target_compile_options(${_lfweb_target} PRIVATE
   -Wall -Wextra -Wconversion -Wshadow -Werror)
 target_link_options(${_lfweb_target} PRIVATE
@@ -73,8 +74,8 @@ target_link_options(${_lfweb_target} PRIVATE
   "-sMODULARIZE=1"
   "-sEXPORT_ES6=1"
   "-sEXPORT_NAME=${_lfweb_export_name}"
-  "-sEXPORTED_FUNCTIONS=_main,_malloc,_free"
-  "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16"
+  "-sEXPORTED_FUNCTIONS=_main,_malloc,_free,_lfweb_media_copy,_lfweb_media,_lfweb_media_extent,_lfweb_media_generation,_lfweb_media_identity,_lfweb_media_import,_lfweb_core_id,_lfweb_core_version,_lfweb_build_id,_lfweb_profile_id,_lfweb_configuration_id,_lfweb_api_revision,_lfweb_behavior_revision"
+  "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16,UTF8ToString"
   "-sALLOW_MEMORY_GROWTH=1"
   "-sEXIT_RUNTIME=0"
   "-sSTACK_SIZE=262144"

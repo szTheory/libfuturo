@@ -70,6 +70,45 @@ test("a NES cartridge loads, advances and presents a full RGBA picture", async (
   assert.equal(picture[3], 0xFF, "the RGB24 path writes an opaque alpha");
 });
 
+test("battery and NES 2.0 cartridges load and advance", async () => {
+  const battery = await openNesCore();
+  assert.equal(battery.load(await cartridge("battery")), OK);
+  assert.ok(battery.module._lfweb_advance(0) > 0, "the battery frame has samples");
+
+  const nes2 = await openNesCore();
+  assert.equal(nes2.load(await cartridge("nes2Byte15")), OK);
+  assert.ok(nes2.module._lfweb_advance(0) >= 0);
+  const start = nes2.module._lfweb_video();
+  const picture = Buffer.from(
+    nes2.module.HEAPU8.slice(start, start + 256 * 240 * 4));
+  assert.equal(picture.length, 256 * 240 * 4);
+});
+
+test("PAL and unsupported cartridges are refused", async () => {
+  for (const name of ["pal", "palNes2", "unsupported"]) {
+    const core = await openNesCore();
+    assert.equal(core.load(await cartridge(name)), INVALID, name);
+  }
+});
+
+test("the generated NES control fixture produces sound", async () => {
+  const core = await openNesCore();
+  assert.equal(core.load(await cartridge("nesInput")), OK);
+  let samples = 0;
+  let nonzero = 0;
+  // The pulse channel fills a full frame; the first unit may be short.
+  for (let frame = 0; frame < 3 && nonzero === 0; frame += 1) {
+    samples = core.module._lfweb_advance(0);
+    const audio = core.module.HEAP16;
+    const at = core.module._lfweb_audio() / 2;
+    for (let index = 0; index < samples; index += 1) {
+      if (audio[at + index] !== 0) nonzero += 1;
+    }
+  }
+  assert.ok(samples > 0 && nonzero > 0, `no PCM in ${samples} samples`);
+});
+
+
 
 test("bad cartridges are refused and a good one then loads", async () => {
   const core = await openCore();

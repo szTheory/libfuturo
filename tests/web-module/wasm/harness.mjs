@@ -40,6 +40,29 @@ async function open(gluePath) {
       const bytes = module._lfweb_width() * module._lfweb_height() * 4;
       return Buffer.from(module.HEAPU8.slice(start, start + bytes));
     },
+    // Copies the live media span out of wasm memory.
+    copyMedia() {
+      const status = module._lfweb_media_copy();
+      if (status !== 0) return { status };
+      const extent = module._lfweb_media_extent();
+      const start = module._lfweb_media();
+      return {
+        status,
+        extent,
+        generation: module._lfweb_media_generation(),
+        identity: module.UTF8ToString(module._lfweb_media_identity()),
+        bytes: Buffer.from(module.HEAPU8.slice(start, start + extent)),
+      };
+    },
+    // Imports bytes into the instance through the identity cached by copyMedia.
+    importMedia(bytes) {
+      const pointer = module._malloc(bytes.length || 1);
+      assert.ok(pointer);
+      module.HEAPU8.set(bytes, pointer); // re-read after _malloc: memory can grow
+      const status = module._lfweb_media_import(pointer, bytes.length);
+      module._free(pointer);
+      return status;
+    },
   };
 }
 

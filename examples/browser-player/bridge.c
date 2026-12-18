@@ -14,13 +14,22 @@
 
 #include "palette.h"
 
-#if !defined(LFWEB_PROFILE_ID) || !defined(LFWEB_CONFIGURATION_ID)
-#error "LFWEB_PROFILE_ID and LFWEB_CONFIGURATION_ID must be defined"
+#if !defined(LFWEB_PROFILE_ID) || !defined(LFWEB_CONFIGURATION_ID) || \
+    !defined(LFWEB_CORE_VERSION)
+#error "LFWEB_PROFILE_ID, LFWEB_CONFIGURATION_ID and LFWEB_CORE_VERSION must be defined"
+#endif
+#if !defined(LF_BUILD_ID)
+#define LF_BUILD_ID "unversioned"
 #endif
 
 /* lfweb_advance failures; a non-negative result is the audio sample count. */
 #define LFWEB_ADVANCE_HALTED (-2)
 #define LFWEB_ADVANCE_FAILED (-1)
+
+/* Covers the 8192-byte NES save span and the 34816-byte 7800 SaveKey span,
+   the largest media extent either adapter exposes. */
+#define LFWEB_MEDIA_CAPACITY (48U * 1024U)
+#define LFWEB_MEDIA_IDENTITY_BYTES 40U
 
 static lf_instance *lfweb_instance;
 static lf_profile lfweb_profile;
@@ -28,6 +37,18 @@ static uint8_t *lfweb_indexed;
 static size_t lfweb_indexed_bytes;
 static uint8_t *lfweb_rgba;
 static int16_t *lfweb_samples;
+static uint8_t lfweb_media_bytes[LFWEB_MEDIA_CAPACITY];
+static char lfweb_media_identity_cache[LFWEB_MEDIA_IDENTITY_BYTES];
+static size_t lfweb_media_extent_cache;
+static double lfweb_media_generation_cache;
+static int lfweb_media_identity_cached;
+
+static void lfweb_clear_media(void) {
+  lfweb_media_extent_cache = 0U;
+  lfweb_media_generation_cache = 0.0;
+  lfweb_media_identity_cached = 0;
+  lfweb_media_identity_cache[0] = '\0';
+}
 
 static int lfweb_unload(void) {
   if (lfweb_instance != NULL && lf_destroy(&lfweb_instance) != LF_OK) {
@@ -46,6 +67,7 @@ EMSCRIPTEN_KEEPALIVE int lfweb_destroy(void) {
   lfweb_rgba = NULL;
   lfweb_samples = NULL;
   memset(&lfweb_profile, 0, sizeof(lfweb_profile));
+  lfweb_clear_media();
   return result;
 }
 
@@ -93,6 +115,7 @@ EMSCRIPTEN_KEEPALIVE int lfweb_load(const uint8_t *content,
   lf_load_request request;
   lf_load_result result;
   lf_status status;
+  lfweb_clear_media();
   if (lfweb_rgba == NULL || lfweb_unload() != 0 || content == NULL ||
       content_bytes == 0U) {
     return LF_INVALID_ARGUMENT;
@@ -208,6 +231,92 @@ EMSCRIPTEN_KEEPALIVE uint32_t lfweb_par_den(void) {
 
 EMSCRIPTEN_KEEPALIVE uint32_t lfweb_audio_rate(void) {
   return lfweb_profile.audio_rate_numerator;
+}
+
+/* Copies the live media span into the bridge buffer and caches the identity,
+   extent and generation from that same successful call. Returns an lf_status. */
+EMSCRIPTEN_KEEPALIVE int lfweb_media_copy(void) {
+  lf_media_info info;
+  lf_status status;
+  const char *identity = NULL;
+  size_t identity_bytes = 0U;
+  if (lfweb_instance == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  memset(&info, 0, sizeof(info));
+  info.struct_size = sizeof(info);
+  status = lf_copy_media(lfweb_instance, lfweb_media_bytes,
+                         LFWEB_MEDIA_CAPACITY, &info);
+  if (status != LF_OK) {
+    /* LF_BUFFER_TOO_SMALL stays a status the caller must report, not "no
+       battery", and the previous cache is left untouched. */
+    return (int)status;
+  }
+  identity = info.identity != NULL ? info.identity : "";
+  identity_bytes = strlen(identity);
+  if (identity_bytes >= sizeof(lfweb_media_identity_cache)) {
+    identity_bytes = sizeof(lfweb_media_identity_cache) - 1U;
+  }
+  memcpy(lfweb_media_identity_cache, identity, identity_bytes);
+  lfweb_media_identity_cache[identity_bytes] = '\0';
+  lfweb_media_identity_cached = 1;
+  lfweb_media_extent_cache = info.extent_bytes;
+  lfweb_media_generation_cache = (double)info.guest_generation;
+  return (int)status;
+}
+
+EMSCRIPTEN_KEEPALIVE const uint8_t *lfweb_media(void) {
+  return lfweb_media_bytes;
+}
+
+EMSCRIPTEN_KEEPALIVE uint32_t lfweb_media_extent(void) {
+  return (uint32_t)lfweb_media_extent_cache;
+}
+
+EMSCRIPTEN_KEEPALIVE double lfweb_media_generation(void) {
+  return lfweb_media_generation_cache;
+}
+
+EMSCRIPTEN_KEEPALIVE const char *lfweb_media_identity(void) {
+  return lfweb_media_identity_cache;
+}
+
+/* Uses the identity cached by the last successful copy. Returns an lf_status. */
+EMSCRIPTEN_KEEPALIVE int lfweb_media_import(const uint8_t *source, size_t size) {
+  if (lfweb_instance == NULL || !lfweb_media_identity_cached) {
+    return LF_INVALID_ARGUMENT;
+  }
+  return (int)lf_import_media(lfweb_instance, lfweb_media_identity_cache, source,
+                              size);
+}
+
+/* Provenance recorded with every save; never part of a compatibility check. */
+EMSCRIPTEN_KEEPALIVE const char *lfweb_core_id(void) {
+  return lfweb_profile.core_id;
+}
+
+EMSCRIPTEN_KEEPALIVE const char *lfweb_core_version(void) {
+  return LFWEB_CORE_VERSION;
+}
+
+EMSCRIPTEN_KEEPALIVE const char *lfweb_build_id(void) {
+  return LF_BUILD_ID;
+}
+
+EMSCRIPTEN_KEEPALIVE const char *lfweb_profile_id(void) {
+  return lfweb_profile.profile_id;
+}
+
+EMSCRIPTEN_KEEPALIVE const char *lfweb_configuration_id(void) {
+  return lfweb_profile.effective_configuration_id;
+}
+
+EMSCRIPTEN_KEEPALIVE uint32_t lfweb_api_revision(void) {
+  return lfweb_profile.api_revision;
+}
+
+EMSCRIPTEN_KEEPALIVE uint32_t lfweb_behavior_revision(void) {
+  return lfweb_profile.behavior_revision;
 }
 
 int main(void) { return 0; }

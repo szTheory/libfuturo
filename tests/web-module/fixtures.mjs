@@ -18,11 +18,14 @@ export function buildFixtures() {
     "-std=c11", "-Wall", "-Wextra", "-Werror", "-Wno-unused-const-variable",
     "-Wno-unused-function",
     "-I", join(ROOT, "tests/installed-consumer"),
+    "-I", join(ROOT, "tests"),
     join(ROOT, "tests/web-module/make_fixtures.c"), "-o", tool,
   ], { stdio: "inherit" });
   execFileSync(tool, [staging], { stdio: "inherit" });
   for (const name of readdirSync(staging)) {
-    if (name.endsWith(".a78")) renameSync(join(staging, name), join(directory, name));
+    if (name.endsWith(".a78") || name.endsWith(".nes") || name.endsWith(".sav")) {
+      renameSync(join(staging, name), join(directory, name));
+    }
   }
   rmSync(staging, { recursive: true });
   return {
@@ -31,5 +34,13 @@ export function buildFixtures() {
     twoButton: join(directory, "two-button.a78"),
     reset: join(directory, "reset.a78"),
     select: join(directory, "select.a78"),
+    battery: join(directory, "battery.nes"),
+    nes2Byte15: join(directory, "nes2-byte15.nes"),
+    pal: join(directory, "pal.nes"),
+    palNes2: join(directory, "pal-nes2.nes"),
+    unsupported: join(directory, "unsupported.nes"),
+    nesInput: join(directory, "input.nes"),
+    // A committed generated save, derived from the oracle literals.
+    goldenSave: join(ROOT, "tests/web-module/fixtures/golden-frame3.sav"),
   };
 }
