@@ -2,8 +2,12 @@
 // Mono output ring for libfuturo-player.mjs. No shared memory: the player
 // posts copies of each frame's samples.
 
-export const RING_CAPACITY = 7200; // 150 ms at 48 kHz
-export const RING_TARGET = 2880; // 60 ms at 48 kHz
+// The target is the sound's delay behind the picture, apart from the device's
+// own. It is the smallest value that stayed clean in the simulated displays of
+// tests/web-module/audio-ring.test.mjs with 6 ms to spare; 44 ms was the least
+// that survived them with none, and 40 ms underran a 59.7 Hz display.
+export const RING_CAPACITY = 6000; // 125 ms at 48 kHz: the target and a 4-frame burst
+export const RING_TARGET = 2400; // 50 ms at 48 kHz
 // The most the read speed moves to hold the target; too little to hear.
 export const RING_RATE_ADJUST = 0.005;
 

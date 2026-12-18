@@ -289,7 +289,9 @@ export function createPlayer(canvas, { assetBase = "./", onState = () => {} } = 
   function openAudio() {
     if (audio === null) {
       try {
-        const context = new AudioContext({ sampleRate: SYSTEMS.a78.audioRate });
+        const context = new AudioContext({
+          sampleRate: SYSTEMS.a78.audioRate, latencyHint: "interactive",
+        });
         const gain = context.createGain();
         gain.gain.value = muted ? 0 : 1;
         gain.connect(context.destination);

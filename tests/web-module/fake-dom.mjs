@@ -52,7 +52,7 @@ export function installPage({ audioAllowed = true } = {}) {
     onstatechange = null;
     destination = {};
     audioWorklet = { addModule: async () => {} };
-    constructor() { page.contexts.push(this); }
+    constructor(options) { this.options = options; page.contexts.push(this); }
     // As in a browser, the state changes after the call returns.
     change(state) {
       return new Promise(done => queueMicrotask(() => {

@@ -7,14 +7,14 @@ import {
   AudioRing, RING_CAPACITY, RING_RATE_ADJUST, RING_TARGET,
 } from "../../examples/browser-player/audio-worklet.mjs";
 import { createPacer } from "../../examples/browser-player/libfuturo-player.mjs";
-import { FPS_7800, REFRESH_RATES, timestamps } from "./pacing-sim.mjs";
+import { REFRESH_RATES, simulateRing } from "./pacing-sim.mjs";
 
 const RATE = 48000;
 const QUANTUM = 128;
 const loud = length => new Int16Array(length).fill(16384);
 
-test("the ring has a 60 ms target and a 150 ms cap", () => {
-  assert.deepEqual([RING_TARGET, RING_CAPACITY, RING_RATE_ADJUST], [2880, 7200, 0.005]);
+test("the ring has a 50 ms target and a 125 ms cap", () => {
+  assert.deepEqual([RING_TARGET, RING_CAPACITY, RING_RATE_ADJUST], [2400, 6000, 0.005]);
 });
 
 test("silent until the target, then plays", () => {
@@ -66,7 +66,7 @@ test("flush empties and primes again without counting", () => {
 
 test("the read step follows the fill by at most 0.5%, interpolating", () => {
   for (const [fill, step] of [
-    [2880, 1], [4320, 1.0025], [5760, 1.005], [7200, 1.005], [1440, 0.9975],
+    [2400, 1], [3600, 1.0025], [4800, 1.005], [6000, 1.005], [1200, 0.9975],
   ]) {
     const ring = new AudioRing();
     ring.primed = true; // also below the target, where it would not start
@@ -78,41 +78,12 @@ test("the read step follows the fill by at most 0.5%, interpolating", () => {
   }
 });
 
-// 60 s of the player: the pacer decides how many frames run at each refresh,
-// each frame pushes its samples, and the output takes 128 at a time on a clock
-// that may run fast or slow against the display's.
-function simulate(hz, { skew = 0, seed = 7 } = {}) {
-  const ring = new AudioRing();
-  const pacer = createPacer(FPS_7800);
-  const output = new Float32Array(QUANTUM);
-  const perFrame = (RATE * FPS_7800.fpsDen) / FPS_7800.fpsNum;
-  const quantumMs = (1000 * QUANTUM) / (RATE * (1 + skew));
-  let next = quantumMs;
-  let produced = 0;
-  let frame = 0;
-  let settled = null;
-  // A doubled 30 Hz refresh is longer than the 60 ms target, so only 60 Hz and
-  // faster displays claim to ride through a missed one.
-  const missEvery = hz >= 59 ? 307 : 0;
-  for (const { now } of timestamps(hz, 60, { seed, missEvery })) {
-    for (; next <= now; next += quantumMs) ring.pull(output);
-    if (now > 2000) settled ??= { underruns: ring.underruns, drops: ring.drops };
-    for (let count = pacer.framesDue(now); count > 0; count -= 1) {
-      let samples = 54; // the first 7800 frame is partial
-      if (frame > 0) {
-        samples = Math.floor(frame * perFrame) - produced;
-        produced += samples;
-      }
-      frame += 1;
-      ring.push(loud(samples));
-    }
-  }
-  assert.ok(ring.received > 59 * RATE, "the simulation did not produce a minute of sound");
-  return {
-    underruns: ring.underruns - settled.underruns,
-    drops: ring.drops - settled.drops,
-  };
-}
+// 60 s of the player (see simulateRing in pacing-sim.mjs).
+const simulate = (hz, options = {}) => {
+  const { underruns, drops, medianFill } = simulateRing({ AudioRing, createPacer, hz, ...options });
+  return { underruns, drops, medianFill };
+};
+const quiet = ({ underruns, drops }) => ({ underruns, drops });
 
 const clean = { underruns: 0, drops: 0 };
 const SEEDS = [1, 2, 3, 5, 7, 11, 13, 17, 19, 23];
@@ -121,7 +92,7 @@ for (const hz of REFRESH_RATES) {
   test(`${hz} Hz: no underrun or drop after 2 s, output clock 0.1% off`, () => {
     for (const skew of [-0.001, 0.001]) {
       for (const seed of SEEDS) {
-        assert.deepEqual(simulate(hz, { skew, seed }), clean, `skew ${skew}, seed ${seed}`);
+        assert.deepEqual(quiet(simulate(hz, { skew, seed })), clean, `skew ${skew}, seed ${seed}`);
       }
     }
   });
@@ -131,6 +102,33 @@ for (const hz of REFRESH_RATES) {
 // console's speed and the ring stays near its target.
 for (const hz of [60.25, 59.7]) {
   test(`${hz} Hz: no underrun or drop after 2 s on a display the pacer does not lock to`, () => {
-    for (const seed of SEEDS) assert.deepEqual(simulate(hz, { seed }), clean, `seed ${seed}`);
+    for (const seed of SEEDS) assert.deepEqual(quiet(simulate(hz, { seed })), clean, `seed ${seed}`);
   });
 }
+
+// Sound that arrives late: each frame's samples delayed up to 8 ms, and the
+// output taking four quanta (10.7 ms) at a time. Beyond what the player claims.
+test("late delivery and bursty output stay clean at every rate", () => {
+  for (const hz of REFRESH_RATES.filter(rate => rate >= 59)) {
+    for (const skew of [-0.001, 0, 0.001]) {
+      for (const seed of [1, 2, 3, 5, 7]) {
+        const run = simulate(hz, { skew, seed, deliveryMs: 8, burst: 4 });
+        assert.deepEqual(quiet(run), clean, `${hz} Hz, skew ${skew}, seed ${seed}`);
+      }
+    }
+  }
+});
+
+test("the ring sits near its target, not 60 ms behind", () => {
+  for (const hz of [59.94, 60, 120]) {
+    const { medianFill } = simulate(hz);
+    assert.ok(medianFill <= 55 * 48, `${hz} Hz: median ${(medianFill / 48).toFixed(1)} ms`);
+  }
+});
+
+// Negative control: the simulation does see a target that is too small.
+test("a 40 ms target underruns a 59.7 Hz display with a fast output clock", () => {
+  const runs = [1, 2, 3, 5, 7, 11].map(seed =>
+    simulate(59.7, { skew: 0.001, seed, target: 1920, capacity: 4800 }));
+  assert.ok(runs.some(run => run.underruns > 0), "no underrun at 40 ms");
+});

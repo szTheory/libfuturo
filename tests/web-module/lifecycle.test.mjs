@@ -53,6 +53,7 @@ for (const [name, leave, back] of [
     assert.equal(last().audioBlocked, false);
     assert.equal(page.requests.size, 0, "the loop stopped");
     assert.equal(page.contexts[0].state, "suspended");
+    assert.deepEqual(page.contexts[0].options, { sampleRate: 48000, latencyHint: "interactive" });
     assert.ok(flushes(page) > flushed, "queued sound was dropped");
 
     page.now += 60000;
