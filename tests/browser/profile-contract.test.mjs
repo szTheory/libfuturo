@@ -172,7 +172,7 @@ test("installed identity names both ordered pairs and stages the PAL oracle", ()
 
 test("API7 Web package has its own exact identity while API8 keeps both profiles", () => {
   assertContains(rootCmake,
-    /LIBFUTURO_BUILD_WEB requires LIBFUTURO_ENABLE_MUHTARI=ON and API revision 7 or 8/,
+    /The Muhtari browser core requires LIBFUTURO_ENABLE_MUHTARI=ON and API revision 7 or 8/,
     "the Web build must accept only the two pinned API revisions");
   assertContains(rootCmake,
     /set\(LIBFUTURO_WEB_PROFILE_IDS "muhtari-ntsc-v1"\)[\s\S]*?set\(LIBFUTURO_WEB_CONFIGURATION_IDS "muhtari-ntsc-joystick-default"\)/,
