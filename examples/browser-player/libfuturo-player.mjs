@@ -1012,6 +1012,9 @@ export function createPlayer(canvas, {
       save.disabled = false;
       save.revision = null;
       setSave({ saveState: "fresh", saveStatus: "idle", saveNotice: null });
+      // The session became writable after start()'s scheduleSave() saw it
+      // disabled, so arm the autosave timer here (CR-01).
+      scheduleSave();
       return;
     }
     let check;
@@ -1035,6 +1038,8 @@ export function createPlayer(canvas, {
     save.revision = stored.revision;
     save.disabled = false;
     setSave({ saveState: "restored", saveStatus: "idle", saveNotice: null });
+    // See the fresh branch: start() ran while this session was still busy.
+    scheduleSave();
   }
 
   // Writes a new current copy (import or restore), backing up the old one into

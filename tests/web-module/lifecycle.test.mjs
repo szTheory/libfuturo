@@ -853,3 +853,32 @@ test("a busy tab becomes the writer when the first tab goes away", async () => {
   assert.equal(locks.held.size >= 1, true);
   two.player.destroy();
 });
+
+test("the tab that becomes the writer autosaves a later byte change", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const one = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await one.player.load(cartridge());
+
+  const two = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 2);
+  const result = await two.player.load(cartridge());
+  assert.equal(result.saveState, "busy");
+
+  // Tab one's own bytes are back, so its final flush writes nothing.
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  one.player.destroy();
+  await settle();
+  two.page.hide();
+  two.page.show();
+  await settle();
+  assert.notEqual(two.last().saveState, "busy");
+
+  // No manual flush: the hand-off must have armed the autosave timer.
+  fakeCore.media = savedBytes(A78_EXTENT, 7);
+  await delay(40);
+  assert.equal(store.writes.length, 1, "the new writer did not autosave");
+  assert.deepEqual(Array.from(store.writes[0].record.payload), Array.from(fakeCore.media));
+  two.player.destroy();
+});
