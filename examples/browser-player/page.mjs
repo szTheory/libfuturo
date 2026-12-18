@@ -26,6 +26,11 @@ const TITLES = {
   a78: "LibFuturo Atari 7800 Player",
   nes: "LibFuturo NES Player",
 };
+// Before a game loads, and after a refused cartridge, the page names neither
+// system (WR-06).
+const NEUTRAL_TITLE = "LibFuturo Player";
+const NEUTRAL_SCREEN_LABEL = "Game screen";
+const NEUTRAL_HELP = "Arrows move. Z or Space: the first button. X: the second button. Enter: Start (NES) or Reset (Atari 7800). Right Shift: Select. A standard game controller also works.";
 const SCREEN_LABELS = {
   a78: "Atari 7800 game screen",
   nes: "NES game screen",
@@ -286,10 +291,11 @@ function show(update) {
   buttons.sound.hidden = !(state === "playing" && audioBlocked);
   // The NES has no Reset control in this phase.
   buttons.reset.hidden = systemName === "nes";
-  document.title = TITLES[systemName];
-  heading.textContent = TITLES[systemName];
-  canvas.setAttribute("aria-label", SCREEN_LABELS[systemName]);
-  help.textContent = HELP[systemName];
+  const title = loaded ? TITLES[systemName] : NEUTRAL_TITLE;
+  document.title = title;
+  heading.textContent = title;
+  canvas.setAttribute("aria-label", loaded ? SCREEN_LABELS[systemName] : NEUTRAL_SCREEN_LABEL);
+  help.textContent = loaded ? HELP[systemName] : NEUTRAL_HELP;
   if (state !== "loading") choose.classList.toggle("primary", !loaded);
   if (loaded) canvas.classList.remove("empty");
 }

@@ -436,6 +436,12 @@ async function pageChecks(url) {
     assert.deepEqual(await disabled(), [true, true, true]);
     assert.equal(await page.evaluate(
       "getComputedStyle(document.querySelector('#screen')).visibility"), "hidden");
+    // The initial page names neither system and does not promise saving for
+    // games that have no battery.
+    assert.equal(await page.evaluate("document.title"), "LibFuturo Player");
+    assert.equal(await player.text("h1"), "LibFuturo Player");
+    assert.ok((await page.evaluate("document.querySelector('footer').textContent"))
+      .includes("Progress is saved for games with a battery save"));
   });
 
   await check("a chosen file loads and plays with sound", async () => {

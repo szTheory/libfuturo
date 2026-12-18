@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>LibFuturo Atari 7800 Player</title>
+  <title>LibFuturo Player</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="player.css">
   <script type="module" src="page.mjs"></script>
 </head>
 <body>
-  <h1>LibFuturo Atari 7800 Player</h1>
+  <h1>LibFuturo Player</h1>
   <div class="toolbar">
     <input id="file" type="file" accept=".nes,.a78">
     <label for="file" class="button primary">Choose game file</label>
@@ -23,9 +23,9 @@
   <p id="status" role="status" aria-live="polite">No game loaded. Choose a .nes or .a78 file to play.</p>
   <p id="save" role="status" aria-live="polite"></p>
   <div class="screen">
-    <canvas id="screen" class="empty" width="320" height="242" tabindex="0" aria-label="Atari 7800 game screen"></canvas>
+    <canvas id="screen" class="empty" width="320" height="242" tabindex="0" aria-label="Game screen"></canvas>
   </div>
-  <p class="help">Arrows move. Z or Space: button 1. X: button 2. Enter: Reset. Right Shift: Select. A standard game controller also works.</p>
+  <p class="help">Arrows move. Z or Space: the first button. X: the second button. Enter: Start (NES) or Reset (Atari 7800). Right Shift: Select. A standard game controller also works.</p>
   <div class="toolbar savebar">
     <button id="export" type="button" class="button" disabled>Export save</button>
     <button id="import" type="button" class="button" disabled>Import .sav</button>
@@ -34,6 +34,6 @@
   </div>
   <div id="history" hidden></div>
   <div id="pending" role="alert" hidden></div>
-  <footer>Progress is saved in this browser. Only the last moment can be lost if the page closes suddenly. Storage is best effort and the browser can clear it. <a href="NOTICE-palette.md">Licence notices</a></footer>
+  <footer>Progress is saved for games with a battery save. Storage is best effort and the browser can clear it; only the last moment can be lost if the page closes suddenly. <a href="NOTICE-palette.md">Licence notices</a></footer>
 </body>
 </html>
