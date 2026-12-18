@@ -251,8 +251,10 @@ function exportName() {
 
 function exportSave() {
   const exported = player?.exportSave();
-  if (!exported) {
-    saveLine.textContent = "There is no save to export.";
+  if (!exported?.ok) {
+    saveLine.textContent = exported?.reason === "media"
+      ? "The save could not be read from the game."
+      : "There is no save to export.";
     return;
   }
   const blob = new Blob([exported.bytes], { type: "application/octet-stream" });

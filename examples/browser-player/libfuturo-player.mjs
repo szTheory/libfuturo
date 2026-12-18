@@ -1102,10 +1102,12 @@ export function createPlayer(canvas, {
   }
 
   function exportSave() {
-    if (destroyed || !save || !save.key || save.disabled || !core) return null;
+    if (destroyed || !save || !save.key || save.disabled || !core) {
+      return { ok: false, reason: "disabled" };
+    }
     const copied = copyMedia();
-    if (copied.status !== 0) return null;
-    return { bytes: copied.bytes, extent: copied.extent, identity: copied.identity };
+    if (copied.status !== 0) return { ok: false, reason: "media" };
+    return { ok: true, bytes: copied.bytes, extent: copied.extent, identity: copied.identity };
   }
 
   function inspectImport(bytes) {

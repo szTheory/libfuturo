@@ -53,8 +53,9 @@ await player.load(file);
 | `setMuted(boolean)` | Mutes or unmutes. Holds across loads; not stored. |
 | `setSharpPixels(boolean)` | `false` (default) is TV shape, `true` is Sharp pixels. Holds across loads; not stored. |
 | `flushSave()` | Copies the live battery bytes and commits them if they changed. Returns a promise. |
-| `exportSave()` | Returns `{ bytes, extent, identity }` for the live battery media, or `null` when saving is off or the game has no battery. |
+| `exportSave()` | Returns `{ ok: true, bytes, extent, identity }` for the live battery media, or `{ ok: false, reason: "disabled" }` when saving is off or the game has no battery, or `{ ok: false, reason: "media" }` when the live media could not be copied. |
 | `inspectImport(bytes)` | Returns `{ ok, unchanged }` or `{ ok: false, reason: "size" }`; never writes. |
+| `importExtent()` | Returns the byte size a `.sav` must have for the loaded game, or `0` when no save session exists. |
 | `applyImport(bytes)` | Imports checked bytes and backs up the current copy; returns `{ applied, unchanged? }`. |
 | `listHistory()` | Returns earlier copies as `{ revision, committedAt, extentBytes }`, newest first, without payloads. |
 | `restore(revision)` | Restores an earlier copy, backing up the current copy first. |
@@ -74,7 +75,7 @@ await player.load(file);
 | `suspended` | Paused because the tab is hidden or the window lost focus; resumes by itself |
 | `error` | See `code` and `detail` |
 
-`saveState` is `none`, `fresh`, `restored`, `refused`, `busy`, `unavailable` or `conflict`. `saveStatus` is `idle`, `saving`, `saved` or `error`. `saveNotice` is a sentence for the current save state, or `null`. `audioBlocked` is true while the game plays without sound because the browser refused it.
+`saveState` is `none`, `fresh`, `restored`, `refused`, `busy`, `unavailable`, `conflict` or `deleted`. `saveStatus` is `idle`, `saving`, `saved` or `error`. `saveNotice` is a sentence for the current save state, or `null`. `audioBlocked` is true while the game plays without sound because the browser refused it.
 
 ### Errors
 

@@ -693,6 +693,22 @@ test("an identical import is a no-op that adds no history", async () => {
   player.destroy();
 });
 
+test("export distinguishes a disabled session from a failed media copy", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const { player } = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+  const exported = player.exportSave();
+  assert.equal(exported.ok, true);
+  assert.equal(exported.bytes.length, A78_EXTENT);
+
+  fakeCore.media = new Uint8Array(3); // the bridge copy now fails
+  assert.deepEqual(player.exportSave(), { ok: false, reason: "media" });
+  player.destroy();
+  assert.deepEqual(player.exportSave(), { ok: false, reason: "disabled" });
+});
+
 test("deleting the stored save reports deleted and never re-renders Saved", async () => {
   const store = makeStore();
   const locks = makeLocks();
