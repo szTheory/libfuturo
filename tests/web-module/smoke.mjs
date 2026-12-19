@@ -1255,7 +1255,6 @@ async function measure(url) {
     await player.close();
     return;
   }
-  if (jsonPath) await writeSummary(jsonPath, summary);
   const latency = value => (value === null ? "not reported" : `${value.toFixed(1)} ms`);
   console.log(`measured ${summary.seconds.toFixed(1)} s ${headed ? "in a visible window" : "HEADLESS (does not count)"}: `
     + `display ${run.refresh.toFixed(3)} Hz (${run.intervals} refreshes), speed ${summary.speed.toFixed(5)}, `
@@ -1264,13 +1263,18 @@ async function measure(url) {
     + `max ${summary.ringMaxMs.toFixed(1)} ms; baseLatency ${latency(summary.baseLatencyMs)}, `
     + `outputLatency ${latency(summary.outputLatencyMs)} `
     + `(browser-reported estimates, not measurements)`);
+  let passed = false;
   await check("speed within 0.5%, no underruns or drops", () => {
     assert.deepEqual(run.interrupted, [], "the game was interrupted; run again without touching the window");
     assert.ok(summary.seconds >= 29, `only ${summary.seconds} s of reports`);
     assert.ok(Math.abs(summary.speed - 1) <= 0.005, `speed ${summary.speed}`);
     assert.equal(summary.underruns, 0, "underruns");
     assert.equal(summary.drops, 0, "drops");
+    passed = true;
   });
+  // Written only after the gate has evaluated. `passed` records the verdict, so
+  // a consumer cannot mistake a failed run for a valid baseline.
+  if (jsonPath) await writeSummary(jsonPath, { ...summary, passed });
   await check("no console errors", () => assert.deepEqual(player.errors, []));
   await player.close();
 }
