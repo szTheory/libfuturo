@@ -87,12 +87,16 @@ test("parseArgs accepts the documented forms and rejects bad input", () => {
   assert.throws(() => parseArgs(["--json"]), /needs a path/);
   assert.throws(() => parseArgs(["--json", "--headed"]), /needs a path/);
   assert.throws(() => parseArgs(["--json", "a", "--json", "b"]), /more than once/);
+  // A JSON summary without a measurement would be silently discarded.
+  assert.throws(() => parseArgs(["--json", "out.json"]), /needs --measure/);
 });
 
 test("the CLI exits 2 with a usage line on a bad flag", () => {
   const cli = fileURLToPath(new URL("./smoke.mjs", import.meta.url));
-  assert.throws(
-    () => execFileSync(process.execPath, [cli, "--bogus"], { stdio: "pipe" }),
-    error => error.status === 2
-      && /Usage:.*--headed implies --measure/.test(String(error.stderr)));
+  for (const argv of [["--bogus"], ["--json", "out.json"]]) {
+    assert.throws(
+      () => execFileSync(process.execPath, [cli, ...argv], { stdio: "pipe" }),
+      error => error.status === 2
+        && /Usage:.*--headed implies --measure/.test(String(error.stderr)));
+  }
 });

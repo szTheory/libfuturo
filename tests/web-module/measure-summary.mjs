@@ -44,8 +44,9 @@ export async function writeSummary(jsonPath, summary) {
 
 /**
  * Parse the smoke.mjs command line. `--headed` implies measuring; `--json`
- * takes a path. Throws on an unknown token, a valueless `--json`, a `--json`
- * followed by a flag, or a second `--json`; the caller maps the throw to exit 2.
+ * takes a path and requires measuring. Throws on an unknown token, a valueless
+ * `--json`, a `--json` followed by a flag, a second `--json`, or `--json`
+ * without `--measure`/`--headed`; the caller maps the throw to exit 2.
  */
 export function parseArgs(argv) {
   const options = { headed: false, measuring: false, jsonPath: undefined };
@@ -65,6 +66,9 @@ export function parseArgs(argv) {
     } else {
       throw new Error(`unknown option ${flag}`);
     }
+  }
+  if (options.jsonPath !== undefined && !options.measuring) {
+    throw new Error("--json needs --measure (or --headed)");
   }
   return options;
 }
