@@ -14,6 +14,8 @@ import { delimiter, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 import { sha256Hex } from "../../examples/browser-player/saves.mjs";
+import { copyDigested } from "../../examples/browser-player/make-manifest.mjs";
+import { createStaticServer } from "../../examples/browser-player/serve.mjs";
 import { launchChrome, waitFor } from "./cdp.mjs";
 import { buildFixtures, ROOT } from "./fixtures.mjs";
 
@@ -1138,6 +1140,55 @@ async function saveJourneys(url) {
   });
 }
 
+// The release folder from a clean, digested copy, served with no CSP header:
+// the page's meta CSP must be enough, and both systems must still play.
+async function releaseCheck() {
+  const release = join(scratch, "release");
+  const copied = await copyDigested(join(ROOT, "build/browser-player/dist"), release);
+  const staticServer = await createStaticServer({ root: release, port: 0, headers: false });
+  const url = `http://127.0.0.1:${staticServer.address().port}`;
+  const player = await openPlayer(url);
+  try {
+    await check("the release copy runs under its meta CSP with no server header", async () => {
+      const html = await readFile(join(release, "index.html"), "utf8");
+      const csp = html.indexOf('http-equiv="Content-Security-Policy"');
+      assert.ok(csp >= 0 && csp < html.indexOf("<link") && csp < html.indexOf("<script"));
+      const response = await fetch(url);
+      assert.equal(response.headers.get("content-security-policy"), null);
+      assert.ok(copied.files.some(file => file.role === "page"));
+      assert.equal(await player.page.evaluate("!!document.querySelector('#file')"), true);
+    });
+    await check("the release copy plays NES and 7800 games", async () => {
+      await player.play(fixtures.nesInput, "nes");
+      await player.says(player.PLAYING.nes);
+      await player.play(fixtures.input, "a78");
+      await player.says(player.PLAYING.a78);
+      assert.deepEqual(player.errors, []);
+    });
+    await check("the release copy saves a SaveKey game and restores it", async () => {
+      await player.play(fixtures.saveKeyOnly, "a78");
+      await player.saveSays("Saved");
+      const before = (await readSaves(player.page, { full: true }))[0];
+      await player.page.send("Page.reload");
+      await waitFor(() => player.page.evaluate(
+        "document.readyState === 'complete' && !!document.querySelector('#file')"),
+        "the reloaded release page");
+      await player.play(fixtures.saveKeyOnly, "a78");
+      await player.saveContains("Restored your saved game.");
+      await player.saveSays("Saved");
+      const after = (await readSaves(player.page, { full: true }))[0];
+      assert.equal(after.extentBytes, 32768);
+      assert.notEqual(
+        after.payload.findIndex((value, index) => value !== before.payload[index]), -1,
+        "the saved payload did not change across the reload");
+      assert.deepEqual(player.errors, []);
+    });
+  } finally {
+    await player.close();
+    await new Promise(done => staticServer.close(done));
+  }
+}
+
 async function blockedSoundCheck(url) {
   const player = await openPlayer(url, { autoplay: false });
   await player.choose(fixtures.input);
@@ -1236,6 +1287,7 @@ try {
     await pageChecks(url);
     await saveJourneys(url);
     await blockedSoundCheck(url);
+    await releaseCheck();
     await pictureChecks(url);
     notRun("speed on a visible display", "run with --headed --measure; it opens a window");
     notRun("physical controller", "needs a person");

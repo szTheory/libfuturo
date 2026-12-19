@@ -1,27 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // LibFuturo browser player. Serve this file, saves.mjs, audio-worklet.mjs and the
 // libfuturo-a7800/libfuturo-nes wasm files from one folder and pass that folder
-// as assetBase.
-
-import {
-  ACCEPTED_FORMATS,
-  bytesEqual,
-  commitRecord,
-  createIndexedDbStore,
-  createSaveRecord,
-  historyOf,
-  historyPayload,
-  holdSaveLock,
-  inspectImportBytes,
-  readLegacyRecord,
-  saveKey,
-  saveLockName,
-  sha256Hex,
-  validateRecord,
-} from "./saves.mjs";
+// as assetBase. The release folder instead passes manifest names through `files`
+// and lets this module import the save rules at load time.
 
 const AUDIO_RATE = 48000; // both supported cores produce 48 kHz mono
-const MODULE_VERSION = "0.4.0"; // the LibFuturo browser module, recorded as provenance
+const MODULE_VERSION = "0.5.0"; // the LibFuturo browser module, recorded as provenance
 const RESET_HOLD_FRAMES = 6; // how long reset() keeps the console switch down
 const MAX_FRAMES_PER_CALLBACK = 4;
 const PACER_WINDOW = 120; // refresh intervals kept for the period estimate
@@ -273,9 +257,10 @@ export function createPacer({ fpsNum, fpsDen }) {
 
 export function createPlayer(canvas, {
   assetBase = "./",
+  files = null,
   onState = () => {},
   saveStore = null,
-  saveLock = holdSaveLock,
+  saveLock = null,
   saveNamespace = "libfuturo",
   legacyIndexedDB = globalThis.indexedDB,
   saveIntervalMs = 1000,
@@ -321,6 +306,7 @@ export function createPlayer(canvas, {
   let saveStatus = "idle";
   let saveNotice = null;
   let save = null; // the current session's save record, lock and baselines
+  let saveRules = null; // the save module, imported at load time
   let defaultStore = null; // created lazily, only when no store was injected
   let saveTimer = null;
   let loadedBytes = null; // the exact accepted content, for a same-content reload
@@ -365,8 +351,15 @@ export function createPlayer(canvas, {
     const system = SYSTEMS[name];
     if (!corePromises.has(name)) {
       const loading = (async () => {
-        const glue = await import(new URL(system.glue, base).href);
-        return glue.default({ locateFile: file => new URL(file, base).href });
+        // A release folder names its modules and wasm files in the manifest; a
+        // development folder falls back to the fixed names. A headerless .bin
+        // shares the 7800 pair because the page treats it as the same machine.
+        const asset = files?.[name] ?? (name === "bin" ? files?.a78 : undefined);
+        const glue = await import(new URL(asset?.module ?? system.glue, base).href);
+        return glue.default({
+          locateFile: file => new URL(
+            file.endsWith(".wasm") && asset?.wasm ? asset.wasm : file, base).href,
+        });
       })().catch(error => {
         corePromises.delete(name);
         throw error;
@@ -439,7 +432,7 @@ export function createPlayer(canvas, {
           emit();
         };
         opened.ready = context.audioWorklet
-          .addModule(new URL("audio-worklet.mjs", base).href)
+          .addModule(new URL(files?.audioWorklet ?? "audio-worklet.mjs", base).href)
           .then(() => {
             if (destroyed) return;
             opened.node = new AudioWorkletNode(context, "libfuturo-audio", {
@@ -796,7 +789,7 @@ export function createPlayer(canvas, {
   // never blocks playback.
   function storeInstance() {
     if (saveStore) return saveStore;
-    defaultStore ??= createIndexedDbStore({ indexedDB: globalThis.indexedDB, namespace: saveNamespace });
+    defaultStore ??= saveRules.createIndexedDbStore({ indexedDB: globalThis.indexedDB, namespace: saveNamespace });
     return defaultStore;
   }
 
@@ -862,7 +855,7 @@ export function createPlayer(canvas, {
       setSave({ saveStatus: "saving" });
       let record;
       try {
-        record = await createSaveRecord({
+        record = await saveRules.createSaveRecord({
           key: session.key,
           payload: copied.bytes,
           saveFormat: session.saveFormat ?? copied.identity,
@@ -870,7 +863,7 @@ export function createPlayer(canvas, {
           provenance: provenance(),
           committedAt: new Date().toISOString(),
         });
-        if (session.record) commitRecord(session.record, record);
+        if (session.record) saveRules.commitRecord(session.record, record);
         await session.store.write(session.key, record, session.revision);
       } catch (error) {
         handleWriteError(session, error);
@@ -907,7 +900,7 @@ export function createPlayer(canvas, {
       return save.write;
     }
     if (save.baselineBytes instanceof Uint8Array &&
-        bytesEqual(copied.bytes, save.baselineBytes)) {
+        saveRules.bytesEqual(copied.bytes, save.baselineBytes)) {
       save.baselineGeneration = copied.generation;
       return Promise.resolve({ skipped: true });
     }
@@ -946,8 +939,8 @@ export function createPlayer(canvas, {
       saveNotice = SAVE_MESSAGES.unavailable;
       return null;
     }
-    const key = saveKey(saveNamespace, contentSha256);
-    const lockName = saveLockName(key);
+    const key = saveRules.saveKey(saveNamespace, contentSha256);
+    const lockName = saveRules.saveLockName(key);
     const session = {
       key, lockName, contentSha256, store, lock: null,
       saveFormat: copied.identity,
@@ -967,7 +960,7 @@ export function createPlayer(canvas, {
 
     let held = null;
     try {
-      held = await saveLock(lockName);
+      held = await (saveLock ?? saveRules.holdSaveLock)(lockName);
     } catch {
       held = { unavailable: true };
     }
@@ -1002,9 +995,9 @@ export function createPlayer(canvas, {
       session.record = stored;
       let check;
       try {
-        check = await validateRecord(stored, key, {
+        check = await saveRules.validateRecord(stored, key, {
           liveExtentBytes: copied.extent,
-          acceptedFormats: ACCEPTED_FORMATS[system],
+          acceptedFormats: saveRules.ACCEPTED_FORMATS[system],
         });
       } catch {
         check = { ok: false, reason: "digest" };
@@ -1038,7 +1031,7 @@ export function createPlayer(canvas, {
     if (system === "a78") {
       let candidate = null;
       try {
-        candidate = await readLegacyRecord({ indexedDB: legacyIndexedDB, contentSha256 });
+        candidate = await saveRules.readLegacyRecord({ indexedDB: legacyIndexedDB, contentSha256 });
       } catch {
         candidate = null;
       }
@@ -1068,7 +1061,7 @@ export function createPlayer(canvas, {
     if (destroyed || !save || save.lock || saveState !== "busy") return;
     let held = null;
     try {
-      held = await saveLock(save.lockName);
+      held = await (saveLock ?? saveRules.holdSaveLock)(save.lockName);
     } catch {
       held = { unavailable: true };
     }
@@ -1101,16 +1094,16 @@ export function createPlayer(canvas, {
     }
     let check;
     try {
-      check = await validateRecord(stored, save.key, {
+      check = await saveRules.validateRecord(stored, save.key, {
         liveExtentBytes: save.extent,
-        acceptedFormats: ACCEPTED_FORMATS[game],
+        acceptedFormats: saveRules.ACCEPTED_FORMATS[game],
       });
     } catch {
       check = { ok: false };
     }
     // A different committed payload cannot be applied after play has started;
     // refuse rather than overwrite it (D-07, D-15).
-    if (!check.ok || !bytesEqual(stored.payload, save.baselineBytes)) {
+    if (!check.ok || !saveRules.bytesEqual(stored.payload, save.baselineBytes)) {
       save.record = stored;
       save.disabled = true;
       setSave({ saveState: "refused", saveStatus: "idle", saveNotice: SAVE_MESSAGES.refused });
@@ -1129,7 +1122,7 @@ export function createPlayer(canvas, {
   async function replaceCurrent(bytes, meta) {
     const session = save;
     if (!session || !session.store) throw playerError("refused");
-    const record = await createSaveRecord({
+    const record = await saveRules.createSaveRecord({
       key: session.key,
       payload: bytes,
       saveFormat: meta.saveFormat ?? session.saveFormat,
@@ -1137,7 +1130,7 @@ export function createPlayer(canvas, {
       provenance: provenance(),
       committedAt: new Date().toISOString(),
     });
-    if (session.record) commitRecord(session.record, record);
+    if (session.record) saveRules.commitRecord(session.record, record);
     try {
       await session.store.write(session.key, record, session.revision);
     } catch (error) {
@@ -1184,7 +1177,7 @@ export function createPlayer(canvas, {
 
   function inspectImport(bytes) {
     if (!save || !save.key || save.disabled) return { ok: false, reason: "refused" };
-    return inspectImportBytes(bytes, {
+    return saveRules.inspectImportBytes(bytes, {
       liveExtentBytes: save.extent,
       currentPayload: save.record?.payload ?? null,
     });
@@ -1210,14 +1203,14 @@ export function createPlayer(canvas, {
 
   function listHistory() {
     if (!save?.record) return [];
-    return historyOf(save.record).map(({ revision, committedAt, extentBytes }) => ({
+    return saveRules.historyOf(save.record).map(({ revision, committedAt, extentBytes }) => ({
       revision, committedAt, extentBytes,
     }));
   }
 
   async function restore(revision) {
     if (destroyed || !save || !save.key || save.disabled) throw playerError("refused", saveState);
-    const entry = historyPayload(save.record, revision);
+    const entry = saveRules.historyPayload(save.record, revision);
     if (!entry) throw playerError("refused", "unknown revision");
     return replaceCurrent(entry.payload, {
       saveFormat: entry.saveFormat,
@@ -1297,6 +1290,16 @@ export function createPlayer(canvas, {
     const output = openAudio();
     flush();
     setState("loading");
+    // The save rules are a manifest-addressed module in a release folder and a
+    // fixed sibling in development; import once before any save use.
+    if (!saveRules) {
+      try {
+        saveRules = await import(new URL(files?.saveRules ?? "saves.mjs", base).href);
+      } catch {
+        if (current()) reject("failed", "startup");
+        return;
+      }
+    }
     const size = raw ? source.byteLength : source.size;
     const key = raw ? null : String(source.name ?? "").split(".").pop().toLowerCase();
     if (!raw && !Object.hasOwn(SYSTEMS, key)) reject("failed", "unreadable");
@@ -1418,7 +1421,7 @@ export function createPlayer(canvas, {
     finishSaveSession();
     let contentSha256 = null;
     try {
-      contentSha256 = await sha256Hex(bytes);
+      contentSha256 = await saveRules.sha256Hex(bytes);
       await decideSave({ contentSha256, system: systemName });
     } catch {
       saveState = "unavailable";

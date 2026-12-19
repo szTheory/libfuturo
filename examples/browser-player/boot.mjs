@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: Apache-2.0
+// Release entry. Fetch manifest.json, then load the stylesheet, page and
+// modules it names. The manifest is integrity metadata, never rendered.
+const FORMAT = "libfuturo-web-release-v1";
+const base = new URL("./", document.baseURI);
+
+function fail() {
+  const status = document.querySelector("#status");
+  if (status) {
+    status.textContent = "The player could not start. Reload the page.";
+    status.setAttribute("role", "alert");
+    status.classList.add("error");
+  }
+  for (const control of document.querySelectorAll("button, select, input")) {
+    control.disabled = true;
+  }
+}
+
+const load = name => import(new URL(name, base).href);
+
+async function boot() {
+  try {
+    const response = await fetch(new URL("manifest.json", base), { cache: "no-store" });
+    if (!response.ok) throw new Error("the manifest is missing");
+    const manifest = await response.json();
+    if (manifest?.format !== FORMAT || !Array.isArray(manifest.files)) {
+      throw new Error("the manifest has the wrong format");
+    }
+    const roles = new Map();
+    for (const file of manifest.files) {
+      if (file && typeof file.name === "string" && typeof file.role === "string") {
+        roles.set(file.role, file.name);
+      }
+    }
+    const name = role => {
+      const found = roles.get(role);
+      if (!found) throw new Error(`the manifest has no ${role} file`);
+      return found;
+    };
+
+    const stylesheet = document.createElement("link");
+    stylesheet.rel = "stylesheet";
+    stylesheet.href = new URL(name("css"), base).href;
+    document.head.append(stylesheet);
+    const notice = document.querySelector('footer a[href="NOTICE.md"]');
+    if (notice) notice.href = new URL(name("notice"), base).href;
+
+    const page = await load(name("page"));
+    const { createPlayer } = await load(name("player"));
+    const { importSizeMatches } = await load(name("saves"));
+    page.start({
+      createPlayer,
+      importSizeMatches,
+      files: {
+        a78: { module: name("a78-module"), wasm: name("a78-wasm") },
+        nes: { module: name("nes-module"), wasm: name("nes-wasm") },
+        audioWorklet: name("audioWorklet"),
+        saveRules: name("saves"),
+      },
+    });
+  } catch {
+    fail();
+  }
+}
+
+void boot();

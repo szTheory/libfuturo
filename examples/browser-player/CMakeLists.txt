@@ -85,8 +85,11 @@ set_target_properties(${_lfweb_target} PROPERTIES
   SUFFIX .mjs
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 
-foreach(_asset index.html page.mjs player.css libfuturo-player.mjs
-    saves.mjs audio-worklet.mjs NOTICE-palette.md)
+foreach(_asset index.html boot.mjs page.mjs player.css libfuturo-player.mjs
+    saves.mjs audio-worklet.mjs NOTICE.md)
   configure_file("${CMAKE_CURRENT_SOURCE_DIR}/${_asset}"
     "${CMAKE_BINARY_DIR}/${_asset}" COPYONLY)
 endforeach()
+# The Apache-2.0 licence lives at the repository root and ships with the folder.
+configure_file("${CMAKE_CURRENT_SOURCE_DIR}/../../LICENSE"
+  "${CMAKE_BINARY_DIR}/LICENSE" COPYONLY)

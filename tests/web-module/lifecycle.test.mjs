@@ -14,6 +14,9 @@ import { installPage, settle } from "./fake-dom.mjs";
 
 const RESET = 1 << 16;
 const assetBase = new URL("fake-glue/", import.meta.url).href;
+// The player imports its save rules at load time; exercise the manifest-name
+// override directly instead of relying on the fake-glue sibling.
+const saveRules = new URL("../../examples/browser-player/saves.mjs", import.meta.url).href;
 
 // A cartridge whose last byte names it.
 function cartridge(mark = 1) {
@@ -67,7 +70,7 @@ function asFile(name, bytes) {
 function open(options) {
   const page = installPage(options);
   const states = [];
-  const player = createPlayer(page.canvas, { assetBase, onState: state => states.push(state) });
+  const player = createPlayer(page.canvas, { assetBase, files: { saveRules }, onState: state => states.push(state) });
   const last = () => states.at(-1);
   return { page, player, states, last };
 }
@@ -196,6 +199,33 @@ test("destroy leaves nothing behind and later calls do nothing", async () => {
   assert.equal(fakeCore.destroyed, 1);
 });
 
+test("a second mount after destroy starts clean", async () => {
+  // A destroyed player must leave its page clean enough for a new mount, which
+  // is the release folder's repeated-mount contract (D16-13).
+  const first = await playing();
+  first.player.destroy();
+  await settle();
+  assert.equal(first.page.listeners(), 0);
+  assert.equal(first.page.observers, 0);
+  assert.equal(first.page.requests.size, 0);
+
+  const second = open();
+  await second.player.load(cartridge(2));
+  await settle();
+  second.page.ticks(3);
+  assert.equal(second.last().state, "playing");
+  assert.equal(second.last().system, "a78");
+  assert.equal(second.last().saveDevice, null);
+  const seen = second.states.length;
+  second.player.destroy();
+  second.player.destroy();
+  await settle();
+  assert.equal(second.states.length, seen, "no state after destroy");
+  assert.equal(second.page.listeners(), 0);
+  assert.equal(second.page.observers, 0);
+  assert.equal(second.page.requests.size, 0);
+});
+
 test("with sound blocked the game runs, and resume() from a click retries", async () => {
   const { page, player, last } = await playing({ audioAllowed: false });
   await delay(300);
@@ -290,7 +320,7 @@ test("something that is not a file is refused before loading starts", async () =
 function reacting(react) {
   const page = installPage();
   let player = null;
-  player = createPlayer(page.canvas, { assetBase, onState: state => react(state, player) });
+  player = createPlayer(page.canvas, { assetBase, files: { saveRules }, onState: state => react(state, player) });
   return { page, player };
 }
 
@@ -490,7 +520,7 @@ test("setRegion and setSaveKey reload the retained cartridge bytes", async () =>
 
 test("console switches do nothing for a NES game", async () => {
   const page = installPage();
-  const player = createPlayer(page.canvas, { assetBase });
+  const player = createPlayer(page.canvas, { assetBase, files: { saveRules } });
   await player.load(nesCartridge());
   await settle();
   page.ticks(2);
@@ -552,7 +582,7 @@ test("a halted core is reported and another game then loads", async () => {
 test("createPlayer refuses an insecure context", () => {
   const page = installPage();
   globalThis.isSecureContext = false;
-  assert.throws(() => createPlayer(page.canvas, { assetBase }), { code: "insecure-context" });
+  assert.throws(() => createPlayer(page.canvas, { assetBase, files: { saveRules } }), { code: "insecure-context" });
 });
 
 test("the module does not use the ES module meta object", async () => {
@@ -723,6 +753,7 @@ function openSaved({ store, lock, saveIntervalMs = 5, onState } = {}) {
   const states = [];
   const player = createPlayer(page.canvas, {
     assetBase,
+    files: { saveRules },
     onState: state => {
       states.push(state);
       onState?.(state);
@@ -808,7 +839,7 @@ test("the first committed record carries the bridge provenance", async () => {
     configurationId: "muhtari-ntsc-play",
     apiRevision: 8,
     behaviourRevision: 9,
-    moduleVersion: "0.4.0",
+    moduleVersion: "0.5.0",
   });
   assert.equal(record.saveFormat, "muhtari-battery-v1");
   assert.equal(record.extentBytes, A78_EXTENT);
@@ -839,7 +870,7 @@ test("a throwing default store is unavailable and never blocks playback", async 
     const page = installPage();
     const states = [];
     const player = createPlayer(page.canvas, {
-      assetBase, onState: state => states.push(state),
+      assetBase, files: { saveRules }, onState: state => states.push(state),
       saveLock: lock.request, saveIntervalMs: 5,
     });
     fakeCore.media = savedBytes(A78_EXTENT, 1);

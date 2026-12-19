@@ -127,14 +127,16 @@ docker run --rm --init --name "$CONTAINER" \
     rm -rf /work/dist
     mkdir -p /work/dist
     cp /work/player/libfuturo-a7800.mjs /work/player/libfuturo-a7800.wasm \
-      /work/player/index.html /work/player/page.mjs /work/player/player.css \
-      /work/player/libfuturo-player.mjs /work/player/saves.mjs \
-      /work/player/audio-worklet.mjs \
-      /work/player/NOTICE-palette.md /work/dist/
+      /work/player/index.html /work/player/boot.mjs /work/player/page.mjs \
+      /work/player/player.css /work/player/libfuturo-player.mjs \
+      /work/player/saves.mjs /work/player/audio-worklet.mjs \
+      /work/player/NOTICE.md /work/player/LICENSE /work/dist/
     cp /work/player-nes/libfuturo-nes.mjs /work/player-nes/libfuturo-nes.wasm \
       /work/dist/
     for artifact in libfuturo-a7800.mjs libfuturo-a7800.wasm \
-        libfuturo-nes.mjs libfuturo-nes.wasm; do
+        libfuturo-nes.mjs libfuturo-nes.wasm index.html boot.mjs page.mjs \
+        player.css libfuturo-player.mjs saves.mjs audio-worklet.mjs \
+        NOTICE.md LICENSE; do
       test -s "/work/dist/$artifact"
     done
   ' &
@@ -143,6 +145,10 @@ wait "$client"
 client=''
 trap - EXIT INT TERM
 cleanup
+
+# The manifest runs on the host after both builds: the container has no Node,
+# and the manifest names every shipped file with its digest and core identity.
+node "$ROOT_DIR/examples/browser-player/make-manifest.mjs" --dir "$WORK_DIR/dist"
 
 if [[ "$MODE" == build ]]; then
   printf 'Built %s\n' 'build/browser-player/dist'

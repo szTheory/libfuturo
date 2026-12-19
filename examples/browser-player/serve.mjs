@@ -3,12 +3,13 @@ import { execFile } from "node:child_process";
 import { constants } from "node:fs";
 import { lstat, open, realpath, stat } from "node:fs/promises";
 import { createServer } from "node:http";
-import { resolve } from "node:path";
+import { extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ASSETS = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/index.html", ["index.html", "text/html; charset=utf-8"]],
+  ["/boot.mjs", ["boot.mjs", "text/javascript; charset=utf-8"]],
   ["/page.mjs", ["page.mjs", "text/javascript; charset=utf-8"]],
   ["/player.css", ["player.css", "text/css; charset=utf-8"]],
   ["/libfuturo-player.mjs", ["libfuturo-player.mjs", "text/javascript; charset=utf-8"]],
@@ -18,7 +19,20 @@ const ASSETS = new Map([
   ["/libfuturo-a7800.wasm", ["libfuturo-a7800.wasm", "application/wasm"]],
   ["/libfuturo-nes.mjs", ["libfuturo-nes.mjs", "text/javascript; charset=utf-8"]],
   ["/libfuturo-nes.wasm", ["libfuturo-nes.wasm", "application/wasm"]],
-  ["/NOTICE-palette.md", ["NOTICE-palette.md", "text/markdown; charset=utf-8"]],
+  ["/manifest.json", ["manifest.json", "application/json; charset=utf-8"]],
+  ["/NOTICE.md", ["NOTICE.md", "text/markdown; charset=utf-8"]],
+  ["/LICENSE", ["LICENSE", "text/plain; charset=utf-8"]],
+]);
+
+const TYPES = new Map([
+  [".html", "text/html; charset=utf-8"],
+  [".mjs", "text/javascript; charset=utf-8"],
+  [".js", "text/javascript; charset=utf-8"],
+  [".css", "text/css; charset=utf-8"],
+  [".wasm", "application/wasm"],
+  [".json", "application/json; charset=utf-8"],
+  [".md", "text/markdown; charset=utf-8"],
+  [".txt", "text/plain; charset=utf-8"],
 ]);
 
 const SECURITY_HEADERS = {
@@ -29,9 +43,9 @@ const SECURITY_HEADERS = {
   "X-Frame-Options": "DENY",
 };
 
-function sendText(response, status, message, extraHeaders = {}) {
+function sendText(response, status, message, extraHeaders = {}, security = SECURITY_HEADERS) {
   response.writeHead(status, {
-    ...SECURITY_HEADERS,
+    ...security,
     "Content-Type": "text/plain; charset=utf-8",
     "Content-Length": Buffer.byteLength(message),
     ...extraHeaders,
@@ -46,7 +60,7 @@ function loopbackAndHostAreValid(request, server) {
   return request.headers.host === `127.0.0.1:${address.port}`;
 }
 
-async function writeAsset(request, response, root, name, contentType) {
+async function writeAsset(request, response, root, name, contentType, security = SECURITY_HEADERS) {
   const filePath = resolve(root, name);
   let handle;
   try {
@@ -54,19 +68,19 @@ async function writeAsset(request, response, root, name, contentType) {
     // symlink swap between the metadata check and opening the asset.
     const entry = await lstat(filePath);
     if (!entry.isFile() || entry.isSymbolicLink()) {
-      sendText(response, 404, "Not found\n");
+      sendText(response, 404, "Not found\n", {}, security);
       return;
     }
     handle = await open(filePath, constants.O_RDONLY | constants.O_NOFOLLOW);
     const opened = await handle.stat();
     if (!opened.isFile()) {
       await handle.close();
-      sendText(response, 404, "Not found\n");
+      sendText(response, 404, "Not found\n", {}, security);
       return;
     }
 
     response.writeHead(200, {
-      ...SECURITY_HEADERS,
+      ...security,
       "Content-Type": contentType,
       "Content-Length": opened.size,
     });
@@ -87,9 +101,25 @@ async function writeAsset(request, response, root, name, contentType) {
     if (handle) {
       try { await handle.close(); } catch { /* The descriptor may already be closed. */ }
     }
-    if (!response.headersSent) sendText(response, 404, "Not found\n");
+    if (!response.headersSent) sendText(response, 404, "Not found\n", {}, security);
     else response.destroy();
   }
+}
+
+async function listenOnLoopback(server, port) {
+  await new Promise((resolveListen, rejectListen) => {
+    const onError = error => {
+      server.off("listening", onListening);
+      rejectListen(error);
+    };
+    const onListening = () => {
+      server.off("error", onError);
+      resolveListen();
+    };
+    server.once("error", onError);
+    server.once("listening", onListening);
+    server.listen({ host: "127.0.0.1", port, exclusive: true });
+  });
 }
 
 /**
@@ -130,19 +160,69 @@ export async function createPlayerServer({ root, port = 0 } = {}) {
     void writeAsset(request, response, rootPath, asset[0], asset[1]);
   });
 
-  await new Promise((resolveListen, rejectListen) => {
-    const onError = error => {
-      server.off("listening", onListening);
-      rejectListen(error);
-    };
-    const onListening = () => {
-      server.off("error", onError);
-      resolveListen();
-    };
-    server.once("error", onError);
-    server.once("listening", onListening);
-    server.listen({ host: "127.0.0.1", port, exclusive: true });
+  await listenOnLoopback(server, port);
+  return server;
+}
+
+/**
+ * Serve a release folder by URL path. The release check passes `headers: false`
+ * so the page must carry its own meta CSP. Only GET and HEAD are served, and a
+ * path that escapes the root, names a directory or a symlink is refused.
+ */
+export async function createStaticServer({ root, port = 0, headers = true } = {}) {
+  if (typeof root !== "string" || root.length === 0) {
+    throw new TypeError("root must be a non-empty directory path");
+  }
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new RangeError("port must be an integer from 0 through 65535");
+  }
+  const rootPath = await realpath(resolve(root));
+  if (!(await stat(rootPath)).isDirectory()) {
+    throw new TypeError("root must name a directory");
+  }
+  const security = headers ? SECURITY_HEADERS : {};
+
+  const server = createServer((request, response) => {
+    if (!loopbackAndHostAreValid(request, server)) {
+      sendText(response, 403, "Forbidden\n", {}, security);
+      return;
+    }
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      request.resume();
+      sendText(response, 405, "Method not allowed\n", { Allow: "GET, HEAD" }, security);
+      return;
+    }
+    const raw = request.url ?? "";
+    // Reject encoded separators and null bytes before decoding, then reject
+    // dot segments, backslashes and a query string.
+    if (!raw.startsWith("/") || raw.includes("?") || raw.includes("\\") ||
+        /%2f|%5c|%00/i.test(raw)) {
+      sendText(response, 400, "Bad request\n", {}, security);
+      return;
+    }
+    let pathname;
+    try {
+      pathname = decodeURIComponent(raw);
+    } catch {
+      sendText(response, 400, "Bad request\n", {}, security);
+      return;
+    }
+    if (pathname.includes("\0") || pathname.includes("\\") ||
+        pathname.split("/").some(part => part === "..")) {
+      sendText(response, 400, "Bad request\n", {}, security);
+      return;
+    }
+    const relative = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+    const filePath = resolve(rootPath, relative);
+    if (filePath !== rootPath && !filePath.startsWith(`${rootPath}${sep}`)) {
+      sendText(response, 403, "Forbidden\n", {}, security);
+      return;
+    }
+    const type = TYPES.get(extname(filePath).toLowerCase()) ?? "application/octet-stream";
+    void writeAsset(request, response, rootPath, relative, type, security);
   });
+
+  await listenOnLoopback(server, port);
   return server;
 }
 

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // The page owns all visible text, the file pickers, console controls, save
 // controls and fullscreen. It never renders the chosen file's name or path.
-import { createPlayer } from "./libfuturo-player.mjs";
-import { importSizeMatches } from "./saves.mjs";
-
+// boot.mjs imports this module and calls start() with the player module, the
+// save-size check and the manifest names, so nothing is imported statically.
+export function start({ createPlayer, importSizeMatches, files }) {
 const find = selector => document.querySelector(selector);
 const input = find("#file");
 const choose = find("label[for=file]");
@@ -546,7 +546,8 @@ async function reloadSaveKey(on) {
 
 try {
   player = createPlayer(canvas, {
-    assetBase: new URL("./", import.meta.url).href,
+    assetBase: new URL("./", document.baseURI).href,
+    files,
     onState: show,
   });
   input.addEventListener("change", async () => {
@@ -694,4 +695,5 @@ try {
   showError(error.code === "insecure-context"
     ? "The player needs HTTPS or localhost. Open this page from a secure address."
     : "The player could not start. Reload the page.");
+}
 }

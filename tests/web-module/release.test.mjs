@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: Apache-2.0
+// The release folder: the manifest covers every shipped file, the core
+// identities match the pins, and a clean copy with digested names still
+// resolves every file.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+import { buildManifest, copyDigested, FORMAT } from "../../examples/browser-player/make-manifest.mjs";
+import { ROOT } from "./fixtures.mjs";
+
+const DIST = join(ROOT, "build/browser-player/dist");
+const MANIFEST = join(DIST, "manifest.json");
+const MISSING = "build the release folder first: scripts/play-web.sh --build-only";
+
+const digest = value => createHash("sha256").update(value).digest("hex");
+
+async function readManifest() {
+  return JSON.parse(await readFile(MANIFEST, "utf8"));
+}
+
+test("the shipped manifest covers every file with a matching digest", async t => {
+  if (!existsSync(MANIFEST)) return t.skip(MISSING);
+  const manifest = await readManifest();
+  assert.equal(manifest.format, FORMAT);
+  assert.equal(manifest.entry, "index.html");
+  const source = await readFile(join(DIST, "libfuturo-player.mjs"), "utf8");
+  assert.equal(manifest.moduleVersion, /const MODULE_VERSION = "([^"]+)";/.exec(source)[1]);
+
+  // Every shipped file is listed once, and nothing else is listed.
+  const shipped = (await readdir(DIST, { withFileTypes: true }))
+    .filter(entry => entry.isFile() && entry.name !== "manifest.json")
+    .map(entry => entry.name)
+    .sort();
+  const listed = manifest.files.map(file => file.name).sort();
+  assert.deepEqual(listed, shipped);
+  for (const file of manifest.files) {
+    const bytes = await readFile(join(DIST, file.name));
+    assert.equal(file.sha256, digest(bytes), file.name);
+    assert.equal(file.bytes, bytes.length, file.name);
+  }
+
+  // The pinned core identities, including the four play configurations.
+  const [a78, nes] = manifest.cores;
+  assert.equal(a78.core, "muhtari");
+  assert.equal(a78.version, "0.18.2");
+  assert.equal(a78.sourceRevision, "9a16023de2c5445653d877c4af3ca4ed051c451b");
+  assert.equal(a78.apiRevision, 8);
+  assert.equal(a78.behaviorRevision, 9);
+  assert.ok(a78.buildId.startsWith("sha256:"));
+  assert.deepEqual(a78.profiles, ["muhtari-ntsc-v2", "muhtari-pal-v1"]);
+  for (const id of [
+    "muhtari-ntsc-play", "muhtari-pal-play",
+    "muhtari-ntsc-play-savekey", "muhtari-pal-play-savekey",
+  ]) {
+    assert.ok(a78.configurations.includes(id), id);
+  }
+  assert.equal(nes.core, "nesturbator");
+  assert.equal(nes.version, "0.1.38");
+  assert.equal(nes.sourceRevision, "19556cf174d65aee0793b61d188b3ae3e6a25ba3");
+  assert.equal(nes.apiRevision, 1);
+  assert.equal(nes.behaviorRevision, 26);
+  assert.deepEqual(nes.profiles, ["nesturbator-ntsc-v1"]);
+  assert.deepEqual(nes.configurations, ["nesturbator-default"]);
+
+  // The manifest is regenerable from the same folder.
+  assert.deepEqual(buildManifest(DIST), manifest);
+});
+
+test("the release ships its notices and a meta CSP", async t => {
+  if (!existsSync(MANIFEST)) return t.skip(MISSING);
+  const notice = await readFile(join(DIST, "NOTICE.md"), "utf8");
+  for (const name of ["libfuturo", "Muhtari", "Nesturbator", "Emscripten", "musl", "compiler-rt", "palette"]) {
+    assert.match(notice, new RegExp(name, "i"), name);
+  }
+  const license = await readFile(join(DIST, "LICENSE"), "utf8");
+  assert.match(license, /Apache License/);
+  assert.match(license, /Version 2\.0, January 2004/);
+
+  const html = await readFile(join(DIST, "index.html"), "utf8");
+  const csp = html.indexOf('http-equiv="Content-Security-Policy"');
+  const firstLink = html.indexOf("<link");
+  const firstScript = html.indexOf("<script");
+  assert.ok(csp >= 0, "the meta CSP is present");
+  assert.ok(csp < firstLink, "the meta CSP precedes the first link");
+  assert.ok(csp < firstScript, "the meta CSP precedes the first script");
+  assert.match(html, /src="boot\.mjs"/);
+  assert.match(html, /href="NOTICE\.md"/);
+  // The meta CSP forbids inline script, inline style and style attributes.
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/);
+  assert.doesNotMatch(html, /<style/);
+  assert.doesNotMatch(html, /style="/);
+});
+
+test("a clean copy with digested names resolves every file", async t => {
+  if (!existsSync(MANIFEST)) return t.skip(MISSING);
+  const directory = await mkdtemp(join(tmpdir(), "libfuturo-release-"));
+  try {
+    const original = await readManifest();
+    const copied = await copyDigested(DIST, directory);
+
+    // The entry trio keeps its names; every other file is renamed by digest.
+    assert.equal(copied.entry, "index.html");
+    copied.files.forEach((file, index) => {
+      const originalFile = original.files[index];
+      assert.equal(file.role, originalFile.role);
+      if (file.role === "entry") {
+        assert.equal(file.name, originalFile.name);
+      } else {
+        assert.ok(file.name.includes(file.sha256.slice(0, 16)), file.name);
+      }
+    });
+
+    // The rewritten manifest resolves every file and every digest still matches.
+    const written = JSON.parse(await readFile(join(directory, "manifest.json"), "utf8"));
+    assert.deepEqual(written.files, copied.files);
+    for (const file of written.files) {
+      const bytes = await readFile(join(directory, file.name));
+      assert.equal(digest(bytes), file.sha256, file.name);
+      assert.equal(bytes.length, file.bytes, file.name);
+    }
+    const present = (await readdir(directory)).sort();
+    assert.deepEqual(present, ["index.html", "manifest.json", ...written.files
+      .filter(file => file.name !== "index.html").map(file => file.name)].sort());
+    assert.ok(!written.files.some(file => file.name === "manifest.json"));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
