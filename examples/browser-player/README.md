@@ -2,6 +2,8 @@
 
 Plays your own NES `.nes` and Atari 7800 `.a78` or headerless `.bin` files in
 desktop Chrome. The 7800 plays NTSC and PAL; NES PAL cartridges are refused.
+PAL 7800 games are drawn with the warm NTSC palette, so their colours are an
+approximation, not accurate PAL output.
 
 ```sh
 scripts/play-web.sh               # build, serve on 127.0.0.1 and open Chrome

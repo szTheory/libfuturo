@@ -1,6 +1,11 @@
 /* SPDX-License-Identifier: MIT AND BSD-3-Clause
  * The warm NTSC palette is copied from Muhtari's MIT transcription of the
  * BSD-3-Clause MAME palette source. See NOTICE-palette.md.
+ *
+ * Accepted limitation: this is the only table the browser bridge ships. PAL
+ * profiles are drawn with these NTSC hues, so PAL colours are an approximation
+ * rather than accurate output. Muhtari does not expose a PAL table, and one is
+ * not invented here.
  */
 #ifndef LIBFUTURO_BROWSER_PLAYER_PALETTE_H
 #define LIBFUTURO_BROWSER_PLAYER_PALETTE_H

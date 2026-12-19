@@ -215,6 +215,10 @@ EMSCRIPTEN_KEEPALIVE int lfweb_advance(uint32_t buttons) {
     uint8_t *out = lfweb_rgba + y * (size_t)lfweb_profile.video_width * 4U;
     for (size_t x = 0U; x < (size_t)lfweb_profile.video_width; ++x) {
       if (lfweb_profile.video_format == LF_VIDEO_INDEX8) {
+        /* Accepted limitation: the bridge ships only the warm NTSC table, so a
+           PAL profile is drawn with NTSC hues. The core does not expose a PAL
+           table, and one is not invented here; PAL colours are an
+           approximation, not accurate output. */
         const uint32_t color = lfweb_warm_ntsc_palette[row[x]];
         out[x * 4U] = (uint8_t)(color >> 16U);
         out[x * 4U + 1U] = (uint8_t)(color >> 8U);

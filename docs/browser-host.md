@@ -224,6 +224,11 @@ for a game that saves without declaring it. High-score (HSC) saving is
 unsupported; an HSC-only cartridge says high scores are not saved. Pause, Reset,
 Select and both difficulty switches are console-switch controls.
 
+PAL 7800 games are drawn with the warm NTSC palette. The bridge does not ship a
+PAL colour table and Muhtari does not expose one, so PAL colours are an
+approximation rather than accurate output; the raster size, cadence and audio
+are still the PAL profile's.
+
 The frozen API 8 `host-saves` qualification route above is unchanged. It still
 runs the pinned Muhtari battery diagnostic with `muhtari-battery-v1` at 34,816
 bytes; the shipped player's store and rules do not alter that route.
