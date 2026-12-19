@@ -436,9 +436,13 @@ function show(update) {
       : update.region;
     // A headerless image has no header to fall back to.
     regionSelect.options[0].disabled = update.regionSource === "prompt";
-    regionHint.textContent = update.regionSource === "header"
-      ? `From cartridge: ${update.region === "pal" ? "PAL" : "NTSC"}`
-      : "";
+    if (update.regionSource === "header") {
+      regionHint.textContent = `From cartridge: ${update.region === "pal" ? "PAL" : "NTSC"}`;
+    } else if (update.regionSource === "prompt") {
+      regionHint.textContent = update.region === "pal" ? "PAL" : "NTSC";
+    } else {
+      regionHint.textContent = "Auto uses the cartridge header; otherwise NTSC.";
+    }
   }
 
   const title = loaded ? TITLES[systemName] : NEUTRAL_TITLE;
