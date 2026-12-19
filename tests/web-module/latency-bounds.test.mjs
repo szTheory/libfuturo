@@ -47,3 +47,34 @@ test("the bound is inclusive and one over fails", () => {
     assert.ok(!within(over), `one ${key} over the bound is accepted`);
   }
 });
+
+// The recorded coverage: six claimed rates, three skews and ten fixed seeds.
+const SEEDS = [1, 2, 3, 5, 7, 11, 13, 17, 19, 23];
+const SKEWS = [-0.001, 0, 0.001];
+const matrix = [];
+for (const hz of LATENCY_REFRESH_RATES) {
+  for (const skew of SKEWS) {
+    for (const seed of SEEDS) matrix.push({ hz, skew, seed, result: run(hz, { skew, seed }) });
+  }
+}
+
+test("every claimed rate, skew and seed holds the recorded bound", () => {
+  for (const { hz, skew, seed, result } of matrix) {
+    assert.ok(within(result), `${hz} Hz skew ${skew} seed ${seed}: ${JSON.stringify(result)}`);
+  }
+});
+
+// MODEL_WORST must be the model's own observed maximum, not a hand-picked number.
+test("MODEL_WORST equals the observed model maximum", () => {
+  const observedMedian = Math.max(...matrix.map(({ result }) => result.medianFill / 48));
+  const observedMax = Math.max(...matrix.map(({ result }) => result.maxFill / 48));
+  assert.equal(MODEL_WORST.ringMedianMs, Number(observedMedian.toFixed(1)));
+  assert.equal(MODEL_WORST.ringMaxMs, Number(observedMax.toFixed(1)));
+});
+
+// Negative control: a deliberately bad config is rejected by the same predicate.
+test("a 40 ms target underruns a 59.7 Hz display with a fast output clock", () => {
+  const runs = [1, 2, 3, 5, 7, 11].map(seed =>
+    run(59.7, { skew: 0.001, seed, target: 1920, capacity: 4800 }));
+  assert.ok(runs.some(result => !within(result)), "the bad config was accepted");
+});
