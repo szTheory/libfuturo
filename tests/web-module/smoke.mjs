@@ -6,6 +6,7 @@
 //                                   a 30 s speed and underrun measurement
 //   node tests/web-module/smoke.mjs --measure           the same code without a
 //                                   window; it does not count as the measurement
+//   ... --json PATH                 also write the measurement summary as JSON
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -18,15 +19,16 @@ import { copyDigested } from "../../examples/browser-player/make-manifest.mjs";
 import { createStaticServer } from "../../examples/browser-player/serve.mjs";
 import { launchChrome, waitFor } from "./cdp.mjs";
 import { buildFixtures, ROOT } from "./fixtures.mjs";
+import { parseArgs, summarize, writeSummary } from "./measure-summary.mjs";
 
-const flags = process.argv.slice(2);
-if (flags.some(flag => flag !== "--headed" && flag !== "--measure")
-    || (flags.includes("--headed") && !flags.includes("--measure"))) {
-  console.error("Usage: node tests/web-module/smoke.mjs [[--headed] --measure]");
+let options;
+try {
+  options = parseArgs(process.argv.slice(2));
+} catch (error) {
+  console.error(error.message + "\nUsage: node tests/web-module/smoke.mjs [[--headed] --measure] [--json PATH]");
   process.exit(2);
 }
-const headed = flags.includes("--headed");
-const measuring = flags.includes("--measure");
+const { headed, measuring, jsonPath } = options;
 
 // Watches the audio path and the status line from outside, and stands in for the
 // controller list. The player module has no test hook.
@@ -1236,22 +1238,22 @@ async function measure(url) {
       baseLatency: __audio.contexts[0].baseLatency, outputLatency: __audio.contexts[0].outputLatency,
     };
   })()`);
-  const seconds = (run.end.at - run.start.at) / 1000;
-  const speed = (run.end.received - run.start.received) / 48000 / seconds;
-  const underruns = run.end.underruns - run.start.underruns;
-  const drops = run.end.drops - run.start.drops;
-  console.log(`measured ${seconds.toFixed(1)} s ${headed ? "in a visible window" : "HEADLESS (does not count)"}: `
-    + `display ${run.refresh.toFixed(3)} Hz (${run.intervals} refreshes), speed ${speed.toFixed(5)}, `
-    + `underruns ${underruns}, drops ${drops} after warm-up`);
-  const medianFill = run.fills[run.fills.length >> 1] / 48;
-  console.log(`ring fill median ${medianFill.toFixed(1)} ms, min ${(run.fills[0] / 48).toFixed(1)} ms, `
-    + `max ${(run.fills.at(-1) / 48).toFixed(1)} ms; baseLatency ${run.baseLatency} s, `
-    + `outputLatency ${run.outputLatency} s (browser-reported, not relied on)`);
-  await check("speed within 0.5% and no underruns", () => {
+  const summary = summarize(run, { headed, source: "v2.5 shipped page (build/browser-player/dist)" });
+  if (jsonPath) await writeSummary(jsonPath, summary);
+  const latency = value => (value === null ? "not reported" : `${value.toFixed(1)} ms`);
+  console.log(`measured ${summary.seconds.toFixed(1)} s ${headed ? "in a visible window" : "HEADLESS (does not count)"}: `
+    + `display ${run.refresh.toFixed(3)} Hz (${run.intervals} refreshes), speed ${summary.speed.toFixed(5)}, `
+    + `underruns ${summary.underruns}, drops ${summary.drops} after warm-up`);
+  console.log(`ring fill median ${summary.ringMedianMs.toFixed(1)} ms, min ${summary.ringMinMs.toFixed(1)} ms, `
+    + `max ${summary.ringMaxMs.toFixed(1)} ms; baseLatency ${latency(summary.baseLatencyMs)}, `
+    + `outputLatency ${latency(summary.outputLatencyMs)} `
+    + `(browser-reported estimates, not measurements)`);
+  await check("speed within 0.5%, no underruns or drops", () => {
     assert.deepEqual(run.interrupted, [], "the game was interrupted; run again without touching the window");
-    assert.ok(seconds >= 29, `only ${seconds} s of reports`);
-    assert.ok(Math.abs(speed - 1) <= 0.005, `speed ${speed}`);
-    assert.equal(underruns, 0, "underruns");
+    assert.ok(summary.seconds >= 29, `only ${summary.seconds} s of reports`);
+    assert.ok(Math.abs(summary.speed - 1) <= 0.005, `speed ${summary.speed}`);
+    assert.equal(summary.underruns, 0, "underruns");
+    assert.equal(summary.drops, 0, "drops");
   });
   await check("no console errors", () => assert.deepEqual(player.errors, []));
   await player.close();
