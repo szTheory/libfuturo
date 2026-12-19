@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { constants } from "node:fs";
 import { lstat, open, realpath, stat } from "node:fs/promises";
 import { createServer } from "node:http";
-import { extname, resolve, sep } from "node:path";
+import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ASSETS = new Map([
@@ -60,10 +60,31 @@ function loopbackAndHostAreValid(request, server) {
   return request.headers.host === `127.0.0.1:${address.port}`;
 }
 
+// Every component under `root` must be a real directory or file. lstat on the
+// final path only protects the last component, so a symlinked directory inside
+// the served root could otherwise resolve to a path outside it. This walks each
+// component and rejects any symlink; the final open below still uses O_NOFOLLOW
+// so a final-component swap is also refused. The server is loopback-only and the
+// release folder is project-generated, so a local writer is the only residual
+// race.
+async function pathIsContained(root, relative) {
+  const parts = relative.split(sep).filter(part => part !== "" && part !== ".");
+  let current = root;
+  for (const part of parts) {
+    current = join(current, part);
+    if ((await lstat(current)).isSymbolicLink()) return false;
+  }
+  return true;
+}
+
 async function writeAsset(request, response, root, name, contentType, security = SECURITY_HEADERS) {
   const filePath = resolve(root, name);
   let handle;
   try {
+    if (!(await pathIsContained(root, name))) {
+      sendText(response, 404, "Not found\n", {}, security);
+      return;
+    }
     // Reject links explicitly and again at open time to prevent a final-component
     // symlink swap between the metadata check and opening the asset.
     const entry = await lstat(filePath);
