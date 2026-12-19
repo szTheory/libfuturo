@@ -1220,30 +1220,41 @@ async function measure(url) {
   await player.play(fixtures.input, "a78");
   await player.click("#mute"); // the fixture plays a constant tone; keep it silent
   await delay(3000);
-  const run = await page.evaluate(`(async () => {
-    const intervals = [];
-    const states = window.__states.length;
-    const first = __audio.reports.length;
-    let last;
-    let done = false;
-    const tick = now => {
-      if (last !== undefined) intervals.push(now - last);
-      last = now;
-      if (!done) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-    await new Promise(finish => setTimeout(finish, 30500));
-    done = true;
-    intervals.sort((a, b) => a - b);
-    const reports = __audio.reports.slice(first);
-    return {
-      refresh: 1000 / intervals[intervals.length >> 1], intervals: intervals.length,
-      start: reports[0], end: reports.at(-1), interrupted: window.__states.slice(states),
-      fills: reports.map(report => report.fill).sort((a, b) => a - b),
-      baseLatency: __audio.contexts[0].baseLatency, outputLatency: __audio.contexts[0].outputLatency,
-    };
-  })()`);
-  const summary = summarize(run, { headed, source: "v2.5 shipped page (build/browser-player/dist)" });
+  let run;
+  let summary;
+  // A run with no audio reports (blocked autoplay, worklet failure) is a
+  // recorded failure, not an uncaught TypeError inside summarize.
+  await check("the measurement collected audio reports", async () => {
+    run = await page.evaluate(`(async () => {
+      const intervals = [];
+      const states = window.__states.length;
+      const first = __audio.reports.length;
+      let last;
+      let done = false;
+      const tick = now => {
+        if (last !== undefined) intervals.push(now - last);
+        last = now;
+        if (!done) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      await new Promise(finish => setTimeout(finish, 30500));
+      done = true;
+      intervals.sort((a, b) => a - b);
+      const reports = __audio.reports.slice(first);
+      return {
+        refresh: 1000 / intervals[intervals.length >> 1], intervals: intervals.length,
+        start: reports[0], end: reports.at(-1), interrupted: window.__states.slice(states),
+        fills: reports.map(report => report.fill).sort((a, b) => a - b),
+        baseLatency: __audio.contexts[0].baseLatency, outputLatency: __audio.contexts[0].outputLatency,
+      };
+    })()`);
+    summary = summarize(run, { headed, source: "v2.5 shipped page (build/browser-player/dist)" });
+    return `${summary.seconds.toFixed(1)} s`;
+  });
+  if (summary === undefined) {
+    await player.close();
+    return;
+  }
   if (jsonPath) await writeSummary(jsonPath, summary);
   const latency = value => (value === null ? "not reported" : `${value.toFixed(1)} ms`);
   console.log(`measured ${summary.seconds.toFixed(1)} s ${headed ? "in a visible window" : "HEADLESS (does not count)"}: `

@@ -8,6 +8,7 @@ const SAMPLES_PER_MS = 48; // 48 kHz
 
 /** One run as measured on the page -> the machine-readable summary. */
 export function summarize(run, { headed, source }) {
+  if (!run.start || !run.end) throw new Error("the measurement collected no audio reports");
   const seconds = (run.end.at - run.start.at) / 1000;
   const speed = (run.end.received - run.start.received) / 48000 / seconds;
   const latencyMs = value => (typeof value === "number" ? value * 1000 : null);

@@ -59,6 +59,13 @@ test("a missing browser latency is null and drops the estimate", () => {
   assert.equal(summary.headed, false);
 });
 
+test("summarize refuses a run that collected no audio reports", () => {
+  assert.throws(
+    () => summarize({ ...RUN, start: undefined, end: undefined },
+      { headed: false, source: "test" }),
+    /collected no audio reports/);
+});
+
 test("writeSummary writes valid JSON ending in a newline", async () => {
   const directory = await mkdtemp(join(tmpdir(), "measure-summary-"));
   try {
