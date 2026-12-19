@@ -4,6 +4,8 @@
 export const FPS_7800 = { fpsNum: 39375000, fpsDen: 656711 };
 export const FPS_NES = { fpsNum: 39375000, fpsDen: 655171 };
 export const REFRESH_RATES = [30, 50, 59.94, 60, 75, 120, 144];
+// The six refresh rates the latency claims cover; 59.7 is not in REFRESH_RATES.
+export const LATENCY_REFRESH_RATES = [59.7, 59.94, 60, 75, 120, 144];
 
 // Park-Miller, so every run sees the same jitter.
 export function random(seed) {
@@ -83,6 +85,7 @@ export function simulateRing({
     drops: ring.drops - settled.drops,
     minFill: fills[0],
     medianFill: fills[fills.length >> 1],
+    maxFill: fills.at(-1),
     received: ring.received,
   };
 }
