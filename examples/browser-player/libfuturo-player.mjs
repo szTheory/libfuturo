@@ -600,8 +600,11 @@ export function createPlayer(canvas, {
   }
 
   function advanceFrame(input) {
-    // A console bit the page is holding reaches the core on every frame.
-    const buttons = input | pendingButtons
+    // A console bit the page is holding reaches the core on every frame. Only
+    // the 7800 has console switches; a NES core rejects bits outside its mask,
+    // so a difficulty switch left set must not leak into a NES game.
+    const consoleBits = game === "a78" ? pendingButtons : 0;
+    const buttons = input | consoleBits
       | (resetFrames > 0 ? SYSTEMS[game].resetBits : 0);
     const samples = core._lfweb_advance(buttons);
     if (resetFrames > 0) resetFrames -= 1;

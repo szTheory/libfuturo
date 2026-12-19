@@ -74,6 +74,9 @@ export default async function create() {
     },
     _lfweb_advance: buttons => {
       trap("advance");
+      // The real Nesturbator profile accepts bits 0-15 only; a bit outside its
+      // mask is refused and the bridge reports a halted advance (-1).
+      if ((buttons & ~0xffff) !== 0) return -1;
       if (fake.halt) return -2;
       fake.events.push("advance");
       fake.frames.push(buttons);

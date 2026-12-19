@@ -531,6 +531,21 @@ test("console switches do nothing for a NES game", async () => {
   player.destroy();
 });
 
+test("a 7800 difficulty switch does not leak into a NES game", async () => {
+  // The Nesturbator profile accepts bits 0-15 only, so a difficulty bit left
+  // set on a previous 7800 game would halt a NES game (CR-01).
+  const { page, player, last } = await playing();
+  player.setDifficulty("left", true);
+  page.tick();
+  assert.equal(fakeCore.frames.at(-1), 1 << 19);
+  await player.load(nesCartridge());
+  await settle();
+  page.ticks(2);
+  assert.equal(last().state, "playing");
+  assert.equal(fakeCore.frames.at(-1), 0, "the NES frame carries no 7800 switch");
+  player.destroy();
+});
+
 test("a NES reset power-cycles the cartridge and restores its save", async () => {
   const store = makeStore();
   const locks = makeLocks();
