@@ -97,3 +97,42 @@ test("a 40 ms target underruns a 59.7 Hz display with a fast output clock", () =
     run(59.7, { skew: 0.001, seed, target: 1920, capacity: 4800 }));
   assert.ok(runs.some(result => !within(result)), "the bad config was accepted");
 });
+
+// The producer model over the same six claimed rates, three skews and ten seeds.
+const PRODUCER_OPTIONS = { target: 1152, capacity: 4800, deliveryMs: 8, burst: 4 };
+const producerMatrix = [];
+for (const hz of LATENCY_REFRESH_RATES) {
+  for (const skew of SKEWS) {
+    for (const seed of SEEDS) {
+      producerMatrix.push({ hz, skew, seed, result: producer(hz, { ...PRODUCER_OPTIONS, skew, seed }) });
+    }
+  }
+}
+
+test("the producer clock is clean at 24 ms across every claimed rate, skew and seed", () => {
+  for (const { hz, skew, seed, result } of producerMatrix) {
+    const where = `${hz} Hz skew ${skew} seed ${seed}: ${JSON.stringify(result)}`;
+    assert.equal(result.underruns, 0, where);
+    assert.equal(result.drops, 0, where);
+  }
+});
+
+// A display-gated model would vary with hz; this one must not.
+test("the producer audio result is identical across the six refresh rates", () => {
+  const options = { seed: 7, skew: 0, ...PRODUCER_OPTIONS };
+  const results = LATENCY_REFRESH_RATES.map(hz => producer(hz, options));
+  for (const key of ["underruns", "drops", "minFill", "medianFill", "maxFill"]) {
+    const expected = results[0][key];
+    for (const [index, result] of results.entries()) {
+      assert.equal(result[key], expected, `${LATENCY_REFRESH_RATES[index]} Hz ${key}`);
+    }
+  }
+});
+
+// Negative control: 480 samples (10 ms) is below one 4-quantum pull (512
+// samples), so the ring primes and then underruns; no clock drift needed.
+test("a 10 ms target underruns under the producer clock", () => {
+  const runs = [1, 2, 3, 5, 7, 11].map(seed =>
+    producer(59.7, { seed, skew: 0, target: 480, capacity: 4800, deliveryMs: 8, burst: 4 }));
+  assert.ok(runs.some(result => result.underruns > 0), "the 10 ms target stayed clean");
+});
