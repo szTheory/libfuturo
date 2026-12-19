@@ -91,12 +91,8 @@ test("MODEL_WORST equals the observed model maximum", () => {
   assert.equal(MODEL_WORST.ringMaxMs, Number(observedMax.toFixed(1)));
 });
 
-// Negative control: a deliberately bad config is rejected by the same predicate.
-test("a 40 ms target underruns a 59.7 Hz display with a fast output clock", () => {
-  const runs = [1, 2, 3, 5, 7, 11].map(seed =>
-    run(59.7, { skew: 0.001, seed, target: 1920, capacity: 4800 }));
-  assert.ok(runs.some(result => !within(result)), "the bad config was accepted");
-});
+// The 40 ms simulateRing negative control lives in audio-ring.test.mjs: it uses
+// this exact config and asserts underruns > 0, which is stronger than !within.
 
 // The producer model over the same six claimed rates, three skews and ten seeds.
 const PRODUCER_OPTIONS = { target: 1152, capacity: 4800, deliveryMs: 8, burst: 4 };
