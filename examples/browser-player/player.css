@@ -30,7 +30,7 @@ p { margin: 0; }
 #high-score { color: #b7c3cc; }
 #high-score[hidden] { display: none; }
 
-.panel { display: flex; flex-direction: column; gap: 8px; }
+.panel { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
 .panel[hidden] { display: none; }
 #save, #history { background: transparent; padding: 0; }
 #save { overflow-wrap: anywhere; }
