@@ -763,12 +763,12 @@ function nesCartridge(mark = 1) {
   return bytes;
 }
 
-function openSaved({ store, lock, saveIntervalMs = 5, onState } = {}) {
+function openSaved({ store, lock, saveIntervalMs = 5, onState, saveRulesUrl = saveRules } = {}) {
   const page = installPage();
   const states = [];
   const player = createPlayer(page.canvas, {
     assetBase,
-    files: { saveRules },
+    files: { saveRules: saveRulesUrl },
     onState: state => {
       states.push(state);
       onState?.(state);
@@ -1083,6 +1083,49 @@ test("loading another game flushes the first and neither session is busy", async
   assert.equal(locks.held.size, 1, "only the new game's lock is held");
   assert.equal(acquired.length, 2);
   player.destroy();
+});
+
+test("an overlapping load keeps the winning load's save session", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const gatedRules = new URL("./gated-saves.mjs", import.meta.url).href;
+  const { page, player, last } = openSaved({
+    store, lock: locks.request, saveIntervalMs: 1000, saveRulesUrl: gatedRules,
+  });
+  fakeCore.media = savedBytes(A78_EXTENT, 1);
+
+  // Hold the first load's content hash until the second load has installed its
+  // session, then let the superseded load resume inside decideSave (CR-02).
+  let releaseFirst;
+  let firstAtGate;
+  const firstGate = new Promise(done => { firstAtGate = done; });
+  globalThis.__gateSha256 = async bytes => {
+    if (bytes[bytes.length - 1] === 1) {
+      firstAtGate();
+      await new Promise(done => { releaseFirst = done; });
+    }
+  };
+  try {
+    const first = player.load(cartridge(1));
+    await firstGate;
+    const second = await player.load(cartridge(2));
+    assert.equal(second.system, "a78");
+    releaseFirst();
+    await first;
+    await settle();
+    page.ticks(2);
+    assert.equal(last().state, "playing");
+
+    // The surviving session belongs to the second cartridge, so a later write
+    // lands under its key rather than the superseded content's key.
+    fakeCore.media = savedBytes(A78_EXTENT, 7);
+    await player.flushSave();
+    assert.equal(store.writes.length, 1);
+    assert.equal(store.writes[0].record.contentSha256, second.contentSha256);
+  } finally {
+    delete globalThis.__gateSha256;
+    player.destroy();
+  }
 });
 
 test("pagehide and a hidden tab each flush the live bytes", async () => {

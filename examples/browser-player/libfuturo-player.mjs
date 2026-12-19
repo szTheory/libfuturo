@@ -920,7 +920,11 @@ export function createPlayer(canvas, {
   }
 
   // The restore decision sits between a successful load and the first advance.
-  async function decideSave({ contentSha256, system }) {
+  async function decideSave({ contentSha256, system, mine }) {
+    // The load that owns this decision. A newer load bumps `generation`, so a
+    // superseded load must not install a session or touch shared save state.
+    const current = () => !destroyed && mine === generation;
+    if (!current()) return null;
     const copied = copyMedia();
     if (copied.status === LF_UNSUPPORTED) {
       saveState = "none";
@@ -962,14 +966,29 @@ export function createPlayer(canvas, {
       pending: null,
       advances: 0,
     };
-    save = session;
-
+    // Take the lock before installing the session so a superseded load cannot
+    // leave a half-built session that autosave or flushSave could pick up.
     let held = null;
     try {
       held = await (saveLock ?? saveRules.holdSaveLock)(lockName);
     } catch {
       held = { unavailable: true };
     }
+    if (!current()) {
+      // Abandoned while waiting: give the lock back and leave the active
+      // session alone.
+      try { held?.release?.(); } catch { /* The browser may already have freed it. */ }
+      return null;
+    }
+    save = session;
+    // A session that loses its turn after taking the lock releases it and stops
+    // reporting state for a load that is no longer active.
+    const abandon = () => {
+      if (save === session) save = null;
+      try { session.lock?.release?.(); } catch { /* The browser may already have freed it. */ }
+      session.lock = null;
+      return null;
+    };
     if (held?.unavailable) {
       session.disabled = true;
       saveState = "unavailable";
@@ -990,12 +1009,14 @@ export function createPlayer(canvas, {
     try {
       stored = await store.read(key);
     } catch {
+      if (!current()) return abandon();
       session.disabled = true;
       saveState = "unavailable";
       saveStatus = "error";
       saveNotice = SAVE_MESSAGES.unavailable;
       return session;
     }
+    if (!current()) return abandon();
 
     if (stored) {
       session.record = stored;
@@ -1008,6 +1029,7 @@ export function createPlayer(canvas, {
       } catch {
         check = { ok: false, reason: "digest" };
       }
+      if (!current()) return abandon();
       if (!check.ok) {
         session.disabled = true;
         saveState = "refused";
@@ -1041,6 +1063,7 @@ export function createPlayer(canvas, {
       } catch {
         candidate = null;
       }
+      if (!current()) return abandon();
       if (candidate && candidate.extentBytes === copied.extent) {
         const imported = importMedia(candidate.payload);
         if (imported.status === 0) {
@@ -1428,7 +1451,7 @@ export function createPlayer(canvas, {
     let contentSha256 = null;
     try {
       contentSha256 = await saveRules.sha256Hex(bytes);
-      await decideSave({ contentSha256, system: systemName });
+      await decideSave({ contentSha256, system: systemName, mine });
     } catch {
       saveState = "unavailable";
       saveStatus = "error";
