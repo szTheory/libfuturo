@@ -177,3 +177,26 @@ test("a play configuration refuses an unsupported image and then loads a good on
   assert.equal(core.load(await cartridge("input")), OK);
   core.run(0);
 });
+
+const SAVEKEY_PLAY = { profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-play-savekey" };
+
+test("the PAL, SaveKey and headerless fixtures load through the play configurations", async () => {
+  const pal = await openCore(PAL_PLAY);
+  assert.equal(pal.load(await cartridge("palA78")), OK);
+  assert.equal(pal.module._lfweb_height(), 292);
+  assert.ok(pal.module._lfweb_advance(0) <= 962);
+
+  for (const name of ["saveKey", "saveKeyOnly"]) {
+    const core = await openCore(SAVEKEY_PLAY);
+    assert.equal(core.load(await cartridge(name)), OK, name);
+    core.run(0);
+  }
+
+  // The headerless image has no ATARI7800 magic, so the adapter never reads
+  // its bytes 57/58 as a header; the explicit NTSC play profile decides.
+  const headerless = await openCore(NTSC_PLAY);
+  assert.equal(headerless.load(await cartridge("headerlessBin")), OK);
+  assert.equal(headerless.module._lfweb_width(), 320);
+  assert.equal(headerless.module._lfweb_height(), 242);
+  headerless.run(0);
+});

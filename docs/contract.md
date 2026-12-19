@@ -172,6 +172,14 @@ successful load and before the first positive guest advance. A rejected
 envelope MUST leave the active media span unchanged. The reported guest
 generation remains a core change token, not a durable acknowledgment.
 
+For the API 8 Muhtari play configurations, `lf_copy_media` returns the same
+`muhtari-battery-v1` identity at a 32,768-byte SaveKey-only span or a
+34,816-byte HSC plus SaveKey span. The SaveKey payload is the trailing 32,768
+bytes; the leading 2,048 HSC bytes are present only when the cartridge header
+or `MUHTARI_HSC_AUTO` attaches them. Import follows the same loaded-content
+digest, effective-configuration, identity, and exact-extent validation, and a
+game with no SaveKey device returns `LF_UNSUPPORTED`.
+
 For the selected GabbaBoy DMG MBC1 type `$03` cartridge, `lf_copy_media`
 returns the complete 8,192-byte `gabbaboy-dmg-mbc1-battery-v1` span as an
 independent caller-owned copy. The profile advertises in-memory media copy,

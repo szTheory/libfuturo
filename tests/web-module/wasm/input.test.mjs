@@ -14,6 +14,7 @@ const PAUSE = 1 << 18;
 const LEFT_DIFFICULTY = 1 << 19;
 const RIGHT_DIFFICULTY = 1 << 20;
 const PLAY_MASK = 0x001F00F3;
+const NTSC_PLAY = { profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-play" };
 
 async function loaded(name) {
   const core = await openCore();
@@ -86,6 +87,36 @@ test("proline and the battery diagnostic reject Pause and the difficulty bits", 
   ]) {
     assert.ok(diagnostic.module._lfweb_advance(bit) < 0, `diagnostic ${name}`);
   }
+});
+
+test("both fire buttons act in the play configuration", async () => {
+  const core = await openCore(NTSC_PLAY);
+  assert.equal(core.load(await cartridge("twoButtonProline")), 0);
+  const idle = core.run(0);
+  assert.ok(!core.run(BUTTON_1).equals(idle), "Button 1 held");
+  assert.ok(core.run(0).equals(idle), "Button 1 released");
+  assert.ok(!core.run(BUTTON_2).equals(idle), "Button 2 held");
+  assert.ok(core.run(0).equals(idle), "Button 2 released");
+});
+
+test("Pause acts while held and lets go in the play configuration", async () => {
+  const core = await openCore(NTSC_PLAY);
+  assert.equal(core.load(await cartridge("pause")), 0);
+  const released = core.run(0);
+  assert.ok(!core.run(PAUSE).equals(released), "held");
+  assert.ok(core.run(0).equals(released), "released");
+});
+
+test("both difficulty switches change the picture in the play configuration", async () => {
+  const core = await openCore(NTSC_PLAY);
+  assert.equal(core.load(await cartridge("difficultyA")), 0);
+  const idle = core.run(0);
+  const left = core.run(LEFT_DIFFICULTY);
+  const right = core.run(RIGHT_DIFFICULTY);
+  assert.ok(!left.equals(idle), "left A");
+  assert.ok(!right.equals(idle), "right A");
+  assert.ok(!left.equals(right), "left and right differ");
+  assert.ok(core.run(0).equals(idle), "released");
 });
 
 // NES: two ports of eight buttons; the mask is 0x0000FFFF and there is no

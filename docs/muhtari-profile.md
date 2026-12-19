@@ -45,11 +45,14 @@ The battery diagnostic is additive: it retains its own `0xF1` mask and
 joystick/SaveKey topology. The API 7 default selector keeps its historical
 configuration ID while using the two-button ProLine topology.
 
-Console Select is logical input bit `0x00020000`, accepted only by the normal
-API 7 `muhtari-ntsc-v1` configuration. Submit it through `lf_set_input`; the
-the core samples it at the start of the next positive guest advance. API 7 PAL,
-the battery diagnostic, and the separate API 8 NTSC and PAL profiles do not
-advertise or accept this bit.
+Console Reset, Select, Pause and the left and right difficulty switches are
+logical input bits `0x00010000`, `0x00020000`, `0x00040000`, `0x00080000` and
+`0x00100000`. The normal API 7 `muhtari-ntsc-v1` configuration accepts Reset
+and Select. The API 8 play configurations accept all five. The API 8
+`muhtari-ntsc-proline` configuration still accepts Reset and Select but not
+Pause or the difficulty switches. The battery diagnostic and the API 8 PAL
+joystick default accept none of them. Submit a switch through `lf_set_input`;
+the core samples it at the start of the next positive guest advance.
 
 Muhtari is an optional SDK dependency. The base configuration leaves it off.
 An enabled installation includes a colocated `muhtari::muhtari` static target,
@@ -150,13 +153,15 @@ the [fixture record](muhtari-session-fixture.md).
 
 ## Persistent media and save identity
 
-Only `muhtari-ntsc-battery-diagnostic` advertises
-`LF_CAP_IN_MEMORY_MEDIA_COPY`. Once that configuration has loaded the pinned
-HSC-plus-SaveKey diagnostic, the media identity is `muhtari-battery-v1` and
-the exact aggregate extent is 34,816 bytes: 2,048 HSC bytes followed by 32,768
-SaveKey EEPROM bytes. The extent is load-dependent; consumers MUST check the
-returned `lf_media_info.identity` and `extent_bytes` rather than infer them
-from the profile alone.
+The `muhtari-ntsc-battery-diagnostic` configuration and the API 8 play
+configurations advertise `LF_CAP_IN_MEMORY_MEDIA_COPY`. Once the battery
+diagnostic has loaded the pinned HSC-plus-SaveKey diagnostic, the media
+identity is `muhtari-battery-v1` and the exact aggregate extent is 34,816
+bytes: 2,048 HSC bytes followed by 32,768 SaveKey EEPROM bytes. A SaveKey-only
+play game reports the same identity at 32,768 bytes, and an HSC plus SaveKey
+play game reports 34,816 bytes. The extent is load-dependent; consumers MUST
+check the returned `lf_media_info.identity` and `extent_bytes` rather than
+infer them from the profile alone.
 
 `lf_copy_media` copies into stable caller-owned bytes. The adapter never
 exposes or retains the native Muhtari media pointer. The host save envelope
@@ -175,6 +180,7 @@ rename, readback, recovery, and durable acknowledgment remain host-owned.
 | Logical input, bounded execution, software video and audio | Supported. |
 | In-memory media copy/import with the default selector | `LF_UNSUPPORTED`. |
 | In-memory media copy/import with the battery-diagnostic selector | Supported for the exact loaded span described above. |
+| In-memory media copy/import with the API 8 play configurations | Supported at 32,768 bytes (SaveKey only) or 34,816 bytes (HSC plus SaveKey). |
 | API 7 `muhtari-ntsc-v1` snapshots, hardware video and concurrent use | `LF_UNSUPPORTED`. API 8 snapshot support is scoped to the separate profile below. |
 
 Malformed inputs return `LF_INVALID_ARGUMENT`; a known unavailable
@@ -248,8 +254,9 @@ oracle.
 
 PAL is verified on macOS arm64 through source-build and relocated installed
 consumers. Native Linux/x86_64 and hosted API 8 qualification remain pending
-the exact-source/ref/workflow gate. PAL snapshots and media copy/import are
-unsupported. Physical PAL hardware calibration/accuracy and retail-game or
+the exact-source/ref/workflow gate. PAL snapshots are unsupported; the PAL play
+configurations expose SaveKey media as described above.
+Physical PAL hardware calibration/accuracy and retail-game or
 broader platform compatibility are unqualified. No public pixel-aspect-ratio
 claim is made. The existing snapshot qualification below remains specific to
 `muhtari-ntsc-v2` and `muhtari-ntsc-battery-diagnostic`; it does not qualify
@@ -340,6 +347,33 @@ operating systems, profiles, cores, cross-build snapshot portability, physical
 hardware, browser runtimes, or releases. It does not cover crash or abrupt-exit
 recovery, `fsync` or power-loss durability, uncertain post-rename recovery, or
 checkpoint authentication.
+
+## API 8 play configurations
+
+The API 8 `muhtari-ntsc-v2` and `muhtari-pal-v1` profiles each expose two play
+configurations. They pass both ports as automatic, so the cartridge header and
+any loaded battery device decide the devices, and they use `MUHTARI_HSC_AUTO`
+so a header that declares the high-score cartridge attaches it. The input mask
+is `0x001F00F3`: port 0 Button 1 at bit 0, Button 2 at bit 1, directions at
+bits 4-7, and console Reset, Select, Pause and the left and right difficulty
+switches at bits 16-20. Port 1 carries no player buttons, so a SaveKey port is
+never rejected.
+
+| Selector | Input mask | Device topology | In-memory media copy/import |
+|---|---:|---|---|
+| `muhtari-ntsc-play` | `0x001F00F3` | NTSC, automatic ports, HSC automatic, SaveKey from the header | Supported; 32,768 or 34,816 bytes |
+| `muhtari-pal-play` | `0x001F00F3` | PAL, automatic ports, HSC automatic, SaveKey from the header | Supported; 32,768 or 34,816 bytes |
+| `muhtari-ntsc-play-savekey` | `0x001F00F3` | NTSC, automatic port 1, SaveKey forced on port 2, HSC automatic | Supported; 32,768 or 34,816 bytes |
+| `muhtari-pal-play-savekey` | `0x001F00F3` | PAL, automatic port 1, SaveKey forced on port 2, HSC automatic | Supported; 32,768 or 34,816 bytes |
+
+A play configuration that loads a SaveKey-only game reports the
+`muhtari-battery-v1` identity at 32,768 bytes; one that loads an HSC plus
+SaveKey game reports 34,816 bytes. A game with neither device returns
+`LF_UNSUPPORTED` from media copy and import. The SaveKey payload is the
+trailing 32,768 bytes, so its bytes are the same with or without the leading
+2,048 HSC bytes. Import follows the same loaded-content digest,
+effective-configuration, identity, and exact-extent validation as the battery
+diagnostic.
 
 ## Browser execution qualification
 
