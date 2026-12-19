@@ -55,8 +55,7 @@ async function interrupt(script, signal) {
   }
 }
 
-for (const script of ["scripts/play-web.sh", "tests/web-module/check-frozen-web-player.sh"]) {
-  for (const signal of ["SIGINT", "SIGTERM"]) {
-    test(`${signal} stops ${script} and removes its container`, () => interrupt(script, signal));
-  }
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  test(`${signal} stops scripts/play-web.sh and removes its container`,
+    () => interrupt("scripts/play-web.sh", signal));
 }

@@ -2,10 +2,10 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' 'Usage: scripts/check-browser-host-worktree.sh api7-package|all|host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-saves|host-ui|firefox-feasibility|mac-player-build|mac-player-smoke|mac-player' >&2
+  printf '%s\n' 'Usage: scripts/check-browser-host-worktree.sh api7-package|all|host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-saves|host-ui|firefox-feasibility' >&2
 }
 
-if [[ $# -ne 1 || ! "$1" =~ ^(api7-package|all|host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-saves|host-ui|firefox-feasibility|mac-player-build|mac-player-smoke|mac-player)$ ]]; then
+if [[ $# -ne 1 || ! "$1" =~ ^(api7-package|all|host-tracer|host-content|host-input|host-input-audio|host-lifecycle|host-saves|host-ui|firefox-feasibility)$ ]]; then
   usage
   exit 2
 fi
@@ -14,17 +14,6 @@ readonly ROOT_DIR="$(git rev-parse --show-toplevel 2>/dev/null || true)"
 if [[ -z "$ROOT_DIR" ]]; then
   printf '%s\n' 'error: could not determine the repository root' >&2
   exit 2
-fi
-if [[ "$SCENARIO" == mac-player || "$SCENARIO" == mac-player-smoke ]]; then
-  if [[ "$(uname -s)" != Darwin || "$(uname -m)" != arm64 ]]; then
-    printf '%s\n' 'error: the native Mac player route requires macOS arm64' >&2
-    exit 2
-  fi
-  if ! FRONTMOST_PROCESS_ID="$(/usr/bin/osascript -e 'tell application "System Events" to get unix id of first process whose frontmost is true' 2>/dev/null)" ||
-     [[ ! "$FRONTMOST_PROCESS_ID" =~ ^[1-9][0-9]*$ ]]; then
-    printf '%s\n' 'error: the native Mac player route needs a host shell that can inspect the foreground app; refusing before Docker work' >&2
-    exit 2
-  fi
 fi
 readonly BROWSER_CACHE_DIR="$ROOT_DIR/build/browser-host-cache"
 readonly SOURCE_CHECKOUT_HEAD="$(git -C "$ROOT_DIR" rev-parse HEAD)"
@@ -107,47 +96,6 @@ preserve_evidence() {
     printf 'Preserved browser scenario evidence: %s\n' \
       "${destination#"$ROOT_DIR"/}"
   done
-  if [[ "$SCENARIO" == mac-player-build || "$SCENARIO" == mac-player-smoke || "$SCENARIO" == mac-player ]]; then
-    local player_run player_evidence player_assets destination
-    local -a player_runs=()
-    for player_run in "$SNAPSHOT_DIR"/build/browser-macos-player/*; do
-      [[ -d "$player_run" ]] || continue
-      player_runs+=("$player_run")
-    done
-    if (( ${#player_runs[@]} != 1 )); then
-      printf 'Mac player diagnostic: expected one build run, found %s\n' "${#player_runs[@]}" >&2
-      record_preservation_failure 'identify the Mac player build evidence' 1
-    else
-      player_run="${player_runs[0]}"
-      player_evidence="$player_run/evidence"
-      player_assets="$player_run/player-build/assets"
-      destination="$EVIDENCE_DIR/mac-player-build"
-      if [[ ! -s "$player_evidence/mac-player-build.json" || ! -d "$player_assets" ]]; then
-        printf '%s\n' 'error: the Mac player route did not preserve a build report and assets' >&2
-        record_preservation_failure 'validate Mac player build evidence' 1
-      else
-        preserve_evidence_command 'create Mac player evidence directories' mkdir -p "$destination/assets" "$destination/evidence"
-        preserve_evidence_command 'copy Mac player assets' cp -pR "$player_assets"/. "$destination/assets/"
-        for report in mac-player-build.json mac-player-qualification.json api7-consumer-report.json \
-                      api7-package-route.log player-build.log artifact-sha256.txt mac-player-fixtures \
-                      chrome.log mac-player-default.png mac-player-320.png mac-player-200-percent.png \
-                      mac-player-running-actions.png; do
-          if [[ -f "$player_evidence/$report" ]]; then
-            preserve_evidence_command "copy Mac player $report" cp -p "$player_evidence/$report" "$destination/evidence/$report"
-          fi
-        done
-        if printf '%s\n' "${destination#"$ROOT_DIR"/}/assets" \
-          > "$destination/evidence/mac-player-assets-path.txt"; then
-          :
-        else
-          local write_status="$?"
-          record_preservation_failure 'write the Mac player assets path' "$write_status"
-        fi
-        printf 'Preserved Mac player assets and build report: %s\n' \
-          "${destination#"$ROOT_DIR"/}"
-      fi
-    fi
-  fi
   if [[ -d "$SNAPSHOT_DIR/.git" ]]; then
     if printf 'scenario=%s snapshot_kind=worktree-snapshot checkout_head=%s synthetic_commit=%s synthetic_tree=%s\n' \
       "$SCENARIO" "$SOURCE_CHECKOUT_HEAD" \
@@ -204,31 +152,6 @@ while IFS= read -r -d '' relative_path; do
 done < <(git -C "$ROOT_DIR" ls-files -z)
 
 for relative_path in \
-  examples/web-player/CMakeLists.txt \
-  examples/web-player/player.c \
-  examples/web-player/index.html \
-  examples/web-player/player.mjs \
-  examples/web-player/player.css \
-  examples/web-player/serve.mjs \
-  docs/browser-player.md \
-  scripts/check-browser-macos-player.sh \
-  tests/browser/mac-player-docs.test.mjs \
-  tests/browser/mac-player-build.test.mjs \
-  tests/browser/mac-player-host.test.mjs \
-  tests/browser/docker-container-cleanup.mjs \
-  tests/browser/mac-player.mjs \
-  tests/browser/mac-player-evidence.mjs \
-  tests/browser/mac-player-evidence.test.mjs \
-  tests/browser/mac-player-fixtures.c; do
-  if [[ -f "$ROOT_DIR/$relative_path" ]] &&
-     ! git -C "$ROOT_DIR" ls-files --error-unmatch -- "$relative_path" >/dev/null 2>&1; then
-    destination="$SNAPSHOT_DIR/$relative_path"
-    mkdir -p "$(dirname "$destination")"
-    cp -p "$ROOT_DIR/$relative_path" "$destination"
-  fi
-done
-
-for relative_path in \
   tests/web-consumer/consumer-host.js \
   scripts/check-browser-api7-consumer.sh \
   tests/browser/qualification.mjs \
@@ -278,16 +201,6 @@ elif [[ "$SCENARIO" == api7-package ]]; then
     LIBFUTURO_SOURCE_SNAPSHOT=worktree-snapshot \
     LIBFUTURO_BROWSER_CACHE_DIR="$BROWSER_CACHE_DIR" \
     scripts/check-browser-package.sh --api7-package-only)
-elif [[ "$SCENARIO" == mac-player-build || "$SCENARIO" == mac-player-smoke || "$SCENARIO" == mac-player ]]; then
-  player_mode=build-only
-  [[ "$SCENARIO" == mac-player-smoke ]] && player_mode=smoke
-  [[ "$SCENARIO" == mac-player ]] && player_mode=qualify
-  (cd "$SNAPSHOT_DIR" && \
-    LIBFUTURO_SOURCE_SNAPSHOT=worktree-snapshot \
-    LIBFUTURO_CHECKOUT_HEAD="$SOURCE_CHECKOUT_HEAD" \
-    LIBFUTURO_CHECKOUT_ROOT="$ROOT_DIR" \
-    LIBFUTURO_BROWSER_CACHE_DIR="$BROWSER_CACHE_DIR" \
-    scripts/check-browser-macos-player.sh "--$player_mode")
 else
   (cd "$SNAPSHOT_DIR" && \
     LIBFUTURO_SOURCE_SNAPSHOT=worktree-snapshot \

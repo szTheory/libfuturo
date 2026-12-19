@@ -100,8 +100,8 @@ test("a first delta that is a missed refresh does not leave the estimate wrong",
   assert.ok(after.slice(20).every(frames => frames === 1));
 });
 
-// Control: the frozen player's gate, reproduced from scheduleFrame() in
-// examples/web-player/player.mjs, which cannot be imported without a page.
+// Control: the retired player's gate, reproduced from its scheduleFrame(),
+// which could not be imported without a page.
 function legacyPacer(fps) {
   const FRAME_MS = frameMsOf(fps);
   let nextFrameAt = 0;
