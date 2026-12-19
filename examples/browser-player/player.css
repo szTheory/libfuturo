@@ -139,6 +139,12 @@ canvas.empty { visibility: hidden; } /* the dark box, until a game is loaded */
 .help, footer, .meta { font-size: 14px; color: var(--muted); }
 a { color: inherit; }
 
+@media (max-width: 420px) {
+  /* The SaveKey hint otherwise stretches the group to the full row and pushes
+     it below Region; a capped width wraps the hint under its own control. */
+  #savekey-group { max-width: 44%; }
+}
+
 /* 8px padding below 360px keeps the 3px focus ring visible at 320px. */
 @media (max-width: 359px) {
   body { padding: 8px; }
