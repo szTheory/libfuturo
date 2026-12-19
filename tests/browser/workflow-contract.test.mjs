@@ -14,7 +14,7 @@ const checkScript = path.join(root, "scripts/check.sh");
 const browserPackageScript = path.join(root, "scripts/check-browser-package.sh");
 const browserApi7ConsumerScript = path.join(root, "scripts/check-browser-api7-consumer.sh");
 const browserWorktreeScript = path.join(root, "scripts/check-browser-host-worktree.sh");
-const expectedCheckScriptSha256 = "af6abb8f51f4d6933cc5738f0898826fab14c75695d7d0fc5216369e0d149d3f";
+const expectedCheckScriptSha256 = "ac703ec5f3c89cea0a503b16ddc656038f807b5b1b0f6b845426fe85664b6765";
 
 function checkWorkflow(content, workflowKind = "native") {
   const directory = mkdtempSync(path.join(os.tmpdir(), "libfuturo-workflow-contract-"));
@@ -85,7 +85,7 @@ test("PAL CI preparation builds only the pinned host prerequisite without canoni
   assert.match(prepareCi, /select_native_toolchain/);
   assert.match(prepareCi, /LIBFUTURO_ENABLE_MUHTARI=ON/);
   assert.match(prepareCi, /LIBFUTURO_MUHTARI_API_REVISION=8/);
-  assert.match(cacheIdentity, /LIBFUTURO_MUHTARI_CONFIGURED_VERSION:INTERNAL=0\.12\.0/);
+  assert.match(cacheIdentity, /LIBFUTURO_MUHTARI_CONFIGURED_VERSION:INTERNAL=0\.18\.1/);
   assert.match(cacheIdentity, /LIBFUTURO_MUHTARI_CONFIGURED_SOURCE_REVISION:INTERNAL=/);
   assert.match(prepareCi, /--target \\\n\s+libfuturo muhtari_api8_pal_consumer/);
   assert.match(prepareCi, /cmake --install/);
