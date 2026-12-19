@@ -1,6 +1,7 @@
 # LibFuturo browser player
 
-Plays your own NTSC NES `.nes` and Atari 7800 `.a78` files in desktop Chrome.
+Plays your own NES `.nes` and Atari 7800 `.a78` or headerless `.bin` files in
+desktop Chrome. The 7800 plays NTSC and PAL; NES PAL cartridges are refused.
 
 ```sh
 scripts/play-web.sh               # build, serve on 127.0.0.1 and open Chrome
@@ -15,41 +16,71 @@ copies, and offers export/import and "Restore earlier save". A save loads after
 an upgrade when its content, format and extent still match; build ids are never a
 gate. Only one tab writes a given game; a second tab still plays with saving off.
 Storage is best effort, so only the last moment can be lost if the page closes
-suddenly. The shipped 7800 player uses the proline configuration, which reports
-no battery media, so 7800 player saves write nothing and stay off until Phase 16.
+suddenly.
+
+SaveKey is supported for 7800 games. A cartridge header that declares SaveKey
+attaches it automatically; the player can attach it for a game that saves
+without declaring it. High-score (HSC) saving is unsupported, and an HSC-only
+cartridge says so. A NES Reset is a power cycle: it reloads the same cartridge
+bytes and restores the game's save.
+
+## The release folder
+
+`scripts/play-web.sh --build-only` writes a folder Playstead can copy and serve
+with no npm, no Emscripten and no special server headers. The folder is fixed
+`index.html`, fixed `boot.mjs` and a `manifest.json` that names every other
+asset with its SHA-256 and the pinned core identities. `boot.mjs` fetches the
+manifest and dynamically imports the page, player, save rules and core modules
+it names, so a clean copy with digest-renamed files and a rewritten manifest
+runs unchanged. The page carries its own strict meta content security policy;
+`NOTICE.md` and the Apache-2.0 `LICENSE` ship beside it, and the footer's
+Licence notices link resolves to `NOTICE.md`.
+
+The release test checks that the manifest covers every shipped file with a
+matching digest, that the core identities match the pins, and that a clean
+digested copy still resolves every file. Repeated mount and destroy, including
+destroy during load, are covered by the lifecycle test.
 
 ## Using the module in another page
 
-Copy these files from `build/browser-player/dist` into one folder:
+The release folder ships these files:
 
-- `libfuturo-player.mjs`
-- `saves.mjs`
-- `audio-worklet.mjs`
-- `libfuturo-a7800.mjs`
-- `libfuturo-a7800.wasm` (serve as `application/wasm`)
-- `libfuturo-nes.mjs`
-- `libfuturo-nes.wasm` (serve as `application/wasm`)
-- `NOTICE-palette.md` (licence notice for the colour palette)
+- `index.html`, `boot.mjs`, `manifest.json`
+- `page.mjs`, `libfuturo-player.mjs`, `saves.mjs`, `audio-worklet.mjs`, `player.css`
+- `libfuturo-a7800.mjs` and `libfuturo-a7800.wasm` (serve as `application/wasm`)
+- `libfuturo-nes.mjs` and `libfuturo-nes.wasm` (serve as `application/wasm`)
+- `NOTICE.md` and `LICENSE`
 
-The page must be served over HTTPS or from localhost. It needs no special response headers. Under a Content-Security-Policy, `script-src` needs `'self' 'wasm-unsafe-eval'`.
+A page that uses the release folder needs only `<script type="module" src="boot.mjs">`
+and the meta CSP. `boot.mjs` calls `page.start({ createPlayer, importSizeMatches, files })`;
+`files` carries the manifest names as `{ a78: { module, wasm }, nes: { module, wasm }, audioWorklet, saveRules }`.
+
+To embed the module directly, copy `libfuturo-player.mjs`, `saves.mjs`,
+`audio-worklet.mjs`, both module/wasm pairs and the notices, then serve them
+from one folder over HTTPS or localhost. The page needs no special response
+headers; under a Content-Security-Policy, `script-src` needs `'self' 'wasm-unsafe-eval'`.
 
 ```js
 import { createPlayer } from "./player/libfuturo-player.mjs";
 
 const player = createPlayer(canvas, { assetBase: "/player/", onState });
-await player.load(file);
+await player.load(file, { region: "auto", saveKey: false });
 ```
 
-`createPlayer` is synchronous. `canvas` must be inside an element whose size does not depend on the canvas: that element is the box the picture is fitted to, and the page centres the canvas in it. `assetBase` is the URL of the folder holding the files above (default `./`).
+`createPlayer` is synchronous. `canvas` must be inside an element whose size does not depend on the canvas: that element is the box the picture is fitted to, and the page centres the canvas in it. `assetBase` is the URL of the folder holding the files above (default `./`). Pass `files` when the folder names assets from a manifest instead of using the fixed names.
 
 ### Methods
 
 | Method | What it does |
 |--------|--------------|
-| `load(file)` | Takes a `File` or `Uint8Array` and starts playing with sound. Stops the current game first; the latest call wins. Call it from a user gesture, or sound may stay blocked. |
+| `load(source, options)` | Takes a `File` or `Uint8Array` and starts playing with sound. `options` is `{ region, saveKey, system, headerless }`: `region` is `auto` (default), `ntsc` or `pal`; `saveKey` attaches a SaveKey the header did not declare; `system` and `headerless` let a reload of retained bytes name the machine. Stops the current game first; the latest call wins. Call it from a user gesture, or sound may stay blocked. |
 | `pause()` | Pauses. The game stays paused across tab switches. |
 | `resume()` | Resumes, and retries blocked sound. Call it from a click. |
-| `reset()` | Holds the console's Reset switch for a few frames. No-op for NES, which has no Reset control. |
+| `reset()` | NES: power cycle, reloading the same cartridge bytes and restoring its save. 7800: holds the console's Reset switch for a few frames. Returns a promise. |
+| `setSwitch(name, pressed)` | 7800 console switches `pause`, `reset` and `select`; holds the bit while `pressed` is true. No-op for NES. |
+| `setDifficulty(side, a)` | 7800 left or right difficulty switch; `a` true is A, false is B (the default). No-op for NES. |
+| `setRegion(value)` | Reloads the 7800 cartridge as `auto`, `ntsc` or `pal`. No-op for NES. |
+| `setSaveKey(on)` | Reloads the 7800 cartridge with a SaveKey attached or off. A header that declares SaveKey keeps it on. |
 | `setMuted(boolean)` | Mutes or unmutes. Holds across loads; not stored. |
 | `setSharpPixels(boolean)` | `false` (default) is TV shape, `true` is Sharp pixels. Holds across loads; not stored. |
 | `flushSave()` | Copies the live battery bytes and commits them if they changed. Returns a promise. |
@@ -64,7 +95,7 @@ await player.load(file);
 
 ### State
 
-`onState({ state, code, detail, system, audioBlocked, muted, saveState, saveStatus, saveNotice })` is called on every change.
+`onState({ state, code, detail, system, region, regionSource, saveDevice, saveKey, highScore, geometry, audioBlocked, muted, saveState, saveStatus, saveNotice })` is called on every change.
 
 | `state` | Meaning |
 |---------|---------|
@@ -75,6 +106,8 @@ await player.load(file);
 | `suspended` | Paused because the tab is hidden or the window lost focus; resumes by itself |
 | `error` | See `code` and `detail` |
 
+`system` is `nes` or `a78` (a `.bin` reports `a78`). `region` is `ntsc` or `pal`; `regionSource` is `header`, `selected` or `prompt`. `saveDevice` is `savekey`, `hsc` or `null`; `saveKey` is `declared`, `attached` or `off`; `highScore` is `unsupported` when the cartridge declares HSC. `geometry` is `{ width, height, parNum, parDen }` for the loaded picture.
+
 `saveState` is `none`, `fresh`, `restored`, `refused`, `busy`, `unavailable`, `conflict` or `deleted`. `saveStatus` is `idle`, `saving`, `saved` or `error`. `saveNotice` is a sentence for the current save state, or `null`. `audioBlocked` is true while the game plays without sound because the browser refused it.
 
 ### Errors
@@ -84,12 +117,21 @@ await player.load(file);
 | `code` | `detail` | When |
 |--------|----------|------|
 | `insecure-context` | a sentence | `createPlayer` outside HTTPS or localhost |
-| `unsupported` | `PAL cartridges are not supported` | A PAL NES or 7800 file |
-| `unsupported` | `the file is too large` | Over 1,048,704 bytes for `.a78`, or 64 MiB for `.nes` |
+| `unsupported` | `PAL cartridges are not supported` | A PAL NES cartridge |
+| `unsupported` | `the file is too large` | Over 1,048,704 bytes for `.a78`/`.bin`, or 64 MiB for `.nes` |
 | `unsupported` | `this cartridge type is not supported` | The core refuses the cartridge |
-| `failed` | `unreadable` | Not a `.nes` or `.a78` game that can be loaded |
+| `failed` | `unreadable` | Not a `.nes`, `.a78` or `.bin` game that can be loaded |
 | `failed` | `startup` | The wasm or core could not start |
 | `failed` | `stopped` | The core halted while running (reported through `onState` only) |
+| `region` | `choose NTSC or PAL` | A headerless `.bin` loaded without an explicit region |
+
+### Privacy
+
+The page never displays the chosen file's name, path or bytes; it names the
+detected system. The export download name is the chosen game's basename plus
+`.sav`, and that name is local to the browser download. The release manifest,
+file digests and asset paths are never rendered, and no file name, path or ROM
+bytes enter the save record.
 
 ### What the module owns
 

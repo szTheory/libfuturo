@@ -1,7 +1,8 @@
 # Browser host qualification
 
-The separate local API 7 Mac player, its build/run instructions, and exact
-qualification boundary are described in the [browser player guide](browser-player.md).
+The shipped browser player in `examples/browser-player` and its prebuilt release
+folder are described under [Browser player saves](#browser-player-saves) and
+[Shipped player and release folder](#shipped-player-and-release-folder) below.
 The route below remains the API 8 Linux/amd64 browser host and save regression.
 
 This guide describes one reproducible browser route through the installed
@@ -210,16 +211,44 @@ NES support: the shipped player accepts `.nes` files by the iNES or NES 2.0
 header, plays them through `libfuturo-nes` (Nesturbator v0.1.38) at 256x240
 RGB24 and 39375000/655171 frames per second with 8:7 pixels, and maps the D-pad,
 A, B, Select and Start. PAL and unsupported cartridges are refused with a
-specific reason. The NES has no Reset control in this release.
+specific reason. Reset is a power cycle: it reloads the same cartridge bytes and
+restores the game's save before the new instance advances.
 
-The shipped 7800 player uses the `muhtari-ntsc-proline` configuration, which
-reports no battery media. It therefore cannot apply or migrate a 7800 save in
-this release: 7800 player saves write nothing and stay off. Enabling 7800 player
-saves and choosing their configuration is Phase 16.
+The shipped 7800 player runs Muhtari 0.18.2 through four play configurations:
+`muhtari-ntsc-play`, `muhtari-pal-play`, `muhtari-ntsc-play-savekey` and
+`muhtari-pal-play-savekey`. A cartridge header's TV bit picks the region; the
+always-available Region selector (Auto, NTSC, PAL) can override it, and a
+headerless `.bin` asks for NTSC or PAL before it loads. SaveKey is supported: a
+header that declares it attaches it automatically, and the player can attach it
+for a game that saves without declaring it. High-score (HSC) saving is
+unsupported; an HSC-only cartridge says high scores are not saved. Pause, Reset,
+Select and both difficulty switches are console-switch controls.
 
 The frozen API 8 `host-saves` qualification route above is unchanged. It still
 runs the pinned Muhtari battery diagnostic with `muhtari-battery-v1` at 34,816
 bytes; the shipped player's store and rules do not alter that route.
+
+## Shipped player and release folder
+
+The shipped player is one JavaScript interface for NES and Atari 7800. The page
+never displays the chosen file's name, path or bytes; it names the detected
+system and keeps the export filename local to the download.
+
+`scripts/play-web.sh --build-only` builds both cores and writes a release folder
+to `build/browser-player/dist`. The folder is fixed `index.html`, fixed
+`boot.mjs` and a `manifest.json` that names every other asset with its SHA-256
+and the pinned core identities. `boot.mjs` fetches the manifest and dynamically
+imports the page, player, save rules and core modules it names, so a clean copy
+with digest-renamed files and a rewritten manifest runs unchanged. The page
+carries its own strict meta content security policy; it needs no npm, no
+Emscripten and no special server headers. `NOTICE.md` and the Apache-2.0
+`LICENSE` ship in the folder, and the footer's Licence notices link resolves to
+`NOTICE.md`.
+
+The release test checks that the manifest covers every shipped file with a
+matching digest, that the core identities match the pins, and that a clean
+digested copy still resolves every file. Repeated mount and destroy, including
+destroy during load, are covered by the lifecycle test.
 
 ## Reports and pass interpretation
 

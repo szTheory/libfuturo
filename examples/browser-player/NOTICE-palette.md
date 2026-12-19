@@ -1,8 +1,7 @@
 # Muhtari warm NTSC palette notices
 
-`LFDisplayAdapter.m`, `examples/web-player/player.c` and
-`examples/browser-player/palette.h` copy the 256-entry warm NTSC table from
-`host/palette.c` in Muhtari commit
+`LFDisplayAdapter.m` and `examples/browser-player/palette.h` copy the 256-entry
+warm NTSC table from `host/palette.c` in Muhtari commit
 `d5fd241e3f4d701d73867cc2e465c56a6fe6793d` (source SHA-256
 `d48f699211ee046cd3921894036686fe7f741b0c56e169d6ac4c97e3476b419b`). The
 table is the 16 `ntsc_hue*_warm` rows in the block “26.7 PHASE SHIFT - LUM3
