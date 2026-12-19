@@ -263,6 +263,11 @@ async function openPlayer(url,
     // Chrome lays out in CSS pixels and reports the box in them.
     ...(ratio ? [`--force-device-scale-factor=${ratio}`] : []),
     ...(autoplay ? ["--autoplay-policy=no-user-gesture-required"] : []),
+    // A headed window that opens behind another one is treated as occluded:
+    // Chrome stops requestAnimationFrame, the player stops producing frames and
+    // audio, and the measurement collects no reports. These keep the page live
+    // whether or not the window is frontmost.
+    ...(window ? ["--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"] : []),
   ], { headed: window });
   browsers.push(chrome);
   const player = await attachPage(chrome.page, url, { patternCore });
@@ -1217,6 +1222,13 @@ async function blockedSoundCheck(url) {
 async function measure(url) {
   const player = await openPlayer(url, { window: headed });
   const { page } = player;
+  // A headed window can open behind another one; Chrome then treats the page as
+  // hidden and suspends audio, so the run collects no reports. Bring it forward
+  // and prove the page is visible before sampling.
+  if (headed) await page.send("Page.bringToFront");
+  await check("the measurement page is visible", async () => {
+    assert.equal(await page.evaluate("document.visibilityState"), "visible");
+  });
   await player.play(fixtures.input, "a78");
   await player.click("#mute"); // the fixture plays a constant tone; keep it silent
   await delay(3000);
