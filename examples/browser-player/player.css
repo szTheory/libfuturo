@@ -1,8 +1,18 @@
 :root {
   color-scheme: dark;
   font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  background: #101820;
-  color: #f5f7fa;
+  --bg: #101820;
+  --surface: #1d2b35;
+  --surface-raised: #263843;
+  --surface-hover: #344a57;
+  --ink: #f5f7fa;
+  --muted: #b7c3cc;
+  --border: #8797a3;
+  --accent: #ffd166;
+  --danger: #ff8a80;
+  --screen: #05090c;
+  background: var(--bg);
+  color: var(--ink);
 }
 
 * { box-sizing: border-box; }
@@ -19,15 +29,15 @@ body {
 h1 { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 600; }
 p { margin: 0; }
 
-.toolbar, #status, .panel { background: #1d2b35; padding: 8px; }
+.toolbar, #status, .panel { background: var(--surface); padding: 8px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 /* A cluster wraps as a unit, so no control is orphaned on its own row. */
 .cluster { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .cluster[hidden] { display: none; }
 .label { font-weight: 600; }
 #status { overflow-wrap: anywhere; }
-#status.error { color: #ff8a80; }
-#high-score { color: #b7c3cc; }
+#status.error { color: var(--danger); }
+#high-score { color: var(--muted); }
 #high-score[hidden] { display: none; }
 
 .panel { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
@@ -50,9 +60,9 @@ p { margin: 0; }
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  border: 1px solid #8797a3;
+  border: 1px solid var(--border);
   border-radius: 4px;
-  background: #263843;
+  background: var(--surface-raised);
   padding: 8px;
 }
 #pending p { flex: 1 1 100%; }
@@ -65,30 +75,30 @@ p { margin: 0; }
   align-items: center;
   min-height: 44px;
   padding: 8px 16px;
-  border: 1px solid #8797a3;
+  border: 1px solid var(--border);
   border-radius: 4px;
-  background: #263843;
+  background: var(--surface-raised);
   color: inherit;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
-.button:hover { background: #344a57; }
-.button[aria-pressed="true"] { background: #344a57; box-shadow: inset 0 0 0 2px #f5f7fa; }
-.button.primary { background: #ffd166; border-color: #ffd166; color: #101820; }
-.button.danger { background: #ff8a80; border-color: #ff8a80; color: #101820; }
-.button:disabled { background: transparent; border-style: dashed; color: #b7c3cc; cursor: default; }
+.button:hover { background: var(--surface-hover); }
+.button[aria-pressed="true"] { background: var(--surface-hover); box-shadow: inset 0 0 0 2px var(--ink); }
+.button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.button.danger { background: var(--danger); border-color: var(--danger); color: var(--bg); }
+.button:disabled { background: transparent; border-style: dashed; color: var(--muted); cursor: default; }
 .button[hidden] { display: none; }
 
 select.button { padding: 8px 12px; }
-#savekey { width: 20px; height: 20px; margin: 0; }
+#savekey { width: 24px; height: 24px; margin: 0; }
 #savekey-group label { display: inline-flex; align-items: center; min-height: 44px; }
 /* The Region and SaveKey hints sit under their controls, and the pair wraps as
    one unit, so SaveKey is never orphaned on a row of its own. */
 #region-group, #savekey-group { flex-direction: column; align-items: flex-start; }
 
 :focus-visible, #file:focus-visible + label {
-  outline: 3px solid #ffd166;
+  outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
 
@@ -98,12 +108,14 @@ select.button { padding: 8px 12px; }
   flex: 1;
   align-items: center;
   justify-content: center;
+  /* 6px padding leaves room for the 3px focus ring and its 3px offset. */
+  padding: 6px;
   /* sizeScreen() sets a per-system minimum that never exceeds the viewport */
   min-width: 0;
-  min-height: 244px;
+  min-height: 242px;
   overflow: hidden;
   contain: size; /* the canvas must not size the box it is fitted to */
-  background: #05090c;
+  background: var(--screen);
 }
 .hint {
   position: absolute;
@@ -113,14 +125,14 @@ select.button { padding: 8px 12px; }
   justify-content: center;
   margin: 0;
   padding: 16px;
-  color: #b7c3cc;
+  color: var(--muted);
   text-align: center;
 }
 .hint[hidden] { display: none; }
 canvas { display: block; flex: none; }
 canvas.empty { visibility: hidden; } /* the dark box, until a game is loaded */
 
-.help, footer, .meta { font-size: 14px; color: #b7c3cc; }
+.help, footer, .meta { font-size: 14px; color: var(--muted); }
 a { color: inherit; }
 
 /* 8px padding below 360px keeps the 3px focus ring visible at 320px. */

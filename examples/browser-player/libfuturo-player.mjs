@@ -76,6 +76,9 @@ export const SYSTEMS = {
 // read and the magic check are skipped.
 SYSTEMS.bin = { ...SYSTEMS.a78, headerless: true, magic: null };
 const STICK = 0.5; // how far the left stick moves before it counts
+// The two 7800 difficulty switches are physical settings, not game state: they
+// keep their position across a cartridge load or region/SaveKey reload.
+const DIFFICULTY_MASK = (1 << 19) | (1 << 20);
 const LF_UNSUPPORTED = 2;
 const LF_LIMIT_EXCEEDED = 3;
 const LF_BUFFER_TOO_SMALL = 4;
@@ -1272,7 +1275,7 @@ export function createPlayer(canvas, {
     stopLoop();
     game = null;
     resetFrames = 0;
-    pendingButtons = 0;
+    pendingButtons &= DIFFICULTY_MASK;
     region = null;
     regionSource = null;
     saveDevice = null;

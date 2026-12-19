@@ -36,7 +36,7 @@
       <div id="region-group" class="cluster" hidden>
         <div class="cluster">
           <label for="region" class="label">Region</label>
-          <select id="region" class="button" disabled>
+          <select id="region" class="button" aria-describedby="region-hint" disabled>
             <option value="auto">Auto</option>
             <option value="ntsc">NTSC</option>
             <option value="pal">PAL</option>
@@ -46,7 +46,7 @@
       </div>
       <div id="savekey-group" class="cluster" hidden>
         <div class="cluster">
-          <input type="checkbox" id="savekey" disabled>
+          <input type="checkbox" id="savekey" aria-describedby="savekey-hint" disabled>
           <label for="savekey" class="label">SaveKey</label>
         </div>
         <span id="savekey-hint" class="meta"></span>

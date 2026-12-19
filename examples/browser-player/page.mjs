@@ -80,6 +80,7 @@ let fileName = ""; // the export download name only; never displayed
 let systemName = "a78"; // until a loaded game says otherwise
 let regionName = "ntsc"; // the loaded game's region, for the screen minimum
 let latest = { state: "idle", muted: false };
+let reloading = false; // keeps the Reloading copy visible until the load settles
 let player = null;
 let historyKey = null;
 
@@ -111,6 +112,7 @@ function showError(text) {
 }
 
 function showReloading() {
+  reloading = true;
   status.textContent = "Reloading game...";
   status.setAttribute("role", "status");
   status.classList.remove("error");
@@ -130,7 +132,7 @@ function saveText(update) {
       SAVE_STATE_COPY[update.saveState]) {
     return SAVE_STATE_COPY[update.saveState];
   }
-  if (update.saveStatus === "saving") return "Saving…";
+  if (update.saveStatus === "saving") return "Saving...";
   if (update.saveNotice) return update.saveNotice;
   if (update.saveStatus === "saved") return "Saved";
   if (update.saveStatus === "error") return "Couldn't save";
@@ -144,7 +146,8 @@ function saveReady(update) {
   return loaded && (update.saveState === "fresh" || update.saveState === "restored");
 }
 
-const hasStoredSave = update => STORED_SAVE_STATES.has(update.saveState);
+const hasStoredSave = update => STORED_SAVE_STATES.has(update.saveState) ||
+  (update.saveState === "fresh" && update.saveStatus === "saved");
 
 function systemLabel() {
   return systemName === "nes" ? "NES" : "Atari 7800";
@@ -373,9 +376,11 @@ function show(update) {
   const a78 = systemName === "a78";
 
   if (state === "error") {
+    reloading = false;
     showError(message(update));
   } else {
-    status.textContent = message(update);
+    status.textContent = loading && reloading ? "Reloading game..." : message(update);
+    if (!loading) reloading = false;
     status.setAttribute("role", "status");
     status.classList.remove("error");
   }
@@ -419,6 +424,8 @@ function show(update) {
     if (update.saveKey === "declared") saveKeyHint.textContent = "Declared by the cartridge.";
     else if (update.saveDevice === "hsc") {
       saveKeyHint.textContent = "This cartridge uses a high-score device.";
+    } else if (update.saveKey === "attached") {
+      saveKeyHint.textContent = "SaveKey is on for this game.";
     } else {
       saveKeyHint.textContent =
         "Off by default. Turn on for games that save but do not declare it.";
@@ -426,8 +433,9 @@ function show(update) {
   }
 
   highScoreNote.hidden = update.highScore !== "unsupported";
-  highScoreNote.textContent =
-    update.highScore === "unsupported" ? "High scores are not saved for this game." : "";
+  highScoreNote.textContent = update.highScore === "unsupported"
+    ? "High scores are not saved for this game."
+    : update.highScore === "saved" ? "High scores are saved." : "";
 
   if (update.region) {
     // The selector starts on Auto; a header choice shows Auto with its hint.
@@ -594,12 +602,12 @@ try {
       return;
     }
     askImport(bytes);
-    canvas.focus();
   });
-  // Every control but Sharp pixels hands the keys back to the game.
-  const control = (button, act) => button.addEventListener("click", () => {
+  // Every control but Sharp pixels and the prompt openers hands the keys back
+  // to the game. A prompt keeps focus on its own first action.
+  const control = (button, act, { focus = true } = {}) => button.addEventListener("click", () => {
     act();
-    canvas.focus();
+    if (focus) canvas.focus();
   });
   control(buttons.pause, () => {
     // A 7800 Pause is the momentary console switch below, not a host pause.
@@ -617,7 +625,7 @@ try {
   });
   control(exportButton, exportSave);
   control(importButton, () => importFile.click());
-  control(deleteButton, askDelete);
+  control(deleteButton, askDelete, { focus: false });
   holdSwitch(buttons.pause, "pause");
   holdSwitch(buttons.select, "select");
   toggleDifficulty(buttons.leftDifficulty, "left", "Left");
@@ -674,9 +682,10 @@ try {
       setTimeout(() => player.setSwitch("pause", false), PULSE_MS);
     }
   });
-  // Escape cancels an open pending prompt.
-  pending.addEventListener("keydown", event => {
-    if (event.key !== "Escape") return;
+  // Escape cancels an open pending prompt. Bound on the window because focus
+  // moves to the prompt's first action, not to the prompt container.
+  window.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || pending.hidden) return;
     const cancel = pending.querySelector('[data-action="cancel"]');
     if (!cancel) return;
     event.preventDefault();
