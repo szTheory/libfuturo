@@ -78,6 +78,10 @@ async function writeAsset(request, response, root, name, contentType) {
 
     const stream = handle.createReadStream({ autoClose: true });
     stream.on("error", () => response.destroy());
+    // A client that aborts (a page reload or a closed tab) ends the response
+    // without ending the source stream; destroy it so autoClose releases the
+    // descriptor instead of leaving it for garbage collection.
+    response.on("close", () => stream.destroy());
     stream.pipe(response);
   } catch {
     if (handle) {

@@ -11,29 +11,60 @@
 <body>
   <h1>LibFuturo Player</h1>
   <div class="toolbar">
-    <input id="file" type="file" accept=".nes,.a78">
+    <input id="file" type="file" accept=".nes,.a78,.bin">
     <label for="file" class="button primary">Choose game file</label>
-    <button id="pause" type="button" class="button" disabled>Pause</button>
-    <button id="reset" type="button" class="button" disabled>Reset game</button>
-    <button id="mute" type="button" class="button" disabled>Mute</button>
-    <button id="sharp" type="button" class="button" aria-pressed="false">Sharp pixels</button>
-    <button id="fullscreen" type="button" class="button">Full screen</button>
+    <div class="cluster">
+      <button id="mute" type="button" class="button" disabled>Mute</button>
+      <button id="sharp" type="button" class="button" aria-pressed="false" disabled>Sharp pixels</button>
+      <button id="fullscreen" type="button" class="button" disabled>Full screen</button>
+    </div>
     <button id="sound" type="button" class="button primary" hidden>Turn on sound</button>
   </div>
-  <p id="status" role="status" aria-live="polite">No game loaded. Choose a .nes or .a78 file to play.</p>
-  <p id="save" role="status" aria-live="polite"></p>
+  <div class="toolbar" role="group" aria-label="Console controls">
+    <div class="cluster">
+      <button id="pause" type="button" class="button" disabled>Pause</button>
+      <button id="reset" type="button" class="button" disabled>Reset</button>
+    </div>
+    <div id="select-group" class="cluster" hidden>
+      <button id="select" type="button" class="button" disabled>Select</button>
+    </div>
+    <div id="difficulty-group" class="cluster" hidden>
+      <button id="left-difficulty" type="button" class="button" aria-pressed="false" disabled>Left difficulty B</button>
+      <button id="right-difficulty" type="button" class="button" aria-pressed="false" disabled>Right difficulty B</button>
+    </div>
+    <div id="region-group" class="cluster" hidden>
+      <label for="region" class="label">Region</label>
+      <select id="region" class="button" disabled>
+        <option value="auto">Auto</option>
+        <option value="ntsc">NTSC</option>
+        <option value="pal">PAL</option>
+      </select>
+      <span id="region-hint" class="meta"></span>
+    </div>
+    <div id="savekey-group" class="cluster" hidden>
+      <input type="checkbox" id="savekey" disabled>
+      <label for="savekey" class="label">SaveKey</label>
+      <span id="savekey-hint" class="meta"></span>
+    </div>
+  </div>
+  <p id="status" role="status" aria-live="polite">No game loaded. Choose a .nes, .a78 or .bin file to play.</p>
+  <p id="high-score" class="meta" hidden></p>
   <div class="screen">
+    <p id="hint" class="hint">Choose a game file to start.</p>
     <canvas id="screen" class="empty" width="320" height="242" tabindex="0" aria-label="Game screen"></canvas>
   </div>
-  <p class="help">Arrows move. Z or Space: the first button. X: the second button. Enter: Start (NES) or Reset (Atari 7800). Right Shift: Select. A standard game controller also works.</p>
-  <div class="toolbar savebar">
-    <button id="export" type="button" class="button" disabled>Export save</button>
-    <button id="import" type="button" class="button" disabled>Import .sav</button>
-    <input id="import-file" type="file" accept=".sav" hidden>
-    <button id="delete-save" type="button" class="button" disabled>Delete stored save</button>
+  <p class="help">Choose a game file. Arrows move. Z or Space: the first button. X: the second button. Enter: Start (NES) or Reset (Atari 7800). Right Shift: Select. P: Pause. A standard game controller also works.</p>
+  <div id="save-panel" class="panel" hidden>
+    <p id="save" role="status" aria-live="polite"></p>
+    <div class="toolbar savebar">
+      <button id="export" type="button" class="button" disabled>Export save</button>
+      <button id="import" type="button" class="button" disabled>Import .sav</button>
+      <input id="import-file" type="file" accept=".sav" hidden>
+      <button id="delete-save" type="button" class="button" disabled>Delete stored save</button>
+    </div>
+    <div id="history" hidden></div>
   </div>
-  <div id="history" hidden></div>
   <div id="pending" role="alert" hidden></div>
-  <footer>Progress is saved for games with a battery save. Storage is best effort and the browser can clear it; only the last moment can be lost if the page closes suddenly. <a href="NOTICE-palette.md">Licence notices</a></footer>
+  <footer>Progress is saved for games with a battery save or SaveKey. Storage is best effort and the browser can clear it; only the last moment can be lost if the page closes suddenly. <a href="NOTICE-palette.md">Licence notices</a></footer>
 </body>
 </html>

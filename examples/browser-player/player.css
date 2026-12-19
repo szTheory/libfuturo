@@ -19,14 +19,24 @@ body {
 h1 { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 600; }
 p { margin: 0; }
 
-.toolbar, #status, #save, #history { background: #1d2b35; padding: 8px; }
-.toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+.toolbar, #status, .panel { background: #1d2b35; padding: 8px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* A cluster wraps as a unit, so no control is orphaned on its own row. */
+.cluster { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cluster[hidden] { display: none; }
+.label { font-weight: 600; }
 #status { overflow-wrap: anywhere; }
 #status.error { color: #ff8a80; }
+#high-score { color: #b7c3cc; }
+#high-score[hidden] { display: none; }
+
+.panel { display: flex; flex-direction: column; gap: 8px; }
+.panel[hidden] { display: none; }
+#save, #history { background: transparent; padding: 0; }
 #save { overflow-wrap: anywhere; }
 #save:empty { display: none; }
 
-#history h2 { margin: 0 0 8px; font-size: 16px; line-height: 1.2; }
+#history h2 { margin: 0 0 8px; font-size: 20px; line-height: 1.2; font-weight: 600; }
 #history ul {
   display: flex;
   flex-direction: column;
@@ -66,8 +76,13 @@ p { margin: 0; }
 .button:hover { background: #344a57; }
 .button[aria-pressed="true"] { background: #344a57; box-shadow: inset 0 0 0 2px #f5f7fa; }
 .button.primary { background: #ffd166; border-color: #ffd166; color: #101820; }
+.button.danger { background: #ff8a80; border-color: #ff8a80; color: #101820; }
 .button:disabled { background: transparent; border-style: dashed; color: #b7c3cc; cursor: default; }
 .button[hidden] { display: none; }
+
+select.button { padding: 8px 12px; }
+#savekey { width: 20px; height: 20px; margin: 0; }
+#savekey-group label { display: inline-flex; align-items: center; min-height: 44px; }
 
 :focus-visible, #file:focus-visible + label {
   outline: 3px solid #ffd166;
@@ -75,6 +90,7 @@ p { margin: 0; }
 }
 
 .screen {
+  position: relative;
   display: flex;
   flex: 1;
   align-items: center;
@@ -86,8 +102,26 @@ p { margin: 0; }
   contain: size; /* the canvas must not size the box it is fitted to */
   background: #05090c;
 }
+.hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 16px;
+  color: #b7c3cc;
+  text-align: center;
+}
+.hint[hidden] { display: none; }
 canvas { display: block; flex: none; }
 canvas.empty { visibility: hidden; } /* the dark box, until a game is loaded */
 
-.help, footer { font-size: 14px; color: #b7c3cc; }
+.help, footer, .meta { font-size: 14px; color: #b7c3cc; }
 a { color: inherit; }
+
+/* 8px padding below 360px keeps the 3px focus ring visible at 320px. */
+@media (max-width: 359px) {
+  body { padding: 8px; }
+  .hint { padding: 8px; }
+}
