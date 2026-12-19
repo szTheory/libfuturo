@@ -243,7 +243,7 @@ async function attachPage(page, url, { patternCore = false } = {}) {
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: OBSERVE });
   await page.send("Page.navigate", { url });
   await waitFor(() => page.evaluate(
-    "document.readyState === 'complete' && !!document.querySelector('#file')"), "the page");
+    "document.readyState === 'complete' && document.documentElement.dataset.player === 'ready'"), "the page");
   return pageApi(page, errors);
 }
 
@@ -794,7 +794,7 @@ async function saveJourneys(url) {
       assert.ok(before.firstByte > 0);
       await player.page.send("Page.reload");
       await waitFor(() => player.page.evaluate(
-        "document.readyState === 'complete' && !!document.querySelector('#file')"), "the reloaded page");
+        "document.readyState === 'complete' && document.documentElement.dataset.player === 'ready'"), "the reloaded page");
       await player.play(fixtures.battery, "nes");
       await player.saveSays("Saved");
       const after = (await readSaves(player.page))[0];
@@ -1000,7 +1000,7 @@ async function saveJourneys(url) {
       })()`);
       await player.page.send("Page.reload");
       await waitFor(() => player.page.evaluate(
-        "document.readyState === 'complete' && !!document.querySelector('#file')"), "the reloaded page");
+        "document.readyState === 'complete' && document.documentElement.dataset.player === 'ready'"), "the reloaded page");
       await player.play(fixtures.battery, "nes");
       await player.saveContains("damaged or incompatible");
       assert.equal(await player.page.evaluate("document.querySelector('#export').disabled"), true);
@@ -1011,7 +1011,7 @@ async function saveJourneys(url) {
 
       await player.page.send("Page.reload");
       await waitFor(() => player.page.evaluate(
-        "document.readyState === 'complete' && !!document.querySelector('#file')"), "the reloaded page");
+        "document.readyState === 'complete' && document.documentElement.dataset.player === 'ready'"), "the reloaded page");
       await player.play(fixtures.battery, "nes");
       await player.saveContains("damaged or incompatible");
       const after = (await readSaves(player.page, { full: true }))[0];
@@ -1033,7 +1033,7 @@ async function saveJourneys(url) {
       await player.page.evaluate("window.dispatchEvent(new Event('pagehide')), true");
       await player.page.send("Page.reload");
       await waitFor(() => player.page.evaluate(
-        "document.readyState === 'complete' && !!document.querySelector('#file')"), "the reloaded page");
+        "document.readyState === 'complete' && document.documentElement.dataset.player === 'ready'"), "the reloaded page");
       await player.play(fixtures.battery, "nes");
       await player.saveSays("Saved");
       const after = (await readSaves(player.page))[0];
@@ -1088,7 +1088,7 @@ async function saveJourneys(url) {
       assert.equal(before.extentBytes, 32768);
       await player.page.send("Page.reload");
       await waitFor(() => player.page.evaluate(
-        "document.readyState === 'complete' && !!document.querySelector('#file')"), "the reloaded page");
+        "document.readyState === 'complete' && document.documentElement.dataset.player === 'ready'"), "the reloaded page");
       await player.play(fixtures.saveKeyOnly, "a78");
       await player.saveContains("Restored your saved game.");
       // The second run's own commit is what advances the payload.
@@ -1171,7 +1171,7 @@ async function releaseCheck() {
       const before = (await readSaves(player.page, { full: true }))[0];
       await player.page.send("Page.reload");
       await waitFor(() => player.page.evaluate(
-        "document.readyState === 'complete' && !!document.querySelector('#file')"),
+        "document.readyState === 'complete' && document.documentElement.dataset.player === 'ready'"),
         "the reloaded release page");
       await player.play(fixtures.saveKeyOnly, "a78");
       await player.saveContains("Restored your saved game.");

@@ -61,6 +61,8 @@ async function boot() {
   } catch {
     fail();
   }
+  // A test or host can wait for the page wiring without polling the controls.
+  document.documentElement.dataset.player = "ready";
 }
 
 void boot();
