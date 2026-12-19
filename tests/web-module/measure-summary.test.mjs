@@ -73,7 +73,10 @@ test("writeSummary writes valid JSON ending in a newline", async () => {
   }
 });
 
-test("parseArgs accepts the flags and rejects bad input", () => {
+test("parseArgs accepts the documented forms and rejects bad input", () => {
+  // Both documented forms measure; --headed alone is the documented shortcut.
+  assert.deepEqual(parseArgs(["--measure"]),
+    { headed: false, measuring: true, jsonPath: undefined });
   assert.deepEqual(parseArgs(["--headed"]),
     { headed: true, measuring: true, jsonPath: undefined });
   assert.deepEqual(parseArgs(["--measure", "--json", "out.json"]),
@@ -90,5 +93,6 @@ test("the CLI exits 2 with a usage line on a bad flag", () => {
   const cli = fileURLToPath(new URL("./smoke.mjs", import.meta.url));
   assert.throws(
     () => execFileSync(process.execPath, [cli, "--bogus"], { stdio: "pipe" }),
-    error => error.status === 2 && /Usage:/.test(String(error.stderr)));
+    error => error.status === 2
+      && /Usage:.*--headed implies --measure/.test(String(error.stderr)));
 });

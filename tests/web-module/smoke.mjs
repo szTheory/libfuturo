@@ -2,11 +2,14 @@
 // End to end: run the one command as a person would (the opener is a stub), then
 // drive the served page in Chrome. Run scripts and Chrome belong to this process.
 //   node tests/web-module/smoke.mjs                     headless, every check
-//   node tests/web-module/smoke.mjs --headed --measure  OPENS A CHROME WINDOW for
-//                                   a 30 s speed and underrun measurement
+//   node tests/web-module/smoke.mjs --measure [--headed]
+//                                   a 30 s speed and underrun measurement;
+//                                   --headed opens a Chrome window, and either
+//                                   flag implies measuring on its own
 //   node tests/web-module/smoke.mjs --measure           the same code without a
 //                                   window; it does not count as the measurement
-//   ... --json PATH                 also write the measurement summary as JSON
+//   ... --json PATH                 also write the measurement summary as JSON;
+//                                   requires --measure or --headed
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -25,7 +28,9 @@ let options;
 try {
   options = parseArgs(process.argv.slice(2));
 } catch (error) {
-  console.error(error.message + "\nUsage: node tests/web-module/smoke.mjs [[--headed] --measure] [--json PATH]");
+  console.error(error.message
+    + "\nUsage: node tests/web-module/smoke.mjs [--measure [--headed]] [--json PATH]"
+    + " (--headed implies --measure)");
   process.exit(2);
 }
 const { headed, measuring, jsonPath } = options;
