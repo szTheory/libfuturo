@@ -18,7 +18,7 @@ const TYPES = new Map([
 ]);
 
 // Served under their fixed source names; every other module is digest-renamed.
-const FIXED_SOURCES = ["index.html", "spike-main.mjs"];
+const FIXED_SOURCES = ["index.html", "spike-main.mjs", "probes.html", "probes-main.mjs"];
 
 function sha256Of(file) {
   return createHash("sha256").update(readFileSync(file)).digest("hex");

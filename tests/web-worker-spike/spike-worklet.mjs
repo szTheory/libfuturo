@@ -99,6 +99,21 @@ if (typeof registerProcessor === "function") {
       this.quanta = 0;
       this.port.onmessage = ({ data }) => {
         if (!data || typeof data !== "object") return;
+        // Positive route A: a new port arrives through the node port; answer on
+        // the new port so the page receives it on the other end.
+        if (data.takePort) {
+          const takePort = data.takePort;
+          takePort.onmessage = () => {};
+          takePort.start();
+          takePort.postMessage({ type: "port-ok", route: "into-worklet" });
+          return;
+        }
+        // Positive route B: the worker posted on the transferred node port;
+        // echo so the worker can report the round trip to the page.
+        if (data.type === "port-ok" && data.route === "to-worker") {
+          this.port.postMessage({ type: "port-ok", route: "to-worker", seen: true });
+          return;
+        }
         if (Number.isInteger(data.seq) && Number.isFinite(data.t0Date) &&
             ArrayBuffer.isView(data.samples)) {
           // Echo before the copy so the tail covers the message hop only.

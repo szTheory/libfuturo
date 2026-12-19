@@ -4,6 +4,7 @@
 // port-transfer and Emscripten-glue questions. Both run headless and open no
 // window. The six-rate gate is a later plan.
 import { mkdir, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -138,8 +139,72 @@ async function runWiring(options) {
   }
 }
 
-async function runProbes() {
-  throw new Error("--probes is not implemented in Plan 18-01 Task 1");
+async function runProbes(options) {
+  const glue = join(REPO_ROOT, "build/browser-player/dist/libfuturo-a7800.mjs");
+  const wasm = join(REPO_ROOT, "build/browser-player/dist/libfuturo-a7800.wasm");
+  if (!existsSync(glue) || !existsSync(wasm)) {
+    throw new Error(`the built glue is missing; build it first (Phase 17): ${glue}`);
+  }
+  const { server, port } = await createSpikeServer({ root: SPIKE_ROOT, extraAssets: { glue, wasm } });
+  const url = `http://127.0.0.1:${port}/probes.html`;
+  let chrome;
+  try {
+    chrome = await launchChrome(["--autoplay-policy=no-user-gesture-required"], { headed: false });
+    const page = chrome.page;
+    const consoleErrors = watchConsole(page);
+    await page.send("Runtime.enable");
+    await page.send("Log.enable");
+    await page.send("Page.enable");
+    await page.send("Page.navigate", { url });
+    await waitFor(
+      () => page.evaluate("Boolean(window.__probe && window.__probe.done)"),
+      "the probes to finish", 60000);
+
+    const probe = await page.evaluate(`(() => {
+      const p = window.__probe;
+      if (!p) return null;
+      return { port: p.port, glue: p.glue, errors: p.errors, done: p.done };
+    })()`);
+    if (!probe) throw new Error("the page exposed no window.__probe");
+
+    const failures = [];
+    if (probe.port.negative?.name !== "DataCloneError") {
+      failures.push(`negative control: ${JSON.stringify(probe.port.negative)}`);
+    }
+    if (probe.port.intoWorklet !== true) failures.push("a port transferred into the worklet failed");
+    if (probe.port.toWorker !== true) failures.push("the node port transferred to a worker failed");
+    if (probe.glue.created !== 0) failures.push(`glue _lfweb_create returned ${probe.glue.created}`);
+    if (typeof probe.glue.coreId !== "string" || probe.glue.coreId.length === 0) {
+      failures.push("the glue reported an empty coreId");
+    }
+    if (probe.errors.length !== 0) failures.push(`probe errors: ${probe.errors.join("; ")}`);
+    if (consoleErrors.length !== 0) failures.push(`console errors: ${consoleErrors.join("; ")}`);
+
+    const record = {
+      command: "probes",
+      recordedAt: new Date().toISOString(),
+      port: probe.port,
+      glue: probe.glue,
+      errors: probe.errors,
+      consoleErrors,
+      pass: failures.length === 0,
+      failures,
+    };
+    await writeRecord(DEFAULT_PROBES_JSON, record);
+    if (options.jsonPath) await writeRecord(options.jsonPath, record);
+    process.stdout.write(`${JSON.stringify(record, null, 2)}\n`);
+    if (failures.length !== 0) process.exitCode = 1;
+  } finally {
+    if (chrome) {
+      try {
+        await chrome.page.evaluate("window.__probeStop && window.__probeStop()");
+      } catch {
+        // The page may already be gone.
+      }
+      await chrome.close();
+    }
+    await new Promise(resolveClose => server.close(resolveClose));
+  }
 }
 
 async function run() {

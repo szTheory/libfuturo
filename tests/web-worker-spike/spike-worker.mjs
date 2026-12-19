@@ -109,11 +109,49 @@ function finish() {
   post({ type: "done", session });
 }
 
+// Positive route B: the node port is transferred here. Post one message on it
+// (the worklet receives it on the entangled end), then forward the worklet's
+// echo to the page.
+function portProbe(data) {
+  const probePort = data.port;
+  if (!probePort || typeof probePort.postMessage !== "function") {
+    throw new Error("port-probe needs a transferred port");
+  }
+  probePort.onmessage = ({ data: message }) => {
+    if (message && message.type === "port-ok" && message.route === "to-worker") {
+      post({ type: "port-probe", route: "to-worker", ok: true });
+    }
+  };
+  probePort.start();
+  probePort.postMessage({ type: "port-ok", route: "to-worker" });
+}
+
+// Glue probe: instantiate the existing built glue with an absolute wasm URL and
+// call _lfweb_create(). It loads no cartridge, media or frame advance; it only
+// answers whether the glue instantiates in a module worker.
+async function glueProbe(data) {
+  if (typeof data.glueUrl !== "string" || typeof data.wasmUrl !== "string") {
+    throw new Error("glue-probe needs glueUrl and wasmUrl");
+  }
+  const module = await import(data.glueUrl);
+  const instance = await module.default({
+    locateFile: path => (path.endsWith(".wasm") ? data.wasmUrl : path),
+    noInitialRun: true,
+  });
+  const created = instance._lfweb_create();
+  const coreId = instance.UTF8ToString(instance._lfweb_core_id());
+  const version = typeof instance._lfweb_core_version === "function"
+    ? instance.UTF8ToString(instance._lfweb_core_version()) : null;
+  post({ type: "glue", created, coreId, version });
+}
+
 self.onmessage = async ({ data }) => {
   if (!data || typeof data.type !== "string") return;
   try {
     if (data.type === "start") await start(data);
     else if (data.type === "stop") finish();
+    else if (data.type === "port-probe") portProbe(data);
+    else if (data.type === "glue-probe") await glueProbe(data);
   } catch (error) {
     post({ type: "error", session: data.session ?? session, message: error?.message ?? String(error) });
   }
