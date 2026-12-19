@@ -31,7 +31,10 @@ typedef enum lf_muhtari_configuration {
   LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC = 1,
   LF_MUHTARI_CONFIGURATION_PAL_JOYSTICK_DEFAULT = 2,
   /* API 8 NTSC only: two-button ProLine pads and the console switches. */
-  LF_MUHTARI_CONFIGURATION_PROLINE = 3
+  LF_MUHTARI_CONFIGURATION_PROLINE = 3,
+  /* API 8 play configurations: automatic ports and all console switches. */
+  LF_MUHTARI_CONFIGURATION_PLAY = 4,
+  LF_MUHTARI_CONFIGURATION_PLAY_SAVEKEY = 5
 } lf_muhtari_configuration;
 
 #if !defined(LF_WEB_BUILD) || defined(LF_HAS_NESTURBATOR)

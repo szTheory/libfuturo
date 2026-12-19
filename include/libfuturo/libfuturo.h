@@ -78,6 +78,10 @@ typedef struct lf_create_options {
 /* Console-switch input supported by the API 7 `muhtari-ntsc-v1` profile. */
 #define LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_RESET UINT32_C(0x00010000)
 #define LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT UINT32_C(0x00020000)
+/* Console-switch input supported only by the API 8 play configurations. */
+#define LF_MUHTARI_PLAY_INPUT_CONSOLE_PAUSE UINT32_C(0x00040000)
+#define LF_MUHTARI_PLAY_INPUT_CONSOLE_LEFT_DIFFICULTY_A UINT32_C(0x00080000)
+#define LF_MUHTARI_PLAY_INPUT_CONSOLE_RIGHT_DIFFICULTY_A UINT32_C(0x00100000)
 
 typedef struct lf_input {
   size_t struct_size;
@@ -90,8 +94,11 @@ typedef struct lf_input {
      directions, bit 16 for the global console Reset switch, and bit 17 for
      the global console Select switch. API 8's separate muhtari-ntsc-v2
      profile uses the same bits only in its muhtari-ntsc-proline
-     configuration; its other configurations do not use Button 2 or bits
-     16-17. */
+     configuration; its muhtari-ntsc-play and muhtari-pal-play
+     configurations (and their -savekey forms) use port-0 bits 0, 1 and 4-7
+     and bits 16 Reset, 17 Select, 18 Pause, 19 left difficulty A and 20
+     right difficulty A. Its other configurations do not use Button 2 or
+     bits 16-20. */
   uint32_t buttons;
 } lf_input;
 

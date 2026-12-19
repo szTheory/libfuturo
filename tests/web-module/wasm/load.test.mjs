@@ -131,3 +131,49 @@ test("bad cartridges are refused and a good one then loads", async () => {
   assert.equal(core.load(good), OK);
   core.run(0);
 });
+
+const NTSC_PLAY = { profile: "muhtari-ntsc-v2", configuration: "muhtari-ntsc-play" };
+const PAL_PLAY = { profile: "muhtari-pal-v1", configuration: "muhtari-pal-play" };
+
+test("a play configuration loads, advances, and reports the requested ids", async () => {
+  const core = await openCore(NTSC_PLAY);
+  assert.equal(core.load(await cartridge("input")), OK);
+  const samples = core.module._lfweb_advance(0);
+  assert.ok(samples >= 0, `advance returned ${samples}`);
+  const start = core.module._lfweb_video();
+  const width = core.module._lfweb_width();
+  const height = core.module._lfweb_height();
+  assert.equal(width, 320);
+  assert.equal(height, 242);
+  const picture = Buffer.from(
+    core.module.HEAPU8.slice(start, start + width * height * 4));
+  assert.equal(picture.length, 320 * 242 * 4);
+  assert.equal(picture[3], 0xFF, "the INDEX8 path writes an opaque alpha");
+  assert.equal(core.module.UTF8ToString(core.module._lfweb_profile_id()),
+    "muhtari-ntsc-v2");
+  assert.equal(core.module.UTF8ToString(core.module._lfweb_configuration_id()),
+    "muhtari-ntsc-play");
+});
+
+test("a PAL play configuration presents the PAL geometry and audio bound", async () => {
+  const core = await openCore(PAL_PLAY);
+  assert.equal(core.module._lfweb_width(), 320);
+  assert.equal(core.module._lfweb_height(), 292);
+  assert.equal(core.module._lfweb_fps_num(), 3546894);
+  assert.equal(core.module._lfweb_fps_den(), 71051);
+  assert.equal(core.module._lfweb_par_num(), 1843750);
+  assert.equal(core.module._lfweb_par_den(), 1773447);
+  assert.equal(core.module._lfweb_audio_rate(), 48000);
+  assert.equal(core.load(await cartridge("input")), OK);
+  const samples = core.module._lfweb_advance(0);
+  assert.ok(samples >= 0, `advance returned ${samples}`);
+  assert.ok(samples <= 962, `samples ${samples}`);
+});
+
+test("a play configuration refuses an unsupported image and then loads a good one", async () => {
+  const core = await openCore(NTSC_PLAY);
+  // A 2 KiB image is a 2600-sized cartridge, which the core refuses.
+  assert.equal(core.load(new Uint8Array(2048)), UNSUPPORTED, "2600-sized image");
+  assert.equal(core.load(await cartridge("input")), OK);
+  core.run(0);
+});

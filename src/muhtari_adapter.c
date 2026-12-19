@@ -37,7 +37,9 @@
 #endif
 #define LF_MUHTARI_DIAGNOSTIC_INPUT_MASK UINT32_C(0x000000F1)
 #define LF_MUHTARI_PROLINE_INPUT_MASK UINT32_C(0x0003F3F3)
+#define LF_MUHTARI_PLAY_INPUT_MASK UINT32_C(0x001F00F3)
 #define LF_MUHTARI_BATTERY_EXTENT ((size_t)34816U)
+#define LF_MUHTARI_SAVEKEY_EXTENT ((size_t)32768U)
 #define LF_MUHTARI_BATTERY_LAYOUT_VERSION 1U
 /* API 8 pin. The core's state envelope starts with an 8-byte magic followed by
  * a little-endian u32 format, which depends on the loaded machine. */
@@ -100,6 +102,12 @@ static const char k_profile_id[] = "muhtari-ntsc-v2";
 static const char k_pal_profile_id[] = "muhtari-pal-v1";
 static const char k_pal_configuration_id[] = "muhtari-pal-joystick-default";
 static const char k_proline_configuration_id[] = "muhtari-ntsc-proline";
+static const char k_ntsc_play_configuration_id[] = "muhtari-ntsc-play";
+static const char k_pal_play_configuration_id[] = "muhtari-pal-play";
+static const char k_ntsc_play_savekey_configuration_id[] =
+    "muhtari-ntsc-play-savekey";
+static const char k_pal_play_savekey_configuration_id[] =
+    "muhtari-pal-play-savekey";
 #else
 static const char k_profile_id[] = "muhtari-ntsc-v1";
 #endif
@@ -227,6 +235,14 @@ lf_status lf_muhtari_resolve_configuration(
       *out = LF_MUHTARI_CONFIGURATION_PAL_JOYSTICK_DEFAULT;
       return LF_OK;
     }
+    if (strcmp(configuration_id, k_pal_play_configuration_id) == 0) {
+      *out = LF_MUHTARI_CONFIGURATION_PLAY;
+      return LF_OK;
+    }
+    if (strcmp(configuration_id, k_pal_play_savekey_configuration_id) == 0) {
+      *out = LF_MUHTARI_CONFIGURATION_PLAY_SAVEKEY;
+      return LF_OK;
+    }
 #endif
     return LF_UNSUPPORTED;
   }
@@ -244,18 +260,37 @@ lf_status lf_muhtari_resolve_configuration(
     *out = LF_MUHTARI_CONFIGURATION_PROLINE;
     return LF_OK;
   }
+  if (strcmp(configuration_id, k_ntsc_play_configuration_id) == 0) {
+    *out = LF_MUHTARI_CONFIGURATION_PLAY;
+    return LF_OK;
+  }
+  if (strcmp(configuration_id, k_ntsc_play_savekey_configuration_id) == 0) {
+    *out = LF_MUHTARI_CONFIGURATION_PLAY_SAVEKEY;
+    return LF_OK;
+  }
 #endif
   return LF_UNSUPPORTED;
 }
 
-static const char *configuration_id_for(
-    lf_muhtari_configuration configuration) {
+static const char *configuration_id_for(lf_muhtari_profile profile,
+                                        lf_muhtari_configuration configuration) {
   switch (configuration) {
     case LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC:
       return k_battery_configuration_id;
 #if LF_MUHTARI_API_REVISION == 8
     case LF_MUHTARI_CONFIGURATION_PROLINE:
       return k_proline_configuration_id;
+    case LF_MUHTARI_CONFIGURATION_PLAY:
+      return profile == LF_MUHTARI_PROFILE_PAL ? k_pal_play_configuration_id
+                                               : k_ntsc_play_configuration_id;
+    case LF_MUHTARI_CONFIGURATION_PLAY_SAVEKEY:
+      return profile == LF_MUHTARI_PROFILE_PAL
+                 ? k_pal_play_savekey_configuration_id
+                 : k_ntsc_play_savekey_configuration_id;
+#else
+    case LF_MUHTARI_CONFIGURATION_PLAY:
+    case LF_MUHTARI_CONFIGURATION_PLAY_SAVEKEY:
+      return k_configuration_id;
 #endif
     case LF_MUHTARI_CONFIGURATION_PAL_JOYSTICK_DEFAULT:
 #if LF_MUHTARI_API_REVISION == 8
@@ -276,6 +311,10 @@ static uint32_t muhtari_logical_input_mask(
   }
   if (configuration == LF_MUHTARI_CONFIGURATION_PROLINE) {
     return LF_MUHTARI_PROLINE_INPUT_MASK;
+  }
+  if (configuration == LF_MUHTARI_CONFIGURATION_PLAY ||
+      configuration == LF_MUHTARI_CONFIGURATION_PLAY_SAVEKEY) {
+    return LF_MUHTARI_PLAY_INPUT_MASK;
   }
 
   uint32_t input_mask = LF_MUHTARI_INPUT_MASK;
@@ -413,7 +452,7 @@ static void fill_profile(lf_profile *out, const muhtari_versions *versions,
       .max_audio_samples_per_call = profile_max_audio_samples(profile),
       .media_extent_bytes = 0U,
       .max_content_bytes = LF_MUHTARI_MAX_CONTENT_BYTES,
-      .effective_configuration_id = configuration_id_for(configuration),
+      .effective_configuration_id = configuration_id_for(profile, configuration),
       .frame_rate_numerator = is_pal ? 3546894U : 39375000U,
       .frame_rate_denominator = is_pal ? 71051U : 656711U,
       .pixel_aspect_numerator = is_pal ? 1843750U : 6U,
@@ -571,7 +610,9 @@ static void fill_load_result(const lf_muhtari_state *state,
   out->loaded = state != NULL && state->loaded != 0 ? 1U : 0U;
   out->content_size_bytes = out->loaded != 0U ? state->content_size_bytes : 0U;
   out->effective_configuration_id =
-      out->loaded != 0U ? configuration_id_for(state->configuration) : NULL;
+      out->loaded != 0U
+          ? configuration_id_for(state->profile, state->configuration)
+          : NULL;
 }
 
 lf_status lf_muhtari_load(lf_muhtari_state *state,
@@ -640,6 +681,13 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
                            LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC
                        ? MUHTARI_HSC_ON
                        : MUHTARI_HSC_OFF;
+#if LF_MUHTARI_API_REVISION == 8
+  if (configuration == LF_MUHTARI_CONFIGURATION_PLAY ||
+      configuration == LF_MUHTARI_CONFIGURATION_PLAY_SAVEKEY) {
+    /* Automatic ports and HSC: the header and the loaded battery decide. */
+    media.hsc_mode = MUHTARI_HSC_AUTO;
+  }
+#endif
   media.port[0] = MUHTARI_PORT_JOYSTICK;
 #if LF_MUHTARI_API_REVISION == 7
   if (configuration == LF_MUHTARI_CONFIGURATION_JOYSTICK_DEFAULT) {
@@ -656,6 +704,16 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
   }
 #endif
   media.expansion = MUHTARI_EXPANSION_OFF;
+#if LF_MUHTARI_API_REVISION == 8
+  if (configuration == LF_MUHTARI_CONFIGURATION_PLAY ||
+      configuration == LF_MUHTARI_CONFIGURATION_PLAY_SAVEKEY) {
+    /* 0 is automatic: the header and the loaded battery decide the device. */
+    media.port[0] = 0U;
+    media.port[1] = configuration == LF_MUHTARI_CONFIGURATION_PLAY_SAVEKEY
+                        ? MUHTARI_PORT_SAVEKEY
+                        : 0U;
+  }
+#endif
 #if LF_MUHTARI_API_REVISION == 8
   if (configuration == LF_MUHTARI_CONFIGURATION_PROLINE) {
     /* The NTSC region above overrides the cartridge's, so a PAL image would
@@ -697,7 +755,8 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
       .struct_size = sizeof(*out),
       .loaded = 1U,
       .content_size_bytes = request->content_size_bytes,
-      .effective_configuration_id = configuration_id_for(configuration),
+      .effective_configuration_id = configuration_id_for(state->profile,
+                                                         configuration),
   };
   return LF_OK;
 }
@@ -750,6 +809,48 @@ static muhtari_input_ex make_core_input(
   if (configuration == LF_MUHTARI_CONFIGURATION_PROLINE) {
     input.port[0].device = MUHTARI_PORT_PROLINE;
     input.port[1].device = MUHTARI_PORT_PROLINE;
+  }
+  if (configuration == LF_MUHTARI_CONFIGURATION_PLAY ||
+      configuration == LF_MUHTARI_CONFIGURATION_PLAY_SAVEKEY) {
+    /* Automatic devices: the header and the loaded battery decide. Port 1
+       carries no player buttons, so a SaveKey port is never rejected. */
+    const uint32_t port0 = buttons & UINT32_C(0x000000F3);
+    input.port[0].device = 0U;
+    input.port[1].device = 0U;
+    if ((port0 & 1U) != 0U) {
+      input.port[0].buttons |= MUHTARI_BUTTON_1;
+    }
+    if ((port0 & 2U) != 0U) {
+      input.port[0].buttons |= MUHTARI_BUTTON_2;
+    }
+    if ((port0 & 16U) != 0U) {
+      input.port[0].buttons |= MUHTARI_BUTTON_UP;
+    }
+    if ((port0 & 32U) != 0U) {
+      input.port[0].buttons |= MUHTARI_BUTTON_DOWN;
+    }
+    if ((port0 & 64U) != 0U) {
+      input.port[0].buttons |= MUHTARI_BUTTON_LEFT;
+    }
+    if ((port0 & 128U) != 0U) {
+      input.port[0].buttons |= MUHTARI_BUTTON_RIGHT;
+    }
+    if ((buttons & LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_RESET) != 0U) {
+      input.switches |= MUHTARI_SWITCH_RESET;
+    }
+    if ((buttons & LF_MUHTARI_NTSC_V1_INPUT_CONSOLE_SELECT) != 0U) {
+      input.switches |= MUHTARI_SWITCH_SELECT;
+    }
+    if ((buttons & LF_MUHTARI_PLAY_INPUT_CONSOLE_PAUSE) != 0U) {
+      input.switches |= MUHTARI_SWITCH_PAUSE;
+    }
+    if ((buttons & LF_MUHTARI_PLAY_INPUT_CONSOLE_LEFT_DIFFICULTY_A) != 0U) {
+      input.switches |= MUHTARI_SWITCH_LEFT_DIFFICULTY_A;
+    }
+    if ((buttons & LF_MUHTARI_PLAY_INPUT_CONSOLE_RIGHT_DIFFICULTY_A) != 0U) {
+      input.switches |= MUHTARI_SWITCH_RIGHT_DIFFICULTY_A;
+    }
+    return input;
   }
 #endif
   for (size_t port = 0U; port < 2U; ++port) {
@@ -905,6 +1006,12 @@ lf_status lf_muhtari_advance(lf_muhtari_state *state,
   return LF_OK;
 }
 
+static int configuration_saves(lf_muhtari_configuration configuration) {
+  return configuration == LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC ||
+         configuration == LF_MUHTARI_CONFIGURATION_PLAY ||
+         configuration == LF_MUHTARI_CONFIGURATION_PLAY_SAVEKEY;
+}
+
 static lf_status get_battery_span(lf_muhtari_state *state,
                                   muhtari_battery_info *battery) {
   muhtari_status core_status = MUHTARI_STATUS_OK;
@@ -916,8 +1023,10 @@ static lf_status get_battery_span(lf_muhtari_state *state,
   }
   if (battery->data == NULL || battery->layout_version !=
                                    LF_MUHTARI_BATTERY_LAYOUT_VERSION ||
-      battery->bytes != LF_MUHTARI_BATTERY_EXTENT ||
-      battery->hsc_attached != 1U || battery->eeprom_port != 2U ||
+      battery->bytes != (battery->hsc_attached != 0U
+                             ? LF_MUHTARI_BATTERY_EXTENT
+                             : LF_MUHTARI_SAVEKEY_EXTENT) ||
+      battery->eeprom_port != 2U ||
       battery->eeprom_device != MUHTARI_PORT_SAVEKEY) {
     return LF_UNSUPPORTED;
   }
@@ -936,8 +1045,7 @@ lf_status lf_muhtari_copy_media(lf_muhtari_state *state,
   if (!state->loaded) {
     return LF_INVALID_ARGUMENT;
   }
-  if (state->configuration !=
-      LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC) {
+  if (!configuration_saves(state->configuration)) {
     return LF_UNSUPPORTED;
   }
   status = get_battery_span(state, &battery);
@@ -967,14 +1075,10 @@ lf_status lf_muhtari_import_media(lf_muhtari_state *state,
       source == NULL || extent_bytes == 0U) {
     return LF_INVALID_ARGUMENT;
   }
-  if (state->profile == LF_MUHTARI_PROFILE_PAL) {
-    return LF_UNSUPPORTED;
-  }
   if (!state->loaded || state->positive_advance_started) {
     return LF_INVALID_ARGUMENT;
   }
-  if (state->configuration !=
-      LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC) {
+  if (!configuration_saves(state->configuration)) {
     return LF_UNSUPPORTED;
   }
   if (strcmp(identity, k_battery_identity) != 0) {

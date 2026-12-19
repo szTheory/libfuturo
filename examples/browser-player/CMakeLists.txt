@@ -75,7 +75,7 @@ target_link_options(${_lfweb_target} PRIVATE
   "-sEXPORT_ES6=1"
   "-sEXPORT_NAME=${_lfweb_export_name}"
   "-sEXPORTED_FUNCTIONS=_main,_malloc,_free,_lfweb_media_copy,_lfweb_media,_lfweb_media_extent,_lfweb_media_generation,_lfweb_media_identity,_lfweb_media_import,_lfweb_core_id,_lfweb_core_version,_lfweb_build_id,_lfweb_profile_id,_lfweb_configuration_id,_lfweb_api_revision,_lfweb_behavior_revision"
-  "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16,UTF8ToString"
+  "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16,UTF8ToString,stringToUTF8,lengthBytesUTF8"
   "-sALLOW_MEMORY_GROWTH=1"
   "-sEXIT_RUNTIME=0"
   "-sSTACK_SIZE=262144"

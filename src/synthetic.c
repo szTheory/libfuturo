@@ -604,9 +604,11 @@ static lf_status muhtari_capability(const char *profile_id,
       *supported = 1U;
       return LF_OK;
     case LF_CAP_IN_MEMORY_MEDIA_COPY:
-      if (muhtari_profile == LF_MUHTARI_PROFILE_NTSC &&
-          muhtari_configuration ==
-          LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC) {
+      if (muhtari_configuration == LF_MUHTARI_CONFIGURATION_PLAY ||
+          muhtari_configuration == LF_MUHTARI_CONFIGURATION_PLAY_SAVEKEY ||
+          (muhtari_profile == LF_MUHTARI_PROFILE_NTSC &&
+           muhtari_configuration ==
+               LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC)) {
         *supported = 1U;
         return LF_OK;
       }

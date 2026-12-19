@@ -15,11 +15,25 @@ const nesGlue = join(ROOT, "build/browser-player/dist/libfuturo-nes.mjs");
 export const fixtures = buildFixtures();
 export const cartridge = async name => new Uint8Array(await readFile(fixtures[name]));
 
-async function open(gluePath) {
+async function open(gluePath, { profile, configuration } = {}) {
   assert.ok(existsSync(gluePath), "run scripts/play-web.sh --build-only first");
   const { default: create } = await import(pathToFileURL(gluePath).href);
   const module = await create();
-  assert.equal(module._lfweb_create(), 0);
+  if (profile && configuration) {
+    const profileBytes = module.lengthBytesUTF8(profile) + 1;
+    const configurationBytes = module.lengthBytesUTF8(configuration) + 1;
+    const profilePointer = module._malloc(profileBytes);
+    const configurationPointer = module._malloc(configurationBytes);
+    assert.ok(profilePointer && configurationPointer);
+    module.stringToUTF8(profile, profilePointer, profileBytes);
+    module.stringToUTF8(configuration, configurationPointer, configurationBytes);
+    const status = module._lfweb_create(profilePointer, configurationPointer);
+    module._free(profilePointer);
+    module._free(configurationPointer);
+    assert.equal(status, 0);
+  } else {
+    assert.equal(module._lfweb_create(0, 0), 0);
+  }
 
   return {
     module,
@@ -66,10 +80,10 @@ async function open(gluePath) {
   };
 }
 
-export async function openCore() {
-  return open(glue);
+export async function openCore(options = {}) {
+  return open(glue, options);
 }
 
-export async function openNesCore() {
-  return open(nesGlue);
+export async function openNesCore(options = {}) {
+  return open(nesGlue, options);
 }

@@ -30,9 +30,13 @@
    the largest media extent either adapter exposes. */
 #define LFWEB_MEDIA_CAPACITY (48U * 1024U)
 #define LFWEB_MEDIA_IDENTITY_BYTES 40U
+/* Every profile and configuration id is far shorter than this. */
+#define LFWEB_ID_BYTES 48U
 
 static lf_instance *lfweb_instance;
 static lf_profile lfweb_profile;
+static char lfweb_profile_id_cache[LFWEB_ID_BYTES];
+static char lfweb_configuration_id_cache[LFWEB_ID_BYTES];
 static uint8_t *lfweb_indexed;
 static size_t lfweb_indexed_bytes;
 static uint8_t *lfweb_rgba;
@@ -67,18 +71,43 @@ EMSCRIPTEN_KEEPALIVE int lfweb_destroy(void) {
   lfweb_rgba = NULL;
   lfweb_samples = NULL;
   memset(&lfweb_profile, 0, sizeof(lfweb_profile));
+  memset(lfweb_profile_id_cache, 0, sizeof(lfweb_profile_id_cache));
+  memset(lfweb_configuration_id_cache, 0,
+         sizeof(lfweb_configuration_id_cache));
   lfweb_clear_media();
   return result;
 }
 
-/* Reads the profile and allocates the output buffers. Returns an lf_status. */
-EMSCRIPTEN_KEEPALIVE int lfweb_create(void) {
+/* Copies a requested id into a bridge-owned buffer. NULL selects the
+   compile-time default. Returns 0 on success or LF_INVALID_ARGUMENT. */
+static int lfweb_copy_id(char destination[LFWEB_ID_BYTES],
+                         const char *requested, const char *fallback) {
+  const char *source = requested != NULL ? requested : fallback;
+  const size_t length = strlen(source);
+  if (length >= (size_t)LFWEB_ID_BYTES) {
+    return LF_INVALID_ARGUMENT;
+  }
+  memcpy(destination, source, length + 1U);
+  return 0;
+}
+
+/* Reads the profile and allocates the output buffers. A NULL id selects the
+   compile-time default (LFWEB_PROFILE_ID / LFWEB_CONFIGURATION_ID). Returns an
+   lf_status. */
+EMSCRIPTEN_KEEPALIVE int lfweb_create(const char *profile_id,
+                                      const char *configuration_id) {
   lf_status status;
   if (lfweb_destroy() != 0) {
     return LF_INVALID_ARGUMENT;
   }
+  if (lfweb_copy_id(lfweb_profile_id_cache, profile_id, LFWEB_PROFILE_ID) != 0 ||
+      lfweb_copy_id(lfweb_configuration_id_cache, configuration_id,
+                    LFWEB_CONFIGURATION_ID) != 0) {
+    (void)lfweb_destroy();
+    return LF_INVALID_ARGUMENT;
+  }
   lfweb_profile.struct_size = sizeof(lfweb_profile);
-  status = lf_get_profile(LFWEB_PROFILE_ID, LFWEB_CONFIGURATION_ID,
+  status = lf_get_profile(lfweb_profile_id_cache, lfweb_configuration_id_cache,
                           &lfweb_profile);
   if (status != LF_OK) {
     return (int)status;
@@ -123,7 +152,7 @@ EMSCRIPTEN_KEEPALIVE int lfweb_load(const uint8_t *content,
   if (content_bytes > lfweb_profile.max_content_bytes) {
     return LF_LIMIT_EXCEEDED;
   }
-  status = lf_create(LFWEB_PROFILE_ID, NULL, &lfweb_instance);
+  status = lf_create(lfweb_profile_id_cache, NULL, &lfweb_instance);
   if (status != LF_OK) {
     return (int)status;
   }
@@ -131,7 +160,7 @@ EMSCRIPTEN_KEEPALIVE int lfweb_load(const uint8_t *content,
   request.struct_size = sizeof(request);
   request.content_data = content;
   request.content_size_bytes = content_bytes;
-  request.configuration_id = LFWEB_CONFIGURATION_ID;
+  request.configuration_id = lfweb_configuration_id_cache;
   memset(&result, 0, sizeof(result));
   result.struct_size = sizeof(result);
   status = lf_load(lfweb_instance, &request, &result);

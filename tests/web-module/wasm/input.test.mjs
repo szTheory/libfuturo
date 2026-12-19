@@ -10,6 +10,10 @@ const BUTTON_2 = 1 << 1;
 const DIRECTIONS = [1 << 4, 1 << 5, 1 << 6, 1 << 7];
 const RESET = 1 << 16;
 const SELECT = 1 << 17;
+const PAUSE = 1 << 18;
+const LEFT_DIFFICULTY = 1 << 19;
+const RIGHT_DIFFICULTY = 1 << 20;
+const PLAY_MASK = 0x001F00F3;
 
 async function loaded(name) {
   const core = await openCore();
@@ -46,6 +50,42 @@ test("each direction changes the picture", async () => {
   const pictures = DIRECTIONS.map(bits => core.run(bits));
   for (const picture of pictures) assert.ok(!picture.equals(idle));
   assert.equal(new Set(pictures.map(picture => picture.toString("base64"))).size, 4);
+});
+
+test("every bit of the play mask 0x001F00F3 is accepted and nothing else", async () => {
+  const core = await openCore({
+    profile: "muhtari-ntsc-v2",
+    configuration: "muhtari-ntsc-play",
+  });
+  assert.equal(core.load(await cartridge("input")), 0);
+  for (let bit = 0; bit < 32; bit += 1) {
+    const accepted = (PLAY_MASK & (1 << bit)) !== 0;
+    assert.equal(core.module._lfweb_advance((1 << bit) >>> 0) >= 0, accepted, `bit ${bit}`);
+  }
+});
+
+test("proline and the battery diagnostic reject Pause and the difficulty bits", async () => {
+  const proline = await openCore();
+  assert.equal(proline.load(await cartridge("input")), 0);
+  for (const [name, bit] of [
+    ["Pause", PAUSE],
+    ["left difficulty", LEFT_DIFFICULTY],
+    ["right difficulty", RIGHT_DIFFICULTY],
+  ]) {
+    assert.ok(proline.module._lfweb_advance(bit) < 0, `proline ${name}`);
+  }
+  const diagnostic = await openCore({
+    profile: "muhtari-ntsc-v2",
+    configuration: "muhtari-ntsc-battery-diagnostic",
+  });
+  assert.equal(diagnostic.load(await cartridge("input")), 0);
+  for (const [name, bit] of [
+    ["Pause", PAUSE],
+    ["left difficulty", LEFT_DIFFICULTY],
+    ["right difficulty", RIGHT_DIFFICULTY],
+  ]) {
+    assert.ok(diagnostic.module._lfweb_advance(bit) < 0, `diagnostic ${name}`);
+  }
 });
 
 // NES: two ports of eight buttons; the mask is 0x0000FFFF and there is no
