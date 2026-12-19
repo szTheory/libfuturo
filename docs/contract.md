@@ -102,13 +102,16 @@ profile's startup rule and MUST NOT treat cumulative frames as equal-duration
 wall-clock time. `lf_profile.frame_rate_numerator` and
 `frame_rate_denominator` declare exact steady-state cadence only when both are
 positive. `0/0` means cadence is undeclared or inapplicable; callers MUST NOT
-substitute an assumed rate. Synthetic and Nesturbator currently report `0/0`.
+substitute an assumed rate. Synthetic and the native Nesturbator profile
+currently report `0/0`; the `LF_WEB_BUILD` Nesturbator profile declares
+`39375000/655171` so the browser host can pace it.
 
 `lf_profile.pixel_aspect_numerator` and `pixel_aspect_denominator` declare the
 width to height ratio of one video pixel as the console displays it, when both
 are positive. `0/0` means it is undeclared; callers MUST NOT substitute an
-assumed ratio. The Muhtari profiles report the figure their core reports;
-other profiles currently report `0/0`.
+assumed ratio. The Muhtari profiles report the figure their core reports; the
+`LF_WEB_BUILD` Nesturbator profile declares `8:7`; other profiles currently
+report `0/0`.
 
 `LF_VIDEO_INDEX8` means each output byte is the raw color-number value defined
 by the selected profile. It is neither grayscale nor RGB, and the library does
