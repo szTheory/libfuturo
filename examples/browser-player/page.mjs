@@ -432,7 +432,7 @@ function show(update) {
     }
   }
 
-  highScoreNote.hidden = update.highScore !== "unsupported";
+  highScoreNote.hidden = !update.highScore;
   highScoreNote.textContent = update.highScore === "unsupported"
     ? "High scores are not saved for this game."
     : update.highScore === "saved" ? "High scores are saved." : "";

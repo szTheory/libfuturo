@@ -5,14 +5,14 @@
   --surface: #1d2b35;
   --surface-raised: #263843;
   --surface-hover: #344a57;
-  --ink: #f5f7fa;
+  --text: #f5f7fa;
   --muted: #b7c3cc;
   --border: #8797a3;
   --accent: #ffd166;
   --danger: #ff8a80;
   --screen: #05090c;
   background: var(--bg);
-  color: var(--ink);
+  color: var(--text);
 }
 
 * { box-sizing: border-box; }
@@ -40,7 +40,7 @@ p { margin: 0; }
 #high-score { color: var(--muted); }
 #high-score[hidden] { display: none; }
 
-.panel { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
+.panel { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .panel[hidden] { display: none; }
 #save, #history { background: transparent; padding: 0; }
 #save { overflow-wrap: anywhere; }
@@ -84,7 +84,7 @@ p { margin: 0; }
   cursor: pointer;
 }
 .button:hover { background: var(--surface-hover); }
-.button[aria-pressed="true"] { background: var(--surface-hover); box-shadow: inset 0 0 0 2px var(--ink); }
+.button[aria-pressed="true"] { background: var(--surface-hover); box-shadow: inset 0 0 0 2px var(--text); }
 .button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 .button.danger { background: var(--danger); border-color: var(--danger); color: var(--bg); }
 .button:disabled { background: transparent; border-style: dashed; color: var(--muted); cursor: default; }
@@ -101,6 +101,10 @@ select.button { padding: 8px 12px; }
   outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
+/* The canvas fills its box exactly, so its own ring would be clipped. Draw the
+   ring on the screen box instead; :has keeps it to keyboard focus. */
+canvas:focus-visible { outline: none; }
+.screen:has(canvas:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 .screen {
   position: relative;
@@ -139,4 +143,7 @@ a { color: inherit; }
 @media (max-width: 359px) {
   body { padding: 8px; }
   .hint { padding: 8px; }
+  /* Tighter horizontal padding keeps each console cluster on one row. */
+  .button { padding: 8px 8px; }
+  select.button { padding: 8px 8px; }
 }
