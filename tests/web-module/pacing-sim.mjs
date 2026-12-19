@@ -89,3 +89,60 @@ export function simulateRing({
     received: ring.received,
   };
 }
+
+// 60 s of the future design: audio chunks are produced on their own 4 ms clock
+// (192 samples at 48 kHz) and delivered to the ring 0 to deliveryMs later,
+// while the display only advances the pacer. The output pulls 128 samples at a
+// time, burst quanta at once, on a clock skew off the display's. Audio is never
+// gated on the display, so the result is independent of hz for a given seed.
+export function simulateProducerClock({
+  AudioRing, createPacer, fps = FPS_7800, hz, skew = 0, seed = 7, target, capacity,
+  chunk = 192, deliveryMs = 0, burst = 1, seconds = 60,
+}) {
+  const RATE = 48000;
+  const QUANTUM = 128;
+  const chunkMs = (1000 * chunk) / RATE; // exactly 4 ms at 192 samples
+  const quantumMs = (1000 * QUANTUM) / (RATE * (1 + skew));
+  const ring = new AudioRing(capacity, target);
+  const pacer = createPacer(fps);
+  const output = new Float32Array(QUANTUM);
+  const next = random(seed * 7919 + 1);
+  const pending = [];
+  let chunkAt = chunkMs;
+  let at = quantumMs * burst;
+  let settled = null;
+  const fills = [];
+  const produceUntil = time => {
+    while (chunkAt <= time) {
+      pending.push({ at: chunkAt + next() * deliveryMs, samples: new Int16Array(chunk).fill(16384) });
+      pending.sort((a, b) => a.at - b.at);
+      chunkAt += chunkMs;
+    }
+  };
+  const deliver = time => {
+    while (pending.length && pending[0].at <= time) ring.push(pending.shift().samples);
+  };
+  const pullUntil = now => {
+    for (; at <= now; at += quantumMs * burst) {
+      produceUntil(at);
+      deliver(at);
+      for (let index = 0; index < burst; index += 1) ring.pull(output);
+      if (at > 2000) settled ??= { underruns: ring.underruns, drops: ring.drops };
+      if (settled) fills.push(ring.fill);
+    }
+  };
+  for (const { now } of timestamps(hz, seconds, { seed, missEvery: hz >= 59 ? 307 : 0 })) {
+    pullUntil(now);
+    pacer.framesDue(now); // video cadence only; the frame count is not used
+  }
+  pullUntil(seconds * 1000);
+  fills.sort((a, b) => a - b);
+  return {
+    underruns: ring.underruns - settled.underruns,
+    drops: ring.drops - settled.drops,
+    minFill: fills[0],
+    medianFill: fills[fills.length >> 1],
+    maxFill: fills.at(-1),
+    received: ring.received,
+  };
+}

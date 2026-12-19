@@ -5,7 +5,7 @@ import test from "node:test";
 
 import { AudioRing } from "../../examples/browser-player/audio-worklet.mjs";
 import { createPacer } from "../../examples/browser-player/libfuturo-player.mjs";
-import { LATENCY_REFRESH_RATES, simulateRing } from "./pacing-sim.mjs";
+import { LATENCY_REFRESH_RATES, simulateProducerClock, simulateRing } from "./pacing-sim.mjs";
 import { BASELINE, MODEL_WORST, MARGIN, BOUNDS } from "./latency-bounds.mjs";
 
 // Phase 21 repoints this one line at the producer model.
@@ -17,6 +17,25 @@ const within = ({ underruns, drops, medianFill, maxFill }) =>
   && drops <= BOUNDS.drops
   && medianFill / 48 <= BOUNDS.ringMedianMs
   && maxFill / 48 <= BOUNDS.ringMaxMs;
+
+// The producer model: audio on its own 4 ms clock, the display only advances
+// the pacer. Phase 21 repoints the bound gate here from simulateRing.
+const producer = (hz, options = {}) => simulateProducerClock({ AudioRing, createPacer, hz, ...options });
+
+test("the producer clock reaches a 24 ms target with no underrun or drop", () => {
+  const options = { seed: 7, skew: 0, target: 1152, capacity: 4800, deliveryMs: 0, burst: 1 };
+  const result = producer(60, options);
+  assert.equal(result.underruns, 0, JSON.stringify(result));
+  assert.equal(result.drops, 0, JSON.stringify(result));
+  assert.ok(result.medianFill / 48 <= 24, `median fill ${result.medianFill / 48} ms`);
+  assert.ok(result.maxFill >= result.medianFill, JSON.stringify(result));
+  // Same seed and parameters: the audio result must not track the display rate.
+  for (const hz of [59.7, 144]) {
+    const same = producer(hz, options);
+    assert.equal(same.underruns, result.underruns, `${hz} Hz underruns`);
+    assert.equal(same.drops, result.drops, `${hz} Hz drops`);
+  }
+});
 
 test("the shipped model holds the recorded bound at 60 Hz", () => {
   const result = run(60, { seed: 7, skew: 0 });
