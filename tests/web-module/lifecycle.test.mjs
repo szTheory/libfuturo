@@ -505,6 +505,22 @@ test("setDifficulty sets and clears the two difficulty bits", async () => {
   player.destroy();
 });
 
+test("a difficulty switch survives a suspend and resume", async () => {
+  // halt() clears the momentary console bits; the physical switches stay set
+  // so the resumed game matches the page's A/B toggles (WR-01).
+  const { page, player } = await playing();
+  player.setDifficulty("left", true);
+  page.tick();
+  assert.equal(fakeCore.frames.at(-1), 1 << 19);
+  page.hide();
+  await settle();
+  page.show();
+  await settle();
+  page.tick();
+  assert.equal(fakeCore.frames.at(-1), 1 << 19, "the switch is still A");
+  player.destroy();
+});
+
 test("setRegion and setSaveKey reload the retained cartridge bytes", async () => {
   const { player } = open();
   await player.load(cartridge());

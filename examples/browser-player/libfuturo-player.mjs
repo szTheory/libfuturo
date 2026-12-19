@@ -664,7 +664,9 @@ export function createPlayer(canvas, {
   // Stops frames and sound. Play restarts from the time it is resumed.
   function halt(next) {
     keys.clear();
-    pendingButtons = 0;
+    // Keep the two physical difficulty switches; clear only the momentary
+    // console bits so a resumed game matches the page's A/B toggles.
+    pendingButtons &= DIFFICULTY_MASK;
     stopLoop();
     clearTimeout(saveTimer);
     saveTimer = null;
