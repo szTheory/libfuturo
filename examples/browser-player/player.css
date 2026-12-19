@@ -83,6 +83,9 @@ p { margin: 0; }
 select.button { padding: 8px 12px; }
 #savekey { width: 20px; height: 20px; margin: 0; }
 #savekey-group label { display: inline-flex; align-items: center; min-height: 44px; }
+/* The Region and SaveKey hints sit under their controls, and the pair wraps as
+   one unit, so SaveKey is never orphaned on a row of its own. */
+#region-group, #savekey-group { flex-direction: column; align-items: flex-start; }
 
 :focus-visible, #file:focus-visible + label {
   outline: 3px solid #ffd166;

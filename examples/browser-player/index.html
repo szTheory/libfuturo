@@ -32,19 +32,25 @@
       <button id="left-difficulty" type="button" class="button" aria-pressed="false" disabled>Left difficulty B</button>
       <button id="right-difficulty" type="button" class="button" aria-pressed="false" disabled>Right difficulty B</button>
     </div>
-    <div id="region-group" class="cluster" hidden>
-      <label for="region" class="label">Region</label>
-      <select id="region" class="button" disabled>
-        <option value="auto">Auto</option>
-        <option value="ntsc">NTSC</option>
-        <option value="pal">PAL</option>
-      </select>
-      <span id="region-hint" class="meta"></span>
-    </div>
-    <div id="savekey-group" class="cluster" hidden>
-      <input type="checkbox" id="savekey" disabled>
-      <label for="savekey" class="label">SaveKey</label>
-      <span id="savekey-hint" class="meta"></span>
+    <div class="cluster">
+      <div id="region-group" class="cluster" hidden>
+        <div class="cluster">
+          <label for="region" class="label">Region</label>
+          <select id="region" class="button" disabled>
+            <option value="auto">Auto</option>
+            <option value="ntsc">NTSC</option>
+            <option value="pal">PAL</option>
+          </select>
+        </div>
+        <span id="region-hint" class="meta"></span>
+      </div>
+      <div id="savekey-group" class="cluster" hidden>
+        <div class="cluster">
+          <input type="checkbox" id="savekey" disabled>
+          <label for="savekey" class="label">SaveKey</label>
+        </div>
+        <span id="savekey-hint" class="meta"></span>
+      </div>
     </div>
   </div>
   <p id="status" role="status" aria-live="polite">No game loaded. Choose a .nes, .a78 or .bin file to play.</p>
