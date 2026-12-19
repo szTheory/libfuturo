@@ -33,16 +33,33 @@ const PACER_SETTLE = 30; // refreshes a new lock verdict must hold
 const PACER_GAP_MS = 100; // longer than this is a stall: start again
 const AUDIO_WAKE_MS = 250; // a resume() still pending after this has failed
 // Keyed by file extension. Bytes passed without a file are matched by magic.
-const SYSTEMS = {
+// A .bin is an Atari 7800 image with no 128-byte header, so it carries no
+// region or save-device declaration and the page asks for the region.
+export const SYSTEMS = {
   a78: {
     glue: "libfuturo-a7800.mjs", audioRate: 48000, magic: "ATARI7800", magicOffset: 1,
     maxBytes: 1048704,
     resetBits: 1 << 16,
+    // The API 8 play profile and its two load configurations per region.
+    // SaveKey is a separate configuration, so attaching it is a reload.
+    profiles: {
+      ntsc: {
+        profile: "muhtari-ntsc-v2",
+        play: "muhtari-ntsc-play",
+        savekey: "muhtari-ntsc-play-savekey",
+      },
+      pal: {
+        profile: "muhtari-pal-v1",
+        play: "muhtari-pal-play",
+        savekey: "muhtari-pal-play-savekey",
+      },
+    },
     // Logical controls to core bits, and keys and standard pad buttons to
     // controls. Per system: NES puts the bottom pad button on B.
     bits: {
       a: 1 << 0, b: 1 << 1, up: 1 << 4, down: 1 << 5, left: 1 << 6, right: 1 << 7,
       start: 1 << 16, select: 1 << 17, // the 7800 console's Reset and Select
+      pause: 1 << 18, leftDifficulty: 1 << 19, rightDifficulty: 1 << 20,
     },
     keys: {
       ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
@@ -71,6 +88,9 @@ const SYSTEMS = {
     },
   },
 };
+// A headerless 7800 image uses the same core and profile; only the header
+// read and the magic check are skipped.
+SYSTEMS.bin = { ...SYSTEMS.a78, headerless: true, magic: null };
 const STICK = 0.5; // how far the left stick moves before it counts
 const LF_UNSUPPORTED = 2;
 const LF_LIMIT_EXCEEDED = 3;
@@ -88,18 +108,17 @@ function playerError(code, detail) {
   return Object.assign(new Error(detail ?? code), { code, detail });
 }
 
-const hasMagic = (bytes, system) => [...system.magic].every(
+const hasMagic = (bytes, system) => Boolean(system.magic) && [...system.magic].every(
   (letter, at) => bytes[system.magicOffset + at] === letter.charCodeAt(0));
 
-// The core refuses PAL; this only names the reason. The 7800 declares PAL in
-// header byte 57 bit 0; a NES cartridge declares it in NES 2.0 byte 12 bits 0-1
-// or iNES 1 byte 9 bit 0.
+// The core refuses a NES PAL cartridge; this only names the reason. A NES
+// cartridge declares PAL in NES 2.0 byte 12 bits 0-1 or iNES 1 byte 9 bit 0.
+// Both 7800 formats now play, so a refusal there is the generic reason.
 function unsupportedReason(bytes, system) {
-  const pal = system === "nes"
-    ? ((bytes[7] & 0x0C) === 0x08
-      ? (bytes[12] & 0x03) !== 0
-      : (bytes[9] & 0x01) !== 0)
-    : (bytes[57] & 1) !== 0;
+  if (system !== "nes") return "this cartridge type is not supported";
+  const pal = (bytes[7] & 0x0C) === 0x08
+    ? (bytes[12] & 0x03) !== 0
+    : (bytes[9] & 0x01) !== 0;
   return pal ? "PAL cartridges are not supported" : "this cartridge type is not supported";
 }
 
@@ -305,6 +324,18 @@ export function createPlayer(canvas, {
   let defaultStore = null; // created lazily, only when no store was injected
   let saveTimer = null;
   let loadedBytes = null; // the exact accepted content, for a same-content reload
+  let loadedSystem = null; // "a78" or "nes", the canonical system
+  let loadedHeaderless = false;
+  let loadedRegionChoice; // the region option to reuse on a reload
+  let loadedSaveKey = false; // whether SaveKey was attached on the last load
+  let pendingButtons = 0; // console-switch bits the page is holding
+  // Reported with the state and the load result.
+  let region = null;
+  let regionSource = null;
+  let saveDevice = null;
+  let saveKeyState = null;
+  let highScore = null;
+  let geometry = null;
 
   // Only while playing: the player itself suspends audio otherwise.
   const blocked = () => state === "playing" && audio !== null && (audio.failed
@@ -314,6 +345,7 @@ export function createPlayer(canvas, {
     reportedBlocked = blocked();
     onState({
       state, ...failure, system: game, audioBlocked: reportedBlocked, muted,
+      region, regionSource, saveDevice, saveKey: saveKeyState, highScore, geometry,
       saveState, saveStatus, saveNotice, provenance: provenance(),
     });
   };
@@ -326,19 +358,15 @@ export function createPlayer(canvas, {
   const away = () => blurred || document.visibilityState !== "visible";
   const flush = () => audio?.node?.port.postMessage({ flush: true });
 
-  // One module per system; a failed load forgets only that system.
+  // One module per system; a failed load forgets only that system. The profile
+  // and configuration are chosen per load, so the runtime create happens in
+  // load() once the region and SaveKey choice are known.
   function loadCore(name) {
     const system = SYSTEMS[name];
     if (!corePromises.has(name)) {
       const loading = (async () => {
         const glue = await import(new URL(system.glue, base).href);
-        const module = await glue.default({
-          locateFile: file => new URL(file, base).href,
-        });
-        if (module._lfweb_create() !== 0 || module._lfweb_audio_rate() !== system.audioRate) {
-          throw new Error("core profile mismatch");
-        }
-        return module;
+        return glue.default({ locateFile: file => new URL(file, base).href });
       })().catch(error => {
         corePromises.delete(name);
         throw error;
@@ -346,6 +374,35 @@ export function createPlayer(canvas, {
       corePromises.set(name, loading);
     }
     return corePromises.get(name);
+  }
+
+  // A C string for a runtime id, freed by the caller. Both ids are short and
+  // only needed until _lfweb_create has copied them.
+  function writeString(module, text) {
+    const size = module.lengthBytesUTF8(text) + 1;
+    const pointer = module._malloc(size);
+    if (!pointer) throw new Error("no memory for the core configuration");
+    module.stringToUTF8(text, pointer, size);
+    return pointer;
+  }
+
+  // Creates the core for a region and SaveKey choice. A NES cartridge passes
+  // no ids and keeps the bridge's compile-time default.
+  function createCore(module, systemName, regionName, attached) {
+    let profilePointer = 0;
+    let configurationPointer = 0;
+    try {
+      if (systemName === "a78") {
+        const entry = SYSTEMS.a78.profiles[regionName];
+        profilePointer = writeString(module, entry.profile);
+        configurationPointer = writeString(
+          module, attached ? entry.savekey : entry.play);
+      }
+      return module._lfweb_create(profilePointer, configurationPointer);
+    } finally {
+      if (profilePointer) module._free(profilePointer);
+      if (configurationPointer) module._free(configurationPointer);
+    }
   }
 
   // The context's state changes some time after resume() is called, and without
@@ -547,7 +604,9 @@ export function createPlayer(canvas, {
   }
 
   function advanceFrame(input) {
-    const buttons = input | (resetFrames > 0 ? SYSTEMS[game].resetBits : 0);
+    // A console bit the page is holding reaches the core on every frame.
+    const buttons = input | pendingButtons
+      | (resetFrames > 0 ? SYSTEMS[game].resetBits : 0);
     const samples = core._lfweb_advance(buttons);
     if (resetFrames > 0) resetFrames -= 1;
     if (samples < 0) return false; // the core halted
@@ -606,6 +665,7 @@ export function createPlayer(canvas, {
   // Stops frames and sound. Play restarts from the time it is resumed.
   function halt(next) {
     keys.clear();
+    pendingButtons = 0;
     stopLoop();
     clearTimeout(saveTimer);
     saveTimer = null;
@@ -1104,7 +1164,12 @@ export function createPlayer(canvas, {
     // content; the new instance imports before its first advance.
     if (!(loadedBytes instanceof Uint8Array)) throw playerError("refused", "no content to reload");
     finishSaveSession();
-    await load(loadedBytes);
+    await load(loadedBytes, {
+      system: loadedSystem,
+      headerless: loadedHeaderless,
+      region: loadedRegionChoice,
+      saveKey: loadedSaveKey,
+    });
     return { applied: true };
   }
 
@@ -1194,7 +1259,16 @@ export function createPlayer(canvas, {
     }
   }
 
-  async function load(source) {
+  // Loads a cartridge. The options select the runtime profile and
+  // configuration: `region` is "auto", "ntsc" or "pal"; `saveKey` attaches a
+  // SaveKey the header did not declare; `system` and `headerless` are used by
+  // a reload of retained bytes, where the file extension is no longer known.
+  async function load(source, {
+    region: regionChoice,
+    saveKey: saveKeyOption,
+    system: forcedSystem,
+    headerless: forcedHeaderless,
+  } = {}) {
     if (destroyed) return;
     const mine = ++generation;
     const current = () => !destroyed && mine === generation;
@@ -1205,6 +1279,13 @@ export function createPlayer(canvas, {
     stopLoop();
     game = null;
     resetFrames = 0;
+    pendingButtons = 0;
+    region = null;
+    regionSource = null;
+    saveDevice = null;
+    saveKeyState = null;
+    highScore = null;
+    geometry = null;
     const reject = (code, detail) => {
       setState("error", { code, detail });
       throw playerError(code, detail);
@@ -1217,32 +1298,78 @@ export function createPlayer(canvas, {
     flush();
     setState("loading");
     const size = raw ? source.byteLength : source.size;
-    let name = raw ? null : String(source.name ?? "").split(".").pop().toLowerCase();
-    if (!raw && !Object.hasOwn(SYSTEMS, name)) reject("failed", "unreadable");
+    const key = raw ? null : String(source.name ?? "").split(".").pop().toLowerCase();
+    if (!raw && !Object.hasOwn(SYSTEMS, key)) reject("failed", "unreadable");
     // A named file's system is known before its bytes are read, so refuse an
     // oversized one without reading it.
-    if (!raw && size > SYSTEMS[name].maxBytes) {
+    if (!raw && size > SYSTEMS[key].maxBytes) {
       reject("unsupported", "the file is too large");
     }
 
     let bytes;
     try {
-      bytes = source instanceof Uint8Array
-        ? source.slice()
-        : new Uint8Array(await source.arrayBuffer());
+      bytes = raw ? source.slice() : new Uint8Array(await source.arrayBuffer());
     } catch {
       if (current()) reject("failed", "unreadable");
       return;
     }
-    name ??= Object.keys(SYSTEMS).find(key => hasMagic(bytes, SYSTEMS[key]));
-    const system = SYSTEMS[name];
+    // A file names its system; bare bytes are matched by magic. A headerless
+    // image has no magic, so a reload names its system instead.
+    const name = key ?? forcedSystem
+      ?? Object.keys(SYSTEMS).find(entry => hasMagic(bytes, SYSTEMS[entry]));
+    const table = name ? SYSTEMS[name] : null;
     if (!current()) return;
-    if (!system || !hasMagic(bytes, system)) reject("failed", "unreadable");
+    if (!table) reject("failed", "unreadable");
+    const headerless = Boolean(forcedHeaderless ?? table.headerless);
+    if (!headerless && !hasMagic(bytes, table)) reject("failed", "unreadable");
     // Each system caps content at its own core limit.
-    if (size > system.maxBytes) reject("unsupported", "the file is too large");
+    if (size > table.maxBytes) reject("unsupported", "the file is too large");
+    // A .bin and a .a78 are both the 7800 to the rest of the module.
+    const systemName = name === "bin" ? "a78" : name;
+    const system = SYSTEMS[systemName];
+
+    // Header facts. Only a .a78 with its magic has a header: byte 57 is the TV
+    // byte and byte 58 the save byte. A headerless .bin never reads them.
+    const header = !headerless && name === "a78";
+    const palHeader = header && (bytes[57] & 1) !== 0;
+    const hscDeclared = header && (bytes[58] & 0x05) !== 0;
+    const saveKeyDeclared = header && (bytes[58] & 0x02) !== 0;
+
+    let regionName;
+    let regionFrom;
+    if (systemName !== "a78") {
+      regionName = "ntsc";
+      regionFrom = null;
+    } else if (regionChoice === "ntsc" || regionChoice === "pal") {
+      regionName = regionChoice;
+      // A headerless image had no header to read, so the choice was a prompt.
+      regionFrom = headerless ? "prompt" : "selected";
+    } else if (headerless) {
+      // Loading under the wrong region runs at the wrong speed and can write a
+      // bad SaveKey, so the choice is required and has no default.
+      reject("region", "choose NTSC or PAL");
+    } else {
+      regionName = palHeader ? "pal" : "ntsc";
+      regionFrom = "header";
+    }
+
+    let keyState = null;
+    let device = null;
+    let scores = null;
+    let attached = false;
+    if (systemName === "a78") {
+      // A header declaration wins over the toggle.
+      if (saveKeyDeclared) keyState = "declared";
+      else if (saveKeyOption === true) keyState = "attached";
+      else keyState = "off";
+      attached = keyState !== "off";
+      device = attached ? "savekey" : (hscDeclared ? "hsc" : null);
+      scores = hscDeclared ? "unsupported" : null;
+    }
+
     let module;
     try {
-      module = await loadCore(name);
+      module = await loadCore(systemName);
     } catch {
       if (current()) reject("failed", "startup");
       return;
@@ -1250,24 +1377,39 @@ export function createPlayer(canvas, {
     await output?.ready;
     if (!current()) return;
 
-    core = module;
     let status;
     try {
+      status = createCore(module, systemName, regionName, attached);
+      if (status !== 0 || module._lfweb_audio_rate() !== system.audioRate) {
+        throw new Error("core profile mismatch");
+      }
+    } catch {
+      discardCore(systemName);
+      if (current()) reject("failed", "startup");
+      return;
+    }
+    core = module;
+    try {
       status = insert(bytes);
-      if (status === 0) present(name);
+      if (status === 0) present(systemName);
     } catch {
       game = null;
-      discardCore(name);
+      discardCore(systemName);
       reject("failed", "startup");
     }
     if (status === LF_LIMIT_EXCEEDED) reject("unsupported", "the file is too large");
     // The adapter collapses cartridge refusals to one status, so a NES file
     // that matched the magic but was refused is an unsupported cartridge.
-    if (name === "nes" && status !== 0) {
-      reject("unsupported", unsupportedReason(bytes, name));
+    if (systemName === "nes" && status !== 0) {
+      reject("unsupported", unsupportedReason(bytes, systemName));
     }
-    if (status === LF_UNSUPPORTED) reject("unsupported", unsupportedReason(bytes, name));
+    if (status === LF_UNSUPPORTED) reject("unsupported", unsupportedReason(bytes, systemName));
     if (status !== 0) reject("failed", "unreadable");
+    region = regionName;
+    regionSource = regionFrom;
+    saveDevice = device;
+    saveKeyState = keyState;
+    highScore = scores;
     // The old session's final write and lock settle before this instance
     // takes the lock again; a same-content reload would otherwise see its own
     // still-held lock and become busy.
@@ -1277,7 +1419,7 @@ export function createPlayer(canvas, {
     let contentSha256 = null;
     try {
       contentSha256 = await sha256Hex(bytes);
-      await decideSave({ contentSha256, system: name });
+      await decideSave({ contentSha256, system: systemName });
     } catch {
       saveState = "unavailable";
       saveStatus = "error";
@@ -1285,15 +1427,26 @@ export function createPlayer(canvas, {
     }
     if (!current()) return;
     loadedBytes = bytes.slice();
+    loadedSystem = systemName;
+    loadedHeaderless = headerless;
+    loadedRegionChoice = regionChoice === "ntsc" || regionChoice === "pal"
+      ? regionChoice
+      : (headerless ? regionName : undefined);
+    loadedSaveKey = attached;
     flush();
     if (away()) halt("suspended");
     else start();
     return {
-      system: name,
+      system: systemName,
       contentSha256,
       provenance: provenance(),
       saveFormat: save?.saveFormat ?? null,
-      region: "ntsc",
+      region,
+      regionSource,
+      saveDevice,
+      saveKey: saveKeyState,
+      highScore,
+      geometry,
       saveState,
       saveStatus,
       saveNotice,
@@ -1310,6 +1463,8 @@ export function createPlayer(canvas, {
     // The aspect is the core's fact; an undeclared one is shown square.
     const num = core._lfweb_par_num();
     const den = core._lfweb_par_den();
+    // The page sizes the screen per system and region from these facts.
+    geometry = { width, height, parNum: num, parDen: den };
     picture = {
       width,
       height,
@@ -1339,10 +1494,70 @@ export function createPlayer(canvas, {
     }
   }
 
-  // The console's Reset switch, held for a few emulated frames. NES has none.
-  function reset() {
-    if (destroyed || !game || SYSTEMS[game].resetBits === 0) return;
+  // Reset. A NES reset is a power cycle: flush the save, reload the same
+  // cartridge bytes and let the next instance import the save before its first
+  // advance. The 7800 Reset is a console switch, held for a few frames.
+  async function reset() {
+    if (destroyed || !game) return;
+    if (game === "nes") {
+      await flushSave().catch(() => {});
+      if (destroyed || !(loadedBytes instanceof Uint8Array)) return;
+      return load(loadedBytes, {
+        system: loadedSystem,
+        headerless: loadedHeaderless,
+        region: loadedRegionChoice,
+        saveKey: loadedSaveKey,
+      });
+    }
     resetFrames = RESET_HOLD_FRAMES;
+  }
+
+  // A 7800 console switch. Reset (16), Select (17) and Pause (18) are held
+  // while the page holds them. NES has no console switches here.
+  function setSwitch(name, pressed) {
+    if (destroyed || game !== "a78") return;
+    const field = name === "reset" ? "start" : name;
+    const bit = SYSTEMS.a78.bits[field];
+    if (!bit) return;
+    if (pressed) pendingButtons |= bit;
+    else pendingButtons &= ~bit;
+  }
+
+  // The two 7800 difficulty switches: true is A, false is B (the default).
+  function setDifficulty(side, a) {
+    if (destroyed || game !== "a78") return;
+    if (side !== "left" && side !== "right") return;
+    const bit = SYSTEMS.a78.bits[side === "left" ? "leftDifficulty" : "rightDifficulty"];
+    if (a) pendingButtons |= bit;
+    else pendingButtons &= ~bit;
+  }
+
+  // Reloads the retained cartridge under a new region. A headerless image has
+  // no header to fall back to, so "auto" keeps its current region.
+  async function setRegion(value) {
+    if (destroyed || game !== "a78") return;
+    if (value !== "auto" && value !== "ntsc" && value !== "pal") return;
+    if (value === "auto" && loadedHeaderless) return;
+    if (!(loadedBytes instanceof Uint8Array)) return;
+    return load(loadedBytes, {
+      system: loadedSystem,
+      headerless: loadedHeaderless,
+      region: value === "auto" ? undefined : value,
+      saveKey: loadedSaveKey,
+    });
+  }
+
+  // Reloads the retained cartridge with a SaveKey attached or off. A header
+  // that declares SaveKey keeps it on.
+  async function setSaveKey(on) {
+    if (destroyed || game !== "a78") return;
+    if (!(loadedBytes instanceof Uint8Array)) return;
+    return load(loadedBytes, {
+      system: loadedSystem,
+      headerless: loadedHeaderless,
+      region: loadedRegionChoice,
+      saveKey: Boolean(on),
+    });
   }
 
   function setMuted(value) {
@@ -1401,6 +1616,7 @@ export function createPlayer(canvas, {
 
   return {
     load, pause, resume, reset, destroy, setMuted, setSharpPixels,
+    setSwitch, setDifficulty, setRegion, setSaveKey,
     flushSave, exportSave, inspectImport, importExtent, applyImport,
     listHistory, restore, deleteSave,
   };

@@ -23,6 +23,47 @@ function cartridge(mark = 1) {
   return bytes;
 }
 
+// Byte 57 is the TV byte (bit 0 PAL, bit 2 multi-region) and byte 58 the save
+// byte (bit 0 HSC, bit 1 SaveKey).
+function palCartridge(mark = 1) {
+  const bytes = cartridge(mark);
+  bytes[57] |= 0x01;
+  return bytes;
+}
+
+function multiRegionCartridge(mark = 1) {
+  const bytes = cartridge(mark);
+  bytes[57] = (bytes[57] | 0x04) & ~0x01;
+  return bytes;
+}
+
+function saveKeyCartridge(mark = 1) {
+  const bytes = cartridge(mark);
+  bytes[58] |= 0x02;
+  return bytes;
+}
+
+function hscCartridge(mark = 1) {
+  const bytes = cartridge(mark);
+  bytes[58] |= 0x01;
+  return bytes;
+}
+
+// A headerless 7800 image: no magic, and bytes 57/58 hold data that a header
+// read would misread as PAL and SaveKey.
+function binCartridge(mark = 1) {
+  const bytes = cartridge(mark);
+  bytes.fill(0, 1, 10);
+  bytes[57] = 0x01;
+  bytes[58] = 0x02;
+  bytes[63] = mark;
+  return bytes;
+}
+
+function asFile(name, bytes) {
+  return { name, size: bytes.length, arrayBuffer: async () => bytes.buffer.slice(0) };
+}
+
 function open(options) {
   const page = installPage(options);
   const states = [];
@@ -291,6 +332,194 @@ test("reset() while paused takes effect on resume", async () => {
   player.resume();
   page.ticks(12);
   assert.equal(resets(), 6);
+});
+
+// ---- Region, SaveKey and console switches --------------------------------
+
+test("a load reports the system, region, save device, SaveKey, high score and geometry", async () => {
+  const { player, last } = open();
+  const result = await player.load(cartridge());
+  assert.equal(result.system, "a78");
+  assert.equal(result.region, "ntsc");
+  assert.equal(result.regionSource, "header");
+  assert.equal(result.saveDevice, null);
+  assert.equal(result.saveKey, "off");
+  assert.equal(result.highScore, null);
+  assert.deepEqual(result.geometry, { width: 4, height: 2, parNum: 6, parDen: 7 });
+  const state = last();
+  for (const field of ["system", "region", "regionSource", "saveDevice", "saveKey", "highScore"]) {
+    assert.equal(state[field], result[field], field);
+  }
+  assert.deepEqual(state.geometry, result.geometry);
+  player.destroy();
+});
+
+test("a PAL cartridge selects the PAL play configuration", async () => {
+  const { player } = open();
+  const result = await player.load(palCartridge());
+  assert.equal(result.region, "pal");
+  assert.equal(result.regionSource, "header");
+  assert.equal(fakeCore.profile, "muhtari-pal-v1");
+  assert.equal(fakeCore.configuration, "muhtari-pal-play");
+  player.destroy();
+});
+
+test("a multi-region header defaults to NTSC and the selector overrides it", async () => {
+  const { player } = open();
+  const result = await player.load(multiRegionCartridge());
+  assert.equal(result.region, "ntsc");
+  assert.equal(result.regionSource, "header");
+  assert.equal(fakeCore.configuration, "muhtari-ntsc-play");
+  await player.setRegion("pal");
+  assert.equal(fakeCore.profile, "muhtari-pal-v1");
+  assert.equal(fakeCore.configuration, "muhtari-pal-play");
+  assert.deepEqual(fakeCore.loads, [1, 1], "the same bytes reloaded");
+  player.destroy();
+});
+
+test("an explicit region on a .a78 reports a selected source", async () => {
+  const { player } = open();
+  const result = await player.load(cartridge(), { region: "pal" });
+  assert.equal(result.region, "pal");
+  assert.equal(result.regionSource, "selected");
+  assert.equal(fakeCore.profile, "muhtari-pal-v1");
+  player.destroy();
+});
+
+test("a headerless .bin needs an explicit region and reads no header", async () => {
+  const { player } = open();
+  const file = asFile("game.bin", binCartridge());
+  await assert.rejects(player.load(file), { code: "region", detail: "choose NTSC or PAL" });
+  assert.equal(fakeCore.loads.length, 0, "no cartridge loaded before the choice");
+  const result = await player.load(file, { region: "pal", headerless: true });
+  assert.equal(result.system, "a78");
+  assert.equal(result.region, "pal");
+  assert.equal(result.regionSource, "prompt");
+  assert.equal(result.saveKey, "off", "byte 58 was not read as a header");
+  assert.equal(fakeCore.profile, "muhtari-pal-v1");
+  assert.equal(fakeCore.configuration, "muhtari-pal-play");
+  player.destroy();
+});
+
+test("auto keeps a headerless image's region", async () => {
+  const { player } = open();
+  await player.load(asFile("game.bin", binCartridge()), { region: "ntsc", headerless: true });
+  const loads = fakeCore.loads.length;
+  await player.setRegion("auto");
+  assert.equal(fakeCore.loads.length, loads, "auto did not reload");
+  player.destroy();
+});
+
+test("declared, attached and HSC-only cartridges report their save device", async () => {
+  const { player } = open();
+  const declared = await player.load(saveKeyCartridge());
+  assert.equal(declared.saveKey, "declared");
+  assert.equal(declared.saveDevice, "savekey");
+  assert.equal(declared.highScore, null);
+  assert.equal(fakeCore.configuration, "muhtari-ntsc-play-savekey");
+
+  const attached = await player.load(cartridge(2), { saveKey: true });
+  assert.equal(attached.saveKey, "attached");
+  assert.equal(attached.saveDevice, "savekey");
+  assert.equal(fakeCore.configuration, "muhtari-ntsc-play-savekey");
+
+  const off = await player.load(cartridge(3));
+  assert.equal(off.saveKey, "off");
+  assert.equal(off.saveDevice, null);
+  assert.equal(fakeCore.configuration, "muhtari-ntsc-play");
+
+  const hsc = await player.load(hscCartridge(4));
+  assert.equal(hsc.saveKey, "off");
+  assert.equal(hsc.saveDevice, "hsc");
+  assert.equal(hsc.highScore, "unsupported");
+  assert.equal(fakeCore.configuration, "muhtari-ntsc-play");
+  player.destroy();
+});
+
+test("a declared SaveKey stays declared when the toggle is off", async () => {
+  const { player } = open();
+  const result = await player.load(saveKeyCartridge(), { saveKey: false });
+  assert.equal(result.saveKey, "declared");
+  assert.equal(fakeCore.configuration, "muhtari-ntsc-play-savekey");
+  player.destroy();
+});
+
+test("setSwitch sets and clears the console bits", async () => {
+  const { page, player } = await playing();
+  const sent = () => { page.tick(); return fakeCore.frames.at(-1); };
+  player.setSwitch("pause", true);
+  assert.equal(sent(), 1 << 18);
+  player.setSwitch("pause", false);
+  assert.equal(sent(), 0);
+  player.setSwitch("select", true);
+  assert.equal(sent(), 1 << 17);
+  player.setSwitch("select", false);
+  player.setSwitch("reset", true);
+  assert.equal(sent(), 1 << 16);
+  player.setSwitch("reset", false);
+  assert.equal(sent(), 0);
+  player.destroy();
+});
+
+test("setDifficulty sets and clears the two difficulty bits", async () => {
+  const { page, player } = await playing();
+  const sent = () => { page.tick(); return fakeCore.frames.at(-1); };
+  player.setDifficulty("left", true);
+  assert.equal(sent(), 1 << 19);
+  player.setDifficulty("right", true);
+  assert.equal(sent(), (1 << 19) | (1 << 20));
+  player.setDifficulty("left", false);
+  assert.equal(sent(), 1 << 20);
+  player.setDifficulty("right", false);
+  assert.equal(sent(), 0);
+  player.destroy();
+});
+
+test("setRegion and setSaveKey reload the retained cartridge bytes", async () => {
+  const { player } = open();
+  await player.load(cartridge());
+  assert.deepEqual(fakeCore.loads, [1]);
+  await player.setRegion("pal");
+  assert.deepEqual(fakeCore.loads, [1, 1]);
+  assert.equal(fakeCore.configuration, "muhtari-pal-play");
+  await player.setSaveKey(true);
+  assert.deepEqual(fakeCore.loads, [1, 1, 1]);
+  assert.equal(fakeCore.configuration, "muhtari-pal-play-savekey");
+  player.destroy();
+});
+
+test("console switches do nothing for a NES game", async () => {
+  const page = installPage();
+  const player = createPlayer(page.canvas, { assetBase });
+  await player.load(nesCartridge());
+  await settle();
+  page.ticks(2);
+  player.setSwitch("pause", true);
+  player.setDifficulty("left", true);
+  page.tick();
+  assert.equal(fakeCore.frames.at(-1), 0);
+  player.destroy();
+});
+
+test("a NES reset power-cycles the cartridge and restores its save", async () => {
+  const store = makeStore();
+  const locks = makeLocks();
+  const { player, last } = openSaved({ store, lock: locks.request });
+  fakeCore.media = savedBytes(8192, 1);
+  await player.load(nesCartridge());
+  fakeCore.media = savedBytes(8192, 2);
+  await player.flushSave();
+  fakeCore.loads = [];
+  fakeCore.imports = [];
+  fakeCore.frames = [];
+  await player.reset();
+  assert.deepEqual(fakeCore.loads, [1], "the same cartridge reloaded");
+  assert.ok(fakeCore.imports.length >= 1, "the save was imported");
+  assert.equal(fakeCore.frames.filter(buttons => buttons === RESET).length, 0,
+    "no 7800 Reset frame");
+  assert.equal(last().state, "playing");
+  assert.equal(last().saveState, "restored");
+  player.destroy();
 });
 
 test("setMuted holds across loads and keeps the ring fed", async () => {
@@ -576,7 +805,7 @@ test("the first committed record carries the bridge provenance", async () => {
     coreVersion: "0.18.2",
     buildId: "libfuturo-test-build",
     profileId: "muhtari-ntsc-v2",
-    configurationId: "muhtari-ntsc-proline",
+    configurationId: "muhtari-ntsc-play",
     apiRevision: 8,
     behaviourRevision: 9,
     moduleVersion: "0.4.0",

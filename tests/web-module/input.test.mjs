@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createPlayer, gamepadBits, keyboardBits }
+import { createPlayer, gamepadBits, keyboardBits, SYSTEMS }
   from "../../examples/browser-player/libfuturo-player.mjs";
 import { installPage, settle } from "./fake-dom.mjs";
 
@@ -25,6 +25,31 @@ function pad({ pressed = [], axes = [0, 0], mapping = "standard", connected = tr
     buttons: Array.from({ length: 17 }, (_, index) => ({ pressed: pressed.includes(index) })),
   };
 }
+
+test("the 7800 play table names the console bits and the four play ids", () => {
+  assert.equal(SYSTEMS.a78.bits.pause, 1 << 18);
+  assert.equal(SYSTEMS.a78.bits.leftDifficulty, 1 << 19);
+  assert.equal(SYSTEMS.a78.bits.rightDifficulty, 1 << 20);
+  const { ntsc, pal } = SYSTEMS.a78.profiles;
+  assert.deepEqual(ntsc, {
+    profile: "muhtari-ntsc-v2",
+    play: "muhtari-ntsc-play",
+    savekey: "muhtari-ntsc-play-savekey",
+  });
+  assert.deepEqual(pal, {
+    profile: "muhtari-pal-v1",
+    play: "muhtari-pal-play",
+    savekey: "muhtari-pal-play-savekey",
+  });
+  assert.deepEqual(
+    [...new Set([ntsc.play, ntsc.savekey, pal.play, pal.savekey])].sort(),
+    ["muhtari-ntsc-play", "muhtari-ntsc-play-savekey",
+      "muhtari-pal-play", "muhtari-pal-play-savekey"]);
+  // A .bin is the same 7800 core with no header or magic.
+  assert.equal(SYSTEMS.bin.headerless, true);
+  assert.equal(SYSTEMS.bin.glue, SYSTEMS.a78.glue);
+  assert.equal(SYSTEMS.bin.magic, null);
+});
 
 test("each key maps to its 7800 bit", () => {
   for (const [code, bit] of [

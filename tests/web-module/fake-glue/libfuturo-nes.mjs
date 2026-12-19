@@ -30,18 +30,42 @@ export default async function create() {
   };
   HEAPU8.set(encoder.encode("nesturbator-save-ram-v1\0"), IDENTITY_POINTER);
 
+  const readString = pointer => {
+    let value = "";
+    let at = pointer;
+    while (HEAPU8[at] !== 0) value += String.fromCharCode(HEAPU8[at++]);
+    return value;
+  };
+  // Small allocations get distinct offsets so a profile and configuration id
+  // cannot alias before _lfweb_create reads them. A larger blob (an imported
+  // save) uses one buffer above the string area.
+  let nextSmall = 1024;
+
   return {
     HEAPU8,
     HEAP16: new Int16Array(HEAPU8.buffer),
-    UTF8ToString(pointer) {
-      let value = "";
-      let at = pointer;
-      while (HEAPU8[at] !== 0) value += String.fromCharCode(HEAPU8[at++]);
-      return value;
+    UTF8ToString: readString,
+    lengthBytesUTF8: text => encoder.encode(text).length,
+    stringToUTF8(text, pointer, maxBytes) {
+      const bytes = encoder.encode(text);
+      const length = Math.min(bytes.length, Math.max(0, maxBytes - 1));
+      HEAPU8.set(bytes.subarray(0, length), pointer);
+      HEAPU8[pointer + length] = 0;
     },
-    _malloc: () => 1024,
+    _malloc: size => {
+      if (size > 128) return 8192;
+      const pointer = nextSmall;
+      nextSmall = nextSmall >= 4096 ? 1024 : nextSmall + 128;
+      return pointer;
+    },
     _free: () => {},
-    _lfweb_create: () => 0,
+    // The player passes no ids for a NES cartridge: the compile-time default
+    // is used. The pointers are read only to keep the same shape as the 7800.
+    _lfweb_create: (requestedProfile, requestedConfiguration) => {
+      fake.profile = requestedProfile ? readString(requestedProfile) : null;
+      fake.configuration = requestedConfiguration ? readString(requestedConfiguration) : null;
+      return 0;
+    },
     _lfweb_destroy: () => { fake.events.push("destroy"); fake.destroyed += 1; },
     _lfweb_load: (pointer, size) => {
       trap("load");
