@@ -110,10 +110,19 @@ for (const hz of LATENCY_REFRESH_RATES) {
 }
 
 test("the producer clock is clean at 24 ms across every claimed rate, skew and seed", () => {
+  // The depth assertion is the point: a ring inflated toward the 4800-sample
+  // capacity can stay free of underruns and still miss the 24 ms claim.
+  const worst = producerMatrix.reduce((at, { hz, skew, seed, result }) => {
+    const medianMs = result.medianFill / 48;
+    return at === null || medianMs > at.medianMs ? { medianMs, hz, skew, seed } : at;
+  }, null);
   for (const { hz, skew, seed, result } of producerMatrix) {
-    const where = `${hz} Hz skew ${skew} seed ${seed}: ${JSON.stringify(result)}`;
+    const medianMs = result.medianFill / 48;
+    const where = `${hz} Hz skew ${skew} seed ${seed}: ${JSON.stringify(result)}; `
+      + `worst median ${worst.medianMs} ms at ${worst.hz} Hz skew ${worst.skew} seed ${worst.seed}`;
     assert.equal(result.underruns, 0, where);
     assert.equal(result.drops, 0, where);
+    assert.ok(medianMs <= 24, `${where} median ${medianMs} ms`);
   }
 });
 
