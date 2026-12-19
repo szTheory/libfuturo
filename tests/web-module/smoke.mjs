@@ -706,6 +706,7 @@ async function pageChecks(url) {
     assert.equal(await player.setRegion("pal"), "Reloading game...");
     await player.says(player.PLAYING.a78);
     assert.equal(await page.evaluate("document.querySelector('#region').value"), "pal");
+    assert.equal(await player.text("#region-hint"), "Selected: PAL");
     assert.equal(await page.evaluate(
       "getComputedStyle(document.querySelector('.screen')).minHeight"), "292px");
   });

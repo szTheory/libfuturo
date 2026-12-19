@@ -446,6 +446,8 @@ function show(update) {
     regionSelect.options[0].disabled = update.regionSource === "prompt";
     if (update.regionSource === "header") {
       regionHint.textContent = `From cartridge: ${update.region === "pal" ? "PAL" : "NTSC"}`;
+    } else if (update.regionSource === "selected") {
+      regionHint.textContent = `Selected: ${update.region === "pal" ? "PAL" : "NTSC"}`;
     } else if (update.regionSource === "prompt") {
       regionHint.textContent = update.region === "pal" ? "PAL" : "NTSC";
     } else {
