@@ -734,9 +734,11 @@ lf_status lf_muhtari_load(lf_muhtari_state *state,
   if (core_status != MUHTARI_STATUS_OK) {
     return map_core_status(core_status);
   }
-  if (read_profile_info(state->core, state->profile, &info) != LF_OK) {
-    return LF_UNSUPPORTED;
-  }
+  /* The native profile information is checked before the load above. Once
+     muhtari_load succeeds the core has already replaced its session, so a
+     metadata check here could only reject a load that already changed the
+     active session, violating LC-LOAD-01. A wrong region geometry is caught by
+     the next advance instead. */
 
 #if LF_MUHTARI_API_REVISION == 8
   state->successful_load_epoch += 1U;
