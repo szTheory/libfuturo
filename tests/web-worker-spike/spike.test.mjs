@@ -59,6 +59,12 @@ test("evaluateRate fails and names each numeric criterion", () => {
   }
 });
 
+test("evaluateRate fails a tailed row with no model cross-check", () => {
+  const result = evaluateRate({ ...CLEAN, model: null });
+  assert.equal(result.pass, false);
+  assert.ok(result.failures.includes("no-model"));
+});
+
 test("evaluateRate fails a no-warm-report, no-tail, negative tail and model underrun", () => {
   const noWarm = { ...CLEAN, failure: "no-warm-report", tail: { n: 0, p50: 0, p95: 0, max: 0 }, model: null };
   assert.ok(evaluateRate(noWarm).failures.includes("no-warm-report"));

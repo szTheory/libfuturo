@@ -97,7 +97,10 @@ export function evaluateRate(summary) {
     if (!summary.tail || summary.tail.n === 0) add("no-tail");
     else if (summary.tail.min < 0) add("negative-tail");
   }
-  if (summary.model && summary.model.underruns > 0) add("model-underrun");
+  // A tail means the runner had a measurement to model. If the model block is
+  // missing the row was never model-checked, so it must fail rather than skip.
+  if (summary.tail && summary.tail.n > 0 && !summary.model) add("no-model");
+  else if (summary.model && summary.model.underruns > 0) add("model-underrun");
   if (summary.underruns !== 0) add("underruns");
   if (summary.drops !== 0) add("drops");
   if (!(Math.abs(summary.speed - 1) <= 0.005)) add("speed");
