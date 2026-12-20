@@ -19,6 +19,11 @@ const RESET_HOLD = 6; // the 7800 reset hold, spent per advance (D-17)
 // (D-20, D-21).
 export const counters = { inputs: 0 };
 
+// Test-only ordered log of the adapter's input and stop calls. The zero release
+// and the stop cross one ordered channel, so the log proves the release is
+// handled first (A3, D-06). It never ships.
+export const calls = [];
+
 export function createWorkerHost({ protocol, onEvent, init }) {
   const systems = init?.systems ?? {};
   const queue = [];
@@ -91,6 +96,7 @@ export function createWorkerHost({ protocol, onEvent, init }) {
   // advanced. The reset hold is armed once and spent by the advances this input
   // produces, so a six-frame hold covers six advances across two catch-ups.
   function input(fields = {}) {
+    calls.push("input");
     if (closed) return;
     // Every post the player makes is counted, whether immediate or per-refresh
     // (D-20). The test asserts deltas, because earlier tests also post.
@@ -151,7 +157,11 @@ export function createWorkerHost({ protocol, onEvent, init }) {
   }
 
   function stop() {
+    calls.push("stop");
     inner.stop();
+    // The worker's stop clears its reset hold (D-06); mirror that so a spent
+    // hold cannot leak into the first advance after a resume.
+    resetHold = null;
     flush();
   }
 

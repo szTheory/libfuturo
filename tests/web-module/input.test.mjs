@@ -7,7 +7,7 @@ import { createPlayer, gamepadBits, keyboardBits, SYSTEMS }
   from "../../examples/browser-player/libfuturo-player.mjs";
 // The same module URL the player resolves through `workerHost`: Node caches a
 // module by URL, so the test and the player share one counter (D-20).
-import { counters } from "./fake-glue/async-host.mjs";
+import { calls, counters } from "./fake-glue/async-host.mjs";
 import { installPage, settle } from "./fake-dom.mjs";
 
 const assetBase = new URL("fake-glue/", import.meta.url).href;
@@ -200,26 +200,86 @@ test("canvas blur and window blur release held keys", async () => {
 });
 
 test("suspending and pausing release held keys", async () => {
-  const { page, player, sent, down } = await playing();
+  const { page, player, sent, down, current } = await playing();
   down("KeyZ");
-  page.hide(); // no blur event
+  page.hide(); // no blur event: the document reports hidden
+  assert.equal(current(), "suspended");
   page.show();
+  assert.equal(current(), "playing");
   assert.equal(sent(), 0);
   down("KeyX");
   player.pause();
+  assert.equal(current(), "paused");
   player.resume();
+  assert.equal(current(), "playing");
   assert.equal(sent(), 0);
 });
 
-test("a controller works beside the keyboard and lets go when unplugged", async () => {
+test("a window blur and a tab hide post the zero mask before the stop (A3, D-06)", async () => {
+  const { page, player, down } = await playing();
+  // Window blur and document-hidden focus loss reach the same halt, so both must
+  // release first and stop second on the one ordered channel the worker reads.
+  for (const lose of [() => page.blur(), () => page.hide()]) {
+    down("KeyZ");
+    const mark = calls.length;
+    lose();
+    assert.deepEqual(calls.slice(mark, mark + 2), ["input", "stop"],
+      "the zero release was not ordered ahead of the stop");
+    page.focus();
+    page.show();
+  }
+  player.destroy();
+});
+
+test("a key held through a blur is not applied after resume (N3)", async () => {
+  const { page, player, sent, down, up } = await playing();
+  down("ArrowLeft");
+  page.blur();
+  page.focus();
+  // The blur cleared the key set, so the resume advance carries nothing even
+  // though the physical key is still down, and no later advance sticks.
+  assert.equal(sent(), 0, "the held key was applied after resume");
+  assert.equal(sent(), 0, "a stuck bit appeared after resume");
+  // The page no longer tracks the key, so its release posts nothing and a fresh
+  // press still works.
+  up("ArrowLeft");
+  assert.equal(sent(), 0);
+  down("ArrowLeft");
+  assert.equal(sent(), LEFT);
+  player.destroy();
+});
+
+test("a Reset pressed before a blur cannot fire after resume (N5)", async () => {
+  const spent = await playing();
+  // The per-refresh post is the only route that spends the one-shot: without a
+  // blur the next advance carries the console Reset bit.
+  await spent.player.reset();
+  assert.equal(spent.sent() & RESET, RESET, "the Reset one-shot was not spent");
+  spent.player.destroy();
+
+  // A Reset pressed just before a blur releases with the rest of the input state,
+  // so the first advance after resume carries no Reset.
+  const cleared = await playing();
+  await cleared.player.reset();
+  cleared.page.blur();
+  cleared.page.focus();
+  assert.equal(cleared.sent() & RESET, 0, "a Reset survived the blur");
+  cleared.player.destroy();
+});
+
+test("a controller works beside the keyboard and lets go when unplugged (N4)", async () => {
   const { page, sent, down, up } = await playing();
+  const listeners = page.listeners();
   page.pads = [pad({ pressed: [1], axes: [-1, 0] })];
   down("KeyZ");
   assert.equal(sent(), B1 | B2 | LEFT);
   up("KeyZ");
   assert.equal(sent(), B2 | LEFT);
+  // The next per-refresh poll sees no pad and releases its bits; no listener is
+  // added for the disconnect (D-07, N4).
   page.pads = [];
   assert.equal(sent(), 0);
+  assert.equal(page.listeners(), listeners, "a gamepad listener was added");
 });
 
 test("a held controller button does not reach a suspended game", async () => {

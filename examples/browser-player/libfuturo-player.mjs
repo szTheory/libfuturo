@@ -774,6 +774,18 @@ export function createPlayer(canvas, {
     // Keep the two physical difficulty switches; clear only the momentary
     // console bits so a resumed game matches the page's A/B toggles.
     pendingButtons &= DIFFICULTY_MASK;
+    // The cached pad bits release with the key set, and the Reset one-shot is
+    // input state too: neither may survive into a resumed game (D-06).
+    lastPadBits = 0;
+    resetRequested = false;
+    // Release the worker's held state before the stop. The zero mask carries
+    // only the console bits, and both messages cross the same ordered channel,
+    // so the worker handles the input first (D-06). Only a playing game posts:
+    // a halt from a load or an already-stopped game must not restart production
+    // on the worker (N9).
+    if (state === "playing") {
+      host?.input({ buttons: game === "a78" ? pendingButtons : 0, audio: sinkReady() });
+    }
     stopLoop();
     clearTimeout(saveTimer);
     saveTimer = null;
