@@ -11,6 +11,7 @@ import {
   createSaveRecord, saveKey, sha256Hex,
 } from "../../examples/browser-player/saves.mjs";
 import { installPage, settle } from "./fake-dom.mjs";
+import { calls } from "./fake-glue/async-host.mjs";
 import { gate as pendingGate } from "./fake-glue/pending-host.mjs";
 
 const RESET = 1 << 16;
@@ -104,7 +105,15 @@ for (const [name, leave, back] of [
     const { page, last } = await playing();
     const flushed = flushes(page);
     const frames = fakeCore.frames.length;
+    const mark = calls.length;
     leave(page);
+    // The within-one-frame proof (D-06, P6): the rAF loop is cancelled
+    // synchronously in the event handler, the zero mask precedes the stop, and
+    // the flush follows on the same ordered channel, all before the next display
+    // refresh. No await: a later rAF would show up as a missing third entry.
+    assert.deepEqual(calls.slice(mark, mark + 3), ["input", "stop", "flush"],
+      "the release, stop and flush were not synchronous and ordered");
+    assert.equal(page.requests.size, 0, "a refresh remained after the leave event");
     await settle();
     assert.equal(last().state, "suspended");
     assert.equal(last().audioBlocked, false);

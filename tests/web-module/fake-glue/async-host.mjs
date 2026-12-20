@@ -19,9 +19,10 @@ const RESET_HOLD = 6; // the 7800 reset hold, spent per advance (D-17)
 // (D-20, D-21).
 export const counters = { inputs: 0 };
 
-// Test-only ordered log of the adapter's input and stop calls. The zero release
-// and the stop cross one ordered channel, so the log proves the release is
-// handled first (A3, D-06). It never ships.
+// Test-only ordered log of the adapter's input, stop and flush calls. The zero
+// release, the stop and the flush cross one ordered channel, so the log proves
+// the release is handled first and the flush follows the stop (A3, D-06, P6).
+// It never ships.
 export const calls = [];
 
 export function createWorkerHost({ protocol, onEvent, init }) {
@@ -142,6 +143,9 @@ export function createWorkerHost({ protocol, onEvent, init }) {
   }
 
   function flush() {
+    // Logged before the post so the ordered channel is observable across all
+    // three messages: the release, the stop and the flush (D-06, P6).
+    calls.push("flush");
     if (audioPort) audioPort.postMessage({ flush: true });
   }
 
