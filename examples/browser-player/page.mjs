@@ -373,6 +373,11 @@ function show(update) {
     const rings = window.__rings ?? (window.__rings = []);
     const last = rings.at(-1);
     if (!last || last.at !== update.ring.at || last.advances !== update.ring.advances) {
+      // Two clocks sit under adjacent names here: `at` is the worklet's wall
+      // clock (Date.now()) and is not a page clock, while `pageAt` is the page's
+      // performance.now() and is the only page clock in the mirror. The grid
+      // measurement times cadence from its own `lat.rings`, which record page
+      // time; never use `at` for cadence (IN-04).
       rings.push({ pageAt: performance.now(), ...update.ring });
       if (rings.length > 4096) rings.shift();
     }
