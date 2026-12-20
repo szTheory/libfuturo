@@ -442,7 +442,11 @@ export function createPlayer(canvas, {
         return;
       }
       case "media": {
-        // The main-thread mirror keeps exportSave() synchronous (D-17).
+        // The main-thread mirror keeps exportSave() synchronous (D-17). Its
+        // documented bound is at most one completed production tick stale while
+        // production runs (up to four advances in a catch-up), and current while
+        // production is stopped, because a stopped pacer advances no core and
+        // produces no new media bytes (D-02).
         if (save) {
           save.mirror = {
             bytes: event.bytes,
@@ -1039,7 +1043,18 @@ export function createPlayer(canvas, {
       if (session.write === task) session.write = null;
       const queued = session.pending;
       session.pending = null;
-      if (queued && !destroyed && !session.disabled) void writeSave(queued, session);
+      if (queued && !destroyed && !session.disabled) {
+        // A second flush while this write was in flight queues a copy. If the
+        // queued bytes are identical to what was just written, writing them
+        // again would add a duplicate revision and history entry for bytes the
+        // store already holds (D-03, N1).
+        if (session.baselineBytes instanceof Uint8Array &&
+            saveRules.bytesEqual(queued.bytes, session.baselineBytes)) {
+          session.baselineGeneration = queued.generation;
+        } else {
+          void writeSave(queued, session);
+        }
+      }
     });
     return task;
   }
@@ -1137,7 +1152,10 @@ export function createPlayer(canvas, {
       baselineBytes: Uint8Array.from(copied.bytes),
       baselineGeneration: copied.generation,
       // The synchronous export reads this; the media event, the flush and a
-      // successful import keep it current.
+      // successful import keep it current. It is at most one completed
+      // production tick stale while production runs (up to four advances in a
+      // catch-up), and current while production is stopped, because a stopped
+      // pacer advances no core and produces no new media bytes (D-02).
       mirror: {
         bytes: copied.bytes,
         extent: copied.extent,
@@ -1413,7 +1431,11 @@ export function createPlayer(canvas, {
   }
 
   // Synchronous: reads the main-thread mirror the media event keeps current. The
-  // returned bytes are a copy, so a caller cannot corrupt a later export.
+  // mirror is at most one completed production tick stale while production runs
+  // (up to four advances in a catch-up), and current while production is stopped,
+  // because a stopped pacer advances no core and produces no new media bytes
+  // (D-02). The returned bytes are a copy, so a caller cannot corrupt a later
+  // export.
   function exportSave() {
     if (destroyed || !save || !save.key || save.disabled || !host) {
       return { ok: false, reason: "disabled" };

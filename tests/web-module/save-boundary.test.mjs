@@ -124,7 +124,7 @@ test("exportSave is synchronous, four-keyed and hands out a copy", async () => {
 });
 
 test("the mirror is at most one completed tick stale", async () => {
-  const { page, player } = await loadWithBattery(1);
+  const { page, store, player } = await loadWithBattery(1);
   const loaded = savedBytes(A78_EXTENT, 1);
   const changed = savedBytes(A78_EXTENT, 2);
 
@@ -149,6 +149,29 @@ test("the mirror is at most one completed tick stale", async () => {
   await settle();
   assert.deepEqual(player.exportSave().bytes, changed);
 
+  // P2 stopped half: while production is stopped the pacer advances no core,
+  // so no new media bytes exist and the mirror must not move.
+  player.pause();
+  await settle();
+  const stopped = player.exportSave();
+  assert.equal(page.requests.size, 0, "a paused player still scheduled production");
+  const later = savedBytes(A78_EXTENT, 3);
+  globalThis.fakeCore.media = later;
+  globalThis.fakeCore.generation = 2;
+  page.tick();
+  await settle();
+  assert.equal(page.requests.size, 0, "a paused player resumed production on a tick");
+  assert.deepEqual(player.exportSave().bytes, stopped.bytes,
+    "the mirror moved while production was stopped");
+
+  // N1: the pair proves export stayed on the mirror while flush returned the
+  // current core bytes. A stale mirror is not accepted as an exact copy.
+  await player.flushSave();
+  assert.equal(store.writes.at(-1).record.payloadDigest, sha256(later),
+    "flush did not return the current core bytes");
+  assert.deepEqual(player.exportSave().bytes, later,
+    "the mirror did not follow the exact flush");
+
   player.destroy();
 });
 
@@ -172,6 +195,51 @@ test("flushSave resolves only after the exact copy and writes the new bytes", as
   assert.equal(record.extentBytes, A78_EXTENT);
   // The mirror moved with the exact copy.
   assert.deepEqual(player.exportSave().bytes, changed);
+
+  player.destroy();
+});
+
+test("a second flush with no change writes nothing", async () => {
+  const { player, store } = await loadWithBattery(1);
+  const changed = savedBytes(A78_EXTENT, 2);
+  globalThis.fakeCore.media = changed;
+  globalThis.fakeCore.generation = 1;
+
+  await player.flushSave();
+  assert.equal(store.writes.length, 1, "the first flush did not write");
+
+  const again = await player.flushSave();
+  assert.equal(store.writes.length, 1, "a second flush with no change wrote again");
+  assert.deepEqual(again, { skipped: true });
+
+  player.destroy();
+});
+
+test("a coalesced duplicate copy writes nothing", async () => {
+  const { player, store } = await loadWithBattery(1);
+  const changed = savedBytes(A78_EXTENT, 2);
+  globalThis.fakeCore.media = changed;
+  globalThis.fakeCore.generation = 1;
+
+  // Hold the first write so a second flush queues its copy behind it.
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const write = store.write.bind(store);
+  store.write = async (...args) => { await gate; return write(...args); };
+
+  const first = player.flushSave();
+  await settle();
+  assert.equal(store.writes.length, 0, "the first write was not held");
+  const second = player.flushSave();
+  await settle();
+  release();
+  await first;
+  await second;
+  await settle();
+
+  assert.equal(store.writes.length, 1,
+    "a coalesced duplicate copy wrote a second revision for identical bytes");
+  assert.equal(store.writes[0].record.payloadDigest, sha256(changed));
 
   player.destroy();
 });
