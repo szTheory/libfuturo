@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { AudioRing, RING_TARGET } from "../../examples/browser-player/audio-worklet.mjs";
 import { createWorkerCore } from "../../examples/browser-player/core-worker.mjs";
 import * as protocol from "../../examples/browser-player/core-protocol.mjs";
 import { createInProcessHost } from "../../examples/browser-player/in-process-host.mjs";
@@ -21,6 +22,7 @@ const PROTOCOL_URL = "test:protocol";
 const PACING_URL = "test:pacing";
 const HOST_URL = "test:host";
 const FRAME_MS = 1000 / 60;
+const PRODUCE_MS = 4; // the worker's wake interval
 const RESET_BIT = SYSTEMS.a78.resetBits;
 const CHUNK = 192;
 
@@ -697,38 +699,42 @@ test("the pending buffer is capped at 4096 and counts audioOverflow (D-13)", asy
   assert.equal(core.stats().audioOverflow, 6 * 800 - 4096, "the oldest samples were dropped");
 });
 
-test("a wake releases at most four 192-sample chunks after a stall (D-13)", async () => {
+test("a wake releases at most four 192-sample chunks (D-13)", async () => {
   const { core, clock, runDue, nextDueAt } = openCore();
   await init(core);
   await load(core);
-  // Build a capped backlog with no port, then attach and run one wake.
-  await start(core, clock, runDue, { audio: true });
-  for (let index = 1; index <= 6; index += 1) {
-    await advance(core, clock, runDue, index * FRAME_MS, { audio: true });
-  }
-  assert.equal(core.stats().pending, 4096);
   const port = fakePort();
   await core.receive({ type: "attachAudio", id: 70, epoch: 1, port });
-  // Advance the clock to the next deadline only, so exactly one wake runs and
-  // its release is capped (no new advance: the delta is under a frame).
+  // A ring at capacity holds release while the core keeps producing, so a
+  // backlog builds behind the gate.
+  port.onmessage({ data: report({ fill: 4800, currentFrame: 960 }) });
+  await start(core, clock, runDue, { audio: true });
+  for (let index = 1; index <= 2; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS, { audio: true });
+  }
+  const pending = core.stats().pending;
+  assert.ok(pending >= 4 * CHUNK, `only ${pending} samples were pending`);
+  // An empty ring is below the target: the next wake releases, capped.
+  port.onmessage({ data: report({ fill: 0, currentFrame: 2880 }) });
   clock.now = nextDueAt();
   runDue();
   assert.equal(port.sent.length, 4, "a wake released more than four chunks");
-  assert.equal(core.stats().pending, 4096 - 4 * CHUNK);
+  assert.equal(core.stats().pending, pending - 4 * CHUNK);
 });
 
 test("the release gate holds at or above the target (D-12, W7)", async () => {
   const { core, clock, runDue, nextDueAt } = openCore();
   await init(core);
   await load(core);
-  await start(core, clock, runDue, { audio: true });
-  for (let index = 1; index <= 6; index += 1) {
-    await advance(core, clock, runDue, index * FRAME_MS, { audio: true });
-  }
   const port = fakePort();
   await core.receive({ type: "attachAudio", id: 71, epoch: 1, port });
+  port.onmessage({ data: report({ fill: 4800, currentFrame: 960 }) });
+  await start(core, clock, runDue, { audio: true });
+  for (let index = 1; index <= 2; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS, { audio: true });
+  }
   // A report at capacity makes the estimate at or above the target: hold.
-  port.onmessage({ data: report({ fill: 4800, currentFrame: 100 }) });
+  port.onmessage({ data: report({ fill: 4800, currentFrame: 2880 }) });
   clock.now = nextDueAt();
   runDue();
   assert.equal(port.sent.length, 0, "release ran while the ring was at capacity");
@@ -738,14 +744,15 @@ test("the release gate releases below the target (D-12)", async () => {
   const { core, clock, runDue, nextDueAt } = openCore();
   await init(core);
   await load(core);
-  await start(core, clock, runDue, { audio: true });
-  for (let index = 1; index <= 6; index += 1) {
-    await advance(core, clock, runDue, index * FRAME_MS, { audio: true });
-  }
   const port = fakePort();
   await core.receive({ type: "attachAudio", id: 72, epoch: 1, port });
+  port.onmessage({ data: report({ fill: 4800, currentFrame: 960 }) });
+  await start(core, clock, runDue, { audio: true });
+  for (let index = 1; index <= 2; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS, { audio: true });
+  }
   // An empty ring is below the target: release up to four chunks.
-  port.onmessage({ data: report({ fill: 0, currentFrame: 100 }) });
+  port.onmessage({ data: report({ fill: 0, currentFrame: 2880 }) });
   clock.now = nextDueAt();
   runDue();
   assert.equal(port.sent.length, 4, "release did not run below the target");
@@ -825,6 +832,65 @@ test("the 7800 reset hold is six frames, spent per advance (D-17)", async () => 
   const held = fake.frames.slice(0, 7).map(buttons => (buttons & RESET_BIT) !== 0);
   assert.deepEqual(held, [true, true, true, true, true, true, false],
     "the hold is six advances, then released");
+});
+
+test("a retry after a processor error does not release the pre-failure backlog (CR-01)", async () => {
+  const { core, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  const first = fakePort();
+  await core.receive({ type: "attachAudio", id: 80, epoch: 1, port: first });
+  await start(core, clock, runDue, { audio: true });
+  // A healthy ring at target: the release gate holds, so the wake that follows
+  // leaves only a trailing partial in the pending buffer.
+  first.onmessage({ data: report({ fill: RING_TARGET, currentFrame: 960 }) });
+  await advance(core, clock, runDue, FRAME_MS, { audio: true });
+  const backlog = core.stats().pending;
+  assert.ok(backlog <= CHUNK, `unexpected backlog ${backlog}`);
+
+  // The processor errors. Release stops, but the game keeps playing and the
+  // player keeps posting audio: those samples must not accumulate for a retry
+  // to replay before the new worklet's first report.
+  await core.receive({ type: "audioFailed", epoch: 1, reason: "processor" });
+  let at = FRAME_MS;
+  for (let index = 0; index < 6; index += 1) {
+    at += FRAME_MS;
+    await advance(core, clock, runDue, at, { audio: true });
+  }
+  assert.equal(core.stats().pending, backlog,
+    "samples accumulated while release was disabled");
+  assert.equal(core.stats().audioOverflow, 0, "the disabled release overflowed the buffer");
+
+  // The retry installs a fresh port and clears the stale backlog.
+  const port = fakePort();
+  await core.receive({ type: "attachAudio", id: 81, epoch: 1, port });
+  assert.equal(core.stats().pending, 0, "the stale backlog survived the re-attach");
+
+  // A faithful ring: the shipped worklet, fed the chunks the worker releases and
+  // drained at 48 kHz (192 samples per 4 ms wake).
+  const ring = new AudioRing();
+  const output = new Float32Array(PRODUCE_MS * 48);
+  let peak = 0;
+  const step = () => {
+    clock.now += PRODUCE_MS;
+    runDue();
+    const released = port.sent.splice(0);
+    for (const entry of released) ring.push(entry.message.samples);
+    ring.pull(output);
+    peak = Math.max(peak, ring.fill);
+    return released.length;
+  };
+  // Until the new worklet's first report (24 quanta, about 64 ms) the release
+  // has no fill baseline; the ring must stay within one frame of the target.
+  for (let index = 0; index < 16; index += 1) step();
+  assert.ok(ring.primed, "no audio reached the ring");
+  assert.ok(peak <= 2 * RING_TARGET, `the ring peaked at ${peak} samples`);
+
+  // The first report establishes the baseline; the ring returns to target.
+  port.onmessage({ data: report({ fill: ring.fill, currentFrame: 2400 }) });
+  for (let index = 0; index < 12; index += 1) step();
+  assert.ok(ring.fill <= RING_TARGET + CHUNK, `the ring settled at ${ring.fill} samples`);
+  assert.ok(peak <= 2 * RING_TARGET, `the ring peaked at ${peak} samples`);
 });
 
 test("an input during a load does not start production before it succeeds (N10)", async () => {

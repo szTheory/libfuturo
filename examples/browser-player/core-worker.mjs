@@ -373,6 +373,10 @@ export function createWorkerCore({
     switch (event.type) {
       case "audio": {
         // The worker is the sole sender: no sample reaches the main thread.
+        // While release is disabled the samples have nowhere to go, and a retry
+        // would replay them ungated before the new worklet's first report; drop
+        // them instead of building that backlog (CR-01).
+        if (audioFailed || audioStale) return;
         appendPending(event.samples);
         return;
       }
@@ -617,6 +621,10 @@ export function createWorkerCore({
     audioSeq = 0;
     sentSinceReport = 0;
     lastReport = null;
+    // A retry must not replay the audio that accumulated while release was
+    // disabled: release is ungated until the new worklet's first report, so a
+    // stale backlog would spike the ring past its target (CR-01).
+    clearPending();
     tails = [];
     port.onmessage = ({ data: message }) => {
       // A message from a detached port is unreachable: the handler is inert once
