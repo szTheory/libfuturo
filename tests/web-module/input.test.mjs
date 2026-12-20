@@ -129,7 +129,10 @@ test("only the first connected standard pad counts", () => {
 async function playing(prepare) {
   const page = installPage();
   prepare?.(page);
-  const player = createPlayer(page.canvas, { assetBase, files: hostFiles });
+  const states = [];
+  const player = createPlayer(page.canvas, {
+    assetBase, files: hostFiles, onState: state => states.push(state),
+  });
   const bytes = new Uint8Array(64);
   bytes.set([..."ATARI7800"].map(letter => letter.charCodeAt(0)), 1);
   await player.load(bytes);
@@ -139,7 +142,9 @@ async function playing(prepare) {
   const sent = () => { page.tick(); return fakeCore.frames.at(-1); };
   const down = (code, modifiers) => page.canvas.dispatch("keydown", { code, ...modifiers });
   const up = (code, modifiers) => page.canvas.dispatch("keyup", { code, ...modifiers });
-  return { page, player, sent, down, up };
+  // The lifecycle value the player last reported to the host.
+  const current = () => states.at(-1)?.state;
+  return { page, player, sent, down, up, states, current };
 }
 
 test("held keys reach the core until they are released", async () => {
@@ -168,14 +173,29 @@ test("modified keys are left to the browser, Shift blocks nothing and Tab is not
 });
 
 test("canvas blur and window blur release held keys", async () => {
-  const { page, player, sent, down } = await playing();
+  const { page, player, sent, down, current } = await playing();
+  down("KeyZ");
+  const posts = counters.inputs;
+  page.canvas.dispatch("blur");
+  assert.equal(counters.inputs, posts + 1, "the canvas blur did not post the release");
+  // A canvas blur releases the controller bits but the game keeps playing: no
+  // stop, and a later key still reaches the core (D-06).
+  assert.equal(current(), "playing", "a canvas blur stopped the game");
+  assert.equal(sent(), 0);
+  down("KeyX");
+  assert.equal(sent(), B2, "a key after a canvas blur did not reach the core");
+  // The release carries the console mask, so a held 7800 difficulty switch
+  // survives it while the keyboard bit does not.
+  player.setDifficulty("left", true);
   down("KeyZ");
   page.canvas.dispatch("blur");
-  assert.equal(sent(), 0);
+  assert.equal(sent(), SYSTEMS.a78.bits.leftDifficulty);
+  // A window blur releases and stops; focus brings the game back to playing.
   down("KeyZ");
   page.blur();
   page.focus();
-  assert.equal(sent(), 0);
+  assert.equal(current(), "playing");
+  assert.equal(sent(), SYSTEMS.a78.bits.leftDifficulty);
   player.destroy();
 });
 

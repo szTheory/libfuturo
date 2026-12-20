@@ -772,6 +772,42 @@ test("stop twice is safe and an input after stop yields exactly one frame", asyn
     "the pacer reset makes the next wake exactly one frame");
 });
 
+test("stop clears the held press, the previous mask and the reset hold (D-06)", async () => {
+  const { core, fake, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  await start(core, clock, runDue);
+  // Latch a press with no wake: the display's immediate post lands between two
+  // production deadlines, so nothing consumes the edge before the stop.
+  clock.now = 1;
+  await core.receive({ type: "input", epoch: 1, buttons: 1, audio: false });
+  await core.receive({ type: "stop", epoch: 1 });
+  // The first input after the stop restarts the chain; the first advance must
+  // carry zero, because the latch did not survive the stop even though no input
+  // between the stop and the advance carried the press again (D-06).
+  await advance(core, clock, runDue, 2 * FRAME_MS);
+  await advance(core, clock, runDue, 3 * FRAME_MS);
+  assert.equal(fake.frames.length, 1, "the restart did not advance exactly once");
+  assert.equal(fake.frames[0], 0, "a latched press survived the stop");
+});
+
+test("a new load cannot inherit a held press (D-06)", async () => {
+  const { core, fake, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  await start(core, clock, runDue);
+  // The press is latched against the first cartridge and never consumed.
+  clock.now = 1;
+  await core.receive({ type: "input", epoch: 1, buttons: 1, audio: false });
+  await load(core, { id: 2, mark: 2 });
+  // The reload installs a fresh epoch and a fresh pacer; its first advance must
+  // carry zero, so a press from the previous game cannot reach the new one.
+  await advance(core, clock, runDue, 2 * FRAME_MS, { epoch: 2 });
+  await advance(core, clock, runDue, 3 * FRAME_MS, { epoch: 2 });
+  assert.equal(fake.frames.length, 1, "the reload did not advance exactly once");
+  assert.equal(fake.frames[0], 0, "a press survived the load");
+});
+
 test("the pending buffer is capped at 4096 and counts audioOverflow (D-13)", async () => {
   // No port: release is disabled, so six 800-sample advances exceed the cap.
   const { core, clock, runDue } = openCore();

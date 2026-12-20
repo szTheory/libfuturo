@@ -834,7 +834,20 @@ export function createPlayer(canvas, {
     const after = inputMask();
     if (after !== before) host?.input({ buttons: after, audio: sinkReady() });
   }
-  const releaseKeys = () => keys.clear();
+  // A canvas blur releases the main-thread key set and the cached pad bits, then
+  // posts the console mask immediately; the game keeps playing, so only the
+  // window-level paths halt (D-06). The mask carries the two 7800 difficulty
+  // switches instead of a bare zero, so the physical switches do not glitch for
+  // one refresh (a recorded deviation from D-06's literal zero).
+  const releaseKeys = () => {
+    keys.clear();
+    lastPadBits = 0;
+    if (!posting()) return;
+    host?.input({
+      buttons: game === "a78" ? pendingButtons & DIFFICULTY_MASK : 0,
+      audio: sinkReady(),
+    });
+  };
   if (!canvas.hasAttribute("tabindex")) canvas.setAttribute("tabindex", "0");
   canvas.addEventListener("keydown", onKeyDown);
   canvas.addEventListener("keyup", onKeyUp);

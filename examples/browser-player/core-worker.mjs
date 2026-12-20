@@ -365,6 +365,16 @@ export function createWorkerCore({
     }
   }
 
+  // A focus loss or a new game must not inherit a held bit: the current mask, the
+  // press edge, the previous mask and the reset hold release together, so no
+  // press survives a stop even when no later input arrives (D-06).
+  function clearInput() {
+    latest = { buttons: 0, reset: false, audio: false };
+    latched = 0;
+    previousButtons = 0;
+    resetFrames = 0;
+  }
+
   // The glue loader mirrors the player's: import the module by URL, then call
   // its default factory with locateFile mapping only *.wasm to the manifest URL.
   async function loadGlue(descriptor) {
@@ -548,7 +558,8 @@ export function createWorkerCore({
     // once (B3). Detaching here would silence pause/resume and game switches.
     stopProducing();
     clearPending();
-    resetFrames = 0;
+    // A new game cannot inherit a press from the previous one (D-06).
+    clearInput();
     lastAdvances = 0;
     flushAudio();
     // The host reads `name`; the init payload keys the systems table by it.
@@ -765,6 +776,9 @@ export function createWorkerCore({
         // Stop flushes and halts production but keeps the port attached (B3).
         stopProducing();
         clearPending();
+        // Release the held state so no key or pad bit survives a focus loss even
+        // if no later input arrives (D-06).
+        clearInput();
         try {
           host?.stop();
         } catch {
