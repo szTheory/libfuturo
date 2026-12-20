@@ -9,12 +9,14 @@ import { createWorkerCore } from "../../examples/browser-player/core-worker.mjs"
 import { createWorkerHost } from "../../examples/browser-player/worker-host.mjs";
 import * as protocol from "../../examples/browser-player/core-protocol.mjs";
 import { createInProcessHost } from "../../examples/browser-player/in-process-host.mjs";
-import { SYSTEMS } from "../../examples/browser-player/libfuturo-player.mjs";
+import { SYSTEMS, createPlayer } from "../../examples/browser-player/libfuturo-player.mjs";
 import * as pacing from "../../examples/browser-player/pacing.mjs";
 import { installPage, settle } from "./fake-dom.mjs";
 import { createFakeWorker } from "./fake-worker.mjs";
+import { lastWorker } from "./fake-glue/worker-bridge.mjs";
 
 const FAKE_GLUE = new URL("./fake-glue/", import.meta.url).href;
+const SHIPPED = new URL("../../examples/browser-player/", import.meta.url).href;
 const PROTOCOL_URL = "test:protocol";
 const PACING_URL = "test:pacing";
 const HOST_URL = "test:host";
@@ -168,4 +170,61 @@ test("the adapter delivers the same frame and tickDone through onEvent", async (
   assert.equal(ack.frames, 1);
   assert.equal(ack.advances, 1);
   adapter.terminate();
+});
+
+test("the player loads, advances and draws a frame produced in the worker", async () => {
+  const page = installPage();
+  const states = [];
+  const player = createPlayer(page.canvas, {
+    assetBase: FAKE_GLUE,
+    files: {
+      saveRules: new URL("saves.mjs", SHIPPED).href,
+      coreProtocol: new URL("core-protocol.mjs", SHIPPED).href,
+      pacing: new URL("pacing.mjs", SHIPPED).href,
+      host: new URL("in-process-host.mjs", SHIPPED).href,
+      workerHost: "worker-bridge.mjs",
+    },
+    onState: state => states.push(state),
+    saveStore: {
+      async read() { return null; },
+      async write() { return { status: "saved", revision: 1 }; },
+      async delete() { return { deleted: true }; },
+    },
+    saveLock: async () => ({ release() {} }),
+    legacyIndexedDB: null,
+    saveIntervalMs: 100000,
+  });
+
+  await player.load(cartridge());
+  await settle();
+  assert.equal(states.at(-1)?.state, "playing");
+  const worker = lastWorker;
+  assert.ok(worker, "the bridge created the fake worker");
+
+  // The first refresh posts the tick; the drain advances the core and delivers
+  // the frame. Nothing paints yet: the draw is on the next refresh (D-16).
+  const drawn = page.draws.length;
+  page.tick();
+  await settle();
+  assert.equal(globalThis.fakeCore.frames.length, 1, "the worker advanced once");
+  const frames = worker.sent.filter(message => message.type === "frame");
+  assert.equal(frames.length, 1, "one delivered frame");
+  assert.equal(frames[0].pixels.length, 32);
+  // The fake core's picture is the zero-filled 4x2 heap window at offset 0.
+  assert.deepEqual([...frames[0].pixels], Array(32).fill(0));
+  assert.equal(page.draws.length, drawn, "the frame paints on the next refresh");
+
+  // The second refresh paints the delivered frame and advances again.
+  page.tick();
+  await settle();
+  assert.ok(page.draws.length > drawn, "the picture was drawn on the next refresh");
+  assert.equal(globalThis.fakeCore.frames.length, 2, "the gate cleared for a second advance");
+
+  // The third refresh proves the gate cleared again.
+  page.tick();
+  await settle();
+  assert.equal(globalThis.fakeCore.frames.length, 3);
+
+  player.destroy();
+  await settle();
 });

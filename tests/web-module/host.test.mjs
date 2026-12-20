@@ -394,6 +394,13 @@ test("copyMedia maps bridge statuses to codes", async () => {
   }
 });
 
+test("the player's media caps equal the protocol table", () => {
+  // The descriptors the player sends in init must carry the same caps the
+  // protocol enforces (D-10).
+  assert.equal(SYSTEMS.a78.mediaMaxBytes, protocol.MEDIA_MAX_BYTES.a78);
+  assert.equal(SYSTEMS.nes.mediaMaxBytes, protocol.MEDIA_MAX_BYTES.nes);
+});
+
 test("a successful load reply carries the initial media snapshot", async () => {
   // No battery: the snapshot is the unsupported reply, and no tick re-copies.
   const { host, events } = openHost();

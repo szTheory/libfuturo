@@ -36,6 +36,7 @@ const hostFiles = {
   pacing: new URL("../../examples/browser-player/pacing.mjs", import.meta.url).href,
   coreProtocol: new URL("../../examples/browser-player/core-protocol.mjs", import.meta.url).href,
   host: new URL("../../examples/browser-player/in-process-host.mjs", import.meta.url).href,
+  workerHost: new URL("fake-glue/async-host.mjs", import.meta.url).href,
 };
 
 const bytesOf = (length, seed = 1) => Uint8Array.from(

@@ -15,6 +15,7 @@ export const SYSTEMS = {
   a78: {
     glue: "libfuturo-a7800.mjs", audioRate: 48000, magic: "ATARI7800", magicOffset: 1,
     maxBytes: 1048704,
+    mediaMaxBytes: 34816, // the battery extent; covers the 32768-byte SaveKey-only game
     resetBits: 1 << 16,
     // The API 8 play profile and its two load configurations per region.
     // SaveKey is a separate configuration, so attaching it is a reload.
@@ -49,6 +50,7 @@ export const SYSTEMS = {
   nes: {
     glue: "libfuturo-nes.mjs", audioRate: 48000, magic: "NES\x1A", magicOffset: 0,
     maxBytes: 64 * 1024 * 1024,
+    mediaMaxBytes: 8192, // the NES battery save extent
     resetBits: 0, // NES has no Reset control in this phase
     bits: {
       a: 1 << 0, b: 1 << 1, select: 1 << 2, start: 1 << 3,
@@ -280,55 +282,98 @@ export function createPlayer(canvas, {
   const away = () => blurred || document.visibilityState !== "visible";
   const flush = () => audio?.node?.port.postMessage({ flush: true });
 
-  // The host, its pacer and its protocol are imported once, on the first load.
-  // A release folder passes their digest names through `files`.
+  // The host adapter and its protocol are imported once, on the first load. A
+  // release folder passes their digest names through `files`. The player imports
+  // only the adapter, never the in-worker host or a core (D-24).
+  function workerSystems() {
+    const table = {};
+    for (const [name, system] of Object.entries(SYSTEMS)) {
+      // A .bin is loaded as an a78 before it reaches the worker.
+      if (name === "bin") continue;
+      const asset = files?.[name];
+      table[name] = {
+        module: asset?.module ?? system.glue,
+        wasm: asset?.wasm ?? null,
+        profiles: system.profiles,
+        audioRate: system.audioRate,
+        maxBytes: system.maxBytes,
+        mediaMaxBytes: system.mediaMaxBytes,
+      };
+    }
+    return table;
+  }
+
   async function ensureHost() {
     if (host) return host;
     hostPromise ??= (async () => {
-      const [pacing, coreProtocol, hostModule] = await Promise.all([
-        import(new URL(files?.pacing ?? "pacing.mjs", base).href),
+      const [coreProtocol, workerModule] = await Promise.all([
         import(new URL(files?.coreProtocol ?? "core-protocol.mjs", base).href),
-        import(new URL(files?.host ?? "in-process-host.mjs", base).href),
+        import(new URL(files?.workerHost ?? "worker-host.mjs", base).href),
       ]);
-      host = hostModule.createInProcessHost({
-        createPacer: pacing.createPacer,
+      const adapter = workerModule.createWorkerHost({
+        workerUrl: new URL(files?.worker ?? "core-worker.mjs", base).href,
         protocol: coreProtocol,
-        loadGlue: async descriptor => {
-          // A release folder names its modules and wasm files in the manifest; a
-          // development folder falls back to the fixed names.
-          const asset = files?.[descriptor.name]
-            ?? (descriptor.name === "bin" ? files?.a78 : undefined);
-          const glue = await import(new URL(asset?.module ?? descriptor.glue, base).href);
-          return glue.default({
-            locateFile: file => new URL(
-              file.endsWith(".wasm") && asset?.wasm ? asset.wasm : file, base).href,
-          });
-        },
         onEvent: handleEvent,
+        init: {
+          type: "init",
+          protocolVersion: coreProtocol.PROTOCOL_VERSION,
+          protocolUrl: new URL(files?.coreProtocol ?? "core-protocol.mjs", base).href,
+          pacingUrl: new URL(files?.pacing ?? "pacing.mjs", base).href,
+          hostUrl: new URL(files?.host ?? "in-process-host.mjs", base).href,
+          assetBase: base.href,
+          systems: workerSystems(),
+        },
       });
-      return host;
+      await adapter.ready;
+      // The smoke reads this to prove the worker started; a page with no
+      // document element is unaffected.
+      const root = globalThis.document?.documentElement;
+      if (root) root.dataset.worker = "ready";
+      return adapter;
     })();
     try {
-      return await hostPromise;
+      host = await hostPromise;
+      return host;
     } catch (error) {
       hostPromise = null;
       throw error;
     }
   }
 
-  // Host events. The frame handler copies the borrowed pixels before returning
-  // (D-07) and mirrors the cumulative advance count into the save session.
+  // Host events. A frame's borrowed pixels are copied before the pool buffer is
+  // returned; a tickDone carries the cumulative advance count, so the reset hold
+  // is spent from it rather than from a frame that may have been skipped (D-17).
   function handleEvent(event) {
     if (!event || typeof event !== "object") return;
     switch (event.type) {
       case "frame": {
-        if (!picture || event.pixels.length !== picture.frame.length) return;
-        picture.frame.set(event.pixels);
+        try {
+          if (!picture || event.pixels.length !== picture.frame.length) return;
+          picture.frame.set(event.pixels);
+          pictureDirty = true;
+        } finally {
+          // Return the pool buffer exactly once, including on the early return.
+          host?.release(event.pixels.buffer);
+        }
+        return;
+      }
+      case "tickDone": {
         if (save) save.advances = event.advances;
         const delta = event.advances - lastAdvances;
         lastAdvances = event.advances;
         if (delta > 0 && resetFrames > 0) resetFrames = Math.max(0, resetFrames - delta);
-        pictureDirty = true;
+        return;
+      }
+      case "media": {
+        // The main-thread mirror keeps exportSave() synchronous (D-17).
+        if (save) {
+          save.mirror = {
+            bytes: event.bytes,
+            extent: event.extent,
+            identity: event.identity,
+            generation: event.generation,
+          };
+        }
         return;
       }
       case "audio": {
@@ -765,12 +810,25 @@ export function createPlayer(canvas, {
     return task;
   }
 
-  // Copies synchronously, then commits only when the bytes changed. A write in
-  // flight coalesces the newer copy instead of stacking a second write.
-  function flushSave() {
-    if (!save || !save.key || save.disabled || !host) return Promise.resolve({ skipped: true });
-    const copied = host.copyMedia({ mode: "exact" });
-    if (copied.status !== 0) return Promise.resolve({ skipped: true });
+  // Awaits the exact copy, updates the mirror, then commits only when the bytes
+  // changed. A write in flight coalesces the newer copy instead of stacking a
+  // second write (D-17).
+  async function flushSave() {
+    if (!save || !save.key || save.disabled || !host) return { skipped: true };
+    let copied;
+    try {
+      copied = await host.copyMedia({ mode: "exact" });
+    } catch {
+      return { skipped: true };
+    }
+    if (!copied || copied.status !== 0) return { skipped: true };
+    // The mirror moves before the comparison so exportSave() sees the exact copy.
+    save.mirror = {
+      bytes: copied.bytes,
+      extent: copied.extent,
+      identity: copied.identity,
+      generation: copied.generation,
+    };
     if (save.write) {
       save.pending = copied;
       return save.write;
@@ -778,7 +836,7 @@ export function createPlayer(canvas, {
     if (save.baselineBytes instanceof Uint8Array &&
         saveRules.bytesEqual(copied.bytes, save.baselineBytes)) {
       save.baselineGeneration = copied.generation;
-      return Promise.resolve({ skipped: true });
+      return { skipped: true };
     }
     return writeSave(copied);
   }
@@ -790,12 +848,22 @@ export function createPlayer(canvas, {
   }
 
   // The restore decision sits between a successful load and the first advance.
-  async function decideSave({ contentSha256, system, mine }) {
+  // It uses the load reply's media snapshot instead of a second copy round trip;
+  // only a reply without one falls back to an exact copy (D-17).
+  async function decideSave({ contentSha256, system, mine, media }) {
     // The load that owns this decision. A newer load bumps `generation`, so a
     // superseded load must not install a session or touch shared save state.
     const current = () => !destroyed && mine === generation;
     if (!current()) return null;
-    const copied = host.copyMedia({ mode: "exact" });
+    let copied = media;
+    if (!copied || typeof copied.status !== "number") {
+      try {
+        copied = await host.copyMedia({ mode: "exact" });
+      } catch {
+        copied = { ok: false, status: 1 };
+      }
+    }
+    if (!current()) return null;
     if (copied.status === LF_UNSUPPORTED) {
       saveState = "none";
       saveStatus = "idle";
@@ -829,6 +897,14 @@ export function createPlayer(canvas, {
       revision: null,
       baselineBytes: Uint8Array.from(copied.bytes),
       baselineGeneration: copied.generation,
+      // The synchronous export reads this; the media event, the flush and a
+      // successful import keep it current.
+      mirror: {
+        bytes: copied.bytes,
+        extent: copied.extent,
+        identity: copied.identity,
+        generation: copied.generation,
+      },
       legacy: false,
       disabled: false,
       conflict: false,
@@ -907,7 +983,12 @@ export function createPlayer(canvas, {
         saveNotice = SAVE_MESSAGES.refused;
         return session;
       }
-      const imported = host.importMedia(stored.payload);
+      let imported;
+      try {
+        imported = await host.importMedia(stored.payload);
+      } catch {
+        imported = { ok: false, status: 1 };
+      }
       if (imported.status !== 0) {
         session.disabled = true;
         saveState = "refused";
@@ -919,6 +1000,12 @@ export function createPlayer(canvas, {
       session.saveFormat = stored.saveFormat;
       session.baselineBytes = Uint8Array.from(stored.payload);
       session.baselineGeneration = imported.generation;
+      session.mirror = {
+        bytes: Uint8Array.from(stored.payload),
+        extent: session.extent,
+        identity: session.saveFormat,
+        generation: imported.generation,
+      };
       saveState = "restored";
       saveStatus = "idle";
       saveNotice = null;
@@ -935,12 +1022,23 @@ export function createPlayer(canvas, {
       }
       if (!current()) return abandon();
       if (candidate && candidate.extentBytes === copied.extent) {
-        const imported = host.importMedia(candidate.payload);
+        let imported;
+        try {
+          imported = await host.importMedia(candidate.payload);
+        } catch {
+          imported = { ok: false, status: 1 };
+        }
         if (imported.status === 0) {
           session.legacy = true;
           session.saveFormat = candidate.saveFormat;
           session.baselineBytes = Uint8Array.from(candidate.payload);
           session.baselineGeneration = imported.generation;
+          session.mirror = {
+            bytes: Uint8Array.from(candidate.payload),
+            extent: session.extent,
+            identity: session.saveFormat,
+            generation: imported.generation,
+          };
           saveState = "fresh"; // a new record is written only at the next commit
           saveStatus = "idle";
           saveNotice = null;
@@ -1041,12 +1139,23 @@ export function createPlayer(canvas, {
     session.baselineBytes = Uint8Array.from(bytes);
 
     if (session.advances === 0) {
-      const imported = host.importMedia(bytes);
+      let imported;
+      try {
+        imported = await host.importMedia(bytes);
+      } catch {
+        imported = { ok: false, status: 1 };
+      }
       if (imported.status !== 0) {
         setSave({ saveStatus: "error", saveNotice: "Couldn't apply the save to the game." });
       } else {
         session.baselineBytes = Uint8Array.from(bytes);
         session.baselineGeneration = imported.generation;
+        session.mirror = {
+          bytes: Uint8Array.from(bytes),
+          extent: session.extent,
+          identity: session.saveFormat,
+          generation: imported.generation,
+        };
         setSave({ saveStatus: "saved", saveState: "restored", saveNotice: null });
       }
       return { applied: true };
@@ -1064,13 +1173,15 @@ export function createPlayer(canvas, {
     return { applied: true };
   }
 
+  // Synchronous: reads the main-thread mirror the media event keeps current. The
+  // returned bytes are a copy, so a caller cannot corrupt a later export.
   function exportSave() {
     if (destroyed || !save || !save.key || save.disabled || !host) {
       return { ok: false, reason: "disabled" };
     }
-    const copied = host.copyMedia({ mode: "mirror" });
-    if (copied.status !== 0) return { ok: false, reason: "media" };
-    return { ok: true, bytes: copied.bytes, extent: copied.extent, identity: copied.identity };
+    const mirror = save.mirror;
+    if (!mirror) return { ok: false, reason: "media" };
+    return { ok: true, bytes: mirror.bytes.slice(), extent: mirror.extent, identity: mirror.identity };
   }
 
   function inspectImport(bytes) {
@@ -1264,6 +1375,7 @@ export function createPlayer(canvas, {
       profiles: system.profiles,
       audioRate: system.audioRate,
       maxBytes: system.maxBytes,
+      mediaMaxBytes: system.mediaMaxBytes,
       headerless,
     };
     let activeHost;
@@ -1274,13 +1386,24 @@ export function createPlayer(canvas, {
       return;
     }
     if (!current()) return;
-    const reply = await activeHost.load(bytes, {
-      system: descriptor,
-      region: regionName,
-      attached,
-      headerless,
-      ready: output?.ready,
-    });
+    // D-13: serialise the worklet module load and the glue import on first load.
+    await output?.ready;
+    if (!current()) return;
+    let reply;
+    try {
+      reply = await activeHost.load(bytes, {
+        system: descriptor,
+        region: regionName,
+        attached,
+        headerless,
+      });
+    } catch (error) {
+      // A superseded load rejects with stopped and returns silently, like the
+      // reply path below; anything else is a failed startup.
+      if (error?.code === "stopped") return;
+      if (current()) reject("failed", "startup");
+      return;
+    }
     if (!current()) return;
     if (!reply.ok) {
       if (reply.code === "stopped") return;
@@ -1313,7 +1436,7 @@ export function createPlayer(canvas, {
     let contentSha256 = null;
     try {
       contentSha256 = await saveRules.sha256Hex(bytes);
-      await decideSave({ contentSha256, system: systemName, mine });
+      await decideSave({ contentSha256, system: systemName, mine, media: reply.media });
     } catch {
       saveState = "unavailable";
       saveStatus = "error";
@@ -1464,13 +1587,9 @@ export function createPlayer(canvas, {
 
   function destroy() {
     if (destroyed) return;
-    // Copy and start the final save while the wasm instance still exists.
-    const finishing = flushSave();
-    if (save) save.disabled = true;
-    // The lock goes before the instance is torn down; the write has its bytes.
-    releaseSaveLock();
     destroyed = true;
     generation += 1;
+    // Stop frames and the worker's pacer before the final copy (D-18).
     stopLoop();
     clearTimeout(saveTimer);
     saveTimer = null;
@@ -1495,11 +1614,47 @@ export function createPlayer(canvas, {
       audio.context.close().catch(() => {});
       audio = null;
     }
-    host?.close();
-    host = null;
-    cachedProvenance = null;
-    game = null;
-    save = null;
+    const activeHost = host;
+    const session = save;
+    // No autosave or state emit may write after this point.
+    if (session) session.disabled = true;
+    // D-18: stop → final exact copy → release the lock → write → shutdown →
+    // terminate → close. The chain owns the nulling; destroy() returns now.
+    const finishing = (async () => {
+      let copied = null;
+      if (session && session.key && activeHost) {
+        try {
+          copied = await activeHost.copyMedia({ mode: "exact" });
+        } catch {
+          copied = null;
+        }
+      }
+      // The lock goes before the instance is torn down; the write has its bytes.
+      releaseSaveLock();
+      if (session && copied && copied.status === 0) {
+        // Only a changed payload is written, exactly as a flush would decide.
+        const unchanged = session.baselineBytes instanceof Uint8Array
+          && saveRules.bytesEqual(copied.bytes, session.baselineBytes);
+        if (!unchanged) {
+          try {
+            await writeSave(copied);
+          } catch {
+            // A failed final write never blocks teardown.
+          }
+        }
+      }
+      try {
+        await activeHost?.shutdown();
+      } catch {
+        // A failed shutdown never blocks teardown.
+      }
+      activeHost?.terminate();
+      activeHost?.close();
+      host = null;
+      save = null;
+      cachedProvenance = null;
+      game = null;
+    })();
     void finishing;
   }
 

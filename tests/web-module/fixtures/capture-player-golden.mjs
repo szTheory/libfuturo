@@ -20,13 +20,26 @@ export const REFRESHES = 120;
 const A78_EXTENT = 34816;
 
 // The player imports its save rules and, after the host seam lands, the three
-// host modules through `files`. Pre-refactor the extra keys are ignored.
+// host modules through `files`. The adapter is selected through workerHost; the
+// pacing, protocol and host URLs travel in the worker's init payload.
 export const HOST_FILES = {
   saveRules: SAVE_RULES,
   pacing: new URL("../../../examples/browser-player/pacing.mjs", import.meta.url).href,
   coreProtocol: new URL("../../../examples/browser-player/core-protocol.mjs", import.meta.url).href,
   host: new URL("../../../examples/browser-player/in-process-host.mjs", import.meta.url).href,
+  workerHost: new URL("../fake-glue/async-host.mjs", import.meta.url).href,
 };
+
+// D-22's exact-equality list: the reroute must not change these fields. The
+// flush timing is excluded because a worker round trip cannot copy synchronously;
+// it is asserted separately.
+export const FIELD_SET = ["frames", "pushCount", "totalSamples", "states", "record", "export"];
+
+export function compareFieldSet(left, right) {
+  for (const field of FIELD_SET) {
+    assert.deepEqual(left[field], right[field], `the ${field} field differs from the golden`);
+  }
+}
 
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 
@@ -224,10 +237,17 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (CHECK) {
     const first = await capture();
     const second = await capture();
+    // Two fresh captures use the same adapter, so the whole observation agrees.
     compareGolden(first, second);
     if (existsSync(OUTPUT)) {
-      compareGolden(first, JSON.parse(readFileSync(OUTPUT, "utf8")));
+      // The committed file is the pre-refactor record: compare the D-22 field
+      // set and leave its flush timing alone.
+      compareFieldSet(first, JSON.parse(readFileSync(OUTPUT, "utf8")));
     }
+    // The reroute records the new flush semantics: the copy is not synchronous,
+    // but it has landed by the time the flush resolves.
+    assert.equal(first.flush.copiedSynchronously, false);
+    assert.equal(first.flush.copiedByResolve, true);
     process.stdout.write("player golden: two captures agree\n");
   } else {
     const golden = await capture();

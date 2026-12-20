@@ -24,6 +24,7 @@ const hostFiles = {
   pacing: new URL("../../examples/browser-player/pacing.mjs", import.meta.url).href,
   coreProtocol: new URL("../../examples/browser-player/core-protocol.mjs", import.meta.url).href,
   host: new URL("../../examples/browser-player/in-process-host.mjs", import.meta.url).href,
+  workerHost: new URL("fake-glue/async-host.mjs", import.meta.url).href,
 };
 
 // A cartridge whose last byte names it.
@@ -997,7 +998,7 @@ test("an identical import is a no-op that adds no history", async () => {
   player.destroy();
 });
 
-test("export distinguishes a disabled session from a failed media copy", async () => {
+test("export reads the mirror, so an unreadable core still exports the last bytes", async () => {
   const store = makeStore();
   const locks = makeLocks();
   const { player } = openSaved({ store, lock: locks.request });
@@ -1007,8 +1008,12 @@ test("export distinguishes a disabled session from a failed media copy", async (
   assert.equal(exported.ok, true);
   assert.equal(exported.bytes.length, A78_EXTENT);
 
-  fakeCore.media = new Uint8Array(3); // the bridge copy now fails
-  assert.deepEqual(player.exportSave(), { ok: false, reason: "media" });
+  // D-17: the core's live span is no longer readable, but the mirror holds the
+  // last completed copy, so the synchronous export still succeeds.
+  fakeCore.media = new Uint8Array(3);
+  const after = player.exportSave();
+  assert.equal(after.ok, true);
+  assert.equal(after.bytes.length, A78_EXTENT);
   player.destroy();
   assert.deepEqual(player.exportSave(), { ok: false, reason: "disabled" });
 });

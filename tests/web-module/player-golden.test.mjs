@@ -12,7 +12,7 @@ import { SYSTEMS, createPlayer } from "../../examples/browser-player/libfuturo-p
 import { createPacer } from "../../examples/browser-player/pacing.mjs";
 import { installPage, settle } from "./fake-dom.mjs";
 import {
-  HOST_FILES, KEY_SCRIPT, REFRESHES, compareGolden, runPlayerGolden,
+  HOST_FILES, KEY_SCRIPT, REFRESHES, compareFieldSet, runPlayerGolden,
 } from "./fixtures/capture-player-golden.mjs";
 
 const golden = JSON.parse(
@@ -99,14 +99,14 @@ async function runForExport() {
   }
 
   // The golden's flush state: the live span differs from the restored baseline.
+  // Flush first, so the mirror holds the exact copy the synchronous export reads.
   globalThis.fakeCore.media = savedBytes(A78_EXTENT, 2);
-  const exported = player.exportSave();
-
   globalThis.fakeCore.events = [];
   const flushing = player.flushSave();
   const copiedSynchronously = globalThis.fakeCore.events.includes("media_copy");
   await flushing;
   const copiedByResolve = globalThis.fakeCore.events.includes("media_copy");
+  const exported = player.exportSave();
 
   player.destroy();
 
@@ -121,7 +121,7 @@ test("the post-refactor player reproduces the pre-refactor 120-refresh golden", 
   assert.ok(observation.pushCount > 0, "the run produced no audio push");
   assert.ok(observation.totalSamples > 0, "the run produced no audio samples");
 
-  compareGolden(observation, golden);
+  compareFieldSet(observation, golden);
 });
 
 test("exportSave is synchronous and its public shape is unchanged", async () => {
@@ -139,10 +139,12 @@ test("exportSave is synchronous and its public shape is unchanged", async () => 
   assert.equal(exported.identity, golden.export.identity);
 });
 
-test("flushSave copies before it resolves, as the golden records", async () => {
+test("flushSave records the new async flush semantics", async () => {
   const { copiedSynchronously, copiedByResolve } = await runForExport();
-  assert.equal(copiedSynchronously, golden.flush.copiedSynchronously);
-  assert.equal(copiedByResolve, golden.flush.copiedByResolve);
+  // A worker round trip cannot copy synchronously; the copy has landed by the
+  // time the flush resolves. The committed golden recorded the old behaviour.
+  assert.equal(copiedSynchronously, false);
+  assert.equal(copiedByResolve, true);
 });
 
 test("a 7800 Reset hold is spent per advance across a catch-up tick", async () => {

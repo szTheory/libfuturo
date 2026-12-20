@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Just enough of a page for libfuturo-player.mjs to run in Node.
+import { drainHosts, resetDrains } from "./fake-glue/drain.mjs";
 
 // Counts listeners, so a test can see that none are left.
 class Target {
@@ -28,6 +29,7 @@ class Target {
 export const settle = () => new Promise(done => setTimeout(done, 5));
 
 export function installPage({ audioAllowed = true } = {}) {
+  resetDrains();
   const page = {
     audioAllowed,
     contexts: [],
@@ -161,12 +163,14 @@ export function installPage({ audioAllowed = true } = {}) {
     }),
   });
 
-  // One display refresh, so many ms after the last.
+  // One display refresh, so many ms after the last. The drain hook runs after
+  // the rAF callbacks so a synchronous refresh also delivers what it produced.
   page.tick = (ms = 1000 / 60) => {
     page.now += ms;
     const due = [...page.requests.values()];
     page.requests.clear();
     for (const callback of due) callback(page.now);
+    drainHosts();
   };
   page.ticks = count => { for (let index = 0; index < count; index += 1) page.tick(); };
   page.hide = () => { document.visibilityState = "hidden"; document.dispatch("visibilitychange"); };

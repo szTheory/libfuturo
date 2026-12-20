@@ -13,13 +13,30 @@ export function createFakeWorker({ loadModule = url => import(url) } = {}) {
     terminated: false,
     inbound: [], // main thread -> worker core, not yet delivered
     outbound: [], // worker core -> main thread, not yet delivered
+    sent: [], // a copy of each outbound message, for assertions after transfer
   };
+
+  // Copy what a test needs before the transfer detaches the buffer.
+  function snapshot(message) {
+    return {
+      type: message.type,
+      epoch: message.epoch,
+      seq: message.seq,
+      advances: message.advances,
+      frames: message.frames,
+      skipped: message.skipped,
+      width: message.width,
+      height: message.height,
+      pixels: message.pixels instanceof Uint8Array ? Uint8Array.from(message.pixels) : null,
+    };
+  }
 
   const core = createWorkerCore({
     // The worker's own post: clone with the transfer list, exactly as a port
     // moves ownership, so a transferred buffer detaches on the sending side.
     post: (message, transfer) => {
       if (worker.terminated) return;
+      worker.sent.push(snapshot(message));
       worker.outbound.push(structuredClone(message, { transfer: transfer ?? [] }));
     },
     loadModule,
