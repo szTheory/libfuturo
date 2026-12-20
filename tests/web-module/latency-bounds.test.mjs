@@ -1,16 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
-// The shipped v2.5 simulateRing model against the recorded latency bound.
+// The recorded v2.5 latency bound against its model, and the shipped v2.6
+// producer model against the same six-rate/skew/seed matrix. The v2.5 bound is
+// owned by Phase 24 and is not re-derived here (D-28); `simulateRing` runs on
+// `createDisplayPacer`, a test-only copy of the pre-Phase-21 display-lock pacer,
+// so the shipped timer pacer cannot move it. The producer half runs on the
+// shipped `createPacer` and the shipped frame-granular, report-gated producer.
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import { AudioRing } from "../../examples/browser-player/audio-worklet.mjs";
 import { createPacer } from "../../examples/browser-player/pacing.mjs";
-import { LATENCY_REFRESH_RATES, simulateProducerClock, simulateRing } from "./pacing-sim.mjs";
+import {
+  createDisplayPacer, LATENCY_REFRESH_RATES, simulateProducerClock, simulateRing,
+} from "./pacing-sim.mjs";
 import { BASELINE, MODEL_WORST, MARGIN, BOUNDS } from "./latency-bounds.mjs";
 
-// Phase 21 repoints this one line at the producer model.
+// The v2.5 baseline model: the display pacer and the recorded 2400/6000 ring.
 const model = simulateRing;
-const run = (hz, options = {}) => model({ AudioRing, createPacer, hz, ...options });
+const run = (hz, options = {}) => model({
+  AudioRing, createPacer: createDisplayPacer, hz, target: 2400, capacity: 6000, ...options,
+});
 
 const within = ({ underruns, drops, medianFill, maxFill }) =>
   underruns <= BOUNDS.underruns
@@ -18,9 +27,11 @@ const within = ({ underruns, drops, medianFill, maxFill }) =>
   && medianFill / 48 <= BOUNDS.ringMedianMs
   && maxFill / 48 <= BOUNDS.ringMaxMs;
 
-// The producer model: audio on its own 4 ms clock, the display only advances
-// the pacer. Phase 21 repoints the bound gate here from simulateRing.
-const producer = (hz, options = {}) => simulateProducerClock({ AudioRing, createPacer, hz, ...options });
+// The shipped producer model: the worker timer pacer, frame-granular refill,
+// 192-sample chunks and the report-gated release. Audio is independent of hz.
+const producer = (hz, options = {}) => simulateProducerClock({
+  AudioRing, createPacer, hz, ...options,
+});
 
 test("the producer clock reaches a 24 ms target with no underrun or drop", () => {
   const options = { seed: 7, skew: 0, target: 1152, capacity: 4800, deliveryMs: 0, burst: 1 };
@@ -112,10 +123,15 @@ test("the producer clock is clean at 24 ms across every claimed rate, skew and s
     const medianMs = result.medianFill / 48;
     return at === null || medianMs > at.medianMs ? { medianMs, hz, skew, seed } : at;
   }, null);
+  // The minimum fill is recorded, not thresholded: Phase 24 owns any bound.
+  const minFill = producerMatrix.reduce(
+    (at, { result }) => Math.min(at, result.minFill / 48), Infinity);
+  assert.ok(Number.isFinite(minFill) && minFill >= 0, `min fill ${minFill} ms`);
   for (const { hz, skew, seed, result } of producerMatrix) {
     const medianMs = result.medianFill / 48;
     const where = `${hz} Hz skew ${skew} seed ${seed}: ${JSON.stringify(result)}; `
-      + `worst median ${worst.medianMs} ms at ${worst.hz} Hz skew ${worst.skew} seed ${worst.seed}`;
+      + `worst median ${worst.medianMs} ms at ${worst.hz} Hz skew ${worst.skew} seed ${worst.seed}; `
+      + `min fill ${minFill.toFixed(2)} ms`;
     assert.equal(result.underruns, 0, where);
     assert.equal(result.drops, 0, where);
     assert.ok(medianMs <= 24, `${where} median ${medianMs} ms`);

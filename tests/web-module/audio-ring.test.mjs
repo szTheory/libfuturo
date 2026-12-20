@@ -9,8 +9,7 @@ import test from "node:test";
 import {
   AudioRing, RING_CAPACITY, RING_RATE_ADJUST, RING_TARGET,
 } from "../../examples/browser-player/audio-worklet.mjs";
-import { createPacer } from "../../examples/browser-player/pacing.mjs";
-import { REFRESH_RATES, simulateRing } from "./pacing-sim.mjs";
+import { createDisplayPacer, REFRESH_RATES, simulateRing } from "./pacing-sim.mjs";
 
 const RATE = 48000;
 const QUANTUM = 128;
@@ -84,10 +83,10 @@ test("the read step follows the fill by at most 0.5%, interpolating", () => {
 });
 
 // 60 s of the v2.5 player (see simulateRing in pacing-sim.mjs). The baseline is
-// kept on its recorded 2400/6000 constants so the retuned exports do not change
-// its meaning (D-28).
+// kept on its recorded 2400/6000 constants and the test-only display pacer so the
+// retuned exports and the shipped timer pacer do not change its meaning (D-28).
 const simulate = (hz, options = {}) => simulateRing({
-  AudioRing, createPacer, hz, target: 2400, capacity: 6000, ...options,
+  AudioRing, createPacer: createDisplayPacer, hz, target: 2400, capacity: 6000, ...options,
 });
 const quiet = ({ underruns, drops }) => ({ underruns, drops });
 

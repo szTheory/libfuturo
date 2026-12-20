@@ -1,5 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-// Simulated display timestamps shared by the pacer and audio ring tests.
+// Simulated clocks shared by the pacer, audio-ring and latency-bound tests.
+//
+// Two models live here:
+//   * `simulateRing` is the retired v2.5 path: a display pacer drives
+//     frame-sized pushes into the ring. It is kept as the recorded baseline and
+//     the N1 frame-push negative control, with its 2400/6000 constants passed
+//     explicitly (D-28). It uses `createDisplayPacer`, a test-only copy of the
+//     pre-Phase-21 display-lock pacer, so the shipped timer pacer cannot change
+//     its meaning.
+//   * `simulateProducerClock` is the shipped v2.6 path: the worker timer drives
+//     frame-granular refill into a bounded pending buffer, releases <=192-sample
+//     chunks, and gates release on the worklet's 64 ms reports.
 
 export const FPS_7800 = { fpsNum: 39375000, fpsDen: 656711 };
 export const FPS_NES = { fpsNum: 39375000, fpsDen: 655171 };
@@ -31,14 +42,77 @@ export function timestamps(hz, seconds, { jitterMs = 1, missEvery = 97, seed = 7
   return times;
 }
 
-// 60 s of the player against a simulated sound output: the pacer decides how
-// many frames run at each refresh, each frame pushes its samples (delivered
-// 0 to deliveryMs later, like a message to the worklet), and the output pulls
-// 128 samples at a time, burst quanta at once, on a clock skew off the display's.
-// Counts and fill are for the time after the first 2 s.
+// A test-only copy of the pre-Phase-21 display-lock pacer (examples/browser-player/
+// pacing.mjs at commit ecdce79f^). Kept verbatim so `simulateRing` reproduces the
+// recorded v2.5 baseline; the shipped timer pacer is `createPacer` in pacing.mjs.
+const PACER_WINDOW = 120; // refresh intervals kept for the period estimate
+const PACER_WARMUP = 10;
+const PACER_LOCK = 0.003;
+const PACER_SETTLE = 30; // refreshes a new lock verdict must hold
+const PACER_GAP_MS = 100;
+const MAX_FRAMES_PER_CALLBACK = 4;
+
+export function createDisplayPacer({ fpsNum, fpsDen }) {
+  const frameMs = (1000 * fpsDen) / fpsNum;
+  let last;
+  let deltas;
+  let owed; // ms of emulated time due, in either mode, so switching loses none
+  let locked;
+  let against; // refreshes in a row that disagreed with the current mode
+
+  function reset() {
+    last = null;
+    deltas = [];
+    owed = frameMs / 2;
+    locked = false;
+    against = 0;
+  }
+
+  // Missed refreshes span several periods, so divide each by how many it spans.
+  function period() {
+    const median = [...deltas].sort((a, b) => a - b)[deltas.length >> 1];
+    return deltas.reduce((sum, delta) =>
+      sum + delta / Math.max(1, Math.round(delta / median)), 0) / deltas.length;
+  }
+
+  function framesDue(nowMs) {
+    if (last === null || nowMs - last > PACER_GAP_MS) {
+      reset();
+      last = nowMs;
+      return 1;
+    }
+    const delta = nowMs - last;
+    if (delta <= 0) return 0;
+    last = nowMs;
+    deltas.push(delta);
+    if (deltas.length > PACER_WINDOW) deltas.shift();
+
+    const refresh = deltas.length < PACER_WARMUP ? 0 : period();
+    const each = refresh ? Math.round(frameMs / refresh) : 0;
+    const fits = each >= 1 && Math.abs(each * refresh - frameMs) / frameMs <= PACER_LOCK;
+    against = fits === locked ? 0 : against + 1;
+    if (against >= PACER_SETTLE || (locked && each < 1)) {
+      locked = fits;
+      against = 0;
+    }
+    owed += locked ? (Math.round(delta / refresh) * frameMs) / each : delta;
+    const frames = Math.floor(owed / frameMs + 1e-9);
+    owed -= frames * frameMs;
+    return Math.min(frames, MAX_FRAMES_PER_CALLBACK);
+  }
+
+  reset();
+  return { framesDue, reset };
+}
+
+// 60 s of the v2.5 player against a simulated sound output: the display pacer
+// decides how many frames run at each refresh, each frame pushes its samples
+// (delivered 0 to deliveryMs later), and the output pulls 128 samples at a time,
+// burst quanta at once, on a clock skew off the display's. Counts and fill are
+// for the time after the first 2 s.
 export function simulateRing({
-  AudioRing, createPacer, fps = FPS_7800, hz, skew = 0, seed = 7, target, capacity,
-  deliveryMs = 0, burst = 1, missEvery, seconds = 60,
+  AudioRing, createPacer = createDisplayPacer, fps = FPS_7800, hz, skew = 0, seed = 7,
+  target, capacity, deliveryMs = 0, burst = 1, missEvery, seconds = 60,
 }) {
   const RATE = 48000;
   const QUANTUM = 128;
@@ -90,52 +164,93 @@ export function simulateRing({
   };
 }
 
-// 60 s of the future design: audio chunks are produced on their own 4 ms clock
-// (192 samples at 48 kHz) and delivered to the ring 0 to deliveryMs later,
-// while the display only advances the pacer. The output pulls 128 samples at a
-// time, burst quanta at once, on a clock skew off the display's. Audio is never
-// gated on the display, so the result is independent of hz for a given seed.
+// 60 s of the shipped v2.6 producer. A 4 ms worker wake runs the timer pacer,
+// appends each advance's samples (frame-granular) to a bounded pending buffer,
+// and releases at most four 192-sample chunks, gated on the worklet's reports.
+// The output pulls 128 samples at a time on a clock skew off 48 kHz. Audio is
+// independent of the display, so the result does not vary with `hz`.
 export function simulateProducerClock({
   AudioRing, createPacer, fps = FPS_7800, hz, skew = 0, seed = 7, target, capacity,
-  chunk = 192, deliveryMs = 0, burst = 1, seconds = 60,
+  deliveryMs = 0, burst = 1, seconds = 60,
 }) {
   const RATE = 48000;
   const QUANTUM = 128;
-  const chunkMs = (1000 * chunk) / RATE; // exactly 4 ms at 192 samples
-  const quantumMs = (1000 * QUANTUM) / (RATE * (1 + skew));
+  const WAKE_MS = 4;
+  const RELEASE = 192;
+  const MAX_RELEASE = 4;
+  const REPORT_MS = 64;
+  const PENDING_CAP = 4096;
   const ring = new AudioRing(capacity, target);
   const pacer = createPacer(fps);
   const output = new Float32Array(QUANTUM);
+  const perFrame = (RATE * fps.fpsDen) / fps.fpsNum;
+  const quantumMs = (1000 * QUANTUM) / (RATE * (1 + skew));
   const next = random(seed * 7919 + 1);
-  const pending = [];
-  let chunkAt = chunkMs;
+  const deliveries = [];
   let at = quantumMs * burst;
   let settled = null;
   const fills = [];
-  const produceUntil = time => {
-    while (chunkAt <= time) {
-      pending.push({ at: chunkAt + next() * deliveryMs, samples: new Int16Array(chunk).fill(16384) });
-      pending.sort((a, b) => a.at - b.at);
-      chunkAt += chunkMs;
-    }
-  };
   const deliver = time => {
-    while (pending.length && pending[0].at <= time) ring.push(pending.shift().samples);
+    while (deliveries.length && deliveries[0].at <= time) ring.push(deliveries.shift().samples);
   };
-  const pullUntil = now => {
-    for (; at <= now; at += quantumMs * burst) {
-      produceUntil(at);
+  const pullUntil = time => {
+    for (; at <= time; at += quantumMs * burst) {
       deliver(at);
       for (let index = 0; index < burst; index += 1) ring.pull(output);
       if (at > 2000) settled ??= { underruns: ring.underruns, drops: ring.drops };
       if (settled) fills.push(ring.fill);
     }
   };
-  for (const { now } of timestamps(hz, seconds, { seed, missEvery: hz >= 59 ? 307 : 0 })) {
+
+  let frame = 0;
+  let produced = 0; // samples produced so far (frame-granular accumulation)
+  let pending = 0; // samples waiting in the bounded buffer
+  let overflow = 0; // samples dropped by the pending-buffer cap
+  let sentSinceReport = 0;
+  let lastReport = null;
+  // The worklet's first report lands ~64 ms in (24 quanta), so release is free
+  // for the first interval while the ring primes (D-12, W8).
+  let lastReportAt = 0;
+  const end = seconds * 1000;
+  for (let now = WAKE_MS; now <= end + 1e-9; now += WAKE_MS) {
     pullUntil(now);
-    pacer.framesDue(now); // video cadence only; the frame count is not used
+    // The pacer decides the frames; each advance refills frame-granular samples.
+    for (let count = pacer.framesDue(now); count > 0; count -= 1) {
+      const nextProduced = Math.floor((frame + 1) * perFrame);
+      let samples = nextProduced - produced;
+      produced = nextProduced;
+      frame += 1;
+      if (pending + samples > PENDING_CAP) {
+        const drop = pending + samples - PENDING_CAP;
+        pending -= drop;
+        overflow += drop;
+      }
+      pending += samples;
+    }
+    // A report every 64 ms; it is the gate's only fill source.
+    if (now - lastReportAt >= REPORT_MS - 1e-9) {
+      lastReport = { fill: ring.fill, workerAt: now };
+      sentSinceReport = 0;
+      lastReportAt = now;
+    }
+    // Release only below the target, freely before the first report; at most
+    // four chunks, each at most 192 samples.
+    for (let count = 0; count < MAX_RELEASE; count += 1) {
+      if (pending <= 0) break;
+      let fill = null;
+      if (lastReport) {
+        const consumed = Math.max(0, (now - lastReport.workerAt) * RATE / 1000);
+        fill = lastReport.fill + sentSinceReport - consumed;
+      }
+      if (fill !== null && fill >= target) break;
+      const size = Math.min(RELEASE, pending);
+      pending -= size;
+      sentSinceReport += size;
+      deliveries.push({ at: now + next() * deliveryMs, samples: new Int16Array(size).fill(16384) });
+      deliveries.sort((a, b) => a.at - b.at);
+    }
   }
-  pullUntil(seconds * 1000);
+  pullUntil(end);
   fills.sort((a, b) => a - b);
   return {
     underruns: ring.underruns - settled.underruns,
@@ -144,5 +259,6 @@ export function simulateProducerClock({
     medianFill: fills[fills.length >> 1],
     maxFill: fills.at(-1),
     received: ring.received,
+    overflow,
   };
 }
