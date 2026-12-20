@@ -114,6 +114,15 @@ if (typeof registerProcessor === "function") {
           this.port.postMessage({ type: "port-ok", route: "to-worker", seen: true });
           return;
         }
+        // The worker asks for one final snapshot at stop. It is sampled here,
+        // before the producer's last chunks drain, so the counters cover the
+        // whole measured window rather than the last periodic report.
+        if (data.flush === true) {
+          this.port.postMessage({
+            ...this.ring.report(), currentFrame, sampleRate, at: Date.now(), flush: true,
+          });
+          return;
+        }
         if (Number.isInteger(data.seq) && Number.isFinite(data.t0Date) &&
             ArrayBuffer.isView(data.samples)) {
           // Echo before the copy so the tail covers the message hop only.

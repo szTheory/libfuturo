@@ -38,7 +38,11 @@ export function modelDeliveryMs(p95) {
 // `reports` (each with at/fill/underruns/drops/received), `tails` and the rAF
 // `refreshHz`. Counts and fills are for the reports after the 2 s warm-up.
 export function summarizeRate(run, { rate, seed, headed, displayRefresh }) {
-  const reports = Array.isArray(run?.reports) ? run.reports : [];
+  // The page freezes `finalReports` at `done`; prefer that snapshot so the end
+  // state is the one sampled at stop, never a report that arrived afterwards.
+  const reports = Array.isArray(run?.finalReports)
+    ? run.finalReports
+    : Array.isArray(run?.reports) ? run.reports : [];
   const tails = Array.isArray(run?.tails) ? run.tails : [];
   const startAt = Number.isFinite(run?.startAt) ? run.startAt : 0;
   const tail = tailStats(tails);

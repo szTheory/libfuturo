@@ -41,12 +41,14 @@ async function main() {
   const spike = {
     ready: false,
     done: false,
+    runId: schedule.runId ?? null,
     files,
     crossOriginIsolated: self.crossOriginIsolated,
     sampleRate: 0,
     contextState: "",
     startAt: 0,
     reports: [],
+    finalReports: null,
     tails: [],
     errors: [],
     presented: 0,
@@ -135,6 +137,10 @@ async function main() {
     else if (data.type === "tails") spike.tails.push(...data.values);
     else if (data.type === "error") spike.errors.push(data.message);
     else if (data.type === "done") {
+      // Freeze the sample set at stop. The worker posts the final worklet
+      // snapshot before `done`, so the end state is sampled at stop and no
+      // post-stop report can enter the measurement.
+      spike.finalReports = spike.reports.slice();
       spike.done = true;
       resolveDone();
     }

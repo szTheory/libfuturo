@@ -12,7 +12,17 @@ let nextAt = 0;
 let seq = 0;
 let chunk = 192;
 let tails = [];
-let lastReport = null;
+// The measurement window closes at stop: `stopped` drops any worklet report
+// that was not requested as the final flush snapshot. `started` is true once
+// start() has installed the port handler, so a stop that arrives during the
+// async import is honored by start() after it completes. `closed` makes the
+// teardown idempotent, and `flushResolve` receives the final snapshot.
+let stopped = false;
+let started = false;
+let closed = false;
+let stopRequested = false;
+let finishing = null;
+let flushResolve = null;
 
 function post(message) {
   self.postMessage(message);
@@ -75,7 +85,12 @@ async function start(data) {
   port = data.port;
   seq = 0;
   tails = [];
-  lastReport = null;
+  stopped = false;
+  started = false;
+  closed = false;
+  stopRequested = false;
+  finishing = null;
+  flushResolve = null;
 
   const module = await import(data.syntheticCoreUrl);
   core = await module.default();
@@ -90,23 +105,69 @@ async function start(data) {
       return;
     }
     if (validReport(message)) {
-      lastReport = message;
+      // Once the window is closed only the requested final snapshot counts;
+      // a periodic report still in flight at stop is dropped.
+      if (stopped && message.flush !== true) return;
       post({ type: "report", session, at: Date.now(), ...message });
+      if (message.flush === true && flushResolve) {
+        const resolve = flushResolve;
+        flushResolve = null;
+        resolve();
+      }
     }
   };
   port.start();
+  started = true;
+
+  // A stop that arrived during the async import above: close the window now
+  // instead of starting a producer that would never be stopped.
+  if (stopRequested) {
+    await closeRun();
+    return;
+  }
 
   running = true;
   nextAt = performance.now() + 4;
   timer = setTimeout(tick, 4);
 }
 
-function finish() {
-  if (!running) return;
-  stopProducing();
-  if (lastReport) post({ type: "report", session, at: Date.now(), ...lastReport });
-  post({ type: "tails", session, values: tails });
-  post({ type: "done", session });
+// Ask the worklet for one final snapshot. A dead or missing worklet resolves
+// after a short cap so teardown still posts `tails` and `done`.
+function requestFlush() {
+  if (!port) return Promise.resolve();
+  return new Promise(resolve => {
+    const timer = setTimeout(() => {
+      if (flushResolve) flushResolve = null;
+      resolve();
+    }, 500);
+    flushResolve = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    port.postMessage({ flush: true });
+  });
+}
+
+// Close the measurement window once and emit the final tail set and `done`.
+function closeRun() {
+  if (closed) return finishing ?? Promise.resolve();
+  closed = true;
+  finishing = (async () => {
+    stopProducing();
+    stopped = true;
+    await requestFlush();
+    post({ type: "tails", session, values: tails });
+    post({ type: "done", session });
+    finishing = null;
+  })();
+  return finishing;
+}
+
+async function finish() {
+  stopRequested = true;
+  // start() is still awaiting its import; it will call closeRun() when ready.
+  if (!started) return;
+  await closeRun();
 }
 
 // Positive route B: the node port is transferred here. Post one message on it
@@ -149,7 +210,7 @@ self.onmessage = async ({ data }) => {
   if (!data || typeof data.type !== "string") return;
   try {
     if (data.type === "start") await start(data);
-    else if (data.type === "stop") finish();
+    else if (data.type === "stop") await finish();
     else if (data.type === "port-probe") portProbe(data);
     else if (data.type === "glue-probe") await glueProbe(data);
   } catch (error) {

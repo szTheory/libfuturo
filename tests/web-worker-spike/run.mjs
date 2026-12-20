@@ -102,7 +102,8 @@ const READ_SPIKE = `(() => {
   return {
     ready: s.ready, done: s.done, files: s.files, crossOriginIsolated: s.crossOriginIsolated,
     sampleRate: s.sampleRate, contextState: s.contextState, startAt: s.startAt,
-    reports: s.reports, tails: s.tails, errors: s.errors, presented: s.presented,
+    reports: s.reports, finalReports: s.finalReports ?? null,
+    tails: s.tails, errors: s.errors, presented: s.presented,
     refreshHz: s.refreshHz, intervals: s.intervals,
   };
 })()`;
