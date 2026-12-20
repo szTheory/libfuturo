@@ -214,9 +214,20 @@ export function simulateProducerClock({
   // for the first interval while the ring primes (D-12, W8).
   let lastReportAt = 0;
   const end = seconds * 1000;
+  // The display refreshes at `hz` and posts input on each refresh. The shipped
+  // worker's input never advances frames (D-16), so these posts are counted but
+  // deliberately do not produce. The six-rate test compares the audio result
+  // across rates while this count changes, so the equality is not a tautology.
+  const displayMs = hz > 0 ? 1000 / hz : Infinity;
+  let displayAt = displayMs;
+  let displayPosts = 0;
   // The first wake is the pacer's next deadline (half a console period); each
   // following wake is the next exact frame boundary.
   for (let now = pacer.nextDeadline(0); now <= end + 1e-9; now = pacer.nextDeadline(now)) {
+    while (displayAt <= now + 1e-9) {
+      displayPosts += 1;
+      displayAt += displayMs;
+    }
     pullUntil(now);
     // The pacer decides the frames; each advance refills frame-granular samples.
     for (let count = pacer.framesDue(now); count > 0; count -= 1) {
@@ -264,5 +275,6 @@ export function simulateProducerClock({
     maxFill: fills.at(-1),
     received: ring.received,
     overflow,
+    displayPosts,
   };
 }

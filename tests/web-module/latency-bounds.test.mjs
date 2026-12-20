@@ -149,7 +149,9 @@ test("the producer clock is clean at 24 ms across every claimed rate, skew and s
   }
 });
 
-// A display-gated model would vary with hz; this one must not.
+// A display-gated model would vary with hz; this one must not. The model counts
+// the display input posts, and the count rises with the rate, so the identical
+// audio result is a real independence check rather than a tautology (IN-02).
 test("the producer audio result is identical across the six refresh rates", () => {
   const options = { seed: 7, skew: 0, ...PRODUCER_OPTIONS };
   const results = LATENCY_REFRESH_RATES.map(hz => producer(hz, options));
@@ -158,6 +160,12 @@ test("the producer audio result is identical across the six refresh rates", () =
     for (const [index, result] of results.entries()) {
       assert.equal(result[key], expected, `${LATENCY_REFRESH_RATES[index]} Hz ${key}`);
     }
+  }
+  const posts = results.map(result => result.displayPosts);
+  assert.ok(new Set(posts).size > 1, `the display post count did not vary: ${posts.join(", ")}`);
+  for (let index = 1; index < posts.length; index += 1) {
+    assert.ok(posts[index] > posts[index - 1],
+      `the display post count did not rise with the rate: ${posts.join(", ")}`);
   }
 });
 
