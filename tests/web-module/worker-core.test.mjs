@@ -909,6 +909,22 @@ test("stop clears the held press, the previous mask and the reset hold (D-06)", 
   assert.equal(fake.frames[0], 0, "a latched press survived the stop");
 });
 
+test("stop clears the pending audio backlog so a resume cannot replay it (N5)", async () => {
+  // No port: release is disabled, so audio accumulates in the pending buffer.
+  const { core, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  await start(core, clock, runDue, { audio: true });
+  for (let index = 1; index <= 4; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS, { audio: true });
+  }
+  assert.ok(core.stats().pending > 0, "the test built no backlog to clear");
+
+  await core.receive({ type: "stop", epoch: 1 });
+  assert.equal(core.stats().pending, 0,
+    "a stale audio backlog survived the stop and could replay on resume");
+});
+
 test("a new load cannot inherit a held press (D-06)", async () => {
   const { core, fake, clock, runDue } = openCore();
   await init(core);

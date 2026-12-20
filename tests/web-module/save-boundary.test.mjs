@@ -253,11 +253,84 @@ test("a game switch writes the previous game's final exact copy", async () => {
 
   // No explicit flush: load() must drain the old session before it posts the
   // new load, or the adapter's supersede cancels the copy (CR-01).
+  const worker = lastWorker;
+  const post = worker.postMessage;
+  let writesAtNewLoad = null;
+  worker.postMessage = (message, transfer) => {
+    if (message.type === "load" && message.bytes?.[63] === 2) {
+      writesAtNewLoad = store.writes.length;
+    }
+    return post(message, transfer);
+  };
+
   await player.load(cartridge(2));
   await settle();
 
+  assert.equal(writesAtNewLoad, 1,
+    "the new load was posted before the previous exact copy landed");
   assert.equal(store.writes.length, 1, "the game switch lost the previous game's last save");
   assert.equal(store.writes[0].record.payloadDigest, sha256(changed));
+  player.destroy();
+});
+
+test("a flush that started before a supersede writes nothing into the new session", async () => {
+  const { store, player } = await loadWithBattery(1);
+  const staleBytes = savedBytes(A78_EXTENT, 2);
+  const drainedBytes = savedBytes(A78_EXTENT, 3);
+
+  // Hold the first exact-copy reply so the flush is still in flight when the
+  // next load supersedes its session (P3, the WR-03 guard).
+  const worker = lastWorker;
+  const onmessage = worker.onmessage;
+  const post = worker.postMessage;
+  let staleCopyId = null;
+  let held = null;
+  worker.postMessage = (message, transfer) => {
+    if (message.type === "copyMedia" && staleCopyId === null) staleCopyId = message.id;
+    return post(message, transfer);
+  };
+  worker.onmessage = event => {
+    if (staleCopyId !== null && event.data?.id === staleCopyId) {
+      held = event.data;
+      return;
+    }
+    return onmessage(event);
+  };
+
+  globalThis.fakeCore.media = staleBytes;
+  globalThis.fakeCore.generation = 1;
+  let settled = false;
+  const flushing = player.flushSave();
+  flushing.then(() => { settled = true; }, () => { settled = true; });
+  await settle();
+  assert.ok(held, "the stale flush copy was not held");
+  assert.deepEqual(held.bytes, staleBytes, "the held copy is not the stale payload");
+  assert.notDeepEqual(held.bytes, drainedBytes, "the stale copy matches the drained bytes");
+
+  // A newer load drains the old session with different bytes, then installs its
+  // own session. The held copy is older than the drained baseline, so only the
+  // liveness guard can stop it from writing a second revision.
+  globalThis.fakeCore.media = drainedBytes;
+  globalThis.fakeCore.generation = 2;
+  await player.load(cartridge(2));
+  await settle();
+  assert.equal(settled, false, "the stale flush resolved before the supersede");
+  assert.equal(store.writes.length, 1, "the drain did not write the old session once");
+  assert.equal(store.writes[0].record.payloadDigest, sha256(drainedBytes));
+
+  onmessage({ data: held });
+  const result = await flushing;
+  await settle();
+
+  assert.deepEqual(result, { skipped: true }, "the stale flush did not skip");
+  assert.equal(store.writes.length, 1,
+    "the stale flush wrote into the superseded session after its lock went");
+  assert.equal(store.writes[0].record.payloadDigest, sha256(drainedBytes));
+  // The new game's mirror is its own load snapshot, not the stale copy.
+  assert.equal(player.exportSave().ok, true, "the new session was not installed");
+  assert.deepEqual(player.exportSave().bytes, drainedBytes,
+    "the stale flush overwrote the new session's mirror");
+
   player.destroy();
 });
 
