@@ -652,6 +652,39 @@ test("a store write that never settles cannot keep the worker alive (WR-01)", as
   assert.equal(page.contexts[0].state, "closed", "the audio context was not closed");
 });
 
+test("a worker failure during a load releases the previous save lock (WR-02)", async () => {
+  let releases = 0;
+  const { player } = openPlayer({
+    saveLock: async () => ({ release() { releases += 1; } }),
+  });
+  globalThis.fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+  await settle();
+  assert.equal(releases, 0, "the lock went before the failure");
+
+  // Fail the worker as soon as the next load is posted, so its request rejects
+  // with stopped and no reply ever arrives.
+  const worker = lastWorker;
+  const post = worker.postMessage;
+  let loads = 0;
+  worker.postMessage = (message, transfer) => {
+    const sent = post(message, transfer);
+    if (message.type === "load") {
+      loads += 1;
+      if (loads === 1) worker.onerror?.({});
+    }
+    return sent;
+  };
+
+  await player.load(cartridge(2));
+  await settle();
+
+  assert.equal(releases, 1, "the worker-failure load left the previous lock held");
+  assert.equal(player.exportSave().ok, false, "the dead session is still exportable");
+  assert.equal(lastWorker.terminations, 1, "the failed worker was not terminated");
+  player.destroy();
+});
+
 // The host-level cases drive the worker factory directly: the adapter always
 // posts `advances: 0`, so only the factory's own host state can refuse an import
 // after play has started.

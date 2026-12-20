@@ -215,6 +215,10 @@ export function createPlayer(canvas, {
   let state = "idle";
   let failure = {};
   let generation = 0;
+  // The generation of the most recently started load. A load whose generation
+  // no longer matches was superseded; one that still matches but whose
+  // generation moved was cancelled by a worker failure (WR-02).
+  let newestLoad = 0;
   // Loads posted to the worker whose reply has not been handled yet. While it
   // is non-zero the worker may already hold a newer core, so an exact copy
   // would read that core into the previous session's key (CR-01).
@@ -770,6 +774,17 @@ export function createPlayer(canvas, {
     // during a load is overwritten when the load continuation calls start() and
     // reports "playing" on a terminated worker (CR-02, D-19).
     generation += 1;
+    // A worker failure kills the host, so no later copy or write can succeed.
+    // Release the previous session's lock now instead of holding it until
+    // destroy(), which would keep another tab out for the life of the player
+    // (WR-02). The save verdict belongs to the dead game, so clear it too.
+    finishSaveSession();
+    saveState = null;
+    saveStatus = "idle";
+    saveNotice = null;
+    // A dead worker has no autosave to run.
+    clearTimeout(saveTimer);
+    saveTimer = null;
     stopLoop();
     flush();
     game = null;
@@ -1594,6 +1609,7 @@ export function createPlayer(canvas, {
   } = {}) {
     if (destroyed) return;
     const mine = ++generation;
+    newestLoad = mine;
     const current = () => !destroyed && mine === generation;
     // Finish the previous game while its core is still alive. The write runs
     // while the rest of the load proceeds, and is awaited before the next
@@ -1748,8 +1764,13 @@ export function createPlayer(canvas, {
         });
       } catch (error) {
         // A superseded load rejects with stopped and returns silently, like the
-        // reply path below; anything else is a failed startup.
-        if (error?.code === "stopped") return;
+        // reply path below. A worker failure is also delivered as stopped, but
+        // no newer load owns this session: finish it here so its lock is not
+        // held until destroy() (WR-02).
+        if (error?.code === "stopped") {
+          if (!destroyed && mine === newestLoad) finishSaveSession();
+          return;
+        }
         if (current()) reject("failed", "startup");
         return;
       } finally {
@@ -1757,7 +1778,12 @@ export function createPlayer(canvas, {
       }
       if (!current()) return;
       if (!reply.ok) {
-        if (reply.code === "stopped") return;
+        if (reply.code === "stopped") {
+          // See the catch: a host that refuses the load without a newer load
+          // owning the session must not leave its lock held (WR-02).
+          if (!destroyed && mine === newestLoad) finishSaveSession();
+          return;
+        }
         if (reply.code === "limit") reject("unsupported", "the file is too large");
         if (reply.status === -1) reject("failed", "startup");
         // The adapter collapses cartridge refusals to one status, so a NES file
