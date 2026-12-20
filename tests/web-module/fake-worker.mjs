@@ -126,7 +126,13 @@ export function createFakeWorker({
   worker.postMessage = (message, transfer = []) => {
     if (worker.terminated) return;
     worker.postedTypes.push(message.type);
-    worker.inbound.push(structuredClone(message, { transfer }));
+    // A test stand-in port is not a real MessagePort, so structured-clone cannot
+    // transfer it. Keep the reference and let the worker treat it as attached;
+    // every other message crosses the clone boundary exactly as a browser does.
+    const cloned = message.type === "attachAudio" && message.port
+      ? { ...message, port: message.port }
+      : structuredClone(message, { transfer });
+    worker.inbound.push(cloned);
     queueMicrotask(() => { void drain(); });
   };
   worker.drain = drain;

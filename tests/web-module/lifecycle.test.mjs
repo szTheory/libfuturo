@@ -273,13 +273,14 @@ test("with sound blocked the game runs, and resume() from a click retries", asyn
   const frames = fakeCore.frames.length;
   page.ticks(5);
   assert.equal(fakeCore.frames.length, frames + 5);
-  assert.equal(page.messages.filter(message => message.push).length, 0);
+  assert.equal(page.messages.filter(message => message.samples).length, 0);
   page.audioAllowed = true;
   player.resume();
   await settle();
   assert.equal(last().audioBlocked, false);
   page.tick();
-  assert.equal(page.messages.at(-1).push.length, 800);
+  assert.ok(page.messages.some(message => message.samples?.length > 0),
+    "no audio chunk reached the worklet after the retry");
 });
 
 test("sound that is allowed is never reported blocked while it starts", async () => {
@@ -633,7 +634,7 @@ test("setMuted holds across loads and keeps the ring fed", async () => {
   page.ticks(2);
   assert.equal(last().muted, true);
   assert.equal(page.contexts[0].gain.gain.value, 0);
-  assert.ok(page.messages.at(-1).push);
+  assert.ok(page.messages.some(message => message.samples?.length > 0));
   player.setMuted(false);
   assert.equal(page.contexts[0].gain.gain.value, 1);
 });

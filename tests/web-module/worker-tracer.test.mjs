@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-// The worker tracer: one load, one advance and one frame cross a real structured
-// clone boundary and arrive at the adapter's event sink with the expected bytes
-// and acknowledgement.
+// The worker tracer, v3: one load, one input, one pooled frame, one audio port
+// attach and one ring report cross a real structured-clone boundary and arrive
+// at the adapter's event sink. The producer runs on the worker's injected clock,
+// so a test pumps one wake per refresh; no display timestamp reaches the worker
+// and no audio sample reaches the main thread.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MessageChannel } from "node:worker_threads";
 
 import { createWorkerCore } from "../../examples/browser-player/core-worker.mjs";
 import { createWorkerHost } from "../../examples/browser-player/worker-host.mjs";
@@ -21,10 +24,11 @@ const PROTOCOL_URL = "test:protocol";
 const PACING_URL = "test:pacing";
 const HOST_URL = "test:host";
 const FRAME_MS = 1000 / 60;
+const PRODUCE_MS = 4;
 
 // The worker's init payload: every module URL and the per-system table, exactly
-// as the player will build it. The system entry carries no `name`; the worker
-// adds it from the table key.
+// as the player builds it. The system entry carries no `name`; the worker adds
+// it from the table key.
 const systems = {
   a78: {
     module: "libfuturo-a7800.mjs",
@@ -33,6 +37,7 @@ const systems = {
     audioRate: 48000,
     maxBytes: SYSTEMS.a78.maxBytes,
     mediaMaxBytes: protocol.MEDIA_MAX_BYTES.a78,
+    resetBits: SYSTEMS.a78.resetBits,
   },
 };
 
@@ -62,21 +67,65 @@ const loadModule = async url => {
   return import(url);
 };
 
-test("the worker factory exchanges a validated load, a pooled frame, a release and a tick ack", async () => {
+// A mutable fake clock for the worker's producer, so one wake runs per refresh.
+function fakeClock() {
+  let now = 0;
+  let nextId = 0;
+  const timers = [];
+  return {
+    now: () => now,
+    setTimer: (fn, ms) => {
+      nextId += 1;
+      timers.push({ id: nextId, at: now + ms, fn });
+      return nextId;
+    },
+    clearTimer: id => {
+      const index = timers.findIndex(entry => entry.id === id);
+      if (index >= 0) timers.splice(index, 1);
+    },
+    set(value) { now = value; },
+    advance(ms) { now += ms; return now; },
+    runDue() {
+      for (;;) {
+        timers.sort((a, b) => a.at - b.at);
+        if (timers.length === 0 || timers[0].at > now + 1e-9) return;
+        timers.shift().fn();
+      }
+    },
+  };
+}
+
+function ringReport(fields = {}) {
+  return {
+    fill: 1152,
+    underruns: 0,
+    drops: 0,
+    received: 2400,
+    currentFrame: 480,
+    sampleRate: 48000,
+    at: 1000,
+    ...fields,
+  };
+}
+
+test("the worker factory exchanges a validated load, a pooled frame, a release and a ring", async () => {
   installPage();
   const sent = [];
+  const clock = fakeClock();
   let core;
   const post = (message, transfer) => {
     sent.push({ message, transfer });
     // The pool has three buffers, so a harness that never releases starves on
-    // the fourth tick. Return each frame buffer as soon as it is sent.
+    // the fourth frame. Return each frame buffer as soon as it is sent.
     if (message.type === "frame") {
       void core.receive({
         type: "release", buffer: transfer[0], slot: message.slot, pool: message.pool,
       });
     }
   };
-  core = createWorkerCore({ post, loadModule });
+  core = createWorkerCore({
+    post, loadModule, now: clock.now, setTimer: clock.setTimer, clearTimer: clock.clearTimer,
+  });
 
   await core.receive(initPayload);
   const ready = sent.at(-1).message;
@@ -94,7 +143,20 @@ test("the worker factory exchanges a validated load, a pooled frame, a release a
   assert.deepEqual(loaded.geometry, { width: 4, height: 2, parNum: 6, parDen: 7 });
   assert.equal(globalThis.fakeCore.loads.length, 1);
 
-  await core.receive({ type: "tick", epoch: 1, nowMs: 0, buttons: 0, audio: false });
+  // The audio port is transferred once; the worker is its sole sender.
+  const { port1, port2 } = new MessageChannel();
+  port2.on("message", () => {});
+  port2.start();
+  await core.receive({ type: "attachAudio", id: 2, epoch: 1, port: port1 });
+  const attached = sent.find(entry => entry.message.id === 2).message;
+  assert.equal(attached.type, "audioAttached");
+  assert.equal(attached.ok, true);
+
+  // `input` is fire-and-forget; the producer starts on the first one after a
+  // successful load. Pumping the injected clock one 4 ms step advances once.
+  await core.receive({ type: "input", epoch: 1, buttons: 0, audio: false });
+  clock.advance(PRODUCE_MS);
+  clock.runDue();
   await settle();
 
   const frames = sent.filter(entry => entry.message.type === "frame");
@@ -104,27 +166,29 @@ test("the worker factory exchanges a validated load, a pooled frame, a release a
   assert.equal(frames[0].transfer.length, 1);
   assert.equal(frames[0].transfer[0], frames[0].message.pixels.buffer,
     "only the pool buffer is transferred, never the wasm heap");
-  const acks = sent.filter(entry => entry.message.type === "tickDone");
-  assert.equal(acks.length, 1, "exactly one acknowledgement");
-  assert.equal(acks[0].message.frames, 1);
-  assert.equal(Number.isInteger(acks[0].message.seq), true);
-  assert.equal(acks[0].message.epoch, 1);
+  // No v2 acknowledgement and no sample crosses the main-thread boundary.
+  assert.equal(sent.filter(entry => entry.message.type === "tickDone").length, 0);
+  assert.equal(sent.filter(entry => entry.message.type === "audio").length, 0);
 
-  // The pool never starves when buffers are released.
-  for (let index = 1; index <= 2; index += 1) {
-    await core.receive({ type: "tick", epoch: 1, nowMs: index * FRAME_MS, buttons: 0, audio: false });
-    await settle();
-  }
-  assert.equal(core.stats().skipped, 0, "no frame was skipped");
-  assert.equal(core.stats().releasesDropped, 0, "every buffer was returned once");
-  assert.equal(sent.filter(entry => entry.message.type === "frame").length, 3);
+  // A worklet report on the entangled end becomes one forwarded `ring`.
+  port2.postMessage(ringReport());
+  await settle();
+  const ring = sent.filter(entry => entry.message.type === "ring").at(-1)?.message;
+  assert.ok(ring, "the ring report was not forwarded");
+  assert.equal(ring.epoch, 1);
+  assert.equal(ring.advances, 1);
+  assert.equal(ring.fill, 1152);
+  assert.equal(Number.isInteger(ring.seq), true);
 
-  // A stale epoch produces one tickDone with frames 0 and no advance.
+  // A stale epoch is dropped: it never changes the input mask. Stop production
+  // first, so a frame would only come from the stale command itself.
+  await core.receive({ type: "stop", epoch: 1 });
   const advanced = globalThis.fakeCore.frames.length;
   const frameCount = sent.filter(entry => entry.message.type === "frame").length;
-  await core.receive({ type: "tick", epoch: 99, nowMs: 100, buttons: 0, audio: false });
-  const stale = sent.filter(entry => entry.message.type === "tickDone").at(-1).message;
-  assert.equal(stale.frames, 0);
+  await core.receive({ type: "input", epoch: 99, buttons: 5, audio: false });
+  clock.advance(FRAME_MS);
+  clock.runDue();
+  await settle();
   assert.equal(sent.filter(entry => entry.message.type === "frame").length, frameCount);
   assert.equal(globalThis.fakeCore.frames.length, advanced);
 
@@ -138,19 +202,21 @@ test("the worker factory exchanges a validated load, a pooled frame, a release a
   await core.receive({ type: "shutdown" });
   assert.equal(sent.at(-1).message.type, "closed");
   // Later commands are ignored once the worker is finished.
-  await core.receive({ type: "tick", epoch: 1, nowMs: 200, buttons: 0, audio: false });
+  await core.receive({ type: "input", epoch: 1, buttons: 0, audio: false });
   assert.equal(sent.at(-1).message.type, "closed");
+  port2.close();
 });
 
-test("the adapter delivers the same frame and tickDone through onEvent", async () => {
+test("the adapter delivers the frame and the ring through onEvent", async () => {
   installPage();
   const events = [];
+  const worker = createFakeWorker({ loadModule });
   const adapter = createWorkerHost({
     workerUrl: "core-worker.mjs",
     protocol,
     onEvent: event => events.push(event),
     init: initPayload,
-    createWorker: () => createFakeWorker({ loadModule }),
+    createWorker: () => worker,
   });
   await adapter.ready;
 
@@ -160,7 +226,20 @@ test("the adapter delivers the same frame and tickDone through onEvent", async (
   assert.equal(reply.ok, true, JSON.stringify(reply));
   assert.equal(reply.epoch, 1);
 
-  adapter.tick({ nowMs: 0, buttons: 0, audio: false });
+  // The node port is transferred to the worker; the entangled end sends reports.
+  const { port1, port2 } = new MessageChannel();
+  port2.on("message", () => {});
+  port2.start();
+  const attach = await adapter.attachAudio(port1);
+  assert.equal(attach.ok, true);
+
+  adapter.input({ buttons: 0, audio: false });
+  // Let the worker receive the input and arm its producer, then pump one wake
+  // and flush what it produced to the adapter's sink.
+  await settle();
+  worker.clock.advance(PRODUCE_MS);
+  worker.runDueTimers();
+  await worker.drain();
   await settle();
 
   const frame = events.find(event => event.type === "frame");
@@ -169,11 +248,18 @@ test("the adapter delivers the same frame and tickDone through onEvent", async (
   assert.equal(frame.pixels.length, 32);
   // The fake core's picture is the zero-filled 4x2 heap window at offset 0.
   assert.deepEqual([...frame.pixels], Array(32).fill(0));
-  const ack = events.find(event => event.type === "tickDone");
-  assert.ok(ack, "the acknowledgement reached the sink");
-  assert.equal(ack.frames, 1);
-  assert.equal(ack.advances, 1);
+  assert.equal(events.find(event => event.type === "tickDone"), undefined,
+    "a v2 acknowledgement reached the sink");
+
+  port2.postMessage(ringReport());
+  await settle();
+  await worker.drain();
+  const ring = events.filter(event => event.type === "ring").at(-1);
+  assert.ok(ring, "the ring reached the sink");
+  assert.equal(ring.fill, 1152);
+  assert.equal(ring.advances, 1);
   adapter.terminate();
+  port2.close();
 });
 
 test("the player loads, advances and draws a frame produced in the worker", async () => {
@@ -205,8 +291,8 @@ test("the player loads, advances and draws a frame produced in the worker", asyn
   const worker = lastWorker;
   assert.ok(worker, "the bridge created the fake worker");
 
-  // The first refresh posts the tick; the drain advances the core and delivers
-  // the frame. Nothing paints yet: the draw is on the next refresh (D-16).
+  // The first refresh posts the input; the pumped producer advances the core and
+  // delivers the frame. Nothing paints yet: the draw is on the next refresh.
   const drawn = page.draws.length;
   page.tick();
   await settle();
@@ -222,9 +308,9 @@ test("the player loads, advances and draws a frame produced in the worker", asyn
   page.tick();
   await settle();
   assert.ok(page.draws.length > drawn, "the picture was drawn on the next refresh");
-  assert.equal(globalThis.fakeCore.frames.length, 2, "the gate cleared for a second advance");
+  assert.equal(globalThis.fakeCore.frames.length, 2, "the producer advanced a second frame");
 
-  // The third refresh proves the gate cleared again.
+  // The third refresh proves production keeps its own cadence.
   page.tick();
   await settle();
   assert.equal(globalThis.fakeCore.frames.length, 3);

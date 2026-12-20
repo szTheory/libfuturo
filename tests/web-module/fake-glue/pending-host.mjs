@@ -17,7 +17,10 @@ export function createWorkerHost() {
   return {
     ready: gate.ready,
     load: async () => ({ ok: false, code: "stopped" }),
-    tick() {},
+    input() {},
+    attachAudio: async () => ({ ok: true }),
+    flush() {},
+    audioFailed() {},
     copyMedia: async () => ({ ok: false, status: 2, code: "unsupported" }),
     importMedia: async () => ({ ok: false, status: 1, code: "failed" }),
     stop() {},

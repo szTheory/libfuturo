@@ -184,5 +184,8 @@ export function installPage({ audioAllowed = true } = {}) {
     for (const list of [...window.media]) list.dispatch("change");
   };
   page.window = window;
+  // The deterministic test adapter reads the same fake page clock the display
+  // advanced, so one refresh posts one input at the time the page now holds.
+  globalThis.__pageNow = () => page.now;
   return page;
 }

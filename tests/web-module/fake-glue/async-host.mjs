@@ -1,21 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
-// The D-22 deterministic test adapter. It exports the same factory name the
+// The D-22 deterministic test adapter, v3. It exports the same factory name the
 // player imports and wraps the real in-process host with the injected protocol,
-// the real pacer and a glue loader built from the init system table. Load and
-// the media commands defer to a microtask so the round trip is observable; ticks
-// run the host synchronously, queue their events plus a synthetic tickDone, and
-// register a drain that fake-dom calls at the end of page.tick().
+// the real pacer and a glue loader built from the init system table. `input`
+// runs the host synchronously on the fake page clock (so a multi-refresh
+// page.tick advances that many frames), pushes audio chunks to the attached
+// port, and queues the host events plus one `ring` report. Load and the media
+// commands defer to a microtask so the round trip is observable.
 import { createInProcessHost } from "../../../examples/browser-player/in-process-host.mjs";
 import { createPacer } from "../../../examples/browser-player/pacing.mjs";
 import { registerDrain } from "./drain.mjs";
+
+const CHUNK = 192; // the worker's release quantum
+const RESET_HOLD = 6; // the 7800 reset hold, spent per advance (D-17)
 
 export function createWorkerHost({ protocol, onEvent, init }) {
   const systems = init?.systems ?? {};
   const queue = [];
   let epoch = 0;
   let seq = 0;
+  let audioSeq = 0;
   let lastAdvances = 0;
-  let skipped = 0;
+  let lastSystem = null;
+  let audioPort = null;
+  let totalSamples = 0;
+  let resetHold = null; // { bits, frames }
   let closed = false;
 
   async function loadGlue(descriptor) {
@@ -29,11 +37,27 @@ export function createWorkerHost({ protocol, onEvent, init }) {
     });
   }
 
+  // The worker's sole audio send: the advance's samples leave as <=192-sample
+  // chunks on the attached port, never on the main thread's event sink.
+  function pushAudio(samples) {
+    if (!audioPort || !(samples instanceof Int16Array) || samples.length === 0) return;
+    for (let at = 0; at < samples.length; at += CHUNK) {
+      const chunk = samples.slice(at, at + CHUNK);
+      audioPort.postMessage({ seq: audioSeq, sentAt: 0, samples: chunk });
+      audioSeq += 1;
+      totalSamples += chunk.length;
+    }
+  }
+
   const inner = createInProcessHost({
     createPacer,
     protocol,
     loadGlue,
     onEvent: event => {
+      if (event.type === "audio") {
+        pushAudio(event.samples);
+        return;
+      }
       if (event.type === "frame") lastAdvances = event.advances;
       queue.push(event);
     },
@@ -49,24 +73,65 @@ export function createWorkerHost({ protocol, onEvent, init }) {
 
   async function load(bytes, options = {}) {
     const reply = await later(() => inner.load(bytes, options));
-    if (reply.ok) epoch = reply.epoch;
+    if (reply.ok) {
+      epoch = reply.epoch;
+      lastSystem = typeof options.system === "string"
+        ? options.system : (options.system?.name ?? null);
+    }
     return reply;
   }
 
-  function tick(args = {}) {
+  // The display's input, run synchronously at the page clock the display
+  // advanced. The reset hold is armed once and spent by the advances this input
+  // produces, so a six-frame hold covers six advances across two catch-ups.
+  function input(fields = {}) {
     if (closed) return;
+    if (fields.reset === true && lastSystem) {
+      resetHold = { bits: systems[lastSystem]?.resetBits ?? 0, frames: RESET_HOLD };
+    }
+    const reset = resetHold && resetHold.frames > 0
+      ? { bits: resetHold.bits, frames: resetHold.frames }
+      : undefined;
     const before = lastAdvances;
-    inner.tick(args);
+    inner.tick({
+      nowMs: globalThis.__pageNow(),
+      buttons: fields.buttons ?? 0,
+      audio: Boolean(fields.audio),
+      reset,
+    });
+    const delta = lastAdvances - before;
+    if (resetHold && delta > 0) {
+      resetHold.frames = Math.max(0, resetHold.frames - delta);
+      if (resetHold.frames === 0) resetHold = null;
+    }
     queue.push({
-      type: "tickDone",
+      type: "ring",
       epoch,
       seq: (seq += 1),
       advances: lastAdvances,
-      frames: lastAdvances - before,
-      skipped,
+      fill: 0,
+      underruns: 0,
+      drops: 0,
+      received: totalSamples,
+      currentFrame: 0,
+      sampleRate: 48000,
+      at: Math.round(globalThis.__pageNow()),
     });
-    skipped = 0;
   }
+
+  // The port is transferred to the worker in production; the test adapter keeps
+  // the reference and resolves, so the player's await succeeds.
+  function attachAudio(port) {
+    audioPort = port;
+    return Promise.resolve({ ok: true });
+  }
+
+  function flush() {
+    if (audioPort) audioPort.postMessage({ flush: true });
+  }
+
+  // The adapter has no worklet reports to fail; a relay is accepted and ignored.
+  function audioFailed() {}
 
   function copyMedia(options = {}) {
     return later(() => inner.copyMedia(options));
@@ -78,6 +143,7 @@ export function createWorkerHost({ protocol, onEvent, init }) {
 
   function stop() {
     inner.stop();
+    flush();
   }
 
   // The borrowed fake-heap buffer is never transferred, so release is a no-op.
@@ -101,6 +167,7 @@ export function createWorkerHost({ protocol, onEvent, init }) {
 
   return {
     ready: Promise.resolve(),
-    load, tick, copyMedia, importMedia, stop, release, shutdown, terminate, close,
+    load, input, attachAudio, flush, audioFailed,
+    copyMedia, importMedia, stop, release, shutdown, terminate, close,
   };
 }

@@ -303,11 +303,25 @@ const loadModule = async url => {
 };
 
 // A worker factory with a recording transport that returns each frame buffer, so
-// the pool never starves.
+// the pool never starves. The producer runs on an injected clock; a test pumps
+// one 4 ms step to advance once.
 function openCore() {
   installPage();
   const sent = [];
   let core;
+  let clockNow = 0;
+  let nextTimerId = 0;
+  const timers = [];
+  const clock = {
+    advance(ms) { clockNow += ms; return clockNow; },
+    runDue() {
+      for (;;) {
+        timers.sort((a, b) => a.at - b.at);
+        if (timers.length === 0 || timers[0].at > clockNow + 1e-9) return;
+        timers.shift().fn();
+      }
+    },
+  };
   const post = (message, transfer) => {
     sent.push({ message, transfer });
     if (message.type === "frame") {
@@ -316,12 +330,25 @@ function openCore() {
       });
     }
   };
-  core = createWorkerCore({ post, loadModule });
-  return { core, sent };
+  core = createWorkerCore({
+    post,
+    loadModule,
+    now: () => clockNow,
+    setTimer: (fn, ms) => {
+      nextTimerId += 1;
+      timers.push({ id: nextTimerId, at: clockNow + ms, fn });
+      return nextTimerId;
+    },
+    clearTimer: id => {
+      const index = timers.findIndex(entry => entry.id === id);
+      if (index >= 0) timers.splice(index, 1);
+    },
+  });
+  return { core, sent, clock };
 }
 
 async function loadCore(seed = 1) {
-  const { core, sent } = openCore();
+  const { core, sent, clock } = openCore();
   globalThis.fakeCore.media = savedBytes(A78_EXTENT, seed);
   await core.receive(initPayload);
   await core.receive({
@@ -331,12 +358,15 @@ async function loadCore(seed = 1) {
   const loaded = sent.find(entry => entry.message.id === 1).message;
   assert.equal(loaded.ok, true, JSON.stringify(loaded));
   assert.equal(loaded.epoch, 1);
-  return { core, sent };
+  return { core, sent, clock };
 }
 
 test("an import after a positive advance is refused and leaves the media unchanged", async () => {
-  const { core, sent } = await loadCore(1);
-  await core.receive({ type: "tick", epoch: 1, nowMs: 0, buttons: 0, audio: false });
+  const { core, sent, clock } = await loadCore(1);
+  await core.receive({ type: "input", epoch: 1, buttons: 0, audio: false });
+  clock.advance(4);
+  clock.runDue();
+  await settle();
   const before = Uint8Array.from(globalThis.fakeCore.media);
 
   await core.receive({

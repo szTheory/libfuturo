@@ -6,7 +6,6 @@
 
 const AUDIO_RATE = 48000; // both supported cores produce 48 kHz mono
 const MODULE_VERSION = "0.5.0"; // the LibFuturo browser module, recorded as provenance
-const RESET_HOLD_FRAMES = 6; // how long reset() keeps the console switch down
 const AUDIO_WAKE_MS = 250; // a resume() still pending after this has failed
 // Keyed by file extension. Bytes passed without a file are matched by magic.
 // A .bin is an Atari 7800 image with no 128-byte header, so it carries no
@@ -225,7 +224,6 @@ export function createPlayer(canvas, {
   let sharpPixels = false;
   let frameRequest = 0;
   let pictureDirty = false; // a frame event arrived since the last draw
-  let lastAdvances = 0; // the cumulative advance count from the last frame event
   let cachedProvenance = null; // bridge facts from the last successful load
   let audio = null; // { context, gain, node, ready, failed }
   let observer = null;
@@ -233,12 +231,16 @@ export function createPlayer(canvas, {
   let placed = null; // where place() last left the canvas
   let ratioQuery = null; // fires when devicePixelRatio leaves its current value
   let boxSize = null; // the parent's content box in device pixels, once observed
-  let resetFrames = 0; // frames the Reset switch is still held
+  let resetRequested = false; // a one-shot 7800 Reset on the next input
   let muted = false;
   let blurred = false; // the window lost focus and has not had it back
   let waking = null; // timer running while a resume() may still succeed
   let wakes = 0;
   let reportedBlocked = false;
+  // The last ring report from the worker: counters only, never samples (D-20).
+  // ringFailed is sticky until a successful audio retry (D-21).
+  let lastRing = null;
+  let ringFailed = false;
   // Save state. saveState is the compatibility verdict for the loaded game;
   // saveStatus is the small Saving/Saved/Couldn't save indicator.
   let saveState = null;
@@ -262,8 +264,9 @@ export function createPlayer(canvas, {
   let highScore = null;
   let geometry = null;
 
-  // Only while playing: the player itself suspends audio otherwise.
-  const blocked = () => state === "playing" && audio !== null && (audio.failed
+  // Only while playing: the player itself suspends audio otherwise. A worker
+  // ring failure (or a processor error) leaves the game playing silently.
+  const blocked = () => state === "playing" && audio !== null && (audio.failed || ringFailed
     || (waking === null && audio.context.state !== "running"));
 
   const emit = () => {
@@ -271,7 +274,7 @@ export function createPlayer(canvas, {
     onState({
       state, ...failure, system: game, audioBlocked: reportedBlocked, muted,
       region, regionSource, saveDevice, saveKey: saveKeyState, highScore, geometry,
-      saveState, saveStatus, saveNotice, provenance: provenance(),
+      saveState, saveStatus, saveNotice, provenance: provenance(), ring: lastRing,
     });
   };
   const setState = (next, detail = {}) => {
@@ -281,7 +284,9 @@ export function createPlayer(canvas, {
   };
 
   const away = () => blurred || document.visibilityState !== "visible";
-  const flush = () => audio?.node?.port.postMessage({ flush: true });
+  // Fire-and-forget through the adapter; the worker is the sole sender on the
+  // transferred audio port (D-18).
+  const flush = () => host?.flush();
 
   // The host adapter and its protocol are imported once, on the first load. A
   // release folder passes their digest names through `files`. The player imports
@@ -299,6 +304,8 @@ export function createPlayer(canvas, {
         audioRate: system.audioRate,
         maxBytes: system.maxBytes,
         mediaMaxBytes: system.mediaMaxBytes,
+        // The worker spends the six-frame reset hold per advance (D-17).
+        resetBits: system.resetBits,
       };
     }
     return table;
@@ -361,8 +368,8 @@ export function createPlayer(canvas, {
   }
 
   // Host events. A frame's borrowed pixels are copied before the pool buffer is
-  // returned; a tickDone carries the cumulative advance count, so the reset hold
-  // is spent from it rather than from a frame that may have been skipped (D-17).
+  // returned; a ring carries counters and flags only, never samples (D-02). The
+  // worker owns the reset hold, so the player no longer spends it here (D-17).
   function handleEvent(event) {
     if (!event || typeof event !== "object") return;
     switch (event.type) {
@@ -375,13 +382,29 @@ export function createPlayer(canvas, {
           // Return the pool buffer exactly once, including on the early return.
           host?.release(event.pixels.buffer);
         }
+        // The cumulative advance count is authoritative for the UI only (D-17).
+        if (save) save.advances = event.advances;
         return;
       }
-      case "tickDone": {
+      case "ring": {
+        // Counters and flags for the page and the measurement (D-20, D-25). A
+        // worker-reported failure is sticky until a successful audio retry.
+        lastRing = {
+          fill: event.fill,
+          underruns: event.underruns,
+          drops: event.drops,
+          received: event.received,
+          currentFrame: event.currentFrame,
+          sampleRate: event.sampleRate,
+          at: event.at,
+          advances: event.advances,
+          failed: event.failed === true,
+          stale: event.stale === true,
+          tails: Array.isArray(event.tails) ? event.tails : [],
+        };
+        if (event.failed === true) ringFailed = true;
         if (save) save.advances = event.advances;
-        const delta = event.advances - lastAdvances;
-        lastAdvances = event.advances;
-        if (delta > 0 && resetFrames > 0) resetFrames = Math.max(0, resetFrames - delta);
+        emit();
         return;
       }
       case "media": {
@@ -394,11 +417,6 @@ export function createPlayer(canvas, {
             generation: event.generation,
           };
         }
-        return;
-      }
-      case "audio": {
-        const copy = event.samples;
-        audio?.node?.port.postMessage({ push: copy }, [copy.buffer]);
         return;
       }
       case "error":
@@ -427,6 +445,9 @@ export function createPlayer(canvas, {
   }
 
   // Must run before the first await of load(), so that a click still counts.
+  // The node is built after addModule with the worklet's own defaults; its port
+  // is transferred to the worker exactly once with attachAudio and never touched
+  // again (D-01). The node reference stays only for connect/disconnect.
   function openAudio() {
     if (audio === null) {
       try {
@@ -445,13 +466,25 @@ export function createPlayer(canvas, {
         };
         opened.ready = context.audioWorklet
           .addModule(new URL(files?.audioWorklet ?? "audio-worklet.mjs", base).href)
-          .then(() => {
-            if (destroyed) return;
-            opened.node = new AudioWorkletNode(context, "libfuturo-audio", {
+          .then(async () => {
+            if (destroyed || audio !== opened) return;
+            const node = new AudioWorkletNode(context, "libfuturo-audio", {
               numberOfInputs: 0,
               outputChannelCount: [1],
             });
-            opened.node.connect(gain);
+            // A processor error is relayed to the worker, which stops release
+            // and keeps the core advancing (D-21, Q1).
+            node.onprocessorerror = () => { host?.audioFailed("processor"); };
+            node.connect(gain);
+            opened.node = node;
+            // The port is transferred once, after the adapter exists.
+            const active = await ensureHost();
+            if (destroyed || audio !== opened || !active) {
+              if (!active) opened.failed = true;
+              return;
+            }
+            await active.attachAudio(node.port);
+            ringFailed = false;
           })
           .catch(() => { opened.failed = true; }); // The picture still plays.
         audio = opened;
@@ -461,6 +494,48 @@ export function createPlayer(canvas, {
     }
     wake(); // not awaited
     return audio;
+  }
+
+  // "Turn on sound" after a failure: rebuild the node (and the worklet module
+  // when it never loaded), transfer a new port and clear the failed state. A
+  // late message from the old port is unreachable because the worker detached
+  // it (D-04). The context is resumed synchronously in the gesture path.
+  function retryAudio() {
+    const current = audio;
+    if (!current || destroyed) return;
+    void (async () => {
+      try {
+        if (current.context.state === "closed") {
+          audio = null;
+          const opened = openAudio();
+          await opened?.ready;
+          return;
+        }
+        await current.context.resume();
+        if (destroyed || audio !== current) return;
+        if (!current.node) {
+          await current.context.audioWorklet.addModule(
+            new URL(files?.audioWorklet ?? "audio-worklet.mjs", base).href);
+          if (destroyed || audio !== current) return;
+        }
+        const node = new AudioWorkletNode(current.context, "libfuturo-audio", {
+          numberOfInputs: 0,
+          outputChannelCount: [1],
+        });
+        node.onprocessorerror = () => { host?.audioFailed("processor"); };
+        node.connect(current.gain);
+        const previous = current.node;
+        current.node = node;
+        current.failed = false;
+        ringFailed = false;
+        await host?.attachAudio(node.port);
+        previous?.disconnect();
+        emit();
+      } catch {
+        current.failed = true;
+        emit();
+      }
+    })();
   }
 
   const ratio = () => window.devicePixelRatio || 1;
@@ -605,7 +680,10 @@ export function createPlayer(canvas, {
     return gamepadBits(pads, game);
   }
 
-  function frame(now) {
+  // The display is a consumer: it samples input, posts it, and presents the
+  // latest completed frame. It never requests frames and never sends a display
+  // timestamp (D-19). The worker owns production on its own clock.
+  function frame() {
     frameRequest = 0;
     if (state !== "playing") return;
     // Controllers are polled once for each refresh.
@@ -615,18 +693,15 @@ export function createPlayer(canvas, {
     // so a difficulty switch left set must not leak into a NES game.
     const consoleBits = game === "a78" ? pendingButtons : 0;
     const sinkReady = Boolean(audio?.node && audio.context.state === "running");
-    host?.tick({
-      nowMs: now,
-      buttons: input | consoleBits,
-      audio: sinkReady,
-      // The 7800 Reset hold is spent per advance, not per refresh, so a
-      // catch-up tick asserts it only for the frames still owed (WR-01).
-      reset: game === "a78" && resetFrames > 0
-        ? { bits: SYSTEMS[game].resetBits, frames: resetFrames }
-        : undefined,
-    });
-    // A stopped event ran fail() inside the tick; do not draw or reschedule.
+    // The 7800 Reset is a one-shot flag; the worker spends its six-frame hold
+    // per advance (D-17).
+    const reset = game === "a78" && resetRequested ? true : undefined;
+    resetRequested = false;
+    host?.input({ buttons: input | consoleBits, audio: sinkReady, reset });
+    // A stopped event ran fail() inside the input; do not draw or reschedule.
     if (state !== "playing") return;
+    // Present the latest completed frame; with none completed the canvas keeps
+    // the previous picture, and with several only the latest is shown (D-07).
     if (pictureDirty) {
       pictureDirty = false;
       if (!picture.table || canvas.parentElement !== watched) {
@@ -1297,7 +1372,7 @@ export function createPlayer(canvas, {
     const finishing = drainSave();
     stopLoop();
     game = null;
-    resetFrames = 0;
+    resetRequested = false;
     pendingButtons &= DIFFICULTY_MASK;
     region = null;
     regionSource = null;
@@ -1454,7 +1529,6 @@ export function createPlayer(canvas, {
       reject("failed", "unreadable");
     }
     cachedProvenance = reply.provenance;
-    lastAdvances = 0;
     present(systemName, reply.geometry);
     region = regionName;
     regionSource = regionFrom;
@@ -1530,6 +1604,10 @@ export function createPlayer(canvas, {
   function resume() {
     if (destroyed) return;
     blurred = false;
+    // A failed node (or a worker-reported ring failure) is replaced, not
+    // repaired: the context resumes in the gesture, then a new node and port
+    // are installed (D-04, D-20).
+    if (audio && (audio.failed || ringFailed)) retryAudio();
     wake();
     if (state === "paused" || state === "suspended") {
       if (away()) halt("suspended");
@@ -1539,7 +1617,8 @@ export function createPlayer(canvas, {
 
   // Reset. A NES reset is a power cycle: flush the save, reload the same
   // cartridge bytes and let the next instance import the save before its first
-  // advance. The 7800 Reset is a console switch, held for a few frames.
+  // advance. The 7800 Reset is a one-shot console switch flag; the worker holds
+  // it for six frames (D-17).
   async function reset() {
     if (destroyed || !game) return;
     if (game === "nes") {
@@ -1552,7 +1631,7 @@ export function createPlayer(canvas, {
         saveKey: loadedSaveKey,
       });
     }
-    resetFrames = RESET_HOLD_FRAMES;
+    resetRequested = true;
   }
 
   // A 7800 console switch. Reset (16), Select (17) and Pause (18) are held
