@@ -998,7 +998,10 @@ test("an identical import is a no-op that adds no history", async () => {
   player.destroy();
 });
 
-test("export reads the mirror, so an unreadable core still exports the last bytes", async () => {
+// The parity-floor name is kept: the test still distinguishes a disabled
+// session from a failed media copy, now that export reads the main-thread
+// mirror instead of copying the core.
+test("export distinguishes a disabled session from a failed media copy", async () => {
   const store = makeStore();
   const locks = makeLocks();
   const { player } = openSaved({ store, lock: locks.request });

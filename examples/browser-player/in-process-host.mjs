@@ -267,6 +267,11 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
 
   function copyMedia() {
     if (!core) return { ok: false, status: 2, code: "unsupported", epoch };
+    // A core without the media bridge (a synthetic or non-battery build) has no
+    // media to copy. Treat it as unsupported instead of failing the whole load.
+    if (typeof core._lfweb_media_copy !== "function") {
+      return { ok: false, status: 2, code: "unsupported", epoch };
+    }
     const status = core._lfweb_media_copy();
     if (status !== 0) {
       // 2 is unsupported; 3/4 are the size limits; 1 (invalid argument) is a

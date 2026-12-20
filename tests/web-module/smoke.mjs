@@ -12,7 +12,7 @@
 //                                   requires --measure or --headed
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -221,7 +221,7 @@ function pageApi(page, errors) {
 }
 
 // Adds the observer, navigates and waits for the page.
-async function attachPage(page, url, { patternCore = false } = {}) {
+async function attachPage(page, url) {
   const errors = [];
   page.onEvent((method, params) => {
     if (method === "Runtime.exceptionThrown") errors.push(params.exceptionDetails.text);
@@ -231,22 +231,11 @@ async function attachPage(page, url, { patternCore = false } = {}) {
     if (method === "Log.entryAdded" && params.entry.level === "error") {
       errors.push(`${params.entry.text} ${params.entry.url ?? ""}`);
     }
-    if (method === "Fetch.requestPaused") {
-      page.send("Fetch.fulfillRequest", {
-        requestId: params.requestId,
-        responseCode: 200,
-        responseHeaders: [{ name: "Content-Type", value: "text/javascript" }],
-        body: Buffer.from(PATTERN_CORE).toString("base64"),
-      }).catch(error => errors.push(error.message));
-    }
   });
   await page.send("Runtime.enable");
   await page.send("Log.enable");
   await page.send("Page.enable");
   await page.send("Page.bringToFront"); // headless fullscreen needs a focused page
-  if (patternCore) {
-    await page.send("Fetch.enable", { patterns: [{ urlPattern: "*/libfuturo-a7800.mjs" }] });
-  }
   await page.send("Page.addScriptToEvaluateOnNewDocument", { source: OBSERVE });
   await page.send("Page.navigate", { url });
   await waitFor(() => page.evaluate(
@@ -256,7 +245,7 @@ async function attachPage(page, url, { patternCore = false } = {}) {
 
 // A page in its own Chrome, with the player loaded and errors collected.
 async function openPlayer(url,
-  { autoplay = true, patternCore = false, window = false, ratio, size = "1280,900" } = {}) {
+  { autoplay = true, window = false, ratio, size = "1280,900" } = {}) {
   const chrome = await launchChrome([
     `--window-size=${size}`,
     // A real device scale factor. DevTools emulation is no substitute: under it
@@ -270,7 +259,7 @@ async function openPlayer(url,
     ...(window ? ["--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding"] : []),
   ], { headed: window });
   browsers.push(chrome);
-  const player = await attachPage(chrome.page, url, { patternCore });
+  const player = await attachPage(chrome.page, url);
   player.newPage = async target => attachPage(await chrome.newPage("about:blank"), target);
   player.close = chrome.close;
   return player;
@@ -432,52 +421,65 @@ async function checkPicture(player, sharp, { whole = true } = {}) {
 // The patterned picture. The stand-in core draws the same frame every time, so
 // it is stable without pausing (a 7800 Pause is a console switch now).
 async function openPicture(url, options) {
-  const player = await openPlayer(url, { patternCore: true, ...options });
+  const player = await openPlayer(url, options);
   const file = join(scratch, "pattern.a78");
   await writeFile(file, Buffer.from("\0ATARI7800"));
   await player.play(file, "a78");
   return player;
 }
 
-async function pictureChecks(url) {
-  for (const ratio of [1, 1.25, 1.5, 2]) {
-    const player = await openPicture(url, { ratio });
-    const { page } = player;
-    for (const sharp of [false, true]) {
-      const mode = `${sharp ? "Sharp pixels" : "TV shape"} at ratio ${ratio}`;
-      if (sharp) await player.click("#sharp");
-      await check(`picture, window, ${mode}`, async () => {
-        assert.equal(await page.evaluate("devicePixelRatio"), ratio);
-        return checkPicture(player, sharp);
-      });
-      await player.click("#fullscreen");
-      const full = await waitFor(() => page.evaluate("!!document.fullscreenElement"),
-        "fullscreen", 3000).catch(() => false);
-      if (!full) {
-        notRun(`picture, fullscreen, ${mode}`, "this Chrome did not enter fullscreen");
-        continue;
+async function pictureChecks() {
+  // The worker imports the core module in its own context, where DevTools Fetch
+  // interception does not reach. Serve the synthetic pattern core as a real file
+  // in a copy of the release folder instead.
+  const patternRoot = join(scratch, "pattern");
+  await cp(join(ROOT, "build/browser-player/dist"), patternRoot, { recursive: true });
+  await writeFile(join(patternRoot, "libfuturo-a7800.mjs"), PATTERN_CORE);
+  const patternServer = await createStaticServer({ root: patternRoot, port: 0, headers: false });
+  const url = `http://127.0.0.1:${patternServer.address().port}`;
+  try {
+    for (const ratio of [1, 1.25, 1.5, 2]) {
+      const player = await openPicture(url, { ratio });
+      const { page } = player;
+      for (const sharp of [false, true]) {
+        const mode = `${sharp ? "Sharp pixels" : "TV shape"} at ratio ${ratio}`;
+        if (sharp) await player.click("#sharp");
+        await check(`picture, window, ${mode}`, async () => {
+          assert.equal(await page.evaluate("devicePixelRatio"), ratio);
+          return checkPicture(player, sharp);
+        });
+        await player.click("#fullscreen");
+        const full = await waitFor(() => page.evaluate("!!document.fullscreenElement"),
+          "fullscreen", 3000).catch(() => false);
+        if (!full) {
+          notRun(`picture, fullscreen, ${mode}`, "this Chrome did not enter fullscreen");
+          continue;
+        }
+        await delay(300);
+        await check(`picture, fullscreen, ${mode}`, () => checkPicture(player, sharp));
+        await page.evaluate("document.exitFullscreen().then(() => true)");
+        await delay(300);
       }
-      await delay(300);
-      await check(`picture, fullscreen, ${mode}`, () => checkPicture(player, sharp));
-      await page.evaluate("document.exitFullscreen().then(() => true)");
-      await delay(300);
+      await check(`picture page at ratio ${ratio} has no console errors`,
+        () => assert.deepEqual(player.errors, []));
+      await player.close();
     }
-    await check(`picture page at ratio ${ratio} has no console errors`,
-      () => assert.deepEqual(player.errors, []));
-    await player.close();
-  }
 
-  // A change of ratio and box without a reload; the sizes here are emulated, so
-  // only the redraw is checked.
-  const small = await openPicture(url, { ratio: 1.25, size: "500,420" });
-  await check("a window too small for the picture keeps 1x and scrolls", async () => {
-    const at = await small.page.evaluate(GEOMETRY);
-    assert.ok(at.height >= 242 && at.height % 242 === 0, `height ${at.height}`);
-    assert.ok(await small.page.evaluate("document.documentElement.scrollHeight > innerHeight"), "no scroll");
-    await small.page.evaluate("scrollTo(7, document.documentElement.scrollHeight), true");
-    return checkPicture(small, false, { whole: false });
-  });
-  await small.close();
+    // A change of ratio and box without a reload; the sizes here are emulated, so
+    // only the redraw is checked.
+    const small = await openPicture(url, { ratio: 1.25, size: "500,420" });
+    await check("a window too small for the picture keeps 1x and scrolls", async () => {
+      const at = await small.page.evaluate(GEOMETRY);
+      assert.ok(at.height >= 242 && at.height % 242 === 0, `height ${at.height}`);
+      assert.ok(await small.page.evaluate("document.documentElement.scrollHeight > innerHeight"), "no scroll");
+      await small.page.evaluate("scrollTo(7, document.documentElement.scrollHeight), true");
+      return checkPicture(small, false, { whole: false });
+    });
+    await small.close();
+  } finally {
+    patternServer.closeAllConnections?.();
+    await new Promise(done => patternServer.close(done));
+  }
 }
 
 async function pageChecks(url) {
@@ -523,6 +525,19 @@ async function pageChecks(url) {
     await waitFor(() => page.evaluate("__audio.contexts[0]?.state === 'running'"), "running audio");
     await waitFor(() => page.evaluate("__audio.report?.received > 24000"), "PCM in the worklet");
     assert.equal(await page.evaluate("document.activeElement.id"), "screen");
+  });
+
+  await check("the worker starts from the fixed core-worker name", async () => {
+    // The dev folder names files directly; the manifest still names the worker
+    // role, so a manifest/route regression is caught before the release copy.
+    const manifest = await (await fetch(`${url}/manifest.json`)).json();
+    const workerFile = manifest.files.find(file => file.role === "worker");
+    assert.ok(workerFile, "the manifest names no worker");
+    assert.equal(workerFile.name, "core-worker.mjs", "the worker is not the fixed name");
+    await waitFor(() => page.evaluate(
+      "document.documentElement.dataset.worker === 'ready'"), "the worker", 5000);
+    assert.equal(await page.evaluate("crossOriginIsolated"), false,
+      "the dev page became cross-origin isolated");
   });
 
   await check("no underruns or drops for 10 s after warm-up", async () => {
@@ -1178,6 +1193,18 @@ async function releaseCheck() {
       await player.says(player.PLAYING.a78);
       assert.deepEqual(player.errors, []);
     });
+    await check("the release worker starts from its digest-renamed manifest name", async () => {
+      // The manifest is the copied one, so this proves the digest rename, the
+      // meta-CSP route and the ready signal together.
+      const workerFile = copied.files.find(file => file.role === "worker");
+      assert.ok(workerFile, "the manifest names no worker");
+      assert.equal(workerFile.name, `core-worker.${workerFile.sha256.slice(0, 16)}.mjs`,
+        "the worker name is not the digest-renamed core-worker file");
+      await waitFor(() => player.page.evaluate(
+        "document.documentElement.dataset.worker === 'ready'"), "the release worker", 5000);
+      assert.equal(await player.page.evaluate("crossOriginIsolated"), false,
+        "the release page became cross-origin isolated");
+    });
     await check("the release copy saves a SaveKey game and restores it", async () => {
       await player.play(fixtures.saveKeyOnly, "a78");
       await player.saveSays("Saved");
@@ -1323,7 +1350,7 @@ try {
     await saveJourneys(url);
     await blockedSoundCheck(url);
     await releaseCheck();
-    await pictureChecks(url);
+    await pictureChecks();
     notRun("speed on a visible display", "run with --headed --measure; it opens a window");
     notRun("physical controller", "needs a person");
   }
