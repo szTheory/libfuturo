@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Main thread for the worker spike: load the digested modules from the
 // manifest, start the audio worklet, hand the node port to the worker, and run
-// a simulated display schedule that never touches the audio path.
+// a simulated display schedule that never touches the audio path. The page also
+// paints a deterministic block on ArrowLeft/ArrowRight for the key-to-picture
+// probe and measures the real display refresh from rAF intervals; neither
+// touches the audio path.
 
 const SAMPLE_RATE = 48000;
 const RING_TARGET = 1152; // 24 ms at 48 kHz
 const RING_CAPACITY = 4800; // 100 ms at 48 kHz
 const REPORT_QUANTA = 24; // about 64 ms at 48 kHz
 const CHUNK = 192; // 4 ms at 48 kHz
+const BLOCK = { x: 8, y: 8, size: 40 };
+const BLOCK_COLORS = ["#000000", "#ffffff"];
 
 async function fetchJson(name) {
   const response = await fetch(new URL(name, location.href), { cache: "no-store" });
@@ -19,6 +24,15 @@ async function main() {
   const status = document.querySelector("#status");
   const canvas = document.querySelector("#screen");
   const context2d = canvas.getContext("2d");
+
+  // A deterministic visible target for the key-to-picture probe. The display
+  // simulation repaints it every callback so it stays stable except on a key.
+  let blockIndex = 0;
+  const paintBlock = () => {
+    context2d.fillStyle = BLOCK_COLORS[blockIndex];
+    context2d.fillRect(BLOCK.x, BLOCK.y, BLOCK.size, BLOCK.size);
+  };
+  paintBlock();
 
   const manifest = await fetchJson("manifest.json");
   const schedule = await fetchJson("schedule.json");
@@ -36,8 +50,50 @@ async function main() {
     tails: [],
     errors: [],
     presented: 0,
+    keys: [],
+    paints: [],
+    refreshHz: 0,
+    intervals: 0,
+    refreshLabel: "rAF intervals; the real display, not the simulated rate",
   };
   window.__spike = spike;
+
+  let resolveDone;
+  const donePromise = new Promise(resolve => {
+    resolveDone = resolve;
+  });
+
+  // Key handler: a deterministic block change, no audio access.
+  addEventListener("keydown", event => {
+    if (event.repeat) return;
+    if (event.code !== "ArrowLeft" && event.code !== "ArrowRight") return;
+    blockIndex = (blockIndex + 1) % BLOCK_COLORS.length;
+    paintBlock();
+    const at = performance.now();
+    spike.keys.push({ code: event.code, at });
+    requestAnimationFrame(() => spike.paints.push({ code: event.code, at: performance.now() }));
+  }, true);
+
+  // Real display refresh from rAF intervals, separate from the simulated rate.
+  let lastFrame = 0;
+  const intervals = [];
+  let sampled = 0;
+  const sample = now => {
+    if (lastFrame) intervals.push(now - lastFrame);
+    lastFrame = now;
+    if (intervals.length > 600) intervals.shift();
+    sampled += 1;
+    if (intervals.length > 0 && sampled % 30 === 0) {
+      const sorted = [...intervals].sort((a, b) => a - b);
+      spike.refreshHz = 1000 / sorted[sorted.length >> 1];
+      spike.intervals = intervals.length;
+    }
+    requestAnimationFrame(sample);
+  };
+  requestAnimationFrame(sample);
+
+  canvas.focus();
+  addEventListener("focus", () => canvas.focus());
 
   const context = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: "interactive" });
   spike.sampleRate = context.sampleRate;
@@ -68,7 +124,6 @@ async function main() {
   gain.connect(context.destination);
 
   const worker = new Worker(new URL(files.worker, location.href).href, { type: "module" });
-  spike.stop = () => worker.terminate();
   const session = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   worker.onerror = event => {
     spike.errors.push(`worker: ${event.message ?? "unknown"}`);
@@ -79,7 +134,10 @@ async function main() {
     if (data.type === "report") spike.reports.push(data);
     else if (data.type === "tails") spike.tails.push(...data.values);
     else if (data.type === "error") spike.errors.push(data.message);
-    else if (data.type === "done") spike.done = true;
+    else if (data.type === "done") {
+      spike.done = true;
+      resolveDone();
+    }
   };
 
   // The measurement starts here, before the worker's first chunk, so the
@@ -94,8 +152,22 @@ async function main() {
   }, [node.port]);
   // The main thread must not touch node.port after the transfer.
 
+  // Stop posts the worker's stop message and resolves when the final report
+  // and tail arrive. A 3 s cap keeps a stuck worker from hanging the runner.
+  const stop = () => {
+    if (spike.done) return Promise.resolve();
+    worker.postMessage({ type: "stop" });
+    return Promise.race([
+      donePromise,
+      new Promise(resolve => setTimeout(resolve, 3000)),
+    ]);
+  };
+  spike.stop = stop;
+  spike.terminate = () => worker.terminate();
+
   // Display simulation: presentation callbacks only. The audio path never reads
-  // them, and each callback only paints and counts.
+  // them, and each callback only paints and counts. The block is repainted so
+  // the key-to-picture probe sees a stable target.
   spike.ready = true;
   const scheduleStart = performance.now();
   let index = 0;
@@ -104,6 +176,7 @@ async function main() {
     const value = spike.presented & 0xff;
     context2d.fillStyle = `rgb(${value}, ${value}, ${value})`;
     context2d.fillRect(0, 0, canvas.width, canvas.height);
+    paintBlock();
   };
   const step = () => {
     const now = performance.now() - scheduleStart;
@@ -117,9 +190,13 @@ async function main() {
   };
   step();
 
-  setTimeout(() => {
-    worker.postMessage({ type: "stop" });
-  }, schedule.seconds * 1000 + 500);
+  // A number auto-stops after that many seconds; null leaves the run open for
+  // the runner to stop it after a capture.
+  if (Number.isFinite(schedule.stopAfterSeconds)) {
+    setTimeout(() => { void stop(); }, schedule.stopAfterSeconds * 1000);
+  } else if (schedule.stopAfterSeconds !== null) {
+    setTimeout(() => { void stop(); }, schedule.seconds * 1000 + 500);
+  }
 
   status.textContent = `running ${schedule.rate} Hz for ${schedule.seconds} s`;
 }

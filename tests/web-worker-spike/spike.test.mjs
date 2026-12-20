@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { LATENCY_REFRESH_RATES, timestamps } from "../web-module/pacing-sim.mjs";
+import { analyzeProbe, pageInternal } from "./key-picture.mjs";
 import { RATE_SEEDS, SEEDS } from "./run.mjs";
 import {
   compareKeyPicture, digestedName, evaluateGate, evaluateRate, evidenceShape,
@@ -222,6 +223,48 @@ test("compareKeyPicture passes a result under the baseline and fails each field"
     assert.equal(comparison.pass, false);
     assert.ok(comparison.failures.includes(failure), `${JSON.stringify(result)} did not name ${failure}`);
   }
+});
+
+test("analyzeProbe yields n, median and p95 from the full capture", () => {
+  const probe = {
+    presses: [
+      { t0: 100, display: 150, active: true, refocused: false },
+      { t0: 200, display: 260, active: true, refocused: false },
+      { t0: 300, display: 360, active: true, refocused: false },
+      { t0: 400, active: true, refocused: false },
+      { t0: 500, display: 560, active: false, refocused: false },
+    ],
+  };
+  const analysis = analyzeProbe(probe);
+  assert.equal(analysis.presses, 5);
+  assert.equal(analysis.excluded, 1);
+  assert.equal(analysis.no_response_within_600ms, 1);
+  assert.equal(analysis.key_to_capture_ms.n, 3);
+  assert.equal(analysis.key_to_capture_ms.median, 60);
+  assert.equal(analysis.key_to_capture_ms.p95, 60);
+  assert.equal(analysis.key_to_capture_ms.min, 50);
+  assert.equal(analysis.key_to_capture_ms.max, 60);
+});
+
+test("an empty probe result has n 0 and fails the comparison", () => {
+  const analysis = analyzeProbe({ presses: [] });
+  assert.equal(analysis.key_to_capture_ms.n, 0);
+  const comparison = compareKeyPicture({
+    n: analysis.key_to_capture_ms.n, median: 0, p95: 0,
+  });
+  assert.equal(comparison.pass, false);
+  assert.ok(comparison.failures.includes("n"));
+});
+
+test("pageInternal is labelled page-internal and is not the full baseline", () => {
+  const breakdown = pageInternal({
+    keys: [{ code: "ArrowLeft", at: 100 }],
+    paints: [{ code: "ArrowLeft", at: 120 }],
+  });
+  assert.match(breakdown.label, /page-internal/);
+  assert.match(breakdown.label, /not comparable/);
+  assert.equal(breakdown.n, 1);
+  assert.equal(breakdown.key_to_paint_ms.median, 20);
 });
 
 test("evidenceShape carries the six rows, the metadata and the key-picture gate", () => {
