@@ -59,6 +59,8 @@ async function boot() {
         pacing: name("pacing"),
         coreProtocol: name("core-protocol"),
         host: name("host"),
+        worker: name("worker"),
+        workerHost: name("worker-host"),
       },
     });
   } catch {

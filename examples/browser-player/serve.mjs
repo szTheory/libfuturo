@@ -18,6 +18,8 @@ const ASSETS = new Map([
   ["/core-protocol.mjs", ["core-protocol.mjs", "text/javascript; charset=utf-8"]],
   ["/pacing.mjs", ["pacing.mjs", "text/javascript; charset=utf-8"]],
   ["/in-process-host.mjs", ["in-process-host.mjs", "text/javascript; charset=utf-8"]],
+  ["/core-worker.mjs", ["core-worker.mjs", "text/javascript; charset=utf-8"]],
+  ["/worker-host.mjs", ["worker-host.mjs", "text/javascript; charset=utf-8"]],
   ["/libfuturo-a7800.mjs", ["libfuturo-a7800.mjs", "text/javascript; charset=utf-8"]],
   ["/libfuturo-a7800.wasm", ["libfuturo-a7800.wasm", "application/wasm"]],
   ["/libfuturo-nes.mjs", ["libfuturo-nes.mjs", "text/javascript; charset=utf-8"]],

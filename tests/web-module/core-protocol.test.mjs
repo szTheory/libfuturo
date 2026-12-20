@@ -222,3 +222,19 @@ test("the host module has no import.meta, static import or relative import()", a
   const host = await import("../../examples/browser-player/in-process-host.mjs");
   assert.equal(typeof host.createInProcessHost, "function");
 });
+
+test("the worker modules have no import.meta, static import or relative import()", async () => {
+  // The worker and the adapter learn every sibling from the init payload or the
+  // manifest, so a digest rename cannot 404 them. The DOM-global scan does not
+  // apply: the worker uses a worker global and the adapter constructs a Worker.
+  for (const name of ["core-worker.mjs", "worker-host.mjs"]) {
+    const text = await readModule(name);
+    assert.ok(!text.includes("import.meta"), `${name} has no import.meta`);
+    assert.doesNotMatch(text, /^\s*import\s/m, `${name} has no static import statement`);
+    assert.doesNotMatch(text, /import\s*\(\s*["'`]\.\.?\//, `${name} has no relative dynamic import`);
+  }
+  const worker = await import("../../examples/browser-player/core-worker.mjs");
+  assert.equal(typeof worker.createWorkerCore, "function");
+  const adapter = await import("../../examples/browser-player/worker-host.mjs");
+  assert.equal(typeof adapter.createWorkerHost, "function");
+});

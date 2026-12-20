@@ -26,6 +26,8 @@ const ASSETS = [
   ["core-protocol.mjs", "core-protocol"],
   ["pacing.mjs", "pacing"],
   ["in-process-host.mjs", "host"],
+  ["core-worker.mjs", "worker"],
+  ["worker-host.mjs", "worker-host"],
   ["libfuturo-a7800.mjs", "a78-module"],
   ["libfuturo-a7800.wasm", "a78-wasm"],
   ["libfuturo-nes.mjs", "nes-module"],

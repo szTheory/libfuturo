@@ -109,6 +109,7 @@ test("the release page is served without cross-origin isolation headers", async 
       const base = `http://127.0.0.1:${server.address().port}`;
       for (const route of [
         "/index.html", "/core-protocol.mjs", "/pacing.mjs", "/in-process-host.mjs",
+        "/core-worker.mjs", "/worker-host.mjs",
       ]) {
         const response = await fetch(`${base}${route}`);
         assert.equal(response.status, 200, route);
@@ -133,6 +134,7 @@ test("the release page is served without cross-origin isolation headers", async 
     if (!name.endsWith(".mjs")) continue;
     const text = await readFile(join(source, name), "utf8");
     assert.ok(!text.includes("SharedArrayBuffer"), `${name} uses SharedArrayBuffer`);
+    assert.ok(!text.includes("Atomics"), `${name} uses Atomics`);
   }
 });
 

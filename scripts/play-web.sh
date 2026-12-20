@@ -131,7 +131,8 @@ docker run --rm --init --name "$CONTAINER" \
       /work/player/player.css /work/player/libfuturo-player.mjs \
       /work/player/saves.mjs /work/player/audio-worklet.mjs \
       /work/player/core-protocol.mjs /work/player/pacing.mjs \
-      /work/player/in-process-host.mjs \
+      /work/player/in-process-host.mjs /work/player/core-worker.mjs \
+      /work/player/worker-host.mjs \
       /work/player/NOTICE.md /work/player/LICENSE /work/dist/
     cp /work/player-nes/libfuturo-nes.mjs /work/player-nes/libfuturo-nes.wasm \
       /work/dist/
@@ -139,6 +140,7 @@ docker run --rm --init --name "$CONTAINER" \
         libfuturo-nes.mjs libfuturo-nes.wasm index.html boot.mjs page.mjs \
         player.css libfuturo-player.mjs saves.mjs audio-worklet.mjs \
         core-protocol.mjs pacing.mjs in-process-host.mjs \
+        core-worker.mjs worker-host.mjs \
         NOTICE.md LICENSE; do
       test -s "/work/dist/$artifact"
     done
