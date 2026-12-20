@@ -16,6 +16,7 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
   let tickPending = false;
   let failed = false;
   let closed = false;
+  let terminated = false;
   let readySettled = false;
   let readyOk = false;
   let closedWaiter = null;
@@ -59,6 +60,17 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
     pending.clear();
   }
 
+  // terminate() is idempotent: the worker is torn down once, whatever path asks.
+  function terminateWorker() {
+    if (terminated) return;
+    terminated = true;
+    try {
+      worker.terminate();
+    } catch {
+      // Already gone.
+    }
+  }
+
   // Fail closed (D-19): reject everything, emit one stopped event, terminate and
   // never post again.
   function fail() {
@@ -75,11 +87,7 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
       closedWaiter = null;
     }
     forward({ type: "stopped", epoch: liveEpoch, seq: (eventSeq += 1), reason: "stopped" });
-    try {
-      worker.terminate();
-    } catch {
-      // Already gone.
-    }
+    terminateWorker();
   }
 
   function onReady(message) {
@@ -94,11 +102,7 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
     rejectReady({ ok: false, code });
     settlePending({ ok: false, code });
     failed = true;
-    try {
-      worker.terminate();
-    } catch {
-      // Already gone.
-    }
+    terminateWorker();
   }
 
   function onClosed() {
@@ -119,6 +123,12 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
     const entry = pending.get(message.id);
     if (!entry) return; // an unknown id is dropped
     pending.delete(message.id);
+    // A malformed reply settles its request as a protocol error rather than
+    // resolving the caller with a shape it cannot trust.
+    if (typeof message.ok !== "boolean") {
+      entry.reject({ ok: false, code: "protocol" });
+      return;
+    }
     if (message.ok !== true) {
       // A failed reply is resolved by id alone: the caller branches on the code.
       entry.resolve(message);
@@ -252,11 +262,7 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
       closedWaiter.reject({ ok: false, code: "stopped" });
       closedWaiter = null;
     }
-    try {
-      worker.terminate();
-    } catch {
-      // Already gone.
-    }
+    terminateWorker();
   }
 
   function close() {
