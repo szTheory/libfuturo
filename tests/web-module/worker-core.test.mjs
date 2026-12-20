@@ -565,6 +565,41 @@ test("the frame-time window is bounded at 64 with the oldest dropped (D-09)", as
   assert.equal(ring.frameTimes[0].advances, 7, "the oldest six entries were not dropped");
 });
 
+test("a reload clears the frame-time window so no old-game entry survives (WR-01)", async () => {
+  const { core, sent, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  const port = fakePort();
+  await core.receive({ type: "attachAudio", id: 58, epoch: 1, port });
+  await start(core, clock, runDue);
+  for (let index = 1; index <= 3; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS);
+  }
+  port.onmessage({ data: report({ at: 1700000000000, currentFrame: 960 }) });
+  const before = messagesOf(sent, "ring").at(-1).message;
+  assert.equal(before.frameTimes.at(-1).advances, 3, "the old game's window was not recorded");
+
+  // Reload: advances restart at zero. A ring emitted between the reload and the
+  // first new frame must carry no entry from the previous instance.
+  await load(core, { id: 2, mark: 2 });
+  port.onmessage({ data: report({ at: 1700000000064, currentFrame: 961 }) });
+  const afterReload = messagesOf(sent, "ring").at(-1).message;
+  assert.equal(afterReload.advances, 0, "the ring did not restart at zero advances");
+  assert.deepEqual(afterReload.frameTimes, [],
+    "the reload kept the previous game's frame times");
+
+  // The first new frame's ring carries only the new game's entry, and its last
+  // frame time matches the ring's advance count.
+  await start(core, clock, runDue, { epoch: 2 });
+  await advance(core, clock, runDue, FRAME_MS, { epoch: 2 });
+  port.onmessage({ data: report({ at: 1700000000128, currentFrame: 962 }) });
+  const fresh = messagesOf(sent, "ring").at(-1).message;
+  assert.deepEqual(fresh.frameTimes, [{ at: FRAME_MS, advances: 1 }],
+    "the new game's window did not start from its own first frame");
+  assert.equal(fresh.frameTimes.at(-1).advances, fresh.advances,
+    "the ring and its last frame time disagree after the reload");
+});
+
 test("a message from a detached audio port is never processed (N8)", async () => {
   const { core, sent } = openCore();
   await init(core);

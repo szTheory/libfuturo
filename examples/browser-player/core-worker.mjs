@@ -617,6 +617,12 @@ export function createWorkerCore({
       epoch = result.epoch;
       advances = 0;
       lastAdvances = 0;
+      // A new instance starts a new advance sequence. The frame-time window is
+      // the same sequence on the worker clock, so a stale entry (advances from
+      // the previous game, often in the thousands) beside the new game's from 1
+      // would make `emulatedFps` a delta across the reset and break the ring's
+      // `frameTimes.at(-1).advances === ring.advances` invariant (WR-01).
+      frameTimes.length = 0;
       // The 7800 reset bits travel in the init systems entry; NES declares none.
       resetBits = Number.isInteger(entry.resetBits) ? entry.resetBits : 0;
       mediaMaxBytes = Number.isInteger(descriptor.mediaMaxBytes) ? descriptor.mediaMaxBytes : null;
