@@ -11,6 +11,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { buildManifest, copyDigested, FORMAT } from "../../examples/browser-player/make-manifest.mjs";
+import { createStaticServer } from "../../examples/browser-player/serve.mjs";
 import { ROOT } from "./fixtures.mjs";
 
 const DIST = join(ROOT, "build/browser-player/dist");
@@ -94,6 +95,45 @@ test("the release ships its notices and a meta CSP", async t => {
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/);
   assert.doesNotMatch(html, /<style/);
   assert.doesNotMatch(html, /style="/);
+});
+
+test("the release page is served without cross-origin isolation headers", async () => {
+  // crossOriginIsolated becomes true only when the document is served with both
+  // Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy. The release
+  // server runs with headers: false and the dev server adds its own set; neither
+  // may add an isolation header, and no shipped module may need one.
+  const source = join(ROOT, "examples/browser-player");
+  for (const headers of [false, true]) {
+    const server = await createStaticServer({ root: source, port: 0, headers });
+    try {
+      const base = `http://127.0.0.1:${server.address().port}`;
+      for (const route of [
+        "/index.html", "/core-protocol.mjs", "/pacing.mjs", "/in-process-host.mjs",
+      ]) {
+        const response = await fetch(`${base}${route}`);
+        assert.equal(response.status, 200, route);
+        assert.equal(response.headers.get("cross-origin-opener-policy"), null, `${route} COOP`);
+        assert.equal(response.headers.get("cross-origin-embedder-policy"), null, `${route} COEP`);
+        if (!headers) {
+          // The release copy must carry its CSP in the page, not as a header.
+          assert.equal(response.headers.get("content-security-policy"), null, `${route} CSP`);
+        }
+      }
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise(resolve => server.close(resolve));
+    }
+  }
+
+  // A meta CSP cannot set either isolation header, and no shipped module takes
+  // the SharedArrayBuffer path that would require cross-origin isolation.
+  const html = await readFile(join(source, "index.html"), "utf8");
+  assert.doesNotMatch(html, /Cross-Origin-(Opener|Embedder)-Policy/i);
+  for (const name of await readdir(source)) {
+    if (!name.endsWith(".mjs")) continue;
+    const text = await readFile(join(source, name), "utf8");
+    assert.ok(!text.includes("SharedArrayBuffer"), `${name} uses SharedArrayBuffer`);
+  }
 });
 
 test("a clean copy with digested names resolves every file", async t => {
