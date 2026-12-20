@@ -24,7 +24,7 @@ import { launchChrome, waitFor } from "../web-module/cdp.mjs";
 import { ROOT } from "../web-module/fixtures.mjs";
 import { gridStats, meetsGrid } from "../web-module/frame-grid.mjs";
 import { wasmCoreFrames } from "./core-frames.mjs";
-import { browserAcceptance, pageKeyFor } from "./measure-lib.mjs";
+import { browserAcceptance, pageKeyFor, resolveReuseDir } from "./measure-lib.mjs";
 
 const USAGE = `Usage: scripts/measure-latency.sh [--rom FILE] [--reuse DIR|latest]
                                    [--only core,floor,browser,native]
@@ -639,9 +639,9 @@ console.log(`cartridge OK: NTSC Atari 7800, ${CART_BYTES} bytes, sha256 ${cart.s
 
 let dir;
 if (options.reuse) {
-  dir = options.reuse === "latest"
-    ? join(EVIDENCE, readdirSync(EVIDENCE).filter(name => /^\d{8}-\d{6}$/.test(name)).sort().at(-1) ?? "")
-    : options.reuse;
+  const resolved = resolveReuseDir(options.reuse, EVIDENCE);
+  if (resolved.error) die(resolved.error);
+  dir = resolved.dir;
   if (!existsSync(dir) || dir === EVIDENCE) die("--reuse: no such evidence directory");
 } else {
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);

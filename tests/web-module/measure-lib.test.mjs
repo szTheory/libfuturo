@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { browserAcceptance } from "../latency/measure-lib.mjs";
+import { browserAcceptance, resolveReuseDir } from "../latency/measure-lib.mjs";
 
 const screen = { clock: { epoch_ms: 0, mach_ms: 0 } };
 
@@ -57,4 +57,24 @@ test("a missing page log invalidates the browser leg", () => {
   assert.equal(acceptance.unconfirmed, true);
   assert.match(acceptance.reason, /no page log/);
   assert.equal(acceptance.accepts({ t0: 10, display: 50 }), false);
+});
+
+test("--reuse latest names a missing evidence directory instead of throwing ENOENT (IN-07)", () => {
+  assert.deepEqual(
+    resolveReuseDir("latest", "/evidence", { exists: () => false, readdir: () => [] }),
+    { error: "--reuse: no evidence directory yet; run a measurement first" });
+  assert.deepEqual(
+    resolveReuseDir("latest", "/evidence", {
+      exists: () => true,
+      readdir: () => ["20260101-000000", "20260202-111111", "not-a-run"],
+    }),
+    { dir: "/evidence/20260202-111111" });
+  // An explicit directory is passed through untouched.
+  assert.deepEqual(
+    resolveReuseDir("/given/dir", "/evidence", { exists: () => false, readdir: () => [] }),
+    { dir: "/given/dir" });
+  // No timestamped directory resolves to the root, which the runner rejects.
+  assert.deepEqual(
+    resolveReuseDir("latest", "/evidence", { exists: () => true, readdir: () => ["junk"] }),
+    { dir: "/evidence" });
 });

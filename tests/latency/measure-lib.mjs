@@ -2,6 +2,9 @@
 // Pure helpers for the latency runner. `tests/latency/measure.mjs` runs its main
 // at import time, so shared logic cannot live there; this module is importable
 // by tests and by the runner itself.
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
 // The page's own confirmation of a press (D-13): the key reached the focused
 // page, the page did not pause, and the capture did not precede the paint the
 // page reported. The browser leg is judged by the page, never by the native
@@ -46,4 +49,19 @@ export function browserAcceptance(page, screen) {
 export function pageKeyFor(page, screen, press) {
   const t0 = screen.clock.epoch_ms + (press.t0 - screen.clock.mach_ms) - page.timeOrigin;
   return page.keys.find(entry => entry.dispatched >= t0 - 2 && entry.dispatched <= t0 + 300);
+}
+
+// Resolve the evidence directory for `--reuse DIR|latest`. `latest` picks the
+// newest timestamped directory; a missing evidence root is a diagnosis, not a
+// raw ENOENT from readdirSync (IN-07).
+export function resolveReuseDir(reuse, evidence, {
+  exists = existsSync,
+  readdir = readdirSync,
+} = {}) {
+  if (reuse !== "latest") return { dir: reuse };
+  if (!exists(evidence)) {
+    return { error: "--reuse: no evidence directory yet; run a measurement first" };
+  }
+  const name = readdir(evidence).filter(entry => /^\d{8}-\d{6}$/.test(entry)).sort().at(-1);
+  return { dir: join(evidence, name ?? "") };
 }
