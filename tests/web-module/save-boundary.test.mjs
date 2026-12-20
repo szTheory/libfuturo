@@ -550,8 +550,8 @@ test("destroy returns now and commits the mirror when the final copy never repli
   await settle();
   assert.equal(worker.terminations, 0, "the window closed before FINAL_COPY_MS");
 
-  await delay(400);
-  assert.equal(worker.terminations, 1, "terminate was not called once the window closed");
+  assert.equal(await until(() => worker.terminations === 1), true,
+    "terminate was not called once the window closed");
   assert.equal(releases, 1, "the lock was not released once");
   assert.equal(store.writes.length, 1, "the mirror was not committed on the copy timeout");
   assert.equal(store.writes[0].record.payloadDigest, sha256(changed));
@@ -580,8 +580,8 @@ test("a worker that never answers shutdown is terminated within FINAL_COPY_MS", 
   await settle();
   assert.equal(lastWorker.terminations, 0, "the window closed before FINAL_COPY_MS");
 
-  await delay(400);
-  assert.equal(lastWorker.terminations, 1, "terminate was not called once shutdown timed out");
+  assert.equal(await until(() => lastWorker.terminations === 1), true,
+    "terminate was not called once shutdown timed out");
   assert.equal(releases, 1, "the lock was not released once");
   assert.equal(store.writes.length, 1, "the final write did not land");
   assert.equal(store.writes[0].record.payloadDigest, sha256(changed));

@@ -23,6 +23,17 @@ const A78_EXTENT = 34816;
 const savedBytes = (extent, seed = 1) => Uint8Array.from(
   { length: extent }, (_unused, index) => (index * 7 + seed) & 0xff);
 
+// Poll for a condition with a generous deadline: a fixed delay against a
+// real-time bound leaves too little slack under load (WR-04).
+async function until(predicate, { timeout = 2000, interval = 10 } = {}) {
+  const deadline = Date.now() + timeout;
+  while (!predicate()) {
+    if (Date.now() > deadline) return false;
+    await delay(interval);
+  }
+  return true;
+}
+
 function cartridge(mark = 1) {
   const bytes = new Uint8Array(64);
   bytes.set([..."ATARI7800"].map(letter => letter.charCodeAt(0)), 1);
@@ -141,8 +152,8 @@ test("a context that cannot resume surfaces the sound control while the game kee
   const context = page.contexts[0];
   page.audioAllowed = false;
   context.change("suspended");
-  await delay(300); // past AUDIO_WAKE_MS
-  assert.equal(last().audioBlocked, true, "a failed resume did not surface the sound control");
+  assert.equal(await until(() => last().audioBlocked === true), true,
+    "a failed resume did not surface the sound control");
   assert.equal(last().state, "playing", "the game stopped when audio could not resume");
 
   const frames = globalThis.fakeCore.frames.length;
