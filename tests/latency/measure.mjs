@@ -279,6 +279,9 @@ async function browserStep(dir, cart, probe, options) {
   console.log("Opening a Chrome window for about 90 s. Leave it in front and do not type into it.");
   const chrome = await launchChrome([
     "--window-size=1280,900", "--autoplay-policy=no-user-gesture-required",
+    // Phase 17 finding: an unfocused or occluded headed window is treated as
+    // backgrounded, which stops rAF and pauses the game mid-measurement.
+    "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding",
   ], { headed: true });
   try {
     const { page } = chrome;
