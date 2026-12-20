@@ -24,6 +24,7 @@ import { launchChrome, waitFor } from "../web-module/cdp.mjs";
 import { ROOT } from "../web-module/fixtures.mjs";
 import { gridStats, meetsGrid } from "../web-module/frame-grid.mjs";
 import { wasmCoreFrames } from "./core-frames.mjs";
+import { browserAcceptance, pageKeyFor } from "./measure-lib.mjs";
 
 const USAGE = `Usage: scripts/measure-latency.sh [--rom FILE] [--reuse DIR|latest]
                                    [--only core,floor,browser,native]
@@ -373,29 +374,10 @@ function stats(values) {
   };
 }
 
-// A press counts when the target was in front: by Accessibility for the app,
-// and for the browser by the page itself (the key reached the focused page and
-// the player never paused), which is the stronger evidence there.
+// A press counts for the native run when the target was in front: by
+// Accessibility for the app. The browser leg never uses this rule (D-13); it
+// uses `browserAcceptance`, which requires the page itself to confirm (WR-02).
 const inFront = press => press.active && !press.refocused;
-
-function pageKeyFor(page, screen, press) {
-  const t0 = screen.clock.epoch_ms + (press.t0 - screen.clock.mach_ms) - page.timeOrigin;
-  return page.keys.find(entry => entry.dispatched >= t0 - 2 && entry.dispatched <= t0 + 300);
-}
-
-// Also drops a capture that came before the page painted the change: the
-// probe matched something else in its region.
-function pageConfirms(page, screen) {
-  if (!page || page.states.some(([, word]) => word !== "Loading" && word !== "Playing")) return null;
-  return press => {
-    const key = pageKeyFor(page, screen, press);
-    if (!key) return false;
-    const hit = page.hits.find(entry => entry.key.dispatched === key.dispatched);
-    if (!hit || press.display === undefined) return true;
-    const capture = screen.clock.epoch_ms + (press.display - screen.clock.mach_ms) - page.timeOrigin;
-    return capture >= hit.paint - 1;
-  };
-}
 
 function latency(screen, counts = inFront) {
   const presses = screen.presses ?? [];
@@ -546,7 +528,7 @@ function browserPage(page, screen) {
 }
 
 // The accepted key-to-capture values per host, in trial order. The browser uses
-// pageConfirms and the native run `active && !refocused` (D-13).
+// `browserAcceptance` and the native run `active && !refocused` (D-13).
 function acceptedLatencies(screen, counts) {
   return (screen?.presses ?? [])
     .filter(press => counts(press) && press.display !== undefined)
@@ -613,7 +595,11 @@ function summarize(dir, cart) {
   const browser = readJson(dir, "browser-screen.json");
   const page = readJson(dir, "browser-page.json");
   const native = readJson(dir, "native-screen.json");
-  const browserRule = browser ? (pageConfirms(page, browser) ?? inFront) : null;
+  // The browser leg is judged only by the page (D-13). A null page log or a
+  // paused page invalidates the leg and excludes every press; it never falls
+  // back to the native in-front rule (WR-02).
+  const browserAccept = browser ? browserAcceptance(page, browser) : null;
+  const browserRule = browserAccept ? browserAccept.accepts : null;
   const summary = {
     cartridge: { system: "Atari 7800 NTSC", bytes: CART_BYTES, sha256_prefix: cart.sha256.slice(0, 12) },
     frame_ms: Math.round(FRAME_MS * 1000) / 1000,
@@ -624,6 +610,12 @@ function summarize(dir, cart) {
     floor: floor ? floorSummary(floor) : null,
     browser: browser ? {
       ...latency(browser, browserRule),
+      // The rule actually used and whether the page confirmed it. A paused page
+      // is recorded as invalid with its reason, not silently swapped for the
+      // native rule (WR-02).
+      rule: browserAccept.rule,
+      unconfirmed: browserAccept.unconfirmed,
+      exclusion_reason: browserAccept.reason,
       cadence: cadence(browser, coreWasm?.game_change_gaps),
       page: page ? browserPage(page, browser) : null,
       window_points: browser.window_points,
