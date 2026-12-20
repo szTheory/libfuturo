@@ -37,7 +37,7 @@ const DIST = join(ROOT, "build/browser-player/dist");
 const NATIVE_PREFIX = join(ROOT, "build/macos-player-prefix");
 const APP = join(homedir(), "Applications/LibFuturo.app");
 const CART_BYTES = 16512;
-const FRAME_MS = (1000 * 656711) / 39375000; // Atari 7800 NTSC, 59.923 Hz
+const FRAME_MS = (1000 * 656711) / 39375000; // Atari 7800 NTSC, 59.958 Hz (16.6784 ms)
 const KEY = { left: 123, right: 124, returnKey: 36, r: 15 };
 
 function die(message) {

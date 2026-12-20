@@ -12,9 +12,9 @@
 
 export const GRID_MEDIAN_MAX_MS = 1.0;
 
-// The exact console period from the core's rational rate (7800 NTSC 16.681 ms,
-// NES NTSC 16.639 ms). Never a display estimate: the criterion is about the
-// console's own cadence.
+// The exact console period from the core's rational rate (7800 NTSC 16.6784 ms
+// / 59.958 Hz, NES NTSC 16.639 ms). Never a display estimate: the criterion is
+// about the console's own cadence.
 export function consoleFrameMs({ fpsNum, fpsDen }) {
   return (1000 * fpsDen) / fpsNum;
 }
