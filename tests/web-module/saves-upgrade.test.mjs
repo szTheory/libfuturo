@@ -29,6 +29,14 @@ const A78_EXTENT = 34816;
 const HASH = "ab".repeat(32);
 const OTHER_HASH = "cd".repeat(32);
 const assetBase = new URL("fake-glue/", import.meta.url).href;
+// The host seam imports its modules through `files`; the fake-glue folder has
+// only the save shim, so point every player at the real modules.
+const hostFiles = {
+  saveRules: new URL("../../examples/browser-player/saves.mjs", import.meta.url).href,
+  pacing: new URL("../../examples/browser-player/pacing.mjs", import.meta.url).href,
+  coreProtocol: new URL("../../examples/browser-player/core-protocol.mjs", import.meta.url).href,
+  host: new URL("../../examples/browser-player/in-process-host.mjs", import.meta.url).href,
+};
 
 const bytesOf = (length, seed = 1) => Uint8Array.from(
   { length }, (_unused, index) => (index * 7 + seed) & 0xff);
@@ -101,6 +109,7 @@ function openSaved({ store, lock, legacyIndexedDB = null } = {}) {
   const page = installPage();
   const player = createPlayer(page.canvas, {
     assetBase,
+    files: hostFiles,
     saveStore: store,
     saveLock: lock.request,
     legacyIndexedDB,

@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { createPlayer } from "../../../examples/browser-player/libfuturo-player.mjs";
 import { installPage, settle } from "../fake-dom.mjs";
@@ -17,6 +18,15 @@ export const SAVE_RULES = new URL("../../../examples/browser-player/saves.mjs", 
 
 export const REFRESHES = 120;
 const A78_EXTENT = 34816;
+
+// The player imports its save rules and, after the host seam lands, the three
+// host modules through `files`. Pre-refactor the extra keys are ignored.
+export const HOST_FILES = {
+  saveRules: SAVE_RULES,
+  pacing: new URL("../../../examples/browser-player/pacing.mjs", import.meta.url).href,
+  coreProtocol: new URL("../../../examples/browser-player/core-protocol.mjs", import.meta.url).href,
+  host: new URL("../../../examples/browser-player/in-process-host.mjs", import.meta.url).href,
+};
 
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 
@@ -190,7 +200,7 @@ function assertNoPayload(value, path = "root") {
 }
 
 export async function capture() {
-  const observation = await runPlayerGolden({ files: { saveRules: SAVE_RULES } });
+  const observation = await runPlayerGolden({ files: HOST_FILES });
   const golden = {
     sourceRevision: sourceRevision(),
     capturedAt: new Date().toISOString(),
@@ -202,7 +212,7 @@ export async function capture() {
 
 export function compareGolden(left, right) {
   const strip = value => {
-    const { capturedAt, ...rest } = value;
+    const { capturedAt, sourceRevision, ...rest } = value;
     return rest;
   };
   assert.deepEqual(strip(left), strip(right));
@@ -210,16 +220,18 @@ export function compareGolden(left, right) {
 
 const CHECK = process.argv.includes("--check");
 
-if (CHECK) {
-  const first = await capture();
-  const second = await capture();
-  compareGolden(first, second);
-  if (existsSync(OUTPUT)) {
-    compareGolden(first, JSON.parse(readFileSync(OUTPUT, "utf8")));
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  if (CHECK) {
+    const first = await capture();
+    const second = await capture();
+    compareGolden(first, second);
+    if (existsSync(OUTPUT)) {
+      compareGolden(first, JSON.parse(readFileSync(OUTPUT, "utf8")));
+    }
+    process.stdout.write("player golden: two captures agree\n");
+  } else {
+    const golden = await capture();
+    writeFileSync(OUTPUT, `${JSON.stringify(golden, null, 2)}\n`);
+    process.stdout.write(`player golden: wrote ${golden.refreshes} refreshes\n`);
   }
-  process.stdout.write("player golden: two captures agree\n");
-} else {
-  const golden = await capture();
-  writeFileSync(OUTPUT, `${JSON.stringify(golden, null, 2)}\n`);
-  process.stdout.write(`player golden: wrote ${golden.refreshes} refreshes\n`);
 }

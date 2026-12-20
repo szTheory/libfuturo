@@ -8,6 +8,14 @@ import { createPlayer, gamepadBits, keyboardBits, SYSTEMS }
 import { installPage, settle } from "./fake-dom.mjs";
 
 const assetBase = new URL("fake-glue/", import.meta.url).href;
+// The host seam imports its modules through `files`; the fake-glue folder has
+// only the save shim, so point every player at the real modules.
+const hostFiles = {
+  saveRules: new URL("../../examples/browser-player/saves.mjs", import.meta.url).href,
+  pacing: new URL("../../examples/browser-player/pacing.mjs", import.meta.url).href,
+  coreProtocol: new URL("../../examples/browser-player/core-protocol.mjs", import.meta.url).href,
+  host: new URL("../../examples/browser-player/in-process-host.mjs", import.meta.url).href,
+};
 const B1 = 1 << 0;
 const B2 = 1 << 1;
 const UP = 1 << 4;
@@ -117,7 +125,7 @@ test("only the first connected standard pad counts", () => {
 async function playing(prepare) {
   const page = installPage();
   prepare?.(page);
-  const player = createPlayer(page.canvas, { assetBase });
+  const player = createPlayer(page.canvas, { assetBase, files: hostFiles });
   const bytes = new Uint8Array(64);
   bytes.set([..."ATARI7800"].map(letter => letter.charCodeAt(0)), 1);
   await player.load(bytes);
@@ -219,6 +227,6 @@ test("the canvas can take focus, and a host's own tabindex is kept", async () =>
   assert.equal(page.canvas.count(), 0);
   const kept = installPage();
   kept.canvas.setAttribute("tabindex", "-1");
-  createPlayer(kept.canvas, { assetBase });
+  createPlayer(kept.canvas, { assetBase, files: hostFiles });
   assert.equal(kept.canvas.getAttribute("tabindex"), "-1");
 });

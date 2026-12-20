@@ -17,6 +17,14 @@ const assetBase = new URL("fake-glue/", import.meta.url).href;
 // The player imports its save rules at load time; exercise the manifest-name
 // override directly instead of relying on the fake-glue sibling.
 const saveRules = new URL("../../examples/browser-player/saves.mjs", import.meta.url).href;
+// The host seam imports its three modules the same way, so every player in this
+// file passes their real URLs; the fake-glue folder has only the save shim.
+const hostFiles = {
+  saveRules,
+  pacing: new URL("../../examples/browser-player/pacing.mjs", import.meta.url).href,
+  coreProtocol: new URL("../../examples/browser-player/core-protocol.mjs", import.meta.url).href,
+  host: new URL("../../examples/browser-player/in-process-host.mjs", import.meta.url).href,
+};
 
 // A cartridge whose last byte names it.
 function cartridge(mark = 1) {
@@ -70,7 +78,7 @@ function asFile(name, bytes) {
 function open(options) {
   const page = installPage(options);
   const states = [];
-  const player = createPlayer(page.canvas, { assetBase, files: { saveRules }, onState: state => states.push(state) });
+  const player = createPlayer(page.canvas, { assetBase, files: hostFiles, onState: state => states.push(state) });
   const last = () => states.at(-1);
   return { page, player, states, last };
 }
@@ -320,7 +328,7 @@ test("something that is not a file is refused before loading starts", async () =
 function reacting(react) {
   const page = installPage();
   let player = null;
-  player = createPlayer(page.canvas, { assetBase, files: { saveRules }, onState: state => react(state, player) });
+  player = createPlayer(page.canvas, { assetBase, files: hostFiles, onState: state => react(state, player) });
   return { page, player };
 }
 
@@ -536,7 +544,7 @@ test("setRegion and setSaveKey reload the retained cartridge bytes", async () =>
 
 test("console switches do nothing for a NES game", async () => {
   const page = installPage();
-  const player = createPlayer(page.canvas, { assetBase, files: { saveRules } });
+  const player = createPlayer(page.canvas, { assetBase, files: hostFiles });
   await player.load(nesCartridge());
   await settle();
   page.ticks(2);
@@ -784,7 +792,7 @@ function openSaved({ store, lock, saveIntervalMs = 5, onState, saveRulesUrl = sa
   const states = [];
   const player = createPlayer(page.canvas, {
     assetBase,
-    files: { saveRules: saveRulesUrl },
+    files: { ...hostFiles, saveRules: saveRulesUrl },
     onState: state => {
       states.push(state);
       onState?.(state);
@@ -901,7 +909,7 @@ test("a throwing default store is unavailable and never blocks playback", async 
     const page = installPage();
     const states = [];
     const player = createPlayer(page.canvas, {
-      assetBase, files: { saveRules }, onState: state => states.push(state),
+      assetBase, files: hostFiles, onState: state => states.push(state),
       saveLock: lock.request, saveIntervalMs: 5,
     });
     fakeCore.media = savedBytes(A78_EXTENT, 1);

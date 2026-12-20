@@ -7,14 +7,6 @@
 const AUDIO_RATE = 48000; // both supported cores produce 48 kHz mono
 const MODULE_VERSION = "0.5.0"; // the LibFuturo browser module, recorded as provenance
 const RESET_HOLD_FRAMES = 6; // how long reset() keeps the console switch down
-const MAX_FRAMES_PER_CALLBACK = 4;
-const PACER_WINDOW = 120; // refresh intervals kept for the period estimate
-const PACER_WARMUP = 10;
-// Largest speed error accepted for locking. Much above this, a locked display
-// drains or fills the audio ring faster than its rate control can follow.
-const PACER_LOCK = 0.003;
-const PACER_SETTLE = 30; // refreshes a new lock verdict must hold
-const PACER_GAP_MS = 100; // longer than this is a stall: start again
 const AUDIO_WAKE_MS = 250; // a resume() still pending after this has failed
 // Keyed by file extension. Bytes passed without a file are matched by magic.
 // A .bin is an Atari 7800 image with no 128-byte header, so it carries no
@@ -197,67 +189,6 @@ export function resampleColumns(source, srcW, rows, table, out) {
   }
 }
 
-// Decides how many emulated frames are due at each display refresh. When a whole
-// number of refreshes lasts within 0.3% of one frame, it runs exactly one frame
-// per that many refreshes, so timestamp jitter cannot make 0 and 2 patterns;
-// otherwise it accumulates elapsed time.
-function createPacer({ fpsNum, fpsDen }) {
-  const frameMs = (1000 * fpsDen) / fpsNum;
-  let last;
-  let deltas;
-  let owed; // ms of emulated time due, in either mode, so switching loses none
-  let locked;
-  let against; // refreshes in a row that disagreed with the current mode
-
-  function reset() {
-    last = null;
-    deltas = [];
-    // Half a frame ahead, so jitter around one frame per refresh stays at one.
-    owed = frameMs / 2;
-    locked = false;
-    against = 0;
-  }
-
-  // Missed refreshes span several periods, so divide each by how many it spans.
-  function period() {
-    const median = [...deltas].sort((a, b) => a - b)[deltas.length >> 1];
-    return deltas.reduce((sum, delta) =>
-      sum + delta / Math.max(1, Math.round(delta / median)), 0) / deltas.length;
-  }
-
-  function framesDue(nowMs) {
-    if (last === null || nowMs - last > PACER_GAP_MS) {
-      reset();
-      last = nowMs;
-      return 1;
-    }
-    const delta = nowMs - last;
-    if (delta <= 0) return 0;
-    last = nowMs;
-    deltas.push(delta);
-    if (deltas.length > PACER_WINDOW) deltas.shift();
-
-    const refresh = deltas.length < PACER_WARMUP ? 0 : period();
-    const each = refresh ? Math.round(frameMs / refresh) : 0;
-    const fits = each >= 1 && Math.abs(each * refresh - frameMs) / frameMs <= PACER_LOCK;
-    // A noisy estimate near the limit must not flip the mode back and forth.
-    against = fits === locked ? 0 : against + 1;
-    if (against >= PACER_SETTLE || (locked && each < 1)) {
-      locked = fits;
-      against = 0;
-    }
-    // Locked, every refresh is worth exactly its share of a frame.
-    owed += locked ? (Math.round(delta / refresh) * frameMs) / each : delta;
-    const frames = Math.floor(owed / frameMs + 1e-9);
-    owed -= frames * frameMs;
-    // Anything above the cap is dropped, never caught up later.
-    return Math.min(frames, MAX_FRAMES_PER_CALLBACK);
-  }
-
-  reset();
-  return { framesDue, reset };
-}
-
 export function createPlayer(canvas, {
   assetBase = "./",
   files = null,
@@ -281,16 +212,18 @@ export function createPlayer(canvas, {
   let failure = {};
   let generation = 0;
   let destroyed = false;
-  // One cached module per system, so both cores can coexist in one page.
-  const corePromises = new Map();
-  let core = null;
+  // The host owns the core, the pacer and wasm memory. It is imported once on
+  // the first load, because a release folder renames every sibling by digest.
+  let host = null;
+  let hostPromise = null;
   let game = null; // the loaded cartridge's system name, or null
-  let loadedName = null; // the system whose module core belongs to
   const keys = new Set(); // codes of the mapped keys held on the canvas
   let picture = null; // the last frame and how it is laid out
   let sharpPixels = false;
   let frameRequest = 0;
-  let pacer = null;
+  let pictureDirty = false; // a frame event arrived since the last draw
+  let lastAdvances = 0; // the cumulative advance count from the last frame event
+  let cachedProvenance = null; // bridge facts from the last successful load
   let audio = null; // { context, gain, node, ready, failed }
   let observer = null;
   let bodyObserver = null; // content around the box can move it without resizing it
@@ -347,57 +280,68 @@ export function createPlayer(canvas, {
   const away = () => blurred || document.visibilityState !== "visible";
   const flush = () => audio?.node?.port.postMessage({ flush: true });
 
-  // One module per system; a failed load forgets only that system. The profile
-  // and configuration are chosen per load, so the runtime create happens in
-  // load() once the region and SaveKey choice are known.
-  function loadCore(name) {
-    const system = SYSTEMS[name];
-    if (!corePromises.has(name)) {
-      const loading = (async () => {
-        // A release folder names its modules and wasm files in the manifest; a
-        // development folder falls back to the fixed names. A headerless .bin
-        // shares the 7800 pair because the page treats it as the same machine.
-        const asset = files?.[name] ?? (name === "bin" ? files?.a78 : undefined);
-        const glue = await import(new URL(asset?.module ?? system.glue, base).href);
-        return glue.default({
-          locateFile: file => new URL(
-            file.endsWith(".wasm") && asset?.wasm ? asset.wasm : file, base).href,
-        });
-      })().catch(error => {
-        corePromises.delete(name);
-        throw error;
+  // The host, its pacer and its protocol are imported once, on the first load.
+  // A release folder passes their digest names through `files`.
+  async function ensureHost() {
+    if (host) return host;
+    hostPromise ??= (async () => {
+      const [pacing, coreProtocol, hostModule] = await Promise.all([
+        import(new URL(files?.pacing ?? "pacing.mjs", base).href),
+        import(new URL(files?.coreProtocol ?? "core-protocol.mjs", base).href),
+        import(new URL(files?.host ?? "in-process-host.mjs", base).href),
+      ]);
+      host = hostModule.createInProcessHost({
+        createPacer: pacing.createPacer,
+        protocol: coreProtocol,
+        loadGlue: async descriptor => {
+          // A release folder names its modules and wasm files in the manifest; a
+          // development folder falls back to the fixed names.
+          const asset = files?.[descriptor.name]
+            ?? (descriptor.name === "bin" ? files?.a78 : undefined);
+          const glue = await import(new URL(asset?.module ?? descriptor.glue, base).href);
+          return glue.default({
+            locateFile: file => new URL(
+              file.endsWith(".wasm") && asset?.wasm ? asset.wasm : file, base).href,
+          });
+        },
+        onEvent: handleEvent,
       });
-      corePromises.set(name, loading);
-    }
-    return corePromises.get(name);
-  }
-
-  // A C string for a runtime id, freed by the caller. Both ids are short and
-  // only needed until _lfweb_create has copied them.
-  function writeString(module, text) {
-    const size = module.lengthBytesUTF8(text) + 1;
-    const pointer = module._malloc(size);
-    if (!pointer) throw new Error("no memory for the core configuration");
-    module.stringToUTF8(text, pointer, size);
-    return pointer;
-  }
-
-  // Creates the core for a region and SaveKey choice. A NES cartridge passes
-  // no ids and keeps the bridge's compile-time default.
-  function createCore(module, systemName, regionName, attached) {
-    let profilePointer = 0;
-    let configurationPointer = 0;
+      return host;
+    })();
     try {
-      if (systemName === "a78") {
-        const entry = SYSTEMS.a78.profiles[regionName];
-        profilePointer = writeString(module, entry.profile);
-        configurationPointer = writeString(
-          module, attached ? entry.savekey : entry.play);
+      return await hostPromise;
+    } catch (error) {
+      hostPromise = null;
+      throw error;
+    }
+  }
+
+  // Host events. The frame handler copies the borrowed pixels before returning
+  // (D-07) and mirrors the cumulative advance count into the save session.
+  function handleEvent(event) {
+    if (!event || typeof event !== "object") return;
+    switch (event.type) {
+      case "frame": {
+        if (!picture || event.pixels.length !== picture.frame.length) return;
+        picture.frame.set(event.pixels);
+        if (save) save.advances = event.advances;
+        const delta = event.advances - lastAdvances;
+        lastAdvances = event.advances;
+        if (delta > 0 && resetFrames > 0) resetFrames = Math.max(0, resetFrames - delta);
+        pictureDirty = true;
+        return;
       }
-      return module._lfweb_create(profilePointer, configurationPointer);
-    } finally {
-      if (profilePointer) module._free(profilePointer);
-      if (configurationPointer) module._free(configurationPointer);
+      case "audio": {
+        const copy = event.samples;
+        audio?.node?.port.postMessage({ push: copy }, [copy.buffer]);
+        return;
+      }
+      case "error":
+      case "stopped": {
+        cachedProvenance = null;
+        fail("stopped");
+        return;
+      }
     }
   }
 
@@ -572,14 +516,7 @@ export function createPlayer(canvas, {
   function stopLoop() {
     if (frameRequest) cancelAnimationFrame(frameRequest);
     frameRequest = 0;
-    pacer?.reset();
-  }
-
-  // A trapped wasm instance cannot be used again; the next load makes a new one.
-  function discardCore(name = loadedName) {
-    if (name !== null) corePromises.delete(name);
-    loadedName = null;
-    core = null;
+    host?.stop();
   }
 
   function fail(detail) {
@@ -599,54 +536,30 @@ export function createPlayer(canvas, {
     return gamepadBits(pads, game);
   }
 
-  function advanceFrame(input) {
+  function frame(now) {
+    frameRequest = 0;
+    if (state !== "playing") return;
+    // Controllers are polled once for each refresh.
+    const input = keyboardBits(keys, game) | controllerBits();
     // A console bit the page is holding reaches the core on every frame. Only
     // the 7800 has console switches; a NES core rejects bits outside its mask,
     // so a difficulty switch left set must not leak into a NES game.
     const consoleBits = game === "a78" ? pendingButtons : 0;
-    const buttons = input | consoleBits
-      | (resetFrames > 0 ? SYSTEMS[game].resetBits : 0);
-    const samples = core._lfweb_advance(buttons);
-    if (resetFrames > 0) resetFrames -= 1;
-    if (samples < 0) return false; // the core halted
-    // Host-side media writes are legal only until the first positive advance.
-    if (save) save.advances += 1;
-    if (samples > 0 && audio?.node && audio.context.state === "running") {
-      // Views are re-read each call (memory can grow) and the copy is sent.
-      const start = core._lfweb_audio() / 2;
-      const copy = core.HEAP16.slice(start, start + samples);
-      audio.node.port.postMessage({ push: copy }, [copy.buffer]);
-    }
-    return true;
-  }
-
-  function draw() {
-    const start = core._lfweb_video();
-    picture.frame.set(core.HEAPU8.subarray(start, start + picture.frame.length));
-    if (!picture.table || canvas.parentElement !== watched) {
-      watchSize();
-      arrange();
-    }
-    paint();
-  }
-
-  function frame(now) {
-    frameRequest = 0;
+    const sinkReady = Boolean(audio?.node && audio.context.state === "running");
+    host?.tick({
+      nowMs: now,
+      buttons: input | consoleBits | (resetFrames > 0 ? SYSTEMS[game].resetBits : 0),
+      audio: sinkReady,
+    });
+    // A stopped event ran fail() inside the tick; do not draw or reschedule.
     if (state !== "playing") return;
-    const frames = pacer.framesDue(now);
-    // Controllers are polled once for each refresh.
-    const input = keyboardBits(keys, game) | controllerBits();
-    let running = true;
-    try {
-      for (let index = 0; running && index < frames; index += 1) running = advanceFrame(input);
-      if (running && frames > 0) draw();
-    } catch {
-      discardCore();
-      running = false;
-    }
-    if (!running) {
-      fail("stopped");
-      return;
+    if (pictureDirty) {
+      pictureDirty = false;
+      if (!picture.table || canvas.parentElement !== watched) {
+        watchSize();
+        arrange();
+      }
+      paint();
     }
     realign();
     frameRequest = requestAnimationFrame(frame);
@@ -726,71 +639,21 @@ export function createPlayer(canvas, {
     }
   }
 
-  // C strings from the bridge. The pointer is only read immediately.
-  function bridgeText(name) {
-    const getter = core?.[name];
-    if (typeof getter !== "function") return null;
-    try {
-      const pointer = getter();
-      if (typeof pointer !== "number") return null;
-      return core.UTF8ToString(pointer);
-    } catch {
-      return null;
-    }
-  }
-
-  function bridgeNumber(name) {
-    const getter = core?.[name];
-    if (typeof getter !== "function") return null;
-    try {
-      const value = getter();
-      return typeof value === "number" ? value : null;
-    } catch {
-      return null;
-    }
-  }
+  // The all-null shape keeps emit() unchanged before any load; the host's load
+  // reply fills the bridge facts, and a stopped or closed host clears them.
+  const EMPTY_PROVENANCE = {
+    coreId: null,
+    coreVersion: null,
+    buildId: null,
+    profileId: null,
+    configurationId: null,
+    apiRevision: null,
+    behaviourRevision: null,
+  };
 
   // Recorded with every save; never compared as a compatibility gate (D-03).
   function provenance() {
-    return {
-      coreId: bridgeText("_lfweb_core_id"),
-      coreVersion: bridgeText("_lfweb_core_version"),
-      buildId: bridgeText("_lfweb_build_id"),
-      profileId: bridgeText("_lfweb_profile_id"),
-      configurationId: bridgeText("_lfweb_configuration_id"),
-      apiRevision: bridgeNumber("_lfweb_api_revision"),
-      behaviourRevision: bridgeNumber("_lfweb_behavior_revision"),
-      moduleVersion: MODULE_VERSION,
-    };
-  }
-
-  // One bounded synchronous copy. Everything the caller needs is sliced out
-  // before any await, so a later wasm allocation cannot move memory under it.
-  function copyMedia() {
-    if (!core) return { status: LF_UNSUPPORTED };
-    const status = core._lfweb_media_copy();
-    if (status !== 0) return { status };
-    const extent = core._lfweb_media_extent();
-    const pointer = core._lfweb_media();
-    const bytes = core.HEAPU8.slice(pointer, pointer + extent);
-    return {
-      status, extent, bytes,
-      identity: bridgeText("_lfweb_media_identity"),
-      generation: core._lfweb_media_generation(),
-    };
-  }
-
-  // Import is legal only before the instance's first positive advance.
-  function importMedia(bytes) {
-    if (!core || !(bytes instanceof Uint8Array)) return { status: 1 };
-    const pointer = core._malloc(bytes.length || 1);
-    if (!pointer) return { status: 1 };
-    try {
-      core.HEAPU8.set(bytes, pointer);
-      return { status: core._lfweb_media_import(pointer, bytes.length) };
-    } finally {
-      core._free(pointer);
-    }
+    return { ...(cachedProvenance ?? EMPTY_PROVENANCE), moduleVersion: MODULE_VERSION };
   }
 
   // Only when no store was injected. A failure surfaces as unavailable and
@@ -900,8 +763,8 @@ export function createPlayer(canvas, {
   // Copies synchronously, then commits only when the bytes changed. A write in
   // flight coalesces the newer copy instead of stacking a second write.
   function flushSave() {
-    if (!save || !save.key || save.disabled || !core) return Promise.resolve({ skipped: true });
-    const copied = copyMedia();
+    if (!save || !save.key || save.disabled || !host) return Promise.resolve({ skipped: true });
+    const copied = host.copyMedia({ mode: "exact" });
     if (copied.status !== 0) return Promise.resolve({ skipped: true });
     if (save.write) {
       save.pending = copied;
@@ -927,7 +790,7 @@ export function createPlayer(canvas, {
     // superseded load must not install a session or touch shared save state.
     const current = () => !destroyed && mine === generation;
     if (!current()) return null;
-    const copied = copyMedia();
+    const copied = host.copyMedia({ mode: "exact" });
     if (copied.status === LF_UNSUPPORTED) {
       saveState = "none";
       saveStatus = "idle";
@@ -1039,7 +902,7 @@ export function createPlayer(canvas, {
         saveNotice = SAVE_MESSAGES.refused;
         return session;
       }
-      const imported = importMedia(stored.payload);
+      const imported = host.importMedia(stored.payload);
       if (imported.status !== 0) {
         session.disabled = true;
         saveState = "refused";
@@ -1050,7 +913,7 @@ export function createPlayer(canvas, {
       session.revision = stored.revision;
       session.saveFormat = stored.saveFormat;
       session.baselineBytes = Uint8Array.from(stored.payload);
-      session.baselineGeneration = core._lfweb_media_generation();
+      session.baselineGeneration = imported.generation;
       saveState = "restored";
       saveStatus = "idle";
       saveNotice = null;
@@ -1067,12 +930,12 @@ export function createPlayer(canvas, {
       }
       if (!current()) return abandon();
       if (candidate && candidate.extentBytes === copied.extent) {
-        const imported = importMedia(candidate.payload);
+        const imported = host.importMedia(candidate.payload);
         if (imported.status === 0) {
           session.legacy = true;
           session.saveFormat = candidate.saveFormat;
           session.baselineBytes = Uint8Array.from(candidate.payload);
-          session.baselineGeneration = core._lfweb_media_generation();
+          session.baselineGeneration = imported.generation;
           saveState = "fresh"; // a new record is written only at the next commit
           saveStatus = "idle";
           saveNotice = null;
@@ -1171,15 +1034,14 @@ export function createPlayer(canvas, {
     session.record = record;
     session.revision = record.revision;
     session.baselineBytes = Uint8Array.from(bytes);
-    session.baselineGeneration = core._lfweb_media_generation();
 
     if (session.advances === 0) {
-      const imported = importMedia(bytes);
+      const imported = host.importMedia(bytes);
       if (imported.status !== 0) {
         setSave({ saveStatus: "error", saveNotice: "Couldn't apply the save to the game." });
       } else {
         session.baselineBytes = Uint8Array.from(bytes);
-        session.baselineGeneration = core._lfweb_media_generation();
+        session.baselineGeneration = imported.generation;
         setSave({ saveStatus: "saved", saveState: "restored", saveNotice: null });
       }
       return { applied: true };
@@ -1198,10 +1060,10 @@ export function createPlayer(canvas, {
   }
 
   function exportSave() {
-    if (destroyed || !save || !save.key || save.disabled || !core) {
+    if (destroyed || !save || !save.key || save.disabled || !host) {
       return { ok: false, reason: "disabled" };
     }
-    const copied = copyMedia();
+    const copied = host.copyMedia({ mode: "mirror" });
     if (copied.status !== 0) return { ok: false, reason: "media" };
     return { ok: true, bytes: copied.bytes, extent: copied.extent, identity: copied.identity };
   }
@@ -1269,18 +1131,6 @@ export function createPlayer(canvas, {
     // or re-enable export, import and delete (WR-01).
     setSave({ saveState: "deleted", saveStatus: "idle", saveNotice: null });
     return result;
-  }
-
-  // Copies the cartridge into wasm memory and loads it.
-  function insert(bytes) {
-    const pointer = core._malloc(bytes.length || 1);
-    if (!pointer) return -1;
-    try {
-      core.HEAPU8.set(bytes, pointer);
-      return core._lfweb_load(pointer, bytes.length);
-    } finally {
-      core._free(pointer);
-    }
   }
 
   // Loads a cartridge. The options select the runtime profile and
@@ -1401,44 +1251,47 @@ export function createPlayer(canvas, {
       scores = hscDeclared ? "unsupported" : null;
     }
 
-    let module;
+    const descriptor = {
+      name: systemName,
+      glue: system.glue,
+      profiles: system.profiles,
+      audioRate: system.audioRate,
+      maxBytes: system.maxBytes,
+      headerless,
+    };
+    let activeHost;
     try {
-      module = await loadCore(systemName);
+      activeHost = await ensureHost();
     } catch {
       if (current()) reject("failed", "startup");
       return;
     }
-    await output?.ready;
     if (!current()) return;
-
-    let status;
-    try {
-      status = createCore(module, systemName, regionName, attached);
-      if (status !== 0 || module._lfweb_audio_rate() !== system.audioRate) {
-        throw new Error("core profile mismatch");
+    const reply = await activeHost.load(bytes, {
+      system: descriptor,
+      region: regionName,
+      attached,
+      headerless,
+      ready: output?.ready,
+    });
+    if (!current()) return;
+    if (!reply.ok) {
+      if (reply.code === "stopped") return;
+      if (reply.code === "limit") reject("unsupported", "the file is too large");
+      if (reply.status === -1) reject("failed", "startup");
+      // The adapter collapses cartridge refusals to one status, so a NES file
+      // that matched the magic but was refused is an unsupported cartridge.
+      if (systemName === "nes" && reply.status !== 0) {
+        reject("unsupported", unsupportedReason(bytes, systemName));
       }
-    } catch {
-      discardCore(systemName);
-      if (current()) reject("failed", "startup");
-      return;
+      if (reply.status === LF_UNSUPPORTED) {
+        reject("unsupported", unsupportedReason(bytes, systemName));
+      }
+      reject("failed", "unreadable");
     }
-    core = module;
-    try {
-      status = insert(bytes);
-      if (status === 0) present(systemName);
-    } catch {
-      game = null;
-      discardCore(systemName);
-      reject("failed", "startup");
-    }
-    if (status === LF_LIMIT_EXCEEDED) reject("unsupported", "the file is too large");
-    // The adapter collapses cartridge refusals to one status, so a NES file
-    // that matched the magic but was refused is an unsupported cartridge.
-    if (systemName === "nes" && status !== 0) {
-      reject("unsupported", unsupportedReason(bytes, systemName));
-    }
-    if (status === LF_UNSUPPORTED) reject("unsupported", unsupportedReason(bytes, systemName));
-    if (status !== 0) reject("failed", "unreadable");
+    cachedProvenance = reply.provenance;
+    lastAdvances = 0;
+    present(systemName, reply.geometry);
     region = regionName;
     regionSource = regionFrom;
     saveDevice = device;
@@ -1487,16 +1340,10 @@ export function createPlayer(canvas, {
     };
   }
 
-  // Sets up the pacer and the picture for the cartridge the core accepted.
-  function present(name) {
+  // Allocates the picture from the host's geometry. The host owns the pacer.
+  function present(name, facts) {
     game = name;
-    loadedName = name;
-    pacer = createPacer({ fpsNum: core._lfweb_fps_num(), fpsDen: core._lfweb_fps_den() });
-    const width = core._lfweb_width();
-    const height = core._lfweb_height();
-    // The aspect is the core's fact; an undeclared one is shown square.
-    const num = core._lfweb_par_num();
-    const den = core._lfweb_par_den();
+    const { width, height, parNum: num, parDen: den } = facts;
     // The page sizes the screen per system and region from these facts.
     geometry = { width, height, parNum: num, parDen: den };
     picture = {
@@ -1641,8 +1488,9 @@ export function createPlayer(canvas, {
       audio.context.close().catch(() => {});
       audio = null;
     }
-    core?._lfweb_destroy();
-    core = null;
+    host?.close();
+    host = null;
+    cachedProvenance = null;
     game = null;
     save = null;
     void finishing;

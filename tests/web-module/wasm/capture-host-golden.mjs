@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { buildFixtures, ROOT } from "../fixtures.mjs";
 
@@ -258,10 +258,11 @@ export async function capture() {
   return golden;
 }
 
-// Two captures must agree on every field except the wall-clock timestamp.
+// Two captures must agree on every field except the wall-clock timestamp and
+// the source revision the capture was taken at.
 export function compareGolden(left, right) {
   const strip = value => {
-    const { capturedAt, ...rest } = value;
+    const { capturedAt, sourceRevision, ...rest } = value;
     return rest;
   };
   assert.deepEqual(strip(left), strip(right));
@@ -269,16 +270,18 @@ export function compareGolden(left, right) {
 
 const CHECK = process.argv.includes("--check");
 
-if (CHECK) {
-  const first = await capture();
-  const second = await capture();
-  compareGolden(first, second);
-  if (existsSync(OUTPUT)) {
-    compareGolden(first, JSON.parse(readFileSync(OUTPUT, "utf8")));
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  if (CHECK) {
+    const first = await capture();
+    const second = await capture();
+    compareGolden(first, second);
+    if (existsSync(OUTPUT)) {
+      compareGolden(first, JSON.parse(readFileSync(OUTPUT, "utf8")));
+    }
+    process.stdout.write("host golden: two captures agree\n");
+  } else {
+    const golden = await capture();
+    writeFileSync(OUTPUT, `${JSON.stringify(golden, null, 2)}\n`);
+    process.stdout.write(`host golden: wrote ${golden.legs && Object.keys(golden.legs).length} legs\n`);
   }
-  process.stdout.write("host golden: two captures agree\n");
-} else {
-  const golden = await capture();
-  writeFileSync(OUTPUT, `${JSON.stringify(golden, null, 2)}\n`);
-  process.stdout.write(`host golden: wrote ${golden.legs && Object.keys(golden.legs).length} legs\n`);
 }

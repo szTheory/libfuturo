@@ -1,0 +1,295 @@
+// SPDX-License-Identifier: Apache-2.0
+// In-process host: owns the core, the pacer, wasm memory and media, and speaks
+// the core-protocol vocabulary as direct calls. Imports nothing: the release
+// folder digest-renames every sibling, so the player injects createPacer,
+// protocol and loadGlue.
+export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }) {
+  let epoch = 0;
+  let seq = 0;
+  let advances = 0;
+  let core = null;
+  let loadedName = null;
+  let system = null;
+  let pacer = null;
+  let geometry = null;
+  let width = 0;
+  let height = 0;
+  let running = false;
+  let closed = false;
+  // One module instance per system; a failed load forgets only that system.
+  const corePromises = new Map();
+
+  const emit = event => onEvent(event);
+
+  // A C string for a runtime id, freed by the caller.
+  function writeString(module, text) {
+    const size = module.lengthBytesUTF8(text) + 1;
+    const pointer = module._malloc(size);
+    if (!pointer) throw new Error("no memory for the core configuration");
+    module.stringToUTF8(text, pointer, size);
+    return pointer;
+  }
+
+  // Creates the core for a region and SaveKey choice. A NES cartridge passes
+  // no ids and keeps the bridge's compile-time default.
+  function createCore(module, descriptor, regionName, attached) {
+    let profilePointer = 0;
+    let configurationPointer = 0;
+    try {
+      if (descriptor.name === "a78") {
+        const entry = descriptor.profiles?.[regionName];
+        if (!entry) throw new Error("unknown region");
+        profilePointer = writeString(module, entry.profile);
+        configurationPointer = writeString(module, attached ? entry.savekey : entry.play);
+      }
+      return module._lfweb_create(profilePointer, configurationPointer);
+    } finally {
+      if (profilePointer) module._free(profilePointer);
+      if (configurationPointer) module._free(configurationPointer);
+    }
+  }
+
+  function insert(bytes) {
+    const pointer = core._malloc(bytes.length || 1);
+    if (!pointer) return -1;
+    try {
+      core.HEAPU8.set(bytes, pointer);
+      return core._lfweb_load(pointer, bytes.length);
+    } finally {
+      core._free(pointer);
+    }
+  }
+
+  function bridgeText(name) {
+    const getter = core?.[name];
+    if (typeof getter !== "function") return null;
+    try {
+      const pointer = getter();
+      if (typeof pointer !== "number") return null;
+      return core.UTF8ToString(pointer);
+    } catch {
+      return null;
+    }
+  }
+
+  function bridgeNumber(name) {
+    const getter = core?.[name];
+    if (typeof getter !== "function") return null;
+    try {
+      const value = getter();
+      return typeof value === "number" ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // Recorded with every save; never compared as a compatibility gate.
+  function readProvenance() {
+    return {
+      coreId: bridgeText("_lfweb_core_id"),
+      coreVersion: bridgeText("_lfweb_core_version"),
+      buildId: bridgeText("_lfweb_build_id"),
+      profileId: bridgeText("_lfweb_profile_id"),
+      configurationId: bridgeText("_lfweb_configuration_id"),
+      apiRevision: bridgeNumber("_lfweb_api_revision"),
+      behaviourRevision: bridgeNumber("_lfweb_behavior_revision"),
+    };
+  }
+
+  // A trapped wasm instance cannot be used again; the next load makes a new one.
+  function discardCore(name = loadedName) {
+    if (name !== null) corePromises.delete(name);
+    loadedName = null;
+    core = null;
+    running = false;
+  }
+
+  function loadGlueFor(descriptor) {
+    const name = descriptor.name;
+    if (!corePromises.has(name)) {
+      const loading = Promise.resolve()
+        .then(() => loadGlue(descriptor))
+        .catch(error => {
+          corePromises.delete(name);
+          throw error;
+        });
+      corePromises.set(name, loading);
+    }
+    return corePromises.get(name);
+  }
+
+  async function load(bytes, options = {}) {
+    const { system: descriptor, region, attached, ready } = options;
+    if (closed) return { ok: false, code: "stopped", detail: "closed" };
+    const mine = ++epoch;
+    if (!(bytes instanceof Uint8Array) || !descriptor) {
+      return { ok: false, code: "failed", detail: "startup", status: -1 };
+    }
+    // The player's pre-read check stays the first guard; this is the protocol limit.
+    if (!protocol.withinMaxBytes(bytes, descriptor.maxBytes)) {
+      return { ok: false, code: "limit", detail: "the file is too large" };
+    }
+    let module;
+    try {
+      module = await loadGlueFor(descriptor);
+    } catch {
+      return { ok: false, code: "failed", detail: "startup", status: -1 };
+    }
+    // Today's worklet load sits between the glue import and the core create.
+    await ready;
+    if (mine !== epoch) return { ok: false, code: "stopped", detail: "superseded" };
+
+    let status;
+    try {
+      status = createCore(module, descriptor, region, attached);
+      if (status !== 0 || module._lfweb_audio_rate() !== descriptor.audioRate) {
+        throw new Error("core profile mismatch");
+      }
+    } catch {
+      discardCore(descriptor.name);
+      return { ok: false, code: "failed", detail: "startup", status: -1 };
+    }
+    core = module;
+    try {
+      status = insert(bytes);
+    } catch {
+      discardCore(descriptor.name);
+      return { ok: false, code: "failed", detail: "startup", status: -1 };
+    }
+    if (status !== 0) {
+      const code = status === 2 ? "unsupported" : status === 3 ? "limit" : "failed";
+      return { ok: false, status, code, detail: "unreadable" };
+    }
+
+    loadedName = descriptor.name;
+    system = descriptor;
+    advances = 0;
+    pacer = createPacer({ fpsNum: module._lfweb_fps_num(), fpsDen: module._lfweb_fps_den() });
+    width = module._lfweb_width();
+    height = module._lfweb_height();
+    const num = module._lfweb_par_num();
+    const den = module._lfweb_par_den();
+    geometry = { width, height, parNum: num, parDen: den };
+    const fps = { num: module._lfweb_fps_num(), den: module._lfweb_fps_den() };
+    running = true;
+    return { ok: true, epoch, system: descriptor.name, geometry, fps, provenance: readProvenance() };
+  }
+
+  function tick({ nowMs, buttons, audio } = {}) {
+    if (closed || !core) return;
+    // A tick after stop() starts fresh: the pacer was reset, so this is one frame.
+    running = true;
+    let frames;
+    try {
+      frames = pacer ? pacer.framesDue(nowMs) : 0;
+    } catch {
+      return;
+    }
+    if (frames <= 0) return;
+    try {
+      for (let index = 0; index < frames; index += 1) {
+        const samples = core._lfweb_advance(buttons);
+        if (samples < 0) throw new Error("halted");
+        // A silent frame still counts as an advance for the import guard.
+        advances += 1;
+        if (samples > 0 && audio) {
+          // Views are re-read each call (memory can grow) and the copy is owned
+          // by the receiver.
+          const start = core._lfweb_audio() / 2;
+          const copy = core.HEAP16.slice(start, start + samples);
+          emit({ type: "audio", epoch, seq: (seq += 1), samples: copy });
+        }
+      }
+      const start = core._lfweb_video();
+      emit({
+        type: "frame",
+        epoch,
+        seq: (seq += 1),
+        advances,
+        width,
+        height,
+        // Borrowed until the handler returns; the player copies it (D-07).
+        pixels: core.HEAPU8.subarray(start, start + width * height * 4),
+      });
+    } catch {
+      // Never call _lfweb_destroy on a trap: only close() does.
+      discardCore();
+      emit({ type: "stopped", epoch, reason: "stopped" });
+    }
+  }
+
+  function copyMedia() {
+    if (!core) return { ok: false, status: 2, code: "unsupported" };
+    const status = core._lfweb_media_copy();
+    if (status !== 0) {
+      return { ok: false, status, code: status === 2 ? "unsupported" : "limit" };
+    }
+    const extent = core._lfweb_media_extent();
+    const pointer = core._lfweb_media();
+    // Everything the caller needs is sliced out now, before any later allocation.
+    const bytes = core.HEAPU8.slice(pointer, pointer + extent);
+    return {
+      ok: true,
+      status,
+      bytes,
+      extent,
+      identity: bridgeText("_lfweb_media_identity"),
+      generation: core._lfweb_media_generation(),
+      copiedAt: Date.now(),
+    };
+  }
+
+  function importMedia(bytes) {
+    if (!core || !(bytes instanceof Uint8Array)) {
+      return { ok: false, status: 1, code: "failed" };
+    }
+    const generation = core._lfweb_media_generation();
+    if (!protocol.canImportMedia(advances)) {
+      return {
+        ok: false,
+        status: 1,
+        generation,
+        code: "refused",
+        detail: "the game has already advanced",
+      };
+    }
+    const pointer = core._malloc(bytes.length || 1);
+    if (!pointer) return { ok: false, status: 1, generation, code: "failed" };
+    try {
+      core.HEAPU8.set(bytes, pointer); // re-read after _malloc: memory can grow
+      const status = core._lfweb_media_import(pointer, bytes.length);
+      const reply = { ok: status === 0, status, generation: core._lfweb_media_generation() };
+      if (status !== 0) {
+        reply.code = "refused";
+        reply.detail = "the media import was refused";
+      }
+      return reply;
+    } finally {
+      core._free(pointer);
+    }
+  }
+
+  function stop() {
+    pacer?.reset();
+    running = false;
+  }
+
+  function close() {
+    if (closed) return;
+    closed = true;
+    running = false;
+    try {
+      core?._lfweb_destroy();
+    } catch {
+      // The instance may already be gone.
+    }
+    core = null;
+    corePromises.clear();
+    epoch += 1;
+    loadedName = null;
+    system = null;
+    pacer = null;
+  }
+
+  return { load, tick, copyMedia, importMedia, stop, close };
+}
