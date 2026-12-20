@@ -215,6 +215,10 @@ export function createPlayer(canvas, {
   let state = "idle";
   let failure = {};
   let generation = 0;
+  // Loads posted to the worker whose reply has not been handled yet. While it
+  // is non-zero the worker may already hold a newer core, so an exact copy
+  // would read that core into the previous session's key (CR-01).
+  let loadPending = 0;
   let destroyed = false;
   // The host owns the core, the pacer and wasm memory. It is imported once on
   // the first load, because a release folder renames every sibling by digest.
@@ -1106,6 +1110,20 @@ export function createPlayer(canvas, {
     return task;
   }
 
+  // The documented fallback when an exact copy cannot be trusted or does not
+  // reply in time: the main-thread mirror, at most one completed production
+  // tick stale (D-05). Returns null when the session has no mirror yet.
+  function mirrorCopy(session) {
+    if (!session?.mirror) return null;
+    return {
+      status: 0,
+      bytes: session.mirror.bytes.slice(),
+      extent: session.mirror.extent,
+      identity: session.mirror.identity,
+      generation: session.mirror.generation,
+    };
+  }
+
   // Awaits the exact copy, updates the mirror, then commits only when the bytes
   // changed. A write in flight coalesces the newer copy instead of stacking a
   // second write (D-17).
@@ -1113,10 +1131,17 @@ export function createPlayer(canvas, {
     const session = save;
     if (!session || !session.key || session.disabled || !host) return { skipped: true };
     let copied;
-    try {
-      copied = await host.copyMedia({ mode: "exact" });
-    } catch {
-      return { skipped: true };
+    if (loadPending > 0) {
+      // A load is in flight and the worker may already hold its new core: an
+      // exact copy would read that core into this session's key (CR-01). Commit
+      // the documented at-most-one-tick-stale mirror instead.
+      copied = mirrorCopy(session);
+    } else {
+      try {
+        copied = await host.copyMedia({ mode: "exact" });
+      } catch {
+        return { skipped: true };
+      }
     }
     // destroy() or a newer load may have run during the copy. Never write into
     // a session that is no longer live: the final write belongs to destroy, and
@@ -1710,6 +1735,10 @@ export function createPlayer(canvas, {
       await finishing;
       if (!current()) return;
       let reply;
+      // While the reply is pending the worker may already hold this load's new
+      // core, so a copy or flush must not trust it for the previous session
+      // (CR-01).
+      loadPending += 1;
       try {
         reply = await activeHost.load(bytes, {
           system: descriptor,
@@ -1723,6 +1752,8 @@ export function createPlayer(canvas, {
         if (error?.code === "stopped") return;
         if (current()) reject("failed", "startup");
         return;
+      } finally {
+        loadPending -= 1;
       }
       if (!current()) return;
       if (!reply.ok) {
@@ -1959,7 +1990,10 @@ export function createPlayer(canvas, {
     // copy replies.
     const finishing = (async () => {
       let copied = null;
-      if (session && session.key && activeHost) {
+      // A load in flight may already have replaced the worker's core: an exact
+      // copy would then read the new core into this session's key (CR-01).
+      // Fall back to the documented one-tick-stale mirror instead.
+      if (session && session.key && activeHost && loadPending === 0) {
         try {
           copied = await bounded(activeHost.copyMedia({ mode: "exact" }), FINAL_COPY_MS);
         } catch {
@@ -1970,15 +2004,7 @@ export function createPlayer(canvas, {
       releaseSaveLock();
       // A copy that did not reply in time still commits the current mirror,
       // documented as at most one completed production tick stale (D-05).
-      if (!copied && session?.mirror) {
-        copied = {
-          status: 0,
-          bytes: session.mirror.bytes.slice(),
-          extent: session.mirror.extent,
-          identity: session.mirror.identity,
-          generation: session.mirror.generation,
-        };
-      }
+      if (!copied) copied = mirrorCopy(session);
       if (session && copied && copied.status === 0) {
         // A flush that started before destroy may still be writing. Let it land
         // first, so the final copy commits against the same revision instead of

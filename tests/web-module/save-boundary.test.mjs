@@ -27,6 +27,17 @@ const A78_EXTENT = 34816;
 
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 
+// Poll for a condition with a generous deadline: a fixed delay against a
+// real-time bound leaves too little slack under load (WR-04).
+async function until(predicate, { timeout = 2000, interval = 10 } = {}) {
+  const deadline = Date.now() + timeout;
+  while (!predicate()) {
+    if (Date.now() > deadline) return false;
+    await delay(interval);
+  }
+  return true;
+}
+
 // Deterministic media spans; a different seed is a different payload.
 const savedBytes = (extent, seed = 1) => Uint8Array.from(
   { length: extent }, (_unused, index) => (index * 7 + seed) & 0xff);
@@ -574,6 +585,46 @@ test("a worker that never answers shutdown is terminated within FINAL_COPY_MS", 
   assert.equal(releases, 1, "the lock was not released once");
   assert.equal(store.writes.length, 1, "the final write did not land");
   assert.equal(store.writes[0].record.payloadDigest, sha256(changed));
+});
+
+test("destroy during a superseding load never writes the new core into the old key (CR-01)", async () => {
+  const { store, player } = await loadWithBattery(1);
+  const worker = lastWorker;
+  const onmessage = worker.onmessage;
+  // Hold the next load's reply so the load stays in flight: the worker has
+  // already installed its new core, but the player has not finished the old
+  // session yet. Only the load reply (it alone carries fps and geometry) is
+  // held; the drain's copy reply must still land so the load can be posted.
+  let heldLoad = null;
+  worker.onmessage = event => {
+    if (heldLoad === null && event.data?.fps !== undefined) {
+      heldLoad = event.data;
+      return;
+    }
+    return onmessage(event);
+  };
+
+  const pending = player.load(cartridge(2));
+  assert.equal(await until(() => heldLoad !== null), true,
+    "the superseding load reply was not held");
+
+  // The worker's core now reports the new game's media.
+  const newMedia = savedBytes(A78_EXTENT, 2);
+  globalThis.fakeCore.media = newMedia;
+
+  // Deliver the load reply, then destroy in the same turn before the load
+  // continuation can finish the old session. The destroy's copy would read the
+  // new core and write it into the old key.
+  onmessage({ data: heldLoad });
+  player.destroy();
+  await pending;
+  await settle();
+
+  assert.equal(store.writes.length, 0,
+    "destroy wrote the new core's media into the old session's key");
+  assert.equal(
+    store.writes.some(write => write.record.payloadDigest === sha256(newMedia)), false,
+    "the new core's media reached the old key");
 });
 
 // The host-level cases drive the worker factory directly: the adapter always
