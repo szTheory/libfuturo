@@ -133,7 +133,10 @@ export function compareKeyPicture(result, baseline = { median: 58.4, p95: 75.0 }
 // rate-only contract (SC-2); with three, the key-to-picture block is required
 // and a null capture is a recorded `key-picture-missing` failure.
 export function evaluateGate(rows, rates, keyPicture) {
-  const byRate = new Map(rows.map(row => [row.refreshHz ?? row.rate, row]));
+  // Rows are keyed by the requested rate. `displayRefresh` is the measured
+  // display, a separate field, never the row key. A row that is not an
+  // explicit pass (a missing `pass` included) fails closed.
+  const byRate = new Map(rows.map(row => [row.rate, row]));
   const failures = [];
   const missing = [];
   for (const rate of rates) {
@@ -142,7 +145,7 @@ export function evaluateGate(rows, rates, keyPicture) {
       missing.push(rate);
       continue;
     }
-    if (row.pass === false) failures.push(rate);
+    if (row.pass !== true) failures.push(rate);
   }
   if (arguments.length >= 3) {
     if (keyPicture === null || keyPicture === undefined) {

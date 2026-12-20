@@ -150,14 +150,14 @@ test("summarizeRate reports a negative tail sample so it can fail", () => {
   assert.ok(evaluateRate(row).failures.includes("negative-tail"));
 });
 
-test("evaluateGate passes six clean rows", () => {
-  const rows = LATENCY_REFRESH_RATES.map(refreshHz => ({ refreshHz, pass: true }));
+test("evaluateGate passes six clean rows keyed by the requested rate", () => {
+  const rows = LATENCY_REFRESH_RATES.map(rate => ({ rate, pass: true }));
   assert.deepEqual(evaluateGate(rows, LATENCY_REFRESH_RATES),
     { pass: true, failures: [], missing: [] });
 });
 
 test("evaluateGate fails and names one failing rate", () => {
-  const rows = LATENCY_REFRESH_RATES.map(refreshHz => ({ refreshHz, pass: refreshHz !== 75 }));
+  const rows = LATENCY_REFRESH_RATES.map(rate => ({ rate, pass: rate !== 75 }));
   const result = evaluateGate(rows, LATENCY_REFRESH_RATES);
   assert.equal(result.pass, false);
   assert.deepEqual(result.failures, [75]);
@@ -167,11 +167,19 @@ test("evaluateGate fails and names one failing rate", () => {
 test("evaluateGate fails and names a missing rate", () => {
   const rows = LATENCY_REFRESH_RATES
     .filter(rate => rate !== 120)
-    .map(refreshHz => ({ refreshHz, pass: true }));
+    .map(rate => ({ rate, pass: true }));
   const result = evaluateGate(rows, LATENCY_REFRESH_RATES);
   assert.equal(result.pass, false);
   assert.deepEqual(result.failures, []);
   assert.deepEqual(result.missing, [120]);
+});
+
+test("evaluateGate fails closed when a row has no explicit pass", () => {
+  const rows = LATENCY_REFRESH_RATES.map(rate => ({ rate, pass: rate !== 75 }));
+  rows[LATENCY_REFRESH_RATES.indexOf(75)] = { rate: 75 };
+  const result = evaluateGate(rows, LATENCY_REFRESH_RATES);
+  assert.equal(result.pass, false);
+  assert.deepEqual(result.failures, [75]);
 });
 
 const PASSING_KEY_PICTURE = { n: 40, median: 50, p95: 70, workerState: "producing" };
