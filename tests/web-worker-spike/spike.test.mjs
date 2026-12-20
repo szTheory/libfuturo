@@ -283,6 +283,31 @@ test("analyzeProbe uses the page key/paint record when supplied", () => {
   assert.equal(analysis.key_to_capture_ms.median, 50);
 });
 
+test("analyzeProbe accepts page-confirmed presses the in-front rule excludes", () => {
+  // The recorded browser-page.json shape: a flat page log of keys and paints
+  // with no probe metadata. The presses below carry the recorded
+  // active:false, refocused:true shape, which the old in-front rule excluded
+  // for all 40 presses (the recorded n=0). The committed page-confirmation
+  // path must accept them.
+  const pageTimeOrigin = 990_000;
+  const probe = {
+    clock: { mach_ms: 1000, epoch_ms: 1_000_000 },
+    presses: [
+      { t0: 1010, display: 1060, active: false, refocused: true },
+      { t0: 2010, display: 2060, active: false, refocused: true },
+    ],
+  };
+  const page = {
+    keys: [{ code: "ArrowLeft", at: 10_012 }, { code: "ArrowRight", at: 11_012 }],
+    paints: [{ code: "ArrowLeft", at: 10_030 }, { code: "ArrowRight", at: 11_030 }],
+  };
+  assert.equal(analyzeProbe(probe).excluded, 2);
+  const analysis = analyzeProbe(probe, { page, pageTimeOrigin });
+  assert.equal(analysis.excluded, 0);
+  assert.equal(analysis.key_to_capture_ms.n, 2);
+  assert.equal(analysis.key_to_capture_ms.median, 50);
+});
+
 test("an empty probe result has n 0 and fails the comparison", () => {
   const analysis = analyzeProbe({ presses: [] });
   assert.equal(analysis.key_to_capture_ms.n, 0);
