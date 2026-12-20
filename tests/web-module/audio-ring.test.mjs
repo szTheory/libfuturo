@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// The audio ring on its own, then fed by the pacer against a simulated output.
+// The audio ring on its own, then fed by the v2.5 display pacer against a
+// simulated output. The shipped 24 ms ring and the producer model live in
+// latency-bounds.test.mjs; this file keeps the recorded v2.5 baseline (2400/6000)
+// and the negative controls that prove the retune is load-bearing.
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -13,8 +16,8 @@ const RATE = 48000;
 const QUANTUM = 128;
 const loud = length => new Int16Array(length).fill(16384);
 
-test("the ring has a 50 ms target and a 125 ms cap", () => {
-  assert.deepEqual([RING_TARGET, RING_CAPACITY, RING_RATE_ADJUST], [2400, 6000, 0.005]);
+test("the ring has a 24 ms target and a 100 ms cap", () => {
+  assert.deepEqual([RING_TARGET, RING_CAPACITY, RING_RATE_ADJUST], [1152, 4800, 0.005]);
 });
 
 test("silent until the target, then plays", () => {
@@ -64,10 +67,12 @@ test("flush empties and primes again without counting", () => {
   assert.deepEqual([ring.underruns, ring.drops, ring.fill], [0, 0, 0]);
 });
 
+// Target-relative: the step is 1 + 0.005 * clamp((fill - target) / target, -1, 1).
 test("the read step follows the fill by at most 0.5%, interpolating", () => {
-  for (const [fill, step] of [
-    [2400, 1], [3600, 1.0025], [4800, 1.005], [6000, 1.005], [1200, 0.9975],
+  for (const [multiple, step] of [
+    [1, 1], [1.5, 1.0025], [2, 1.005], ["capacity", 1.005], [0.5, 0.9975],
   ]) {
+    const fill = multiple === "capacity" ? RING_CAPACITY : Math.round(multiple * RING_TARGET);
     const ring = new AudioRing();
     ring.primed = true; // also below the target, where it would not start
     ring.push(Int16Array.from({ length: fill }, (_, at) => at));
@@ -78,11 +83,12 @@ test("the read step follows the fill by at most 0.5%, interpolating", () => {
   }
 });
 
-// 60 s of the player (see simulateRing in pacing-sim.mjs).
-const simulate = (hz, options = {}) => {
-  const { underruns, drops, medianFill } = simulateRing({ AudioRing, createPacer, hz, ...options });
-  return { underruns, drops, medianFill };
-};
+// 60 s of the v2.5 player (see simulateRing in pacing-sim.mjs). The baseline is
+// kept on its recorded 2400/6000 constants so the retuned exports do not change
+// its meaning (D-28).
+const simulate = (hz, options = {}) => simulateRing({
+  AudioRing, createPacer, hz, target: 2400, capacity: 6000, ...options,
+});
 const quiet = ({ underruns, drops }) => ({ underruns, drops });
 
 const clean = { underruns: 0, drops: 0 };
@@ -124,6 +130,22 @@ test("the ring sits near its target, not 60 ms behind", () => {
     const { medianFill } = simulate(hz);
     assert.ok(medianFill <= 55 * 48, `${hz} Hz: median ${(medianFill / 48).toFixed(1)} ms`);
   }
+});
+
+// N1: the v2.5 model pushes a whole frame at once. Into the shipped 24 ms ring
+// that underruns, which is why sub-frame chunking is load-bearing (D-28).
+test("frame-sized pushes into the 24 ms ring underrun (N1)", () => {
+  const runs = [59.94, 60, 75].map(hz =>
+    simulate(hz, { target: 1152, capacity: 4800, seed: 7 }));
+  assert.ok(runs.some(run => run.underruns > 0), "frame-sized pushes stayed clean");
+});
+
+// N2: a 10 ms target (480 samples) is below one 4-quantum pull (512 samples), so
+// the ring primes and then underruns; this is the margin behind the 24 ms choice.
+test("a 10 ms target underruns under a 4-quantum pull (N2)", () => {
+  const runs = [1, 2, 3, 5, 7, 11].map(seed =>
+    simulate(59.7, { target: 480, capacity: 4800, burst: 4, seed }));
+  assert.ok(runs.some(run => run.underruns > 0), "the 10 ms target stayed clean");
 });
 
 // Negative control: the simulation does see a target that is too small.

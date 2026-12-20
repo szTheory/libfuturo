@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Mono output ring for libfuturo-player.mjs. No shared memory: the player
-// posts copies of each frame's samples.
+// Mono output ring for libfuturo-player.mjs. No shared memory: the worker is the
+// sole sender and posts copies of ~4 ms audio chunks on this node's port.
 
 // The target is the sound's delay behind the picture, apart from the device's
-// own. It is the smallest value that stayed clean in the simulated displays of
-// tests/web-module/audio-ring.test.mjs with 6 ms to spare; 44 ms was the least
-// that survived them with none, and 40 ms underran a 59.7 Hz display.
-export const RING_CAPACITY = 6000; // 125 ms at 48 kHz: the target and a 4-frame burst
-export const RING_TARGET = 2400; // 50 ms at 48 kHz
+// own. 24 ms is the smallest target the producer sweep and the Phase 18 gate both
+// kept clean with sub-frame chunks; the 50 ms ring existed to absorb frame-sized
+// pushes. 4800 is target plus four console frames (1152 + 3200), matching LAT-02.
+export const RING_CAPACITY = 4800; // 100 ms at 48 kHz: target plus 4.5 console frames
+export const RING_TARGET = 1152; // 24 ms at 48 kHz
 // The most the read speed moves to hold the target; too little to hear.
 export const RING_RATE_ADJUST = 0.005;
 
@@ -82,22 +82,53 @@ export class AudioRing {
 
 if (typeof registerProcessor === "function") {
   registerProcessor("libfuturo-audio", class extends AudioWorkletProcessor {
-    constructor() {
+    constructor(options) {
       super();
-      this.ring = new AudioRing();
+      // processorOptions carries data only. A MessagePort here would throw
+      // DataCloneError; the worker receives the node port through attachAudio.
+      const processorOptions = options?.processorOptions ?? {};
+      const capacity = Number.isInteger(processorOptions.capacity)
+        ? processorOptions.capacity : RING_CAPACITY;
+      const target = Number.isInteger(processorOptions.target)
+        ? processorOptions.target : RING_TARGET;
+      this.ring = new AudioRing(capacity, target);
+      this.reportQuanta = Number.isInteger(processorOptions.reportQuanta)
+        ? processorOptions.reportQuanta : 24;
       this.quanta = 0;
       this.port.onmessage = ({ data }) => {
-        if (data.flush) this.ring.flush();
-        if (data.push) this.ring.push(data.push);
+        if (!data || typeof data !== "object") return;
+        // The worker asks for one final snapshot; it is sampled before the last
+        // chunks drain, so the counters cover the whole measured window.
+        if (data.flush === true) {
+          this.ring.flush();
+          this.port.postMessage({
+            ...this.ring.report(), currentFrame, sampleRate, at: Date.now(), flush: true,
+          });
+          return;
+        }
+        // A push carries { seq, sentAt, samples }. Echo one chunk in sixteen
+        // before copying so the delivery tail covers the message hop only.
+        if (Number.isInteger(data.seq) && Number.isFinite(data.sentAt)
+            && ArrayBuffer.isView(data.samples)) {
+          if (data.seq % 16 === 0) {
+            this.port.postMessage({ seq: data.seq, sentAt: data.sentAt, seenAt: Date.now() });
+          }
+          this.ring.push(data.samples);
+        }
       };
     }
 
     process(_inputs, outputs) {
       const output = outputs[0][0];
       if (output) this.ring.pull(output);
-      // About four reports a second at 128 samples per quantum.
-      this.quanta = (this.quanta + 1) % 96;
-      if (this.quanta === 0) this.port.postMessage(this.ring.report());
+      // A report every reportQuanta (24 quanta is about 64 ms). The report
+      // allocation is outside the per-sample loop, which stays allocation-free.
+      this.quanta = (this.quanta + 1) % this.reportQuanta;
+      if (this.quanta === 0) {
+        this.port.postMessage({
+          ...this.ring.report(), currentFrame, sampleRate, at: Date.now(),
+        });
+      }
       return true;
     }
   });
