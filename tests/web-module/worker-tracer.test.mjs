@@ -356,6 +356,21 @@ test("a frame paints on arrival and two in one refresh coalesce to one paint (D-
   await settle();
 });
 
+test("the layout guard paints once, not twice, in one display frame (IN-01)", async () => {
+  const { page, player } = await openWorkerPlayer();
+  // A new parent makes presentLatest take the layout-guard path, as the first
+  // frame after a box change does. arrange() paints; presentLatest must not
+  // paint a second time for the same frame.
+  page.canvas.parentElement = { getBoundingClientRect: () => ({ ...page.box }) };
+  const drawn = page.draws.length;
+  lastWorker.onmessage({ data: syntheticFrame({ seq: 20, advances: 1, fill: 0x44 }) });
+  await settle();
+  assert.equal(page.draws.length - drawn, 1,
+    "the layout-guard path ran two paint passes in one display frame");
+  player.destroy();
+  await settle();
+});
+
 // The same shipped player and worker bridge, with the worklet node reachable so
 // a test can deliver the events a browser would (P7, P8).
 async function openWorkerPlayer() {

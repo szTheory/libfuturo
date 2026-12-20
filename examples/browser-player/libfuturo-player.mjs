@@ -630,10 +630,12 @@ export function createPlayer(canvas, {
     drawing.drawImage(widened, 0, 0, outW, outH);
   }
 
-  // Sizes the canvas for the box, redraws and places it.
+  // Sizes the canvas for the box, redraws and places it. Returns whether it
+  // painted, so a caller that also paints (presentLatest) does not repeat the
+  // full resample/putImageData/drawImage pass in one display frame (IN-01).
   function arrange() {
     const box = canvas.parentElement;
-    if (!box || !picture) return;
+    if (!box || !picture) return false;
     const scale = ratio();
     let size = boxSize;
     if (!size) {
@@ -659,6 +661,7 @@ export function createPlayer(canvas, {
     canvas.style.height = `${outH / scale}px`;
     paint();
     place();
+    return true;
   }
 
   // The observer does not fire when only the pixel ratio changes.
@@ -749,11 +752,14 @@ export function createPlayer(canvas, {
   // display frame (D-08, amended).
   function presentLatest() {
     pictureDirty = false;
+    // The layout guard's `arrange` already paints; painting again would run two
+    // full passes in one display frame (IN-01). The invariant stays one paint.
+    let painted = false;
     if (!picture.table || canvas.parentElement !== watched) {
       watchSize();
-      arrange();
+      painted = arrange();
     }
-    paint();
+    if (!painted) paint();
     paintSpent = true;
   }
 
