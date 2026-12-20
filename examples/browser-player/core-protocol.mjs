@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Host seam vocabulary, limits and pure validators. No DOM, no Node globals and
 // no imports: the page, a future Worker and node:test all load it unchanged.
-export const PROTOCOL_VERSION = "libfuturo-host-v2";
+export const PROTOCOL_VERSION = "libfuturo-host-v3";
 
 // Commands the player sends to the host, and events the host emits back.
+// v3 (D-15/D-16/D-18): `tick` becomes the fire-and-forget `input`, `flush` and
+// `audioFailed` are new, and `attachAudio` transfers the audio port.
 export const COMMAND_TYPES = Object.freeze([
-  "load", "tick", "copyMedia", "importMedia", "stop", "close",
+  "load", "input", "copyMedia", "importMedia", "stop", "close", "flush", "attachAudio", "audioFailed",
 ]);
-export const EVENT_TYPES = Object.freeze(["frame", "audio", "error", "stopped", "media"]);
+// The `audio` event (samples to the main thread) is replaced by `ring` (counters
+// and tails only): no sample crosses the main thread (D-02).
+export const EVENT_TYPES = Object.freeze(["frame", "ring", "error", "stopped", "media"]);
 
 // Worker lifecycle messages sit outside the host command/event vocabulary (D-04).
+// `tickDone` is gone: `input` is fire-and-forget and production owns the advance.
 export const WORKER_MESSAGE_TYPES = Object.freeze([
-  "init", "ready", "tickDone", "release", "shutdown", "closed",
+  "init", "ready", "release", "shutdown", "closed",
 ]);
 
 // Errors are values, never throws, across the seam.
@@ -31,6 +36,10 @@ export const MEDIA_MAX_BYTES = Object.freeze({
   a78: 34816,
   nes: 8192,
 });
+
+// The largest audio chunk the worker may release in one message: 192 samples
+// (~4 ms at 48 kHz). 21-02 chunks each advance into releases no larger than this.
+export const AUDIO_CHUNK_MAX = 192;
 
 export function isKnownCommand(type) {
   return COMMAND_TYPES.includes(type);
@@ -60,10 +69,12 @@ export function isTypedArray(value) {
   return value instanceof Uint8Array;
 }
 
-// D-03: load, copyMedia and importMedia are request/response and need a
-// correlation id; tick, stop and close are fire-and-forget, so the documented
-// `{ nowMs, buttons, audio }` tick is valid without one (WR-04).
-const REPLY_COMMANDS = Object.freeze(["load", "copyMedia", "importMedia"]);
+// D-03: load, copyMedia, importMedia and attachAudio are request/response and
+// need a correlation id; input, flush, audioFailed, stop and close are
+// fire-and-forget, so the documented `{ buttons, audio }` input is valid
+// without one (WR-04). The transport enforces that attachAudio's port is in the
+// transfer list; this module stays Node- and DOM-free and never names MessagePort.
+const REPLY_COMMANDS = Object.freeze(["load", "copyMedia", "importMedia", "attachAudio"]);
 
 export function hasValidCommandId(message) {
   return REPLY_COMMANDS.includes(message.type)
@@ -92,10 +103,13 @@ export function canImportMedia(advances) {
   return isIntegerId(advances) && advances === 0;
 }
 
-// An audio chunk must be exactly as long as the advance that produced it.
-export function isAudioChunkLength(length, advanceReturn) {
-  return Number.isInteger(length) && Number.isInteger(advanceReturn)
-    && advanceReturn > 0 && length === advanceReturn;
+// One delivery-tail sample: the worker's send timestamp and the worklet's
+// receipt timestamp for one chunk in sixteen (D-03).
+function isTail(value) {
+  return Boolean(value) && typeof value === "object"
+    && isIntegerId(value.seq)
+    && Number.isFinite(value.sentAt)
+    && Number.isFinite(value.seenAt);
 }
 
 export function isValidCommand(message, { epoch, mediaMaxBytes } = {}) {
@@ -109,17 +123,23 @@ export function isValidCommand(message, { epoch, mediaMaxBytes } = {}) {
       return isTypedArray(message.bytes)
         && Number.isInteger(message.maxBytes)
         && withinMaxBytes(message.bytes, message.maxBytes);
-    case "tick":
-      return Number.isFinite(message.nowMs)
-        && Number.isInteger(message.buttons)
-        && typeof message.audio === "boolean";
+    case "input":
+      // No `nowMs`: the worker's own clock drives production (D-09/D-16).
+      return Number.isInteger(message.buttons)
+        && typeof message.audio === "boolean"
+        && (message.reset === undefined || typeof message.reset === "boolean");
+    case "audioFailed":
+      return typeof message.reason === "string" && message.reason.length > 0;
+    case "attachAudio":
+      // The port itself is in the transfer list; only its presence is checked.
+      return message.port !== null && typeof message.port === "object";
     case "copyMedia":
       return message.mode === "mirror" || message.mode === "exact";
     case "importMedia":
       return isTypedArray(message.bytes)
         && canImportMedia(message.advances)
         && !(Number.isInteger(mediaMaxBytes) && message.bytes.length > mediaMaxBytes);
-    default: // stop and close carry no payload
+    default: // stop, close and flush carry no payload
       return true;
   }
 }
@@ -134,8 +154,23 @@ export function isValidEvent(message) {
       return isIntegerId(message.advances)
         && Number.isInteger(message.width) && Number.isInteger(message.height)
         && isTypedArray(message.pixels);
-    case "audio":
-      return isAudioSamples(message.samples);
+    case "ring":
+      // The full worklet report plus the optional tail samples, failure and
+      // staleness flags. A failed event still carries integer counters, so the
+      // worker sends the last report's values (or zeros) rather than omitting
+      // them (W5).
+      return isIntegerId(message.fill)
+        && isIntegerId(message.underruns)
+        && isIntegerId(message.drops)
+        && isIntegerId(message.received)
+        && isIntegerId(message.currentFrame)
+        && isIntegerId(message.sampleRate)
+        && isIntegerId(message.at)
+        && isIntegerId(message.advances)
+        && (message.tails === undefined
+          || (Array.isArray(message.tails) && message.tails.every(isTail)))
+        && (message.failed === undefined || typeof message.failed === "boolean")
+        && (message.stale === undefined || typeof message.stale === "boolean");
     case "error":
       return isErrorCode(message.code);
     case "stopped":
@@ -151,7 +186,8 @@ export function isValidEvent(message) {
 }
 
 // Worker lifecycle messages are validated separately from host commands and
-// events: they carry no epoch of their own beyond the tick acknowledgement's.
+// events. `tickDone` is gone (D-15); `attachAudio` is a command, not a worker
+// message, so it is not listed here.
 export function isValidWorkerMessage(message) {
   if (!message || typeof message !== "object") return false;
   if (!isKnownWorkerMessage(message.type)) return false;
@@ -167,17 +203,21 @@ export function isValidWorkerMessage(message) {
       return typeof message.protocolVersion === "string"
         && typeof message.ok === "boolean"
         && (message.code === undefined || typeof message.code === "string");
-    case "tickDone":
-      return isIntegerEpoch(message.epoch)
-        && isIntegerId(message.seq)
-        && isIntegerId(message.advances)
-        && isIntegerId(message.frames)
-        && isIntegerId(message.skipped);
     case "release":
       return message.buffer instanceof ArrayBuffer;
     default: // shutdown and closed carry no payload
       return true;
   }
+}
+
+// The reply to an `attachAudio` command (Q2): the adapter correlates it by id.
+// One definition, shared by the worker (which sends it) and the adapter (which
+// validates it).
+export function isValidAudioAttached(message) {
+  return Boolean(message) && typeof message === "object"
+    && message.type === "audioAttached"
+    && isIntegerId(message.id)
+    && typeof message.ok === "boolean";
 }
 
 // The named refusal for a command, or null when the command is acceptable.
@@ -192,9 +232,16 @@ export function commandRejection(message, { epoch, advances, mediaMaxBytes } = {
     case "load":
       if (!isTypedArray(message.bytes) || !Number.isInteger(message.maxBytes)) return "protocol";
       return withinMaxBytes(message.bytes, message.maxBytes) ? null : "limit";
-    case "tick":
-      return Number.isFinite(message.nowMs) && Number.isInteger(message.buttons)
-        && typeof message.audio === "boolean" ? null : "protocol";
+    case "input":
+      return Number.isInteger(message.buttons)
+        && typeof message.audio === "boolean"
+        && (message.reset === undefined || typeof message.reset === "boolean")
+        ? null : "protocol";
+    case "audioFailed":
+      return typeof message.reason === "string" && message.reason.length > 0
+        ? null : "protocol";
+    case "attachAudio":
+      return message.port !== null && typeof message.port === "object" ? null : "protocol";
     case "copyMedia":
       return message.mode === "mirror" || message.mode === "exact" ? null : "protocol";
     case "importMedia":
@@ -203,12 +250,18 @@ export function commandRejection(message, { epoch, advances, mediaMaxBytes } = {
       // payload never reaches an allocation (D-10).
       if (Number.isInteger(mediaMaxBytes) && message.bytes.length > mediaMaxBytes) return "limit";
       return canImportMedia(advances ?? message.advances) ? null : "refused";
-    default: // stop and close carry no payload
+    default: // stop, close and flush carry no payload
       return null;
   }
 }
 
-// An audio chunk must match the advance that produced it, or it is malformed.
-export function audioRejection(length, advanceReturn) {
-  return isAudioChunkLength(length, advanceReturn) ? null : "protocol";
+// An outbound audio chunk is an Int16Array of 1 through 192 samples inclusive,
+// or it is malformed (Q3, N4). This replaces the v2 per-advance length check:
+// chunking means a chunk is no longer equal to the advance's return. The worker
+// separately checks that each advance's total released samples equals the host
+// audio event's length, so the chunk bound here is a defense-in-depth control.
+export function audioRejection(samples) {
+  return isAudioSamples(samples)
+    && samples.length >= 1 && samples.length <= AUDIO_CHUNK_MAX
+    ? null : "protocol";
 }

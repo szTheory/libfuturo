@@ -14,8 +14,11 @@ const wellFormedCommands = {
   load: {
     type: "load", id: 1, epoch: 1, bytes: new Uint8Array(4), maxBytes: protocol.MAX_BYTES.a78,
   },
-  // tick, stop and close are fire-and-forget: the documented shape has no id.
-  tick: { type: "tick", epoch: 1, nowMs: 0, buttons: 0, audio: false },
+  // input, flush, audioFailed, stop and close are fire-and-forget: no id.
+  input: { type: "input", epoch: 1, buttons: 0, audio: false },
+  flush: { type: "flush", epoch: 1 },
+  audioFailed: { type: "audioFailed", epoch: 1, reason: "processorerror" },
+  attachAudio: { type: "attachAudio", id: 6, epoch: 1, port: {} },
   copyMedia: { type: "copyMedia", id: 3, epoch: 1, mode: "mirror" },
   importMedia: { type: "importMedia", id: 4, epoch: 1, bytes: new Uint8Array(4), advances: 0 },
   stop: { type: "stop", epoch: 1 },
@@ -27,7 +30,11 @@ const wellFormedEvents = {
     type: "frame", epoch: 1, seq: 1, advances: 1,
     width: 4, height: 2, pixels: new Uint8Array(32),
   },
-  audio: { type: "audio", epoch: 1, seq: 2, samples: new Int16Array(800) },
+  ring: {
+    type: "ring", epoch: 1, seq: 2, advances: 5,
+    fill: 1152, underruns: 0, drops: 0, received: 4800,
+    currentFrame: 9600, sampleRate: 48000, at: 1700000000000,
+  },
   error: { type: "error", epoch: 1, seq: 3, code: "failed" },
   stopped: { type: "stopped", epoch: 1, seq: 4, reason: "stopped" },
   media: {
@@ -36,19 +43,25 @@ const wellFormedEvents = {
   },
 };
 
-test("the vocabulary is exactly the D-03 and D-09 sets", () => {
-  assert.equal(protocol.PROTOCOL_VERSION, "libfuturo-host-v2");
+test("the vocabulary is exactly the v3 command, event and worker-message sets", () => {
+  assert.equal(protocol.PROTOCOL_VERSION, "libfuturo-host-v3");
   assert.deepEqual([...protocol.COMMAND_TYPES],
-    ["load", "tick", "copyMedia", "importMedia", "stop", "close"]);
-  assert.deepEqual([...protocol.EVENT_TYPES], ["frame", "audio", "error", "stopped", "media"]);
+    ["load", "input", "copyMedia", "importMedia", "stop", "close", "flush", "attachAudio", "audioFailed"]);
+  assert.deepEqual([...protocol.EVENT_TYPES], ["frame", "ring", "error", "stopped", "media"]);
   assert.deepEqual([...protocol.WORKER_MESSAGE_TYPES],
-    ["init", "ready", "tickDone", "release", "shutdown", "closed"]);
+    ["init", "ready", "release", "shutdown", "closed"]);
   assert.deepEqual([...protocol.ERROR_CODES],
     ["unsupported", "limit", "failed", "refused", "stopped", "protocol"]);
   assert.equal(protocol.MAX_BYTES.a78, 1048704);
   assert.equal(protocol.MAX_BYTES.nes, 64 * 1024 * 1024);
   assert.equal(protocol.MEDIA_MAX_BYTES.a78, 34816);
   assert.equal(protocol.MEDIA_MAX_BYTES.nes, 8192);
+  // The retired vocabulary is gone.
+  for (const retired of ["tick", "tickDone", "audio"]) {
+    assert.equal(protocol.isKnownCommand(retired), false, retired);
+    assert.equal(protocol.isKnownEvent(retired), false, retired);
+    assert.equal(protocol.isKnownWorkerMessage(retired), false, retired);
+  }
 });
 
 test("every well-formed command and event is accepted", () => {
@@ -60,31 +73,46 @@ test("every well-formed command and event is accepted", () => {
     assert.equal(protocol.isValidEvent(message), true, message.type);
   }
   // The host emits the core's signed 16-bit samples, not a byte view.
-  assert.ok(wellFormedEvents.audio.samples instanceof Int16Array);
+  assert.ok(protocol.isAudioSamples(new Int16Array(4)));
 });
 
-test("fire-and-forget commands need no id; request/response commands do", () => {
-  // The documented tick shape (D-04) has no id and must be accepted (WR-04).
-  const documentedTick = { type: "tick", epoch: 1, nowMs: 0, buttons: 0, audio: false };
-  assert.equal(protocol.isValidCommand(documentedTick), true);
-  assert.equal(protocol.commandRejection(documentedTick), null);
-  for (const type of ["stop", "close"]) {
+test("input is fire-and-forget with no nowMs; attachAudio is request/response", () => {
+  // The documented input shape (D-16) has no id and no nowMs.
+  const documentedInput = { type: "input", epoch: 1, buttons: 0, audio: false };
+  assert.equal(protocol.isValidCommand(documentedInput), true);
+  assert.equal(protocol.commandRejection(documentedInput), null);
+  // nowMs is not part of the v3 input and its presence alone does not refuse it,
+  // but a missing `audio` boolean does.
+  assert.equal(protocol.isValidCommand({ type: "input", epoch: 1, buttons: 0 }), false);
+  assert.equal(protocol.commandRejection({ type: "input", epoch: 1, buttons: 0 }), "protocol");
+  // reset is an optional boolean.
+  assert.equal(protocol.isValidCommand({ ...documentedInput, reset: true }), true);
+  assert.equal(protocol.isValidCommand({ ...documentedInput, reset: "yes" }), false);
+
+  for (const type of ["stop", "close", "flush"]) {
     assert.equal(protocol.isValidCommand({ type, epoch: 1 }), true, type);
     assert.equal(protocol.commandRejection({ type, epoch: 1 }), null, type);
   }
+  // audioFailed needs a non-empty reason.
+  assert.equal(protocol.isValidCommand({ type: "audioFailed", epoch: 1, reason: "" }), false);
+  assert.equal(protocol.commandRejection({ type: "audioFailed", epoch: 1 }), "protocol");
+
   // A present-but-invalid id is still refused.
-  assert.equal(protocol.isValidCommand({ ...documentedTick, id: -1 }), false);
-  assert.equal(protocol.commandRejection({ ...documentedTick, id: -1 }), "protocol");
+  assert.equal(protocol.isValidCommand({ ...documentedInput, id: -1 }), false);
+  assert.equal(protocol.commandRejection({ ...documentedInput, id: -1 }), "protocol");
   // Request/response commands still require their correlation id.
-  for (const name of ["load", "copyMedia", "importMedia"]) {
+  for (const name of ["load", "copyMedia", "importMedia", "attachAudio"]) {
     const { id, ...withoutId } = wellFormedCommands[name];
     assert.equal(protocol.isValidCommand(withoutId), false, name);
     assert.equal(protocol.commandRejection(withoutId), "protocol", name);
   }
+  // attachAudio requires a present port object.
+  assert.equal(protocol.isValidCommand({ ...wellFormedCommands.attachAudio, port: null }), false);
+  assert.equal(protocol.commandRejection({ ...wellFormedCommands.attachAudio, port: null }), "protocol");
 });
 
 test("a stale epoch is refused as superseded", () => {
-  const command = { ...wellFormedCommands.tick, epoch: 1 };
+  const command = { ...wellFormedCommands.input, epoch: 1 };
   assert.equal(protocol.isCurrentEpoch(1, 2), false);
   assert.equal(protocol.isCurrentEpoch(2, 2), true);
   assert.equal(protocol.isValidCommand(command, { epoch: 2 }), false);
@@ -120,7 +148,30 @@ test("an import after a positive advance is refused", () => {
   assert.equal(protocol.commandRejection(wellFormedCommands.importMedia, { advances: 0 }), null);
 });
 
-test("the worker lifecycle messages validate all six shapes", () => {
+test("a ring event accepts the optional tails, failed and stale flags", () => {
+  const base = wellFormedEvents.ring;
+  // Without tails/failed/stale it is valid (the minimal report).
+  assert.equal(protocol.isValidEvent(base), true);
+  // With tails.
+  assert.equal(protocol.isValidEvent({
+    ...base,
+    tails: [{ seq: 16, sentAt: 1700000000000, seenAt: 1700000000002 }],
+  }), true);
+  // With failed and stale.
+  assert.equal(protocol.isValidEvent({ ...base, failed: true, stale: true }), true);
+  // A failed event must still carry integer counters, not omit them (W5).
+  assert.equal(protocol.isValidEvent({
+    type: "ring", epoch: 1, seq: 2, advances: 5, failed: true,
+  }), false);
+  // A malformed tail is refused.
+  assert.equal(protocol.isValidEvent({ ...base, tails: [{ seq: 1 }] }), false);
+  assert.equal(protocol.isValidEvent({ ...base, tails: "nope" }), false);
+  // Non-integer counters are refused.
+  assert.equal(protocol.isValidEvent({ ...base, fill: 1.5 }), false);
+  assert.equal(protocol.isValidEvent({ ...base, failed: "yes" }), false);
+});
+
+test("the worker lifecycle messages validate the v3 shapes and audioAttached", () => {
   const wellFormed = {
     init: {
       type: "init", protocolVersion: protocol.PROTOCOL_VERSION,
@@ -129,7 +180,6 @@ test("the worker lifecycle messages validate all six shapes", () => {
       systems: { a78: { module: "a78.abc.mjs", wasm: "a78.abc.wasm" } },
     },
     ready: { type: "ready", protocolVersion: protocol.PROTOCOL_VERSION, ok: true },
-    tickDone: { type: "tickDone", epoch: 1, seq: 3, advances: 2, frames: 2, skipped: 0 },
     release: { type: "release", buffer: new ArrayBuffer(8) },
     shutdown: { type: "shutdown" },
     closed: { type: "closed" },
@@ -140,16 +190,24 @@ test("the worker lifecycle messages validate all six shapes", () => {
     assert.equal(protocol.isKnownCommand(message.type), false, message.type);
     assert.equal(protocol.isKnownEvent(message.type), false, message.type);
   }
-  // A failed init reply carries the protocol code; the acknowledgement carries seq.
+  // A failed init reply carries the protocol code.
   assert.equal(protocol.isValidWorkerMessage({
     type: "ready", protocolVersion: protocol.PROTOCOL_VERSION, ok: false, code: "protocol",
   }), true);
-  assert.equal(Number.isInteger(wellFormed.tickDone.seq), true);
 
-  // Rejected: a tickDone missing a counter, an unknown type, a bad release payload.
-  assert.equal(protocol.isValidWorkerMessage({
-    type: "tickDone", epoch: 1, seq: 3, advances: 2, frames: 2,
-  }), false);
+  // audioAttached is a reply, validated by id and ok.
+  assert.equal(protocol.isValidAudioAttached({ type: "audioAttached", id: 3, ok: true }), true);
+  assert.equal(protocol.isValidAudioAttached({ type: "audioAttached", id: 3, ok: false }), true);
+  assert.equal(protocol.isValidAudioAttached({ type: "audioAttached", id: -1, ok: true }), false);
+  assert.equal(protocol.isValidAudioAttached({ type: "audioAttached", id: 3, ok: "yes" }), false);
+  assert.equal(protocol.isValidAudioAttached({ type: "audioAttached", ok: true }), false);
+  assert.equal(protocol.isValidAudioAttached(null), false);
+  // It is not a worker lifecycle message, command or event.
+  assert.equal(protocol.isKnownWorkerMessage("audioAttached"), false);
+  assert.equal(protocol.isKnownCommand("audioAttached"), false);
+  assert.equal(protocol.isKnownEvent("audioAttached"), false);
+
+  // Rejected: an unknown type, a bad release payload, a truncated init.
   assert.equal(protocol.isValidWorkerMessage({ type: "nope" }), false);
   assert.equal(protocol.isValidWorkerMessage({ type: "release", buffer: new Uint8Array(4) }), false);
   assert.equal(protocol.isValidWorkerMessage({ type: "init", protocolVersion: 1 }), false);
@@ -164,7 +222,7 @@ test("an importMedia over the media cap is refused before the advance check", ()
   assert.equal(protocol.commandRejection(over, { mediaMaxBytes: cap }), "limit");
   assert.equal(protocol.isValidCommand(at, { mediaMaxBytes: cap }), true);
   assert.equal(protocol.isValidCommand(over, { mediaMaxBytes: cap }), false);
-  // Without the option the cap is not applied and the five controls are unchanged.
+  // Without the option the cap is not applied and the controls are unchanged.
   assert.equal(protocol.commandRejection(over), null);
   assert.equal(protocol.isValidCommand(over), true);
   // The cap is checked before the advance rule: an oversized post-advance import
@@ -175,27 +233,29 @@ test("an importMedia over the media cap is refused before the advance check", ()
 test("an unknown message type is refused as protocol", () => {
   assert.equal(protocol.isKnownCommand("nope"), false);
   assert.equal(protocol.isKnownCommand("load"), true);
-  assert.equal(protocol.isValidCommand({ ...wellFormedCommands.tick, type: "nope" }), false);
-  assert.equal(protocol.commandRejection({ ...wellFormedCommands.tick, type: "nope" }), "protocol");
+  assert.equal(protocol.isValidCommand({ ...wellFormedCommands.input, type: "nope" }), false);
+  assert.equal(protocol.commandRejection({ ...wellFormedCommands.input, type: "nope" }), "protocol");
 });
 
-test("an audio chunk of the wrong length is refused as protocol", () => {
-  assert.equal(protocol.isAudioChunkLength(800, 800), true);
-  assert.equal(protocol.isAudioChunkLength(799, 800), false);
-  assert.equal(protocol.isAudioChunkLength(801, 800), false);
-  assert.equal(protocol.isAudioChunkLength(800, -2), false);
-  assert.equal(protocol.audioRejection(800, 800), null);
-  assert.equal(protocol.audioRejection(799, 800), "protocol");
-  assert.equal(protocol.audioRejection(800, -2), "protocol");
+test("an outbound audio chunk outside 1-192 samples is refused as protocol (N4)", () => {
+  assert.equal(protocol.AUDIO_CHUNK_MAX, 192);
+  assert.equal(protocol.audioRejection(new Int16Array(0)), "protocol");
+  assert.equal(protocol.audioRejection(new Int16Array(1)), null);
+  assert.equal(protocol.audioRejection(new Int16Array(192)), null);
+  assert.equal(protocol.audioRejection(new Int16Array(193)), "protocol");
+  assert.equal(protocol.audioRejection(new Int16Array(800)), "protocol");
+  // Only signed 16-bit mono samples are a chunk.
+  assert.equal(protocol.audioRejection(new Uint8Array(192)), "protocol");
+  assert.equal(protocol.audioRejection(null), "protocol");
 });
 
 test("validators reject malformed ids, epochs, payloads and advances", () => {
   assert.equal(protocol.isIntegerId(-1), false);
   assert.equal(protocol.isIntegerId(1.5), false);
   assert.equal(protocol.isIntegerEpoch(1.5), false);
-  assert.equal(protocol.isValidCommand({ ...wellFormedCommands.tick, id: -1 }), false);
-  assert.equal(protocol.isValidCommand({ ...wellFormedCommands.tick, epoch: 1.5 }), false);
-  assert.equal(protocol.commandRejection({ ...wellFormedCommands.tick, id: -1 }), "protocol");
+  assert.equal(protocol.isValidCommand({ ...wellFormedCommands.input, id: -1 }), false);
+  assert.equal(protocol.isValidCommand({ ...wellFormedCommands.input, epoch: 1.5 }), false);
+  assert.equal(protocol.commandRejection({ ...wellFormedCommands.input, id: -1 }), "protocol");
   assert.equal(protocol.isValidCommand({ ...wellFormedCommands.load, bytes: [1, 2, 3] }), false);
   assert.equal(protocol.commandRejection({ ...wellFormedCommands.load, bytes: [1, 2, 3] }), "protocol");
   assert.equal(protocol.canImportMedia(-1), false);
