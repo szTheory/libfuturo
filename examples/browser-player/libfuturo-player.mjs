@@ -1611,6 +1611,9 @@ export function createPlayer(canvas, {
     const mine = ++generation;
     newestLoad = mine;
     const current = () => !destroyed && mine === generation;
+    // Whether this load installed a save session. A host callback that throws
+    // from the success tail must not disable it (WR-03).
+    let installed = false;
     // Finish the previous game while its core is still alive. The write runs
     // while the rest of the load proceeds, and is awaited before the next
     // session takes the save lock.
@@ -1810,7 +1813,9 @@ export function createPlayer(canvas, {
       let contentSha256 = null;
       try {
         contentSha256 = await saveRules.sha256Hex(bytes);
-        await decideSave({ contentSha256, system: systemName, mine, media: reply.media });
+        installed = (await decideSave({
+          contentSha256, system: systemName, mine, media: reply.media,
+        })) !== null;
       } catch {
         saveState = "unavailable";
         saveStatus = "error";
@@ -1848,7 +1853,9 @@ export function createPlayer(canvas, {
       // session, so only a load that still owns the generation finishes it.
       if (mine === generation) {
         await finishing.catch(() => {});
-        finishSaveSession();
+        // A host callback (onState) that throws from the success tail must not
+        // disable the session this load already installed (WR-03).
+        if (!installed) finishSaveSession();
       }
       throw error;
     }

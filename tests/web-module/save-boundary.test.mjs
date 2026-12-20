@@ -685,6 +685,25 @@ test("a worker failure during a load releases the previous save lock (WR-02)", a
   player.destroy();
 });
 
+test("an onState that throws on playing leaves the installed session exportable (WR-03)", async () => {
+  let releases = 0;
+  const { player } = openPlayer({
+    onState: state => {
+      if (state.state === "playing") throw new Error("host bug");
+    },
+    saveLock: async () => ({ release() { releases += 1; } }),
+  });
+  globalThis.fakeCore.media = savedBytes(A78_EXTENT, 1);
+
+  await assert.rejects(player.load(cartridge()), /host bug/);
+  await settle();
+
+  assert.equal(player.exportSave().ok, true,
+    "the host throw disabled the session the load installed");
+  assert.equal(releases, 0, "the host throw released the installed session's lock");
+  player.destroy();
+});
+
 // The host-level cases drive the worker factory directly: the adapter always
 // posts `advances: 0`, so only the factory's own host state can refuse an import
 // after play has started.
