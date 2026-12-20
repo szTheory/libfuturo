@@ -72,14 +72,36 @@ export function stats(values) {
 // `active` and `refocused`; the same rule Phase 17 used for the app path.
 const inFront = press => press.active && !press.refocused;
 
-/** The key-to-capture sample from one probe JSON, with exclusions. */
-export function analyzeProbe(probe) {
+// The Phase 17 browser rule (measure.mjs:pageConfirms): the page itself is the
+// stronger witness, because a browser window can lose the Accessibility
+// frontmost flag while still receiving the posted key. Map the probe's mach
+// clock to the page's performance clock through `timeOrigin`.
+function pageConfirms(probe, page, pageTimeOrigin) {
+  const clock = probe?.clock;
+  const epoch = value => clock.epoch_ms + (value - clock.mach_ms) - pageTimeOrigin;
+  return press => {
+    const t0 = epoch(press.t0);
+    const key = (page.keys ?? []).find(entry => entry.at >= t0 - 2 && entry.at <= t0 + 300);
+    if (!key) return false;
+    const paint = (page.paints ?? []).find(entry => entry.code === key.code && entry.at >= key.at);
+    if (!paint || press.display === undefined) return true;
+    return epoch(press.display) >= paint.at - 1;
+  };
+}
+
+/** The key-to-capture sample from one probe JSON, with exclusions. When a page
+ * log and its `timeOrigin` are supplied, use the Phase 17 browser confirmation;
+ * otherwise fall back to the in-front rule. */
+export function analyzeProbe(probe, { page, pageTimeOrigin } = {}) {
   const presses = Array.isArray(probe?.presses) ? probe.presses : [];
-  const valid = presses.filter(press => inFront(press) && press.display !== undefined);
+  const counts = page && Number.isFinite(pageTimeOrigin)
+    ? pageConfirms(probe, page, pageTimeOrigin)
+    : inFront;
+  const valid = presses.filter(press => counts(press) && press.display !== undefined);
   return {
     presses: presses.length,
-    excluded: presses.filter(press => !inFront(press)).length,
-    no_response_within_600ms: presses.filter(press => inFront(press) && press.display === undefined).length,
+    excluded: presses.filter(press => !counts(press)).length,
+    no_response_within_600ms: presses.filter(press => counts(press) && press.display === undefined).length,
     key_to_capture_ms: stats(valid.map(press => press.display - press.t0)),
   };
 }
@@ -107,7 +129,7 @@ export function pageInternal(pageLog) {
  * Writes `key-picture.json` under `dir` and returns the result.
  */
 export async function captureKeyPicture({
-  chromePid, dir, trials = 40, seconds = 35, rate = 60, seed, workerState,
+  chromePid, dir, trials = 40, seconds = 35, rate = 60, seed, workerState, readPage,
 }) {
   const probe = buildProbe();
   const screen = await runProbe(probe, [
@@ -116,7 +138,12 @@ export async function captureKeyPicture({
     "--warmup-ms", "6000",
   ], join(dir, "spike-screen.json"));
 
-  const analysis = analyzeProbe(screen);
+  // The page log arrives after the capture; read it once the probe is done and
+  // use its own key/paint record as the Phase 17 browser confirmation.
+  const pageInfo = readPage ? await readPage() : null;
+  const analysis = analyzeProbe(screen, pageInfo
+    ? { page: pageInfo.page, pageTimeOrigin: pageInfo.pageTimeOrigin }
+    : {});
   const timing = analysis.key_to_capture_ms;
   const result = {
     rate,
@@ -136,16 +163,22 @@ export async function captureKeyPicture({
   result.baseline = result.comparison.baseline;
   writeFileSync(join(dir, "key-picture.json"), `${JSON.stringify(result, null, 2)}\n`);
 
-  // The runner writes browser-page.json after the capture; if it is already
-  // present, attach the labelled page-internal component.
-  const pageFile = join(dir, "browser-page.json");
-  if (existsSync(pageFile)) {
-    try {
-      result.pageInternal = pageInternal(JSON.parse(readFileSync(pageFile, "utf8")));
-      writeFileSync(join(dir, "key-picture.json"), `${JSON.stringify(result, null, 2)}\n`);
-    } catch {
-      // A malformed page log must not hide the full-capture result.
+  // Attach the labelled page-internal component. The page log is either the
+  // one just read for confirmation or a browser-page.json already on disk.
+  let pageLog = pageInfo?.page ?? null;
+  if (!pageLog) {
+    const pageFile = join(dir, "browser-page.json");
+    if (existsSync(pageFile)) {
+      try {
+        pageLog = JSON.parse(readFileSync(pageFile, "utf8"));
+      } catch {
+        // A malformed page log must not hide the full-capture result.
+      }
     }
+  }
+  if (pageLog) {
+    result.pageInternal = pageInternal(pageLog);
+    writeFileSync(join(dir, "key-picture.json"), `${JSON.stringify(result, null, 2)}\n`);
   }
   return result;
 }

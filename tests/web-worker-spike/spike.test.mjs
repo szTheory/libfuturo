@@ -246,6 +246,27 @@ test("analyzeProbe yields n, median and p95 from the full capture", () => {
   assert.equal(analysis.key_to_capture_ms.max, 60);
 });
 
+test("analyzeProbe uses the page key/paint record when supplied", () => {
+  const probe = {
+    clock: { mach_ms: 1000, epoch_ms: 1_000_000 },
+    presses: [
+      { t0: 1010, display: 1060, active: false, refocused: true },
+      { t0: 2010, display: 2020, active: false, refocused: true },
+    ],
+  };
+  const page = {
+    timeOrigin: 990_000,
+    keys: [{ code: "ArrowLeft", at: 10_012 }, { code: "ArrowRight", at: 20_012 }],
+    paints: [{ code: "ArrowLeft", at: 10_030 }, { code: "ArrowRight", at: 20_040 }],
+  };
+  // Press 1: capture at 10_060 followed the paint at 10_030, so it counts.
+  // Press 2: capture at 20_020 came before the paint at 20_040, so it does not.
+  const analysis = analyzeProbe(probe, { page, pageTimeOrigin: page.timeOrigin });
+  assert.equal(analysis.excluded, 1);
+  assert.equal(analysis.key_to_capture_ms.n, 1);
+  assert.equal(analysis.key_to_capture_ms.median, 50);
+});
+
 test("an empty probe result has n 0 and fails the comparison", () => {
   const analysis = analyzeProbe({ presses: [] });
   assert.equal(analysis.key_to_capture_ms.n, 0);

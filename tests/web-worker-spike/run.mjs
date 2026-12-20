@@ -359,6 +359,7 @@ async function runGate(options) {
   const gateFailures = [];
   let consoleErrors = [];
   let keyPicture;
+  let rawKeyPicture = null;
   let crossOriginIsolated = false;
   let chromeVersion = "";
   let chrome;
@@ -464,9 +465,18 @@ async function runGate(options) {
         if (before.done) gateFailures.push("key-picture-worker-stopped");
       } else {
         try {
-          const { captureKeyPicture, pageInternal } = await import("./key-picture.mjs");
+          const { captureKeyPicture } = await import("./key-picture.mjs");
+          // The page log is read after the probe so its key/paint record can
+          // confirm the presses (the Phase 17 browser rule); it is also the
+          // labelled page-internal component.
           const captured = await captureKeyPicture({
             chromePid: chrome.pid, dir, rate: 60, seed, workerState: "producing",
+            readPage: async () => {
+              const pageLog = await page.evaluate(
+                "({ timeOrigin: performance.timeOrigin, keys: window.__spike.keys, paints: window.__spike.paints })");
+              await writeRecord(join(dir, "browser-page.json"), pageLog);
+              return { page: pageLog, pageTimeOrigin: pageLog.timeOrigin };
+            },
           });
           const after = await page.evaluate(`(() => {
             const s = window.__spike;
@@ -477,12 +487,17 @@ async function runGate(options) {
             captured.workerState = "stopped";
             captured.comparison = compareKeyPicture(captured);
           }
-          const pageLog = await page.evaluate(
-            "({ keys: window.__spike.keys, paints: window.__spike.paints })");
-          await writeRecord(join(dir, "browser-page.json"), pageLog);
-          captured.pageInternal = pageInternal(pageLog);
           await writeRecord(join(dir, "key-picture.json"), captured);
-          keyPicture = captured;
+          if (captured.n === 0) {
+            // A requested capture that produced no accepted result is the
+            // plan's null/no-result case, never a scoped pass. Keep the raw
+            // file for diagnosis and record the missing capture.
+            rawKeyPicture = captured;
+            keyPicture = null;
+            gateFailures.push("key-picture-no-accepted-presses");
+          } else {
+            keyPicture = captured;
+          }
         } catch (error) {
           keyPicture = null;
           pageErrors.push(`key-picture: ${error instanceof Error ? error.message : error}`);
@@ -550,6 +565,7 @@ async function runGate(options) {
         ringMedianMs: row.ringMedianMs, tail: row.tail, model: row.model,
       })),
       keyPicture: keyPicture === undefined ? null : keyPicture,
+      keyPictureRaw: rawKeyPicture,
     };
 
     await writeRecord(join(dir, "gate.json"), evidence);
