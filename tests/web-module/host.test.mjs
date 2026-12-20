@@ -254,7 +254,8 @@ test("a superseded load never installs a core or clobbers the live pacer", async
   // The second load wins while the first is still waiting on its worklet.
   const second = await load(host, cartridge(2));
   assert.equal(second.ok, true);
-  assert.equal(second.epoch, 2);
+  // Epoch is assigned per successful load, so the first winner is epoch 1.
+  assert.equal(second.epoch, 1);
   assert.deepEqual(fake.loads, [2], "only the winning cartridge was inserted");
 
   // The live pacer and advance counter belong to the winning load.
@@ -400,6 +401,41 @@ test("an oversized load is refused with limit before a module is created", async
   assert.deepEqual(reply, { ok: false, code: "limit", detail: "the file is too large" });
   assert.equal(fake.created ?? 0, 0, "the limit is checked before loadGlue or _malloc");
   assert.deepEqual(fake.loads, []);
+  host.close();
+});
+
+test("the epoch is published per successful load and tags every event and reply", async () => {
+  const { host, events } = openHost();
+  const first = await load(host);
+  assert.equal(first.epoch, 1);
+  tick(host, 0, 0, false);
+  assert.equal(framesOf(events).at(-1).epoch, 1, "the frame carries the load epoch");
+
+  // An oversized attempt is refused before it can touch the live core; it must
+  // not publish or consume an epoch (WR-05).
+  const refused = await host.load(new Uint8Array(SYSTEMS.a78.maxBytes + 1), {
+    system: descriptor(), region: "ntsc", attached: false, ready: Promise.resolve(),
+  });
+  assert.equal(refused.ok, false);
+  assert.equal(Object.hasOwn(refused, "epoch"), false, "a failed load has no epoch");
+  tick(host, FRAME_MS, 0, false);
+  assert.equal(framesOf(events).at(-1).epoch, 1, "the live epoch is unchanged");
+
+  // Both media replies carry the live epoch.
+  const copied = host.copyMedia({ mode: "exact" });
+  assert.equal(copied.epoch, 1);
+  const imported = host.importMedia(new Uint8Array(4));
+  assert.equal(imported.epoch, 1);
+
+  // A second successful load publishes the next epoch; the first reply is now
+  // stale and the drop predicate rejects it.
+  const second = await load(host, cartridge(2));
+  assert.equal(second.epoch, 2);
+  assert.equal(protocol.isCurrentEpoch(copied.epoch, second.epoch), false,
+    "the stale reply is dropped");
+  const fresh = host.copyMedia({ mode: "exact" });
+  assert.equal(fresh.epoch, 2);
+  assert.equal(protocol.isCurrentEpoch(fresh.epoch, second.epoch), true);
   host.close();
 });
 

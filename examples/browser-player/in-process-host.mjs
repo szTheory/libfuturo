@@ -5,6 +5,9 @@
 // protocol and loadGlue.
 export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }) {
   let epoch = 0;
+  // Every load attempt gets a token so a newer attempt supersedes an older one;
+  // `epoch` is published only when an attempt succeeds (D-08, WR-05).
+  let sequence = 0;
   let seq = 0;
   let advances = 0;
   let core = null;
@@ -121,7 +124,7 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
   async function load(bytes, options = {}) {
     const { system: descriptor, region, attached, ready } = options;
     if (closed) return { ok: false, code: "stopped", detail: "closed" };
-    const mine = ++epoch;
+    const mine = ++sequence;
     if (!(bytes instanceof Uint8Array) || !descriptor) {
       return { ok: false, code: "failed", detail: "startup", status: -1 };
     }
@@ -137,7 +140,7 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     }
     // Today's worklet load sits between the glue import and the core create.
     await ready;
-    if (mine !== epoch) return { ok: false, code: "stopped", detail: "superseded" };
+    if (mine !== sequence) return { ok: false, code: "stopped", detail: "superseded" };
 
     let status;
     try {
@@ -172,6 +175,8 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     geometry = { width, height, parNum: num, parDen: den };
     const fps = { num: module._lfweb_fps_num(), den: module._lfweb_fps_den() };
     running = true;
+    // D-08: assign the epoch only once this attempt has installed its core.
+    epoch += 1;
     return { ok: true, epoch, system: descriptor.name, geometry, fps, provenance: readProvenance() };
   }
 
@@ -229,10 +234,10 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
   }
 
   function copyMedia() {
-    if (!core) return { ok: false, status: 2, code: "unsupported" };
+    if (!core) return { ok: false, status: 2, code: "unsupported", epoch };
     const status = core._lfweb_media_copy();
     if (status !== 0) {
-      return { ok: false, status, code: status === 2 ? "unsupported" : "limit" };
+      return { ok: false, status, code: status === 2 ? "unsupported" : "limit", epoch };
     }
     const extent = core._lfweb_media_extent();
     const pointer = core._lfweb_media();
@@ -246,12 +251,13 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
       identity: bridgeText("_lfweb_media_identity"),
       generation: core._lfweb_media_generation(),
       copiedAt: Date.now(),
+      epoch,
     };
   }
 
   function importMedia(bytes) {
     if (!core || !(bytes instanceof Uint8Array)) {
-      return { ok: false, status: 1, code: "failed" };
+      return { ok: false, status: 1, code: "failed", epoch };
     }
     const generation = core._lfweb_media_generation();
     if (!protocol.canImportMedia(advances)) {
@@ -261,14 +267,15 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
         generation,
         code: "refused",
         detail: "the game has already advanced",
+        epoch,
       };
     }
     const pointer = core._malloc(bytes.length || 1);
-    if (!pointer) return { ok: false, status: 1, generation, code: "failed" };
+    if (!pointer) return { ok: false, status: 1, generation, code: "failed", epoch };
     try {
       core.HEAPU8.set(bytes, pointer); // re-read after _malloc: memory can grow
       const status = core._lfweb_media_import(pointer, bytes.length);
-      const reply = { ok: status === 0, status, generation: core._lfweb_media_generation() };
+      const reply = { ok: status === 0, status, generation: core._lfweb_media_generation(), epoch };
       if (status !== 0) {
         reply.code = "refused";
         reply.detail = "the media import was refused";
@@ -295,6 +302,8 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     }
     core = null;
     corePromises.clear();
+    // Invalidate the published epoch and any in-flight load attempt.
+    sequence += 1;
     epoch += 1;
     loadedName = null;
     system = null;
