@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Speed of the frame pacer against simulated, uneven display timestamps.
+// Speed, gap and cap of the timer pacer against simulated worker-clock
+// timestamps. The display-lock suite is retired: the pacer accumulates elapsed
+// time, so a fixed 4 ms deadline cadence is its natural harness (P2).
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -17,6 +19,9 @@ function run(pacer, times) {
 const total = calls => calls.reduce((sum, { frames }) => sum + frames, 0);
 const elapsed = times => times.at(-1).now - times[0].now;
 
+// A 4 ms deadline cadence is 250 wakeups a second, the worker's producer tick.
+const DEADLINE_HZ = 250;
+
 for (const [system, fps] of [["7800", FPS_7800], ["NES", FPS_NES]]) {
   for (const hz of REFRESH_RATES) {
     test(`${system} keeps its speed at ${hz} Hz with jitter and missed refreshes`, () => {
@@ -29,49 +34,30 @@ for (const [system, fps] of [["7800", FPS_7800], ["NES", FPS_NES]]) {
   }
 }
 
-// NES at 59.94 Hz is 0.26% off, too near the lock limit to promise this.
-for (const [system, fps, hz] of [
-  ["7800", FPS_7800, 60], ["7800", FPS_7800, 59.94], ["NES", FPS_NES, 60],
-]) {
-  test(`${system} at ${hz} Hz gives one frame for each undisturbed refresh`, () => {
-    for (const seed of [3, 7, 11, 1234]) {
-      const calls = run(createPacer(fps), timestamps(hz, SECONDS, { seed }));
-      const uneven = calls.filter(({ frames, missed }) => !missed && frames !== 1);
-      assert.equal(uneven.length, 0, `seed ${seed}: ${uneven.length} uneven callbacks`);
-    }
+// P2: a 4 ms deadline cadence with +-1 ms jitter and occasional missed wakes.
+// This replaces the retired display-lock assertions: production no longer tracks
+// the refresh rate, it tracks elapsed worker time.
+for (const [system, fps] of [["7800", FPS_7800], ["NES", FPS_NES]]) {
+  test(`${system} keeps its speed on a jittered 4 ms deadline cadence (P2)`, () => {
+    const times = timestamps(DEADLINE_HZ, SECONDS, { jitterMs: 1, missEvery: 97, seed: 7 });
+    const calls = run(createPacer(fps), times);
+    assert.ok(speedError(total(calls), fps, elapsed(times)) <= 0.005,
+      `${total(calls)} frames in ${elapsed(times)} ms`);
+    assert.ok(calls.every(({ frames }) => frames <= 4), "no wake exceeds the cap");
   });
 }
 
-// Locked, every refresh is exactly one frame for as long as it runs. Elapsed
-// time accumulation would drop or double one within these two minutes.
-for (const [system, fps, hz] of [
-  ["7800", FPS_7800, 60], ["7800", FPS_7800, 59.94], ["NES", FPS_NES, 60],
-]) {
-  test(`${system} locks one frame to each refresh at ${hz} Hz`, () => {
-    for (const seed of [3, 7, 11, 1234]) {
-      const calls = run(createPacer(fps), timestamps(hz, 120, { seed, missEvery: 0 }));
-      assert.equal(total(calls.slice(300)), calls.length - 300, `seed ${seed}`);
-    }
-  });
-}
+// N6: a gap over 100 ms starts again with exactly one frame; a 99 ms gap is
+// accumulated like any other interval and is capped, not reset.
+test("a gap over 100 ms yields one frame and 99 ms accumulates normally (N6)", () => {
+  const pacer = createPacer(FPS_7800);
+  assert.equal(pacer.framesDue(0), 1);
+  assert.equal(pacer.framesDue(99), 4, "99 ms accumulates and is capped, not reset");
+  assert.equal(pacer.framesDue(200), 1, "101 ms is a stall: exactly one frame");
 
-// Further off than the lock allows, the console's own speed is kept.
-for (const hz of [59.7, 60.25]) {
-  test(`${hz} Hz is not locked, so the speed stays within 0.1%`, () => {
-    for (const seed of [3, 7, 11, 1234]) {
-      const times = timestamps(hz, 120, { seed });
-      const calls = run(createPacer(FPS_7800), times);
-      assert.ok(speedError(total(calls), FPS_7800, elapsed(times)) <= 0.001, `seed ${seed}`);
-    }
-  });
-}
-
-test("120 Hz gives one frame for two refreshes, without 0 and 2 patterns", () => {
-  const all = run(createPacer(FPS_7800), timestamps(120, SECONDS, { missEvery: 0 }));
-  assert.ok(all.every(({ frames }) => frames === 0 || frames === 1));
-  // Settled within 1 s: the warm-up, then the lock holding its verdict.
-  const calls = all.slice(120);
-  assert.ok(calls.every(({ frames }, at) => at === 0 || frames !== calls[at - 1].frames));
+  const fresh = createPacer(FPS_7800);
+  assert.equal(fresh.framesDue(1000), 1);
+  assert.equal(fresh.framesDue(1099), 4, "a 99 ms gap after a reset also accumulates");
 });
 
 test("a gap over 100 ms or reset() yields one frame, not a burst", () => {
@@ -84,7 +70,8 @@ test("a gap over 100 ms or reset() yields one frame, not a burst", () => {
   assert.equal(pacer.framesDue(9050), 1);
 });
 
-test("no call returns more than 4 and the excess is dropped", () => {
+// N7: the excess above the cap is dropped, never carried into the next call.
+test("no call returns more than 4 and the excess is dropped (N7)", () => {
   const pacer = createPacer(FPS_7800);
   pacer.framesDue(0);
   assert.equal(pacer.framesDue(99), 4);
