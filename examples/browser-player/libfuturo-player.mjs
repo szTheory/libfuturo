@@ -485,6 +485,20 @@ export function createPlayer(canvas, {
     audio.context.resume().then(settled, settled);
   }
 
+  // The whole device recovery (D-08): an output change or an unexpected context
+  // suspension while playing flushes the ring and, when the context is not
+  // running, resumes it. The flush resets the ring's fill and primed without
+  // touching its underrun/drop counters, so the silent re-prime cannot be
+  // counted as an underrun and no stale sample is replayed as a pop. A resume
+  // that cannot complete leaves the existing blocked() predicate to surface the
+  // page's "Turn on sound" control after AUDIO_WAKE_MS. It never calls
+  // flushSave(), never touches the save session and never attaches audio again.
+  function audioPathChanged() {
+    if (destroyed || state !== "playing") return;
+    flush();
+    if (audio && audio.context.state !== "running") wake();
+  }
+
   // Bounds an await so a wedged worker cannot hang teardown (D-05). A non-promise
   // is accepted: destroy can run during a load, where there is no host and the
   // value is null. The promise arm catches its own rejection — the race loser is
@@ -527,6 +541,10 @@ export function createPlayer(canvas, {
           if (destroyed) return;
           // Nothing queued before a pause or a block should play after it.
           if (context.state === "running") flush();
+          // An unexpected suspension or interruption while playing is a
+          // device-path change, not a pause the player chose: flush and resume,
+          // or let blocked() surface the sound control (D-08).
+          else if (state === "playing") audioPathChanged();
           emit();
         };
         opened.ready = context.audioWorklet
@@ -868,6 +886,10 @@ export function createPlayer(canvas, {
   const onBlur = () => { keys.clear(); blurred = true; presence(); };
   const onFocus = () => { blurred = false; presence(); };
   const onPageHide = () => { void flushSave(); }; // best effort, never the only save
+  // The device list is optional (some hosts and the fake page omit it): resolve
+  // it once at construction, and a device change only runs the guarded recovery.
+  let mediaDevices = null;
+  const onDeviceChange = () => audioPathChanged();
   // Keys are read from the canvas only, so the page keeps the rest; Tab is not
   // mapped, so it still leaves the canvas.
   const mapped = code => Object.values(SYSTEMS).some(system => code in system.keys);
@@ -927,6 +949,16 @@ export function createPlayer(canvas, {
   window.addEventListener("focus", onFocus);
   window.addEventListener("pagehide", onPageHide);
   document.addEventListener("visibilitychange", presence);
+  // A device change is detected only when the optional API is present; every
+  // access and the registration itself are guarded (D-08, T-23-05).
+  try { mediaDevices = globalThis.navigator?.mediaDevices ?? null; } catch { mediaDevices = null; }
+  if (typeof mediaDevices?.addEventListener === "function") {
+    try {
+      mediaDevices.addEventListener("devicechange", onDeviceChange);
+    } catch {
+      mediaDevices = null;
+    }
+  }
 
   // ---- Saves -------------------------------------------------------------
 
@@ -1902,6 +1934,7 @@ export function createPlayer(canvas, {
     window.removeEventListener("focus", onFocus);
     window.removeEventListener("pagehide", onPageHide);
     document.removeEventListener("visibilitychange", presence);
+    try { mediaDevices?.removeEventListener("devicechange", onDeviceChange); } catch { /* already gone */ }
     observer?.disconnect();
     bodyObserver?.disconnect();
     ratioQuery?.removeEventListener("change", onRatio);

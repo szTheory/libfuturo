@@ -127,9 +127,14 @@ export function installPage({ audioAllowed = true } = {}) {
   // Counts navigator.getGamepads() calls: the pad is polled once per refresh
   // inside frame(), and never from the key handler (D-01, D-07).
   page.gamepadPolls = 0;
+  // A fake device list: only `devicechange` is modeled, so the guarded listener
+  // can be exercised and counted. No getUserMedia is provided (D-08).
+  const mediaDevices = new Target();
+  page.mediaDevices = mediaDevices;
   Object.defineProperty(globalThis, "navigator", {
     configurable: true,
     value: {
+      mediaDevices,
       getGamepads: () => {
         page.gamepadPolls += 1;
         return page.pads;
@@ -188,7 +193,9 @@ export function installPage({ audioAllowed = true } = {}) {
   page.show = () => { document.visibilityState = "visible"; document.dispatch("visibilitychange"); };
   page.blur = () => { page.focused = false; window.dispatch("blur"); };
   page.focus = () => { page.focused = true; window.dispatch("focus"); };
+  page.deviceChange = () => page.mediaDevices.dispatch("devicechange");
   page.listeners = () => window.count() + document.count() + page.canvas.count()
+    + page.mediaDevices.count()
     + [...window.media].reduce((sum, list) => sum + list.count(), 0);
   page.ratio = value => {
     window.devicePixelRatio = value;
