@@ -338,6 +338,34 @@ test("a live ring reaches the sink and a stale ring is dropped", async () => {
   assert.equal(ring.epoch, 1);
 });
 
+test("a ring carrying a valid frameTimes list is forwarded unchanged", async () => {
+  const { adapter, worker, events } = openRecording();
+  await ready(adapter, worker);
+  await load(adapter, worker);
+
+  const frameTimes = [
+    { at: 1234.5, advances: 4 },
+    { at: 1251.25, advances: 5 },
+  ];
+  worker.deliver({ ...liveRing, frameTimes });
+  const ring = events.filter(event => event.type === "ring").at(-1);
+  assert.deepEqual(ring.frameTimes, frameTimes, "the adapter altered the frame times");
+});
+
+test("a ring with a malformed frameTimes entry is dropped and never reaches the sink", async () => {
+  const { adapter, worker, events } = openRecording();
+  await ready(adapter, worker);
+  await load(adapter, worker);
+
+  const before = events.filter(event => event.type === "ring").length;
+  worker.deliver({ ...liveRing, frameTimes: [{ at: NaN, advances: 4 }] });
+  assert.equal(events.filter(event => event.type === "ring").length, before,
+    "a malformed frame time reached the sink");
+  // The adapter is still live after dropping the ring.
+  worker.deliver({ ...liveRing, frameTimes: [{ at: 1, advances: 1 }] });
+  assert.equal(events.filter(event => event.type === "ring").length, before + 1);
+});
+
 test("a stale report (stale: true) reaches the sink", async () => {
   const { adapter, worker, events } = openRecording();
   await ready(adapter, worker);

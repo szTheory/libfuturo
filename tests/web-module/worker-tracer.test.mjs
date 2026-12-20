@@ -437,6 +437,11 @@ test("worklet underruns and drops reach the ring event and the player state (P8)
   const port = page.nodes[0].port;
   assert.equal(typeof port.onmessage, "function", "the worker did not attach the port");
 
+  // Advance one refresh so the worker has at least one frame-time entry: the
+  // ring then carries the worker-clock emission into the player state (D-09, W2).
+  page.tick();
+  await settle();
+
   // A worklet report with non-zero counters: the worker forwards it and the
   // player exposes it in state, never through the transferred port.
   port.onmessage({ data: ringReport({ fill: 900, underruns: 2, drops: 3 }) });
@@ -446,6 +451,16 @@ test("worklet underruns and drops reach the ring event and the player state (P8)
   assert.equal(last().ring?.fill, 900, "the fill did not reach the player state");
   assert.equal(last().ring?.underruns, 2, "the underruns did not reach the player state");
   assert.equal(last().ring?.drops, 3, "the drops did not reach the player state");
+  // The player's lastRing rebuild copies the frame times, so the page mirror
+  // carries them with no new hook.
+  const frameTimes = last().ring?.frameTimes;
+  assert.ok(Array.isArray(frameTimes) && frameTimes.length > 0,
+    "no frame times reached the player state");
+  const entry = frameTimes.at(-1);
+  assert.ok(Number.isFinite(entry.at), "the last frame time has no finite worker clock");
+  assert.equal(Number.isInteger(entry.advances), true, "the advance count is not an integer");
+  assert.equal(entry.advances, last().ring.advances,
+    "the last frame time does not match the ring's cumulative advances");
   player.destroy();
   await settle();
 });
