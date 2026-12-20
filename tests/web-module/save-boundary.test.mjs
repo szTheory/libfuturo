@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { createWorkerCore } from "../../examples/browser-player/core-worker.mjs";
 import * as protocol from "../../examples/browser-player/core-protocol.mjs";
@@ -425,6 +426,80 @@ test("destroy during a save copy does not race the final write", async () => {
   await settle();
 
   assert.equal(store.writes.length, 1, "the destroy copy raced the flush write");
+  assert.equal(store.writes[0].record.payloadDigest, sha256(changed));
+});
+
+test("destroy returns now and commits the mirror when the final copy never replies", async () => {
+  let releases = 0;
+  const { page, store, player } = openPlayer({
+    saveLock: async () => ({ release() { releases += 1; } }),
+  });
+  globalThis.fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+  await settle();
+
+  // Change the core's media and tick so the mirror holds the changed bytes.
+  const changed = savedBytes(A78_EXTENT, 2);
+  globalThis.fakeCore.media = changed;
+  globalThis.fakeCore.generation = 1;
+  page.tick();
+  await settle();
+
+  // Drop the final copy reply: the exact copy never arrives (N3).
+  const worker = lastWorker;
+  let copyId = null;
+  const post = worker.postMessage;
+  worker.postMessage = (message, transfer) => {
+    if (message.type === "copyMedia") copyId = message.id;
+    return post(message, transfer);
+  };
+  const onmessage = worker.onmessage;
+  worker.onmessage = event => {
+    if (copyId !== null && event.data?.id === copyId) return;
+    return onmessage(event);
+  };
+
+  const returned = player.destroy();
+  assert.equal(returned, undefined, "destroy returned a value");
+  assert.equal(page.requests.size, 0, "destroy left a frame loop scheduled");
+
+  await settle();
+  assert.equal(worker.terminations, 0, "the window closed before FINAL_COPY_MS");
+
+  await delay(400);
+  assert.equal(worker.terminations, 1, "terminate was not called once the window closed");
+  assert.equal(releases, 1, "the lock was not released once");
+  assert.equal(store.writes.length, 1, "the mirror was not committed on the copy timeout");
+  assert.equal(store.writes[0].record.payloadDigest, sha256(changed));
+  assert.equal(page.contexts[0].state, "closed", "the audio context was not closed");
+});
+
+test("a worker that never answers shutdown is terminated within FINAL_COPY_MS", async () => {
+  let releases = 0;
+  const { page, store, player } = openPlayer({
+    saveLock: async () => ({ release() { releases += 1; } }),
+  });
+  globalThis.fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+  await settle();
+
+  const changed = savedBytes(A78_EXTENT, 2);
+  globalThis.fakeCore.media = changed;
+  globalThis.fakeCore.generation = 1;
+  page.tick();
+  await settle();
+
+  // The copy replies normally; shutdown hangs forever.
+  lastAdapter.shutdown = () => new Promise(() => {});
+
+  player.destroy();
+  await settle();
+  assert.equal(lastWorker.terminations, 0, "the window closed before FINAL_COPY_MS");
+
+  await delay(400);
+  assert.equal(lastWorker.terminations, 1, "terminate was not called once shutdown timed out");
+  assert.equal(releases, 1, "the lock was not released once");
+  assert.equal(store.writes.length, 1, "the final write did not land");
   assert.equal(store.writes[0].record.payloadDigest, sha256(changed));
 });
 

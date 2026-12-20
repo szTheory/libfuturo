@@ -7,6 +7,9 @@
 const AUDIO_RATE = 48000; // both supported cores produce 48 kHz mono
 const MODULE_VERSION = "0.5.0"; // the LibFuturo browser module, recorded as provenance
 const AUDIO_WAKE_MS = 250; // a resume() still pending after this has failed
+// The teardown bound for the final exact copy and shutdown: a wedged worker
+// cannot hang destroy() past this window (D-05).
+const FINAL_COPY_MS = 250;
 // Keyed by file extension. Bytes passed without a file are matched by magic.
 // A .bin is an Atari 7800 image with no 128-byte header, so it carries no
 // region or save-device declaration and the page asks for the region.
@@ -480,6 +483,18 @@ export function createPlayer(canvas, {
     clearTimeout(waking);
     waking = setTimeout(settled, AUDIO_WAKE_MS);
     audio.context.resume().then(settled, settled);
+  }
+
+  // Bounds an await so a wedged worker cannot hang teardown (D-05). A non-promise
+  // is accepted: destroy can run during a load, where there is no host and the
+  // value is null. The promise arm catches its own rejection — the race loser is
+  // rejected when terminate() settles the pending request — and the timer is
+  // cleared in finally so a winning copy leaves no pending timeout.
+  function bounded(promise, ms) {
+    let timer;
+    const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(null), ms); });
+    return Promise.race([Promise.resolve(promise).catch(() => null), timeout])
+      .finally(() => clearTimeout(timer));
   }
 
   // Relay a processor error to the worker, holding it while the adapter is still
@@ -1903,19 +1918,34 @@ export function createPlayer(canvas, {
     const session = save;
     // No autosave or state emit may write after this point.
     if (session) session.disabled = true;
-    // D-18: stop → final exact copy → release the lock → write → shutdown →
-    // terminate → close. The chain owns the nulling; destroy() returns now.
+    // D-18/D-05: stop → final exact copy (bounded at FINAL_COPY_MS) → release
+    // the lock → write → shutdown (bounded) → terminate → close, with terminate,
+    // close and the state nulling in a finally. The loss ceiling is at most one
+    // autosave interval (saveIntervalMs, default 1000 ms); the achieved bound is
+    // one completed production tick when the mirror is used and zero when the
+    // copy replies.
     const finishing = (async () => {
       let copied = null;
       if (session && session.key && activeHost) {
         try {
-          copied = await activeHost.copyMedia({ mode: "exact" });
+          copied = await bounded(activeHost.copyMedia({ mode: "exact" }), FINAL_COPY_MS);
         } catch {
           copied = null;
         }
       }
       // The lock goes before the instance is torn down; the write has its bytes.
       releaseSaveLock();
+      // A copy that did not reply in time still commits the current mirror,
+      // documented as at most one completed production tick stale (D-05).
+      if (!copied && session?.mirror) {
+        copied = {
+          status: 0,
+          bytes: session.mirror.bytes.slice(),
+          extent: session.mirror.extent,
+          identity: session.mirror.identity,
+          generation: session.mirror.generation,
+        };
+      }
       if (session && copied && copied.status === 0) {
         // A flush that started before destroy may still be writing. Let it land
         // first, so the final copy commits against the same revision instead of
@@ -1939,17 +1969,18 @@ export function createPlayer(canvas, {
         }
       }
       try {
-        await activeHost?.shutdown();
-      } catch {
-        // A failed shutdown never blocks teardown.
+        // A worker that never answers shutdown must not hang teardown; the same
+        // window bounds it, and terminate and close run in the finally (D-05).
+        if (activeHost) await bounded(activeHost.shutdown(), FINAL_COPY_MS);
+      } finally {
+        activeHost?.terminate();
+        activeHost?.close();
+        host = null;
+        pendingHost = null;
+        save = null;
+        cachedProvenance = null;
+        game = null;
       }
-      activeHost?.terminate();
-      activeHost?.close();
-      host = null;
-      pendingHost = null;
-      save = null;
-      cachedProvenance = null;
-      game = null;
     })();
     void finishing;
   }
