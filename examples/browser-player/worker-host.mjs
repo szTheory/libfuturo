@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: Apache-2.0
+// The main-thread worker adapter: creates the module Worker from the manifest
+// name, correlates request/response commands by integer id, enforces one tick in
+// flight, drops stale epochs and returns frame buffers. Imports nothing: the
+// protocol is injected and every URL arrives in the init payload, because the
+// release folder digest-renames every sibling.
+export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWorker }) {
+  // The only `new Worker` call site in the repository (D-02, D-24). A test
+  // injects a deterministic stand-in through `createWorker`.
+  const spawn = createWorker ?? (url => new Worker(url, { type: "module" }));
+
+  const pending = new Map();
+  let nextId = 1;
+  // The epoch the adapter considers live; a successful load reply advances it.
+  let liveEpoch = 0;
+  let tickPending = false;
+  let failed = false;
+  let closed = false;
+  let readySettled = false;
+  let readyOk = false;
+  let closedWaiter = null;
+  let eventSeq = 0;
+
+  let resolveReady;
+  let rejectReady;
+  const ready = new Promise((resolve, reject) => {
+    resolveReady = resolve;
+    rejectReady = reject;
+  });
+  // A caller that never awaits `ready` must not trip an unhandled rejection.
+  ready.catch(() => {});
+
+  const worker = spawn(workerUrl);
+  worker.onmessage = ({ data }) => receive(data);
+  worker.onerror = () => fail();
+  worker.onmessageerror = () => fail();
+  // Post the init payload as soon as the worker exists.
+  post(init, []);
+
+  function post(message, transfer) {
+    if (failed || closed) return;
+    try {
+      worker.postMessage(message, transfer ?? []);
+    } catch {
+      fail();
+    }
+  }
+
+  function forward(event) {
+    try {
+      onEvent(event);
+    } catch {
+      // A host sink must not break the pump.
+    }
+  }
+
+  function settlePending(value) {
+    for (const entry of pending.values()) entry.reject(value);
+    pending.clear();
+  }
+
+  // Fail closed (D-19): reject everything, emit one stopped event, terminate and
+  // never post again.
+  function fail() {
+    if (failed) return;
+    failed = true;
+    settlePending({ ok: false, code: "stopped" });
+    tickPending = false;
+    if (!readySettled) {
+      readySettled = true;
+      rejectReady({ ok: false, code: "protocol" });
+    }
+    if (closedWaiter) {
+      closedWaiter.reject({ ok: false, code: "stopped" });
+      closedWaiter = null;
+    }
+    forward({ type: "stopped", epoch: liveEpoch, seq: (eventSeq += 1), reason: "stopped" });
+    try {
+      worker.terminate();
+    } catch {
+      // Already gone.
+    }
+  }
+
+  function onReady(message) {
+    if (readySettled) return;
+    readySettled = true;
+    if (message.ok === true) {
+      readyOk = true;
+      resolveReady();
+      return;
+    }
+    const code = typeof message.code === "string" ? message.code : "protocol";
+    rejectReady({ ok: false, code });
+    settlePending({ ok: false, code });
+    failed = true;
+    try {
+      worker.terminate();
+    } catch {
+      // Already gone.
+    }
+  }
+
+  function onClosed() {
+    if (!closedWaiter) return;
+    const waiter = closedWaiter;
+    closedWaiter = null;
+    waiter.resolve({ ok: true });
+  }
+
+  function onTickDone(message) {
+    if (!protocol.isValidWorkerMessage(message)) return;
+    // Any well-formed acknowledgement clears the gate, whatever its epoch.
+    tickPending = false;
+    if (message.epoch === liveEpoch) forward(message);
+  }
+
+  function onReply(message) {
+    const entry = pending.get(message.id);
+    if (!entry) return; // an unknown id is dropped
+    pending.delete(message.id);
+    if (message.ok !== true) {
+      // A failed reply is resolved by id alone: the caller branches on the code.
+      entry.resolve(message);
+      return;
+    }
+    if (!Number.isInteger(message.epoch)) {
+      entry.reject({ ok: false, code: "protocol" });
+      return;
+    }
+    if (entry.type === "load") {
+      // The load reply is the one reply that establishes the epoch; it must move
+      // it forward, or it belongs to a superseded load (D-06).
+      if (message.epoch <= liveEpoch) {
+        entry.reject({ ok: false, code: "stopped" });
+        return;
+      }
+      liveEpoch = message.epoch;
+      entry.resolve(message);
+      return;
+    }
+    // A media reply must carry the live epoch; a stale one rejects, never hangs.
+    if (message.epoch !== liveEpoch) {
+      entry.reject({ ok: false, code: "stopped" });
+      return;
+    }
+    entry.resolve(message);
+  }
+
+  function onEventMessage(message) {
+    if (!protocol.isValidEvent(message)) return; // N4: a malformed event is dropped
+    if (message.type === "frame" && message.epoch !== liveEpoch) {
+      // Return a dropped frame's buffer exactly once, then drop the frame (P6).
+      post({ type: "release", buffer: message.pixels.buffer }, [message.pixels.buffer]);
+      return;
+    }
+    if (message.epoch !== liveEpoch) return; // a stale unsolicited event
+    // A live stopped event ends the loop; clear the gate before forwarding so a
+    // trap cannot leave a tick pending.
+    if (message.type === "stopped") tickPending = false;
+    forward(message);
+  }
+
+  function receive(message) {
+    if (!message || typeof message !== "object") return;
+    if (message.type === "ready") return onReady(message);
+    if (message.type === "closed") return onClosed();
+    if (message.type === "tickDone") return onTickDone(message);
+    if (message.id !== undefined) return onReply(message);
+    return onEventMessage(message);
+  }
+
+  function request(type, fields) {
+    if (failed || closed) return Promise.reject({ ok: false, code: "stopped" });
+    const id = nextId;
+    nextId += 1;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject, type });
+      post({ ...fields, id }, []);
+    });
+  }
+
+  // The player passes its descriptor; the worker looks the descriptor up by name
+  // in the init payload's systems table.
+  function load(bytes, { system, region, attached } = {}) {
+    const name = typeof system === "string" ? system : system?.name;
+    const maxBytes = system && Number.isInteger(system.maxBytes)
+      ? system.maxBytes
+      : protocol.MAX_BYTES?.[name];
+    // A new load supersedes every request still in flight and clears the gate.
+    settlePending({ ok: false, code: "stopped" });
+    tickPending = false;
+    return request("load", {
+      type: "load",
+      epoch: liveEpoch,
+      // Post the cartridge without transferring it: the player retains its copy
+      // for a NES reset or a region/SaveKey reload.
+      bytes,
+      maxBytes,
+      system: name,
+      region,
+      attached,
+    });
+  }
+
+  function tick(fields = {}) {
+    // One tick in flight; a refresh while one is outstanding is dropped.
+    if (failed || closed || !readyOk || tickPending) return;
+    tickPending = true;
+    post({ type: "tick", epoch: liveEpoch, ...fields }, []);
+  }
+
+  function copyMedia(options = {}) {
+    return request("copyMedia", {
+      type: "copyMedia",
+      epoch: liveEpoch,
+      mode: options.mode === "exact" ? "exact" : "mirror",
+    });
+  }
+
+  function importMedia(bytes) {
+    // Post the payload without transferring it: the player still owns the array.
+    return request("importMedia", {
+      type: "importMedia",
+      epoch: liveEpoch,
+      bytes,
+      advances: 0,
+    });
+  }
+
+  function stop() {
+    post({ type: "stop", epoch: liveEpoch }, []);
+  }
+
+  function release(buffer) {
+    post({ type: "release", buffer }, [buffer]);
+  }
+
+  function shutdown() {
+    if (failed || closed) return Promise.reject({ ok: false, code: "stopped" });
+    return new Promise((resolve, reject) => {
+      closedWaiter = { resolve, reject };
+      post({ type: "shutdown" }, []);
+    });
+  }
+
+  function terminate() {
+    failed = true;
+    settlePending({ ok: false, code: "stopped" });
+    tickPending = false;
+    if (closedWaiter) {
+      closedWaiter.reject({ ok: false, code: "stopped" });
+      closedWaiter = null;
+    }
+    try {
+      worker.terminate();
+    } catch {
+      // Already gone.
+    }
+  }
+
+  function close() {
+    closed = true;
+    settlePending({ ok: false, code: "stopped" });
+    tickPending = false;
+    if (closedWaiter) {
+      closedWaiter.reject({ ok: false, code: "stopped" });
+      closedWaiter = null;
+    }
+  }
+
+  return {
+    ready, load, tick, copyMedia, importMedia, stop, release,
+    shutdown, terminate, close,
+  };
+}
