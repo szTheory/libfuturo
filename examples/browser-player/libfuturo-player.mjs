@@ -507,11 +507,11 @@ export function createPlayer(canvas, {
     if (audio && audio.context.state !== "running") wake();
   }
 
-  // Bounds an await so a wedged worker cannot hang teardown (D-05). A non-promise
-  // is accepted: destroy can run during a load, where there is no host and the
-  // value is null. The promise arm catches its own rejection — the race loser is
-  // rejected when terminate() settles the pending request — and the timer is
-  // cleared in finally so a winning copy leaves no pending timeout.
+  // Bounds an await so a wedged worker cannot hang teardown (D-05).
+  // Promise.resolve normalizes the promise arm so its rejection can be caught;
+  // the race loser is rejected when terminate() settles the pending request,
+  // and the timer is cleared in finally so a winning copy leaves no pending
+  // timeout.
   function bounded(promise, ms) {
     let timer;
     const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(null), ms); });
@@ -547,13 +547,18 @@ export function createPlayer(canvas, {
         const opened = { context, gain, node: null, failed: false };
         context.onstatechange = () => {
           if (destroyed) return;
-          // Nothing queued before a pause or a block should play after it.
-          if (context.state === "running") flush();
-          // An unexpected suspension or interruption while playing is a
-          // device-path change, not a pause the player chose: flush and resume,
-          // or let blocked() surface the sound control (D-08).
-          else if (state === "playing") audioPathChanged();
-          emit();
+          try {
+            // Nothing queued before a pause or a block should play after it.
+            if (context.state === "running") flush();
+            // An unexpected suspension or interruption while playing is a
+            // device-path change, not a pause the player chose: flush and resume,
+            // or let blocked() surface the sound control (D-08).
+            else if (state === "playing") audioPathChanged();
+            emit();
+          } catch {
+            // A host callback (onState) or a device-path failure must not cross
+            // the context's own listener (IN-05).
+          }
         };
         opened.ready = context.audioWorklet
           .addModule(new URL(files?.audioWorklet ?? "audio-worklet.mjs", base).href)
@@ -908,7 +913,15 @@ export function createPlayer(canvas, {
   // The device list is optional (some hosts and the fake page omit it): resolve
   // it once at construction, and a device change only runs the guarded recovery.
   let mediaDevices = null;
-  const onDeviceChange = () => audioPathChanged();
+  // The listener itself is guarded too: a throw from the recovery must not
+  // cross the page's device-change event (T-23-05, IN-05).
+  const onDeviceChange = () => {
+    try {
+      audioPathChanged();
+    } catch {
+      // Nothing to recover; the next context change retries.
+    }
+  };
   // Keys are read from the canvas only, so the page keeps the rest; Tab is not
   // mapped, so it still leaves the canvas.
   const mapped = code => Object.values(SYSTEMS).some(system => code in system.keys);
@@ -1638,7 +1651,15 @@ export function createPlayer(canvas, {
       // non-superseded failure has current() true, so its error state is set
       // exactly as before (D-04).
       const reject = (code, detail) => {
-        if (current()) setState("error", { code, detail });
+        if (current()) {
+          // A failed load has no save verdict: the previous game's must not
+          // ride on the emitted error state (IN-03). The session itself is
+          // finished by the catch once the old game's drain has landed.
+          saveState = null;
+          saveStatus = "idle";
+          saveNotice = null;
+          setState("error", { code, detail });
+        }
         throw playerError(code, detail);
       };
       const raw = source instanceof Uint8Array;

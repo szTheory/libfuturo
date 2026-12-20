@@ -704,6 +704,23 @@ test("an onState that throws on playing leaves the installed session exportable 
   player.destroy();
 });
 
+test("a failed load reports no stale save verdict (IN-03)", async () => {
+  const states = [];
+  const { player } = openPlayer({ onState: state => states.push(state) });
+  globalThis.fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+  await settle();
+  assert.equal(states.at(-1).saveState, "fresh");
+
+  await assert.rejects(player.load(new Uint8Array([1, 2, 3])));
+  const error = states.at(-1);
+  assert.equal(error.state, "error");
+  assert.equal(error.saveState, null, "the failed load reported the previous save verdict");
+  assert.equal(error.saveStatus, "idle");
+  assert.equal(error.saveNotice, null);
+  player.destroy();
+});
+
 // The host-level cases drive the worker factory directly: the adapter always
 // posts `advances: 0`, so only the factory's own host state can refuse an import
 // after play has started.
