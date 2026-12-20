@@ -1165,6 +1165,8 @@ export function createPlayer(canvas, {
     saveKeyState = null;
     highScore = null;
     geometry = null;
+    // A failed load must not report the previous game's provenance (IN-04).
+    cachedProvenance = null;
     const reject = (code, detail) => {
       setState("error", { code, detail });
       throw playerError(code, detail);

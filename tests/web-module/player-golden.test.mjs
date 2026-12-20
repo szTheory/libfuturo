@@ -183,6 +183,35 @@ test("a 7800 Reset hold is spent per advance across a catch-up tick", async () =
   player.destroy();
 });
 
+test("a failed load reports empty provenance, not the previous game's", async () => {
+  const page = installPage();
+  const states = [];
+  const player = createPlayer(page.canvas, {
+    assetBase,
+    files: HOST_FILES,
+    saveStore: makeStore(),
+    saveLock: makeLock().request,
+    legacyIndexedDB: null,
+    saveIntervalMs: 100000,
+    onState: state => states.push(state),
+  });
+  await player.load(cartridge());
+  await settle();
+  const loaded = states.at(-1);
+  assert.equal(loaded.state, "playing");
+  assert.equal(loaded.provenance.coreId, "muhtari");
+
+  // A second load refused before a core is installed must report empty
+  // provenance instead of the first game's (IN-04).
+  await assert.rejects(() => player.load(null));
+  const failed = states.at(-1);
+  assert.equal(failed.state, "error");
+  assert.equal(failed.provenance.coreId, null);
+  assert.equal(failed.provenance.profileId, null);
+  assert.equal(failed.provenance.moduleVersion, loaded.provenance.moduleVersion);
+  player.destroy();
+});
+
 test("mirror and exact copies are equal in Phase 19 (staleness 0)", async () => {
   // The same button script the player sent, captured by the shared runner.
   const run = await runPlayerGolden({ files: HOST_FILES });

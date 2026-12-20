@@ -362,7 +362,7 @@ test("copyMedia keeps the unsupported and limit distinction and copies fresh byt
   assert.equal(mirror.extent, 34816);
   assert.equal(mirror.identity, "muhtari-battery-v1");
   assert.equal(mirror.generation, 0);
-  assert.equal(typeof mirror.copiedAt, "number");
+  assert.ok(!Object.hasOwn(mirror, "copiedAt"), "copiedAt stays internal to the save session");
   assert.deepEqual(mirror.bytes, fake.media, "the copy matches the live media");
 
   // A fresh copy, not a live view: changing it does not touch the core.
@@ -374,8 +374,9 @@ test("copyMedia keeps the unsupported and limit distinction and copies fresh byt
   host.close();
 });
 
-test("copyMedia maps a limit status to code limit", async () => {
-  for (const status of [3, 4]) {
+test("copyMedia maps bridge statuses to codes", async () => {
+  // 1 is LF_INVALID_ARGUMENT, not a size limit; 2 unsupported; 3/4 are limits.
+  for (const [status, code] of [[1, "failed"], [2, "unsupported"], [3, "limit"], [4, "limit"]]) {
     const { host } = openHost({
       wrap: module => new Proxy(module, {
         get(target, property) {
@@ -388,7 +389,7 @@ test("copyMedia maps a limit status to code limit", async () => {
     const reply = host.copyMedia({ mode: "exact" });
     assert.equal(reply.ok, false);
     assert.equal(reply.status, status);
-    assert.equal(reply.code, "limit");
+    assert.equal(reply.code, code, `status ${status}`);
     host.close();
   }
 });

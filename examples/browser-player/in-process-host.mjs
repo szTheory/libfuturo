@@ -12,12 +12,10 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
   let advances = 0;
   let core = null;
   let loadedName = null;
-  let system = null;
   let pacer = null;
   let geometry = null;
   let width = 0;
   let height = 0;
-  let running = false;
   let closed = false;
   // One module instance per system; a failed load forgets only that system.
   const corePromises = new Map();
@@ -104,7 +102,6 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     if (name !== null) corePromises.delete(name);
     loadedName = null;
     core = null;
-    running = false;
   }
 
   function loadGlueFor(descriptor) {
@@ -165,7 +162,6 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     }
 
     loadedName = descriptor.name;
-    system = descriptor;
     advances = 0;
     pacer = createPacer({ fpsNum: module._lfweb_fps_num(), fpsDen: module._lfweb_fps_den() });
     width = module._lfweb_width();
@@ -174,7 +170,6 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     const den = module._lfweb_par_den();
     geometry = { width, height, parNum: num, parDen: den };
     const fps = { num: module._lfweb_fps_num(), den: module._lfweb_fps_den() };
-    running = true;
     // D-08: assign the epoch only once this attempt has installed its core.
     epoch += 1;
     return { ok: true, epoch, system: descriptor.name, geometry, fps, provenance: readProvenance() };
@@ -186,7 +181,6 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
   function tick({ nowMs, buttons, audio, reset } = {}) {
     if (closed || !core) return;
     // A tick after stop() starts fresh: the pacer was reset, so this is one frame.
-    running = true;
     let frames;
     try {
       frames = pacer ? pacer.framesDue(nowMs) : 0;
@@ -237,7 +231,11 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     if (!core) return { ok: false, status: 2, code: "unsupported", epoch };
     const status = core._lfweb_media_copy();
     if (status !== 0) {
-      return { ok: false, status, code: status === 2 ? "unsupported" : "limit", epoch };
+      // 2 is unsupported; 3/4 are the size limits; 1 (invalid argument) is a
+      // plain failure, mirroring the insert status mapping (IN-02).
+      const code = status === 2 ? "unsupported"
+        : status === 3 || status === 4 ? "limit" : "failed";
+      return { ok: false, status, code, epoch };
     }
     const extent = core._lfweb_media_extent();
     const pointer = core._lfweb_media();
@@ -250,7 +248,6 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
       extent,
       identity: bridgeText("_lfweb_media_identity"),
       generation: core._lfweb_media_generation(),
-      copiedAt: Date.now(),
       epoch,
     };
   }
@@ -288,13 +285,11 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
 
   function stop() {
     pacer?.reset();
-    running = false;
   }
 
   function close() {
     if (closed) return;
     closed = true;
-    running = false;
     try {
       core?._lfweb_destroy();
     } catch {
@@ -306,7 +301,6 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     sequence += 1;
     epoch += 1;
     loadedName = null;
-    system = null;
     pacer = null;
   }
 
