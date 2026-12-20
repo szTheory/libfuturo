@@ -271,7 +271,11 @@ function openCore() {
   let core;
   const post = (message, transfer) => {
     sent.push({ message, transfer });
-    if (message.type === "frame") void core.receive({ type: "release", buffer: transfer[0] });
+    if (message.type === "frame") {
+      void core.receive({
+        type: "release", buffer: transfer[0], slot: message.slot, pool: message.pool,
+      });
+    }
   };
   core = createWorkerCore({ post, loadModule });
   return { core, sent };

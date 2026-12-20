@@ -10,6 +10,10 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
   const spawn = createWorker ?? (url => new Worker(url, { type: "module" }));
 
   const pending = new Map();
+  // The slot and pool generation each forwarded frame buffer was sent with. The
+  // worker cannot match a returned buffer by identity across a transfer, so the
+  // adapter echoes this token with the release (WR-01).
+  const releaseTokens = new WeakMap();
   let nextId = 1;
   // The epoch the adapter considers live; a successful load reply advances it.
   let liveEpoch = 0;
@@ -161,13 +165,25 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
     if (!protocol.isValidEvent(message)) return; // N4: a malformed event is dropped
     if (message.type === "frame" && message.epoch !== liveEpoch) {
       // Return a dropped frame's buffer exactly once, then drop the frame (P6).
-      post({ type: "release", buffer: message.pixels.buffer }, [message.pixels.buffer]);
+      // Its own token names the slot and pool it came from, so a stale buffer
+      // can never be adopted into a live slot (WR-01).
+      post({
+        type: "release",
+        buffer: message.pixels.buffer,
+        slot: message.slot,
+        pool: message.pool,
+      }, [message.pixels.buffer]);
       return;
     }
     if (message.epoch !== liveEpoch) return; // a stale unsolicited event
     // A live stopped event ends the loop; clear the gate before forwarding so a
     // trap cannot leave a tick pending.
     if (message.type === "stopped") tickPending = false;
+    if (message.type === "frame") {
+      // Record the token before forwarding: the sink releases the buffer
+      // synchronously from inside onEvent.
+      releaseTokens.set(message.pixels.buffer, { slot: message.slot, pool: message.pool });
+    }
     forward(message);
   }
 
@@ -249,7 +265,9 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
   }
 
   function release(buffer) {
-    post({ type: "release", buffer }, [buffer]);
+    const token = releaseTokens.get(buffer);
+    releaseTokens.delete(buffer);
+    post({ type: "release", buffer, ...token }, [buffer]);
   }
 
   function shutdown() {

@@ -70,7 +70,11 @@ test("the worker factory exchanges a validated load, a pooled frame, a release a
     sent.push({ message, transfer });
     // The pool has three buffers, so a harness that never releases starves on
     // the fourth tick. Return each frame buffer as soon as it is sent.
-    if (message.type === "frame") void core.receive({ type: "release", buffer: transfer[0] });
+    if (message.type === "frame") {
+      void core.receive({
+        type: "release", buffer: transfer[0], slot: message.slot, pool: message.pool,
+      });
+    }
   };
   core = createWorkerCore({ post, loadModule });
 

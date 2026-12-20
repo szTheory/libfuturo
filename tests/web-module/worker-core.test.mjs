@@ -226,7 +226,12 @@ test("the pool holds at most three outstanding and returns each buffer exactly o
     if (frame) {
       assert.equal(frame.transfer.length, 1);
       assert.equal(frame.transfer[0], frame.message.pixels.buffer);
-      await core.receive({ type: "release", buffer: frame.transfer[0] });
+      await core.receive({
+        type: "release",
+        buffer: frame.transfer[0],
+        slot: frame.message.slot,
+        pool: frame.message.pool,
+      });
     }
     assert.ok(core.stats().outstanding <= 3);
   }
@@ -246,13 +251,79 @@ test("a release of an unknown or twice-returned buffer is ignored and counted", 
   await core.receive({ type: "release", buffer: new ArrayBuffer(8) });
   assert.equal(core.stats().releasesDropped, 2);
   // A real release is accepted once; the second return of that slot's buffer is
-  // unknown because no slot is sent.
+  // unknown because no slot is sent with that token any more.
   await tick(core, { nowMs: 0 });
   const frame = messagesOf(sent, "frame").at(-1);
-  await core.receive({ type: "release", buffer: frame.transfer[0] });
+  const token = { slot: frame.message.slot, pool: frame.message.pool };
+  await core.receive({ type: "release", buffer: frame.transfer[0], ...token });
   assert.equal(core.stats().releasesDropped, 2);
-  await core.receive({ type: "release", buffer: frame.transfer[0] });
+  await core.receive({ type: "release", buffer: frame.transfer[0], ...token });
   assert.equal(core.stats().releasesDropped, 3);
+});
+
+test("a double release of one frame is counted and leaves the other frame's slot sent", async () => {
+  const { core, sent } = openCore();
+  await init(core);
+  await load(core);
+  await tick(core, { nowMs: 0 });
+  await tick(core, { nowMs: FRAME_MS });
+  const frames = messagesOf(sent, "frame");
+  assert.equal(frames.length, 2);
+  const first = frames[0].message;
+  const second = frames[1].message;
+  const token = { slot: first.slot, pool: first.pool };
+
+  await core.receive({ type: "release", buffer: first.pixels.buffer, ...token });
+  assert.equal(core.stats().outstanding, 1);
+  assert.equal(core.stats().releasesDropped, 0);
+
+  // The same buffer and token again must be counted, not adopted into the
+  // second sent slot: that would make both slots hold one buffer and shrink the
+  // usable pool (WR-01).
+  await core.receive({ type: "release", buffer: first.pixels.buffer, ...token });
+  assert.equal(core.stats().outstanding, 1, "the second slot was freed by a double release");
+  assert.equal(core.stats().releasesDropped, 1);
+
+  // The second frame's own release still works, and the pool keeps flowing.
+  await core.receive({
+    type: "release", buffer: second.pixels.buffer, slot: second.slot, pool: second.pool,
+  });
+  assert.equal(core.stats().outstanding, 0);
+  for (let index = 0; index < 3; index += 1) {
+    await tick(core, { nowMs: (index + 2) * FRAME_MS });
+    const frame = messagesOf(sent, "frame").at(-1);
+    await core.receive({
+      type: "release",
+      buffer: frame.transfer[0],
+      slot: frame.message.slot,
+      pool: frame.message.pool,
+    });
+  }
+  assert.equal(core.stats().skipped, 0, "the usable pool shrank");
+  assert.equal(messagesOf(sent, "frame").length, 5);
+});
+
+test("a release from a superseded pool is dropped instead of freeing a live slot", async () => {
+  const { core, sent } = openCore();
+  await init(core);
+  await load(core, { id: 1, mark: 1 });
+  await tick(core, { nowMs: 0 });
+  const old = messagesOf(sent, "frame").at(-1).message;
+
+  // A same-geometry reload replaces the pool; the old buffer's token names the
+  // previous generation.
+  await load(core, { id: 2, mark: 2 });
+  await tick(core, { epoch: 2, nowMs: 0 });
+  const live = messagesOf(sent, "frame").at(-1).message;
+
+  await core.receive({ type: "release", buffer: old.pixels.buffer, slot: old.slot, pool: old.pool });
+  assert.equal(core.stats().outstanding, 1, "a stale release freed a live slot");
+  assert.equal(core.stats().releasesDropped, 1);
+
+  await core.receive({
+    type: "release", buffer: live.pixels.buffer, slot: live.slot, pool: live.pool,
+  });
+  assert.equal(core.stats().outstanding, 0);
 });
 
 test("a slow consumer produces skips and an acknowledgement with the true advances", async () => {

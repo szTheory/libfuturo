@@ -235,7 +235,9 @@ async function runWorkerLeg(name, leg, fixtures) {
         video.push(Buffer.from(message.pixels));
         // Return the pool buffer as the player would; the release is chained
         // after this tick and before the next one.
-        void core.receive({ type: "release", buffer: transfer[0] });
+        void core.receive({
+          type: "release", buffer: transfer[0], slot: message.slot, pool: message.pool,
+        });
       } else if (message.type === "stopped") {
         stopped.push(message.reason);
       }

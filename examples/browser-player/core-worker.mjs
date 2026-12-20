@@ -76,11 +76,12 @@ export function createWorkerCore({ post, loadModule }) {
         // The cumulative count moves before the pool check, so a skipped frame
         // still lets the acknowledgement report the host's true advances (D-07).
         advances = event.advances;
-        const slot = slots.find(entry => entry.state === "free");
-        if (!slot) {
+        const index = slots.findIndex(entry => entry.state === "free");
+        if (index < 0) {
           skipped += 1;
           return;
         }
+        const slot = slots[index];
         // A frame whose length does not match the pool buffer is skipped and
         // counted, never copied short into the slot.
         const pixels = event.pixels;
@@ -93,9 +94,11 @@ export function createWorkerCore({ post, loadModule }) {
         view.set(pixels);
         slot.state = "sent";
         // The slot remembers the epoch that owns it, so a late release from a
-        // superseded load cannot re-enter the pool.
+        // superseded load cannot re-enter the pool. The frame carries the slot
+        // and its pool generation, because a returned buffer cannot be matched
+        // by identity across a transfer (WR-01).
         slot.epoch = epoch;
-        send({ ...event, pixels: view }, [slot.buffer]);
+        send({ ...event, pixels: view, slot: index, pool: slot.epoch }, [slot.buffer]);
         return;
       }
       case "media": {
@@ -122,7 +125,8 @@ export function createWorkerCore({ post, loadModule }) {
     poolBytes = size;
     for (let index = 0; index < 3; index += 1) {
       // A new load replaces the pool, so a late release of an old buffer finds
-      // no sent slot and is counted as dropped rather than entering the new one.
+      // no slot with its pool generation and is counted as dropped rather than
+      // entering the new one.
       slots.push({ buffer: new ArrayBuffer(size), state: "free", epoch: owner });
     }
   }
@@ -285,16 +289,16 @@ export function createWorkerCore({ post, loadModule }) {
 
   function onRelease(message) {
     const buffer = message.buffer;
-    // A returned buffer cannot be matched by identity across a transfer, so it
-    // is adopted into a sent slot of the current pool size. Anything else — a
-    // double release, or a buffer from a previous epoch's geometry — is dropped
-    // and counted, never thrown (D-08).
+    // A returned buffer cannot be matched by identity across a transfer, so the
+    // adapter echoes the slot and pool generation the frame was sent with.
+    // Anything else — a double release, a wrong slot, or a buffer from a
+    // superseded pool — is dropped and counted, never thrown (D-08, WR-01).
     if (!(buffer instanceof ArrayBuffer) || poolBytes <= 0 || buffer.byteLength !== poolBytes) {
       releasesDropped += 1;
       return;
     }
-    const slot = slots.find(entry => entry.state === "sent" && entry.epoch === epoch);
-    if (!slot) {
+    const slot = Number.isInteger(message.slot) ? slots[message.slot] : undefined;
+    if (!slot || slot.state !== "sent" || slot.epoch !== message.pool) {
       releasesDropped += 1;
       return;
     }
