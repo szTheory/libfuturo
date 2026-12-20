@@ -368,6 +368,22 @@ test("a normal push and pull leaves both counters at zero", () => {
   assert.deepEqual([ring.underruns, ring.drops], [0, 0]);
 });
 
+// SC-1 says the worker starts "under the shipped meta CSP". The wiring run
+// proves it starts under the page's CSP; this test proves the page's CSP is the
+// shipped one, so a divergence cannot hide behind a passing wiring run.
+test("the spike page carries the release meta CSP verbatim", () => {
+  const cspOf = path => {
+    const html = readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
+    const match = html.match(
+      /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+    assert.ok(match, `${path} has no meta CSP`);
+    return match[1];
+  };
+  const release = cspOf("../../examples/browser-player/index.html");
+  assert.equal(cspOf("./index.html"), release);
+  assert.equal(cspOf("./probes.html"), release);
+});
+
 // The tracked decision record is written from the ignored gate evidence. These
 // tests keep the record honest without Chrome: shape, decision and the numbers.
 const RESULT_PATH = fileURLToPath(new URL(
@@ -410,6 +426,42 @@ test("18-RESULT.md has the required headings, six rate rows in order and the bas
 
     assert.ok(RESULT.includes("58.4"), "missing the 58.4 ms baseline median");
     assert.ok(RESULT.includes("75.0"), "missing the 75.0 ms baseline p95");
+  });
+
+const ROADMAP_PATH = fileURLToPath(new URL(
+  "../../.planning/workstreams/browser-host/ROADMAP.md",
+  import.meta.url,
+));
+const ROADMAP = existsSync(ROADMAP_PATH) ? readFileSync(ROADMAP_PATH, "utf8") : null;
+
+test("the ROADMAP carries the Phase 18 decision, links the record and re-scopes on fallback",
+  { skip: RECORD_SKIP }, () => {
+    if (!ROADMAP) {
+      assert.fail("18-RESULT.md exists but the browser-host ROADMAP.md is absent; the decision must be linked from the active roadmap");
+    }
+    const decision = RESULT.match(/Primary design confirmed|Fallback selected/)[0];
+    assert.ok(ROADMAP.includes("18-RESULT.md"), "the ROADMAP does not link 18-RESULT.md");
+
+    const phaseLine = ROADMAP.split("\n")
+      .find(line => line.startsWith("- [x] **Phase 18: Worker Prototype Gate**"));
+    assert.ok(phaseLine, "the ROADMAP does not mark Phase 18 complete");
+    assert.ok(phaseLine.toLowerCase().includes(decision.toLowerCase()),
+      `the Phase 18 line does not carry "${decision}"`);
+    assert.match(ROADMAP, /^\|\s*18\. Worker Prototype Gate\s*\|\s*3\/3\s*\|\s*Complete\s*\|/m,
+      "the progress row is not 3/3 Complete");
+
+    if (decision === "Fallback selected") {
+      const marker = "**Phase 18 result (fallback):**";
+      const at = ROADMAP.indexOf(marker);
+      assert.ok(at >= 0, "the fallback result paragraph is missing");
+      const end = ROADMAP.indexOf("\n\n", at);
+      const paragraph = ROADMAP.slice(at, end < 0 ? ROADMAP.length : end);
+      for (const id of ["LAT-01", "LAT-02", "AUD-01", "AUD-02", "PACE-03", "PACE-04", "SAVE-06"]) {
+        assert.ok(paragraph.includes(id), `the fallback paragraph does not re-scope ${id}`);
+      }
+    }
+    assert.ok(!ROADMAP.includes("- [x] **Phase 19: Host Seam**"),
+      "Phase 19 is marked complete before its work started");
   });
 
 test("18-RESULT.md records exactly one unambiguous decision", { skip: RECORD_SKIP }, () => {
