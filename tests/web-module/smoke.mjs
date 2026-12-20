@@ -23,6 +23,8 @@ import { createStaticServer } from "../../examples/browser-player/serve.mjs";
 import { launchChrome, waitFor } from "./cdp.mjs";
 import { buildFixtures, ROOT } from "./fixtures.mjs";
 import { parseArgs, summarize, writeSummary } from "./measure-summary.mjs";
+import { analyzeProbe, buildProbe, runProbe } from "../web-worker-spike/key-picture.mjs";
+import { compareKeyPicture } from "../web-worker-spike/spike-helpers.mjs";
 
 let options;
 try {
@@ -35,29 +37,17 @@ try {
 }
 const { headed, measuring, jsonPath } = options;
 
-// Watches the audio path and the status line from outside, and stands in for the
-// controller list. The player module has no test hook.
+// Watches the audio context and the status line from outside, and stands in for
+// the controller list. The worklet's node port is transferred to the worker, so
+// the ring counters are read from the page's `__ring`/`__rings` state mirror,
+// never from that port. The player module has no test hook.
 const OBSERVE = `(() => {
-  const seen = window.__audio = {
-    contexts: [], gains: [], pushes: 0, samples: 0, report: null, reports: [] };
+  const seen = window.__audio = { contexts: [], gains: [] };
+  window.__ring = null;
+  window.__rings = [];
   window.AudioContext = class extends window.AudioContext {
     constructor(...args) { super(...args); seen.contexts.push(this); seen.options = args[0]; }
     createGain() { const gain = super.createGain(); seen.gains.push(gain); return gain; }
-  };
-  window.AudioWorkletNode = class extends window.AudioWorkletNode {
-    constructor(...args) {
-      super(...args);
-      const post = this.port.postMessage.bind(this.port);
-      this.port.postMessage = (message, transfer) => {
-        if (message.push) { seen.pushes += 1; seen.samples += message.push.length; }
-        post(message, transfer);
-      };
-      this.port.addEventListener("message", ({ data }) => {
-        seen.report = data;
-        seen.reports.push({ at: performance.now(), ...data });
-      });
-      this.port.start();
-    }
   };
   window.__pads = [];
   navigator.getGamepads = () => window.__pads;
@@ -262,6 +252,7 @@ async function openPlayer(url,
   const player = await attachPage(chrome.page, url);
   player.newPage = async target => attachPage(await chrome.newPage("about:blank"), target);
   player.close = chrome.close;
+  player.pid = chrome.pid;
   return player;
 }
 
@@ -523,7 +514,7 @@ async function pageChecks(url) {
     assert.deepEqual(await disabled(), Array(10).fill(false));
     await waitFor(async () => (await colour()) !== "0,0,0,255", "a picture");
     await waitFor(() => page.evaluate("__audio.contexts[0]?.state === 'running'"), "running audio");
-    await waitFor(() => page.evaluate("__audio.report?.received > 24000"), "PCM in the worklet");
+    await waitFor(() => page.evaluate("__ring?.received > 24000"), "PCM in the worklet");
     assert.equal(await page.evaluate("document.activeElement.id"), "screen");
   });
 
@@ -542,9 +533,9 @@ async function pageChecks(url) {
 
   await check("no underruns or drops for 10 s after warm-up", async () => {
     await delay(2000);
-    const before = await page.evaluate("__audio.report");
+    const before = await page.evaluate("__ring");
     await delay(10000);
-    const after = await page.evaluate("__audio.report");
+    const after = await page.evaluate("__ring");
     assert.ok(after.received - before.received > 9 * 48000, "the game did not keep running");
     assert.equal(after.underruns - before.underruns, 0, "underruns");
     assert.equal(after.drops - before.drops, 0, "drops");
@@ -588,15 +579,15 @@ async function pageChecks(url) {
     await check(`${name} (simulated) suspends, then resumes by itself without a burst`, async () => {
       await page.evaluate(`${leave}, true`);
       await player.says("Paused while you are away.");
-      const stopped = await page.evaluate("__audio.samples");
+      const stopped = await page.evaluate("__ring?.received ?? 0");
       await delay(1500);
-      assert.equal(await page.evaluate("__audio.samples"), stopped, "sound while away");
+      assert.equal(await page.evaluate("__ring?.received ?? 0"), stopped, "sound while away");
       const pushed = await page.evaluate(`(async () => {
-        const from = __audio.samples;
+        const from = __ring?.received ?? 0;
         const started = performance.now();
         ${back};
         await new Promise(done => setTimeout(done, 500));
-        return { samples: __audio.samples - from, seconds: (performance.now() - started) / 1000 };
+        return { samples: (__ring?.received ?? 0) - from, seconds: (performance.now() - started) / 1000 };
       })()`);
       await player.says(player.PLAYING.a78);
       const limit = (pushed.seconds + 0.1) * 48000;
@@ -693,7 +684,7 @@ async function pageChecks(url) {
       assert.equal(await page.evaluate(`document.getElementById('${id}').hidden`), true, id);
     }
     assert.equal(await page.evaluate("document.title"), "LibFuturo NES Player");
-    await waitFor(() => page.evaluate("__audio.report?.received > 0"), "NES PCM in the worklet");
+    await waitFor(() => page.evaluate("__ring?.received > 0"), "NES PCM in the worklet");
     const idle = await colour();
     await player.key("rawKeyDown", "ArrowUp", 38);
     await changes(idle, "the held NES key");
@@ -841,7 +832,7 @@ async function saveJourneys(url) {
       await one.play(fixtures.battery, "nes");
       await one.saveSays("Saved");
       await waitFor(async () => (await pixel(one.page)) !== "0,0,0,255", "the first picture");
-      await waitFor(() => one.page.evaluate("__audio.report?.received > 0"), "first-tab audio");
+      await waitFor(() => one.page.evaluate("__ring?.received > 0"), "first-tab audio");
 
       const two = await one.newPage(url);
       await two.play(fixtures.battery, "nes");
@@ -850,7 +841,7 @@ async function saveJourneys(url) {
       assert.equal(await two.page.evaluate("document.querySelector('#import').disabled"), true);
       assert.equal(await two.page.evaluate("document.querySelector('#delete-save').disabled"), true);
       await waitFor(async () => (await pixel(two.page)) !== "0,0,0,255", "the second picture");
-      await waitFor(() => two.page.evaluate("__audio.report?.received > 0"), "second-tab audio");
+      await waitFor(() => two.page.evaluate("__ring?.received > 0"), "second-tab audio");
 
       await two.click("#pause");
       await two.says("Paused. Select Resume to continue.");
@@ -1239,7 +1230,7 @@ async function blockedSoundCheck(url) {
     await player.click("#sound");
     await player.says(player.PLAYING.a78);
     assert.ok(await player.page.evaluate("document.querySelector('#sound').hidden"));
-    await waitFor(() => player.page.evaluate("__audio.report?.received > 0"), "PCM");
+    await waitFor(() => player.page.evaluate("__ring?.received > 0"), "PCM");
   });
   await player.close();
 }
@@ -1267,7 +1258,7 @@ async function measure(url) {
     run = await page.evaluate(`(async () => {
       const intervals = [];
       const states = window.__states.length;
-      const first = __audio.reports.length;
+      const first = __rings.length;
       let last;
       let done = false;
       const tick = now => {
@@ -1279,7 +1270,7 @@ async function measure(url) {
       await new Promise(finish => setTimeout(finish, 30500));
       done = true;
       intervals.sort((a, b) => a - b);
-      const reports = __audio.reports.slice(first);
+      const reports = __rings.slice(first);
       return {
         refresh: 1000 / intervals[intervals.length >> 1], intervals: intervals.length,
         start: reports[0], end: reports.at(-1), interrupted: window.__states.slice(states),
@@ -1287,7 +1278,7 @@ async function measure(url) {
         baseLatency: __audio.contexts[0].baseLatency, outputLatency: __audio.contexts[0].outputLatency,
       };
     })()`);
-    summary = summarize(run, { headed, source: "v2.5 shipped page (build/browser-player/dist)" });
+    summary = summarize(run, { headed, source: "v2.6 shipped page (build/browser-player/dist)" });
     return `${summary.seconds.toFixed(1)} s`;
   });
   if (summary === undefined) {
@@ -1314,6 +1305,52 @@ async function measure(url) {
   // Written only after the gate has evaluated. `passed` records the verdict, so
   // a consumer cannot mistake a failed run for a valid baseline.
   if (jsonPath) await writeSummary(jsonPath, { ...summary, passed });
+  // The one headed key-to-picture capture: the Phase 17 optical probe against
+  // the shipped page, compared to the Phase 18 reference (16.0/22.2 ms). It runs
+  // once, in the same window, while the worker is still producing (P6, Q4).
+  if (headed) {
+    await check("key-to-picture is no worse than the Phase 18 reference", async () => {
+      const dir = join(ROOT, ".local/phase21");
+      await mkdir(dir, { recursive: true });
+      console.log("key-to-picture: opening the one headed capture (~90 s); "
+        + "the Chrome window will take the screen and receive arrow keys");
+      const probe = buildProbe();
+      const screen = await runProbe(probe, [
+        "--pid", String(player.pid), "--trials", "40", "--seconds", "20",
+        "--key", "123", "--alt-key", "124", "--reset-key", "36", "--warmup-ms", "6000",
+      ], join(dir, "phase21-screen.json"));
+      const analysis = analyzeProbe(screen, {});
+      const timing = analysis.key_to_capture_ms;
+      const result = {
+        trials: 40,
+        presses: analysis.presses,
+        excluded: analysis.excluded,
+        no_response_within_600ms: analysis.no_response_within_600ms,
+        n: timing.n ?? 0,
+        median: timing.median ?? 0,
+        p95: timing.p95 ?? 0,
+        workerState: "producing",
+        crossOriginIsolated: await page.evaluate("crossOriginIsolated"),
+        ringMedianMs: summary.ringMedianMs,
+        speed: summary.speed,
+        refreshHz: summary.refreshHz,
+        underruns: summary.underruns,
+        drops: summary.drops,
+      };
+      // Pass the Phase 18 baseline explicitly; the probe's 58.4/75.0 default is
+      // the retired pre-worker reference and must not apply here (W10).
+      const comparison = compareKeyPicture(result, { median: 16.0, p95: 22.2 });
+      await writeFile(join(dir, "key-picture.json"),
+        `${JSON.stringify({ ...result, comparison }, null, 2)}\n`);
+      console.log(`key-to-picture: n ${result.n} (${result.excluded} excluded), `
+        + `median ${result.median} ms, p95 ${result.p95} ms against 16.0/22.2 ms`);
+      assert.equal(result.crossOriginIsolated, false, "crossOriginIsolated");
+      assert.ok(result.n >= 30, `only ${result.n} valid presses`);
+      assert.equal(comparison.pass, true,
+        `key-to-picture failed: ${comparison.failures.join(", ")}`);
+      return `n ${result.n}, median ${result.median} ms, p95 ${result.p95} ms`;
+    });
+  }
   await check("no console errors", () => assert.deepEqual(player.errors, []));
   await player.close();
 }

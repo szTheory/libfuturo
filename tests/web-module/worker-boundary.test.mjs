@@ -76,6 +76,20 @@ test("the player reaches no core and imports only the protocol and the adapter",
   assert.match(lines[0], /hostUrl:/, "the in-process host reference is not the init payload URL");
 });
 
+test("the player keeps no audio sample and no transferred port on the main thread", async () => {
+  const text = await read("libfuturo-player.mjs");
+  // P5: the v2 audio event, the main-thread push and any direct port use are gone.
+  assert.ok(!/case\s+"audio"/.test(text), "the player still handles the v2 audio event");
+  assert.ok(!/\{\s*push\s*:/.test(text), "the player still posts a main-thread push");
+  assert.ok(!/\.port\.postMessage/.test(text), "the player posts on the worklet port");
+  // The only port handoff is attachAudio, once on open and once on a retry.
+  assert.equal((text.match(/attachAudio\(/g) ?? []).length, 2,
+    "the player must hand the port over exactly on open and retry");
+  assert.match(text, /host\?\.input\(/, "the display does not post input");
+  assert.ok(!text.includes("nowMs"), "a display timestamp still reaches the worker");
+  assert.ok(!text.includes("host?.tick"), "the player still ticks the host");
+});
+
 test("the page CSP is unchanged with no worker-src and no inline script or style", async () => {
   const html = await read("index.html");
   const expected = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "

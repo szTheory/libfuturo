@@ -365,6 +365,18 @@ function exportSave() {
 
 function show(update) {
   latest = update;
+  // A read-only page mirror for the smoke and the measurement. The worklet port
+  // is transferred to the worker, so the ring counters arrive through player
+  // state instead (D-25). A repeated emit of one report is not duplicated.
+  window.__ring = update.ring ?? null;
+  if (update.ring) {
+    const rings = window.__rings ?? (window.__rings = []);
+    const last = rings.at(-1);
+    if (!last || last.at !== update.ring.at || last.advances !== update.ring.advances) {
+      rings.push({ pageAt: performance.now(), ...update.ring });
+      if (rings.length > 4096) rings.shift();
+    }
+  }
   const { state, muted, audioBlocked } = update;
   const previousSystem = systemName;
   const previousRegion = regionName;
