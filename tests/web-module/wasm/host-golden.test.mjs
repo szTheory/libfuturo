@@ -10,7 +10,10 @@ import test from "node:test";
 import { pathToFileURL } from "node:url";
 
 import * as protocol from "../../../examples/browser-player/core-protocol.mjs";
+import { createWorkerCore } from "../../../examples/browser-player/core-worker.mjs";
+import * as hostModule from "../../../examples/browser-player/in-process-host.mjs";
 import { createInProcessHost } from "../../../examples/browser-player/in-process-host.mjs";
+import * as pacing from "../../../examples/browser-player/pacing.mjs";
 import { createPacer } from "../../../examples/browser-player/pacing.mjs";
 import { buildFixtures, ROOT } from "../fixtures.mjs";
 
@@ -20,6 +23,12 @@ const golden = JSON.parse(
 const DIST = join(ROOT, "build/browser-player/dist");
 const A78_GLUE = join(DIST, "libfuturo-a7800.mjs");
 const NES_GLUE = join(DIST, "libfuturo-nes.mjs");
+const DIST_BASE = pathToFileURL(`${DIST}/`).href;
+// The worker learns its sibling modules by URL in the init payload, exactly as
+// the digest-renamed release folder requires.
+const PROTOCOL_URL = "test:protocol";
+const PACING_URL = "test:pacing";
+const HOST_URL = "test:host";
 const TICKS = 60;
 const FRAME_MS = 1000 / 60;
 
@@ -172,6 +181,146 @@ async function runLeg(name, leg, fixtures) {
   assert.equal(callLog.filter(entry => entry.name === "_lfweb_advance").length, TICKS,
     `${name}: one advance per tick`);
   assert.deepEqual(observation, golden.legs[name], `${name}: golden mismatch`);
+  return observation;
+}
+
+// The worker-factory leg: the same fixtures and button script through
+// createWorkerCore with a recording fake transport. Every frame buffer is
+// auto-released, because a transport that never releases starves the three-slot
+// pool on the fourth tick and shortens the video digest.
+async function runWorkerLeg(name, leg, fixtures) {
+  const glueName = leg.system === "a78" ? "libfuturo-a7800.mjs" : "libfuturo-nes.mjs";
+  const wasmName = leg.system === "a78" ? "libfuturo-a7800.wasm" : "libfuturo-nes.wasm";
+  const gluePath = leg.system === "a78" ? A78_GLUE : NES_GLUE;
+  assert.ok(existsSync(gluePath), "run scripts/play-web.sh --build-only first");
+
+  const bytes = new Uint8Array(readFileSync(fixtures[leg.fixture]));
+  const descriptor = descriptorFor(leg);
+  const log = [];
+  const state = { recording: false };
+  const video = [];
+  const audio = [];
+  const stopped = [];
+  const sent = [];
+  let nextCopyId = 100;
+  let core;
+
+  const systems = {
+    [leg.system]: {
+      module: glueName,
+      wasm: wasmName,
+      profiles: descriptor.profiles,
+      audioRate: descriptor.audioRate,
+      maxBytes: descriptor.maxBytes,
+      mediaMaxBytes: protocol.MEDIA_MAX_BYTES[leg.system],
+    },
+  };
+
+  // The protocol, pacer and host are the real source modules; the per-system
+  // module URL is the real dist glue behind the same recording proxy.
+  const loadModule = async url => {
+    if (url === PROTOCOL_URL) return protocol;
+    if (url === PACING_URL) return pacing;
+    if (url === HOST_URL) return hostModule;
+    const { default: create } = await import(url);
+    return { default: async () => recordCalls(await create(), log, state) };
+  };
+
+  core = createWorkerCore({
+    post: (message, transfer) => {
+      sent.push(message);
+      if (message.type === "audio") {
+        audio.push(Buffer.from(message.samples));
+      } else if (message.type === "frame") {
+        video.push(Buffer.from(message.pixels));
+        // Return the pool buffer as the player would; the release is chained
+        // after this tick and before the next one.
+        void core.receive({ type: "release", buffer: transfer[0] });
+      } else if (message.type === "stopped") {
+        stopped.push(message.reason);
+      }
+    },
+    loadModule,
+  });
+
+  async function copyFacts(epoch) {
+    const id = nextCopyId;
+    nextCopyId += 1;
+    await core.receive({ type: "copyMedia", id, epoch, mode: "exact" });
+    const reply = sent.find(message => message.id === id);
+    if (!reply.ok) return { status: reply.status, code: reply.code };
+    return {
+      status: reply.status,
+      extent: reply.extent,
+      identity: reply.identity,
+      generation: reply.generation,
+      mediaSha256: sha256(reply.bytes),
+    };
+  }
+
+  await core.receive({
+    type: "init",
+    protocolVersion: protocol.PROTOCOL_VERSION,
+    protocolUrl: PROTOCOL_URL,
+    pacingUrl: PACING_URL,
+    hostUrl: HOST_URL,
+    assetBase: DIST_BASE,
+    systems,
+  });
+  const ready = sent.at(-1);
+  assert.equal(ready.type, "ready");
+  assert.equal(ready.ok, true, `${name}: worker init ${JSON.stringify(ready)}`);
+
+  const loadId = 1;
+  await core.receive({
+    type: "load", id: loadId, epoch: 0, bytes,
+    maxBytes: descriptor.maxBytes,
+    system: leg.system, region: leg.region, attached: leg.attached,
+  });
+  const reply = sent.find(message => message.id === loadId);
+  assert.equal(reply.ok, true, `${name}: worker load ${JSON.stringify(reply)}`);
+
+  const before = await copyFacts(reply.epoch);
+
+  state.recording = true;
+  for (let tick = 0; tick < TICKS; tick += 1) {
+    await core.receive({
+      type: "tick", epoch: reply.epoch, nowMs: (tick + 1) * FRAME_MS,
+      buttons: BUTTONS[tick], audio: true,
+    });
+  }
+  state.recording = false;
+
+  const after = await copyFacts(reply.epoch);
+
+  const callLog = filteredCallLog(log);
+  const videoBytes = Buffer.concat(video);
+  const audioBytes = Buffer.concat(audio);
+
+  const observation = {
+    geometry: reply.geometry,
+    fps: reply.fps,
+    ticks: TICKS,
+    advances: TICKS,
+    callLogSha256: sha256(JSON.stringify(callLog)),
+    callLog: callLog.map(entry => entry.name),
+    videoSha256: sha256(videoBytes),
+    videoBytes: videoBytes.length,
+    audioSha256: sha256(audioBytes),
+    audioBytes: audioBytes.length,
+    media: { before, after },
+  };
+
+  await core.receive({ type: "shutdown" });
+
+  assert.deepEqual(stopped, [], `${name}: the worker core stopped unexpectedly`);
+  assert.equal(core.stats().skipped, 0, `${name}: the worker skipped a frame`);
+  assert.equal(video.length, TICKS, `${name}: one worker frame per tick`);
+  assert.equal(audio.length, TICKS, `${name}: one worker audio chunk per tick`);
+  assert.equal(callLog.filter(entry => entry.name === "_lfweb_advance").length, TICKS,
+    `${name}: one advance per tick`);
+  assert.deepEqual(observation, golden.legs[name], `${name}: worker golden mismatch`);
+  return observation;
 }
 
 const fixtures = buildFixtures();
@@ -199,25 +348,35 @@ const LEGS = {
 
 test("the a7800 input.a78 leg reproduces the unsupported-media golden", async () => {
   await runLeg("a7800-input", LEGS["a7800-input"], fixtures);
+  const worker = await runWorkerLeg("a7800-input", LEGS["a7800-input"], fixtures);
   // The unsupported media leg is the one that returns no save span.
   assert.deepEqual(golden.legs["a7800-input"].media.before,
     { status: 2, code: "unsupported" });
+  assert.deepEqual(worker.media.before, { status: 2, code: "unsupported" });
 });
 
 test("the a7800 savekey.a78 leg reproduces extent, identity and generation", async () => {
   await runLeg("a7800-savekey", LEGS["a7800-savekey"], fixtures);
+  const worker = await runWorkerLeg("a7800-savekey", LEGS["a7800-savekey"], fixtures);
   const media = golden.legs["a7800-savekey"].media;
   assert.equal(media.before.extent, 34816);
   assert.equal(media.before.identity, "muhtari-battery-v1");
   assert.equal(media.before.generation, 0);
   assert.equal(media.after.generation, 3);
+  assert.equal(worker.media.before.extent, 34816);
+  assert.equal(worker.media.before.identity, "muhtari-battery-v1");
+  assert.equal(worker.media.after.generation, 3);
 });
 
 test("the NES battery leg reproduces extent, identity and generation", async () => {
   await runLeg("nes-battery", LEGS["nes-battery"], fixtures);
+  const worker = await runWorkerLeg("nes-battery", LEGS["nes-battery"], fixtures);
   const media = golden.legs["nes-battery"].media;
   assert.equal(media.before.extent, 8192);
   assert.equal(media.before.identity, "nesturbator-save-ram-v1");
   assert.equal(media.before.generation, 0);
   assert.equal(media.after.generation, 57);
+  assert.equal(worker.media.before.extent, 8192);
+  assert.equal(worker.media.before.identity, "nesturbator-save-ram-v1");
+  assert.equal(worker.media.after.generation, 57);
 });
