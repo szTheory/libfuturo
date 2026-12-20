@@ -2,7 +2,9 @@
 // Fast unit test for the spike's pure helpers, the schedule math and the copied
 // ring. No Chrome and no window; the browser path is run.mjs, not this file.
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { LATENCY_REFRESH_RATES, timestamps } from "../web-module/pacing-sim.mjs";
 import { analyzeProbe, pageInternal } from "./key-picture.mjs";
@@ -365,3 +367,107 @@ test("a normal push and pull leaves both counters at zero", () => {
   ring.pull(new Float32Array(128));
   assert.deepEqual([ring.underruns, ring.drops], [0, 0]);
 });
+
+// The tracked decision record is written from the ignored gate evidence. These
+// tests keep the record honest without Chrome: shape, decision and the numbers.
+const RESULT_PATH = fileURLToPath(new URL(
+  "../../.planning/workstreams/browser-host/phases/18-worker-prototype-gate/18-RESULT.md",
+  import.meta.url,
+));
+const EVIDENCE_PATH = fileURLToPath(new URL(
+  "../../.local/playtest/spike/latest/gate.json",
+  import.meta.url,
+));
+const RESULT = existsSync(RESULT_PATH) ? readFileSync(RESULT_PATH, "utf8") : null;
+const EVIDENCE = existsSync(EVIDENCE_PATH) ? JSON.parse(readFileSync(EVIDENCE_PATH, "utf8")) : null;
+const RECORD_SKIP = RESULT ? false : "18-RESULT.md is not present";
+
+test("18-RESULT.md has the required headings, six rate rows in order and the baseline strings",
+  { skip: RECORD_SKIP }, () => {
+    for (const heading of [
+      "# Phase 18 result: worker prototype gate",
+      "## Run metadata",
+      "## Per-rate table",
+      "## The three answers",
+      "## Key-to-picture",
+      "## Decision",
+      "## Limits",
+    ]) {
+      assert.ok(RESULT.includes(heading), `missing heading: ${heading}`);
+    }
+
+    for (const heading of [
+      "### 1. Port transfer into `AudioWorkletGlobalScope`",
+      "### 2. `postMessage` delivery tail",
+      "### 3. Emscripten glue in a module worker",
+    ]) {
+      assert.ok(RESULT.includes(heading), `missing answer heading: ${heading}`);
+    }
+
+    const rates = [...RESULT.matchAll(/^\|\s*(\d+(?:\.\d+)?)\s*Hz\s*\|/gm)]
+      .map(match => Number(match[1]));
+    assert.deepEqual(rates, LATENCY_REFRESH_RATES);
+
+    assert.ok(RESULT.includes("58.4"), "missing the 58.4 ms baseline median");
+    assert.ok(RESULT.includes("75.0"), "missing the 75.0 ms baseline p95");
+  });
+
+test("18-RESULT.md records exactly one unambiguous decision", { skip: RECORD_SKIP }, () => {
+  const decisionLines = RESULT
+    .split("\n")
+    .filter(line => /Primary design confirmed|Fallback selected/.test(line));
+  assert.equal(decisionLines.length, 1, `expected one decision line, found ${decisionLines.length}`);
+  const decision = decisionLines[0].match(/Primary design confirmed|Fallback selected/)[0];
+  if (decision === "Fallback selected") {
+    for (const id of ["LAT-01", "LAT-02", "AUD-01", "AUD-02", "PACE-03", "PACE-04", "SAVE-06"]) {
+      assert.ok(RESULT.includes(id), `fallback decision is missing the re-scoped ${id}`);
+    }
+  }
+});
+
+test("the per-rate table matches the gate evidence", { skip: RECORD_SKIP }, () => {
+  if (!EVIDENCE) {
+    assert.fail("18-RESULT.md exists but .local/playtest/spike/latest/gate.json is absent; a tracked record must be verifiable against its evidence");
+  }
+  assert.equal(EVIDENCE.rates.length, 6);
+  const rows = RESULT
+    .split("\n")
+    .map(line => line.trim())
+    .filter(line => /^\|\s*\d+(?:\.\d+)?\s*Hz\s*\|/.test(line))
+    .map(line => line.split("|").slice(1, -1).map(cell => cell.trim()));
+  assert.equal(rows.length, 6);
+
+  const close = (actual, expected, tolerance, label) => assert.ok(
+    Math.abs(actual - expected) <= tolerance,
+    `${label}: record ${actual} vs evidence ${expected}`,
+  );
+  rows.forEach((cells, index) => {
+    const evidence = EVIDENCE.rates[index];
+    assert.equal(Number.parseFloat(cells[0]), evidence.rate);
+    assert.equal(Number(cells[1]), evidence.seed);
+    assert.equal(Number(cells[2]), evidence.underruns);
+    assert.equal(Number(cells[3]), evidence.drops);
+    close(Number(cells[4]), evidence.speed, 5.1e-6, `${evidence.rate} Hz speed`);
+    close(Number.parseFloat(cells[5]), evidence.ringMedianMs, 0.051, `${evidence.rate} Hz ring median`);
+    close(Number.parseFloat(cells[6]), evidence.ringMinMs, 0.051, `${evidence.rate} Hz ring min`);
+    close(Number.parseFloat(cells[7]), evidence.ringMaxMs, 0.051, `${evidence.rate} Hz ring max`);
+    close(Number.parseFloat(cells[8]), evidence.tail.p50, 0.051, `${evidence.rate} Hz tail p50`);
+    close(Number.parseFloat(cells[9]), evidence.tail.p95, 0.051, `${evidence.rate} Hz tail p95`);
+    close(Number.parseFloat(cells[10]), evidence.tail.max, 0.051, `${evidence.rate} Hz tail max`);
+    close(Number.parseFloat(cells[11]), evidence.model.worstMinFillMs, 0.051,
+      `${evidence.rate} Hz model worst min fill`);
+    assert.equal(Number(cells[12]), evidence.model.underruns);
+    assert.equal(cells[13].replaceAll("*", ""), evidence.pass ? "pass" : "fail");
+  });
+
+  const decision = RESULT.match(/Primary design confirmed|Fallback selected/)[0];
+  assert.equal(decision, EVIDENCE.gate.pass ? "Primary design confirmed" : "Fallback selected");
+});
+
+test("18-RESULT.md carries no absolute path, Windows drive path or byte-like blob",
+  { skip: RECORD_SKIP }, () => {
+    assert.doesNotMatch(RESULT,
+      /(?:^|[\s("'])\/(?:Users|home|private|tmp|var|Volumes|mnt|opt|Applications|Library)\//m);
+    assert.doesNotMatch(RESULT, /(?:^|[\s("'`])[A-Za-z]:[\\/]/m);
+    assert.doesNotMatch(RESULT, /[A-Za-z0-9+/]{64,}/);
+  });
