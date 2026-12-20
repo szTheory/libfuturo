@@ -74,24 +74,36 @@ export function createWorkerCore({ post, loadModule }) {
       }
       case "frame": {
         // The cumulative count moves before the pool check, so a skipped frame
-        // still lets the acknowledgement report the host's true advances.
+        // still lets the acknowledgement report the host's true advances (D-07).
         advances = event.advances;
         const slot = slots.find(entry => entry.state === "free");
         if (!slot) {
           skipped += 1;
           return;
         }
+        // A frame whose length does not match the pool buffer is skipped and
+        // counted, never copied short into the slot.
+        const pixels = event.pixels;
+        if (!(pixels instanceof Uint8Array) || pixels.byteLength !== slot.buffer.byteLength) {
+          skipped += 1;
+          return;
+        }
         // event.pixels is a subarray of the wasm heap; copy it into the pool.
         const view = new Uint8Array(slot.buffer);
-        view.set(event.pixels);
+        view.set(pixels);
         slot.state = "sent";
+        // The slot remembers the epoch that owns it, so a late release from a
+        // superseded load cannot re-enter the pool.
+        slot.epoch = epoch;
         send({ ...event, pixels: view }, [slot.buffer]);
         return;
       }
       case "media": {
-        // The host copied the bytes; transfer that copy.
+        // The host copied the bytes; transfer that copy. An event with no bytes
+        // is forwarded without a transfer list.
         const bytes = event.bytes;
-        send({ ...event }, bytes instanceof Uint8Array ? [bytes.buffer] : []);
+        const transferable = bytes instanceof Uint8Array && bytes.byteLength > 0;
+        send({ ...event }, transferable ? [bytes.buffer] : []);
         return;
       }
       default:
@@ -100,7 +112,7 @@ export function createWorkerCore({ post, loadModule }) {
     }
   }
 
-  function allocatePool(geometry) {
+  function allocatePool(geometry, owner) {
     slots.length = 0;
     poolBytes = 0;
     const size = geometry && Number.isInteger(geometry.width) && Number.isInteger(geometry.height)
@@ -109,7 +121,9 @@ export function createWorkerCore({ post, loadModule }) {
     if (!(size > 0)) return;
     poolBytes = size;
     for (let index = 0; index < 3; index += 1) {
-      slots.push({ buffer: new ArrayBuffer(size), state: "free" });
+      // A new load replaces the pool, so a late release of an old buffer finds
+      // no sent slot and is counted as dropped rather than entering the new one.
+      slots.push({ buffer: new ArrayBuffer(size), state: "free", epoch: owner });
     }
   }
 
@@ -189,7 +203,7 @@ export function createWorkerCore({ post, loadModule }) {
       epoch = result.epoch;
       advances = 0;
       mediaMaxBytes = Number.isInteger(descriptor.mediaMaxBytes) ? descriptor.mediaMaxBytes : null;
-      allocatePool(result.geometry);
+      allocatePool(result.geometry, epoch);
     }
     const message = { id: command.id, ...result };
     // The reply's media snapshot is the host's own copy; transfer it. The
@@ -273,12 +287,13 @@ export function createWorkerCore({ post, loadModule }) {
     const buffer = message.buffer;
     // A returned buffer cannot be matched by identity across a transfer, so it
     // is adopted into a sent slot of the current pool size. Anything else — a
-    // double release, or a buffer from a previous epoch's geometry — is dropped.
+    // double release, or a buffer from a previous epoch's geometry — is dropped
+    // and counted, never thrown (D-08).
     if (!(buffer instanceof ArrayBuffer) || poolBytes <= 0 || buffer.byteLength !== poolBytes) {
       releasesDropped += 1;
       return;
     }
-    const slot = slots.find(entry => entry.state === "sent");
+    const slot = slots.find(entry => entry.state === "sent" && entry.epoch === epoch);
     if (!slot) {
       releasesDropped += 1;
       return;
