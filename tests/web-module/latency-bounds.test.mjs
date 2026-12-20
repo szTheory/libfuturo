@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { AudioRing } from "../../examples/browser-player/audio-worklet.mjs";
-import { createPacer } from "../../examples/browser-player/libfuturo-player.mjs";
+import { createPacer } from "../../examples/browser-player/pacing.mjs";
 import { LATENCY_REFRESH_RATES, simulateProducerClock, simulateRing } from "./pacing-sim.mjs";
 import { BASELINE, MODEL_WORST, MARGIN, BOUNDS } from "./latency-bounds.mjs";
 

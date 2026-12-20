@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createPacer } from "../../examples/browser-player/libfuturo-player.mjs";
+import { createPacer } from "../../examples/browser-player/pacing.mjs";
 import { FPS_7800, FPS_NES, REFRESH_RATES, timestamps } from "./pacing-sim.mjs";
 
 const SECONDS = 30;

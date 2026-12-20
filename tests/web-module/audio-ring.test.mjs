@@ -6,7 +6,7 @@ import test from "node:test";
 import {
   AudioRing, RING_CAPACITY, RING_RATE_ADJUST, RING_TARGET,
 } from "../../examples/browser-player/audio-worklet.mjs";
-import { createPacer } from "../../examples/browser-player/libfuturo-player.mjs";
+import { createPacer } from "../../examples/browser-player/pacing.mjs";
 import { REFRESH_RATES, simulateRing } from "./pacing-sim.mjs";
 
 const RATE = 48000;

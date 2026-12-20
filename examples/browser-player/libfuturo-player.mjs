@@ -201,7 +201,7 @@ export function resampleColumns(source, srcW, rows, table, out) {
 // number of refreshes lasts within 0.3% of one frame, it runs exactly one frame
 // per that many refreshes, so timestamp jitter cannot make 0 and 2 patterns;
 // otherwise it accumulates elapsed time.
-export function createPacer({ fpsNum, fpsDen }) {
+function createPacer({ fpsNum, fpsDen }) {
   const frameMs = (1000 * fpsDen) / fpsNum;
   let last;
   let deltas;

@@ -16,7 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { AudioRing } from "../../examples/browser-player/audio-worklet.mjs";
-import { createPacer } from "../../examples/browser-player/libfuturo-player.mjs";
+import { createPacer } from "../../examples/browser-player/pacing.mjs";
 import { launchChrome, waitFor } from "../web-module/cdp.mjs";
 import {
   LATENCY_REFRESH_RATES, simulateProducerClock, timestamps,
