@@ -23,8 +23,6 @@ import { createStaticServer } from "../../examples/browser-player/serve.mjs";
 import { launchChrome, waitFor } from "./cdp.mjs";
 import { buildFixtures, ROOT } from "./fixtures.mjs";
 import { parseArgs, summarize, writeSummary } from "./measure-summary.mjs";
-import { analyzeProbe, buildProbe, runProbe } from "../web-worker-spike/key-picture.mjs";
-import { compareKeyPicture } from "../web-worker-spike/spike-helpers.mjs";
 
 let options;
 try {
@@ -539,6 +537,20 @@ async function pageChecks(url) {
     assert.ok(after.received - before.received > 9 * 48000, "the game did not keep running");
     assert.equal(after.underruns - before.underruns, 0, "underruns");
     assert.equal(after.drops - before.drops, 0, "drops");
+    // The page mirror carries the frame-time list, so the cadence measurement
+    // needs no new hook (D-09, W2). The last __rings entry carries the same list.
+    assert.ok(Array.isArray(after.frameTimes) && after.frameTimes.length > 0,
+      "the ring carries no frame times");
+    const last = after.frameTimes.at(-1);
+    assert.ok(Number.isFinite(last.at), "the frame time has no finite worker clock");
+    assert.equal(Number.isInteger(last.advances), true, "the advance count is not an integer");
+    assert.equal(last.advances, after.advances, "the last frame time does not match the ring");
+    const mirror = await page.evaluate("(() => { const ring = __rings.at(-1); "
+      + "return ring ? { advances: ring.advances, frameTimes: ring.frameTimes } : null; })()");
+    assert.ok(mirror && Array.isArray(mirror.frameTimes) && mirror.frameTimes.length > 0,
+      "the __rings mirror carries no frame times");
+    assert.equal(mirror.frameTimes.at(-1).advances, mirror.advances,
+      "the mirrored frame time does not match its ring");
     return `underruns ${after.underruns}, drops ${after.drops} in total`;
   });
 
@@ -1305,52 +1317,8 @@ async function measure(url) {
   // Written only after the gate has evaluated. `passed` records the verdict, so
   // a consumer cannot mistake a failed run for a valid baseline.
   if (jsonPath) await writeSummary(jsonPath, { ...summary, passed });
-  // The one headed key-to-picture capture: the Phase 17 optical probe against
-  // the shipped page, compared to the Phase 18 reference (16.0/22.2 ms). It runs
-  // once, in the same window, while the worker is still producing (P6, Q4).
-  if (headed) {
-    await check("key-to-picture is no worse than the Phase 18 reference", async () => {
-      const dir = join(ROOT, ".local/phase21");
-      await mkdir(dir, { recursive: true });
-      console.log("key-to-picture: opening the one headed capture (~90 s); "
-        + "the Chrome window will take the screen and receive arrow keys");
-      const probe = buildProbe();
-      const screen = await runProbe(probe, [
-        "--pid", String(player.pid), "--trials", "40", "--seconds", "20",
-        "--key", "123", "--alt-key", "124", "--reset-key", "36", "--warmup-ms", "6000",
-      ], join(dir, "phase21-screen.json"));
-      const analysis = analyzeProbe(screen, {});
-      const timing = analysis.key_to_capture_ms;
-      const result = {
-        trials: 40,
-        presses: analysis.presses,
-        excluded: analysis.excluded,
-        no_response_within_600ms: analysis.no_response_within_600ms,
-        n: timing.n ?? 0,
-        median: timing.median ?? 0,
-        p95: timing.p95 ?? 0,
-        workerState: "producing",
-        crossOriginIsolated: await page.evaluate("crossOriginIsolated"),
-        ringMedianMs: summary.ringMedianMs,
-        speed: summary.speed,
-        refreshHz: summary.refreshHz,
-        underruns: summary.underruns,
-        drops: summary.drops,
-      };
-      // Pass the Phase 18 baseline explicitly; the probe's 58.4/75.0 default is
-      // the retired pre-worker reference and must not apply here (W10).
-      const comparison = compareKeyPicture(result, { median: 16.0, p95: 22.2 });
-      await writeFile(join(dir, "key-picture.json"),
-        `${JSON.stringify({ ...result, comparison }, null, 2)}\n`);
-      console.log(`key-to-picture: n ${result.n} (${result.excluded} excluded), `
-        + `median ${result.median} ms, p95 ${result.p95} ms against 16.0/22.2 ms`);
-      assert.equal(result.crossOriginIsolated, false, "crossOriginIsolated");
-      assert.ok(result.n >= 30, `only ${result.n} valid presses`);
-      assert.equal(comparison.pass, true,
-        `key-to-picture failed: ${comparison.failures.join(", ")}`);
-      return `n ${result.n}, median ${result.median} ms, p95 ${result.p95} ms`;
-    });
-  }
+  // The optical capture has exactly one owner, scripts/measure-latency.sh (D-17).
+  // This smoke keeps the headless ring/underrun measurement and opens no probe.
   await check("no console errors", () => assert.deepEqual(player.errors, []));
   await player.close();
 }

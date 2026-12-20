@@ -22,6 +22,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { createPlayerServer } from "../../examples/browser-player/serve.mjs";
 import { launchChrome, waitFor } from "../web-module/cdp.mjs";
 import { ROOT } from "../web-module/fixtures.mjs";
+import { gridStats, meetsGrid } from "../web-module/frame-grid.mjs";
 import { wasmCoreFrames } from "./core-frames.mjs";
 
 const USAGE = `Usage: scripts/measure-latency.sh [--rom FILE] [--reuse DIR|latest]
@@ -142,7 +143,14 @@ function buildNativeCoreFrames() {
 }
 
 function checkDist() {
-  for (const name of ["libfuturo-player.mjs", "audio-worklet.mjs", "page.mjs", "index.html"]) {
+  // Every shipped source file this phase can change, not only the four the v2.5
+  // route needed: a stale worker or protocol module would otherwise be measured
+  // silently. scripts/play-web.sh --build-only copies them all.
+  for (const name of [
+    "libfuturo-player.mjs", "audio-worklet.mjs", "page.mjs", "index.html",
+    "core-worker.mjs", "core-protocol.mjs", "worker-host.mjs", "in-process-host.mjs",
+    "pacing.mjs", "saves.mjs", "boot.mjs", "player.css",
+  ]) {
     const built = join(DIST, name);
     if (!existsSync(built)
         || !readFileSync(built).equals(readFileSync(join(ROOT, "examples/browser-player", name)))) {
@@ -192,32 +200,40 @@ async function floorStep(dir, probe) {
   await runProbe(probe, ["--selftest", "--trials", "20"], join(dir, "floor-screen.json"));
 }
 
-// Records, inside the page, the key events, each animation frame, each emulated
-// frame (one audio push each) and the first painted change of the option text
-// after each arrow key. performance.now() throughout; timeOrigin maps to epoch.
+// Records, inside the page, the key events, each animation frame, the ring
+// mirror's cumulative advances and frame times, and the first painted change of
+// the option text after each arrow key. performance.now() throughout; timeOrigin
+// maps to epoch. The v3 worker transfers the audio port, so the instrument reads
+// the page's __ring/__rings mirror, never the port (D-18): one bounded compact
+// ring array and one merged frame-time array, not hundreds of full ring objects.
 const INSTRUMENT = `(() => {
+  const advancesNow = () => (window.__ring && Number.isInteger(window.__ring.advances)
+    ? window.__ring.advances : 0);
   const lat = window.__lat = { timeOrigin: performance.timeOrigin, keys: [], rafs: [],
-    hits: [], reports: [], states: [], advances: 0, paints: 0 };
-  const Worklet = window.AudioWorkletNode;
-  window.AudioWorkletNode = class extends Worklet {
-    constructor(...args) {
-      super(...args);
-      const post = this.port.postMessage.bind(this.port);
-      this.port.postMessage = (message, transfer) => {
-        if (message && message.push) lat.advances += 1;
-        post(message, transfer);
-      };
-      this.port.addEventListener("message", ({ data }) => lat.reports.push({ at: performance.now(), ...data }));
-      this.port.start();
-    }
-  };
+    hits: [], rings: [], frameTimes: [], states: [], paints: 0 };
+  const frameMap = new Map();
   const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = callback => raf(stamp => {
     const start = performance.now();
-    const advances = lat.advances;
+    const advances = advancesNow();
     const paints = lat.paints;
     callback(stamp);
-    lat.rafs.push([stamp, start, lat.advances - advances, lat.paints - paints]);
+    lat.rafs.push([stamp, start, advancesNow() - advances, lat.paints - paints]);
+    const ring = window.__ring;
+    if (!ring) return;
+    const last = lat.rings.at(-1);
+    if (!last || last.advances !== ring.advances) {
+      lat.rings.push({ at: performance.now(), advances: ring.advances, fill: ring.fill,
+        underruns: ring.underruns, drops: ring.drops, received: ring.received });
+      if (lat.rings.length > 4096) lat.rings.shift();
+    }
+    if (Array.isArray(ring.frameTimes)) {
+      let added = false;
+      for (const entry of ring.frameTimes) {
+        if (!frameMap.has(entry.at)) { frameMap.set(entry.at, entry); added = true; }
+      }
+      if (added) lat.frameTimes = [...frameMap.values()].sort((a, b) => a.at - b.at);
+    }
   });
   // The option text sits in source rows 194-198; watch 190-202 of the widened picture.
   const FIRST = 190, LAST = 202;
@@ -236,7 +252,7 @@ const INSTRUMENT = `(() => {
             || Math.abs(band[at + 2] - armed.base[at + 2]) > 24) changed += 1;
       }
       if (changed >= 8) {
-        lat.hits.push({ key: armed.key, paint: performance.now(), advances: lat.advances - armed.advances });
+        lat.hits.push({ key: armed.key, paint: performance.now(), advances: advancesNow() - armed.advances });
         armed = null;
       }
     }
@@ -244,9 +260,10 @@ const INSTRUMENT = `(() => {
   };
   addEventListener("keydown", event => {
     if (event.repeat || (event.code !== "ArrowLeft" && event.code !== "ArrowRight")) return;
-    const key = { stamp: event.timeStamp, dispatched: performance.now(), code: event.code };
+    const key = { stamp: event.timeStamp, dispatched: performance.now(), code: event.code,
+      advances: advancesNow() };
     lat.keys.push(key);
-    if (lastBand) armed = { key, base: lastBand, advances: lat.advances };
+    if (lastBand) armed = { key, base: lastBand, advances: key.advances };
   }, true);
   document.addEventListener("DOMContentLoaded", () => {
     const status = document.querySelector("#status");
@@ -292,7 +309,7 @@ async function browserStep(dir, cart, probe, options) {
       "--warmup-ms", "6000",
     ], join(dir, "browser-screen.json"));
     const pageLog = await page.evaluate(`({ ...window.__lat, loadedAt: ${loadedAt},
-      focused: document.hasFocus() })`);
+      focused: document.hasFocus(), crossOriginIsolated: window.crossOriginIsolated })`);
     writeFileSync(join(dir, "browser-page.json"), JSON.stringify(pageLog));
     return screen;
   } finally {
@@ -422,8 +439,59 @@ function cadence(screen, ideal) {
   return result;
 }
 
+// Emulated frames per second from the worker-clock frame times: the advance
+// delta over the emission-time span. No display quantization and no port.
+function emulatedFps(frameTimes) {
+  if (!frameTimes || frameTimes.length < 2) return null;
+  const first = frameTimes[0];
+  const last = frameTimes[frameTimes.length - 1];
+  const seconds = (last.at - first.at) / 1000;
+  if (!(seconds > 0)) return null;
+  return Math.round(((last.advances - first.advances) / seconds) * 100) / 100;
+}
+
+// The console-grid block (D-10, W4). The frame times are on the worker's clock;
+// the ring's own `at` is wall-clock and is not a clock reference. Align the two
+// clocks with the last ring and the last frame-time entry it already covers,
+// then keep only the entries inside the probe's capture window. No aligned pair,
+// or an empty window, is n: 0 and a failure, never a vacuous pass.
+function gridBlock(page, cadenceFrom, cadenceTo, refreshIntervalMs) {
+  const frameTimes = page.frameTimes ?? [];
+  const lastRing = (page.rings ?? []).at(-1);
+  let align = null;
+  let offset = null;
+  if (lastRing && frameTimes.length > 0) {
+    for (let index = frameTimes.length - 1; index >= 0; index -= 1) {
+      const entry = frameTimes[index];
+      if (entry.advances <= lastRing.advances) {
+        offset = lastRing.at - entry.at;
+        align = {
+          ring_advances: lastRing.advances,
+          entry_advances: entry.advances,
+          lag_advances: lastRing.advances - entry.advances,
+        };
+        break;
+      }
+    }
+  }
+  const windowed = offset === null ? [] : frameTimes
+    .map(entry => ({ at: entry.at + offset, advances: entry.advances }))
+    .filter(entry => entry.at >= cadenceFrom && entry.at <= cadenceTo);
+  const grid = gridStats(windowed, FRAME_MS);
+  const round = value => Math.round(value * 10) / 10;
+  return {
+    from_page_ms: round(cadenceFrom),
+    to_page_ms: round(cadenceTo),
+    seconds: round((cadenceTo - cadenceFrom) / 1000),
+    warmup_ms: 6000,
+    offset_ms: offset === null ? null : Math.round(offset * 10) / 10,
+    align,
+    ...grid,
+    pass: meetsGrid(grid, refreshIntervalMs),
+  };
+}
+
 function browserPage(page, screen) {
-  const toEpoch = time => page.timeOrigin + time;
   const probeEpoch = time => screen.clock.epoch_ms + (time - screen.clock.mach_ms);
   const start = page.timeOrigin + 0;
   const cadenceFrom = probeEpoch(screen.cadence.start) - start;
@@ -432,36 +500,36 @@ function browserPage(page, screen) {
   const refresh = rafs.slice(1).map((raf, index) => raf[0] - rafs[index][0]);
   const perRefresh = {};
   for (const raf of rafs) perRefresh[raf[2]] = (perRefresh[raf[2]] ?? 0) + 1;
-  const reports = page.reports.filter(report => report.at >= cadenceFrom && report.at <= cadenceTo);
-  const advances = rafs.reduce((sum, raf) => sum + raf[2], 0);
-  const seconds = (rafs.at(-1)[0] - rafs[0][0]) / 1000;
   const sorted = [...refresh].sort((a, b) => a - b);
+  const refreshInterval = sorted.length ? sorted[sorted.length >> 1] : null;
+  const rings = (page.rings ?? []).filter(ring => ring.at >= cadenceFrom && ring.at <= cadenceTo);
   const result = {
-    display_refresh_hz: Math.round((1000 / sorted[sorted.length >> 1]) * 100) / 100,
+    display_refresh_hz: refreshInterval ? Math.round((1000 / refreshInterval) * 100) / 100 : null,
     refresh_interval_ms: stats(refresh),
     emulated_frames_per_refresh: perRefresh,
-    emulated_fps: Math.round((advances / seconds) * 100) / 100,
-    audio_underruns: reports.length ? reports.at(-1).underruns - reports[0].underruns : null,
-    audio_drops: reports.length ? reports.at(-1).drops - reports[0].drops : null,
-    audio_ring_fill_ms: stats(reports.map(report => report.fill / 48)),
+    emulated_fps: emulatedFps(page.frameTimes),
+    audio_underruns: rings.length ? rings.at(-1).underruns - rings[0].underruns : null,
+    audio_drops: rings.length ? rings.at(-1).drops - rings[0].drops : null,
+    audio_ring_fill_ms: stats(rings.map(ring => ring.fill / 48)),
     states_seen: [...new Set(page.states.map(state => state[1]))],
+    crossOriginIsolated: page.crossOriginIsolated ?? null,
   };
 
-  // Each valid timed press: where its time went, on the page's clock.
-  const parts = { key_to_dispatch: [], dispatch_to_sampling_raf: [], sampling_to_changed_paint: [],
-    key_to_changed_paint: [], paint_to_capture: [], emulated_frames: [], event_stamp_vs_post: [] };
+  // Each valid timed press: where its time went, on the page's clock. The
+  // retired "wait for the sampling rAF" component is gone: the key is posted at
+  // the event (D-01, D-18).
+  const parts = { key_to_dispatch: [], event_stamp_vs_post: [], dispatch_to_changed_paint: [],
+    key_to_changed_paint: [], paint_to_capture: [], emulated_frames: [] };
   for (const press of screen.presses ?? []) {
     if (press.display === undefined) continue;
     const t0 = probeEpoch(press.t0) - start;
     const key = pageKeyFor(page, screen, press);
     if (!key) continue;
     const hit = page.hits.find(entry => entry.key.dispatched === key.dispatched);
-    const sampling = page.rafs.find(raf => raf[1] >= key.dispatched && raf[2] > 0);
-    if (!hit || !sampling) continue;
+    if (!hit) continue;
     parts.key_to_dispatch.push(key.dispatched - t0);
     parts.event_stamp_vs_post.push(key.stamp - t0);
-    parts.dispatch_to_sampling_raf.push(sampling[1] - key.dispatched);
-    parts.sampling_to_changed_paint.push(hit.paint - sampling[1]);
+    parts.dispatch_to_changed_paint.push(hit.paint - key.dispatched);
     parts.key_to_changed_paint.push(hit.paint - t0);
     // Only where the capture followed the paint: earlier ones matched something else.
     const toCapture = probeEpoch(press.display) - start - hit.paint;
@@ -470,7 +538,47 @@ function browserPage(page, screen) {
   }
   result.press_breakdown_ms = Object.fromEntries(
     Object.entries(parts).map(([name, values]) => [name, stats(values)]));
+  result.grid = gridBlock(page, cadenceFrom, cadenceTo, refreshInterval);
   return result;
+}
+
+// The accepted key-to-capture values per host, in trial order. The browser uses
+// pageConfirms and the native run `active && !refocused` (D-13).
+function acceptedLatencies(screen, counts) {
+  return (screen?.presses ?? [])
+    .filter(press => counts(press) && press.display !== undefined)
+    .map(press => press.display - press.t0);
+}
+
+// INP-02's acceptance statistic (D-14): median(browser) - median(native) over
+// the accepted presses, with n per host. The per-index paired differences and
+// the p95 delta are secondary; no p95 threshold is invented. The floor's median
+// is the method floor beside both.
+function deltaSummary(browser, native, browserRule, floor) {
+  if (!browser || !native) return null;
+  const browserValues = acceptedLatencies(browser, browserRule);
+  const nativeValues = acceptedLatencies(native, inFront);
+  const browserStats = stats(browserValues);
+  const nativeStats = stats(nativeValues);
+  const paired = [];
+  for (let index = 0; index < Math.min(browserValues.length, nativeValues.length); index += 1) {
+    paired.push(browserValues[index] - nativeValues[index]);
+  }
+  const floorStats = floor ? latency(floor).key_to_capture_ms : null;
+  const medianDelta = browserStats.n > 0 && nativeStats.n > 0
+    ? Math.round((browserStats.median - nativeStats.median) * 10) / 10 : null;
+  const pairedStats = paired.length ? stats(paired) : null;
+  return {
+    median_ms: medianDelta,
+    browser_n: browserStats.n,
+    native_n: nativeStats.n,
+    paired_median_ms: pairedStats?.median ?? null,
+    paired_p95_ms: pairedStats?.p95 ?? null,
+    floor_median_ms: floorStats?.n ? floorStats.median : null,
+    bound_ms: 5.0,
+    pass: medianDelta !== null && medianDelta <= 5.0
+      && browserStats.n >= 30 && nativeStats.n >= 30,
+  };
 }
 
 function floorSummary(screen) {
@@ -502,6 +610,7 @@ function summarize(dir, cart) {
   const browser = readJson(dir, "browser-screen.json");
   const page = readJson(dir, "browser-page.json");
   const native = readJson(dir, "native-screen.json");
+  const browserRule = browser ? (pageConfirms(page, browser) ?? inFront) : null;
   const summary = {
     cartridge: { system: "Atari 7800 NTSC", bytes: CART_BYTES, sha256_prefix: cart.sha256.slice(0, 12) },
     frame_ms: Math.round(FRAME_MS * 1000) / 1000,
@@ -511,7 +620,7 @@ function summarize(dir, cart) {
     core: { browser_wasm: coreSummary(coreWasm), native: coreSummary(coreNative) },
     floor: floor ? floorSummary(floor) : null,
     browser: browser ? {
-      ...latency(browser, pageConfirms(page, browser) ?? inFront),
+      ...latency(browser, browserRule),
       cadence: cadence(browser, coreWasm?.game_change_gaps),
       page: page ? browserPage(page, browser) : null,
       window_points: browser.window_points,
@@ -521,6 +630,7 @@ function summarize(dir, cart) {
       cadence: cadence(native, coreNative?.game_change_gaps ?? coreWasm?.game_change_gaps),
       window_points: native.window_points,
     } : null,
+    delta: deltaSummary(browser, native, browserRule, floor),
   };
   writeFileSync(join(dir, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
   return summary;
