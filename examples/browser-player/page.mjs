@@ -391,7 +391,11 @@ function show(update) {
     reloading = false;
     showError(message(update));
   } else {
-    status.textContent = loading && reloading ? "Reloading game..." : message(update);
+    // A ring report arrives several times a second, so write only when the text
+    // changes: a needless textContent write churns the DOM and would look like a
+    // status change to an observer.
+    const text = loading && reloading ? "Reloading game..." : message(update);
+    if (status.textContent !== text) status.textContent = text;
     if (!loading) reloading = false;
     status.setAttribute("role", "status");
     status.classList.remove("error");
@@ -400,7 +404,8 @@ function show(update) {
   // The save panel is grouped below the screen and help, and is hidden until a
   // game is loaded (and on an error).
   savePanel.hidden = !loaded;
-  saveLine.textContent = loaded ? saveText(update) : "";
+  const saveLineText = loaded ? saveText(update) : "";
+  if (saveLine.textContent !== saveLineText) saveLine.textContent = saveLineText;
   const ready = saveReady(update);
   exportButton.disabled = !ready;
   importButton.disabled = !ready;

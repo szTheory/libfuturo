@@ -101,7 +101,9 @@ test("60 ticks at 60 Hz emit one frame per tick with cumulative advances", async
   assert.ok(frames.every(event => event.pixels.length === 4 * 2 * 4));
 
   const audio = audioOf(events);
-  assert.equal(audio.length, golden.pushCount / 2, "one audio event per tick");
+  // The in-process host emits one audio event per advance; the player golden's
+  // pushCount now counts the worker's chunks, so it is no longer the tick count.
+  assert.equal(audio.length, TICKS, "one audio event per tick");
   assert.equal(audio.reduce((sum, event) => sum + event.samples.length, 0),
     golden.totalSamples / 2, "the audio total scales with the golden");
   host.close();

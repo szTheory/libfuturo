@@ -142,9 +142,11 @@ export async function runPlayerGolden({ files }) {
   }
 
   const frames = [...globalThis.fakeCore.frames];
-  const pushes = page.messages.filter(message => message.push);
+  // v3: the worklet port is transferred, so the adapter pushes chunks to the
+  // fake node port and the main thread never sees a `{ push }` message.
+  const pushes = page.messages.filter(message => message.samples);
   const pushCount = pushes.length;
-  const totalSamples = pushes.reduce((sum, message) => sum + message.push.length, 0);
+  const totalSamples = pushes.reduce((sum, message) => sum + message.samples.length, 0);
 
   // A vacuous run must fail: 120 refreshes must have advanced 120 frames and
   // produced audio.
