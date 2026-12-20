@@ -6,6 +6,7 @@
 export const gate = {
   created: 0,
   terminated: 0,
+  audioFailed: 0,
   ready: null,
   release: null,
 };
@@ -20,7 +21,7 @@ export function createWorkerHost() {
     input() {},
     attachAudio: async () => ({ ok: true }),
     flush() {},
-    audioFailed() {},
+    audioFailed() { gate.audioFailed += 1; },
     copyMedia: async () => ({ ok: false, status: 2, code: "unsupported" }),
     importMedia: async () => ({ ok: false, status: 1, code: "failed" }),
     stop() {},

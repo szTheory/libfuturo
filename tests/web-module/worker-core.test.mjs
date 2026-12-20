@@ -796,6 +796,29 @@ test("no report for over 200 ms marks stale, and a later report clears it (D-12)
   assert.equal(messagesOf(sent, "ring").at(-1).message.stale, undefined);
 });
 
+test("a worklet that never sends its first report is marked failed (T-21-06, WR-03)", async () => {
+  const { core, sent, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  const port = fakePort();
+  await core.receive({ type: "attachAudio", id: 77, epoch: 1, port });
+  await start(core, clock, runDue, { audio: true });
+  // Production runs, but the port never reports: no ring reaches the player.
+  await advance(core, clock, runDue, 100, { audio: true });
+  assert.equal(core.stats().audioFailures, 0, "failed inside the stale window");
+  await advance(core, clock, runDue, 250, { audio: true });
+  assert.equal(core.stats().audioFailures, 1, "a silent port was never failed");
+  const ring = messagesOf(sent, "ring").at(-1).message;
+  assert.equal(ring.failed, true, "no failed ring reached the player");
+  assert.equal(protocol.isValidEvent(ring), true);
+  // Release stops; the core keeps advancing.
+  const chunks = port.sent.length;
+  const frames = messagesOf(sent, "frame").length;
+  await advance(core, clock, runDue, 300, { audio: true });
+  assert.equal(port.sent.length, chunks, "release continued into a dead port");
+  assert.ok(messagesOf(sent, "frame").length > frames);
+});
+
 test("attachAudio clears failed and re-enables release (W6)", async () => {
   const { core, clock, runDue } = openCore();
   await init(core);

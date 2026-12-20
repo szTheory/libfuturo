@@ -85,6 +85,10 @@ export function createWorkerCore({
   let audioFailures = 0;
   let tails = [];
   let lastReport = null;
+  // The worker clock when the current port was installed (or production last
+  // started with no report yet), so a worklet that never sends its first report
+  // is caught instead of filling a dead port forever (T-21-06, WR-03).
+  let attachedAt = 0;
   // Samples sent since the last report, for the fill estimate (D-12).
   let sentSinceReport = 0;
 
@@ -305,12 +309,19 @@ export function createWorkerCore({
 
   // After the first report, two missed 64 ms reports mark audio stale: pause
   // release and carry `stale: true` on the ring. Stale is not failed (D-12).
+  // A port that never sends its first report has no ring to carry `stale`, so
+  // it fails instead: otherwise nothing reaches the player and no retry control
+  // appears (T-21-06, WR-03).
   function checkStale() {
-    if (!lastReport || audioStale || audioFailed) return;
-    if (now() - lastReport.workerAt > AUDIO_STALE_MS) {
+    if (!audioPort || audioStale || audioFailed) return;
+    const since = lastReport ? lastReport.workerAt : attachedAt;
+    if (now() - since <= AUDIO_STALE_MS) return;
+    if (lastReport) {
       audioStale = true;
       emitRing();
+      return;
     }
+    markAudioFailed();
   }
 
   // One production wake: read the worker clock once, advance the core through
@@ -340,6 +351,9 @@ export function createWorkerCore({
     if (running) return;
     running = true;
     const at = now();
+    // A fresh worklet gets a fresh report window: production may start long
+    // after the port was attached (a load while the page was hidden).
+    if (lastReport === null) attachedAt = at;
     nextAt = at + PRODUCE_INTERVAL_MS;
     timer = setTimer(wake, Math.max(0, nextAt - at));
   }
@@ -621,6 +635,8 @@ export function createWorkerCore({
     audioSeq = 0;
     sentSinceReport = 0;
     lastReport = null;
+    // The new worklet's report window starts now (T-21-06, WR-03).
+    attachedAt = now();
     // A retry must not replay the audio that accumulated while release was
     // disabled: release is ungated until the new worklet's first report, so a
     // stale backlog would spike the ring past its target (CR-01).

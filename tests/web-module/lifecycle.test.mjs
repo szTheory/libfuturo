@@ -296,6 +296,34 @@ test("sound that is allowed is never reported blocked while it starts", async ()
   assert.deepEqual(states.filter(state => state.audioBlocked), []);
 });
 
+test("a processor error before the adapter exists is relayed once it does (WR-03)", async () => {
+  pendingGate.created = 0;
+  pendingGate.audioFailed = 0;
+  pendingGate.ready = null;
+  pendingGate.release = null;
+  const page = installPage();
+  const player = createPlayer(page.canvas, {
+    assetBase,
+    files: {
+      ...hostFiles,
+      workerHost: new URL("fake-glue/pending-host.mjs", import.meta.url).href,
+    },
+    legacyIndexedDB: null,
+  });
+
+  const pending = player.load(cartridge());
+  await settle();
+  assert.equal(page.nodes.length, 1, "the worklet node was not built");
+  // The worklet throws on its first quantum, before the adapter is ready.
+  page.nodes[0].onprocessorerror();
+  assert.equal(pendingGate.audioFailed, 0, "the relay ran before the host existed");
+  pendingGate.release();
+  await pending;
+  await settle();
+  assert.equal(pendingGate.audioFailed, 1, "the early error was dropped");
+  player.destroy();
+});
+
 test("a game loaded into a detached canvas lays out once it is attached", async () => {
   const { page, player, last } = open();
   const box = page.canvas.parentElement;

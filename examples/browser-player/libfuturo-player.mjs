@@ -226,6 +226,9 @@ export function createPlayer(canvas, {
   let pictureDirty = false; // a frame event arrived since the last draw
   let cachedProvenance = null; // bridge facts from the last successful load
   let audio = null; // { context, gain, node, ready, failed }
+  // A processor error that fired before the adapter existed (the first quantum
+  // can fail while ensureHost() is still resolving); relayed once it does.
+  let audioErrorPending = false;
   let observer = null;
   let bodyObserver = null; // content around the box can move it without resizing it
   let placed = null; // where place() last left the canvas
@@ -359,6 +362,13 @@ export function createPlayer(canvas, {
         return adapter;
       }
       host = adapter;
+      // An error that fired while the adapter was being created is relayed now:
+      // the worklet's first quantum can fail before ensureHost() resolves, and
+      // dropping it would leave the game silently unblocked (WR-03).
+      if (audioErrorPending) {
+        audioErrorPending = false;
+        host.audioFailed("processor");
+      }
       return host;
     } catch (error) {
       hostPromise = null;
@@ -444,6 +454,18 @@ export function createPlayer(canvas, {
     audio.context.resume().then(settled, settled);
   }
 
+  // Relay a processor error to the worker, holding it while the adapter is still
+  // being created: the worklet's first quantum can fail before ensureHost()
+  // resolves, and a dropped error leaves the game silently unblocked (WR-03).
+  function relayAudioFailed() {
+    if (destroyed) return;
+    if (!host) {
+      audioErrorPending = true;
+      return;
+    }
+    host.audioFailed("processor");
+  }
+
   // Must run before the first await of load(), so that a click still counts.
   // The node is built after addModule with the worklet's own defaults; its port
   // is transferred to the worker exactly once with attachAudio and never touched
@@ -478,7 +500,7 @@ export function createPlayer(canvas, {
             // error cannot disable the session that replaced it (WR-02).
             node.onprocessorerror = () => {
               if (audio !== opened || opened.node !== node) return;
-              host?.audioFailed("processor");
+              relayAudioFailed();
             };
             node.connect(gain);
             opened.node = node;
@@ -533,7 +555,7 @@ export function createPlayer(canvas, {
         const previous = current.node;
         if (previous) previous.onprocessorerror = null;
         node.onprocessorerror = () => {
-          if (current.node === node) host?.audioFailed("processor");
+          if (current.node === node) relayAudioFailed();
         };
         node.connect(current.gain);
         current.node = node;
