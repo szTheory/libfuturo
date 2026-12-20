@@ -197,8 +197,14 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
     const maxBytes = system && Number.isInteger(system.maxBytes)
       ? system.maxBytes
       : protocol.MAX_BYTES?.[name];
-    // A new load supersedes every request still in flight and clears the gate.
-    settlePending({ ok: false, code: "stopped" });
+    // A new load supersedes every in-flight load and clears the gate. A copy or
+    // import the previous session still owes is left to finish: cancelling it
+    // would silently drop the final exact copy on a game switch (CR-01).
+    for (const [id, entry] of pending) {
+      if (entry.type !== "load") continue;
+      entry.reject({ ok: false, code: "stopped" });
+      pending.delete(id);
+    }
     tickPending = false;
     return request("load", {
       type: "load",

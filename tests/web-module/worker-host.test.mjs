@@ -149,6 +149,35 @@ test("a stale reply rejects its pending request with stopped", async () => {
   assert.equal(error.code, "stopped");
 });
 
+test("a new load does not cancel an in-flight copy from the previous session", async () => {
+  const { adapter, worker } = openRecording();
+  await ready(adapter, worker);
+  await load(adapter, worker);
+
+  // A drain's exact copy is in flight when the next game's load is posted.
+  const copy = adapter.copyMedia({ mode: "exact" });
+  const copyRequest = worker.last("copyMedia");
+  const next = adapter.load(cartridge(2), {
+    system: descriptor(), region: "ntsc", attached: false,
+  });
+  const loadRequest = worker.last("load");
+
+  // The copy still resolves; cancelling it would drop the final save (CR-01).
+  worker.deliver({
+    id: copyRequest.id, ok: true, epoch: 1, status: 0,
+    bytes: new Uint8Array(4), extent: 4, identity: null, generation: 0,
+  });
+  assert.equal((await copy).ok, true, "the in-flight copy was cancelled");
+
+  worker.deliver({
+    id: loadRequest.id, ok: true, epoch: 2,
+    geometry: { width: 4, height: 2, parNum: 6, parDen: 7 },
+    fps: { num: 39375000, den: 656711 },
+    provenance: {},
+  });
+  assert.equal((await next).ok, true);
+});
+
 test("a load reply at or below the live epoch rejects with stopped", async () => {
   const { adapter, worker } = openRecording();
   await ready(adapter, worker);

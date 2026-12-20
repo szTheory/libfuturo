@@ -1389,6 +1389,11 @@ export function createPlayer(canvas, {
     // D-13: serialise the worklet module load and the glue import on first load.
     await output?.ready;
     if (!current()) return;
+    // The previous session's final exact copy and write land before the new
+    // load is posted: a load supersedes in-flight loads, and letting it cancel
+    // the drain's copy would silently drop the old game's last save (CR-01).
+    await finishing;
+    if (!current()) return;
     let reply;
     try {
       reply = await activeHost.load(bytes, {
@@ -1427,11 +1432,9 @@ export function createPlayer(canvas, {
     saveDevice = device;
     saveKeyState = keyState;
     highScore = scores;
-    // The old session's final write and lock settle before this instance
-    // takes the lock again; a same-content reload would otherwise see its own
-    // still-held lock and become busy.
-    await finishing;
-    if (!current()) return;
+    // The old session's final write and lock already settled before the load
+    // was posted (see above); finish the session before this instance takes
+    // the lock again, so a same-content reload is not busy with its own lock.
     finishSaveSession();
     let contentSha256 = null;
     try {

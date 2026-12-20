@@ -172,6 +172,41 @@ test("flushSave resolves only after the exact copy and writes the new bytes", as
   player.destroy();
 });
 
+test("a game switch writes the previous game's final exact copy", async () => {
+  const { player, store } = await loadWithBattery(1);
+  const changed = savedBytes(A78_EXTENT, 2);
+  globalThis.fakeCore.media = changed;
+  globalThis.fakeCore.generation = 1;
+
+  // No explicit flush: load() must drain the old session before it posts the
+  // new load, or the adapter's supersede cancels the copy (CR-01).
+  await player.load(cartridge(2));
+  await settle();
+
+  assert.equal(store.writes.length, 1, "the game switch lost the previous game's last save");
+  assert.equal(store.writes[0].record.payloadDigest, sha256(changed));
+  player.destroy();
+});
+
+test("a SaveKey change and a region change each write the final exact copy", async () => {
+  const { player, store } = await loadWithBattery(1);
+
+  globalThis.fakeCore.media = savedBytes(A78_EXTENT, 2);
+  globalThis.fakeCore.generation = 1;
+  await player.setSaveKey(true);
+  await settle();
+  assert.equal(store.writes.length, 1, "setSaveKey lost the previous game's last save");
+  assert.equal(store.writes[0].record.payloadDigest, sha256(savedBytes(A78_EXTENT, 2)));
+
+  globalThis.fakeCore.media = savedBytes(A78_EXTENT, 3);
+  globalThis.fakeCore.generation = 2;
+  await player.setRegion("pal");
+  await settle();
+  assert.equal(store.writes.length, 2, "setRegion lost the previous game's last save");
+  assert.equal(store.writes[1].record.payloadDigest, sha256(savedBytes(A78_EXTENT, 3)));
+  player.destroy();
+});
+
 test("an import before the first advance succeeds and updates the mirror", async () => {
   const { page, player } = await loadWithBattery(1);
   const imported = savedBytes(A78_EXTENT, 12);
