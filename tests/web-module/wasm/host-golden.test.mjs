@@ -205,6 +205,26 @@ async function runWorkerLeg(name, leg, fixtures) {
   const sent = [];
   let nextCopyId = 100;
   let fakeNow = 0;
+  // The worker's production timer is pumped by the fake clock: a wake runs only
+  // when the test advances `fakeNow` to its deadline (D-09, D-26).
+  const timers = [];
+  let nextTimerId = 0;
+  const setTimer = (fn, ms) => {
+    nextTimerId += 1;
+    timers.push({ id: nextTimerId, at: fakeNow + ms, fn });
+    return nextTimerId;
+  };
+  const clearTimer = id => {
+    const index = timers.findIndex(entry => entry.id === id);
+    if (index >= 0) timers.splice(index, 1);
+  };
+  const runDue = () => {
+    for (;;) {
+      timers.sort((a, b) => a.at - b.at);
+      if (timers.length === 0 || timers[0].at > fakeNow + 1e-9) return;
+      timers.shift().fn();
+    }
+  };
   let core;
 
   const systems = {
@@ -246,6 +266,8 @@ async function runWorkerLeg(name, leg, fixtures) {
     // A mutable fake clock drives the worker leg: no display timestamp reaches
     // the worker, only its own injected clock (D-09, D-26).
     now: () => fakeNow,
+    setTimer,
+    clearTimer,
   });
 
   async function copyFacts(epoch) {
@@ -300,14 +322,21 @@ async function runWorkerLeg(name, leg, fixtures) {
   assert.equal(attached?.ok, true, `${name}: attachAudio ${JSON.stringify(attached)}`);
 
   state.recording = true;
+  // Start the production chain on the first input (at the origin), then run one
+  // frame per console-grid step by pumping the timer. The 60-tick script sits on
+  // the console grid, so the pacer must advance exactly once per step; a moved
+  // digest means the accumulation rule is wrong, not the golden (P1, Pitfall A).
+  fakeNow = 0;
+  await core.receive({
+    type: "input", epoch: reply.epoch, buttons: 0, audio: true,
+  });
+  runDue();
   for (let tick = 0; tick < TICKS; tick += 1) {
-    // The 60-tick script sits on the console grid, so the pacer must advance
-    // exactly once per input; a moved digest means the accumulation rule is
-    // wrong, not the golden (P1, Pitfall A).
     fakeNow = (tick + 1) * FRAME_MS;
     await core.receive({
       type: "input", epoch: reply.epoch, buttons: BUTTONS[tick], audio: true,
     });
+    runDue();
   }
   state.recording = false;
 

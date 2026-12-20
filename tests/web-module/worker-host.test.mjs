@@ -313,6 +313,31 @@ test("a live ring reaches the sink and a stale ring is dropped", async () => {
   assert.equal(ring.epoch, 1);
 });
 
+test("a stale report (stale: true) reaches the sink", async () => {
+  const { adapter, worker, events } = openRecording();
+  await ready(adapter, worker);
+  await load(adapter, worker);
+
+  worker.deliver({ ...liveRing, stale: true });
+  const ring = events.filter(event => event.type === "ring").at(-1);
+  assert.equal(ring.stale, true);
+  assert.equal(ring.failed, undefined, "stale is not failed");
+});
+
+test("attachAudio and input post in order on the same channel", async () => {
+  const { adapter, worker } = openRecording();
+  await ready(adapter, worker);
+  await load(adapter, worker);
+
+  adapter.input({ buttons: 0, audio: false });
+  const { port1 } = new MessageChannel();
+  const attaching = adapter.attachAudio(port1);
+  const request = worker.last("attachAudio");
+  worker.deliver({ type: "audioAttached", id: request.id, ok: true });
+  await attaching;
+  assert.deepEqual(worker.posted.slice(-2), ["input", "attachAudio"]);
+});
+
 test("a ring { failed: true } reaches the sink without stopping the adapter", async () => {
   const { adapter, worker, events } = openRecording();
   await ready(adapter, worker);
@@ -429,16 +454,26 @@ test("an input after stop yields exactly one frame and an input after close none
 
   const frames = () => events.filter(event => event.type === "frame").length;
 
+  // The producer runs on the worker's own clock: post the input, then run the
+  // due deadline chain at a later clock so exactly one advance happens.
   worker.clock.set(0);
   adapter.input({ buttons: 0, audio: false });
   await settle();
+  worker.clock.set(FRAME_MS);
+  worker.runDue();
+  await worker.drain();
+  await settle();
   assert.equal(frames(), 1);
 
-  // stop resets the pacer, so the next input is exactly one frame.
+  // stop resets the pacer, so the next input's wake is exactly one frame.
   adapter.stop();
   await settle();
   worker.clock.set(500);
   adapter.input({ buttons: 0, audio: false });
+  await settle();
+  worker.clock.set(500 + FRAME_MS);
+  worker.runDue();
+  await worker.drain();
   await settle();
   assert.equal(frames(), 2);
 
@@ -446,6 +481,10 @@ test("an input after stop yields exactly one frame and an input after close none
   await worker.core.receive({ type: "close", epoch: 1 });
   worker.clock.set(600);
   adapter.input({ buttons: 0, audio: false });
+  await settle();
+  worker.clock.set(600 + FRAME_MS);
+  worker.runDue();
+  await worker.drain();
   await settle();
   assert.equal(frames(), 2, "no frame is produced after close");
   adapter.terminate();

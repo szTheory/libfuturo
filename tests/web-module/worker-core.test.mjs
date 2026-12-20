@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // The worker factory contract against a recording transport: the v3 command
-// surface (fire-and-forget input, attachAudio, flush, audioFailed, ring), a
-// bounded and leak-free video pool, explicit skip and dropped-release
-// accounting, media ordering and shutdown. The worker is driven only by the
-// injected clock, so no browser is needed.
+// surface (fire-and-forget input, attachAudio, flush, audioFailed, ring), the
+// timer producer, the pending buffer and 192-sample chunking, the audio-clock
+// release gate, the silent-failure path, a bounded and leak-free video pool,
+// explicit skip and dropped-release accounting, media ordering and shutdown. The
+// worker is driven only by the injected clock and timer, so no browser is needed.
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -20,6 +21,8 @@ const PROTOCOL_URL = "test:protocol";
 const PACING_URL = "test:pacing";
 const HOST_URL = "test:host";
 const FRAME_MS = 1000 / 60;
+const RESET_BIT = SYSTEMS.a78.resetBits;
+const CHUNK = 192;
 
 const systems = {
   a78: {
@@ -29,6 +32,9 @@ const systems = {
     audioRate: 48000,
     maxBytes: SYSTEMS.a78.maxBytes,
     mediaMaxBytes: protocol.MEDIA_MAX_BYTES.a78,
+    // The 7800 reset bits travel in the init systems entry; the worker owns the
+    // hold and spends it per advance (D-17).
+    resetBits: SYSTEMS.a78.resetBits,
   },
 };
 
@@ -56,18 +62,40 @@ function cartridge(mark = 1) {
   return bytes;
 }
 
-// A controllable worker clock: `now()` reads `clock.now`, which a test sets
-// before each input, exactly as the real worker's own performance.now() would.
+// A controllable worker clock and timer queue. `now()` reads `clock.now`; the
+// producer's deadline chain is run by `runDue()` at the current clock, exactly as
+// the fake worker and the goldens pump it.
 function openCore({ loadModule: loader = loadModule } = {}) {
   installPage();
   const sent = [];
   const clock = { now: 0 };
+  const timers = [];
+  let nextTimerId = 0;
+  const setTimer = (fn, ms) => {
+    nextTimerId += 1;
+    timers.push({ id: nextTimerId, at: clock.now + ms, fn });
+    return nextTimerId;
+  };
+  const clearTimer = id => {
+    const index = timers.findIndex(entry => entry.id === id);
+    if (index >= 0) timers.splice(index, 1);
+  };
   const core = createWorkerCore({
     post: (message, transfer) => sent.push({ message, transfer }),
     loadModule: loader,
     now: () => clock.now,
+    setTimer,
+    clearTimer,
   });
-  return { core, sent, fake: globalThis.fakeCore, clock };
+  const runDue = () => {
+    for (;;) {
+      timers.sort((a, b) => a.at - b.at);
+      if (timers.length === 0 || timers[0].at > clock.now + 1e-9) return;
+      timers.shift().fn();
+    }
+  };
+  const nextDueAt = () => (timers.length ? Math.min(...timers.map(entry => entry.at)) : null);
+  return { core, sent, fake: globalThis.fakeCore, clock, runDue, nextDueAt };
 }
 
 const messagesOf = (sent, type) => sent.filter(entry => entry.message.type === type);
@@ -86,11 +114,23 @@ async function load(core, { id = 1, mark = 1 } = {}) {
   return replies;
 }
 
-// Fire-and-forget input: set the clock, then post. No acknowledgement returns.
-const input = (core, clock, nowMs, { epoch = 1, buttons = 0, audio = false, reset } = {}) => {
+// Start production: the first input after a successful load only arms the
+// deadline chain (nextAt = now + 4), so it advances no frame by itself (D-14).
+async function start(core, clock, runDue, { epoch = 1, audio = false, reset } = {}) {
+  clock.now = 0;
+  await core.receive({
+    type: "input", epoch, buttons: 0, audio, ...(reset ? { reset } : {}),
+  });
+  runDue();
+}
+
+// Set the clock, post the input, and run every due wake. With the pacer's
+// half-frame start this yields exactly one advance per call after `start`.
+async function advance(core, clock, runDue, nowMs, { epoch = 1, ...fields } = {}) {
   clock.now = nowMs;
-  return core.receive({ type: "input", epoch, buttons, audio, ...(reset ? { reset } : {}) });
-};
+  await core.receive({ type: "input", epoch, buttons: 0, audio: false, ...fields });
+  runDue();
+}
 
 // A stand-in MessagePort: records sends, starts, and closes, and lets a test
 // invoke the installed handler to simulate a worklet report or tail echo.
@@ -166,32 +206,34 @@ test("a host module without the factory fails closed with a negative ready", asy
 });
 
 test("a command before ready is dropped and a request gets the protocol code", async () => {
-  const { core, sent, clock } = openCore();
+  const { core, sent, clock, runDue } = openCore();
   await load(core, { id: 3 });
   const reply = replies(sent, 3)[0]?.message;
   assert.equal(reply.ok, false);
   assert.equal(reply.code, "protocol");
   // A fire-and-forget input before ready is dropped silently: no frame, no error.
-  await input(core, clock, 0, { epoch: 0 });
+  await advance(core, clock, runDue, 0, { epoch: 0 });
   assert.equal(messagesOf(sent, "frame").length, 0);
   assert.equal(messagesOf(sent, "error").length, 0);
 });
 
 test("a successful load allocates three buffers and resets advances", async () => {
-  const { core, sent, clock } = openCore();
+  const { core, sent, clock, runDue } = openCore();
   await init(core);
   await load(core, { id: 1 });
   const loaded = replies(sent, 1)[0].message;
   assert.equal(loaded.ok, true, JSON.stringify(loaded));
   assert.equal(loaded.epoch, 1);
 
-  // Three inputs with no release fill the pool; a fourth skips.
-  for (let index = 0; index < 3; index += 1) {
-    await input(core, clock, index * FRAME_MS);
+  // The producer runs one advance per wake; three inputs with no release fill
+  // the pool, and a fourth skips.
+  await start(core, clock, runDue);
+  for (let index = 1; index <= 3; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS);
   }
   assert.equal(messagesOf(sent, "frame").length, 3);
   assert.equal(core.stats().outstanding, 3);
-  await input(core, clock, 3 * FRAME_MS);
+  await advance(core, clock, runDue, 4 * FRAME_MS);
   assert.equal(messagesOf(sent, "frame").length, 3, "no fourth buffer exists");
   assert.equal(core.stats().skipped, 1, "the skip is counted");
 
@@ -200,26 +242,29 @@ test("a successful load allocates three buffers and resets advances", async () =
   const reloaded = replies(sent, 2)[0].message;
   assert.equal(reloaded.ok, true, JSON.stringify(reloaded));
   assert.equal(reloaded.epoch, 2);
-  await input(core, clock, 0, { epoch: 2 });
+  await start(core, clock, runDue, { epoch: 2 });
+  await advance(core, clock, runDue, FRAME_MS, { epoch: 2 });
   const frame = lastOf(sent, "frame");
   assert.equal(frame.advances, 1, "advances restarted at zero");
 });
 
 test("an input at the same clock produces no advance", async () => {
-  const { core, sent, fake, clock } = openCore();
+  const { core, sent, fake, clock, runDue } = openCore();
   await init(core);
   await load(core);
-  await input(core, clock, 0);
+  await start(core, clock, runDue);
+  await advance(core, clock, runDue, FRAME_MS);
   const advanced = fake.frames.length;
-  await input(core, clock, 0);
+  await advance(core, clock, runDue, FRAME_MS);
   assert.equal(messagesOf(sent, "frame").length, 1, "a zero-delta input emits no frame");
   assert.equal(fake.frames.length, advanced, "no advance on the zero-delta input");
 });
 
 test("an invalid input posts an error and no advance", async () => {
-  const { core, sent, fake } = openCore();
+  const { core, sent, fake, clock, runDue } = openCore();
   await init(core);
   await load(core);
+  await start(core, clock, runDue);
   const advanced = fake.frames.length;
   // Missing the required `audio` boolean.
   await core.receive({ type: "input", epoch: 1, buttons: 0 });
@@ -229,40 +274,46 @@ test("an invalid input posts an error and no advance", async () => {
 });
 
 test("a stale input is ignored and does not advance", async () => {
-  const { core, sent, fake, clock } = openCore();
+  const { core, sent, fake, clock, runDue } = openCore();
   await init(core);
   await load(core);
+  await start(core, clock, runDue);
   const advanced = fake.frames.length;
-  await input(core, clock, 0, { epoch: 99 });
+  // Post at the same clock, before the first deadline: no wake runs, so any
+  // advance would have come from the stale input itself.
+  await core.receive({ type: "input", epoch: 99, buttons: 0, audio: false });
+  runDue();
   assert.equal(fake.frames.length, advanced);
   assert.equal(messagesOf(sent, "frame").length, 0);
   assert.equal(messagesOf(sent, "error").length, 0, "a stale input is dropped silently");
 });
 
 test("a core halt posts stopped and no frame", async () => {
-  const { core, sent, fake, clock } = openCore();
+  const { core, sent, fake, clock, runDue } = openCore();
   await init(core);
   await load(core);
+  await start(core, clock, runDue);
   fake.halt = true;
-  await input(core, clock, 0);
+  await advance(core, clock, runDue, FRAME_MS);
   const stopped = messagesOf(sent, "stopped");
   assert.equal(stopped.length, 1);
   assert.equal(messagesOf(sent, "frame").length, 0);
 });
 
 test("input coalesces the latest mask and drives one host tick each", async () => {
-  const { core, sent, fake, clock } = openCore();
+  const { core, sent, fake, clock, runDue } = openCore();
   await init(core);
   await load(core);
-  await input(core, clock, 0, { buttons: 1 });
-  await input(core, clock, FRAME_MS, { buttons: 2 });
+  await start(core, clock, runDue);
+  await advance(core, clock, runDue, FRAME_MS, { buttons: 1 });
+  await advance(core, clock, runDue, 2 * FRAME_MS, { buttons: 2 });
   // The fake core records each advance's buttons; the latest mask wins per tick.
   assert.deepEqual(fake.frames.slice(-2), [1, 2]);
   assert.equal(messagesOf(sent, "frame").length, 2);
 });
 
-test("attachAudio replies by id and the worker sends audio on the attached port", async () => {
-  const { core, sent, clock } = openCore();
+test("attachAudio replies by id and the worker sends 192-sample chunks", async () => {
+  const { core, sent, clock, runDue } = openCore();
   await init(core);
   await load(core);
   const port = fakePort();
@@ -272,11 +323,14 @@ test("attachAudio replies by id and the worker sends audio on the attached port"
   assert.equal(attached.ok, true);
   assert.equal(port.started, true, "the port was started");
 
-  await input(core, clock, 0, { audio: true });
-  assert.equal(port.sent.length, 1, "one chunk per advance");
+  await start(core, clock, runDue, { audio: true });
+  await advance(core, clock, runDue, FRAME_MS, { audio: true });
+  // One 800-sample advance becomes four 192-sample chunks and a 32-sample tail.
+  const sizes = port.sent.map(entry => entry.message.samples.length);
+  assert.deepEqual(sizes, [CHUNK, CHUNK, CHUNK, CHUNK, 800 - 4 * CHUNK]);
+  assert.equal(sizes.reduce((sum, size) => sum + size, 0), 800, "no sample is lost");
   const chunk = port.sent[0].message;
   assert.ok(chunk.samples instanceof Int16Array);
-  assert.equal(chunk.samples.length, 800);
   assert.equal(Number.isInteger(chunk.seq), true);
   assert.equal(typeof chunk.sentAt, "number");
   // The wire shape is { seq, sentAt, samples } and the buffer is transferred.
@@ -305,7 +359,7 @@ test("flush is forwarded to the attached port", async () => {
 });
 
 test("audioFailed stops release and posts a validating failed ring", async () => {
-  const { core, sent, clock } = openCore();
+  const { core, sent, clock, runDue } = openCore();
   await init(core);
   await load(core);
   const port = fakePort();
@@ -314,10 +368,10 @@ test("audioFailed stops release and posts a validating failed ring", async () =>
   const ring = messagesOf(sent, "ring").at(-1).message;
   assert.equal(ring.failed, true);
   assert.equal(protocol.isValidEvent(ring), true);
-  // The core keeps advancing, but no more audio is released.
-  const before = port.sent.length;
-  await input(core, clock, 0, { audio: true });
-  assert.equal(port.sent.length, before);
+  // The core keeps advancing, but no audio is released.
+  await start(core, clock, runDue, { audio: true });
+  await advance(core, clock, runDue, FRAME_MS, { audio: true });
+  assert.equal(port.sent.length, 0);
   assert.equal(messagesOf(sent, "frame").length, 1);
 });
 
@@ -358,7 +412,7 @@ test("a message from a detached audio port is never processed (N8)", async () =>
 });
 
 test("a throwing audio send marks failed once and never throws (N5)", async () => {
-  const { core, sent, clock } = openCore();
+  const { core, sent, clock, runDue } = openCore();
   await init(core);
   await load(core);
   let calls = 0;
@@ -369,24 +423,27 @@ test("a throwing audio send marks failed once and never throws (N5)", async () =
     postMessage() { calls += 1; throw new Error("closed"); },
   };
   await core.receive({ type: "attachAudio", id: 56, epoch: 1, port });
-  await input(core, clock, 0, { audio: true });
+  await start(core, clock, runDue, { audio: true });
+  await advance(core, clock, runDue, FRAME_MS, { audio: true });
   assert.equal(calls, 1);
   assert.equal(core.stats().audioFailures, 1);
   const ring = messagesOf(sent, "ring").at(-1).message;
   assert.equal(ring.failed, true);
   assert.equal(protocol.isValidEvent(ring), true);
-  // A second send is skipped because audio failed; the count stays one.
-  await input(core, clock, FRAME_MS, { audio: true });
+  // The chain keeps running with release disabled: a second send is skipped.
+  await advance(core, clock, runDue, 2 * FRAME_MS, { audio: true });
   assert.equal(calls, 1);
   assert.equal(core.stats().audioFailures, 1);
+  assert.equal(messagesOf(sent, "frame").length, 2, "the core kept advancing");
 });
 
 test("the pool holds at most three outstanding and returns each buffer exactly once", async () => {
-  const { core, sent, clock } = openCore();
+  const { core, sent, clock, runDue } = openCore();
   await init(core);
   await load(core);
-  for (let index = 0; index < 12; index += 1) {
-    await input(core, clock, index * FRAME_MS);
+  await start(core, clock, runDue);
+  for (let index = 1; index <= 12; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS);
     // Return the frame this input sent, as the player would.
     const frame = messagesOf(sent, "frame").at(-1);
     if (frame) {
@@ -407,7 +464,7 @@ test("the pool holds at most three outstanding and returns each buffer exactly o
 });
 
 test("a release of an unknown or twice-returned buffer is ignored and counted", async () => {
-  const { core, sent, clock } = openCore();
+  const { core, sent, clock, runDue } = openCore();
   await init(core);
   await load(core);
   // Nothing is outstanding yet: a correctly sized buffer is unknown.
@@ -418,7 +475,8 @@ test("a release of an unknown or twice-returned buffer is ignored and counted", 
   assert.equal(core.stats().releasesDropped, 2);
   // A real release is accepted once; the second return of that slot's buffer is
   // unknown because no slot is sent with that token any more.
-  await input(core, clock, 0);
+  await start(core, clock, runDue);
+  await advance(core, clock, runDue, FRAME_MS);
   const frame = messagesOf(sent, "frame").at(-1);
   const token = { slot: frame.message.slot, pool: frame.message.pool };
   await core.receive({ type: "release", buffer: frame.transfer[0], ...token });
@@ -428,11 +486,12 @@ test("a release of an unknown or twice-returned buffer is ignored and counted", 
 });
 
 test("a double release of one frame is counted and leaves the other frame's slot sent", async () => {
-  const { core, sent, clock } = openCore();
+  const { core, sent, clock, runDue } = openCore();
   await init(core);
   await load(core);
-  await input(core, clock, 0);
-  await input(core, clock, FRAME_MS);
+  await start(core, clock, runDue);
+  await advance(core, clock, runDue, FRAME_MS);
+  await advance(core, clock, runDue, 2 * FRAME_MS);
   const frames = messagesOf(sent, "frame");
   assert.equal(frames.length, 2);
   const first = frames[0].message;
@@ -455,8 +514,8 @@ test("a double release of one frame is counted and leaves the other frame's slot
     type: "release", buffer: second.pixels.buffer, slot: second.slot, pool: second.pool,
   });
   assert.equal(core.stats().outstanding, 0);
-  for (let index = 0; index < 3; index += 1) {
-    await input(core, clock, (index + 2) * FRAME_MS);
+  for (let index = 3; index <= 5; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS);
     const frame = messagesOf(sent, "frame").at(-1);
     await core.receive({
       type: "release",
@@ -470,16 +529,18 @@ test("a double release of one frame is counted and leaves the other frame's slot
 });
 
 test("a release from a superseded pool is dropped instead of freeing a live slot", async () => {
-  const { core, sent, clock } = openCore();
+  const { core, sent, clock, runDue } = openCore();
   await init(core);
   await load(core, { id: 1, mark: 1 });
-  await input(core, clock, 0);
+  await start(core, clock, runDue);
+  await advance(core, clock, runDue, FRAME_MS);
   const old = messagesOf(sent, "frame").at(-1).message;
 
   // A same-geometry reload replaces the pool; the old buffer's token names the
   // previous generation.
   await load(core, { id: 2, mark: 2 });
-  await input(core, clock, 0, { epoch: 2 });
+  await start(core, clock, runDue, { epoch: 2 });
+  await advance(core, clock, runDue, FRAME_MS, { epoch: 2 });
   const live = messagesOf(sent, "frame").at(-1).message;
 
   await core.receive({ type: "release", buffer: old.pixels.buffer, slot: old.slot, pool: old.pool });
@@ -493,12 +554,13 @@ test("a release from a superseded pool is dropped instead of freeing a live slot
 });
 
 test("a slow consumer produces skips while the core still advances", async () => {
-  const { core, sent, fake, clock } = openCore();
+  const { core, sent, fake, clock, runDue } = openCore();
   await init(core);
   await load(core);
+  await start(core, clock, runDue);
   // Withhold every release: after three frames the pool is exhausted.
-  for (let index = 0; index < 5; index += 1) {
-    await input(core, clock, index * FRAME_MS);
+  for (let index = 1; index <= 5; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS);
   }
   assert.equal(messagesOf(sent, "frame").length, 3, "the pool never grows");
   assert.equal(core.stats().outstanding, 3);
@@ -520,17 +582,18 @@ test("a frame with a mismatched pixel length is skipped and counted", async () =
       },
     };
   };
-  const { core, sent, fake, clock } = openCore({ loadModule: shortVideo });
+  const { core, sent, fake, clock, runDue } = openCore({ loadModule: shortVideo });
   await init(core);
   await load(core);
-  await input(core, clock, 0);
+  await start(core, clock, runDue);
+  await advance(core, clock, runDue, FRAME_MS);
   assert.equal(messagesOf(sent, "frame").length, 0, "no short frame is copied");
   assert.equal(core.stats().skipped, 1);
   assert.equal(fake.frames.length, 1);
 });
 
 test("a media change after an input is forwarded after the frame", async () => {
-  const { core, sent, fake, clock } = openCore();
+  const { core, sent, fake, clock, runDue } = openCore();
   await init(core);
   fake.media = new Uint8Array(32768);
   fake.generation = 0;
@@ -540,7 +603,8 @@ test("a media change after an input is forwarded after the frame", async () => {
   assert.equal(loaded.media.extent, 32768);
 
   fake.generation = 1;
-  await input(core, clock, 0);
+  await start(core, clock, runDue);
+  await advance(core, clock, runDue, FRAME_MS);
   const frameAt = sent.findIndex(entry => entry.message.type === "frame");
   const mediaAt = sent.findIndex(entry => entry.message.type === "media");
   assert.ok(frameAt >= 0 && mediaAt >= 0);
@@ -551,11 +615,12 @@ test("a media change after an input is forwarded after the frame", async () => {
 });
 
 test("every frame carries an integer seq", async () => {
-  const { core, sent, clock } = openCore();
+  const { core, sent, clock, runDue } = openCore();
   await init(core);
   await load(core);
-  for (let index = 0; index < 4; index += 1) {
-    await input(core, clock, index * FRAME_MS);
+  await start(core, clock, runDue);
+  for (let index = 1; index <= 4; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS);
     // Return each frame's buffer so the pool does not starve the fourth frame.
     const frame = messagesOf(sent, "frame").at(-1);
     await core.receive({
@@ -568,17 +633,20 @@ test("every frame carries an integer seq", async () => {
 });
 
 test("shutdown posts closed, closes the core and ignores later commands", async () => {
-  const { core, sent, fake, clock } = openCore();
+  const { core, sent, fake, clock, runDue } = openCore();
   await init(core);
   await load(core);
+  await start(core, clock, runDue);
+  await advance(core, clock, runDue, FRAME_MS);
   await core.receive({ type: "shutdown" });
   assert.equal(lastOf(sent, "closed")?.type, "closed");
   assert.equal(fake.destroyed, 1);
   // A second shutdown and any later input are ignored.
   const count = sent.length;
   await core.receive({ type: "shutdown" });
-  await input(core, clock, 100);
+  await advance(core, clock, runDue, 100);
   assert.equal(sent.length, count);
+  assert.equal(core.stats().running, false, "production stopped at shutdown");
 });
 
 test("shutdown after a failed load is safe and close is idempotent", async () => {
@@ -600,14 +668,191 @@ test("shutdown after a failed load is safe and close is idempotent", async () =>
 });
 
 test("stop twice is safe and an input after stop yields exactly one frame", async () => {
-  const { core, sent, clock } = openCore();
+  const { core, sent, clock, runDue } = openCore();
   await init(core);
   await load(core);
-  await input(core, clock, 0);
+  await start(core, clock, runDue);
+  await advance(core, clock, runDue, FRAME_MS);
   await core.receive({ type: "stop", epoch: 1 });
   await core.receive({ type: "stop", epoch: 1 });
   const frames = messagesOf(sent, "frame").length;
-  await input(core, clock, 500);
+  // Stop clears the deadline chain; the next input restarts it, and the reset
+  // pacer makes the following wake exactly one frame.
+  await advance(core, clock, runDue, 2 * FRAME_MS);
+  await advance(core, clock, runDue, 3 * FRAME_MS);
   assert.equal(messagesOf(sent, "frame").length, frames + 1,
-    "the pacer reset makes the next input exactly one frame");
+    "the pacer reset makes the next wake exactly one frame");
+});
+
+test("the pending buffer is capped at 4096 and counts audioOverflow (D-13)", async () => {
+  // No port: release is disabled, so six 800-sample advances exceed the cap.
+  const { core, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  await start(core, clock, runDue, { audio: true });
+  for (let index = 1; index <= 6; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS, { audio: true });
+  }
+  assert.equal(core.stats().pending, 4096, "the pending buffer is bounded");
+  assert.equal(core.stats().audioOverflow, 6 * 800 - 4096, "the oldest samples were dropped");
+});
+
+test("a wake releases at most four 192-sample chunks after a stall (D-13)", async () => {
+  const { core, clock, runDue, nextDueAt } = openCore();
+  await init(core);
+  await load(core);
+  // Build a capped backlog with no port, then attach and run one wake.
+  await start(core, clock, runDue, { audio: true });
+  for (let index = 1; index <= 6; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS, { audio: true });
+  }
+  assert.equal(core.stats().pending, 4096);
+  const port = fakePort();
+  await core.receive({ type: "attachAudio", id: 70, epoch: 1, port });
+  // Advance the clock to the next deadline only, so exactly one wake runs and
+  // its release is capped (no new advance: the delta is under a frame).
+  clock.now = nextDueAt();
+  runDue();
+  assert.equal(port.sent.length, 4, "a wake released more than four chunks");
+  assert.equal(core.stats().pending, 4096 - 4 * CHUNK);
+});
+
+test("the release gate holds at or above the target (D-12, W7)", async () => {
+  const { core, clock, runDue, nextDueAt } = openCore();
+  await init(core);
+  await load(core);
+  await start(core, clock, runDue, { audio: true });
+  for (let index = 1; index <= 6; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS, { audio: true });
+  }
+  const port = fakePort();
+  await core.receive({ type: "attachAudio", id: 71, epoch: 1, port });
+  // A report at capacity makes the estimate at or above the target: hold.
+  port.onmessage({ data: report({ fill: 4800, currentFrame: 100 }) });
+  clock.now = nextDueAt();
+  runDue();
+  assert.equal(port.sent.length, 0, "release ran while the ring was at capacity");
+});
+
+test("the release gate releases below the target (D-12)", async () => {
+  const { core, clock, runDue, nextDueAt } = openCore();
+  await init(core);
+  await load(core);
+  await start(core, clock, runDue, { audio: true });
+  for (let index = 1; index <= 6; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS, { audio: true });
+  }
+  const port = fakePort();
+  await core.receive({ type: "attachAudio", id: 72, epoch: 1, port });
+  // An empty ring is below the target: release up to four chunks.
+  port.onmessage({ data: report({ fill: 0, currentFrame: 100 }) });
+  clock.now = nextDueAt();
+  runDue();
+  assert.equal(port.sent.length, 4, "release did not run below the target");
+});
+
+test("a frozen audio clock marks failed instead of filling (N3)", async () => {
+  const { core, sent } = openCore();
+  await init(core);
+  await load(core);
+  const port = fakePort();
+  await core.receive({ type: "attachAudio", id: 73, epoch: 1, port });
+  // The first report establishes the baseline.
+  port.onmessage({ data: report({ currentFrame: 960 }) });
+  assert.equal(messagesOf(sent, "ring").at(-1).message.failed, undefined);
+  // A second report with the same currentFrame is a frozen clock.
+  port.onmessage({ data: report({ currentFrame: 960 }) });
+  assert.equal(core.stats().audioFailures, 1);
+  const ring = messagesOf(sent, "ring").at(-1).message;
+  assert.equal(ring.failed, true);
+  assert.equal(protocol.isValidEvent(ring), true);
+});
+
+test("no report for over 200 ms marks stale, and a later report clears it (D-12)", async () => {
+  const { core, sent, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  const port = fakePort();
+  await core.receive({ type: "attachAudio", id: 74, epoch: 1, port });
+  await start(core, clock, runDue);
+  port.onmessage({ data: report({ fill: 100, currentFrame: 960 }) });
+  assert.equal(messagesOf(sent, "ring").at(-1).message.stale, undefined);
+
+  // A gap over two report intervals with no report marks stale.
+  await advance(core, clock, runDue, 300);
+  const stale = messagesOf(sent, "ring").at(-1).message;
+  assert.equal(stale.stale, true);
+  assert.equal(stale.failed, undefined, "stale is not failed");
+
+  // A later report clears it.
+  port.onmessage({ data: report({ fill: 100, currentFrame: 2880 }) });
+  assert.equal(messagesOf(sent, "ring").at(-1).message.stale, undefined);
+});
+
+test("attachAudio clears failed and re-enables release (W6)", async () => {
+  const { core, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  let calls = 0;
+  const failing = {
+    onmessage: null,
+    start() {},
+    close() {},
+    postMessage() { calls += 1; throw new Error("closed"); },
+  };
+  await core.receive({ type: "attachAudio", id: 75, epoch: 1, port: failing });
+  await start(core, clock, runDue, { audio: true });
+  await advance(core, clock, runDue, FRAME_MS, { audio: true });
+  assert.equal(core.stats().audioFailures, 1);
+
+  // A retry attaches a fresh port; release resumes on the next wake.
+  const port = fakePort();
+  await core.receive({ type: "attachAudio", id: 76, epoch: 1, port });
+  assert.equal(port.started, true);
+  await advance(core, clock, runDue, 2 * FRAME_MS, { audio: true });
+  assert.ok(port.sent.length > 0, "release did not resume after re-attach");
+  assert.equal(core.stats().audioFailures, 1, "the failure count is not reset");
+});
+
+test("the 7800 reset hold is six frames, spent per advance (D-17)", async () => {
+  const { core, fake, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  await start(core, clock, runDue, { reset: true });
+  for (let index = 1; index <= 7; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS);
+  }
+  const held = fake.frames.slice(0, 7).map(buttons => (buttons & RESET_BIT) !== 0);
+  assert.deepEqual(held, [true, true, true, true, true, true, false],
+    "the hold is six advances, then released");
+});
+
+test("an input during a load does not start production before it succeeds (N10)", async () => {
+  let releaseGlue;
+  const gate = new Promise(resolve => { releaseGlue = resolve; });
+  const delayed = async url => {
+    if (url === GLUE_URL) await gate;
+    return loadModule(url);
+  };
+  const { core, sent, fake, clock, runDue } = openCore({ loadModule: delayed });
+  await init(core);
+  const loading = core.receive({
+    type: "load", id: 1, epoch: 0, bytes: cartridge(),
+    maxBytes: systems.a78.maxBytes, system: "a78", region: "ntsc", attached: false,
+  });
+  // An input posted while the load is in flight is queued behind it; no frame is
+  // produced before the load succeeds.
+  clock.now = 0;
+  const queued = core.receive({ type: "input", epoch: 1, buttons: 0, audio: false });
+  runDue();
+  assert.equal(messagesOf(sent, "frame").length, 0);
+  assert.equal(fake.frames.length, 0);
+
+  releaseGlue();
+  await loading;
+  await queued;
+  assert.equal(fake.frames.length, 0, "the load alone did not advance the core");
+  // Once the load is done the queued input has started the chain.
+  await advance(core, clock, runDue, FRAME_MS);
+  assert.equal(messagesOf(sent, "frame").length, 1);
 });

@@ -1,15 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
-// The core worker: owns the emulator core, the pacer and a bounded video pool.
-// Imports nothing at parse time — every module URL arrives in `init` because the
-// release folder digest-renames every sibling. `loadModule(url)` is the only way
-// it imports anything. Node has no worker global, so the bootstrap at the bottom
-// never runs under node:test.
+// The core worker: owns the emulator core, the pacer, the production timer and
+// a bounded video pool. Imports nothing at parse time — every module URL arrives
+// in `init` because the release folder digest-renames every sibling.
+// `loadModule(url)` is the only way it imports anything. Node has no worker
+// global, so the bootstrap at the bottom never runs under node:test.
 //
-// This plan (21-01) lands the v3 command surface and the audio port seam with a
-// deliberately simple advance path: each `input` drives one host tick on the
-// injected clock and each advance's samples go to the attached port as one
-// chunk. Plan 21-02 replaces that with the timer producer, the pending buffer
-// and 192-sample chunking; the injected clock seams are already here for it.
+// Production runs on the worker's own setTimeout deadline chain (D-09). Each
+// wake calls the in-process host's pacer once, appends each advance's samples to
+// a bounded pending buffer, and releases at most four 192-sample chunks on the
+// transferred audio port. The worklet's reports anchor a fill estimate that gates
+// release; a failed or closed port disables release but never stops the core.
+const PRODUCE_INTERVAL_MS = 4; // one console quantum at 60 Hz
+const RELEASE_CHUNK = 192; // ~4 ms at 48 kHz; the binding release quantum (D-11)
+const MAX_RELEASES_PER_WAKE = 4; // the catch-up bound after a stall (D-13)
+const PENDING_CAPACITY = 4096; // ~85 ms; the hard pending-buffer bound (D-13)
+const AUDIO_STALE_MS = 200; // two missed 64 ms reports (D-12, Q5)
+const RESET_HOLD_FRAMES = 6; // the 7800 reset hold, spent per advance (D-17)
+// The worklet's ring target in samples (24 ms at 48 kHz; RING_TARGET in
+// audio-worklet.mjs). The worker needs only this one constant to gate release.
+const RING_TARGET = 1152;
+
 export function createWorkerCore({
   post,
   loadModule,
@@ -43,10 +53,26 @@ export function createWorkerCore({
   // The accepted descriptor's media import cap, or null when it declared none.
   let mediaMaxBytes = null;
 
-  // Production state (D-14). 21-02 replaces this with the timer producer; here
-  // `started` is only bookkeeping and every accepted input is forwarded.
-  let started = false;
+  // Production state (D-09, D-14). `running` is true between the first input
+  // after a successful load and stop/load/close/shutdown; the chain is one
+  // setTimeout deadline at a time. The latest input is coalesced, never queued.
+  let running = false;
+  let timer = null;
+  let nextAt = 0;
   let latest = { buttons: 0, reset: false, audio: false };
+  // The 7800 reset hold: the worker owns it and spends it per advance from the
+  // frame event's cumulative `advances` (D-17). The bits come from the loaded
+  // system's init entry; NES has none.
+  let resetFrames = 0;
+  let resetBits = 0;
+  let lastAdvances = 0;
+
+  // The pending audio buffer (D-11, D-13): a linear Int16Array window with the
+  // oldest unsent samples discarded on overflow, counted in `audioOverflow`.
+  const pending = new Int16Array(PENDING_CAPACITY);
+  let pendingStart = 0;
+  let pendingEnd = 0;
+  let audioOverflow = 0;
 
   // The audio port (D-01, D-02, D-21, D-22). The worker is the sole sender of
   // both audio and audio control on the transferred node port; reports and tail
@@ -59,11 +85,8 @@ export function createWorkerCore({
   let audioFailures = 0;
   let tails = [];
   let lastReport = null;
-
-  // The injected timer seams are unused in 21-01 (the producer is 21-02) but are
-  // part of the factory contract the fake worker and the goldens build on (D-26).
-  void setTimer;
-  void clearTimer;
+  // Samples sent since the last report, for the fill estimate (D-12).
+  let sentSinceReport = 0;
 
   // Always an explicit transfer list: postMessage(message, undefined) throws in
   // some engines (D-03).
@@ -122,6 +145,7 @@ export function createWorkerCore({
       ...audioCounters(),
       tails: tails.slice(),
       ...(audioFailed ? { failed: true } : {}),
+      ...(audioStale ? { stale: true } : {}),
     }, []);
   }
 
@@ -147,17 +171,18 @@ export function createWorkerCore({
   }
 
   // Every audio send is guarded: a throw is caught, counted and marks audio
-  // failed; no exception crosses the boundary (D-22).
+  // failed; no exception crosses the boundary (D-22). Returns true on success.
   function sendAudio(samples) {
-    if (!audioPort || audioFailed) return;
-    if (!(samples instanceof Int16Array)) return;
+    if (!audioPort || audioFailed) return false;
     try {
-      // The host already sliced a fresh Int16Array; transferring its buffer is a
-      // move, not a copy. The wire field is `samples` (the spike-proven shape).
+      // releaseChunks owns a fresh slice; transferring its buffer is a move, not
+      // a copy. The wire field is `samples` (the spike-proven shape).
       audioPort.postMessage({ seq: audioSeq, sentAt: Date.now(), samples }, [samples.buffer]);
       audioSeq += 1;
+      return true;
     } catch {
       markAudioFailed();
+      return false;
     }
   }
 
@@ -183,6 +208,150 @@ export function createWorkerCore({
     audioPort = null;
   }
 
+  function clearPending() {
+    pendingStart = 0;
+    pendingEnd = 0;
+  }
+
+  // Append an advance's samples to the bounded pending buffer. On overflow the
+  // oldest unsent samples are discarded (keep the freshest) and counted (D-13).
+  function appendPending(samples) {
+    if (!(samples instanceof Int16Array) || samples.length === 0) return;
+    if (pendingStart === pendingEnd) clearPending();
+    let incoming = samples;
+    if (incoming.length > PENDING_CAPACITY) {
+      const drop = incoming.length - PENDING_CAPACITY;
+      audioOverflow += drop;
+      incoming = incoming.subarray(drop);
+    }
+    let count = pendingEnd - pendingStart;
+    if (count + incoming.length > PENDING_CAPACITY) {
+      const drop = count + incoming.length - PENDING_CAPACITY;
+      pendingStart += drop;
+      audioOverflow += drop;
+      count -= drop;
+    }
+    // Compact before appending when the tail would run past the buffer.
+    if (pendingEnd + incoming.length > PENDING_CAPACITY) {
+      pending.copyWithin(0, pendingStart, pendingStart + count);
+      pendingStart = 0;
+      pendingEnd = count;
+    }
+    pending.set(incoming, pendingEnd);
+    pendingEnd += incoming.length;
+  }
+
+  // Estimate the ring's fill from the last report plus what has been sent since,
+  // minus what the audio clock has consumed. `workerAt` is the worker's clock at
+  // report receipt, never the report's own `at` (D-12). Null before any report.
+  function estimateFill() {
+    if (!lastReport) return null;
+    const consumed = Math.max(0, (now() - lastReport.workerAt) * lastReport.sampleRate / 1000);
+    return lastReport.fill + sentSinceReport - consumed;
+  }
+
+  // Release up to four 192-sample chunks this wake. Release only below the
+  // target; release freely before the first report; never release while stale or
+  // failed. A trailing partial is sent immediately rather than held (D-11, W7).
+  function releaseChunks() {
+    if (!audioPort || audioFailed || audioStale) return;
+    for (let count = 0; count < MAX_RELEASES_PER_WAKE; count += 1) {
+      const available = pendingEnd - pendingStart;
+      if (available <= 0) return;
+      const fill = estimateFill();
+      if (fill !== null && fill >= RING_TARGET) return;
+      const size = Math.min(RELEASE_CHUNK, available);
+      const chunk = pending.slice(pendingStart, pendingStart + size);
+      pendingStart += size;
+      // Defense in depth: a chunk outside 1-192 is refused, never sent (N4).
+      if (audioRejection(chunk) !== null) {
+        markAudioFailed();
+        return;
+      }
+      if (!sendAudio(chunk)) return;
+      sentSinceReport += size;
+    }
+  }
+
+  // Defense in depth: an outbound chunk must be an Int16Array of 1-192 samples
+  // (the protocol's bound). The producer's slice already satisfies it.
+  function audioRejection(samples) {
+    return samples instanceof Int16Array && samples.length >= 1 && samples.length <= RELEASE_CHUNK
+      ? null : "protocol";
+  }
+
+  // A report that does not advance `currentFrame` across two receipts while the
+  // worklet is still reporting means a frozen audio clock: mark failed instead
+  // of filling the ring (N3). A flush snapshot is exempt.
+  function onReport(message) {
+    const previous = lastReport;
+    lastReport = {
+      fill: message.fill,
+      underruns: message.underruns,
+      drops: message.drops,
+      received: message.received,
+      currentFrame: message.currentFrame,
+      sampleRate: message.sampleRate,
+      at: message.at,
+      workerAt: now(),
+    };
+    sentSinceReport = 0;
+    audioStale = false;
+    const frozen = message.flush !== true && previous !== null
+      && previous.currentFrame === message.currentFrame;
+    if (frozen) markAudioFailed();
+    else emitRing();
+  }
+
+  // After the first report, two missed 64 ms reports mark audio stale: pause
+  // release and carry `stale: true` on the ring. Stale is not failed (D-12).
+  function checkStale() {
+    if (!lastReport || audioStale || audioFailed) return;
+    if (now() - lastReport.workerAt > AUDIO_STALE_MS) {
+      audioStale = true;
+      emitRing();
+    }
+  }
+
+  // One production wake: read the worker clock once, advance the core through
+  // the pacer, release chunks, then reschedule the deadline chain (D-09). A
+  // failed port does not stop the chain; only stop/load/close/shutdown do.
+  function wake() {
+    timer = null;
+    if (!running) return;
+    const at = now();
+    checkStale();
+    try {
+      host.tick({
+        nowMs: at,
+        buttons: latest.buttons,
+        audio: latest.audio,
+        reset: resetFrames > 0 ? { bits: resetBits, frames: resetFrames } : undefined,
+      });
+    } catch {
+      // The host catches its own core traps; ignore a transport-level throw.
+    }
+    releaseChunks();
+    nextAt += PRODUCE_INTERVAL_MS;
+    if (running) timer = setTimer(wake, Math.max(0, nextAt - now()));
+  }
+
+  function startProducing() {
+    if (running) return;
+    running = true;
+    const at = now();
+    nextAt = at + PRODUCE_INTERVAL_MS;
+    timer = setTimer(wake, Math.max(0, nextAt - at));
+  }
+
+  function stopProducing() {
+    running = false;
+    if (timer !== null) {
+      clearTimer(timer);
+      timer = null;
+    }
+  }
+
   // The glue loader mirrors the player's: import the module by URL, then call
   // its default factory with locateFile mapping only *.wasm to the manifest URL.
   async function loadGlue(descriptor) {
@@ -204,13 +373,19 @@ export function createWorkerCore({
     switch (event.type) {
       case "audio": {
         // The worker is the sole sender: no sample reaches the main thread.
-        sendAudio(event.samples);
+        appendPending(event.samples);
         return;
       }
       case "frame": {
         // The cumulative count moves before the pool check, so a skipped frame
-        // still lets the caller report the host's true advances (D-07).
+        // still lets the caller report the host's true advances (D-07). The
+        // reset hold is spent per advance from this cumulative count (D-17).
         advances = event.advances;
+        if (resetFrames > 0) {
+          const spent = Math.max(0, event.advances - lastAdvances);
+          resetFrames = Math.max(0, resetFrames - spent);
+        }
+        lastAdvances = event.advances;
         const index = slots.findIndex(entry => entry.state === "free");
         if (index < 0) {
           skipped += 1;
@@ -348,7 +523,10 @@ export function createWorkerCore({
     // A load stops production and flushes, but the audio port stays attached:
     // the player calls stop() at the start of every load and halt and attaches
     // once (B3). Detaching here would silence pause/resume and game switches.
-    started = false;
+    stopProducing();
+    clearPending();
+    resetFrames = 0;
+    lastAdvances = 0;
     flushAudio();
     // The host reads `name`; the init payload keys the systems table by it.
     const descriptor = { ...entry, name: command.system };
@@ -366,6 +544,9 @@ export function createWorkerCore({
     if (result.ok) {
       epoch = result.epoch;
       advances = 0;
+      lastAdvances = 0;
+      // The 7800 reset bits travel in the init systems entry; NES declares none.
+      resetBits = Number.isInteger(entry.resetBits) ? entry.resetBits : 0;
       mediaMaxBytes = Number.isInteger(descriptor.mediaMaxBytes) ? descriptor.mediaMaxBytes : null;
       allocatePool(result.geometry, epoch);
     }
@@ -379,10 +560,10 @@ export function createWorkerCore({
     }
   }
 
-  // `input` is fire-and-forget: validate, coalesce the latest mask, and drive
-  // one host tick on the injected clock. The in-process host's pacer computes
-  // the frames; the worker never calls framesDue itself and never reads a
-  // display timestamp (D-09, D-16).
+  // `input` is fire-and-forget: validate, coalesce the latest mask, arm the reset
+  // hold, and start the production chain on the first input after a successful
+  // load. The in-process host's pacer computes the frames; the worker never
+  // calls framesDue itself and never reads a display timestamp (D-09, D-16).
   function onInput(command) {
     const rejection = protocol.commandRejection(command);
     if (rejection) {
@@ -390,11 +571,9 @@ export function createWorkerCore({
       return;
     }
     if (!host || command.epoch !== epoch) return;
-    // Latest mask wins, no queue. The reset hold is spent by the producer in
-    // 21-02 (D-17); here the latest reset flag is only retained.
     latest = { buttons: command.buttons, reset: command.reset === true, audio: command.audio };
-    if (!started && epoch > 0) started = true;
-    host.tick({ nowMs: now(), buttons: latest.buttons, audio: latest.audio });
+    if (command.reset === true) resetFrames = RESET_HOLD_FRAMES;
+    if (epoch > 0) startProducing();
   }
 
   function onFlush(command) {
@@ -436,6 +615,7 @@ export function createWorkerCore({
     audioFailed = false;
     audioStale = false;
     audioSeq = 0;
+    sentSinceReport = 0;
     lastReport = null;
     tails = [];
     port.onmessage = ({ data: message }) => {
@@ -448,20 +628,7 @@ export function createWorkerCore({
         if (tails.length > 32) tails.shift();
         return;
       }
-      if (isReport(message)) {
-        // Store the worker clock at receipt, never the worklet's `at` (D-12).
-        lastReport = {
-          fill: message.fill,
-          underruns: message.underruns,
-          drops: message.drops,
-          received: message.received,
-          currentFrame: message.currentFrame,
-          sampleRate: message.sampleRate,
-          at: message.at,
-          workerAt: now(),
-        };
-        emitRing();
-      }
+      if (isReport(message)) onReport(message);
     };
     try {
       port.start();
@@ -530,7 +697,9 @@ export function createWorkerCore({
 
   async function onShutdown() {
     if (finished) return;
+    stopProducing();
     detachAudio();
+    clearPending();
     closeHost();
     finished = true;
     send({ type: "closed" }, []);
@@ -560,7 +729,8 @@ export function createWorkerCore({
       case "stop":
         if (protocol.commandRejection(command)) return emitError("protocol");
         // Stop flushes and halts production but keeps the port attached (B3).
-        started = false;
+        stopProducing();
+        clearPending();
         try {
           host?.stop();
         } catch {
@@ -570,6 +740,8 @@ export function createWorkerCore({
         return;
       case "close":
         if (protocol.commandRejection(command)) return emitError("protocol");
+        stopProducing();
+        clearPending();
         detachAudio();
         closeHost();
         return;
@@ -617,6 +789,9 @@ export function createWorkerCore({
       releasesDropped,
       outstanding: slots.filter(entry => entry.state === "sent").length,
       audioFailures,
+      audioOverflow,
+      pending: pendingEnd - pendingStart,
+      running,
     };
   }
 

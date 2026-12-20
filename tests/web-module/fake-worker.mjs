@@ -82,7 +82,8 @@ export function createFakeWorker({
   worker.core = core;
   worker.clock = clock;
   // Run every timer whose deadline has passed, in deadline order. A timer that
-  // reschedules itself is honored until no timer is due at the current clock.
+  // reschedules itself is honored until no timer is due at the current clock, so
+  // one step cannot leave owed time unrun (21-02).
   worker.runDueTimers = () => {
     for (;;) {
       timers.sort((a, b) => a.at - b.at);
@@ -91,6 +92,9 @@ export function createFakeWorker({
       timer.fn();
     }
   };
+  worker.runDue = worker.runDueTimers;
+  // The earliest deadline still owed, so a test can advance the clock to it.
+  worker.nextDueAt = () => (timers.length ? Math.min(...timers.map(entry => entry.at)) : null);
 
   function flush() {
     while (worker.outbound.length) {
@@ -101,18 +105,21 @@ export function createFakeWorker({
 
   let draining = null;
   function drain() {
-    draining ??= (async () => {
-      try {
-        while (worker.inbound.length) {
-          const next = worker.inbound.shift();
-          await core.receive(next);
-          flush();
-        }
+    if (draining) return draining;
+    // Defer the body a microtask so `draining` is assigned before it can run to
+    // completion synchronously; a message a flush posts mid-drain is picked up by
+    // the re-check in `finally` rather than stranded behind a stale promise.
+    draining = Promise.resolve().then(async () => {
+      while (worker.inbound.length) {
+        const next = worker.inbound.shift();
+        await core.receive(next);
         flush();
-      } finally {
-        draining = null;
       }
-    })();
+      flush();
+    }).finally(() => {
+      draining = null;
+      if (worker.inbound.length) queueMicrotask(() => { void drain(); });
+    });
     return draining;
   }
 
