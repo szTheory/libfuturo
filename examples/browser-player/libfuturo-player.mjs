@@ -565,6 +565,10 @@ export function createPlayer(canvas, {
   }
 
   function fail(detail) {
+    // Cancel any in-flight load or save decision: without this, a worker failure
+    // during a load is overwritten when the load continuation calls start() and
+    // reports "playing" on a terminated worker (CR-02, D-19).
+    generation += 1;
     stopLoop();
     flush();
     game = null;

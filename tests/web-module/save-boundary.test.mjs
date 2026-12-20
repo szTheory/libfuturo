@@ -70,7 +70,10 @@ function makeStore() {
 
 // The player through the real adapter (worker-bridge.mjs) and the real worker
 // factory, with a deterministic store and lock.
-function openPlayer({ saveLock = async () => ({ release() {} }) } = {}) {
+function openPlayer({
+  saveLock = async () => ({ release() {} }),
+  onState = () => {},
+} = {}) {
   const page = installPage();
   const store = makeStore();
   const player = createPlayer(page.canvas, {
@@ -82,6 +85,7 @@ function openPlayer({ saveLock = async () => ({ release() {} }) } = {}) {
       host: new URL("in-process-host.mjs", SHIPPED).href,
       workerHost: "worker-bridge.mjs",
     },
+    onState,
     saveStore: store,
     saveLock,
     legacyIndexedDB: null,
@@ -398,4 +402,35 @@ test("destroy records stop, the exact copy, the lock, shutdown, terminate and cl
   const afterTerminate = order.slice(index("terminate") + 1);
   assert.deepEqual(afterTerminate.filter(entry => entry.startsWith("post:")), [],
     `a message was posted after terminate: ${afterTerminate.join(", ")}`);
+});
+
+test("a worker failure during a load fails closed instead of returning to playing", async () => {
+  const states = [];
+  let fired = false;
+  const { page, player } = openPlayer({
+    onState: state => states.push(state),
+    saveLock: async () => {
+      // Fail the worker once, from inside the save decision, after the load
+      // reply and before start() (CR-02).
+      if (!fired) {
+        fired = true;
+        lastWorker.onerror?.({});
+      }
+      return { release() {} };
+    },
+  });
+  globalThis.fakeCore.media = savedBytes(A78_EXTENT, 1);
+
+  await player.load(cartridge());
+  await settle();
+
+  const seen = states.map(state => state.state);
+  assert.ok(!seen.includes("playing"), `the player returned to playing: ${seen.join(" -> ")}`);
+  assert.equal(seen.at(-1), "error");
+  assert.equal(lastWorker.terminations, 1, "the failed worker was terminated exactly once");
+  assert.equal(page.requests.size, 0, "a frame loop was scheduled on the terminated worker");
+  const draws = page.draws.length;
+  page.ticks(2);
+  assert.equal(page.draws.length, draws, "a frame was drawn after the failure");
+  player.destroy();
 });
