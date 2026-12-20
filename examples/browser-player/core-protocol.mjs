@@ -44,6 +44,11 @@ export function isTypedArray(value) {
   return value instanceof Uint8Array;
 }
 
+// Audio events carry the core's signed 16-bit mono samples, not a byte array.
+export function isAudioSamples(value) {
+  return value instanceof Int16Array;
+}
+
 // A superseded epoch must be dropped: the live host state has moved on.
 export function isCurrentEpoch(epoch, current) {
   return isIntegerEpoch(epoch) && isIntegerEpoch(current) && epoch === current;
@@ -101,7 +106,7 @@ export function isValidEvent(message) {
         && Number.isInteger(message.width) && Number.isInteger(message.height)
         && isTypedArray(message.pixels);
     case "audio":
-      return isTypedArray(message.samples);
+      return isAudioSamples(message.samples);
     case "error":
       return isErrorCode(message.code);
     case "stopped":
@@ -109,4 +114,34 @@ export function isValidEvent(message) {
     default:
       return false;
   }
+}
+
+// The named refusal for a command, or null when the command is acceptable.
+// The page and a future Worker can branch on the code without re-deriving it.
+export function commandRejection(message, { epoch, advances } = {}) {
+  if (!message || typeof message !== "object") return "protocol";
+  if (!isKnownCommand(message.type)) return "protocol";
+  if (!isIntegerId(message.id)) return "protocol";
+  if (!isIntegerEpoch(message.epoch)) return "protocol";
+  if (epoch !== undefined && !isCurrentEpoch(message.epoch, epoch)) return "stopped";
+  switch (message.type) {
+    case "load":
+      if (!isTypedArray(message.bytes) || !Number.isInteger(message.maxBytes)) return "protocol";
+      return withinMaxBytes(message.bytes, message.maxBytes) ? null : "limit";
+    case "tick":
+      return Number.isFinite(message.nowMs) && Number.isInteger(message.buttons)
+        && typeof message.audio === "boolean" ? null : "protocol";
+    case "copyMedia":
+      return message.mode === "mirror" || message.mode === "exact" ? null : "protocol";
+    case "importMedia":
+      if (!isTypedArray(message.bytes)) return "protocol";
+      return canImportMedia(advances ?? message.advances) ? null : "refused";
+    default: // stop and close carry no payload
+      return null;
+  }
+}
+
+// An audio chunk must match the advance that produced it, or it is malformed.
+export function audioRejection(length, advanceReturn) {
+  return isAudioChunkLength(length, advanceReturn) ? null : "protocol";
 }

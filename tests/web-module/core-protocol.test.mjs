@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: Apache-2.0
+// Fast unit test for the host protocol vocabulary, its pure validators, the five
+// negative controls and the purity of the two DOM-free modules.
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+
+import * as protocol from "../../examples/browser-player/core-protocol.mjs";
+
+const readModule = name => readFile(
+  new URL(`../../examples/browser-player/${name}`, import.meta.url), "utf8");
+
+const wellFormedCommands = {
+  load: {
+    type: "load", id: 1, epoch: 1, bytes: new Uint8Array(4), maxBytes: protocol.MAX_BYTES.a78,
+  },
+  tick: { type: "tick", id: 2, epoch: 1, nowMs: 0, buttons: 0, audio: false },
+  copyMedia: { type: "copyMedia", id: 3, epoch: 1, mode: "mirror" },
+  importMedia: { type: "importMedia", id: 4, epoch: 1, bytes: new Uint8Array(4), advances: 0 },
+  stop: { type: "stop", id: 5, epoch: 1 },
+  close: { type: "close", id: 6, epoch: 1 },
+};
+
+const wellFormedEvents = {
+  frame: {
+    type: "frame", epoch: 1, seq: 1, advances: 1,
+    width: 4, height: 2, pixels: new Uint8Array(32),
+  },
+  audio: { type: "audio", epoch: 1, seq: 2, samples: new Int16Array(800) },
+  error: { type: "error", epoch: 1, seq: 3, code: "failed" },
+  stopped: { type: "stopped", epoch: 1, seq: 4, reason: "stopped" },
+};
+
+test("the vocabulary is exactly the D-03 and D-09 sets", () => {
+  assert.equal(typeof protocol.PROTOCOL_VERSION, "string");
+  assert.ok(protocol.PROTOCOL_VERSION.length > 0);
+  assert.deepEqual([...protocol.COMMAND_TYPES],
+    ["load", "tick", "copyMedia", "importMedia", "stop", "close"]);
+  assert.deepEqual([...protocol.EVENT_TYPES], ["frame", "audio", "error", "stopped"]);
+  assert.deepEqual([...protocol.ERROR_CODES],
+    ["unsupported", "limit", "failed", "refused", "stopped", "protocol"]);
+  assert.equal(protocol.MAX_BYTES.a78, 1048704);
+  assert.equal(protocol.MAX_BYTES.nes, 64 * 1024 * 1024);
+});
+
+test("every well-formed command and event is accepted", () => {
+  for (const message of Object.values(wellFormedCommands)) {
+    assert.equal(protocol.isValidCommand(message), true, message.type);
+    assert.equal(protocol.commandRejection(message), null, message.type);
+  }
+  for (const message of Object.values(wellFormedEvents)) {
+    assert.equal(protocol.isValidEvent(message), true, message.type);
+  }
+  // The host emits the core's signed 16-bit samples, not a byte view.
+  assert.ok(wellFormedEvents.audio.samples instanceof Int16Array);
+});
+
+test("a stale epoch is refused as superseded", () => {
+  const command = { ...wellFormedCommands.tick, epoch: 1 };
+  assert.equal(protocol.isCurrentEpoch(1, 2), false);
+  assert.equal(protocol.isCurrentEpoch(2, 2), true);
+  assert.equal(protocol.isValidCommand(command, { epoch: 2 }), false);
+  assert.equal(protocol.commandRejection(command, { epoch: 2 }), "stopped");
+  // The same command passes at the current epoch: the control is the epoch.
+  assert.equal(protocol.isValidCommand({ ...command, epoch: 2 }, { epoch: 2 }), true);
+  assert.equal(protocol.commandRejection({ ...command, epoch: 2 }, { epoch: 2 }), null);
+});
+
+test("an oversized cartridge is refused against the caller's maxBytes", () => {
+  const atLimit = new Uint8Array(protocol.MAX_BYTES.a78);
+  const over = new Uint8Array(protocol.MAX_BYTES.a78 + 1);
+  assert.equal(protocol.withinMaxBytes(atLimit, protocol.MAX_BYTES.a78), true);
+  assert.equal(protocol.withinMaxBytes(over, protocol.MAX_BYTES.a78), false);
+  assert.equal(protocol.commandRejection({
+    ...wellFormedCommands.load, bytes: over, maxBytes: protocol.MAX_BYTES.a78,
+  }), "limit");
+  // The NES cap is 64 MiB, so the same image is legal there.
+  assert.equal(protocol.withinMaxBytes(over, protocol.MAX_BYTES.nes), true);
+  assert.equal(protocol.commandRejection({
+    ...wellFormedCommands.load, bytes: over, maxBytes: protocol.MAX_BYTES.nes,
+  }), null);
+});
+
+test("an import after a positive advance is refused", () => {
+  assert.equal(protocol.canImportMedia(0), true);
+  assert.equal(protocol.canImportMedia(1), false);
+  const command = { ...wellFormedCommands.importMedia, advances: 1 };
+  assert.equal(protocol.isValidCommand(command), false);
+  assert.equal(protocol.commandRejection(command), "refused");
+  // The host's counter wins when supplied, so a silent frame still refuses.
+  assert.equal(protocol.commandRejection(wellFormedCommands.importMedia, { advances: 1 }), "refused");
+  assert.equal(protocol.commandRejection(wellFormedCommands.importMedia, { advances: 0 }), null);
+});
+
+test("an unknown message type is refused as protocol", () => {
+  assert.equal(protocol.isKnownCommand("nope"), false);
+  assert.equal(protocol.isKnownCommand("load"), true);
+  assert.equal(protocol.isValidCommand({ ...wellFormedCommands.tick, type: "nope" }), false);
+  assert.equal(protocol.commandRejection({ ...wellFormedCommands.tick, type: "nope" }), "protocol");
+});
+
+test("an audio chunk of the wrong length is refused as protocol", () => {
+  assert.equal(protocol.isAudioChunkLength(800, 800), true);
+  assert.equal(protocol.isAudioChunkLength(799, 800), false);
+  assert.equal(protocol.isAudioChunkLength(801, 800), false);
+  assert.equal(protocol.isAudioChunkLength(800, -2), false);
+  assert.equal(protocol.audioRejection(800, 800), null);
+  assert.equal(protocol.audioRejection(799, 800), "protocol");
+  assert.equal(protocol.audioRejection(800, -2), "protocol");
+});
+
+test("validators reject malformed ids, epochs, payloads and advances", () => {
+  assert.equal(protocol.isIntegerId(-1), false);
+  assert.equal(protocol.isIntegerId(1.5), false);
+  assert.equal(protocol.isIntegerEpoch(1.5), false);
+  assert.equal(protocol.isValidCommand({ ...wellFormedCommands.tick, id: -1 }), false);
+  assert.equal(protocol.isValidCommand({ ...wellFormedCommands.tick, epoch: 1.5 }), false);
+  assert.equal(protocol.commandRejection({ ...wellFormedCommands.tick, id: -1 }), "protocol");
+  assert.equal(protocol.isValidCommand({ ...wellFormedCommands.load, bytes: [1, 2, 3] }), false);
+  assert.equal(protocol.commandRejection({ ...wellFormedCommands.load, bytes: [1, 2, 3] }), "protocol");
+  assert.equal(protocol.canImportMedia(-1), false);
+  // A second load while one is in flight is the same stale-epoch refusal.
+  assert.equal(protocol.commandRejection({ ...wellFormedCommands.load, epoch: 1 }, { epoch: 2 }), "stopped");
+});
+
+test("the two pure modules import without a browser and carry no DOM global", async () => {
+  for (const name of ["core-protocol.mjs", "pacing.mjs"]) {
+    const text = await readModule(name);
+    assert.ok(!text.includes("import.meta"), `${name} has no import.meta`);
+    assert.doesNotMatch(text, /\b(document|window|navigator|AudioContext|performance)\b/,
+      `${name} references no browser global`);
+  }
+  const pacing = await import("../../examples/browser-player/pacing.mjs");
+  assert.equal(typeof pacing.createPacer, "function");
+});
+
+test("the host module has no import.meta, static import or relative import()", async () => {
+  const text = await readModule("in-process-host.mjs");
+  assert.ok(!text.includes("import.meta"));
+  assert.doesNotMatch(text, /^\s*import\s/m, "no static import statement");
+  assert.doesNotMatch(text, /import\s*\(\s*["'`]\.\.?\//, "no relative dynamic import");
+  const host = await import("../../examples/browser-player/in-process-host.mjs");
+  assert.equal(typeof host.createInProcessHost, "function");
+});
