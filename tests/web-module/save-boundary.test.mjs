@@ -1,0 +1,284 @@
+// SPDX-License-Identifier: Apache-2.0
+// The save boundary across the thread hop (P7, D-17): exportSave stays
+// synchronous from a main-thread mirror that is at most one completed tick
+// stale, flushSave resolves only after its exact copy, an import is legal only
+// before the first advance and an oversized one is refused before allocation.
+// The player-level cases run through the real adapter and worker factory; the
+// host-level refusals drive the worker factory directly.
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import test from "node:test";
+
+import { createWorkerCore } from "../../examples/browser-player/core-worker.mjs";
+import * as protocol from "../../examples/browser-player/core-protocol.mjs";
+import { createInProcessHost } from "../../examples/browser-player/in-process-host.mjs";
+import { SYSTEMS, createPlayer } from "../../examples/browser-player/libfuturo-player.mjs";
+import * as pacing from "../../examples/browser-player/pacing.mjs";
+import { installPage, settle } from "./fake-dom.mjs";
+
+const FAKE_GLUE = new URL("./fake-glue/", import.meta.url).href;
+const SHIPPED = new URL("../../examples/browser-player/", import.meta.url).href;
+const PROTOCOL_URL = "test:protocol";
+const PACING_URL = "test:pacing";
+const HOST_URL = "test:host";
+const A78_EXTENT = 34816;
+
+const sha256 = value => createHash("sha256").update(value).digest("hex");
+
+// Deterministic media spans; a different seed is a different payload.
+const savedBytes = (extent, seed = 1) => Uint8Array.from(
+  { length: extent }, (_unused, index) => (index * 7 + seed) & 0xff);
+
+function cartridge(mark = 1) {
+  const bytes = new Uint8Array(64);
+  bytes.set([..."ATARI7800"].map(letter => letter.charCodeAt(0)), 1);
+  bytes[63] = mark;
+  return bytes;
+}
+
+// A store that enforces the revision the player passes, so a flush cannot
+// silently overwrite a newer row.
+function makeStore() {
+  const entries = new Map();
+  const writes = [];
+  const keyOf = key => JSON.stringify([key.namespace, key.contentSha256, key.kind, key.slot]);
+  return {
+    writes,
+    async read(key) { return entries.get(keyOf(key)) ?? null; },
+    async write(key, record, expectedRevision) {
+      const id = keyOf(key);
+      const current = entries.get(id) ?? null;
+      writes.push({ key, record, expectedRevision });
+      if ((current?.revision ?? null) !== (expectedRevision ?? null)) {
+        throw Object.assign(new Error("conflict"), { code: "conflict" });
+      }
+      entries.set(id, structuredClone(record));
+      return { status: "saved", revision: record.revision };
+    },
+    async delete(key, revision) {
+      const id = keyOf(key);
+      const current = entries.get(id) ?? null;
+      if (!current || current.revision !== revision) {
+        throw Object.assign(new Error("conflict"), { code: "conflict" });
+      }
+      entries.delete(id);
+      return { deleted: true };
+    },
+  };
+}
+
+// The player through the real adapter (worker-bridge.mjs) and the real worker
+// factory, with a deterministic store and lock.
+function openPlayer() {
+  const page = installPage();
+  const store = makeStore();
+  const player = createPlayer(page.canvas, {
+    assetBase: FAKE_GLUE,
+    files: {
+      saveRules: new URL("saves.mjs", SHIPPED).href,
+      coreProtocol: new URL("core-protocol.mjs", SHIPPED).href,
+      pacing: new URL("pacing.mjs", SHIPPED).href,
+      host: new URL("in-process-host.mjs", SHIPPED).href,
+      workerHost: "worker-bridge.mjs",
+    },
+    saveStore: store,
+    saveLock: async () => ({ release() {} }),
+    legacyIndexedDB: null,
+    saveIntervalMs: 100000,
+  });
+  return { page, store, player };
+}
+
+async function loadWithBattery(seed = 1) {
+  const opened = openPlayer();
+  globalThis.fakeCore.media = savedBytes(A78_EXTENT, seed);
+  await opened.player.load(cartridge());
+  await settle();
+  return opened;
+}
+
+test("exportSave is synchronous, four-keyed and hands out a copy", async () => {
+  const { player } = await loadWithBattery(1);
+  const exported = player.exportSave();
+
+  assert.equal(exported.ok, true, "exportSave failed");
+  assert.equal(typeof exported.then, "undefined", "exportSave must not return a promise");
+  assert.deepEqual(Object.keys(exported).sort(), ["bytes", "extent", "identity", "ok"]);
+  assert.ok(!Object.hasOwn(exported, "generation"), "exportSave leaked generation");
+  assert.ok(!Object.hasOwn(exported, "copiedAt"), "exportSave leaked copiedAt");
+  assert.ok(exported.bytes instanceof Uint8Array);
+  assert.equal(exported.bytes.length, A78_EXTENT);
+
+  // Mutating the returned bytes must not corrupt the mirror a later export reads.
+  const first = exported.bytes[0];
+  exported.bytes[0] = first ^ 0xff;
+  const again = player.exportSave();
+  assert.equal(again.bytes[0], first, "exportSave handed out the mirror's own array");
+
+  player.destroy();
+});
+
+test("the mirror is at most one completed tick stale", async () => {
+  const { page, player } = await loadWithBattery(1);
+  const loaded = savedBytes(A78_EXTENT, 1);
+  const changed = savedBytes(A78_EXTENT, 2);
+
+  // The load reply's snapshot is the mirror's first value.
+  assert.deepEqual(player.exportSave().bytes, loaded, "the load snapshot is not the mirror");
+
+  // The core's bytes and generation move, but no tick has reported it yet.
+  globalThis.fakeCore.media = changed;
+  globalThis.fakeCore.generation = 1;
+  assert.deepEqual(player.exportSave().bytes, loaded,
+    "a media change was visible before the tick that reports it");
+
+  // One refresh advances the core; the media event updates the mirror.
+  page.tick();
+  await settle();
+  assert.equal(globalThis.fakeCore.frames.length, 1, "the tick did not advance the core");
+  assert.deepEqual(player.exportSave().bytes, changed,
+    "the media event did not update the mirror");
+
+  // The next tick with no further change leaves the mirror where it is.
+  page.tick();
+  await settle();
+  assert.deepEqual(player.exportSave().bytes, changed);
+
+  player.destroy();
+});
+
+test("flushSave resolves only after the exact copy and writes the new bytes", async () => {
+  const { player, store } = await loadWithBattery(1);
+  const changed = savedBytes(A78_EXTENT, 2);
+
+  globalThis.fakeCore.media = changed;
+  globalThis.fakeCore.events = [];
+  const flushing = player.flushSave();
+  // A worker round trip cannot copy synchronously: the reply is still queued.
+  assert.equal(globalThis.fakeCore.events.includes("media_copy"), false,
+    "the exact copy happened before the flush returned a promise");
+  await flushing;
+  assert.equal(globalThis.fakeCore.events.includes("media_copy"), true,
+    "the copy had not happened by the time the flush resolved");
+
+  assert.equal(store.writes.length, 1, "the flush did not write exactly once");
+  const record = store.writes[0].record;
+  assert.equal(record.payloadDigest, sha256(changed), "the written payload is not the new bytes");
+  assert.equal(record.extentBytes, A78_EXTENT);
+  // The mirror moved with the exact copy.
+  assert.deepEqual(player.exportSave().bytes, changed);
+
+  player.destroy();
+});
+
+test("an import before the first advance succeeds and updates the mirror", async () => {
+  const { page, player } = await loadWithBattery(1);
+  const imported = savedBytes(A78_EXTENT, 12);
+
+  assert.deepEqual(player.inspectImport(imported), { ok: true, unchanged: false });
+  await player.applyImport(imported);
+
+  // A synchronous export before any tick already sees the imported bytes.
+  assert.deepEqual(player.exportSave().bytes, imported,
+    "the mirror was not updated by a successful import");
+
+  // The next advance must not undo the import.
+  page.tick();
+  await settle();
+  assert.equal(globalThis.fakeCore.frames.length, 1, "the tick did not advance the core");
+  assert.deepEqual(player.exportSave().bytes, imported, "an advance undid the import");
+  assert.deepEqual(globalThis.fakeCore.media, imported, "the core's media was not imported");
+
+  player.destroy();
+});
+
+// The host-level cases drive the worker factory directly: the adapter always
+// posts `advances: 0`, so only the factory's own host state can refuse an import
+// after play has started.
+const systems = {
+  a78: {
+    module: "libfuturo-a7800.mjs",
+    wasm: "libfuturo-a7800.wasm",
+    profiles: SYSTEMS.a78.profiles,
+    audioRate: 48000,
+    maxBytes: SYSTEMS.a78.maxBytes,
+    mediaMaxBytes: protocol.MEDIA_MAX_BYTES.a78,
+  },
+};
+
+const initPayload = {
+  type: "init",
+  protocolVersion: protocol.PROTOCOL_VERSION,
+  protocolUrl: PROTOCOL_URL,
+  pacingUrl: PACING_URL,
+  hostUrl: HOST_URL,
+  assetBase: FAKE_GLUE,
+  systems,
+};
+
+const loadModule = async url => {
+  if (url === PROTOCOL_URL) return protocol;
+  if (url === PACING_URL) return pacing;
+  if (url === HOST_URL) return { createInProcessHost };
+  return import(url);
+};
+
+// A worker factory with a recording transport that returns each frame buffer, so
+// the pool never starves.
+function openCore() {
+  installPage();
+  const sent = [];
+  let core;
+  const post = (message, transfer) => {
+    sent.push({ message, transfer });
+    if (message.type === "frame") void core.receive({ type: "release", buffer: transfer[0] });
+  };
+  core = createWorkerCore({ post, loadModule });
+  return { core, sent };
+}
+
+async function loadCore(seed = 1) {
+  const { core, sent } = openCore();
+  globalThis.fakeCore.media = savedBytes(A78_EXTENT, seed);
+  await core.receive(initPayload);
+  await core.receive({
+    type: "load", id: 1, epoch: 0, bytes: cartridge(),
+    maxBytes: systems.a78.maxBytes, system: "a78", region: "ntsc", attached: false,
+  });
+  const loaded = sent.find(entry => entry.message.id === 1).message;
+  assert.equal(loaded.ok, true, JSON.stringify(loaded));
+  assert.equal(loaded.epoch, 1);
+  return { core, sent };
+}
+
+test("an import after a positive advance is refused and leaves the media unchanged", async () => {
+  const { core, sent } = await loadCore(1);
+  await core.receive({ type: "tick", epoch: 1, nowMs: 0, buttons: 0, audio: false });
+  const before = Uint8Array.from(globalThis.fakeCore.media);
+
+  await core.receive({
+    type: "importMedia", id: 2, epoch: 1, bytes: savedBytes(A78_EXTENT, 5), advances: 0,
+  });
+  const refused = sent.find(entry => entry.message.id === 2).message;
+  assert.equal(refused.ok, false);
+  assert.equal(refused.code, "refused", JSON.stringify(refused));
+  assert.equal(globalThis.fakeCore.imports.length, 0, "a refused import reached the core");
+  assert.deepEqual(globalThis.fakeCore.media, before, "a refused import changed the media");
+
+  await core.receive({ type: "shutdown" });
+});
+
+test("an oversized import returns limit before the core is asked to import", async () => {
+  const { core, sent } = await loadCore(1);
+  const oversized = new Uint8Array(protocol.MEDIA_MAX_BYTES.a78 + 1);
+
+  await core.receive({
+    type: "importMedia", id: 2, epoch: 1, bytes: oversized, advances: 0,
+  });
+  const limited = sent.find(entry => entry.message.id === 2).message;
+  assert.equal(limited.ok, false);
+  assert.equal(limited.code, "limit", JSON.stringify(limited));
+  assert.equal(globalThis.fakeCore.imports.length, 0, "an oversized import allocated and imported");
+
+  await core.receive({ type: "shutdown" });
+});
