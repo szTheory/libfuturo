@@ -390,6 +390,14 @@ export function createPlayer(canvas, {
   // worker owns the reset hold, so the player no longer spends it here (D-17).
   function handleEvent(event) {
     if (!event || typeof event !== "object") return;
+    // A frame or ring already queued when destroy() starts can arrive while the
+    // adapter's async shutdown/terminate chain is still running. Nothing may
+    // paint or emit after teardown (IN-03); a frame's pool buffer is still
+    // returned so the release accounting stays exact.
+    if (destroyed) {
+      if (event.type === "frame" && event.pixels?.buffer) host?.release(event.pixels.buffer);
+      return;
+    }
     switch (event.type) {
       case "frame": {
         try {

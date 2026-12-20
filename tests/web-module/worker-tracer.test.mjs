@@ -371,6 +371,23 @@ test("the layout guard paints once, not twice, in one display frame (IN-01)", as
   await settle();
 });
 
+test("a frame or ring queued before teardown paints and emits nothing (IN-03)", async () => {
+  const { page, player, worker, states } = await openWorkerPlayer();
+  const drawn = page.draws.length;
+  const emitted = states.length;
+  player.destroy();
+  // Do not settle: the async shutdown/terminate chain has not finished, so a
+  // frame or ring already queued can still cross the adapter's event sink.
+  worker.onmessage({ data: syntheticFrame({ seq: 21, advances: 1, fill: 0x55 }) });
+  worker.onmessage({ data: {
+    type: "ring", epoch: 1, seq: 99, advances: 1, fill: 0, underruns: 0, drops: 0,
+    received: 0, currentFrame: 0, sampleRate: 48000, at: 1, tails: [], frameTimes: [],
+  } });
+  await settle();
+  assert.equal(page.draws.length, drawn, "a frame painted after destroy");
+  assert.equal(states.length, emitted, "a ring emitted player state after destroy");
+});
+
 // The same shipped player and worker bridge, with the worklet node reachable so
 // a test can deliver the events a browser would (P7, P8).
 async function openWorkerPlayer() {
@@ -400,7 +417,7 @@ async function openWorkerPlayer() {
   assert.equal(states.at(-1)?.state, "playing");
   const worker = lastWorker;
   assert.ok(worker, "the bridge created the fake worker");
-  return { page, player, worker, last: () => states.at(-1) };
+  return { page, player, worker, states, last: () => states.at(-1) };
 }
 
 test("a processor error plays on silently and resume() rebuilds the port (P7)", async () => {
