@@ -71,6 +71,11 @@ export function createWorkerCore({
   let resetFrames = 0;
   let resetBits = 0;
   let lastAdvances = 0;
+  // The frame-time window (D-09): the worker clock and cumulative advance count
+  // at each frame emission, bounded at the protocol's FRAME_TIMES_MAX. It rides
+  // the existing ring, so cadence is measured from the worker's own clock and no
+  // per-frame state reaches the main thread.
+  const frameTimes = [];
 
   // The pending audio buffer (D-11, D-13): a linear Int16Array window with the
   // oldest unsent samples discarded on overflow, counted in `audioOverflow`.
@@ -153,6 +158,10 @@ export function createWorkerCore({
       advances,
       ...audioCounters(),
       tails: tails.slice(),
+      // Copied before send, like the tails. `emitRing` returns early with no
+      // worklet report yet, so no frame time exists until a successful audio
+      // attach and the worklet's first report; the cadence run depends on that.
+      frameTimes: frameTimes.slice(),
       ...(audioFailed ? { failed: true } : {}),
       ...(audioStale ? { stale: true } : {}),
     }, []);
@@ -166,6 +175,9 @@ export function createWorkerCore({
       advances,
       ...audioCounters(),
       tails: tails.slice(),
+      // Carried here too so a failed ring still validates and the measurement
+      // never sees a ring without the optional field.
+      frameTimes: frameTimes.slice(),
       failed: true,
     }, []);
   }
@@ -414,6 +426,11 @@ export function createWorkerCore({
         // A wake that advances nothing emits no frame event, so the latch
         // survives to the next wake.
         latched = 0;
+        // Record the emission on the worker clock, bounded by the protocol
+        // constant so the bound has one definition (D-09). The page's arrival
+        // time is never used: this is the clock production runs on.
+        frameTimes.push({ at: now(), advances: event.advances });
+        if (frameTimes.length > protocol.FRAME_TIMES_MAX) frameTimes.shift();
         if (resetFrames > 0) {
           const spent = Math.max(0, event.advances - lastAdvances);
           resetFrames = Math.max(0, resetFrames - spent);

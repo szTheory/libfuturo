@@ -414,6 +414,9 @@ export function createPlayer(canvas, {
           failed: event.failed === true,
           stale: event.stale === true,
           tails: Array.isArray(event.tails) ? event.tails : [],
+          // Copied explicitly: this case rebuilds the object field by field, so
+          // an unlisted field never reaches the page's __rings mirror (D-09).
+          frameTimes: Array.isArray(event.frameTimes) ? event.frameTimes : [],
         };
         if (event.failed === true) ringFailed = true;
         if (save) save.advances = event.advances;

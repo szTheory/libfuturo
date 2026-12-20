@@ -41,6 +41,11 @@ export const MEDIA_MAX_BYTES = Object.freeze({
 // (~4 ms at 48 kHz). 21-02 chunks each advance into releases no larger than this.
 export const AUDIO_CHUNK_MAX = 192;
 
+// The frame-time list carried on the ring: the worker's last 64 frame
+// emissions (~1.07 s at 59.92 Hz). The measurement unions entries across rings
+// because one ring covers about a second, not the whole run (D-09, D-19).
+export const FRAME_TIMES_MAX = 64;
+
 export function isKnownCommand(type) {
   return COMMAND_TYPES.includes(type);
 }
@@ -112,6 +117,15 @@ function isTail(value) {
     && Number.isFinite(value.seenAt);
 }
 
+// One frame emission (D-09): the worker clock at the emission and the cumulative
+// advance count. `at` is the worker's monotonic clock, so it is a finite number,
+// not an integer id; the ring's own `at` stays integer wall time.
+function isFrameTime(value) {
+  return Boolean(value) && typeof value === "object"
+    && Number.isFinite(value.at)
+    && Number.isInteger(value.advances) && value.advances >= 1;
+}
+
 export function isValidCommand(message, { epoch, mediaMaxBytes } = {}) {
   if (!message || typeof message !== "object") return false;
   if (!isKnownCommand(message.type)) return false;
@@ -169,6 +183,13 @@ export function isValidEvent(message) {
         && isIntegerId(message.advances)
         && (message.tails === undefined
           || (Array.isArray(message.tails) && message.tails.every(isTail)))
+        // The frame-time list is optional, bounded and entry-validated: one
+        // malformed entry makes the whole ring invalid, so the adapter drops it
+        // (D-09, D-19, N10).
+        && (message.frameTimes === undefined
+          || (Array.isArray(message.frameTimes)
+            && message.frameTimes.length <= FRAME_TIMES_MAX
+            && message.frameTimes.every(isFrameTime)))
         && (message.failed === undefined || typeof message.failed === "boolean")
         && (message.stale === undefined || typeof message.stale === "boolean");
     case "error":

@@ -171,6 +171,45 @@ test("a ring event accepts the optional tails, failed and stale flags", () => {
   assert.equal(protocol.isValidEvent({ ...base, failed: "yes" }), false);
 });
 
+test("a ring event accepts an optional bounded frameTimes window (N10)", () => {
+  const base = wellFormedEvents.ring;
+  assert.equal(protocol.FRAME_TIMES_MAX, 64);
+  // A valid window: the worker clock is fractional, the advance count integer.
+  const valid = [
+    { at: 1234.5, advances: 4 },
+    { at: 1251.25, advances: 5 },
+  ];
+  assert.equal(protocol.isValidEvent({ ...base, frameTimes: valid }), true);
+  assert.equal(protocol.isValidEvent({ ...base, frameTimes: [] }), true);
+  // One malformed entry invalidates the whole ring, so the adapter drops it.
+  for (const bad of [
+    [{ at: NaN, advances: 1 }],
+    [{ at: "1", advances: 1 }],
+    [{ at: Infinity, advances: 1 }],
+    [{ at: 1, advances: 1.5 }],
+    [{ at: 1, advances: 0 }],
+    [{ at: 1 }],
+    [null],
+  ]) {
+    assert.equal(protocol.isValidEvent({ ...base, frameTimes: bad }), false, JSON.stringify(bad));
+  }
+  // A non-array and an over-long window are refused.
+  assert.equal(protocol.isValidEvent({ ...base, frameTimes: "nope" }), false);
+  assert.equal(protocol.isValidEvent({
+    ...base,
+    frameTimes: Array.from({ length: protocol.FRAME_TIMES_MAX + 1 }, (_, index) => ({
+      at: index, advances: index + 1,
+    })),
+  }), false);
+  // At the bound is accepted.
+  assert.equal(protocol.isValidEvent({
+    ...base,
+    frameTimes: Array.from({ length: protocol.FRAME_TIMES_MAX }, (_, index) => ({
+      at: index, advances: index + 1,
+    })),
+  }), true);
+});
+
 test("the worker lifecycle messages validate the v3 shapes and audioAttached", () => {
   const wellFormed = {
     init: {

@@ -482,6 +482,53 @@ test("a worklet report is forwarded as a validating ring event with tails", asyn
   assert.equal(protocol.isValidEvent(ring), true);
 });
 
+test("frameTimes rides both ring emissions and records the worker clock (D-09, D-19)", async () => {
+  const { core, sent, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  const port = fakePort();
+  await core.receive({ type: "attachAudio", id: 56, epoch: 1, port });
+  await start(core, clock, runDue);
+  await advance(core, clock, runDue, FRAME_MS);
+  // The frame was emitted at the worker clock; a report makes the ring carry it.
+  port.onmessage({ data: report() });
+  const ring = messagesOf(sent, "ring").at(-1).message;
+  assert.equal(protocol.isValidEvent(ring), true);
+  assert.deepEqual(ring.frameTimes, [{ at: FRAME_MS, advances: 1 }],
+    "the ring did not carry the worker-clock frame time");
+  // A frozen report marks audio failed and emits the failed ring, which carries
+  // the same window.
+  port.onmessage({ data: report() });
+  const failed = messagesOf(sent, "ring").at(-1).message;
+  assert.equal(failed.failed, true);
+  assert.equal(protocol.isValidEvent(failed), true);
+  assert.deepEqual(failed.frameTimes, [{ at: FRAME_MS, advances: 1 }],
+    "the failed ring dropped the frame times");
+});
+
+test("the frame-time window is bounded at 64 with the oldest dropped (D-09)", async () => {
+  const { core, sent, fake, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  const port = fakePort();
+  await core.receive({ type: "attachAudio", id: 57, epoch: 1, port });
+  await start(core, clock, runDue);
+  for (let index = 1; index <= 70; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS);
+  }
+  assert.equal(fake.frames.length, 70, "each advance emitted one frame");
+  port.onmessage({ data: report() });
+  const ring = messagesOf(sent, "ring").at(-1).message;
+  assert.equal(protocol.isValidEvent(ring), true);
+  assert.equal(ring.frameTimes.length, protocol.FRAME_TIMES_MAX,
+    "the window is not bounded at the protocol constant");
+  assert.equal(ring.frameTimes.at(-1).advances, 70);
+  assert.equal(ring.frameTimes.at(-1).at, 70 * FRAME_MS);
+  // 64 entries at 59.92 Hz cover about 1.07 s, so the measurement unions the
+  // window across __rings instead of reading one ring.
+  assert.equal(ring.frameTimes[0].advances, 7, "the oldest six entries were not dropped");
+});
+
 test("a message from a detached audio port is never processed (N8)", async () => {
   const { core, sent } = openCore();
   await init(core);
