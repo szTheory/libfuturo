@@ -7,11 +7,13 @@
 //
 // Production runs on the worker's own setTimeout deadline chain (D-09). Each
 // wake calls the in-process host's pacer once, appends each advance's samples to
-// a bounded pending buffer, and releases at most four 192-sample chunks on the
-// transferred audio port. The worklet's reports anchor a fill estimate that gates
-// release; a failed or closed port disables release but never stops the core.
-const PRODUCE_INTERVAL_MS = 4; // one console quantum at 60 Hz
-const MAX_RELEASES_PER_WAKE = 4; // the catch-up bound after a stall (D-13)
+// a bounded pending buffer, and releases up to `ceil(RING_TARGET /
+// AUDIO_CHUNK_MAX)` 192-sample chunks on the transferred audio port. The chain
+// wakes at the pacer's next exact frame deadline (one console period, ~16.68 ms),
+// not on a fixed millisecond interval, so advancing emissions land on the
+// console grid. The worklet's reports anchor a fill estimate that gates release;
+// a failed or closed port disables release but never stops the core.
+const PRODUCE_RETRY_MS = 4; // fallback only when the host returns no finite deadline
 const PENDING_CAPACITY = 4096; // ~85 ms; the hard pending-buffer bound (D-13)
 const AUDIO_STALE_MS = 200; // two missed 64 ms reports (D-12, Q5)
 const RESET_HOLD_FRAMES = 6; // the 7800 reset hold, spent per advance (D-17)
@@ -57,12 +59,15 @@ export function createWorkerCore({
   // setTimeout deadline at a time. The latest input is coalesced, never queued.
   let running = false;
   let timer = null;
-  let nextAt = 0;
   let latest = { buttons: 0, reset: false, audio: false };
   // The press-edge latch (D-02, D-03): a button pressed and released between two
   // wakes is still applied to exactly one advance. `previousButtons` is the last
   // ordered mask, so the ordered `input` stream is enough and no protocol field
-  // is needed. The latch is one integer, not a queue.
+  // is needed. The latch is one integer, not a queue. The production window is
+  // now one console period (~16.68 ms); D-05's conclusion still holds, because a
+  // human cannot produce two distinct taps of the same button inside one window,
+  // and a same-button press and release inside one window still collapse to one
+  // advance since the latch is one bitmask.
   let latched = 0;
   let previousButtons = 0;
   // The 7800 reset hold: the worker owns it and spends it per advance from the
@@ -271,14 +276,19 @@ export function createWorkerCore({
     return lastReport.fill + sentSinceReport - consumed;
   }
 
-  // Release up to four chunks this wake. Release only below the target; release
-  // freely before the first report; never release while stale or failed. A
-  // trailing partial is sent immediately rather than held (D-11, W7). The chunk
-  // bound is the protocol's AUDIO_CHUNK_MAX, its single definition; the slice
-  // below is always 1-192 samples, so no local re-validation is needed (N4).
+  // Release up to the full ring target this wake. Release only below the target;
+  // release freely before the first report; never release while stale or failed.
+  // A trailing partial is sent immediately rather than held (D-11, W7). The
+  // bound is `ceil(RING_TARGET / AUDIO_CHUNK_MAX)` = six 192-sample chunks = 1152
+  // samples = 24 ms, exactly the ring target: a ~16.68 ms wake produces about 801
+  // samples, and the old four chunks (768) were 33 short per frame, draining the
+  // ring about 2 ms per second. The chunk bound is the protocol's AUDIO_CHUNK_MAX,
+  // its single definition; the slice below is always 1-192 samples, so no local
+  // re-validation is needed (N4).
   function releaseChunks() {
     if (!audioPort || audioFailed || audioStale) return;
-    for (let count = 0; count < MAX_RELEASES_PER_WAKE; count += 1) {
+    const maxChunks = Math.ceil(RING_TARGET / protocol.AUDIO_CHUNK_MAX);
+    for (let count = 0; count < maxChunks; count += 1) {
       const available = pendingEnd - pendingStart;
       if (available <= 0) return;
       const fill = estimateFill();
@@ -332,15 +342,17 @@ export function createWorkerCore({
   }
 
   // One production wake: read the worker clock once, advance the core through
-  // the pacer, release chunks, then reschedule the deadline chain (D-09). A
-  // failed port does not stop the chain; only stop/load/close/shutdown do.
+  // the pacer, release chunks, then reschedule at the pacer's next exact frame
+  // deadline (D-09). A failed port does not stop the chain; only
+  // stop/load/close/shutdown do.
   function wake() {
     timer = null;
     if (!running) return;
     const at = now();
     checkStale();
+    let deadline = null;
     try {
-      host.tick({
+      deadline = host.tick({
         nowMs: at,
         // The sample is taken once per wake, immediately before the first
         // advance: the current mask plus any press edge latched since the last
@@ -354,8 +366,13 @@ export function createWorkerCore({
       // The host catches its own core traps; ignore a transport-level throw.
     }
     releaseChunks();
-    nextAt += PRODUCE_INTERVAL_MS;
-    if (running) timer = setTimer(wake, Math.max(0, nextAt - now()));
+    // The deadline is on the grid; the fresh now() in the delay subtracts the
+    // advance work, so a slow wake never shifts the grid forward. A host that
+    // returns no finite deadline falls back to a short retry instead of stopping.
+    if (running) {
+      const delay = Number.isFinite(deadline) ? Math.max(0, deadline - now()) : PRODUCE_RETRY_MS;
+      timer = setTimer(wake, delay);
+    }
   }
 
   function startProducing() {
@@ -365,8 +382,12 @@ export function createWorkerCore({
     // A fresh worklet gets a fresh report window: production may start long
     // after the port was attached (a load while the page was hidden).
     if (lastReport === null) attachedAt = at;
-    nextAt = at + PRODUCE_INTERVAL_MS;
-    timer = setTimer(wake, Math.max(0, nextAt - at));
+    // The first wake is the pacer's next deadline. The pacer was reset at load
+    // with `owed = frameMs / 2`, so the first wake is half a console period away
+    // and its `framesDue` is the pacer's reset branch, returning one frame.
+    const deadline = host ? host.nextDeadline(at) : null;
+    const delay = Number.isFinite(deadline) ? Math.max(0, deadline - at) : PRODUCE_RETRY_MS;
+    timer = setTimer(wake, delay);
   }
 
   function stopProducing() {

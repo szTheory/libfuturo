@@ -39,6 +39,16 @@ export function createPacer({ fpsNum, fpsDen }) {
     return Math.min(frames, MAX_FRAMES_PER_CALLBACK);
   }
 
+  // The next exact frame boundary after `nowMs`. It is called immediately after
+  // `framesDue(nowMs)`, so `owed` is the time still due and the boundary is
+  // exactly that far away. The caller must pass the same `nowMs` it gave
+  // `framesDue`: a wake that advances the core for 2 ms must not push the grid
+  // 2 ms later, so the deadline comes from the tick's own timestamp and only the
+  // timer delay is computed from the actual current time when the timer is set.
+  function nextDeadline(nowMs) {
+    return nowMs + Math.max(0, frameMs - owed);
+  }
+
   reset();
-  return { framesDue, reset };
+  return { framesDue, nextDeadline, reset };
 }

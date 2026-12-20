@@ -22,7 +22,11 @@ const PROTOCOL_URL = "test:protocol";
 const PACING_URL = "test:pacing";
 const HOST_URL = "test:host";
 const FRAME_MS = 1000 / 60;
-const PRODUCE_MS = 4; // the worker's wake interval
+// The audio thread pulls one 128-sample quantum every ~2.67 ms; the CR-01 ring
+// model steps the clock in 4 ms quanta (192 samples) and drains them. This is
+// the worklet's pull cadence, not the worker's wake interval, which is now the
+// pacer's deadline.
+const PULL_MS = 4;
 const RESET_BIT = SYSTEMS.a78.resetBits;
 const CHUNK = 192;
 
@@ -117,7 +121,8 @@ async function load(core, { id = 1, mark = 1 } = {}) {
 }
 
 // Start production: the first input after a successful load only arms the
-// deadline chain (nextAt = now + 4), so it advances no frame by itself (D-14).
+// deadline chain (the first wake is the pacer's next deadline, half a console
+// period away), so it advances no frame by itself (D-14).
 async function start(core, clock, runDue, { epoch = 1, audio = false, reset } = {}) {
   clock.now = 0;
   await core.receive({
@@ -308,10 +313,11 @@ test("a 5 ms tap is applied to exactly one advance and the next carries the rele
   await load(core);
   await start(core, clock, runDue);
   // The press and its release both land between two production wakes: the
-  // display's immediate posts deliver both masks before the next 4 ms deadline,
-  // so `latest` already holds the released mask when the wake samples. A
-  // same-button press and release inside one 4 ms window collapse to one advance
-  // (D-05): a count would add state for a case a human cannot produce.
+  // display's immediate posts deliver both masks before the next console-period
+  // deadline, so `latest` already holds the released mask when the wake samples.
+  // A same-button press and release inside one console-period window collapse to
+  // one advance (D-05): a count would add state for a case a human cannot
+  // produce.
   clock.now = 4;
   await core.receive({ type: "input", epoch: 1, buttons: 1, audio: false });
   clock.now = 9;
@@ -336,18 +342,46 @@ test("two different buttons inside one window are both latched (D-05)", async ()
   await load(core);
   await start(core, clock, runDue);
   // A and B are pressed inside one production window, so both edges must reach
-  // the single advance that follows.
+  // the single advance that follows. The first wake is half a console period
+  // away, so the clock pumps at the console period, not at 6 ms.
   clock.now = 4;
   await core.receive({ type: "input", epoch: 1, buttons: 1, audio: false });
   clock.now = 6;
   await core.receive({ type: "input", epoch: 1, buttons: 3, audio: false });
+  clock.now = FRAME_MS;
   runDue();
   assert.deepEqual(fake.frames, [3], "a second button pressed in the window was lost");
   // The following wake carries the released mask.
-  clock.now = 6 + FRAME_MS;
+  clock.now = 2 * FRAME_MS;
   await core.receive({ type: "input", epoch: 1, buttons: 0, audio: false });
   runDue();
   assert.deepEqual(fake.frames, [3, 0]);
+});
+
+test("the producer wakes at the pacer's next deadline, one console period apart", async () => {
+  const { core, clock, runDue, nextDueAt } = openCore();
+  await init(core);
+  await load(core);
+  await start(core, clock, runDue);
+  // The first wake is the pacer's next deadline: half a console period (owed
+  // starts at frameMs / 2), greater than the retired 4 ms retry and within one
+  // console period.
+  const deadlines = [nextDueAt()];
+  assert.ok(deadlines[0] > 4, `the first wake is ${deadlines[0]} ms`);
+  assert.ok(deadlines[0] <= FRAME_MS + 1e-9, `the first wake is ${deadlines[0]} ms`);
+  // Fire each wake exactly at its scheduled deadline. The first wake consumes
+  // the pacer's half-frame start (so the next is half a period later); from then
+  // on successive deadlines are one console period apart.
+  for (let index = 0; index < 4; index += 1) {
+    clock.now = nextDueAt();
+    runDue();
+    deadlines.push(nextDueAt());
+  }
+  for (let index = 1; index < deadlines.length - 1; index += 1) {
+    const gap = deadlines[index + 1] - deadlines[index];
+    assert.ok(Math.abs(gap - FRAME_MS) <= 0.5,
+      `deadline gap ${gap} ms at ${index} (${deadlines.join(", ")})`);
+  }
 });
 
 test("a catch-up wake applies the latched press once to its first advance (P2, D-04)", async () => {
@@ -414,6 +448,8 @@ test("attachAudio replies by id and the worker sends 192-sample chunks", async (
   await start(core, clock, runDue, { audio: true });
   await advance(core, clock, runDue, FRAME_MS, { audio: true });
   // One 800-sample advance becomes four 192-sample chunks and a 32-sample tail.
+  // The release bound is now six chunks, but 800 samples only fill four full
+  // chunks plus the trailing partial (D-13).
   const sizes = port.sent.map(entry => entry.message.samples.length);
   assert.deepEqual(sizes, [CHUNK, CHUNK, CHUNK, CHUNK, 800 - 4 * CHUNK]);
   assert.equal(sizes.reduce((sum, size) => sum + size, 0), 800, "no sample is lost");
@@ -868,7 +904,7 @@ test("the pending buffer is capped at 4096 and counts audioOverflow (D-13)", asy
   assert.equal(core.stats().audioOverflow, 6 * 800 - 4096, "the oldest samples were dropped");
 });
 
-test("a wake releases at most four 192-sample chunks (D-13)", async () => {
+test("a wake releases up to six 192-sample chunks (D-13)", async () => {
   const { core, clock, runDue, nextDueAt } = openCore();
   await init(core);
   await load(core);
@@ -882,13 +918,20 @@ test("a wake releases at most four 192-sample chunks (D-13)", async () => {
     await advance(core, clock, runDue, index * FRAME_MS, { audio: true });
   }
   const pending = core.stats().pending;
-  assert.ok(pending >= 4 * CHUNK, `only ${pending} samples were pending`);
-  // An empty ring is below the target: the next wake releases, capped.
+  assert.ok(pending >= 6 * CHUNK, `only ${pending} samples were pending`);
+  // An empty ring is below the target: the next wake releases, capped at the
+  // full target (six chunks = 1152 samples = 24 ms). The deadline wake also
+  // advances one frame, so the remaining pending is `pending + frame - 1152`;
+  // assert the six-chunk drain rather than a frame-dependent exact value.
   port.onmessage({ data: report({ fill: 0, currentFrame: 2880 }) });
   clock.now = nextDueAt();
   runDue();
-  assert.equal(port.sent.length, 4, "a wake released more than four chunks");
-  assert.equal(core.stats().pending, pending - 4 * CHUNK);
+  assert.equal(port.sent.length, 6, "a wake released more than six chunks");
+  const released = port.sent.reduce((sum, entry) => sum + entry.message.samples.length, 0);
+  assert.equal(released, 6 * CHUNK, "the six chunks are not full 192-sample chunks");
+  // The deadline wake advances one 800-sample frame before releasing, so the
+  // remaining pending is `pending + 800 - 6 * CHUNK` (D-13, six-chunk bound).
+  assert.equal(core.stats().pending, pending + 800 - 6 * CHUNK);
 });
 
 test("the release gate holds at or above the target (D-12, W7)", async () => {
@@ -920,11 +963,11 @@ test("the release gate releases below the target (D-12)", async () => {
   for (let index = 1; index <= 2; index += 1) {
     await advance(core, clock, runDue, index * FRAME_MS, { audio: true });
   }
-  // An empty ring is below the target: release up to four chunks.
+  // An empty ring is below the target: release up to six chunks.
   port.onmessage({ data: report({ fill: 0, currentFrame: 2880 }) });
   clock.now = nextDueAt();
   runDue();
-  assert.equal(port.sent.length, 4, "release did not run below the target");
+  assert.equal(port.sent.length, 6, "release did not run below the target");
 });
 
 test("every released chunk satisfies the protocol validator (N4)", async () => {
@@ -1083,12 +1126,12 @@ test("a retry after a processor error does not release the pre-failure backlog (
   assert.equal(core.stats().pending, 0, "the stale backlog survived the re-attach");
 
   // A faithful ring: the shipped worklet, fed the chunks the worker releases and
-  // drained at 48 kHz (192 samples per 4 ms wake).
+  // drained at 48 kHz (192 samples per 4 ms audio pull).
   const ring = new AudioRing();
-  const output = new Float32Array(PRODUCE_MS * 48);
+  const output = new Float32Array(PULL_MS * 48);
   let peak = 0;
   const step = () => {
-    clock.now += PRODUCE_MS;
+    clock.now += PULL_MS;
     runDue();
     const released = port.sent.splice(0);
     for (const entry of released) ring.push(entry.message.samples);

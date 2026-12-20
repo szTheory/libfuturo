@@ -304,7 +304,7 @@ const loadModule = async url => {
 
 // A worker factory with a recording transport that returns each frame buffer, so
 // the pool never starves. The producer runs on an injected clock; a test pumps
-// one 4 ms step to advance once.
+// one console period to fire the first half-frame deadline and advance once.
 function openCore() {
   installPage();
   const sent = [];
@@ -364,7 +364,7 @@ async function loadCore(seed = 1) {
 test("an import after a positive advance is refused and leaves the media unchanged", async () => {
   const { core, sent, clock } = await loadCore(1);
   await core.receive({ type: "input", epoch: 1, buttons: 0, audio: false });
-  clock.advance(4);
+  clock.advance(1000 / 60);
   clock.runDue();
   await settle();
   const before = Uint8Array.from(globalThis.fakeCore.media);

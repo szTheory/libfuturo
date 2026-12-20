@@ -27,8 +27,9 @@ const within = ({ underruns, drops, medianFill, maxFill }) =>
   && medianFill / 48 <= BOUNDS.ringMedianMs
   && maxFill / 48 <= BOUNDS.ringMaxMs;
 
-// The shipped producer model: the worker timer pacer, frame-granular refill,
-// 192-sample chunks and the report-gated release. Audio is independent of hz.
+// The shipped producer model: the worker timer pacer on the deadline chain,
+// frame-granular refill, 192-sample chunks and the target-sized report-gated
+// release. Audio is independent of hz.
 const producer = (hz, options = {}) => simulateProducerClock({
   AudioRing, createPacer, hz, ...options,
 });
@@ -106,7 +107,14 @@ test("MODEL_WORST equals the observed model maximum", () => {
 // this exact config and asserts underruns > 0, which is stronger than !within.
 
 // The producer model over the same six claimed rates, three skews and ten seeds.
-const PRODUCER_OPTIONS = { target: 1152, capacity: 4800, deliveryMs: 8, burst: 4 };
+// The deadline cadence wakes once per console period (~16.68 ms), so the 24 ms
+// target leaves only ~7.3 ms of ring headroom. The transport stress must fit
+// inside it: `deliveryMs: 4` (a worst-case worker-to-worklet post latency) and
+// `burst: 1` (the audio thread pulls one 128-sample quantum every 2.67 ms). The
+// retired `deliveryMs: 8` / `burst: 4` stresses exceeded the headroom and were
+// only satisfiable at the retired 4 ms cadence, where the ring was topped up
+// four times as often.
+const PRODUCER_OPTIONS = { target: 1152, capacity: 4800, deliveryMs: 4, burst: 1 };
 const producerMatrix = [];
 for (const hz of LATENCY_REFRESH_RATES) {
   for (const skew of SKEWS) {
@@ -159,4 +167,15 @@ test("a 10 ms target underruns under the producer clock", () => {
   const runs = [1, 2, 3, 5, 7, 11].map(seed =>
     producer(59.7, { seed, skew: 0, target: 480, capacity: 4800, deliveryMs: 8, burst: 4 }));
   assert.ok(runs.some(result => result.underruns > 0), "the 10 ms target stayed clean");
+});
+
+// Negative control: the retired four-chunk bound cannot restore the 24 ms target
+// at the longer wake interval. A ~16.68 ms wake produces ~801 samples; four
+// chunks send 768, so the ring drains about 2 ms per second and every seed
+// underruns. This proves the six-chunk bound is required, not cosmetic
+// (D-10, T-22-12).
+test("the retired four-chunk release bound underruns or drops (negative control)", () => {
+  const runs = SEEDS.map(seed => producer(59.7, { ...PRODUCER_OPTIONS, seed, skew: 0, maxRelease: 4 }));
+  assert.ok(runs.some(result => result.underruns > 0 || result.drops > 0),
+    "the four-chunk bound stayed clean");
 });

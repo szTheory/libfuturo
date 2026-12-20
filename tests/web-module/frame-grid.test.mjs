@@ -11,7 +11,7 @@ import { createPacer } from "../../examples/browser-player/pacing.mjs";
 import {
   consoleFrameMs, gridStats, GRID_MEDIAN_MAX_MS, meetsGrid, unionFrameTimes,
 } from "./frame-grid.mjs";
-import { timestamps } from "./pacing-sim.mjs";
+import { random, timestamps } from "./pacing-sim.mjs";
 
 const FPS_7800 = { fpsNum: 39375000, fpsDen: 656711 };
 const FRAME_MS = consoleFrameMs(FPS_7800);
@@ -44,6 +44,53 @@ test("the exact 4 ms pacer stays on the console grid (P4)", () => {
   assert.ok(result.median <= GRID_MEDIAN_MAX_MS, `median ${result.median} ms`);
   assert.ok(result.p95 <= REFRESH_INTERVAL_MS, `p95 ${result.p95} ms`);
   assert.equal(meetsGrid(result, REFRESH_INTERVAL_MS), true);
+});
+
+// The shipped deadline chain (D-09): each wake is the pacer's next exact frame
+// boundary plus 0-1 ms of deterministic scheduling lateness, and the next
+// deadline is computed from the timestamp the pacer consumed. The emissions land
+// on the console period; the retired fixed 4 ms chain, on the same pacer and the
+// same lateness, alternates short and long intervals and fails the median.
+const DEADLINE_COUNT = Math.round((SECONDS * 1000) / FRAME_MS);
+
+function deadlineSeries(seed, step) {
+  const pacer = createPacer(FPS_7800);
+  const late = random(seed);
+  const frameTimes = [];
+  let advances = 0;
+  let deadline = pacer.nextDeadline(0);
+  let fixed = 0;
+  for (let index = 0; index < DEADLINE_COUNT; index += 1) {
+    // The shipped chain wakes at the pacer's deadline; the retired control wakes
+    // on a fixed 4 ms timer. Both add the same 0-1 ms lateness.
+    const base = step === "fixed" ? (fixed += 4) : deadline;
+    const now = base + late() * 1;
+    const frames = pacer.framesDue(now);
+    if (frames > 0) {
+      advances += frames;
+      frameTimes.push({ at: now, advances });
+    }
+    deadline = pacer.nextDeadline(now);
+  }
+  return frameTimes;
+}
+
+test("the shipped deadline chain stays on the console grid (P4)", () => {
+  const result = gridStats(deadlineSeries(7, "deadline"), FRAME_MS);
+  assert.ok(result.n > 0, "no delta-1 sample");
+  assert.equal(result.catchUps, 0, "the deadline chain produced a catch-up");
+  assert.ok(result.median <= 0.5, `median ${result.median} ms`);
+  assert.ok(result.p95 <= REFRESH_INTERVAL_MS, `p95 ${result.p95} ms`);
+});
+
+test("the retired fixed 4 ms chain fails the same median (negative control)", () => {
+  // The measured 22-03 run's 4 ms chain had a 1.4 ms median: advancing wakes
+  // alternated ~15.4 ms and ~19.2 ms, each ~1.3 ms off the console period on the
+  // short side. The same pacer and lateness on the fixed chain reproduces it.
+  const result = gridStats(deadlineSeries(7, "fixed"), FRAME_MS);
+  assert.ok(result.n > 0, "the control produced no delta-1 sample");
+  assert.ok(result.median > 0.5,
+    `the retired 4 ms chain passed the 0.5 ms median at ${result.median} ms`);
 });
 
 test("the 0/33.2 delta-1 series fails the median for the retired display-lock reason (N6)", () => {

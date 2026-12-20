@@ -24,7 +24,6 @@ const PROTOCOL_URL = "test:protocol";
 const PACING_URL = "test:pacing";
 const HOST_URL = "test:host";
 const FRAME_MS = 1000 / 60;
-const PRODUCE_MS = 4;
 
 // The worker's init payload: every module URL and the per-system table, exactly
 // as the player builds it. The system entry carries no `name`; the worker adds
@@ -153,9 +152,10 @@ test("the worker factory exchanges a validated load, a pooled frame, a release a
   assert.equal(attached.ok, true);
 
   // `input` is fire-and-forget; the producer starts on the first one after a
-  // successful load. Pumping the injected clock one 4 ms step advances once.
+  // successful load. Pumping the injected clock one console period fires the
+  // first half-frame deadline and advances once.
   await core.receive({ type: "input", epoch: 1, buttons: 0, audio: false });
-  clock.advance(PRODUCE_MS);
+  clock.advance(FRAME_MS);
   clock.runDue();
   await settle();
 
@@ -237,7 +237,7 @@ test("the adapter delivers the frame and the ring through onEvent", async () => 
   // Let the worker receive the input and arm its producer, then pump one wake
   // and flush what it produced to the adapter's sink.
   await settle();
-  worker.clock.advance(PRODUCE_MS);
+  worker.clock.advance(FRAME_MS);
   worker.runDueTimers();
   await worker.drain();
   await settle();

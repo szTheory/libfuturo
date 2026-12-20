@@ -48,6 +48,33 @@ for (const [system, fps] of [["7800", FPS_7800], ["NES", FPS_NES]]) {
   });
 }
 
+// nextDeadline follows the pacer's accumulated `owed` time: the caller passes
+// the same timestamp it gave framesDue, so a slow advance is subtracted from the
+// next delay instead of shifting the grid forward (D-09, D-10).
+test("nextDeadline follows owed and self-corrects after a late wake", () => {
+  const frameMs = frameMsOf(FPS_7800);
+  const pacer = createPacer(FPS_7800);
+  // The first call is the reset branch: one frame, and the next boundary is half
+  // a console period away (owed starts at frameMs / 2).
+  assert.equal(pacer.framesDue(0), 1);
+  assert.equal(pacer.nextDeadline(0), frameMs / 2, "the first deadline is not half a frame");
+
+  // A wake exactly at that deadline advances once; the next boundary is one
+  // console period later.
+  const first = pacer.nextDeadline(0);
+  assert.equal(pacer.framesDue(first), 1);
+  const second = pacer.nextDeadline(first);
+  assert.ok(Math.abs(second - (first + frameMs)) < 1e-9, `deadline drift ${second - first}`);
+
+  // A wake that fires 2 ms late still advances once, and the deadline moves back
+  // by the lateness: the emission after it is on the grid again.
+  const late = second + 2;
+  assert.equal(pacer.framesDue(late), 1);
+  const corrected = pacer.nextDeadline(late);
+  assert.ok(Math.abs(corrected - (second + frameMs)) < 1e-9,
+    `the 2 ms late wake shifted the grid by ${corrected - (second + frameMs)} ms`);
+});
+
 // N6: a gap over 100 ms starts again with exactly one frame; a 99 ms gap is
 // accumulated like any other interval and is capped, not reset.
 test("a gap over 100 ms yields one frame and 99 ms accumulates normally (N6)", () => {

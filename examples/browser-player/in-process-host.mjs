@@ -206,7 +206,11 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     } catch {
       return;
     }
-    if (frames <= 0) return;
+    // The next exact frame boundary, computed from the same timestamp the pacer
+    // just consumed. Every path after this returns it so the worker's deadline
+    // chain keeps ticking even when this tick advanced nothing or the core halted.
+    const nextDeadline = pacer ? pacer.nextDeadline(nowMs) : null;
+    if (frames <= 0) return nextDeadline;
     const heldBits = reset && Number.isInteger(reset.bits) ? reset.bits : 0;
     const heldFrames = reset && Number.isInteger(reset.frames) ? reset.frames : 0;
     try {
@@ -262,7 +266,9 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
       // Every event, including an unsolicited stop, carries epoch and seq so
       // the host's own isValidEvent accepts it (WR-02).
       emit({ type: "stopped", epoch, seq: (seq += 1), reason: "stopped" });
+      return nextDeadline;
     }
+    return nextDeadline;
   }
 
   function copyMedia() {
@@ -342,6 +348,12 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     pacer?.reset();
   }
 
+  // The pacer's next frame boundary without running a tick. `startProducing`
+  // calls this before any tick has run so the first wake is already on the grid.
+  function nextDeadline(nowMs) {
+    return pacer ? pacer.nextDeadline(nowMs) : null;
+  }
+
   function close() {
     if (closed) return;
     closed = true;
@@ -361,5 +373,5 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     mediaMaxBytes = null;
   }
 
-  return { load, tick, copyMedia, importMedia, stop, close };
+  return { load, tick, nextDeadline, copyMedia, importMedia, stop, close };
 }

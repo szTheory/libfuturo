@@ -164,20 +164,22 @@ export function simulateRing({
   };
 }
 
-// 60 s of the shipped v2.6 producer. A 4 ms worker wake runs the timer pacer,
-// appends each advance's samples (frame-granular) to a bounded pending buffer,
-// and releases at most four 192-sample chunks, gated on the worklet's reports.
-// The output pulls 128 samples at a time on a clock skew off 48 kHz. Audio is
-// independent of the display, so the result does not vary with `hz`.
+// 60 s of the shipped v2.6 producer. The worker wakes at the pacer's next exact
+// frame deadline (one console period), runs the timer pacer, appends each
+// advance's samples (frame-granular) to a bounded pending buffer, and releases up
+// to `ceil(target / 192)` chunks, gated on the worklet's reports. `maxRelease`
+// overrides that bound for the negative control. The output pulls 128 samples at
+// a time on a clock skew off 48 kHz. Audio is independent of the display, so the
+// result does not vary with `hz`.
 export function simulateProducerClock({
   AudioRing, createPacer, fps = FPS_7800, hz, skew = 0, seed = 7, target, capacity,
-  deliveryMs = 0, burst = 1, seconds = 60,
+  deliveryMs = 0, burst = 1, seconds = 60, maxRelease,
 }) {
   const RATE = 48000;
   const QUANTUM = 128;
-  const WAKE_MS = 4;
   const RELEASE = 192;
-  const MAX_RELEASE = 4;
+  // The full ring target in one wake: six 192-sample chunks at the 24 ms target.
+  const MAX_RELEASE = maxRelease ?? Math.ceil(target / RELEASE);
   const REPORT_MS = 64;
   const PENDING_CAP = 4096;
   const ring = new AudioRing(capacity, target);
@@ -212,7 +214,9 @@ export function simulateProducerClock({
   // for the first interval while the ring primes (D-12, W8).
   let lastReportAt = 0;
   const end = seconds * 1000;
-  for (let now = WAKE_MS; now <= end + 1e-9; now += WAKE_MS) {
+  // The first wake is the pacer's next deadline (half a console period); each
+  // following wake is the next exact frame boundary.
+  for (let now = pacer.nextDeadline(0); now <= end + 1e-9; now = pacer.nextDeadline(now)) {
     pullUntil(now);
     // The pacer decides the frames; each advance refills frame-granular samples.
     for (let count = pacer.framesDue(now); count > 0; count -= 1) {
@@ -233,8 +237,8 @@ export function simulateProducerClock({
       sentSinceReport = 0;
       lastReportAt = now;
     }
-    // Release only below the target, freely before the first report; at most
-    // four chunks, each at most 192 samples.
+    // Release only below the target, freely before the first report; up to the
+    // full ring target in one wake, each chunk at most 192 samples.
     for (let count = 0; count < MAX_RELEASE; count += 1) {
       if (pending <= 0) break;
       let fill = null;
