@@ -107,6 +107,35 @@ test("a version mismatch returns the protocol code and refuses later commands", 
   assert.equal(reply.code, "protocol");
 });
 
+test("a protocol module without the validator fails closed with a negative ready", async () => {
+  const staleProtocol = async url => {
+    if (url === PROTOCOL_URL) return { PROTOCOL_VERSION: "libfuturo-host-v1" };
+    return loadModule(url);
+  };
+  const { core, sent } = openCore({ loadModule: staleProtocol });
+  await init(core);
+  const ready = lastOf(sent, "ready");
+  assert.ok(ready, "no ready was posted and startup would hang");
+  assert.equal(ready.ok, false);
+  assert.equal(ready.code, "protocol");
+});
+
+test("a host module without the factory fails closed with a negative ready", async () => {
+  const incompleteHost = async url => {
+    if (url === HOST_URL) return {};
+    return loadModule(url);
+  };
+  const { core, sent } = openCore({ loadModule: incompleteHost });
+  await init(core);
+  const ready = lastOf(sent, "ready");
+  assert.ok(ready, "no ready was posted and startup would hang");
+  assert.equal(ready.ok, false);
+  assert.equal(ready.code, "protocol");
+  // No host was installed, so a later command is answered, not hung.
+  await load(core, { id: 4 });
+  assert.equal(replies(sent, 4)[0]?.message.code, "protocol");
+});
+
 test("a command before ready is dropped and a request gets the protocol code", async () => {
   const { core, sent } = openCore();
   await load(core, { id: 3 });

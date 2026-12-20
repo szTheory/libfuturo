@@ -152,9 +152,18 @@ export function createWorkerCore({ post, loadModule }) {
       return;
     }
     protocol = loadedProtocol;
-    if (!protocol.isValidWorkerMessage(message)
+    // A stale or wrong protocol build must fail closed, not throw past the
+    // ready reply and leave the adapter waiting forever (WR-02).
+    if (!protocol || typeof protocol.isValidWorkerMessage !== "function"
+        || typeof protocol.PROTOCOL_VERSION !== "string"
+        || !protocol.isValidWorkerMessage(message)
         || message.protocolVersion !== protocol.PROTOCOL_VERSION) {
-      send({ type: "ready", protocolVersion: protocol.PROTOCOL_VERSION, ok: false, code: "protocol" }, []);
+      send({
+        type: "ready",
+        protocolVersion: typeof protocol?.PROTOCOL_VERSION === "string" ? protocol.PROTOCOL_VERSION : "",
+        ok: false,
+        code: "protocol",
+      }, []);
       return;
     }
     try {
@@ -168,12 +177,23 @@ export function createWorkerCore({ post, loadModule }) {
     }
     systems = message.systems;
     assetBase = message.assetBase;
-    host = hostModule.createInProcessHost({
-      createPacer: pacing.createPacer,
-      protocol,
-      loadGlue,
-      onEvent: mapEvent,
-    });
+    try {
+      if (typeof hostModule?.createInProcessHost !== "function"
+          || typeof pacing?.createPacer !== "function") {
+        throw new Error("the host module is incomplete");
+      }
+      host = hostModule.createInProcessHost({
+        createPacer: pacing.createPacer,
+        protocol,
+        loadGlue,
+        onEvent: mapEvent,
+      });
+    } catch {
+      // A host module without the factory would otherwise throw outside every
+      // try and hang startup (WR-02).
+      send({ type: "ready", protocolVersion: protocol.PROTOCOL_VERSION, ok: false, code: "protocol" }, []);
+      return;
+    }
     ready = true;
     send({ type: "ready", protocolVersion: protocol.PROTOCOL_VERSION, ok: true }, []);
   }
@@ -359,7 +379,21 @@ export function createWorkerCore({ post, loadModule }) {
   // Serialise messages so an async load cannot interleave with the next command.
   let chain = Promise.resolve();
   function receive(message) {
-    chain = chain.then(() => handle(message)).catch(() => {});
+    chain = chain.then(() => handle(message)).catch(() => {
+      // A handler throw must not leave the adapter waiting forever (D-19,
+      // WR-02). Before ready, answer with a negative ready; after, report an
+      // error event instead of swallowing it.
+      if (!ready) {
+        send({
+          type: "ready",
+          protocolVersion: typeof protocol?.PROTOCOL_VERSION === "string" ? protocol.PROTOCOL_VERSION : "",
+          ok: false,
+          code: "protocol",
+        }, []);
+        return;
+      }
+      emitError("protocol");
+    });
     return chain;
   }
 
