@@ -388,18 +388,26 @@ async function runGate(options) {
     for (let index = 0; index < LATENCY_REFRESH_RATES.length; index += 1) {
       const rate = LATENCY_REFRESH_RATES[index];
       const seed = RATE_SEEDS[index];
+      // A per-run token makes the same-URL reload observable. `Page.navigate`
+      // returns at navigation start, so without it a read can land on the
+      // previous run's `ready:true, done:true` document.
+      const runId = `rate-${index}-${rate}-${seed}`;
       try {
         setSchedule({
-          rate, seed, seconds: 60, stopAfterSeconds: 60,
+          runId, rate, seed, seconds: 60, stopAfterSeconds: 60,
           times: timestamps(rate, 60, { seed }),
         });
         await page.send("Page.navigate", { url });
         await page.send("Page.bringToFront");
-        await waitFor(() => page.evaluate("Boolean(window.__spike && window.__spike.ready)"),
+        await waitFor(
+          () => page.evaluate(`Boolean(window.__spike && window.__spike.ready &&
+            window.__spike.runId === ${JSON.stringify(runId)})`),
           `the ${rate} Hz page`, 30000);
         const visible = await page.evaluate("document.visibilityState");
         if (visible !== "visible") gateFailures.push(`visibility:${rate}`);
-        await waitFor(() => page.evaluate("Boolean(window.__spike && window.__spike.done)"),
+        await waitFor(
+          () => page.evaluate(`Boolean(window.__spike &&
+            window.__spike.runId === ${JSON.stringify(runId)} && window.__spike.done)`),
           `the ${rate} Hz run`, 90000);
         const run = await page.evaluate(READ_SPIKE);
         if (!run) throw new Error("the page exposed no window.__spike");
@@ -444,13 +452,16 @@ async function runGate(options) {
       // The dedicated 60 Hz run stays open until the capture completes; the
       // comparison is the full key-to-capture path against the Phase 17 baseline.
       const seed = RATE_SEEDS[2];
+      const keyRunId = `key-picture-${seed}`;
       setSchedule({
-        rate: 60, seed, seconds: 120, stopAfterSeconds: null,
+        runId: keyRunId, rate: 60, seed, seconds: 120, stopAfterSeconds: null,
         times: timestamps(60, 120, { seed }),
       });
       await page.send("Page.navigate", { url });
       await page.send("Page.bringToFront");
-      await waitFor(() => page.evaluate("Boolean(window.__spike && window.__spike.ready)"),
+      await waitFor(
+        () => page.evaluate(`Boolean(window.__spike && window.__spike.ready &&
+          window.__spike.runId === ${JSON.stringify(keyRunId)})`),
         "the key-to-picture page", 30000);
       const visible = await page.evaluate("document.visibilityState");
       if (visible !== "visible") gateFailures.push("visibility:key-picture");
