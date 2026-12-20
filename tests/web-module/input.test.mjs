@@ -5,6 +5,9 @@ import test from "node:test";
 
 import { createPlayer, gamepadBits, keyboardBits, SYSTEMS }
   from "../../examples/browser-player/libfuturo-player.mjs";
+// The same module URL the player resolves through `workerHost`: Node caches a
+// module by URL, so the test and the player share one counter (D-20).
+import { counters } from "./fake-glue/async-host.mjs";
 import { installPage, settle } from "./fake-dom.mjs";
 
 const assetBase = new URL("fake-glue/", import.meta.url).href;
@@ -219,6 +222,85 @@ test("a browser that refuses gamepads still plays", async () => {
   });
   down("KeyZ");
   assert.equal(sent(), B1);
+});
+
+test("a mapped keydown and keyup post immediately, before any refresh (D-01)", async () => {
+  const { sent, down, up } = await playing();
+  // Earlier tests also post, so assert deltas, not absolutes.
+  const posts = counters.inputs;
+  assert.equal(down("KeyZ").defaultPrevented, true);
+  assert.equal(counters.inputs, posts + 1, "the keydown did not post immediately");
+  assert.equal(up("KeyZ").defaultPrevented, true);
+  assert.equal(counters.inputs, posts + 2, "the keyup did not post immediately");
+  // No refresh ran between the events: the display still advances exactly once
+  // and carries the released mask (D-21).
+  const frames = fakeCore.frames.length;
+  assert.equal(sent(), 0);
+  assert.equal(fakeCore.frames.length, frames + 1, "an immediate post added an advance");
+});
+
+test("a key event never polls the gamepad (W3, D-01)", async () => {
+  const { page, down, up } = await playing();
+  const polls = page.gamepadPolls;
+  down("KeyZ");
+  up("KeyZ");
+  assert.equal(page.gamepadPolls, polls, "the key handler polled the gamepad");
+  // The pad is still polled once per refresh, which is the only poll point.
+  page.tick();
+  assert.equal(page.gamepadPolls, polls + 1, "the refresh no longer polls the pad");
+});
+
+test("a repeat keydown and a same-bit alias post nothing (N2)", async () => {
+  const { page, sent, down, up } = await playing();
+  down("KeyZ");
+  const posts = counters.inputs;
+  // A repeat of the held code leaves the combined mask unchanged.
+  page.canvas.dispatch("keydown", { code: "KeyZ", repeat: true });
+  assert.equal(counters.inputs, posts, "a repeat keydown posted");
+  // Space aliases the same `a` bit, so the mask does not change either.
+  down("Space");
+  assert.equal(counters.inputs, posts, "a same-bit alias posted");
+  // The next advance carries the one bit, not two.
+  assert.equal(sent(), B1);
+  // Releasing one alias leaves the bit held, so it posts nothing; the last
+  // release clears it.
+  up("Space");
+  assert.equal(counters.inputs, posts + 1, "a release that kept the bit posted");
+  up("KeyZ");
+  assert.equal(sent(), 0);
+});
+
+test("a held key adds exactly one advance per refresh, not per post (N2)", async () => {
+  const { sent, down } = await playing();
+  down("ArrowLeft");
+  const frames = fakeCore.frames.length;
+  const posts = counters.inputs;
+  for (let index = 0; index < 3; index += 1) sent();
+  assert.equal(fakeCore.frames.length, frames + 3, "a held key did not advance once per refresh");
+  assert.equal(counters.inputs, posts + 3, "a held key posted more than once per refresh");
+  assert.deepEqual(fakeCore.frames.slice(-3), [LEFT, LEFT, LEFT]);
+});
+
+test("a key pressed during a load posts nothing and starts no production (N9)", async () => {
+  const page = installPage();
+  const player = createPlayer(page.canvas, { assetBase, files: hostFiles });
+  const bytes = new Uint8Array(64);
+  bytes.set([..."ATARI7800"].map(letter => letter.charCodeAt(0)), 1);
+  const posts = counters.inputs;
+  const loading = player.load(bytes);
+  // The load is in flight: the state is "loading", so a mapped key is tracked
+  // but cannot post or start production.
+  page.canvas.dispatch("keydown", { code: "KeyZ" });
+  assert.equal(counters.inputs, posts, "a key during the load posted input");
+  assert.equal(fakeCore.frames.length, 0, "a key during the load advanced the core");
+  await loading;
+  await settle();
+  assert.equal(fakeCore.frames.length, 0, "the load alone advanced the core");
+  // Once playing, the held key reaches the first refresh.
+  page.tick();
+  assert.equal(fakeCore.frames.length, 1);
+  assert.equal(fakeCore.frames.at(-1), B1);
+  player.destroy();
 });
 
 test("the canvas can take focus, and a host's own tabindex is kept", async () => {

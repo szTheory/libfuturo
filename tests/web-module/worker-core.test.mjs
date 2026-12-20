@@ -309,7 +309,9 @@ test("a 5 ms tap is applied to exactly one advance and the next carries the rele
   await start(core, clock, runDue);
   // The press and its release both land between two production wakes: the
   // display's immediate posts deliver both masks before the next 4 ms deadline,
-  // so `latest` already holds the released mask when the wake samples.
+  // so `latest` already holds the released mask when the wake samples. A
+  // same-button press and release inside one 4 ms window collapse to one advance
+  // (D-05): a count would add state for a case a human cannot produce.
   clock.now = 4;
   await core.receive({ type: "input", epoch: 1, buttons: 1, audio: false });
   clock.now = 9;
@@ -394,6 +396,8 @@ test("input coalesces the latest mask and drives one host tick each", async () =
   runDue();
   assert.equal(fake.frames.length, 3, "a held key advanced more than once");
   assert.equal(fake.frames.at(-1), 2);
+  // The latch is worker-local: it is never on the wire or in the stats surface.
+  assert.equal(Object.hasOwn(core.stats(), "latched"), false, "the latch leaked into stats");
 });
 
 test("attachAudio replies by id and the worker sends 192-sample chunks", async () => {

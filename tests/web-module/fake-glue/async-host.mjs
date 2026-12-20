@@ -13,6 +13,12 @@ import { registerDrain } from "./drain.mjs";
 const CHUNK = 192; // the worker's release quantum
 const RESET_HOLD = 6; // the 7800 reset hold, spent per advance (D-17)
 
+// Test-only observation of every input() the player makes, immediate or
+// per-refresh. The counter never ships and the adapter never models the latch:
+// the adapter advances on the fake page clock and the latch is the worker's
+// (D-20, D-21).
+export const counters = { inputs: 0 };
+
 export function createWorkerHost({ protocol, onEvent, init }) {
   const systems = init?.systems ?? {};
   const queue = [];
@@ -86,6 +92,9 @@ export function createWorkerHost({ protocol, onEvent, init }) {
   // produces, so a six-frame hold covers six advances across two catch-ups.
   function input(fields = {}) {
     if (closed) return;
+    // Every post the player makes is counted, whether immediate or per-refresh
+    // (D-20). The test asserts deltas, because earlier tests also post.
+    counters.inputs += 1;
     if (fields.reset === true && lastSystem) {
       resetHold = { bits: systems[lastSystem]?.resetBits ?? 0, frames: RESET_HOLD };
     }

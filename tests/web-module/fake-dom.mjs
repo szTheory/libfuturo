@@ -124,8 +124,17 @@ export function installPage({ audioAllowed = true } = {}) {
     return list;
   };
   page.pads = [];
+  // Counts navigator.getGamepads() calls: the pad is polled once per refresh
+  // inside frame(), and never from the key handler (D-01, D-07).
+  page.gamepadPolls = 0;
   Object.defineProperty(globalThis, "navigator", {
-    configurable: true, value: { getGamepads: () => page.pads },
+    configurable: true,
+    value: {
+      getGamepads: () => {
+        page.gamepadPolls += 1;
+        return page.pads;
+      },
+    },
   });
 
   Object.assign(globalThis, {
