@@ -44,6 +44,17 @@ export function isTypedArray(value) {
   return value instanceof Uint8Array;
 }
 
+// D-03: load, copyMedia and importMedia are request/response and need a
+// correlation id; tick, stop and close are fire-and-forget, so the documented
+// `{ nowMs, buttons, audio }` tick is valid without one (WR-04).
+const REPLY_COMMANDS = Object.freeze(["load", "copyMedia", "importMedia"]);
+
+export function hasValidCommandId(message) {
+  return REPLY_COMMANDS.includes(message.type)
+    ? isIntegerId(message.id)
+    : message.id === undefined || isIntegerId(message.id);
+}
+
 // Audio events carry the core's signed 16-bit mono samples, not a byte array.
 export function isAudioSamples(value) {
   return value instanceof Int16Array;
@@ -74,7 +85,7 @@ export function isAudioChunkLength(length, advanceReturn) {
 export function isValidCommand(message, { epoch } = {}) {
   if (!message || typeof message !== "object") return false;
   if (!isKnownCommand(message.type)) return false;
-  if (!isIntegerId(message.id)) return false;
+  if (!hasValidCommandId(message)) return false;
   if (!isIntegerEpoch(message.epoch)) return false;
   if (epoch !== undefined && !isCurrentEpoch(message.epoch, epoch)) return false;
   switch (message.type) {
@@ -121,7 +132,7 @@ export function isValidEvent(message) {
 export function commandRejection(message, { epoch, advances } = {}) {
   if (!message || typeof message !== "object") return "protocol";
   if (!isKnownCommand(message.type)) return "protocol";
-  if (!isIntegerId(message.id)) return "protocol";
+  if (!hasValidCommandId(message)) return "protocol";
   if (!isIntegerEpoch(message.epoch)) return "protocol";
   if (epoch !== undefined && !isCurrentEpoch(message.epoch, epoch)) return "stopped";
   switch (message.type) {

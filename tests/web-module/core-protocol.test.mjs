@@ -14,11 +14,12 @@ const wellFormedCommands = {
   load: {
     type: "load", id: 1, epoch: 1, bytes: new Uint8Array(4), maxBytes: protocol.MAX_BYTES.a78,
   },
-  tick: { type: "tick", id: 2, epoch: 1, nowMs: 0, buttons: 0, audio: false },
+  // tick, stop and close are fire-and-forget: the documented shape has no id.
+  tick: { type: "tick", epoch: 1, nowMs: 0, buttons: 0, audio: false },
   copyMedia: { type: "copyMedia", id: 3, epoch: 1, mode: "mirror" },
   importMedia: { type: "importMedia", id: 4, epoch: 1, bytes: new Uint8Array(4), advances: 0 },
-  stop: { type: "stop", id: 5, epoch: 1 },
-  close: { type: "close", id: 6, epoch: 1 },
+  stop: { type: "stop", epoch: 1 },
+  close: { type: "close", epoch: 1 },
 };
 
 const wellFormedEvents = {
@@ -53,6 +54,26 @@ test("every well-formed command and event is accepted", () => {
   }
   // The host emits the core's signed 16-bit samples, not a byte view.
   assert.ok(wellFormedEvents.audio.samples instanceof Int16Array);
+});
+
+test("fire-and-forget commands need no id; request/response commands do", () => {
+  // The documented tick shape (D-04) has no id and must be accepted (WR-04).
+  const documentedTick = { type: "tick", epoch: 1, nowMs: 0, buttons: 0, audio: false };
+  assert.equal(protocol.isValidCommand(documentedTick), true);
+  assert.equal(protocol.commandRejection(documentedTick), null);
+  for (const type of ["stop", "close"]) {
+    assert.equal(protocol.isValidCommand({ type, epoch: 1 }), true, type);
+    assert.equal(protocol.commandRejection({ type, epoch: 1 }), null, type);
+  }
+  // A present-but-invalid id is still refused.
+  assert.equal(protocol.isValidCommand({ ...documentedTick, id: -1 }), false);
+  assert.equal(protocol.commandRejection({ ...documentedTick, id: -1 }), "protocol");
+  // Request/response commands still require their correlation id.
+  for (const name of ["load", "copyMedia", "importMedia"]) {
+    const { id, ...withoutId } = wellFormedCommands[name];
+    assert.equal(protocol.isValidCommand(withoutId), false, name);
+    assert.equal(protocol.commandRejection(withoutId), "protocol", name);
+  }
 });
 
 test("a stale epoch is refused as superseded", () => {
