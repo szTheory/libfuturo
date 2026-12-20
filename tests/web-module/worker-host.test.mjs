@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// The worker adapter contract against a fake transport: correlation, the
-// one-tick gate, stale epochs and buffers, failure, and the recorded teardown.
+// The worker adapter contract against a fake transport: correlation, the v3
+// command surface (fire-and-forget input, flush, audioFailed, attachAudio with
+// a transferred port), stale epochs and buffers, the ring event, failure, and
+// the recorded teardown.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MessageChannel } from "node:worker_threads";
 
 import * as protocol from "../../examples/browser-player/core-protocol.mjs";
 import { createInProcessHost } from "../../examples/browser-player/in-process-host.mjs";
@@ -59,6 +62,11 @@ const rejectionOf = promise => promise.then(
   value => { throw new Error(`expected a rejection, resolved ${JSON.stringify(value)}`); },
   error => error);
 
+const liveRing = {
+  type: "ring", epoch: 1, seq: 2, advances: 5, fill: 100, underruns: 0, drops: 0,
+  received: 480, currentFrame: 960, sampleRate: 48000, at: 1700000000000,
+};
+
 // A recording transport driven by hand: no core, no factory.
 function openRecording({ onEvent } = {}) {
   const events = [];
@@ -104,21 +112,67 @@ test("the adapter correlates replies by id and drops an unknown id", async () =>
   assert.equal(events.length, before);
 });
 
-test("a delayed acknowledgement makes the next tick a no-op and clears on the ack", async () => {
+test("input is fire-and-forget: every refresh posts, no gate, no acknowledgement", async () => {
   const { adapter, worker } = openRecording();
   await ready(adapter, worker);
   await load(adapter, worker);
 
-  adapter.tick({ nowMs: 0, buttons: 0, audio: false });
-  assert.equal(worker.count("tick"), 1);
-  // A second refresh while one is in flight is dropped, not queued.
-  adapter.tick({ nowMs: FRAME_MS, buttons: 0, audio: false });
-  assert.equal(worker.count("tick"), 1);
-  worker.deliver({ type: "tickDone", epoch: 1, seq: 1, advances: 1, frames: 1, skipped: 0 });
-  // The gate cleared; the next accepted tick carries the caller's timestamp.
-  adapter.tick({ nowMs: 2 * FRAME_MS, buttons: 0, audio: false });
-  assert.equal(worker.count("tick"), 2);
-  assert.equal(worker.last("tick").nowMs, 2 * FRAME_MS);
+  adapter.input({ buttons: 0, audio: false });
+  adapter.input({ buttons: 1, audio: false });
+  // No one-tick gate: both refreshes post, with the live epoch.
+  assert.equal(worker.count("input"), 2);
+  assert.equal(worker.last("input").epoch, 1);
+  assert.equal(worker.last("input").buttons, 1);
+});
+
+test("flush posts in order after input", async () => {
+  const { adapter, worker } = openRecording();
+  await ready(adapter, worker);
+  await load(adapter, worker);
+  adapter.input({ buttons: 0, audio: false });
+  adapter.flush();
+  adapter.input({ buttons: 1, audio: false });
+  assert.deepEqual(worker.posted.slice(-3), ["input", "flush", "input"]);
+});
+
+test("audioFailed is a fire-and-forget post with the live epoch", async () => {
+  const { adapter, worker } = openRecording();
+  await ready(adapter, worker);
+  await load(adapter, worker);
+  adapter.audioFailed("processorerror");
+  const posted = worker.last("audioFailed");
+  assert.equal(posted.reason, "processorerror");
+  assert.equal(posted.epoch, 1);
+});
+
+test("attachAudio transfers the port and resolves on the audioAttached reply", async () => {
+  const { adapter, worker } = openRecording();
+  await ready(adapter, worker);
+  await load(adapter, worker);
+
+  const { port1 } = new MessageChannel();
+  const attaching = adapter.attachAudio(port1);
+  const request = worker.last("attachAudio");
+  assert.ok(request, "no attachAudio was posted");
+  assert.equal(Number.isInteger(request.id), true);
+  // The port is in the transfer list.
+  assert.equal(worker.transfers.at(-1).length, 1);
+
+  worker.deliver({ type: "audioAttached", id: request.id, ok: true });
+  const reply = await attaching;
+  assert.equal(reply.ok, true);
+});
+
+test("attachAudio rejects when the worker answers ok:false", async () => {
+  const { adapter, worker } = openRecording();
+  await ready(adapter, worker);
+  await load(adapter, worker);
+
+  const { port1 } = new MessageChannel();
+  const attaching = adapter.attachAudio(port1);
+  const request = worker.last("attachAudio");
+  worker.deliver({ type: "audioAttached", id: request.id, ok: false });
+  assert.equal((await rejectionOf(attaching)).code, "failed");
 });
 
 test("a stale frame is dropped with its buffer returned and the sink untouched", async () => {
@@ -244,18 +298,47 @@ test("a successful reply is shape-validated for each command", async () => {
   assert.equal((await stillLive).ok, true, "the malformed load advanced the epoch");
 });
 
-test("a live stopped event clears the gate before it is forwarded", async () => {
+test("a live ring reaches the sink and a stale ring is dropped", async () => {
   const { adapter, worker, events } = openRecording();
   await ready(adapter, worker);
   await load(adapter, worker);
 
-  adapter.tick({ nowMs: 0, buttons: 0, audio: false });
-  assert.equal(worker.count("tick"), 1);
+  // A stale ring (epoch 0) is dropped.
+  worker.deliver({ ...liveRing, epoch: 0 });
+  assert.equal(events.filter(event => event.type === "ring").length, 0);
+  // A live ring is forwarded unchanged.
+  worker.deliver(liveRing);
+  const ring = events.filter(event => event.type === "ring").at(-1);
+  assert.equal(ring.fill, 100);
+  assert.equal(ring.epoch, 1);
+});
+
+test("a ring { failed: true } reaches the sink without stopping the adapter", async () => {
+  const { adapter, worker, events } = openRecording();
+  await ready(adapter, worker);
+  await load(adapter, worker);
+
+  worker.deliver({ ...liveRing, failed: true });
+  const ring = events.filter(event => event.type === "ring").at(-1);
+  assert.equal(ring.failed, true);
+  assert.equal(worker.terminations, 0, "a failed ring is not a worker failure");
+  // The adapter still posts after a failed ring.
+  adapter.input({ buttons: 0, audio: false });
+  assert.equal(worker.count("input"), 1);
+});
+
+test("a live stopped event reaches the sink and input still posts", async () => {
+  const { adapter, worker, events } = openRecording();
+  await ready(adapter, worker);
+  await load(adapter, worker);
+
+  adapter.input({ buttons: 0, audio: false });
+  assert.equal(worker.count("input"), 1);
   worker.deliver({ type: "stopped", epoch: 1, seq: 5, reason: "stopped" });
   assert.equal(events.filter(event => event.type === "stopped").length, 1);
-  // A trap cannot leave a tick pending: the next refresh posts.
-  adapter.tick({ nowMs: FRAME_MS, buttons: 0, audio: false });
-  assert.equal(worker.count("tick"), 2);
+  // No gate: the next refresh posts.
+  adapter.input({ buttons: 0, audio: false });
+  assert.equal(worker.count("input"), 2);
 });
 
 test("the error handler settles every request, emits stopped and terminates once", async () => {
@@ -270,7 +353,7 @@ test("the error handler settles every request, emits stopped and terminates once
   assert.equal(worker.terminations, 1);
   // Every later post is a no-op, including another failure report.
   const posted = worker.posted.length;
-  adapter.tick({ nowMs: 0, buttons: 0, audio: false });
+  adapter.input({ buttons: 0, audio: false });
   adapter.stop();
   assert.equal(worker.posted.length, posted);
   worker.fail();
@@ -315,14 +398,14 @@ test("the teardown order is stop, exact copy, shutdown, terminate, close", async
   adapter.close();
   assert.equal(worker.terminations, 1);
   // No post after terminate, and close is idempotent.
-  adapter.tick({ nowMs: 0, buttons: 0, audio: false });
+  adapter.input({ buttons: 0, audio: false });
   adapter.stop();
   adapter.close();
   assert.equal(worker.posted.length, posted);
   assert.equal(worker.terminations, 1);
 });
 
-test("a tick after stop yields exactly one frame and a tick after close acknowledges zero", async () => {
+test("an input after stop yields exactly one frame and an input after close none", async () => {
   installPage();
   const events = [];
   const worker = createFakeWorker({ loadModule });
@@ -344,24 +427,26 @@ test("a tick after stop yields exactly one frame and a tick after close acknowle
   });
   assert.equal(reply.ok, true, JSON.stringify(reply));
 
-  adapter.tick({ nowMs: 0, buttons: 0, audio: false });
-  await settle();
   const frames = () => events.filter(event => event.type === "frame").length;
+
+  worker.clock.set(0);
+  adapter.input({ buttons: 0, audio: false });
+  await settle();
   assert.equal(frames(), 1);
 
-  // stop resets the pacer, so the next tick is exactly one frame.
+  // stop resets the pacer, so the next input is exactly one frame.
   adapter.stop();
   await settle();
-  adapter.tick({ nowMs: 500, buttons: 0, audio: false });
+  worker.clock.set(500);
+  adapter.input({ buttons: 0, audio: false });
   await settle();
   assert.equal(frames(), 2);
 
-  // A tick after the protocol close still acknowledges with zero frames.
+  // An input after the protocol close produces no frame.
   await worker.core.receive({ type: "close", epoch: 1 });
-  adapter.tick({ nowMs: 600, buttons: 0, audio: false });
+  worker.clock.set(600);
+  adapter.input({ buttons: 0, audio: false });
   await settle();
-  const ack = events.filter(event => event.type === "tickDone").at(-1);
-  assert.equal(ack.frames, 0);
   assert.equal(frames(), 2, "no frame is produced after close");
   adapter.terminate();
 });

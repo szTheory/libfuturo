@@ -24,6 +24,26 @@ export function createFakeWorker({
     terminations: 0,
   };
 
+  // A controllable worker clock. `now`/`setTimer`/`clearTimer` are injected into
+  // the real factory so the producer (21-02) and the goldens are deterministic.
+  let clockNow = 0;
+  let nextTimerId = 0;
+  const timers = [];
+  const setTimer = (fn, ms) => {
+    nextTimerId += 1;
+    timers.push({ id: nextTimerId, at: clockNow + ms, fn });
+    return nextTimerId;
+  };
+  const clearTimer = id => {
+    const index = timers.findIndex(entry => entry.id === id);
+    if (index >= 0) timers.splice(index, 1);
+  };
+  const clock = {
+    now: () => clockNow,
+    set(ms) { clockNow = ms; },
+    advance(ms) { clockNow += ms; return clockNow; },
+  };
+
   // Copy what a test needs before the transfer detaches the buffer.
   function snapshot(message) {
     return {
@@ -54,8 +74,23 @@ export function createFakeWorker({
       worker.outbound.push(cloned);
     },
     loadModule,
+    // The injected clock (D-26): the producer in 21-02 and the goldens pump it.
+    now: () => clockNow,
+    setTimer,
+    clearTimer,
   });
   worker.core = core;
+  worker.clock = clock;
+  // Run every timer whose deadline has passed, in deadline order. A timer that
+  // reschedules itself is honored until no timer is due at the current clock.
+  worker.runDueTimers = () => {
+    for (;;) {
+      timers.sort((a, b) => a.at - b.at);
+      if (timers.length === 0 || timers[0].at > clockNow) return;
+      const timer = timers.shift();
+      timer.fn();
+    }
+  };
 
   function flush() {
     while (worker.outbound.length) {
@@ -113,9 +148,11 @@ export function createRecordingWorker() {
     onmessageerror: null,
     posted: [], // ordered message types the adapter posted
     messages: [], // a clone of each posted message
+    transfers: [], // a copy of each transfer list, for the port-in-transfer check
     terminations: 0,
     postMessage(message, transfer = []) {
       this.posted.push(message.type);
+      this.transfers.push(transfer.slice());
       this.messages.push(structuredClone(message, { transfer }));
     },
     terminate() {

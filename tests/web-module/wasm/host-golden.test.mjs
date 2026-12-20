@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
+import { MessageChannel } from "node:worker_threads";
 
 import * as protocol from "../../../examples/browser-player/core-protocol.mjs";
 import { createWorkerCore } from "../../../examples/browser-player/core-worker.mjs";
@@ -203,6 +204,7 @@ async function runWorkerLeg(name, leg, fixtures) {
   const stopped = [];
   const sent = [];
   let nextCopyId = 100;
+  let fakeNow = 0;
   let core;
 
   const systems = {
@@ -229,9 +231,7 @@ async function runWorkerLeg(name, leg, fixtures) {
   core = createWorkerCore({
     post: (message, transfer) => {
       sent.push(message);
-      if (message.type === "audio") {
-        audio.push(Buffer.from(message.samples));
-      } else if (message.type === "frame") {
+      if (message.type === "frame") {
         video.push(Buffer.from(message.pixels));
         // Return the pool buffer as the player would; the release is chained
         // after this tick and before the next one.
@@ -243,6 +243,9 @@ async function runWorkerLeg(name, leg, fixtures) {
       }
     },
     loadModule,
+    // A mutable fake clock drives the worker leg: no display timestamp reaches
+    // the worker, only its own injected clock (D-09, D-26).
+    now: () => fakeNow,
   });
 
   async function copyFacts(epoch) {
@@ -284,14 +287,37 @@ async function runWorkerLeg(name, leg, fixtures) {
 
   const before = await copyFacts(reply.epoch);
 
+  // Attach a real MessageChannel port: the worker is the sole sender of audio
+  // on it, and the test collects every pushed chunk into one flat sample stream.
+  const { port1, port2 } = new MessageChannel();
+  port2.on("message", data => {
+    if (data && data.samples instanceof Int16Array) audio.push(Buffer.from(data.samples));
+  });
+  port2.start();
+  const attachId = 900;
+  await core.receive({ type: "attachAudio", id: attachId, epoch: reply.epoch, port: port1 });
+  const attached = sent.find(message => message.type === "audioAttached" && message.id === attachId);
+  assert.equal(attached?.ok, true, `${name}: attachAudio ${JSON.stringify(attached)}`);
+
   state.recording = true;
   for (let tick = 0; tick < TICKS; tick += 1) {
+    // The 60-tick script sits on the console grid, so the pacer must advance
+    // exactly once per input; a moved digest means the accumulation rule is
+    // wrong, not the golden (P1, Pitfall A).
+    fakeNow = (tick + 1) * FRAME_MS;
     await core.receive({
-      type: "tick", epoch: reply.epoch, nowMs: (tick + 1) * FRAME_MS,
-      buttons: BUTTONS[tick], audio: true,
+      type: "input", epoch: reply.epoch, buttons: BUTTONS[tick], audio: true,
     });
   }
   state.recording = false;
+
+  // Let the port deliver every pushed chunk. Wait on the sample total, not a
+  // chunk count, so 21-02's 192-sample chunking does not change this test.
+  const totalAudio = () => audio.reduce((sum, buffer) => sum + buffer.length, 0);
+  const expectedAudio = golden.legs[name].audioBytes;
+  for (let tries = 0; tries < 400 && totalAudio() < expectedAudio; tries += 1) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
 
   const after = await copyFacts(reply.epoch);
 
@@ -318,7 +344,8 @@ async function runWorkerLeg(name, leg, fixtures) {
   assert.deepEqual(stopped, [], `${name}: the worker core stopped unexpectedly`);
   assert.equal(core.stats().skipped, 0, `${name}: the worker skipped a frame`);
   assert.equal(video.length, TICKS, `${name}: one worker frame per tick`);
-  assert.equal(audio.length, TICKS, `${name}: one worker audio chunk per tick`);
+  // The audio total is the 60 advances' samples, not a chunk count.
+  assert.equal(totalAudio(), expectedAudio, `${name}: audio sample total`);
   assert.equal(callLog.filter(entry => entry.name === "_lfweb_advance").length, TICKS,
     `${name}: one advance per tick`);
   assert.deepEqual(observation, golden.legs[name], `${name}: worker golden mismatch`);

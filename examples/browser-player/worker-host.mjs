@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // The main-thread worker adapter: creates the module Worker from the manifest
-// name, correlates request/response commands by integer id, enforces one tick in
-// flight, drops stale epochs and returns frame buffers. Imports nothing: the
-// protocol is injected and every URL arrives in the init payload, because the
-// release folder digest-renames every sibling.
+// name, correlates request/response commands by integer id, drops stale epochs
+// and returns frame buffers. `input` is fire-and-forget (no one-tick gate), and
+// `attachAudio` transfers the node port and resolves on the audioAttached reply.
+// Imports nothing: the protocol is injected and every URL arrives in the init
+// payload, because the release folder digest-renames every sibling.
 export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWorker }) {
   // The only `new Worker` call site in the repository (D-02, D-24). A test
   // injects a deterministic stand-in through `createWorker`.
@@ -17,7 +18,6 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
   let nextId = 1;
   // The epoch the adapter considers live; a successful load reply advances it.
   let liveEpoch = 0;
-  let tickPending = false;
   let failed = false;
   let closed = false;
   let terminated = false;
@@ -81,7 +81,6 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
     if (failed) return;
     failed = true;
     settlePending({ ok: false, code: "stopped" });
-    tickPending = false;
     if (!readySettled) {
       readySettled = true;
       rejectReady({ ok: false, code: "protocol" });
@@ -116,13 +115,6 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
     waiter.resolve({ ok: true });
   }
 
-  function onTickDone(message) {
-    if (!protocol.isValidWorkerMessage(message)) return;
-    // Any well-formed acknowledgement clears the gate, whatever its epoch.
-    tickPending = false;
-    if (message.epoch === liveEpoch) forward(message);
-  }
-
   // A successful reply must carry the payload its command promised, or the
   // caller would trust a shape it cannot use (D-09, WR-05).
   function isValidSuccess(type, message) {
@@ -154,6 +146,17 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
     const entry = pending.get(message.id);
     if (!entry) return; // an unknown id is dropped
     pending.delete(message.id);
+    // attachAudio is the one reply with no epoch requirement: the worker answers
+    // it by id with the audioAttached shape (Q2). A failure rejects.
+    if (entry.type === "attachAudio") {
+      if (!protocol.isValidAudioAttached(message)) {
+        entry.reject({ ok: false, code: "protocol" });
+        return;
+      }
+      if (message.ok === true) entry.resolve(message);
+      else entry.reject({ ok: false, code: "failed" });
+      return;
+    }
     // A malformed reply settles its request as a protocol error rather than
     // resolving the caller with a shape it cannot trust.
     if (typeof message.ok !== "boolean") {
@@ -211,9 +214,6 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
       return;
     }
     if (message.epoch !== liveEpoch) return; // a stale unsolicited event
-    // A live stopped event ends the loop; clear the gate before forwarding so a
-    // trap cannot leave a tick pending.
-    if (message.type === "stopped") tickPending = false;
     if (message.type === "frame") {
       // Record the token before forwarding: the sink releases the buffer
       // synchronously from inside onEvent.
@@ -226,7 +226,6 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
     if (!message || typeof message !== "object") return;
     if (message.type === "ready") return onReady(message);
     if (message.type === "closed") return onClosed();
-    if (message.type === "tickDone") return onTickDone(message);
     if (message.id !== undefined) return onReply(message);
     return onEventMessage(message);
   }
@@ -248,15 +247,14 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
     const maxBytes = system && Number.isInteger(system.maxBytes)
       ? system.maxBytes
       : protocol.MAX_BYTES?.[name];
-    // A new load supersedes every in-flight load and clears the gate. A copy or
-    // import the previous session still owes is left to finish: cancelling it
-    // would silently drop the final exact copy on a game switch (CR-01).
+    // A new load supersedes every in-flight load. A copy or import the previous
+    // session still owes is left to finish: cancelling it would silently drop
+    // the final exact copy on a game switch (CR-01).
     for (const [id, entry] of pending) {
       if (entry.type !== "load") continue;
       entry.reject({ ok: false, code: "stopped" });
       pending.delete(id);
     }
-    tickPending = false;
     return request("load", {
       type: "load",
       epoch: liveEpoch,
@@ -270,11 +268,37 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
     });
   }
 
-  function tick(fields = {}) {
-    // One tick in flight; a refresh while one is outstanding is dropped.
-    if (failed || closed || !readyOk || tickPending) return;
-    tickPending = true;
-    post({ type: "tick", epoch: liveEpoch, ...fields }, []);
+  // Fire-and-forget: no acknowledgement and no gate. The worker coalesces the
+  // latest mask, so a refresh is never queued behind an outstanding one (D-16).
+  function input(fields = {}) {
+    if (failed || closed || !readyOk) return;
+    post({ type: "input", epoch: liveEpoch, ...fields }, []);
+  }
+
+  // Fire-and-forget: the worker forwards it to the worklet on the audio port.
+  function flush() {
+    if (failed || closed || !readyOk) return;
+    post({ type: "flush", epoch: liveEpoch }, []);
+  }
+
+  // Fire-and-forget: the main thread owns node.onprocessorerror and relays it
+  // (Q1). The worker marks audio failed and keeps the core advancing silently.
+  function audioFailed(reason) {
+    if (failed || closed || !readyOk) return;
+    post({ type: "audioFailed", epoch: liveEpoch, reason }, []);
+  }
+
+  // Request/response: transfer the node port and resolve on the audioAttached
+  // reply. Both input and attachAudio cross the same channel, so the worker's
+  // serial handling orders them (Q2).
+  function attachAudio(port) {
+    if (failed || closed) return Promise.reject({ ok: false, code: "stopped" });
+    const id = nextId;
+    nextId += 1;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject, type: "attachAudio" });
+      post({ type: "attachAudio", id, epoch: liveEpoch, port }, [port]);
+    });
   }
 
   function copyMedia(options = {}) {
@@ -321,7 +345,6 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
       rejectReady({ ok: false, code: "stopped" });
     }
     settlePending({ ok: false, code: "stopped" });
-    tickPending = false;
     if (closedWaiter) {
       closedWaiter.reject({ ok: false, code: "stopped" });
       closedWaiter = null;
@@ -332,7 +355,6 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
   function close() {
     closed = true;
     settlePending({ ok: false, code: "stopped" });
-    tickPending = false;
     if (closedWaiter) {
       closedWaiter.reject({ ok: false, code: "stopped" });
       closedWaiter = null;
@@ -340,7 +362,7 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
   }
 
   return {
-    ready, load, tick, copyMedia, importMedia, stop, release,
-    shutdown, terminate, close,
+    ready, load, input, flush, audioFailed, attachAudio,
+    copyMedia, importMedia, stop, release, shutdown, terminate, close,
   };
 }

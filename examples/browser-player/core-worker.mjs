@@ -4,7 +4,19 @@
 // release folder digest-renames every sibling. `loadModule(url)` is the only way
 // it imports anything. Node has no worker global, so the bootstrap at the bottom
 // never runs under node:test.
-export function createWorkerCore({ post, loadModule }) {
+//
+// This plan (21-01) lands the v3 command surface and the audio port seam with a
+// deliberately simple advance path: each `input` drives one host tick on the
+// injected clock and each advance's samples go to the attached port as one
+// chunk. Plan 21-02 replaces that with the timer producer, the pending buffer
+// and 192-sample chunking; the injected clock seams are already here for it.
+export function createWorkerCore({
+  post,
+  loadModule,
+  now = () => performance.now(),
+  setTimer = (fn, ms) => setTimeout(fn, ms),
+  clearTimer = id => clearTimeout(id),
+}) {
   // Worker lifecycle state (D-03, D-04).
   let protocol = null;
   let pacing = null;
@@ -20,8 +32,8 @@ export function createWorkerCore({ post, loadModule }) {
   let epoch = 0;
   let seq = 0;
   let advances = 0;
-  // The worker's own monotonic counter tags the acknowledgement and its errors;
-  // the adapter only requires an integer, not a contiguous one (D-07).
+  // The worker's own monotonic counter tags its errors; the adapter only
+  // requires an integer, not a contiguous one (D-07).
   let skipped = 0;
   let releasesDropped = 0;
   // The video pool: three ArrayBuffers of one frame, allocated per successful
@@ -30,6 +42,28 @@ export function createWorkerCore({ post, loadModule }) {
   let poolBytes = 0;
   // The accepted descriptor's media import cap, or null when it declared none.
   let mediaMaxBytes = null;
+
+  // Production state (D-14). 21-02 replaces this with the timer producer; here
+  // `started` is only bookkeeping and every accepted input is forwarded.
+  let started = false;
+  let latest = { buttons: 0, reset: false, audio: false };
+
+  // The audio port (D-01, D-02, D-21, D-22). The worker is the sole sender of
+  // both audio and audio control on the transferred node port; reports and tail
+  // echoes come back on the entangled end and reach the main thread only as a
+  // `ring` event.
+  let audioPort = null;
+  let audioFailed = false;
+  let audioStale = false;
+  let audioSeq = 0;
+  let audioFailures = 0;
+  let tails = [];
+  let lastReport = null;
+
+  // The injected timer seams are unused in 21-01 (the producer is 21-02) but are
+  // part of the factory contract the fake worker and the goldens build on (D-26).
+  void setTimer;
+  void clearTimer;
 
   // Always an explicit transfer list: postMessage(message, undefined) throws in
   // some engines (D-03).
@@ -45,6 +79,108 @@ export function createWorkerCore({ post, loadModule }) {
   // never throws across the boundary (D-09).
   function emitError(code) {
     send({ type: "error", epoch, seq: (seq += 1), code }, []);
+  }
+
+  // A worklet report is the integer ring state; an echo is one chunk's send and
+  // receipt timestamps (D-03). The echo never carries a fill.
+  function isEcho(message) {
+    return Number.isInteger(message.seq)
+      && Number.isFinite(message.sentAt)
+      && Number.isFinite(message.seenAt)
+      && message.fill === undefined;
+  }
+
+  function isReport(message) {
+    return Number.isInteger(message.fill)
+      && Number.isInteger(message.underruns)
+      && Number.isInteger(message.drops);
+  }
+
+  // The last report's integer counters, or zeros before the first report, so a
+  // failed ring event still satisfies the validator (W5).
+  function audioCounters() {
+    const report = lastReport;
+    const int = value => (Number.isInteger(value) ? value : 0);
+    return {
+      fill: int(report?.fill),
+      underruns: int(report?.underruns),
+      drops: int(report?.drops),
+      received: int(report?.received),
+      currentFrame: int(report?.currentFrame),
+      sampleRate: int(report?.sampleRate),
+      at: int(report?.at),
+    };
+  }
+
+  function emitRing() {
+    if (!lastReport) return;
+    send({
+      type: "ring",
+      epoch,
+      seq: (seq += 1),
+      advances,
+      ...audioCounters(),
+      tails: tails.slice(),
+      ...(audioFailed ? { failed: true } : {}),
+    }, []);
+  }
+
+  function emitFailedRing() {
+    send({
+      type: "ring",
+      epoch,
+      seq: (seq += 1),
+      advances,
+      ...audioCounters(),
+      tails: tails.slice(),
+      failed: true,
+    }, []);
+  }
+
+  // Audio failure never fails the game: stop releasing, keep the core advancing
+  // silently, and emit one `ring { failed: true }` (D-21). Counted once.
+  function markAudioFailed() {
+    if (audioFailed) return;
+    audioFailed = true;
+    audioFailures += 1;
+    emitFailedRing();
+  }
+
+  // Every audio send is guarded: a throw is caught, counted and marks audio
+  // failed; no exception crosses the boundary (D-22).
+  function sendAudio(samples) {
+    if (!audioPort || audioFailed) return;
+    if (!(samples instanceof Int16Array)) return;
+    try {
+      // The host already sliced a fresh Int16Array; transferring its buffer is a
+      // move, not a copy. The wire field is `samples` (the spike-proven shape).
+      audioPort.postMessage({ seq: audioSeq, sentAt: Date.now(), samples }, [samples.buffer]);
+      audioSeq += 1;
+    } catch {
+      markAudioFailed();
+    }
+  }
+
+  // Forward a flush on the current audio port, guarded (no port is a no-op). It
+  // reaches the worklet in the same FIFO order as the pushes (D-18).
+  function flushAudio() {
+    if (!audioPort) return;
+    try {
+      audioPort.postMessage({ flush: true });
+    } catch {
+      markAudioFailed();
+    }
+  }
+
+  function detachAudio() {
+    if (!audioPort) return;
+    try {
+      audioPort.onmessage = null;
+      audioPort.close();
+    } catch {
+      // Already gone.
+    }
+    audioPort = null;
   }
 
   // The glue loader mirrors the player's: import the module by URL, then call
@@ -67,14 +203,13 @@ export function createWorkerCore({ post, loadModule }) {
     if (!event || typeof event !== "object") return;
     switch (event.type) {
       case "audio": {
-        // The host already sliced a fresh Int16Array; transferring its buffer is
-        // a move, not a copy.
-        send({ ...event }, event.samples instanceof Int16Array ? [event.samples.buffer] : []);
+        // The worker is the sole sender: no sample reaches the main thread.
+        sendAudio(event.samples);
         return;
       }
       case "frame": {
         // The cumulative count moves before the pool check, so a skipped frame
-        // still lets the acknowledgement report the host's true advances (D-07).
+        // still lets the caller report the host's true advances (D-07).
         advances = event.advances;
         const index = slots.findIndex(entry => entry.state === "free");
         if (index < 0) {
@@ -210,6 +345,11 @@ export function createWorkerCore({ post, loadModule }) {
       reply(command.id, { ok: false, code: "protocol" });
       return;
     }
+    // A load stops production and flushes, but the audio port stays attached:
+    // the player calls stop() at the start of every load and halt and attaches
+    // once (B3). Detaching here would silence pause/resume and game switches.
+    started = false;
+    flushAudio();
     // The host reads `name`; the init payload keys the systems table by it.
     const descriptor = { ...entry, name: command.system };
     let result;
@@ -239,34 +379,96 @@ export function createWorkerCore({ post, loadModule }) {
     }
   }
 
-  function onTick(command) {
-    const before = advances;
-    try {
-      const rejection = protocol.commandRejection(command);
-      if (rejection) {
-        emitError(rejection);
+  // `input` is fire-and-forget: validate, coalesce the latest mask, and drive
+  // one host tick on the injected clock. The in-process host's pacer computes
+  // the frames; the worker never calls framesDue itself and never reads a
+  // display timestamp (D-09, D-16).
+  function onInput(command) {
+    const rejection = protocol.commandRejection(command);
+    if (rejection) {
+      emitError(rejection);
+      return;
+    }
+    if (!host || command.epoch !== epoch) return;
+    // Latest mask wins, no queue. The reset hold is spent by the producer in
+    // 21-02 (D-17); here the latest reset flag is only retained.
+    latest = { buttons: command.buttons, reset: command.reset === true, audio: command.audio };
+    if (!started && epoch > 0) started = true;
+    host.tick({ nowMs: now(), buttons: latest.buttons, audio: latest.audio });
+  }
+
+  function onFlush(command) {
+    const rejection = protocol.commandRejection(command);
+    if (rejection) {
+      emitError(rejection);
+      return;
+    }
+    if (command.epoch !== epoch) return;
+    flushAudio();
+  }
+
+  function onAudioFailed(command) {
+    const rejection = protocol.commandRejection(command);
+    if (rejection) {
+      emitError(rejection);
+      return;
+    }
+    if (command.epoch !== epoch) return;
+    markAudioFailed();
+  }
+
+  // Install the transferred node port: detach any previous port, clear the
+  // failed/stale flags and report baseline so a retry re-enables release, keep
+  // the last 32 tails, and answer by id (D-01, D-04, Q2).
+  function onAttachAudio(command) {
+    if (!command || typeof command !== "object") return;
+    const rejection = protocol.commandRejection(command);
+    if (rejection || !command.port || typeof command.port.postMessage !== "function") {
+      // A malformed attach still answers by id so the adapter never hangs.
+      if (Number.isInteger(command.id)) {
+        send({ type: "audioAttached", id: command.id, ok: false }, []);
+      }
+      return;
+    }
+    detachAudio();
+    const port = command.port;
+    audioPort = port;
+    audioFailed = false;
+    audioStale = false;
+    audioSeq = 0;
+    lastReport = null;
+    tails = [];
+    port.onmessage = ({ data: message }) => {
+      // A message from a detached port is unreachable: the handler is inert once
+      // another port has replaced this one (N8).
+      if (port !== audioPort) return;
+      if (!message || typeof message !== "object") return;
+      if (isEcho(message)) {
+        tails.push({ seq: message.seq, sentAt: message.sentAt, seenAt: message.seenAt });
+        if (tails.length > 32) tails.shift();
         return;
       }
-      if (!host || command.epoch !== epoch) return;
-      host.tick({
-        nowMs: command.nowMs,
-        buttons: command.buttons,
-        audio: command.audio,
-        reset: command.reset,
-      });
-    } finally {
-      // Exactly one acknowledgement on every path, so the one-tick gate always
-      // clears (D-07, D-20).
-      send({
-        type: "tickDone",
-        epoch,
-        seq: (seq += 1),
-        advances,
-        frames: advances - before,
-        skipped,
-      }, []);
-      skipped = 0;
+      if (isReport(message)) {
+        // Store the worker clock at receipt, never the worklet's `at` (D-12).
+        lastReport = {
+          fill: message.fill,
+          underruns: message.underruns,
+          drops: message.drops,
+          received: message.received,
+          currentFrame: message.currentFrame,
+          sampleRate: message.sampleRate,
+          at: message.at,
+          workerAt: now(),
+        };
+        emitRing();
+      }
+    };
+    try {
+      port.start();
+    } catch {
+      // A port without start() is still usable for sends in a test stand-in.
     }
+    send({ type: "audioAttached", id: command.id, ok: true }, []);
   }
 
   function onCopyMedia(command) {
@@ -328,6 +530,7 @@ export function createWorkerCore({ post, loadModule }) {
 
   async function onShutdown() {
     if (finished) return;
+    detachAudio();
     closeHost();
     finished = true;
     send({ type: "closed" }, []);
@@ -342,22 +545,32 @@ export function createWorkerCore({ post, loadModule }) {
     switch (command.type) {
       case "load":
         return onLoad(command);
-      case "tick":
-        return onTick(command);
+      case "input":
+        return onInput(command);
       case "copyMedia":
         return onCopyMedia(command);
       case "importMedia":
         return onImportMedia(command);
+      case "flush":
+        return onFlush(command);
+      case "attachAudio":
+        return onAttachAudio(command);
+      case "audioFailed":
+        return onAudioFailed(command);
       case "stop":
         if (protocol.commandRejection(command)) return emitError("protocol");
+        // Stop flushes and halts production but keeps the port attached (B3).
+        started = false;
         try {
           host?.stop();
         } catch {
           // stop is idempotent; a trapped core is discarded by the host.
         }
+        flushAudio();
         return;
       case "close":
         if (protocol.commandRejection(command)) return emitError("protocol");
+        detachAudio();
         closeHost();
         return;
       default:
@@ -372,7 +585,7 @@ export function createWorkerCore({ post, loadModule }) {
     if (message.type === "init") return onInit(message);
     if (message.type === "release") return onRelease(message);
     if (message.type === "shutdown") return onShutdown(message);
-    if (message.type === "ready" || message.type === "tickDone" || message.type === "closed") return;
+    if (message.type === "ready" || message.type === "closed") return;
     return onCommand(message);
   }
 
@@ -403,6 +616,7 @@ export function createWorkerCore({ post, loadModule }) {
       skipped,
       releasesDropped,
       outstanding: slots.filter(entry => entry.state === "sent").length,
+      audioFailures,
     };
   }
 
