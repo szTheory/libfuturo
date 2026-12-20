@@ -1527,210 +1527,227 @@ export function createPlayer(canvas, {
     // while the rest of the load proceeds, and is awaited before the next
     // session takes the save lock.
     const finishing = drainSave();
-    stopLoop();
-    game = null;
-    resetRequested = false;
-    pendingButtons &= DIFFICULTY_MASK;
-    region = null;
-    regionSource = null;
-    saveDevice = null;
-    saveKeyState = null;
-    highScore = null;
-    geometry = null;
-    // A failed load must not report the previous game's provenance (IN-04).
-    cachedProvenance = null;
-    const reject = (code, detail) => {
-      setState("error", { code, detail });
-      throw playerError(code, detail);
-    };
-    const raw = source instanceof Uint8Array;
-    if (!raw && typeof source?.arrayBuffer !== "function") reject("failed", "unreadable");
-    // A blur the browser never paired with a focus must not hold this game.
-    if (document.hasFocus()) blurred = false;
-    const output = openAudio();
-    flush();
-    setState("loading");
-    // The save rules are a manifest-addressed module in a release folder and a
-    // fixed sibling in development; import once before any save use.
-    if (!saveRules) {
+    try {
+      stopLoop();
+      game = null;
+      resetRequested = false;
+      pendingButtons &= DIFFICULTY_MASK;
+      region = null;
+      regionSource = null;
+      saveDevice = null;
+      saveKeyState = null;
+      highScore = null;
+      geometry = null;
+      // A failed load must not report the previous game's provenance (IN-04).
+      cachedProvenance = null;
+      // Synchronous and throwing, never async: an async reject would turn every
+      // call site into an un-awaited rejected promise and let execution continue.
+      // Only the visible state change is guarded, so a superseded load still
+      // rejects its own caller but cannot overwrite the newer load's state. Every
+      // non-superseded failure has current() true, so its error state is set
+      // exactly as before (D-04).
+      const reject = (code, detail) => {
+        if (current()) setState("error", { code, detail });
+        throw playerError(code, detail);
+      };
+      const raw = source instanceof Uint8Array;
+      if (!raw && typeof source?.arrayBuffer !== "function") reject("failed", "unreadable");
+      // A blur the browser never paired with a focus must not hold this game.
+      if (document.hasFocus()) blurred = false;
+      const output = openAudio();
+      flush();
+      setState("loading");
+      // The save rules are a manifest-addressed module in a release folder and a
+      // fixed sibling in development; import once before any save use.
+      if (!saveRules) {
+        try {
+          saveRules = await import(new URL(files?.saveRules ?? "saves.mjs", base).href);
+        } catch {
+          if (current()) reject("failed", "startup");
+          return;
+        }
+      }
+      const size = raw ? source.byteLength : source.size;
+      const key = raw ? null : String(source.name ?? "").split(".").pop().toLowerCase();
+      if (!raw && !Object.hasOwn(SYSTEMS, key)) reject("failed", "unreadable");
+      // A named file's system is known before its bytes are read, so refuse an
+      // oversized one without reading it.
+      if (!raw && size > SYSTEMS[key].maxBytes) {
+        reject("unsupported", "the file is too large");
+      }
+
+      let bytes;
       try {
-        saveRules = await import(new URL(files?.saveRules ?? "saves.mjs", base).href);
+        bytes = raw ? source.slice() : new Uint8Array(await source.arrayBuffer());
+      } catch {
+        if (current()) reject("failed", "unreadable");
+        return;
+      }
+      // A file names its system; bare bytes are matched by magic. A headerless
+      // image has no magic, so a reload names its system instead.
+      const name = key ?? forcedSystem
+        ?? Object.keys(SYSTEMS).find(entry => hasMagic(bytes, SYSTEMS[entry]));
+      const table = name ? SYSTEMS[name] : null;
+      if (!current()) return;
+      if (!table) reject("failed", "unreadable");
+      const headerless = Boolean(forcedHeaderless ?? table.headerless);
+      if (!headerless && !hasMagic(bytes, table)) reject("failed", "unreadable");
+      // Each system caps content at its own core limit.
+      if (size > table.maxBytes) reject("unsupported", "the file is too large");
+      // A .bin and a .a78 are both the 7800 to the rest of the module.
+      const systemName = name === "bin" ? "a78" : name;
+      const system = SYSTEMS[systemName];
+
+      // Header facts. Only a .a78 with its magic has a header: byte 57 is the TV
+      // byte and byte 58 the save byte. A headerless .bin never reads them.
+      const header = !headerless && name === "a78";
+      const palHeader = header && (bytes[57] & 1) !== 0;
+      const hscDeclared = header && (bytes[58] & 0x05) !== 0;
+      const saveKeyDeclared = header && (bytes[58] & 0x02) !== 0;
+
+      let regionName;
+      let regionFrom;
+      if (systemName !== "a78") {
+        regionName = "ntsc";
+        regionFrom = null;
+      } else if (regionChoice === "ntsc" || regionChoice === "pal") {
+        regionName = regionChoice;
+        // A headerless image had no header to read, so the choice was a prompt.
+        regionFrom = headerless ? "prompt" : "selected";
+      } else if (headerless) {
+        // Loading under the wrong region runs at the wrong speed and can write a
+        // bad SaveKey, so the choice is required and has no default.
+        reject("region", "choose NTSC or PAL");
+      } else {
+        regionName = palHeader ? "pal" : "ntsc";
+        regionFrom = "header";
+      }
+
+      let keyState = null;
+      let device = null;
+      let scores = null;
+      let attached = false;
+      if (systemName === "a78") {
+        // A header declaration wins over the toggle.
+        if (saveKeyDeclared) keyState = "declared";
+        else if (saveKeyOption === true) keyState = "attached";
+        else keyState = "off";
+        attached = keyState !== "off";
+        device = attached ? "savekey" : (hscDeclared ? "hsc" : null);
+        scores = hscDeclared ? "unsupported" : null;
+      }
+
+      const descriptor = {
+        name: systemName,
+        glue: system.glue,
+        profiles: system.profiles,
+        audioRate: system.audioRate,
+        maxBytes: system.maxBytes,
+        mediaMaxBytes: system.mediaMaxBytes,
+        headerless,
+      };
+      let activeHost;
+      try {
+        activeHost = await ensureHost();
       } catch {
         if (current()) reject("failed", "startup");
         return;
       }
-    }
-    const size = raw ? source.byteLength : source.size;
-    const key = raw ? null : String(source.name ?? "").split(".").pop().toLowerCase();
-    if (!raw && !Object.hasOwn(SYSTEMS, key)) reject("failed", "unreadable");
-    // A named file's system is known before its bytes are read, so refuse an
-    // oversized one without reading it.
-    if (!raw && size > SYSTEMS[key].maxBytes) {
-      reject("unsupported", "the file is too large");
-    }
-
-    let bytes;
-    try {
-      bytes = raw ? source.slice() : new Uint8Array(await source.arrayBuffer());
-    } catch {
-      if (current()) reject("failed", "unreadable");
-      return;
-    }
-    // A file names its system; bare bytes are matched by magic. A headerless
-    // image has no magic, so a reload names its system instead.
-    const name = key ?? forcedSystem
-      ?? Object.keys(SYSTEMS).find(entry => hasMagic(bytes, SYSTEMS[entry]));
-    const table = name ? SYSTEMS[name] : null;
-    if (!current()) return;
-    if (!table) reject("failed", "unreadable");
-    const headerless = Boolean(forcedHeaderless ?? table.headerless);
-    if (!headerless && !hasMagic(bytes, table)) reject("failed", "unreadable");
-    // Each system caps content at its own core limit.
-    if (size > table.maxBytes) reject("unsupported", "the file is too large");
-    // A .bin and a .a78 are both the 7800 to the rest of the module.
-    const systemName = name === "bin" ? "a78" : name;
-    const system = SYSTEMS[systemName];
-
-    // Header facts. Only a .a78 with its magic has a header: byte 57 is the TV
-    // byte and byte 58 the save byte. A headerless .bin never reads them.
-    const header = !headerless && name === "a78";
-    const palHeader = header && (bytes[57] & 1) !== 0;
-    const hscDeclared = header && (bytes[58] & 0x05) !== 0;
-    const saveKeyDeclared = header && (bytes[58] & 0x02) !== 0;
-
-    let regionName;
-    let regionFrom;
-    if (systemName !== "a78") {
-      regionName = "ntsc";
-      regionFrom = null;
-    } else if (regionChoice === "ntsc" || regionChoice === "pal") {
-      regionName = regionChoice;
-      // A headerless image had no header to read, so the choice was a prompt.
-      regionFrom = headerless ? "prompt" : "selected";
-    } else if (headerless) {
-      // Loading under the wrong region runs at the wrong speed and can write a
-      // bad SaveKey, so the choice is required and has no default.
-      reject("region", "choose NTSC or PAL");
-    } else {
-      regionName = palHeader ? "pal" : "ntsc";
-      regionFrom = "header";
-    }
-
-    let keyState = null;
-    let device = null;
-    let scores = null;
-    let attached = false;
-    if (systemName === "a78") {
-      // A header declaration wins over the toggle.
-      if (saveKeyDeclared) keyState = "declared";
-      else if (saveKeyOption === true) keyState = "attached";
-      else keyState = "off";
-      attached = keyState !== "off";
-      device = attached ? "savekey" : (hscDeclared ? "hsc" : null);
-      scores = hscDeclared ? "unsupported" : null;
-    }
-
-    const descriptor = {
-      name: systemName,
-      glue: system.glue,
-      profiles: system.profiles,
-      audioRate: system.audioRate,
-      maxBytes: system.maxBytes,
-      mediaMaxBytes: system.mediaMaxBytes,
-      headerless,
-    };
-    let activeHost;
-    try {
-      activeHost = await ensureHost();
-    } catch {
-      if (current()) reject("failed", "startup");
-      return;
-    }
-    if (!current()) return;
-    // D-13: serialise the worklet module load and the glue import on first load.
-    await output?.ready;
-    if (!current()) return;
-    // The previous session's final exact copy and write land before the new
-    // load is posted: a load supersedes in-flight loads, and letting it cancel
-    // the drain's copy would silently drop the old game's last save (CR-01).
-    await finishing;
-    if (!current()) return;
-    let reply;
-    try {
-      reply = await activeHost.load(bytes, {
-        system: descriptor,
-        region: regionName,
-        attached,
-        headerless,
-      });
+      if (!current()) return;
+      // D-13: serialise the worklet module load and the glue import on first load.
+      await output?.ready;
+      if (!current()) return;
+      // The previous session's final exact copy and write land before the new
+      // load is posted: a load supersedes in-flight loads, and letting it cancel
+      // the drain's copy would silently drop the old game's last save (CR-01).
+      await finishing;
+      if (!current()) return;
+      let reply;
+      try {
+        reply = await activeHost.load(bytes, {
+          system: descriptor,
+          region: regionName,
+          attached,
+          headerless,
+        });
+      } catch (error) {
+        // A superseded load rejects with stopped and returns silently, like the
+        // reply path below; anything else is a failed startup.
+        if (error?.code === "stopped") return;
+        if (current()) reject("failed", "startup");
+        return;
+      }
+      if (!current()) return;
+      if (!reply.ok) {
+        if (reply.code === "stopped") return;
+        if (reply.code === "limit") reject("unsupported", "the file is too large");
+        if (reply.status === -1) reject("failed", "startup");
+        // The adapter collapses cartridge refusals to one status, so a NES file
+        // that matched the magic but was refused is an unsupported cartridge.
+        if (systemName === "nes" && reply.status !== 0) {
+          reject("unsupported", unsupportedReason(bytes, systemName));
+        }
+        if (reply.status === LF_UNSUPPORTED) {
+          reject("unsupported", unsupportedReason(bytes, systemName));
+        }
+        reject("failed", "unreadable");
+      }
+      cachedProvenance = reply.provenance;
+      present(systemName, reply.geometry);
+      region = regionName;
+      regionSource = regionFrom;
+      saveDevice = device;
+      saveKeyState = keyState;
+      highScore = scores;
+      // The old session's final write and lock already settled before the load
+      // was posted (see above); finish the session before this instance takes
+      // the lock again, so a same-content reload is not busy with its own lock.
+      finishSaveSession();
+      let contentSha256 = null;
+      try {
+        contentSha256 = await saveRules.sha256Hex(bytes);
+        await decideSave({ contentSha256, system: systemName, mine, media: reply.media });
+      } catch {
+        saveState = "unavailable";
+        saveStatus = "error";
+        saveNotice = SAVE_MESSAGES.unavailable;
+      }
+      if (!current()) return;
+      loadedBytes = bytes.slice();
+      loadedSystem = systemName;
+      loadedHeaderless = headerless;
+      loadedRegionChoice = regionChoice === "ntsc" || regionChoice === "pal"
+        ? regionChoice
+        : (headerless ? regionName : undefined);
+      loadedSaveKey = attached;
+      flush();
+      if (away()) halt("suspended");
+      else start();
+      return {
+        system: systemName,
+        contentSha256,
+        provenance: provenance(),
+        saveFormat: save?.saveFormat ?? null,
+        region,
+        regionSource,
+        saveDevice,
+        saveKey: saveKeyState,
+        highScore,
+        geometry,
+        saveState,
+        saveStatus,
+        saveNotice,
+      };
     } catch (error) {
-      // A superseded load rejects with stopped and returns silently, like the
-      // reply path below; anything else is a failed startup.
-      if (error?.code === "stopped") return;
-      if (current()) reject("failed", "startup");
-      return;
-    }
-    if (!current()) return;
-    if (!reply.ok) {
-      if (reply.code === "stopped") return;
-      if (reply.code === "limit") reject("unsupported", "the file is too large");
-      if (reply.status === -1) reject("failed", "startup");
-      // The adapter collapses cartridge refusals to one status, so a NES file
-      // that matched the magic but was refused is an unsupported cartridge.
-      if (systemName === "nes" && reply.status !== 0) {
-        reject("unsupported", unsupportedReason(bytes, systemName));
+      // The failure path mirrors the success order: the old worker's exact
+      // copy and write land, then the lock goes. A newer load owns the
+      // session, so only a load that still owns the generation finishes it.
+      if (mine === generation) {
+        await finishing.catch(() => {});
+        finishSaveSession();
       }
-      if (reply.status === LF_UNSUPPORTED) {
-        reject("unsupported", unsupportedReason(bytes, systemName));
-      }
-      reject("failed", "unreadable");
+      throw error;
     }
-    cachedProvenance = reply.provenance;
-    present(systemName, reply.geometry);
-    region = regionName;
-    regionSource = regionFrom;
-    saveDevice = device;
-    saveKeyState = keyState;
-    highScore = scores;
-    // The old session's final write and lock already settled before the load
-    // was posted (see above); finish the session before this instance takes
-    // the lock again, so a same-content reload is not busy with its own lock.
-    finishSaveSession();
-    let contentSha256 = null;
-    try {
-      contentSha256 = await saveRules.sha256Hex(bytes);
-      await decideSave({ contentSha256, system: systemName, mine, media: reply.media });
-    } catch {
-      saveState = "unavailable";
-      saveStatus = "error";
-      saveNotice = SAVE_MESSAGES.unavailable;
-    }
-    if (!current()) return;
-    loadedBytes = bytes.slice();
-    loadedSystem = systemName;
-    loadedHeaderless = headerless;
-    loadedRegionChoice = regionChoice === "ntsc" || regionChoice === "pal"
-      ? regionChoice
-      : (headerless ? regionName : undefined);
-    loadedSaveKey = attached;
-    flush();
-    if (away()) halt("suspended");
-    else start();
-    return {
-      system: systemName,
-      contentSha256,
-      provenance: provenance(),
-      saveFormat: save?.saveFormat ?? null,
-      region,
-      regionSource,
-      saveDevice,
-      saveKey: saveKeyState,
-      highScore,
-      geometry,
-      saveState,
-      saveStatus,
-      saveNotice,
-    };
   }
 
   // Allocates the picture from the host's geometry. The host owns the pacer.

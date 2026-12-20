@@ -260,6 +260,95 @@ test("a game switch writes the previous game's final exact copy", async () => {
   player.destroy();
 });
 
+test("a failed load finishes the previous session and releases its lock", async () => {
+  let releases = 0;
+  const { page, store, player } = openPlayer({
+    saveLock: async () => ({ release() { releases += 1; } }),
+  });
+  globalThis.fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+  await settle();
+
+  // Change the core's media and tick once so the old session has unsaved bytes.
+  const changed = savedBytes(A78_EXTENT, 2);
+  globalThis.fakeCore.media = changed;
+  globalThis.fakeCore.generation = 1;
+  page.tick();
+  await settle();
+
+  // Raw bytes with no magic reach the `!table` refusal after the old session's
+  // drain has started (N2, the v2.5 W2 debt).
+  await assert.rejects(player.load(new Uint8Array([1, 2, 3])));
+  await settle();
+
+  assert.equal(releases, 1, "the failed load left the previous lock held");
+  assert.equal(store.writes.length, 1, "the drain did not land the old bytes before the lock went");
+  assert.equal(store.writes[0].record.payloadDigest, sha256(changed));
+  assert.equal(player.exportSave().ok, false, "the disabled session is still exportable");
+
+  // The lock is free: a valid cartridge plays and can write again.
+  globalThis.fakeCore.media = savedBytes(A78_EXTENT, 7);
+  globalThis.fakeCore.generation = 2;
+  await player.load(cartridge(3));
+  await settle();
+  assert.equal(player.exportSave().ok, true, "the next game did not install a save session");
+  const after = savedBytes(A78_EXTENT, 8);
+  globalThis.fakeCore.media = after;
+  globalThis.fakeCore.generation = 3;
+  await player.flushSave();
+  assert.equal(store.writes.length, 2, "the next game could not write");
+  assert.equal(store.writes[1].record.payloadDigest, sha256(after));
+
+  player.destroy();
+});
+
+test("a superseded load that fails leaves the newer session alone", async () => {
+  const states = [];
+  let held = 0;
+  const { player } = openPlayer({
+    onState: state => states.push(state),
+    saveLock: async () => {
+      held += 1;
+      return { release() { held -= 1; } };
+    },
+  });
+  globalThis.fakeCore.media = savedBytes(A78_EXTENT, 1);
+
+  // Load A names an unknown system, so it reaches its reject only after the
+  // save-rules import await. Start it, then start and await a valid load B
+  // before A resumes.
+  const settledA = player.load({
+    name: "bad.xyz", size: 4,
+    arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer,
+  }).then(() => null, error => error);
+  await player.load(cartridge());
+  await settle();
+  const errorA = await settledA;
+  assert.ok(errorA, "the superseded load did not reject");
+
+  assert.equal(states.at(-1).state, "playing", "the newer load is not playing");
+  assert.equal(player.exportSave().ok, true, "the newer session is not exportable");
+  assert.equal(held, 1, "the superseded load released the newer session's lock");
+
+  // No error state may appear between B's loading and its playing: without the
+  // reject guard, A's superseded rejection would emit one there.
+  const seen = states.map(state => state.state);
+  const loadings = seen.flatMap((value, index) => (value === "loading" ? [index] : []));
+  const playing = seen.lastIndexOf("playing");
+  assert.ok(loadings.length >= 2, `expected two loading states: ${seen.join(" -> ")}`);
+  assert.equal(seen.slice(loadings[1] + 1, playing).includes("error"), false,
+    `the superseded load overwrote the newer state: ${seen.join(" -> ")}`);
+
+  // B can still write, so its session is intact.
+  const after = savedBytes(A78_EXTENT, 4);
+  globalThis.fakeCore.media = after;
+  globalThis.fakeCore.generation = 1;
+  await player.flushSave();
+  assert.deepEqual(player.exportSave().bytes, after, "the newer session could not write");
+
+  player.destroy();
+});
+
 test("a SaveKey change and a region change each write the final exact copy", async () => {
   const { player, store } = await loadWithBattery(1);
 
