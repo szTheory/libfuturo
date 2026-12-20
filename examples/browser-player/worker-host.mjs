@@ -325,6 +325,10 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
 
   function release(buffer) {
     const token = releaseTokens.get(buffer);
+    // A buffer the adapter never sent, or one already transferred (byteLength 0
+    // once detached), has nothing to return. Posting it would throw
+    // DataCloneError and fail the whole worker (WR-01).
+    if (!token || buffer.byteLength === 0) return;
     releaseTokens.delete(buffer);
     post({ type: "release", buffer, ...token }, [buffer]);
   }

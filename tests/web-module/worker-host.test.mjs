@@ -175,6 +175,31 @@ test("attachAudio rejects when the worker answers ok:false", async () => {
   assert.equal((await rejectionOf(attaching)).code, "failed");
 });
 
+test("a duplicate or unknown frame release is dropped, not a worker failure (WR-01)", async () => {
+  const { adapter, worker, events } = openRecording();
+  await ready(adapter, worker);
+  await load(adapter, worker);
+
+  const pixels = new Uint8Array(32);
+  worker.deliver({
+    type: "frame", epoch: 1, seq: 1, advances: 1, width: 4, height: 2, pixels,
+  });
+  adapter.release(pixels.buffer);
+  assert.equal(worker.count("release"), 1);
+  // The transfer detached the buffer. A second release must be a no-op, not a
+  // DataCloneError that fails and terminates the worker.
+  adapter.release(pixels.buffer);
+  assert.equal(worker.count("release"), 1, "the duplicate release was posted");
+  // A buffer the adapter never sent has no token and is dropped the same way.
+  adapter.release(new Uint8Array(8).buffer);
+  assert.equal(worker.count("release"), 1, "an unknown release was posted");
+  assert.equal(worker.terminations, 0);
+  assert.equal(events.filter(event => event.type === "stopped").length, 0);
+  // The adapter still posts afterwards.
+  adapter.input({ buttons: 0, audio: false });
+  assert.equal(worker.count("input"), 1);
+});
+
 test("a stale frame is dropped with its buffer returned and the sink untouched", async () => {
   const { adapter, worker, events } = openRecording();
   await ready(adapter, worker);
