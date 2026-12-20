@@ -1,28 +1,53 @@
 // SPDX-License-Identifier: Apache-2.0
 // Node runner for the worker spike. `--wiring` proves the end-to-end path
 // headlessly and writes one machine-readable record; `--probes` answers the
-// port-transfer and Emscripten-glue questions. Both run headless and open no
-// window. The six-rate gate is a later plan.
-import { mkdir, writeFile } from "node:fs/promises";
+// port-transfer and Emscripten-glue questions; `--plan` prints the six-rate
+// matrix without opening a window; `--gate` runs the six-rate headed matrix and
+// writes the gate evidence; `--key-smoke` proves headlessly that an arrow key
+// changes the canvas. The six-rate gate is one phase-gate run, never per commit.
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { release as osRelease } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { AudioRing } from "../../examples/browser-player/audio-worklet.mjs";
+import { createPacer } from "../../examples/browser-player/libfuturo-player.mjs";
 import { launchChrome, waitFor } from "../web-module/cdp.mjs";
-import { timestamps } from "../web-module/pacing-sim.mjs";
+import {
+  LATENCY_REFRESH_RATES, simulateProducerClock, timestamps,
+} from "../web-module/pacing-sim.mjs";
 import { createSpikeServer } from "./server.mjs";
-import { tailStats } from "./spike-helpers.mjs";
+import {
+  compareKeyPicture, evaluateRate, evidenceShape, modelDeliveryMs, summarizeRate, tailStats,
+} from "./spike-helpers.mjs";
 
 const SPIKE_ROOT = fileURLToPath(new URL(".", import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const DEFAULT_WIRING_JSON = join(REPO_ROOT, ".local/playtest/spike/latest/wiring.json");
 const DEFAULT_PROBES_JSON = join(REPO_ROOT, ".local/playtest/spike/latest/probes.json");
+const EVIDENCE_ROOT = join(REPO_ROOT, ".local/playtest/spike");
 
-const USAGE = "usage: node tests/web-worker-spike/run.mjs (--wiring | --probes) [--json PATH]";
+// One fixed seed per rate for the headed run, and the ten fixed model seeds
+// (the same ten Phase 17 used). The criterion says 60 s at six rates; the
+// model's ten seeds are simulated, not ten headed runs per rate.
+export const RATE_SEEDS = [7, 11, 13, 17, 19, 23];
+export const SEEDS = [1, 2, 3, 5, 7, 11, 13, 17, 19, 23];
+
+const LIMITS = "One 60 s headed run per rate, each with a distinct seed from RATE_SEEDS "
+  + `[${RATE_SEEDS.join(", ")}], plus the Node producer-clock model over all 10 fixed seeds `
+  + `[${SEEDS.join(", ")}] per rate with deliveryMs = max(p95, 1). Display callbacks are the `
+  + "pacing-sim model, not a forced real display; the audio production is a pure-JS synthetic "
+  + "core. One machine; the absolute picture-to-sound calibration is Phase 24 (LAT-05).";
+
+const USAGE = "usage: node tests/web-worker-spike/run.mjs "
+  + "(--wiring | --probes | --gate [--key-picture] | --key-smoke | --plan) [--json PATH]";
 
 export function parseSpikeArgs(argv) {
   const options = {
-    wiring: false, probes: false, gate: false, keyPicture: false, plan: false, jsonPath: undefined,
+    wiring: false, probes: false, gate: false, keyPicture: false, plan: false, keySmoke: false,
+    jsonPath: undefined,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
@@ -31,6 +56,7 @@ export function parseSpikeArgs(argv) {
     else if (flag === "--gate") options.gate = true;
     else if (flag === "--key-picture") options.keyPicture = true;
     else if (flag === "--plan") options.plan = true;
+    else if (flag === "--key-smoke") options.keySmoke = true;
     else if (flag === "--json") {
       if (options.jsonPath !== undefined) throw new Error("--json was given more than once");
       const value = argv[index + 1];
@@ -41,6 +67,11 @@ export function parseSpikeArgs(argv) {
       throw new Error(`unknown option ${flag}`);
     }
   }
+  if (options.gate && options.plan) throw new Error("--gate and --plan cannot be combined");
+  if (options.gate && (options.wiring || options.probes || options.keySmoke)) {
+    throw new Error("--gate cannot be combined with --wiring, --probes or --key-smoke");
+  }
+  if (options.keyPicture && !options.gate) throw new Error("--key-picture needs --gate");
   return options;
 }
 
@@ -72,8 +103,45 @@ const READ_SPIKE = `(() => {
     ready: s.ready, done: s.done, files: s.files, crossOriginIsolated: s.crossOriginIsolated,
     sampleRate: s.sampleRate, contextState: s.contextState, startAt: s.startAt,
     reports: s.reports, tails: s.tails, errors: s.errors, presented: s.presented,
+    refreshHz: s.refreshHz, intervals: s.intervals,
   };
 })()`;
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[sorted.length >> 1];
+}
+
+function gitHead() {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], { cwd: REPO_ROOT }).toString().trim();
+  } catch {
+    return "unknown";
+  }
+}
+
+function macOSVersion() {
+  try {
+    return execFileSync("sw_vers", ["-productVersion"]).toString().trim();
+  } catch {
+    return osRelease();
+  }
+}
+
+function printPlan() {
+  const lines = [
+    "spike gate plan",
+    `rates (${LATENCY_REFRESH_RATES.length}, in order):`,
+    ...LATENCY_REFRESH_RATES.map((rate, index) => `  ${rate} Hz  seed ${RATE_SEEDS[index]}`),
+    `rate seeds: ${RATE_SEEDS.length}`,
+    "run: 60 s per rate after a 2 s warm-up",
+    "ring: target 1152 samples (24 ms), capacity 4800 samples (100 ms) at 48 kHz",
+    "tail: Date.now() on both sides of the worker->worklet hop; p50/p95/max; a negative tail fails",
+    `model: ${SEEDS.length} fixed seeds [${SEEDS.join(", ")}] per rate, deliveryMs = max(p95, 1)`,
+    "key-to-picture baseline: 58.4 ms median / 75.0 ms p95 (Phase 17)",
+  ];
+  process.stdout.write(`${lines.join("\n")}\n`);
+}
 
 async function runWiring(options) {
   const { server, port, setSchedule } = await createSpikeServer({ root: SPIKE_ROOT });
@@ -207,6 +275,323 @@ async function runProbes(options) {
   }
 }
 
+// Headless proof that an arrow key changes the canvas and reaches exactly one
+// key handler. The schedule has no display callbacks, so the only paint is the
+// deterministic block change.
+async function runKeySmoke(options) {
+  const { server, port, setSchedule } = await createSpikeServer({ root: SPIKE_ROOT });
+  setSchedule({ rate: 60, seed: 7, seconds: 0, stopAfterSeconds: null, times: [] });
+  const url = `http://127.0.0.1:${port}/`;
+  let chrome;
+  try {
+    chrome = await launchChrome(["--autoplay-policy=no-user-gesture-required"], { headed: false });
+    const page = chrome.page;
+    const consoleErrors = watchConsole(page);
+    await page.send("Runtime.enable");
+    await page.send("Log.enable");
+    await page.send("Page.enable");
+    await page.send("Page.navigate", { url });
+    await waitFor(() => page.evaluate("Boolean(window.__spike && window.__spike.ready)"),
+      "the spike page", 30000);
+
+    const before = await page.evaluate("document.querySelector('#screen').toDataURL()");
+    await page.send("Input.dispatchKeyEvent", {
+      type: "keyDown", code: "ArrowLeft", key: "ArrowLeft",
+      windowsVirtualKeyCode: 37, nativeVirtualKeyCode: 123,
+    });
+    await page.send("Input.dispatchKeyEvent", {
+      type: "keyUp", code: "ArrowLeft", key: "ArrowLeft",
+      windowsVirtualKeyCode: 37, nativeVirtualKeyCode: 123,
+    });
+    await waitFor(() => page.evaluate("window.__spike.keys.length >= 1"),
+      "the key handler", 5000);
+    const after = await page.evaluate("document.querySelector('#screen').toDataURL()");
+    const keys = await page.evaluate("window.__spike.keys.length");
+
+    const failures = [];
+    if (before === after) failures.push("the arrow key did not change the canvas");
+    if (keys !== 1) failures.push(`keys.length is ${keys}, expected 1`);
+    if (consoleErrors.length !== 0) failures.push(`console errors: ${consoleErrors.join("; ")}`);
+
+    const record = {
+      command: "key-smoke",
+      recordedAt: new Date().toISOString(),
+      keys,
+      changed: before !== after,
+      errors: consoleErrors,
+      pass: failures.length === 0,
+      failures,
+    };
+    if (options.jsonPath) await writeRecord(options.jsonPath, record);
+    process.stdout.write(`${JSON.stringify(record, null, 2)}\n`);
+    if (failures.length !== 0) process.exitCode = 1;
+  } finally {
+    if (chrome) {
+      try {
+        await chrome.page.evaluate("window.__spike && window.__spike.stop && window.__spike.stop()");
+        await chrome.page.evaluate("window.__spike && window.__spike.terminate && window.__spike.terminate()");
+      } catch {
+        // The page may already be gone.
+      }
+      await chrome.close();
+    }
+    await new Promise(resolveClose => server.close(resolveClose));
+  }
+}
+
+function stamp() {
+  return new Date().toISOString().replace(/:/g, "-").replace(/\..*$/, "");
+}
+
+async function runGate(options) {
+  if (RATE_SEEDS.length !== LATENCY_REFRESH_RATES.length) {
+    throw new Error(`RATE_SEEDS has ${RATE_SEEDS.length} seeds, expected ${LATENCY_REFRESH_RATES.length}`);
+  }
+  const dir = join(EVIDENCE_ROOT, stamp());
+  const latest = join(EVIDENCE_ROOT, "latest");
+  await mkdir(dir, { recursive: true });
+  await mkdir(latest, { recursive: true });
+
+  const { server, port, setSchedule, files } = await createSpikeServer({ root: SPIKE_ROOT });
+  const url = `http://127.0.0.1:${port}/`;
+  const rows = [];
+  const pageErrors = [];
+  const gateFailures = [];
+  let consoleErrors = [];
+  let keyPicture;
+  let crossOriginIsolated = false;
+  let chromeVersion = "";
+  let chrome;
+
+  const launchArgs = [
+    "--window-size=1280,900",
+    "--autoplay-policy=no-user-gesture-required",
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+  ];
+
+  try {
+    chrome = await launchChrome(launchArgs, { headed: true });
+    const page = chrome.page;
+    consoleErrors = watchConsole(page);
+    await page.send("Runtime.enable");
+    await page.send("Log.enable");
+    await page.send("Page.enable");
+    try {
+      chromeVersion = (await page.send("Browser.getVersion")).product;
+    } catch {
+      chromeVersion = await page.evaluate("navigator.userAgent");
+    }
+
+    for (let index = 0; index < LATENCY_REFRESH_RATES.length; index += 1) {
+      const rate = LATENCY_REFRESH_RATES[index];
+      const seed = RATE_SEEDS[index];
+      try {
+        setSchedule({
+          rate, seed, seconds: 60, stopAfterSeconds: 60,
+          times: timestamps(rate, 60, { seed }),
+        });
+        await page.send("Page.navigate", { url });
+        await page.send("Page.bringToFront");
+        await waitFor(() => page.evaluate("Boolean(window.__spike && window.__spike.ready)"),
+          `the ${rate} Hz page`, 30000);
+        const visible = await page.evaluate("document.visibilityState");
+        if (visible !== "visible") gateFailures.push(`visibility:${rate}`);
+        await waitFor(() => page.evaluate("Boolean(window.__spike && window.__spike.done)"),
+          `the ${rate} Hz run`, 90000);
+        const run = await page.evaluate(READ_SPIKE);
+        if (!run) throw new Error("the page exposed no window.__spike");
+        crossOriginIsolated = run.crossOriginIsolated;
+        for (const error of run.errors) pageErrors.push(`${rate}: ${error}`);
+
+        const row = summarizeRate(run, {
+          rate, seed, headed: true, displayRefresh: run.refreshHz,
+        });
+        if (row.tail.n > 0) {
+          const deliveryMs = modelDeliveryMs(row.tail.p95);
+          let worstMinFillMs = Infinity;
+          let modelUnderruns = 0;
+          for (const modelSeed of SEEDS) {
+            const model = simulateProducerClock({
+              AudioRing, createPacer, hz: rate, seed: modelSeed,
+              target: 1152, capacity: 4800, deliveryMs, seconds: 60,
+            });
+            worstMinFillMs = Math.min(worstMinFillMs, model.minFill / 48);
+            modelUnderruns += model.underruns;
+          }
+          row.model = {
+            deliveryMs,
+            deliverySource: "max(p95, 1)",
+            worstMinFillMs,
+            underruns: modelUnderruns,
+          };
+        }
+        row.pass = evaluateRate(row).pass;
+        rows.push(row);
+      } catch (error) {
+        pageErrors.push(`${rate}: ${error instanceof Error ? error.message : error}`);
+        rows.push({
+          rate, seed, headed: true, displayRefresh: 0, seconds: 0,
+          underruns: 0, drops: 0, speed: 0, ringMedianMs: 0, ringMinMs: 0, ringMaxMs: 0,
+          tail: { n: 0, p50: 0, p95: 0, max: 0 }, model: null, pass: false, failure: "run-error",
+        });
+      }
+    }
+
+    if (options.keyPicture) {
+      // The dedicated 60 Hz run stays open until the capture completes; the
+      // comparison is the full key-to-capture path against the Phase 17 baseline.
+      const seed = RATE_SEEDS[2];
+      setSchedule({
+        rate: 60, seed, seconds: 120, stopAfterSeconds: null,
+        times: timestamps(60, 120, { seed }),
+      });
+      await page.send("Page.navigate", { url });
+      await page.send("Page.bringToFront");
+      await waitFor(() => page.evaluate("Boolean(window.__spike && window.__spike.ready)"),
+        "the key-to-picture page", 30000);
+      const visible = await page.evaluate("document.visibilityState");
+      if (visible !== "visible") gateFailures.push("visibility:key-picture");
+      // Let the ring prime before the probe's 6 s warm-up and timed presses.
+      await new Promise(resolveWait => setTimeout(resolveWait, 6000));
+      const before = await page.evaluate(`(() => {
+        const s = window.__spike;
+        return { done: s.done, reports: s.reports.length, errors: s.errors };
+      })()`);
+      if (before.done || before.reports === 0 || before.errors.length > 0) {
+        keyPicture = null;
+        for (const error of before.errors) pageErrors.push(`key-picture: ${error}`);
+        if (before.done) gateFailures.push("key-picture-worker-stopped");
+      } else {
+        try {
+          const { captureKeyPicture, pageInternal } = await import("./key-picture.mjs");
+          const captured = await captureKeyPicture({
+            chromePid: chrome.pid, dir, rate: 60, seed, workerState: "producing",
+          });
+          const after = await page.evaluate(`(() => {
+            const s = window.__spike;
+            return { done: s.done, reports: s.reports.length, errors: s.errors };
+          })()`);
+          for (const error of after.errors) pageErrors.push(`key-picture: ${error}`);
+          if (after.done || after.reports === 0) {
+            captured.workerState = "stopped";
+            captured.comparison = compareKeyPicture(captured);
+          }
+          const pageLog = await page.evaluate(
+            "({ keys: window.__spike.keys, paints: window.__spike.paints })");
+          await writeRecord(join(dir, "browser-page.json"), pageLog);
+          captured.pageInternal = pageInternal(pageLog);
+          await writeRecord(join(dir, "key-picture.json"), captured);
+          keyPicture = captured;
+        } catch (error) {
+          keyPicture = null;
+          pageErrors.push(`key-picture: ${error instanceof Error ? error.message : error}`);
+        }
+      }
+      // Stop only after the capture; the worker produced throughout.
+      try {
+        await page.evaluate("window.__spike.stop()");
+        await waitFor(() => page.evaluate("Boolean(window.__spike.done)"),
+          "the key-to-picture run to stop", 10000);
+      } catch {
+        // The page may already be gone; the finally still cleans up.
+      }
+    }
+
+    // Terminate the last worker and let the page release the audio graph.
+    try {
+      await page.evaluate("window.__spike && window.__spike.terminate && window.__spike.terminate()");
+    } catch {
+      // The page may already be gone.
+    }
+
+    const refresh = rows.map(row => row.displayRefresh).filter(value => Number.isFinite(value) && value > 0);
+    const meta = {
+      recordedAt: new Date().toISOString(),
+      head: gitHead(),
+      macOS: macOSVersion(),
+      chrome: chromeVersion,
+      node: process.version,
+      displayRefresh: refresh.length > 0 ? median(refresh) : 0,
+      limits: LIMITS,
+      headed: true,
+      crossOriginIsolated,
+      files,
+      errors: pageErrors,
+      consoleErrors,
+    };
+    const evidence = keyPicture === undefined
+      ? evidenceShape(rows, meta, LATENCY_REFRESH_RATES)
+      : evidenceShape(rows, meta, LATENCY_REFRESH_RATES, keyPicture);
+    for (const failure of gateFailures) evidence.gate.failures.push(failure);
+    if (gateFailures.length > 0) evidence.gate.pass = false;
+    if (pageErrors.length > 0) {
+      evidence.gate.failures.push("errors");
+      evidence.gate.pass = false;
+    }
+    if (consoleErrors.length > 0) {
+      evidence.gate.failures.push("consoleErrors");
+      evidence.gate.pass = false;
+    }
+    if (crossOriginIsolated !== false) {
+      evidence.gate.failures.push("crossOriginIsolated");
+      evidence.gate.pass = false;
+    }
+
+    const summary = {
+      recordedAt: evidence.recordedAt,
+      command: "gate",
+      pass: evidence.gate.pass,
+      failures: evidence.gate.failures,
+      missing: evidence.gate.missing,
+      rates: rows.map(row => ({
+        rate: row.rate, seed: row.seed, pass: row.pass,
+        underruns: row.underruns, drops: row.drops, speed: row.speed,
+        ringMedianMs: row.ringMedianMs, tail: row.tail, model: row.model,
+      })),
+      keyPicture: keyPicture === undefined ? null : keyPicture,
+    };
+
+    await writeRecord(join(dir, "gate.json"), evidence);
+    await writeRecord(join(latest, "gate.json"), evidence);
+    await writeRecord(join(dir, "summary.json"), summary);
+    await writeRecord(join(latest, "summary.json"), summary);
+    if (keyPicture !== undefined && keyPicture !== null) {
+      await writeRecord(join(latest, "key-picture.json"), keyPicture);
+    }
+    if (options.jsonPath) await writeRecord(options.jsonPath, evidence);
+
+    const table = rows.map(row => ({
+      rate: row.rate,
+      underruns: row.underruns,
+      drops: row.drops,
+      speed: Number(row.speed.toFixed(6)),
+      ringMedianMs: Number(row.ringMedianMs.toFixed(2)),
+      ringMinMs: Number(row.ringMinMs.toFixed(2)),
+      ringMaxMs: Number(row.ringMaxMs.toFixed(2)),
+      tailP50: row.tail.p50,
+      tailP95: row.tail.p95,
+      tailMax: row.tail.max,
+      modelUnderruns: row.model ? row.model.underruns : null,
+      pass: row.pass,
+    }));
+    process.stdout.write(`${JSON.stringify({
+      command: "gate",
+      evidence: dir.slice(REPO_ROOT.length),
+      pass: evidence.gate.pass,
+      failures: evidence.gate.failures,
+      keyPicture: evidence.keyPicture
+        ? { n: evidence.keyPicture.n, median: evidence.keyPicture.median, p95: evidence.keyPicture.p95 }
+        : null,
+      rates: table,
+    }, null, 2)}\n`);
+    if (!evidence.gate.pass) process.exitCode = 1;
+  } finally {
+    if (chrome) await chrome.close().catch(() => {});
+    await new Promise(resolveClose => server.close(resolveClose));
+  }
+}
+
 async function run() {
   let options;
   try {
@@ -216,16 +601,14 @@ async function run() {
     process.exitCode = 2;
     return;
   }
-  if (options.gate || options.keyPicture || options.plan) {
-    process.stderr.write("--gate, --key-picture and --plan are not implemented in Plan 18-01\n");
-    process.exitCode = 2;
-    return;
-  }
   try {
-    if (options.wiring && options.probes) throw new Error("choose one of --wiring or --probes");
-    if (options.wiring) await runWiring(options);
+    if (options.plan) printPlan();
+    else if (options.gate) await runGate(options);
+    else if (options.keySmoke) await runKeySmoke(options);
+    else if (options.wiring && options.probes) throw new Error("choose one of --wiring or --probes");
+    else if (options.wiring) await runWiring(options);
     else if (options.probes) await runProbes(options);
-    else throw new Error("choose --wiring or --probes");
+    else throw new Error("choose --wiring, --probes, --gate, --key-smoke or --plan");
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : error}\n`);
     process.exitCode = 1;

@@ -5,7 +5,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { LATENCY_REFRESH_RATES, timestamps } from "../web-module/pacing-sim.mjs";
-import { digestedName, evaluateGate, evaluateRate, tailStats } from "./spike-helpers.mjs";
+import { RATE_SEEDS, SEEDS } from "./run.mjs";
+import {
+  compareKeyPicture, digestedName, evaluateGate, evaluateRate, evidenceShape,
+  modelDeliveryMs, summarizeRate, tailStats,
+} from "./spike-helpers.mjs";
 import { AudioRing, RING_CAPACITY, RING_RATE_ADJUST, RING_TARGET } from "./spike-worklet.mjs";
 
 // SHA-256 of "abc", a fixed digest so the naming rule is checked exactly.
@@ -28,13 +32,17 @@ test("tailStats reports n 0 for an empty array", () => {
   assert.deepEqual(tailStats([]), { n: 0 });
 });
 
-const CLEAN = { underruns: 0, drops: 0, speed: 1.0001, ringMedianMs: 24.9 };
+const CLEAN_TAIL = { n: 1, min: 0, p50: 0, p95: 1, max: 1 };
+const CLEAN = {
+  underruns: 0, drops: 0, speed: 1.0001, ringMedianMs: 24.9,
+  tail: CLEAN_TAIL, model: { underruns: 0 },
+};
 
 test("evaluateRate passes a clean summary", () => {
   assert.deepEqual(evaluateRate(CLEAN), { pass: true, failures: [] });
 });
 
-test("evaluateRate fails and names each criterion", () => {
+test("evaluateRate fails and names each numeric criterion", () => {
   for (const [change, failure] of [
     [{ underruns: 1 }, "underruns"],
     [{ drops: 1 }, "drops"],
@@ -46,6 +54,97 @@ test("evaluateRate fails and names each criterion", () => {
     assert.equal(result.pass, false);
     assert.ok(result.failures.includes(failure), `${JSON.stringify(change)} did not name ${failure}`);
   }
+});
+
+test("evaluateRate fails a no-warm-report, no-tail, negative tail and model underrun", () => {
+  const noWarm = { ...CLEAN, failure: "no-warm-report", tail: { n: 0, p50: 0, p95: 0, max: 0 }, model: null };
+  assert.ok(evaluateRate(noWarm).failures.includes("no-warm-report"));
+  assert.equal(evaluateRate(noWarm).pass, false);
+
+  const noTail = { ...CLEAN, failure: "no-tail", tail: { n: 0, p50: 0, p95: 0, max: 0 }, model: null };
+  assert.ok(evaluateRate(noTail).failures.includes("no-tail"));
+  assert.equal(evaluateRate(noTail).pass, false);
+
+  const negative = { ...CLEAN, tail: { ...CLEAN_TAIL, min: -1 } };
+  assert.ok(evaluateRate(negative).failures.includes("negative-tail"));
+  assert.equal(evaluateRate(negative).pass, false);
+
+  const modelUnderrun = { ...CLEAN, model: { underruns: 1 } };
+  assert.ok(evaluateRate(modelUnderrun).failures.includes("model-underrun"));
+  assert.equal(evaluateRate(modelUnderrun).pass, false);
+});
+
+test("modelDeliveryMs floors the measured p95 at the 1 ms clock resolution", () => {
+  assert.equal(modelDeliveryMs(0), 1);
+  assert.equal(modelDeliveryMs(1), 1);
+  assert.equal(modelDeliveryMs(3.2), 3.2);
+});
+
+test("RATE_SEEDS has one seed per rate and the model uses the ten fixed seeds", () => {
+  assert.equal(RATE_SEEDS.length, 6);
+  assert.equal(RATE_SEEDS.length, LATENCY_REFRESH_RATES.length);
+  assert.deepEqual(RATE_SEEDS, [7, 11, 13, 17, 19, 23]);
+  assert.deepEqual(SEEDS, [1, 2, 3, 5, 7, 11, 13, 17, 19, 23]);
+});
+
+test("summarizeRate measures after the 2 s warm-up and reports the tail", () => {
+  const startAt = 1_000_000;
+  const reports = [
+    { at: startAt + 100, fill: 100, underruns: 0, drops: 0, received: 4800 },
+    { at: startAt + 2100, fill: 1152, underruns: 0, drops: 0, received: 105600 },
+    { at: startAt + 4100, fill: 1152, underruns: 0, drops: 0, received: 201600 },
+  ];
+  const row = summarizeRate(
+    { startAt, reports, tails: [0, 1, 2, 3] },
+    { rate: 60, seed: 7, headed: true, displayRefresh: 120.4 });
+  assert.equal(row.rate, 60);
+  assert.equal(row.seed, 7);
+  assert.equal(row.headed, true);
+  assert.equal(row.displayRefresh, 120.4);
+  assert.equal(row.seconds, 2);
+  assert.equal(row.speed, 1);
+  assert.equal(row.ringMedianMs, 24);
+  assert.equal(row.ringMinMs, 24);
+  assert.equal(row.ringMaxMs, 24);
+  assert.equal(row.tail.n, 4);
+  assert.equal(row.tail.p50, 1);
+  assert.equal(row.tail.p95, 3);
+  assert.equal(row.model, null);
+  assert.equal(row.pass, false); // the runner sets the verdict after the model
+});
+
+test("summarizeRate fails a run with no warm report", () => {
+  const row = summarizeRate(
+    { startAt: 1000, reports: [{ at: 2000, fill: 0, underruns: 0, drops: 0, received: 0 }], tails: [] },
+    { rate: 60, seed: 7, headed: true, displayRefresh: 120 });
+  assert.equal(row.failure, "no-warm-report");
+  assert.deepEqual(row.tail, { n: 0, p50: 0, p95: 0, max: 0 });
+  assert.equal(row.model, null);
+  assert.ok(evaluateRate(row).failures.includes("no-warm-report"));
+});
+
+test("summarizeRate fails a run with no tail sample", () => {
+  const startAt = 1_000_000;
+  const reports = [
+    { at: startAt + 2100, fill: 1152, underruns: 0, drops: 0, received: 105600 },
+    { at: startAt + 4100, fill: 1152, underruns: 0, drops: 0, received: 201600 },
+  ];
+  const row = summarizeRate({ startAt, reports, tails: [] },
+    { rate: 60, seed: 7, headed: true, displayRefresh: 120 });
+  assert.equal(row.failure, "no-tail");
+  assert.ok(evaluateRate(row).failures.includes("no-tail"));
+});
+
+test("summarizeRate reports a negative tail sample so it can fail", () => {
+  const startAt = 1_000_000;
+  const reports = [
+    { at: startAt + 2100, fill: 1152, underruns: 0, drops: 0, received: 105600 },
+    { at: startAt + 4100, fill: 1152, underruns: 0, drops: 0, received: 201600 },
+  ];
+  const row = summarizeRate({ startAt, reports, tails: [-1, 0, 1] },
+    { rate: 60, seed: 7, headed: true, displayRefresh: 120 });
+  assert.equal(row.tail.min, -1);
+  assert.ok(evaluateRate(row).failures.includes("negative-tail"));
 });
 
 test("evaluateGate passes six clean rows", () => {
@@ -70,6 +169,90 @@ test("evaluateGate fails and names a missing rate", () => {
   assert.equal(result.pass, false);
   assert.deepEqual(result.failures, []);
   assert.deepEqual(result.missing, [120]);
+});
+
+const PASSING_KEY_PICTURE = { n: 40, median: 50, p95: 70, workerState: "producing" };
+const GATE_ROWS = LATENCY_REFRESH_RATES.map(rate => ({ rate, pass: true }));
+
+test("evaluateGate with a passing key-picture passes", () => {
+  const result = evaluateGate(GATE_ROWS, LATENCY_REFRESH_RATES, PASSING_KEY_PICTURE);
+  assert.equal(result.pass, true);
+  assert.deepEqual(result.failures, []);
+  assert.equal(result.keyPicture.pass, true);
+});
+
+test("evaluateGate with a missing key-picture fails with key-picture-missing", () => {
+  for (const missing of [null, undefined]) {
+    const result = evaluateGate(GATE_ROWS, LATENCY_REFRESH_RATES, missing);
+    assert.equal(result.pass, false);
+    assert.ok(result.failures.includes("key-picture-missing"));
+  }
+});
+
+test("evaluateGate with a failing key-picture median or p95 fails", () => {
+  for (const change of [{ median: 58.5 }, { p95: 75.1 }]) {
+    const result = evaluateGate(GATE_ROWS, LATENCY_REFRESH_RATES,
+      { ...PASSING_KEY_PICTURE, ...change });
+    assert.equal(result.pass, false);
+    assert.ok(result.failures.includes("key-picture"));
+  }
+});
+
+test("evaluateGate with a stopped worker fails the key-picture comparison", () => {
+  const result = evaluateGate(GATE_ROWS, LATENCY_REFRESH_RATES,
+    { ...PASSING_KEY_PICTURE, workerState: "stopped" });
+  assert.equal(result.pass, false);
+  assert.ok(result.failures.includes("key-picture"));
+});
+
+test("compareKeyPicture passes a result under the baseline and fails each field", () => {
+  const passing = compareKeyPicture({ n: 40, median: 50, p95: 70 });
+  assert.equal(passing.pass, true);
+  assert.deepEqual(passing.baseline, { median: 58.4, p95: 75.0 });
+
+  assert.deepEqual(compareKeyPicture(null).failures, ["missing"]);
+  for (const [result, failure] of [
+    [{ n: 0, median: 50, p95: 70 }, "n"],
+    [{ n: 40, median: 58.5, p95: 70 }, "median"],
+    [{ n: 40, median: 50, p95: 75.1 }, "p95"],
+    [{ n: 40, p95: 70 }, "median"],
+    [{ n: 40, median: 50 }, "p95"],
+  ]) {
+    const comparison = compareKeyPicture(result);
+    assert.equal(comparison.pass, false);
+    assert.ok(comparison.failures.includes(failure), `${JSON.stringify(result)} did not name ${failure}`);
+  }
+});
+
+test("evidenceShape carries the six rows, the metadata and the key-picture gate", () => {
+  const meta = {
+    recordedAt: "2026-12-19T20:00:00.000Z",
+    head: "abc123",
+    macOS: "26.6.2",
+    chrome: "Chrome/159.0.8154.110",
+    node: "v26.10.0",
+    displayRefresh: 120.4,
+    limits: "test limits",
+    headed: true,
+    crossOriginIsolated: false,
+    files: { worker: "spike-worker.0123456789abcdef.mjs" },
+    errors: [],
+    consoleErrors: [],
+  };
+  const evidence = evidenceShape(GATE_ROWS, meta, LATENCY_REFRESH_RATES, PASSING_KEY_PICTURE);
+  assert.equal(evidence.rates.length, 6);
+  for (const key of ["limits", "headed", "crossOriginIsolated", "files", "errors", "consoleErrors"]) {
+    assert.ok(key in evidence, `evidence is missing ${key}`);
+  }
+  assert.equal(evidence.headed, true);
+  assert.equal(evidence.crossOriginIsolated, false);
+  assert.equal(evidence.gate.pass, true);
+  assert.equal(evidence.keyPicture.n, 40);
+
+  const rateOnly = evidenceShape(GATE_ROWS, meta, LATENCY_REFRESH_RATES);
+  assert.equal(rateOnly.keyPicture, null);
+  assert.equal(rateOnly.gate.pass, true);
+  assert.ok(!("keyPicture" in rateOnly.gate));
 });
 
 test("the six-rate schedule is non-decreasing and covers the full minute", () => {
