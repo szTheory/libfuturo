@@ -473,8 +473,13 @@ export function createPlayer(canvas, {
               outputChannelCount: [1],
             });
             // A processor error is relayed to the worker, which stops release
-            // and keeps the core advancing (D-21, Q1).
-            node.onprocessorerror = () => { host?.audioFailed("processor"); };
+            // and keeps the core advancing (D-21, Q1). Only the node still
+            // installed for this session may relay, so a replaced node's late
+            // error cannot disable the session that replaced it (WR-02).
+            node.onprocessorerror = () => {
+              if (audio !== opened || opened.node !== node) return;
+              host?.audioFailed("processor");
+            };
             node.connect(gain);
             opened.node = node;
             // The port is transferred once, after the adapter exists.
@@ -522,14 +527,25 @@ export function createPlayer(canvas, {
           numberOfInputs: 0,
           outputChannelCount: [1],
         });
-        node.onprocessorerror = () => { host?.audioFailed("processor"); };
-        node.connect(current.gain);
+        // The replaced node's handler is detached and the relay is scoped to the
+        // node that fired it: a late error from the old node must not disable
+        // the session that just attached (WR-02).
         const previous = current.node;
+        if (previous) previous.onprocessorerror = null;
+        node.onprocessorerror = () => {
+          if (current.node === node) host?.audioFailed("processor");
+        };
+        node.connect(current.gain);
         current.node = node;
         current.failed = false;
         ringFailed = false;
-        await host?.attachAudio(node.port);
-        previous?.disconnect();
+        // The old node is disconnected whether the attach succeeds or not; a
+        // failed retry used to leave it connected with its handler live.
+        try {
+          await host?.attachAudio(node.port);
+        } finally {
+          previous?.disconnect();
+        }
         emit();
       } catch {
         current.failed = true;

@@ -16,7 +16,7 @@ import { SYSTEMS, createPlayer } from "../../examples/browser-player/libfuturo-p
 import * as pacing from "../../examples/browser-player/pacing.mjs";
 import { installPage, settle } from "./fake-dom.mjs";
 import { createFakeWorker } from "./fake-worker.mjs";
-import { lastWorker } from "./fake-glue/worker-bridge.mjs";
+import { lastAdapter, lastWorker } from "./fake-glue/worker-bridge.mjs";
 
 const FAKE_GLUE = new URL("./fake-glue/", import.meta.url).href;
 const SHIPPED = new URL("../../examples/browser-player/", import.meta.url).href;
@@ -381,6 +381,53 @@ test("a processor error plays on silently and resume() rebuilds the port (P7)", 
   await settle();
   assert.ok(page.messages.some(message => message.samples?.length > 0),
     "no audio reached the new port after the retry");
+  player.destroy();
+  await settle();
+});
+
+test("a retry detaches the replaced node and survives its late processor error (WR-02)", async () => {
+  const { page, player, worker, last } = await openWorkerPlayer();
+  const first = page.nodes[0];
+  const disconnects = new Map();
+  const watch = node => {
+    node.disconnect = () => { disconnects.set(node, (disconnects.get(node) ?? 0) + 1); };
+  };
+  watch(first);
+  // The handler a browser would still hold from the replaced node.
+  const late = first.onprocessorerror;
+  first.onprocessorerror();
+  await settle();
+  await worker.drain();
+  await settle();
+  assert.equal(last().audioBlocked, true, "the failure was not reported as blocked");
+
+  // A failed retry must still disconnect the node it replaced: the catch used
+  // to skip previous.disconnect() and leak a connected node per attempt.
+  const attach = lastAdapter.attachAudio;
+  lastAdapter.attachAudio = () => Promise.reject({ ok: false, code: "failed" });
+  player.resume();
+  await settle();
+  assert.equal(page.nodes.length, 2, "the retry did not build a new worklet node");
+  assert.equal(first.onprocessorerror, null, "the replaced node's handler was not detached");
+  assert.equal(disconnects.get(first), 1, "a failed attach leaked the previous node");
+  assert.equal(last().audioBlocked, true, "a failed retry should stay blocked");
+
+  // The next retry succeeds. A late error from the first node must not relay:
+  // it would mark the freshly attached session failed.
+  const second = page.nodes[1];
+  watch(second);
+  lastAdapter.attachAudio = attach;
+  player.resume();
+  await settle();
+  assert.equal(page.nodes.length, 3, "the second retry did not build a new node");
+  assert.equal(last().audioBlocked, false, "the successful retry did not clear the block");
+  assert.equal(disconnects.get(second), 1, "the successful retry did not disconnect the replaced node");
+  late();
+  await settle();
+  await worker.drain();
+  await settle();
+  assert.equal(last().audioBlocked, false,
+    "a late error from the replaced node failed the new session");
   player.destroy();
   await settle();
 });
