@@ -210,6 +210,40 @@ test("a malformed reply rejects with protocol and a malformed event is dropped",
   assert.equal(worker.count("release"), 0);
 });
 
+test("a successful reply is shape-validated for each command", async () => {
+  const { adapter, worker } = openRecording();
+  await ready(adapter, worker);
+  await load(adapter, worker);
+
+  // copyMedia: a success without bytes cannot be exported.
+  const copy = adapter.copyMedia({ mode: "exact" });
+  const copyRequest = worker.last("copyMedia");
+  worker.deliver({ id: copyRequest.id, ok: true, epoch: 1, status: 0 });
+  assert.equal((await rejectionOf(copy)).code, "protocol");
+
+  // importMedia: a success without a generation cannot update the baseline.
+  const imported = adapter.importMedia(new Uint8Array(4));
+  const importRequest = worker.last("importMedia");
+  worker.deliver({ id: importRequest.id, ok: true, epoch: 1, status: 0 });
+  assert.equal((await rejectionOf(imported)).code, "protocol");
+
+  // load: a success without geometry cannot be presented, and it must not
+  // advance the live epoch.
+  const next = adapter.load(cartridge(2), {
+    system: descriptor(), region: "ntsc", attached: false,
+  });
+  const loadRequest = worker.last("load");
+  worker.deliver({ id: loadRequest.id, ok: true, epoch: 2 });
+  assert.equal((await rejectionOf(next)).code, "protocol");
+  const stillLive = adapter.copyMedia({ mode: "exact" });
+  const liveRequest = worker.last("copyMedia");
+  worker.deliver({
+    id: liveRequest.id, ok: true, epoch: 1, status: 0,
+    bytes: new Uint8Array(4), extent: 4, identity: null, generation: 0,
+  });
+  assert.equal((await stillLive).ok, true, "the malformed load advanced the epoch");
+});
+
 test("a live stopped event clears the gate before it is forwarded", async () => {
   const { adapter, worker, events } = openRecording();
   await ready(adapter, worker);

@@ -123,6 +123,33 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
     if (message.epoch === liveEpoch) forward(message);
   }
 
+  // A successful reply must carry the payload its command promised, or the
+  // caller would trust a shape it cannot use (D-09, WR-05).
+  function isValidSuccess(type, message) {
+    switch (type) {
+      case "load":
+        return Boolean(message.geometry)
+          && Number.isInteger(message.geometry.width)
+          && Number.isInteger(message.geometry.height)
+          && Number.isInteger(message.geometry.parNum)
+          && Number.isInteger(message.geometry.parDen)
+          && Boolean(message.fps)
+          && Number.isInteger(message.fps.num)
+          && Number.isInteger(message.fps.den);
+      case "copyMedia":
+        return Number.isInteger(message.status)
+          && (message.status !== 0
+            || (message.bytes instanceof Uint8Array
+              && Number.isInteger(message.extent)
+              && (typeof message.identity === "string" || message.identity === null)
+              && Number.isInteger(message.generation)));
+      case "importMedia":
+        return Number.isInteger(message.status) && Number.isInteger(message.generation);
+      default:
+        return false;
+    }
+  }
+
   function onReply(message) {
     const entry = pending.get(message.id);
     if (!entry) return; // an unknown id is dropped
@@ -149,6 +176,10 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
         entry.reject({ ok: false, code: "stopped" });
         return;
       }
+      if (!isValidSuccess(entry.type, message)) {
+        entry.reject({ ok: false, code: "protocol" });
+        return;
+      }
       liveEpoch = message.epoch;
       entry.resolve(message);
       return;
@@ -156,6 +187,10 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
     // A media reply must carry the live epoch; a stale one rejects, never hangs.
     if (message.epoch !== liveEpoch) {
       entry.reject({ ok: false, code: "stopped" });
+      return;
+    }
+    if (!isValidSuccess(entry.type, message)) {
+      entry.reject({ ok: false, code: "protocol" });
       return;
     }
     entry.resolve(message);
