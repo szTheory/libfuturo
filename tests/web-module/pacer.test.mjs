@@ -3,6 +3,7 @@
 // timestamps. The display-lock suite is retired: the pacer accumulates elapsed
 // time, so a fixed 4 ms deadline cadence is its natural harness (P2).
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 import { createPacer } from "../../examples/browser-player/pacing.mjs";
@@ -107,4 +108,33 @@ test("negative control: the old gate misses the speed on the same harness", () =
   const times = timestamps(60, SECONDS);
   const calls = run(legacyPacer(FPS_7800), times);
   assert.ok(speedError(total(calls), FPS_7800, elapsed(times)) > 0.005);
+});
+
+// N9: the retired display-lock suite is absent and the timer-cadence
+// replacements are present. This is the durable half of the PACE-04 diff
+// evidence; the commit diff is the other half.
+test("the display-lock assertions are absent and the timer replacements present (N9)", async () => {
+  const source = await readFile(new URL(import.meta.url), "utf8");
+  // The N9 block names the retired assertions, so exclude it from the absence scan.
+  const body = source.split("// N9: the retired display-lock suite")[0];
+  for (const retired of [
+    "gives one frame for each undisturbed refresh",
+    "locks one frame to each refresh at",
+    "is not locked, so the speed stays within 0.1%",
+    "120 Hz gives one frame for two refreshes",
+  ]) {
+    assert.ok(!body.includes(retired), `the retired display-lock test survives: ${retired}`);
+  }
+  for (const replacement of [
+    "keeps its speed on a jittered 4 ms deadline cadence (P2)",
+    "a gap over 100 ms yields one frame and 99 ms accumulates normally (N6)",
+    "no call returns more than 4 and the excess is dropped (N7)",
+  ]) {
+    assert.ok(source.includes(replacement), `the timer-cadence replacement is missing: ${replacement}`);
+  }
+  const pacer = await readFile(
+    new URL("../../examples/browser-player/pacing.mjs", import.meta.url), "utf8");
+  for (const retired of ["PACER_LOCK", "PACER_WINDOW", "PACER_WARMUP", "PACER_SETTLE"]) {
+    assert.ok(!pacer.includes(retired), `${retired} survives in pacing.mjs`);
+  }
 });

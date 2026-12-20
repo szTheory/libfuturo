@@ -318,3 +318,87 @@ test("the player loads, advances and draws a frame produced in the worker", asyn
   player.destroy();
   await settle();
 });
+
+// The same shipped player and worker bridge, with the worklet node reachable so
+// a test can deliver the events a browser would (P7, P8).
+async function openWorkerPlayer() {
+  const page = installPage();
+  const states = [];
+  const player = createPlayer(page.canvas, {
+    assetBase: FAKE_GLUE,
+    files: {
+      saveRules: new URL("saves.mjs", SHIPPED).href,
+      coreProtocol: new URL("core-protocol.mjs", SHIPPED).href,
+      pacing: new URL("pacing.mjs", SHIPPED).href,
+      host: new URL("in-process-host.mjs", SHIPPED).href,
+      workerHost: "worker-bridge.mjs",
+    },
+    onState: state => states.push(state),
+    saveStore: {
+      async read() { return null; },
+      async write() { return { status: "saved", revision: 1 }; },
+      async delete() { return { deleted: true }; },
+    },
+    saveLock: async () => ({ release() {} }),
+    legacyIndexedDB: null,
+    saveIntervalMs: 100000,
+  });
+  await player.load(cartridge());
+  await settle();
+  assert.equal(states.at(-1)?.state, "playing");
+  const worker = lastWorker;
+  assert.ok(worker, "the bridge created the fake worker");
+  return { page, player, worker, last: () => states.at(-1) };
+}
+
+test("a processor error plays on silently and resume() rebuilds the port (P7)", async () => {
+  const { page, player, worker, last } = await openWorkerPlayer();
+  assert.equal(page.nodes.length, 1, "the player did not open a worklet node");
+  const node = page.nodes[0];
+  assert.equal(typeof node.onprocessorerror, "function", "no processor-error relay");
+
+  // The browser reports a dead processor: the player relays it, the worker stops
+  // release and emits a failed ring, and the picture keeps playing.
+  node.onprocessorerror();
+  await settle();
+  await worker.drain();
+  await settle();
+  assert.equal(last().audioBlocked, true, "the failure was not reported as blocked");
+  assert.equal(last().state, "playing", "the game stopped");
+  const frames = globalThis.fakeCore.frames.length;
+  page.ticks(2);
+  await settle();
+  assert.ok(globalThis.fakeCore.frames.length > frames, "the core stopped advancing");
+  assert.equal(page.messages.filter(message => message.samples).length, 0,
+    "audio samples reached the worklet after the failure");
+
+  // resume() from the control is the retry: a new node, a new port, audio back.
+  player.resume();
+  await settle();
+  assert.equal(last().audioBlocked, false, "the retry did not clear the block");
+  assert.equal(page.nodes.length, 2, "the retry did not build a new worklet node");
+  page.tick();
+  await settle();
+  assert.ok(page.messages.some(message => message.samples?.length > 0),
+    "no audio reached the new port after the retry");
+  player.destroy();
+  await settle();
+});
+
+test("worklet underruns and drops reach the ring event and the player state (P8)", async () => {
+  const { page, player, worker, last } = await openWorkerPlayer();
+  const port = page.nodes[0].port;
+  assert.equal(typeof port.onmessage, "function", "the worker did not attach the port");
+
+  // A worklet report with non-zero counters: the worker forwards it and the
+  // player exposes it in state, never through the transferred port.
+  port.onmessage({ data: ringReport({ fill: 900, underruns: 2, drops: 3 }) });
+  await settle();
+  await worker.drain();
+  await settle();
+  assert.equal(last().ring?.fill, 900, "the fill did not reach the player state");
+  assert.equal(last().ring?.underruns, 2, "the underruns did not reach the player state");
+  assert.equal(last().ring?.drops, 3, "the drops did not reach the player state");
+  player.destroy();
+  await settle();
+});

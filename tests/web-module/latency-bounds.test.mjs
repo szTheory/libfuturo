@@ -116,7 +116,7 @@ for (const hz of LATENCY_REFRESH_RATES) {
   }
 }
 
-test("the producer clock is clean at 24 ms across every claimed rate, skew and seed", () => {
+test("the producer clock is clean at 24 ms across every claimed rate, skew and seed", t => {
   // The depth assertion is the point: a ring inflated toward the 4800-sample
   // capacity can stay free of underruns and still miss the 24 ms claim.
   const worst = producerMatrix.reduce((at, { hz, skew, seed, result }) => {
@@ -127,6 +127,9 @@ test("the producer clock is clean at 24 ms across every claimed rate, skew and s
   const minFill = producerMatrix.reduce(
     (at, { result }) => Math.min(at, result.minFill / 48), Infinity);
   assert.ok(Number.isFinite(minFill) && minFill >= 0, `min fill ${minFill} ms`);
+  // P3: record the minimum fill; no threshold is invented for it.
+  t.diagnostic(`minimum fill ${minFill.toFixed(2)} ms; worst median `
+    + `${worst.medianMs.toFixed(2)} ms at ${worst.hz} Hz skew ${worst.skew} seed ${worst.seed}`);
   for (const { hz, skew, seed, result } of producerMatrix) {
     const medianMs = result.medianFill / 48;
     const where = `${hz} Hz skew ${skew} seed ${seed}: ${JSON.stringify(result)}; `

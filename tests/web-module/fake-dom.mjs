@@ -40,6 +40,7 @@ export function installPage({ audioAllowed = true } = {}) {
     nextRequest: 1,
     focused: true,
     draws: [],
+    nodes: [],
   };
 
   const document = Object.assign(new Target(), {
@@ -80,6 +81,7 @@ export function installPage({ audioAllowed = true } = {}) {
 
   class AudioWorkletNode {
     port = { postMessage: message => page.messages.push(message) };
+    constructor() { page.nodes.push(this); }
     connect() {}
     disconnect() {}
   }
