@@ -259,6 +259,9 @@ export function createPlayer(canvas, {
   let loadedRegionChoice; // the region option to reuse on a reload
   let loadedSaveKey = false; // whether SaveKey was attached on the last load
   let pendingButtons = 0; // console-switch bits the page is holding
+  // The pad bits cached from the last refresh: the key handler posts the
+  // combined mask at the event but must never poll the gamepad (D-01, §16).
+  let lastPadBits = 0;
   // Reported with the state and the load result.
   let region = null;
   let regionSource = null;
@@ -718,24 +721,28 @@ export function createPlayer(canvas, {
     return gamepadBits(pads, game);
   }
 
+  // The combined mask both input routes post: the held keys, the pad bits cached
+  // from the last refresh, and the console bits the page is holding. The key
+  // handler and the refresh share it, so the two routes cannot diverge (D-01).
+  const inputMask = () => keyboardBits(keys, game) | lastPadBits
+    | (game === "a78" ? pendingButtons : 0);
+  // The sink flag both routes carry: only a running worklet node wants audio.
+  const sinkReady = () => Boolean(audio?.node && audio.context.state === "running");
+
   // The display is a consumer: it samples input, posts it, and presents the
   // latest completed frame. It never requests frames and never sends a display
   // timestamp (D-19). The worker owns production on its own clock.
   function frame() {
     frameRequest = 0;
     if (state !== "playing") return;
-    // Controllers are polled once for each refresh.
-    const input = keyboardBits(keys, game) | controllerBits();
-    // A console bit the page is holding reaches the core on every frame. Only
-    // the 7800 has console switches; a NES core rejects bits outside its mask,
-    // so a difficulty switch left set must not leak into a NES game.
-    const consoleBits = game === "a78" ? pendingButtons : 0;
-    const sinkReady = Boolean(audio?.node && audio.context.state === "running");
+    // Controllers are polled once for each refresh; an immediate post reuses
+    // these cached bits instead of polling (D-01, §16).
+    lastPadBits = controllerBits();
     // The 7800 Reset is a one-shot flag; the worker spends its six-frame hold
-    // per advance (D-17).
+    // per advance (D-17). Only this route spends it.
     const reset = game === "a78" && resetRequested ? true : undefined;
     resetRequested = false;
-    host?.input({ buttons: input | consoleBits, audio: sinkReady, reset });
+    host?.input({ buttons: inputMask(), audio: sinkReady(), reset });
     // A stopped event ran fail() inside the input; do not draw or reschedule.
     if (state !== "playing") return;
     // Present the latest completed frame; with none completed the canvas keeps
@@ -793,14 +800,39 @@ export function createPlayer(canvas, {
   // Keys are read from the canvas only, so the page keeps the rest; Tab is not
   // mapped, so it still leaves the canvas.
   const mapped = code => Object.values(SYSTEMS).some(system => code in system.keys);
+  // The mask is only meaningful once a game is playing; a key held during a load
+  // is still tracked, but it cannot post or start production (N9).
+  const posting = () => state === "playing" && game !== null;
   function onKeyDown(event) {
     if (event.ctrlKey || event.altKey || event.metaKey || !mapped(event.code)) return;
     event.preventDefault();
+    // The combined mask before the key is added: a repeat (`keys.add` is
+    // idempotent) or a second key aliasing one core bit leaves it unchanged and
+    // posts nothing (N2). No explicit `event.repeat` return: it would also skip
+    // preventDefault and let the browser act on a mapped key.
+    const live = posting();
+    const before = live ? inputMask() : 0;
     keys.add(event.code);
+    if (!live) return;
+    const after = inputMask();
+    if (after !== before) {
+      // The event-driven route: no reset (the refresh spends the one-shot), no
+      // display timestamp, and no pad poll (D-01).
+      host?.input({ buttons: after, audio: sinkReady() });
+    }
   }
   function onKeyUp(event) {
-    // Honoured whatever modifier is down now, or the key would stick.
-    if (keys.delete(event.code)) event.preventDefault();
+    // Honoured whatever modifier is down now, or the key would stick. A release
+    // of a key the page is not holding cannot change the mask, so it posts
+    // nothing.
+    if (!keys.has(event.code)) return;
+    const live = posting();
+    const before = live ? inputMask() : 0;
+    keys.delete(event.code);
+    event.preventDefault();
+    if (!live) return;
+    const after = inputMask();
+    if (after !== before) host?.input({ buttons: after, audio: sinkReady() });
   }
   const releaseKeys = () => keys.clear();
   if (!canvas.hasAttribute("tabindex")) canvas.setAttribute("tabindex", "0");

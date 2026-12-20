@@ -302,6 +302,80 @@ test("a core halt posts stopped and no frame", async () => {
   assert.equal(messagesOf(sent, "frame").length, 0);
 });
 
+test("a 5 ms tap is applied to exactly one advance and the next carries the release (P1, N1)", async () => {
+  const { core, fake, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  await start(core, clock, runDue);
+  // The press and its release both land between two production wakes: the
+  // display's immediate posts deliver both masks before the next 4 ms deadline,
+  // so `latest` already holds the released mask when the wake samples.
+  clock.now = 4;
+  await core.receive({ type: "input", epoch: 1, buttons: 1, audio: false });
+  clock.now = 9;
+  await core.receive({ type: "input", epoch: 1, buttons: 0, audio: false });
+  runDue();
+  // One advance carries the press even though the release arrived first.
+  assert.deepEqual(fake.frames, [1], "the release-before-wake tap was lost");
+  // The next wake carries the released mask.
+  clock.now = 9 + FRAME_MS;
+  await core.receive({ type: "input", epoch: 1, buttons: 0, audio: false });
+  runDue();
+  assert.deepEqual(fake.frames, [1, 0], "the release did not reach the next advance");
+  // The press appears in exactly one consecutive run of advances.
+  const runs = fake.frames.reduce(
+    (count, bits, index) => count + (bits === 1 && fake.frames[index - 1] !== 1 ? 1 : 0), 0);
+  assert.equal(runs, 1, "the press was applied to more than one advance");
+});
+
+test("two different buttons inside one window are both latched (D-05)", async () => {
+  const { core, fake, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  await start(core, clock, runDue);
+  // A and B are pressed inside one production window, so both edges must reach
+  // the single advance that follows.
+  clock.now = 4;
+  await core.receive({ type: "input", epoch: 1, buttons: 1, audio: false });
+  clock.now = 6;
+  await core.receive({ type: "input", epoch: 1, buttons: 3, audio: false });
+  runDue();
+  assert.deepEqual(fake.frames, [3], "a second button pressed in the window was lost");
+  // The following wake carries the released mask.
+  clock.now = 6 + FRAME_MS;
+  await core.receive({ type: "input", epoch: 1, buttons: 0, audio: false });
+  runDue();
+  assert.deepEqual(fake.frames, [3, 0]);
+});
+
+test("a catch-up wake applies the latched press once to its first advance (P2, D-04)", async () => {
+  const { core, fake, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  // Warm the pacer with one normal advance on the console grid.
+  await start(core, clock, runDue);
+  await advance(core, clock, runDue, FRAME_MS);
+  assert.deepEqual(fake.frames, [0]);
+  // The page stalls for four console periods. The press and its release both
+  // arrive before the catch-up wake samples.
+  clock.now = 5 * FRAME_MS;
+  await core.receive({ type: "input", epoch: 1, buttons: 1, audio: false });
+  await core.receive({ type: "input", epoch: 1, buttons: 0, audio: false });
+  runDue();
+  // One sample per wake covers up to four advances (the staleness limit, D-04):
+  // the host receives one mask for the whole tick, so the latched press reaches
+  // every advance of the catch-up and the latch is cleared after the frame event.
+  // The following wake sees the released mask.
+  assert.deepEqual(fake.frames.slice(1), [1, 1, 1, 1],
+    "the latch was not sampled once by the catch-up wake");
+  // The following wake carries the release.
+  clock.now = 6 * FRAME_MS;
+  await core.receive({ type: "input", epoch: 1, buttons: 0, audio: false });
+  runDue();
+  assert.equal(fake.frames.length, 6, "the following wake did not advance once");
+  assert.equal(fake.frames.at(-1), 0);
+});
+
 test("input coalesces the latest mask and drives one host tick each", async () => {
   const { core, sent, fake, clock, runDue } = openCore();
   await init(core);
@@ -312,6 +386,14 @@ test("input coalesces the latest mask and drives one host tick each", async () =
   // The fake core records each advance's buttons; the latest mask wins per tick.
   assert.deepEqual(fake.frames.slice(-2), [1, 2]);
   assert.equal(messagesOf(sent, "frame").length, 2);
+  // A held key: two posts of a mask that already carries the bit are one
+  // advance, and the latch adds nothing because there is no new press edge.
+  clock.now = 3 * FRAME_MS;
+  await core.receive({ type: "input", epoch: 1, buttons: 2, audio: false });
+  await core.receive({ type: "input", epoch: 1, buttons: 2, audio: false });
+  runDue();
+  assert.equal(fake.frames.length, 3, "a held key advanced more than once");
+  assert.equal(fake.frames.at(-1), 2);
 });
 
 test("attachAudio replies by id and the worker sends 192-sample chunks", async () => {

@@ -1,6 +1,6 @@
 {
-  "sourceRevision": "4ffba1cfb322ee928aeb393ad15dfc952de497c6",
-  "capturedAt": "2026-12-20T14:20:45.640Z",
+  "sourceRevision": "277c2471979f23fb97d9460a1eb9175e02a18d65",
+  "capturedAt": "2026-12-20T18:05:26.780Z",
   "refreshes": 120,
   "frames": [
     0,
@@ -129,6 +129,16 @@
   "states": [
     "loading",
     "loading",
+    "playing",
+    "playing",
+    "playing",
+    "playing",
+    "playing",
+    "playing",
+    "playing",
+    "playing",
+    "playing",
+    "playing",
     "playing",
     "playing",
     "playing",

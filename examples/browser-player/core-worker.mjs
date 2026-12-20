@@ -59,6 +59,12 @@ export function createWorkerCore({
   let timer = null;
   let nextAt = 0;
   let latest = { buttons: 0, reset: false, audio: false };
+  // The press-edge latch (D-02, D-03): a button pressed and released between two
+  // wakes is still applied to exactly one advance. `previousButtons` is the last
+  // ordered mask, so the ordered `input` stream is enough and no protocol field
+  // is needed. The latch is one integer, not a queue.
+  let latched = 0;
+  let previousButtons = 0;
   // The 7800 reset hold: the worker owns it and spends it per advance from the
   // frame event's cumulative `advances` (D-17). The bits come from the loaded
   // system's init entry; NES has none.
@@ -324,7 +330,11 @@ export function createWorkerCore({
     try {
       host.tick({
         nowMs: at,
-        buttons: latest.buttons,
+        // The sample is taken once per wake, immediately before the first
+        // advance: the current mask plus any press edge latched since the last
+        // advance. A catch-up wake applies it to up to four advances, which is
+        // the documented staleness limit (D-04).
+        buttons: latest.buttons | latched,
         audio: latest.audio,
         reset: resetFrames > 0 ? { bits: resetBits, frames: resetFrames } : undefined,
       });
@@ -388,6 +398,12 @@ export function createWorkerCore({
         // still lets the caller report the host's true advances (D-07). The
         // reset hold is spent per advance from this cumulative count (D-17).
         advances = event.advances;
+        // A frame event is emitted only after at least one advance, so it is the
+        // proof the latched press was applied; clear it here, before the pool
+        // check, so a skipped frame still consumes the edge exactly once (D-03).
+        // A wake that advances nothing emits no frame event, so the latch
+        // survives to the next wake.
+        latched = 0;
         if (resetFrames > 0) {
           const spent = Math.max(0, event.advances - lastAdvances);
           resetFrames = Math.max(0, resetFrames - spent);
@@ -578,6 +594,11 @@ export function createWorkerCore({
       return;
     }
     if (!host || command.epoch !== epoch) return;
+    // The press edge survives the release: a button that is pressed and released
+    // between two wakes still reaches exactly one advance (D-02, D-03). The
+    // bitwise ops are exact for these masks; the latch is one integer.
+    latched |= command.buttons & ~previousButtons;
+    previousButtons = command.buttons;
     latest = { buttons: command.buttons, reset: command.reset === true, audio: command.audio };
     if (command.reset === true) resetFrames = RESET_HOLD_FRAMES;
     if (epoch > 0) startProducing();
