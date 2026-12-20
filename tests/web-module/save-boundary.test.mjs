@@ -232,6 +232,45 @@ test("an import before the first advance succeeds and updates the mirror", async
   player.destroy();
 });
 
+test("destroy during a save copy does not race the final write", async () => {
+  const { player, store } = await loadWithBattery(1);
+  const changed = savedBytes(A78_EXTENT, 2);
+  globalThis.fakeCore.media = changed;
+  globalThis.fakeCore.generation = 1;
+
+  // Hold the flush's copy reply and destroy's copy reply, then release both
+  // together: the old code let the flush write after destroy, racing the final
+  // write against the same revision (WR-03).
+  const worker = lastWorker;
+  const originalOnMessage = worker.onmessage;
+  const held = [];
+  let holdCopies = 2;
+  worker.onmessage = event => {
+    const data = event.data;
+    if (holdCopies > 0 && data && data.id !== undefined && data.type === undefined) {
+      holdCopies -= 1;
+      held.push(data);
+      return;
+    }
+    originalOnMessage(event);
+  };
+
+  const flushing = player.flushSave();
+  await settle();
+  assert.equal(held.length, 1, "the flush copy reply was not held");
+
+  player.destroy();
+  await settle();
+  assert.equal(held.length, 2, "the destroy copy reply was not held");
+
+  for (const data of held) originalOnMessage({ data });
+  await flushing.catch(() => {});
+  await settle();
+
+  assert.equal(store.writes.length, 1, "the destroy copy raced the flush write");
+  assert.equal(store.writes[0].record.payloadDigest, sha256(changed));
+});
+
 // The host-level cases drive the worker factory directly: the adapter always
 // posts `advances: 0`, so only the factory's own host state can refuse an import
 // after play has started.

@@ -774,8 +774,8 @@ export function createPlayer(canvas, {
     setSave({ saveStatus: "error", saveNotice: "Couldn't save. The stored save is unchanged." });
   }
 
-  function writeSave(copied) {
-    const session = save;
+  function writeSave(copied, target = save) {
+    const session = target;
     const task = (async () => {
       setSave({ saveStatus: "saving" });
       let record;
@@ -809,7 +809,7 @@ export function createPlayer(canvas, {
       if (session.write === task) session.write = null;
       const queued = session.pending;
       session.pending = null;
-      if (queued && !destroyed && !session.disabled) void writeSave(queued);
+      if (queued && !destroyed && !session.disabled) void writeSave(queued, session);
     });
     return task;
   }
@@ -818,31 +818,36 @@ export function createPlayer(canvas, {
   // changed. A write in flight coalesces the newer copy instead of stacking a
   // second write (D-17).
   async function flushSave() {
-    if (!save || !save.key || save.disabled || !host) return { skipped: true };
+    const session = save;
+    if (!session || !session.key || session.disabled || !host) return { skipped: true };
     let copied;
     try {
       copied = await host.copyMedia({ mode: "exact" });
     } catch {
       return { skipped: true };
     }
+    // destroy() or a newer load may have run during the copy. Never write into
+    // a session that is no longer live: the final write belongs to destroy, and
+    // a superseded session must not touch the new one's mirror (WR-03).
+    if (destroyed || !session || save !== session || session.disabled) return { skipped: true };
     if (!copied || copied.status !== 0) return { skipped: true };
     // The mirror moves before the comparison so exportSave() sees the exact copy.
-    save.mirror = {
+    session.mirror = {
       bytes: copied.bytes,
       extent: copied.extent,
       identity: copied.identity,
       generation: copied.generation,
     };
-    if (save.write) {
-      save.pending = copied;
-      return save.write;
+    if (session.write) {
+      session.pending = copied;
+      return session.write;
     }
-    if (save.baselineBytes instanceof Uint8Array &&
-        saveRules.bytesEqual(copied.bytes, save.baselineBytes)) {
-      save.baselineGeneration = copied.generation;
+    if (session.baselineBytes instanceof Uint8Array &&
+        saveRules.bytesEqual(copied.bytes, session.baselineBytes)) {
+      session.baselineGeneration = copied.generation;
       return { skipped: true };
     }
-    return writeSave(copied);
+    return writeSave(copied, session);
   }
 
   // Used when leaving a game: lets a coalesced copy land before the lock goes.
@@ -1639,12 +1644,22 @@ export function createPlayer(canvas, {
       // The lock goes before the instance is torn down; the write has its bytes.
       releaseSaveLock();
       if (session && copied && copied.status === 0) {
+        // A flush that started before destroy may still be writing. Let it land
+        // first, so the final copy commits against the same revision instead of
+        // racing it and losing the newer payload to a conflict (WR-03).
+        if (session.write) {
+          try {
+            await session.write;
+          } catch {
+            // A failed earlier write never blocks the final one.
+          }
+        }
         // Only a changed payload is written, exactly as a flush would decide.
         const unchanged = session.baselineBytes instanceof Uint8Array
           && saveRules.bytesEqual(copied.bytes, session.baselineBytes);
         if (!unchanged) {
           try {
-            await writeSave(copied);
+            await writeSave(copied, session);
           } catch {
             // A failed final write never blocks teardown.
           }
