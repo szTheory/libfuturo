@@ -48,18 +48,20 @@ destroy during load, are covered by the lifecycle test.
 The release folder ships these files:
 
 - `index.html`, `boot.mjs`, `manifest.json`
-- `page.mjs`, `libfuturo-player.mjs`, `saves.mjs`, `audio-worklet.mjs`, `player.css`
+- `page.mjs`, `libfuturo-player.mjs`, `saves.mjs`, `audio-worklet.mjs`,
+  `core-protocol.mjs`, `pacing.mjs`, `in-process-host.mjs`, `player.css`
 - `libfuturo-a7800.mjs` and `libfuturo-a7800.wasm` (serve as `application/wasm`)
 - `libfuturo-nes.mjs` and `libfuturo-nes.wasm` (serve as `application/wasm`)
 - `NOTICE.md` and `LICENSE`
 
 A page that uses the release folder needs only `<script type="module" src="boot.mjs">`
 and the meta CSP. `boot.mjs` calls `page.start({ createPlayer, importSizeMatches, files })`;
-`files` carries the manifest names as `{ a78: { module, wasm }, nes: { module, wasm }, audioWorklet, saveRules }`.
+`files` carries the manifest names as `{ a78: { module, wasm }, nes: { module, wasm }, audioWorklet, saveRules, pacing, coreProtocol, host }`.
 
 To embed the module directly, copy `libfuturo-player.mjs`, `saves.mjs`,
-`audio-worklet.mjs`, both module/wasm pairs and the notices, then serve them
-from one folder over HTTPS or localhost. The page needs no special response
+`audio-worklet.mjs`, `core-protocol.mjs`, `pacing.mjs`, `in-process-host.mjs`,
+both module/wasm pairs and the notices, then serve them from one folder over
+HTTPS or localhost. The page needs no special response
 headers; under a Content-Security-Policy, `script-src` needs `'self' 'wasm-unsafe-eval'`.
 
 ```js

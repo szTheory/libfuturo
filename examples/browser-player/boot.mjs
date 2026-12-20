@@ -56,6 +56,9 @@ async function boot() {
         nes: { module: name("nes-module"), wasm: name("nes-wasm") },
         audioWorklet: name("audioWorklet"),
         saveRules: name("saves"),
+        pacing: name("pacing"),
+        coreProtocol: name("core-protocol"),
+        host: name("host"),
       },
     });
   } catch {

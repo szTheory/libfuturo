@@ -86,7 +86,8 @@ set_target_properties(${_lfweb_target} PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 
 foreach(_asset index.html boot.mjs page.mjs player.css libfuturo-player.mjs
-    saves.mjs audio-worklet.mjs NOTICE.md)
+    saves.mjs audio-worklet.mjs core-protocol.mjs pacing.mjs
+    in-process-host.mjs NOTICE.md)
   configure_file("${CMAKE_CURRENT_SOURCE_DIR}/${_asset}"
     "${CMAKE_BINARY_DIR}/${_asset}" COPYONLY)
 endforeach()
