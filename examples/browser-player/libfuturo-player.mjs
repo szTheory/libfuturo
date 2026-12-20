@@ -224,6 +224,11 @@ export function createPlayer(canvas, {
   let sharpPixels = false;
   let frameRequest = 0;
   let pictureDirty = false; // a frame event arrived since the last draw
+  // A paint has already happened since the current rAF callback. A new rAF
+  // starts a new display frame and clears it, so a frame event can paint on
+  // arrival when nothing has painted this refresh, and two frames in one refresh
+  // coalesce to one paint (D-08, amended by Phase 22 plan 04).
+  let paintSpent = false;
   let cachedProvenance = null; // bridge facts from the last successful load
   let audio = null; // { context, gain, node, ready, failed }
   // A processor error that fired before the adapter existed (the first quantum
@@ -397,6 +402,11 @@ export function createPlayer(canvas, {
         }
         // The cumulative advance count is authoritative for the UI only (D-17).
         if (save) save.advances = event.advances;
+        // Paint the latest completed frame on arrival when no paint has happened
+        // since the last rAF. A frame that arrives while suspended, paused or
+        // stopped stays dirty for the next start, and a second frame in the same
+        // display frame coalesces to the next rAF (D-08, amended).
+        if (state === "playing" && !paintSpent) presentLatest();
         return;
       }
       case "ring": {
@@ -732,11 +742,31 @@ export function createPlayer(canvas, {
   // The sink flag both routes carry: only a running worklet node wants audio.
   const sinkReady = () => Boolean(audio?.node && audio.context.state === "running");
 
+  // Presents the latest completed frame: clears the dirty flag, runs the layout
+  // guard on the first frame or a box change, paints, and records that a paint
+  // has happened since the current rAF. One path does the guard, the paint and
+  // the flag, so the rAF loop and the arrival paint cannot paint twice in one
+  // display frame (D-08, amended).
+  function presentLatest() {
+    pictureDirty = false;
+    if (!picture.table || canvas.parentElement !== watched) {
+      watchSize();
+      arrange();
+    }
+    paint();
+    paintSpent = true;
+  }
+
   // The display is a consumer: it samples input, posts it, and presents the
   // latest completed frame. It never requests frames and never sends a display
-  // timestamp (D-19). The worker owns production on its own clock.
+  // timestamp (D-19). The worker owns production on its own clock. A completed
+  // frame is also painted on arrival by handleEvent when no paint has happened
+  // since the last rAF (D-08, amended); this loop coalesces a second frame in the
+  // same display frame and repeats the previous picture when none completed.
   function frame() {
     frameRequest = 0;
+    // A new rAF starts a new display frame: a paint is allowed again.
+    paintSpent = false;
     if (state !== "playing") return;
     // Controllers are polled once for each refresh; an immediate post reuses
     // these cached bits instead of polling (D-01, §16).
@@ -750,14 +780,7 @@ export function createPlayer(canvas, {
     if (state !== "playing") return;
     // Present the latest completed frame; with none completed the canvas keeps
     // the previous picture, and with several only the latest is shown (D-07).
-    if (pictureDirty) {
-      pictureDirty = false;
-      if (!picture.table || canvas.parentElement !== watched) {
-        watchSize();
-        arrange();
-      }
-      paint();
-    }
+    if (pictureDirty) presentLatest();
     realign();
     frameRequest = requestAnimationFrame(frame);
   }

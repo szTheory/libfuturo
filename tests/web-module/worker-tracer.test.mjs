@@ -292,7 +292,7 @@ test("the player loads, advances and draws a frame produced in the worker", asyn
   assert.ok(worker, "the bridge created the fake worker");
 
   // The first refresh posts the input; the pumped producer advances the core and
-  // delivers the frame. Nothing paints yet: the draw is on the next refresh.
+  // delivers the frame, which now paints on arrival (no paint since the last rAF).
   const drawn = page.draws.length;
   page.tick();
   await settle();
@@ -302,12 +302,13 @@ test("the player loads, advances and draws a frame produced in the worker", asyn
   assert.equal(frames[0].pixels.length, 32);
   // The fake core's picture is the zero-filled 4x2 heap window at offset 0.
   assert.deepEqual([...frames[0].pixels], Array(32).fill(0));
-  assert.equal(page.draws.length, drawn, "the frame paints on the next refresh");
+  assert.equal(page.draws.length, drawn + 1,
+    "the frame paints on arrival before the next rAF");
 
-  // The second refresh paints the delivered frame and advances again.
+  // The second refresh advances again; the delivered frame paints on arrival.
   page.tick();
   await settle();
-  assert.ok(page.draws.length > drawn, "the picture was drawn on the next refresh");
+  assert.equal(page.draws.length, drawn + 2, "the second frame painted on arrival");
   assert.equal(globalThis.fakeCore.frames.length, 2, "the producer advanced a second frame");
 
   // The third refresh proves production keeps its own cadence.
@@ -315,6 +316,42 @@ test("the player loads, advances and draws a frame produced in the worker", asyn
   await settle();
   assert.equal(globalThis.fakeCore.frames.length, 3);
 
+  player.destroy();
+  await settle();
+});
+
+// A synthetic frame delivered through the adapter's sink exactly as the worker's
+// postMessage would. A distinct fill proves which frame painted.
+function syntheticFrame({ seq, advances, fill }) {
+  return {
+    type: "frame", epoch: 1, seq, advances, width: 4, height: 2,
+    pixels: new Uint8Array(32).fill(fill),
+  };
+}
+
+test("a frame paints on arrival and two in one refresh coalesce to one paint (D-08)", async () => {
+  const { page, player, worker } = await openWorkerPlayer();
+  const drawn = page.draws.length;
+  // Two frames in one display frame, both after the last rAF. The first paints on
+  // arrival; the second sets the dirty flag and waits for the next rAF.
+  worker.onmessage({ data: syntheticFrame({ seq: 10, advances: 1, fill: 0x11 }) });
+  await settle();
+  assert.equal(page.draws.length, drawn + 1, "the first frame did not paint on arrival");
+  const firstPaint = page.draws.at(-1).source.put.data;
+  assert.deepEqual([...firstPaint], Array(firstPaint.length).fill(0x11),
+    "the arrival paint is not the first frame");
+  worker.onmessage({ data: syntheticFrame({ seq: 11, advances: 2, fill: 0x22 }) });
+  await settle();
+  assert.equal(page.draws.length, drawn + 1, "two frames in one refresh painted twice");
+  // The next rAF paints the deferred second frame; the tick's own advance may
+  // deliver another frame, but the paint delta is exactly one and it is the
+  // deferred frame.
+  page.tick();
+  await settle();
+  assert.equal(page.draws.length, drawn + 2, "the deferred frame did not paint at the next rAF");
+  const deferredPaint = page.draws.at(-1).source.put.data;
+  assert.deepEqual([...deferredPaint], Array(deferredPaint.length).fill(0x22),
+    "the deferred frame is not the one painted");
   player.destroy();
   await settle();
 });
