@@ -758,6 +758,30 @@ test("the release gate releases below the target (D-12)", async () => {
   assert.equal(port.sent.length, 4, "release did not run below the target");
 });
 
+test("every released chunk satisfies the protocol validator (N4)", async () => {
+  const { core, clock, runDue, nextDueAt } = openCore();
+  await init(core);
+  await load(core);
+  const port = fakePort();
+  await core.receive({ type: "attachAudio", id: 78, epoch: 1, port });
+  port.onmessage({ data: report({ fill: 4800, currentFrame: 960 }) });
+  await start(core, clock, runDue, { audio: true });
+  for (let index = 1; index <= 2; index += 1) {
+    await advance(core, clock, runDue, index * FRAME_MS, { audio: true });
+  }
+  // Release the backlog behind a below-target report.
+  port.onmessage({ data: report({ fill: 0, currentFrame: 2880 }) });
+  clock.now = nextDueAt();
+  runDue();
+  assert.ok(port.sent.length > 0, "no chunk was released");
+  // The protocol's audioRejection is the single chunk validator: every chunk the
+  // producer slices must pass it, and the chunk bound is AUDIO_CHUNK_MAX.
+  for (const entry of port.sent) {
+    assert.equal(protocol.audioRejection(entry.message.samples), null);
+    assert.ok(entry.message.samples.length <= protocol.AUDIO_CHUNK_MAX);
+  }
+});
+
 test("a frozen audio clock marks failed instead of filling (N3)", async () => {
   const { core, sent } = openCore();
   await init(core);

@@ -11,7 +11,6 @@
 // transferred audio port. The worklet's reports anchor a fill estimate that gates
 // release; a failed or closed port disables release but never stops the core.
 const PRODUCE_INTERVAL_MS = 4; // one console quantum at 60 Hz
-const RELEASE_CHUNK = 192; // ~4 ms at 48 kHz; the binding release quantum (D-11)
 const MAX_RELEASES_PER_WAKE = 4; // the catch-up bound after a stall (D-13)
 const PENDING_CAPACITY = 4096; // ~85 ms; the hard pending-buffer bound (D-13)
 const AUDIO_STALE_MS = 200; // two missed 64 ms reports (D-12, Q5)
@@ -254,9 +253,11 @@ export function createWorkerCore({
     return lastReport.fill + sentSinceReport - consumed;
   }
 
-  // Release up to four 192-sample chunks this wake. Release only below the
-  // target; release freely before the first report; never release while stale or
-  // failed. A trailing partial is sent immediately rather than held (D-11, W7).
+  // Release up to four chunks this wake. Release only below the target; release
+  // freely before the first report; never release while stale or failed. A
+  // trailing partial is sent immediately rather than held (D-11, W7). The chunk
+  // bound is the protocol's AUDIO_CHUNK_MAX, its single definition; the slice
+  // below is always 1-192 samples, so no local re-validation is needed (N4).
   function releaseChunks() {
     if (!audioPort || audioFailed || audioStale) return;
     for (let count = 0; count < MAX_RELEASES_PER_WAKE; count += 1) {
@@ -264,24 +265,12 @@ export function createWorkerCore({
       if (available <= 0) return;
       const fill = estimateFill();
       if (fill !== null && fill >= RING_TARGET) return;
-      const size = Math.min(RELEASE_CHUNK, available);
+      const size = Math.min(protocol.AUDIO_CHUNK_MAX, available);
       const chunk = pending.slice(pendingStart, pendingStart + size);
       pendingStart += size;
-      // Defense in depth: a chunk outside 1-192 is refused, never sent (N4).
-      if (audioRejection(chunk) !== null) {
-        markAudioFailed();
-        return;
-      }
       if (!sendAudio(chunk)) return;
       sentSinceReport += size;
     }
-  }
-
-  // Defense in depth: an outbound chunk must be an Int16Array of 1-192 samples
-  // (the protocol's bound). The producer's slice already satisfies it.
-  function audioRejection(samples) {
-    return samples instanceof Int16Array && samples.length >= 1 && samples.length <= RELEASE_CHUNK
-      ? null : "protocol";
   }
 
   // A report that does not advance `currentFrame` across two receipts while the
