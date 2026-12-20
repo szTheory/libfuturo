@@ -218,6 +218,7 @@ export function createPlayer(canvas, {
   // the first load, because a release folder renames every sibling by digest.
   let host = null;
   let hostPromise = null;
+  let pendingHost = null; // created but not yet ready; destroy() can terminate it
   let game = null; // the loaded cartridge's system name, or null
   const keys = new Set(); // codes of the mapped keys held on the canvas
   let picture = null; // the last frame and how it is laid out
@@ -310,6 +311,7 @@ export function createPlayer(canvas, {
         import(new URL(files?.coreProtocol ?? "core-protocol.mjs", base).href),
         import(new URL(files?.workerHost ?? "worker-host.mjs", base).href),
       ]);
+      if (destroyed) return null;
       const adapter = workerModule.createWorkerHost({
         workerUrl: new URL(files?.worker ?? "core-worker.mjs", base).href,
         protocol: coreProtocol,
@@ -324,7 +326,16 @@ export function createPlayer(canvas, {
           systems: workerSystems(),
         },
       });
+      // Record the adapter before awaiting `ready`, so a destroy() during
+      // startup can terminate the worker instead of leaking it (WR-04).
+      pendingHost = adapter;
       await adapter.ready;
+      if (destroyed) {
+        // destroy() may have run while ready was pending: do not install it.
+        adapter.terminate();
+        adapter.close();
+        return adapter;
+      }
       // The smoke reads this to prove the worker started; a page with no
       // document element is unaffected.
       const root = globalThis.document?.documentElement;
@@ -332,10 +343,19 @@ export function createPlayer(canvas, {
       return adapter;
     })();
     try {
-      host = await hostPromise;
+      const adapter = await hostPromise;
+      pendingHost = null;
+      if (!adapter) return null;
+      if (destroyed) {
+        adapter.terminate();
+        adapter.close();
+        return adapter;
+      }
+      host = adapter;
       return host;
     } catch (error) {
       hostPromise = null;
+      pendingHost = null;
       throw error;
     }
   }
@@ -1626,7 +1646,7 @@ export function createPlayer(canvas, {
       audio.context.close().catch(() => {});
       audio = null;
     }
-    const activeHost = host;
+    const activeHost = host ?? pendingHost;
     const session = save;
     // No autosave or state emit may write after this point.
     if (session) session.disabled = true;
@@ -1673,6 +1693,7 @@ export function createPlayer(canvas, {
       activeHost?.terminate();
       activeHost?.close();
       host = null;
+      pendingHost = null;
       save = null;
       cachedProvenance = null;
       game = null;

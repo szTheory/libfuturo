@@ -11,6 +11,7 @@ import {
   createSaveRecord, saveKey, sha256Hex,
 } from "../../examples/browser-player/saves.mjs";
 import { installPage, settle } from "./fake-dom.mjs";
+import { gate as pendingGate } from "./fake-glue/pending-host.mjs";
 
 const RESET = 1 << 16;
 const assetBase = new URL("fake-glue/", import.meta.url).href;
@@ -184,6 +185,36 @@ test("destroy during a load starts nothing", async () => {
   assert.deepEqual(fakeCore.loads, []);
   assert.equal(page.requests.size, 0);
   assert.equal(states.length, seen, "no state after destroy");
+});
+
+test("destroy while the first host is starting terminates it and does not install it", async () => {
+  pendingGate.created = 0;
+  pendingGate.terminated = 0;
+  pendingGate.ready = null;
+  pendingGate.release = null;
+  const page = installPage();
+  const player = createPlayer(page.canvas, {
+    assetBase,
+    files: {
+      ...hostFiles,
+      workerHost: new URL("fake-glue/pending-host.mjs", import.meta.url).href,
+    },
+    legacyIndexedDB: null,
+  });
+
+  const pending = player.load(cartridge());
+  await settle();
+  assert.equal(pendingGate.created, 1, "the host was not created");
+
+  // destroy() runs while ensureHost is still awaiting `ready`.
+  player.destroy();
+  pendingGate.release();
+  await pending;
+  await settle();
+
+  assert.equal(pendingGate.created, 1);
+  assert.equal(pendingGate.terminated, 1, "the pending host was terminated exactly once");
+  assert.equal(page.listeners(), 0);
 });
 
 test("destroy leaves nothing behind and later calls do nothing", async () => {

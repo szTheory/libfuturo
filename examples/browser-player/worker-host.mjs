@@ -280,6 +280,11 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
 
   function terminate() {
     failed = true;
+    // A caller awaiting the first `ready` must not hang once the worker is gone.
+    if (!readySettled) {
+      readySettled = true;
+      rejectReady({ ok: false, code: "stopped" });
+    }
     settlePending({ ok: false, code: "stopped" });
     tickPending = false;
     if (closedWaiter) {
