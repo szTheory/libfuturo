@@ -1983,53 +1983,55 @@ export function createPlayer(canvas, {
     // No autosave or state emit may write after this point.
     if (session) session.disabled = true;
     // D-18/D-05: stop → final exact copy (bounded at FINAL_COPY_MS) → release
-    // the lock → write → shutdown (bounded) → terminate → close, with terminate,
-    // close and the state nulling in a finally. The loss ceiling is at most one
-    // autosave interval (saveIntervalMs, default 1000 ms); the achieved bound is
-    // one completed production tick when the mirror is used and zero when the
-    // copy replies.
+    // the lock → write (bounded) → shutdown (bounded) → terminate → close, with
+    // terminate, close and the state nulling in a finally that encloses the
+    // whole chain, so a wedged store cannot keep the worker alive (WR-01). The
+    // loss ceiling is at most one autosave interval (saveIntervalMs, default
+    // 1000 ms); the achieved bound is one completed production tick when the
+    // mirror is used and zero when the copy replies.
     const finishing = (async () => {
-      let copied = null;
-      // A load in flight may already have replaced the worker's core: an exact
-      // copy would then read the new core into this session's key (CR-01).
-      // Fall back to the documented one-tick-stale mirror instead.
-      if (session && session.key && activeHost && loadPending === 0) {
-        try {
-          copied = await bounded(activeHost.copyMedia({ mode: "exact" }), FINAL_COPY_MS);
-        } catch {
-          copied = null;
-        }
-      }
-      // The lock goes before the instance is torn down; the write has its bytes.
-      releaseSaveLock();
-      // A copy that did not reply in time still commits the current mirror,
-      // documented as at most one completed production tick stale (D-05).
-      if (!copied) copied = mirrorCopy(session);
-      if (session && copied && copied.status === 0) {
-        // A flush that started before destroy may still be writing. Let it land
-        // first, so the final copy commits against the same revision instead of
-        // racing it and losing the newer payload to a conflict (WR-03).
-        if (session.write) {
-          try {
-            await session.write;
-          } catch {
-            // A failed earlier write never blocks the final one.
-          }
-        }
-        // Only a changed payload is written, exactly as a flush would decide.
-        const unchanged = session.baselineBytes instanceof Uint8Array
-          && saveRules.bytesEqual(copied.bytes, session.baselineBytes);
-        if (!unchanged) {
-          try {
-            await writeSave(copied, session);
-          } catch {
-            // A failed final write never blocks teardown.
-          }
-        }
-      }
       try {
+        let copied = null;
+        // A load in flight may already have replaced the worker's core: an
+        // exact copy would then read the new core into this session's key
+        // (CR-01). Fall back to the documented one-tick-stale mirror instead.
+        if (session && session.key && activeHost && loadPending === 0) {
+          try {
+            copied = await bounded(activeHost.copyMedia({ mode: "exact" }), FINAL_COPY_MS);
+          } catch {
+            copied = null;
+          }
+        }
+        // The lock goes before the instance is torn down; the write has its bytes.
+        releaseSaveLock();
+        // A copy that did not reply in time still commits the current mirror,
+        // documented as at most one completed production tick stale (D-05).
+        if (!copied) copied = mirrorCopy(session);
+        if (session && copied && copied.status === 0) {
+          // A flush that started before destroy may still be writing. Let it
+          // land first, so the final copy commits against the same revision
+          // instead of racing it and losing the newer payload to a conflict
+          // (WR-03). A wedged store is bounded so teardown still completes.
+          if (session.write) {
+            try {
+              await bounded(session.write, FINAL_COPY_MS);
+            } catch {
+              // A failed earlier write never blocks the final one.
+            }
+          }
+          // Only a changed payload is written, exactly as a flush would decide.
+          const unchanged = session.baselineBytes instanceof Uint8Array
+            && saveRules.bytesEqual(copied.bytes, session.baselineBytes);
+          if (!unchanged) {
+            try {
+              await bounded(writeSave(copied, session), FINAL_COPY_MS);
+            } catch {
+              // A failed final write never blocks teardown.
+            }
+          }
+        }
         // A worker that never answers shutdown must not hang teardown; the same
-        // window bounds it, and terminate and close run in the finally (D-05).
+        // window bounds it (D-05).
         if (activeHost) await bounded(activeHost.shutdown(), FINAL_COPY_MS);
       } finally {
         activeHost?.terminate();

@@ -627,6 +627,31 @@ test("destroy during a superseding load never writes the new core into the old k
     "the new core's media reached the old key");
 });
 
+test("a store write that never settles cannot keep the worker alive (WR-01)", async () => {
+  const { page, store, player } = openPlayer();
+  globalThis.fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+  await settle();
+
+  // Change the core's media and wedge the store: the flush's write never settles.
+  const changed = savedBytes(A78_EXTENT, 2);
+  globalThis.fakeCore.media = changed;
+  globalThis.fakeCore.generation = 1;
+  const started = [];
+  store.write = (_key, record) => {
+    started.push(record);
+    return new Promise(() => {});
+  };
+  void player.flushSave().catch(() => {});
+  assert.equal(await until(() => started.length === 1), true,
+    "the flush write never started");
+
+  player.destroy();
+  assert.equal(await until(() => lastWorker.terminations === 1, { timeout: 4000 }), true,
+    "a wedged store prevented terminate");
+  assert.equal(page.contexts[0].state, "closed", "the audio context was not closed");
+});
+
 // The host-level cases drive the worker factory directly: the adapter always
 // posts `advances: 0`, so only the factory's own host state can refuse an import
 // after play has started.
