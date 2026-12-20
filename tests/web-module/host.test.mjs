@@ -299,6 +299,28 @@ test("at 30 Hz a six-frame reset hold is exactly six advances", async () => {
   host.close();
 });
 
+test("a catch-up tick spends the reset hold per advance, not per refresh", async () => {
+  const { host, events, fake } = openHost();
+  await load(host);
+  // Warm the pacer so the next refresh is a deterministic four-advance catch-up.
+  tick(host, 0, 0, false);
+  assert.equal(fake.frames.length, 1);
+
+  // The tick owes four advances but only two hold frames remain: Reset must
+  // reach exactly the first two advances, not all four (WR-01).
+  host.tick({
+    nowMs: 4 * FRAME_MS,
+    buttons: 0,
+    audio: false,
+    reset: { bits: RESET_BIT, frames: 2 },
+  });
+  assert.equal(framesOf(events).at(-1).advances, 5, "one warm advance plus four");
+  const tail = fake.frames.slice(1);
+  assert.equal(tail.length, 4);
+  assert.deepEqual(tail.map(bits => (bits & RESET_BIT) !== 0), [true, true, false, false]);
+  host.close();
+});
+
 test("importMedia succeeds before the first advance and refuses after it", async () => {
   const { host, events, fake } = openHost();
   await load(host);

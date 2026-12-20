@@ -145,6 +145,44 @@ test("flushSave copies before it resolves, as the golden records", async () => {
   assert.equal(copiedByResolve, golden.flush.copiedByResolve);
 });
 
+test("a 7800 Reset hold is spent per advance across a catch-up tick", async () => {
+  const page = installPage();
+  const player = createPlayer(page.canvas, {
+    assetBase,
+    files: HOST_FILES,
+    saveStore: makeStore(),
+    saveLock: makeLock().request,
+    legacyIndexedDB: null,
+    saveIntervalMs: 100000,
+  });
+  await player.load(cartridge());
+  await settle();
+  const fake = globalThis.fakeCore;
+  const resetBit = SYSTEMS.a78.resetBits;
+  const resetAdvances = () => fake.frames.filter(bits => (bits & resetBit) !== 0).length;
+
+  // Warm the pacer: the first refresh is one advance.
+  page.tick(FRAME_MS);
+  assert.equal(fake.frames.length, 1);
+
+  // reset() holds the switch for six advances. A four-advance catch-up spends
+  // four of them, leaving two.
+  await player.reset();
+  page.tick(4 * FRAME_MS);
+  assert.equal(fake.frames.length, 5);
+  assert.equal(resetAdvances(), 4, "the first catch-up spends four hold frames");
+
+  // The next tick also owes four advances, but only two hold frames remain, so
+  // Reset reaches exactly two advances, not all four (WR-01).
+  const before = fake.frames.length;
+  page.tick(4 * FRAME_MS);
+  const tail = fake.frames.slice(before);
+  assert.equal(tail.length, 4);
+  assert.deepEqual(tail.map(bits => (bits & resetBit) !== 0), [true, true, false, false]);
+  assert.equal(resetAdvances(), 6, "the hold is six advances, not eight");
+  player.destroy();
+});
+
 test("mirror and exact copies are equal in Phase 19 (staleness 0)", async () => {
   // The same button script the player sent, captured by the shared runner.
   const run = await runPlayerGolden({ files: HOST_FILES });

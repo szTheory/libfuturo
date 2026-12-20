@@ -548,8 +548,13 @@ export function createPlayer(canvas, {
     const sinkReady = Boolean(audio?.node && audio.context.state === "running");
     host?.tick({
       nowMs: now,
-      buttons: input | consoleBits | (resetFrames > 0 ? SYSTEMS[game].resetBits : 0),
+      buttons: input | consoleBits,
       audio: sinkReady,
+      // The 7800 Reset hold is spent per advance, not per refresh, so a
+      // catch-up tick asserts it only for the frames still owed (WR-01).
+      reset: game === "a78" && resetFrames > 0
+        ? { bits: SYSTEMS[game].resetBits, frames: resetFrames }
+        : undefined,
     });
     // A stopped event ran fail() inside the tick; do not draw or reschedule.
     if (state !== "playing") return;

@@ -175,7 +175,10 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     return { ok: true, epoch, system: descriptor.name, geometry, fps, provenance: readProvenance() };
   }
 
-  function tick({ nowMs, buttons, audio } = {}) {
+  // `reset` is the player's remaining console-switch hold: the first `frames`
+  // advances in this tick carry `bits`, the rest do not. Without it, `buttons`
+  // is forwarded unchanged, so every other bit still reaches every advance.
+  function tick({ nowMs, buttons, audio, reset } = {}) {
     if (closed || !core) return;
     // A tick after stop() starts fresh: the pacer was reset, so this is one frame.
     running = true;
@@ -186,9 +189,14 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
       return;
     }
     if (frames <= 0) return;
+    const heldBits = reset && Number.isInteger(reset.bits) ? reset.bits : 0;
+    const heldFrames = reset && Number.isInteger(reset.frames) ? reset.frames : 0;
     try {
       for (let index = 0; index < frames; index += 1) {
-        const samples = core._lfweb_advance(buttons);
+        // The hold is spent per advance, so a catch-up tick cannot hold the
+        // switch down for every advance it owes (WR-01).
+        const held = index < heldFrames ? heldBits : 0;
+        const samples = core._lfweb_advance(buttons | held);
         if (samples < 0) throw new Error("halted");
         // A silent frame still counts as an advance for the import guard.
         advances += 1;
