@@ -211,7 +211,11 @@ test("a tick trap emits stopped, drops the core and leaves destroy to close()", 
   await load(host);
   fake.trap = "advance";
   tick(host, 0, 0, false);
-  assert.equal(events.filter(event => event.type === "stopped").length, 1);
+  const stopped = events.filter(event => event.type === "stopped");
+  assert.equal(stopped.length, 1);
+  // The host's own validator must accept the event it emits (WR-02).
+  assert.equal(protocol.isValidEvent(stopped[0]), true, JSON.stringify(stopped[0]));
+  assert.equal(Number.isInteger(stopped[0].seq), true);
   assert.equal(fake.destroyed, 0, "a trap never calls _lfweb_destroy");
   assert.equal(fake.created, 1);
 

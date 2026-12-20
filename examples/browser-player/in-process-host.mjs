@@ -222,7 +222,9 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     } catch {
       // Never call _lfweb_destroy on a trap: only close() does.
       discardCore();
-      emit({ type: "stopped", epoch, reason: "stopped" });
+      // Every event, including an unsolicited stop, carries epoch and seq so
+      // the host's own isValidEvent accepts it (WR-02).
+      emit({ type: "stopped", epoch, seq: (seq += 1), reason: "stopped" });
     }
   }
 
