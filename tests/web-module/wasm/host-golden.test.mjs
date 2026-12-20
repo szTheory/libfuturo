@@ -12,6 +12,7 @@ import { MessageChannel } from "node:worker_threads";
 
 import * as protocol from "../../../examples/browser-player/core-protocol.mjs";
 import { createWorkerCore } from "../../../examples/browser-player/core-worker.mjs";
+import { AudioRing } from "../../../examples/browser-player/audio-worklet.mjs";
 import * as hostModule from "../../../examples/browser-player/in-process-host.mjs";
 import { createInProcessHost } from "../../../examples/browser-player/in-process-host.mjs";
 import * as pacing from "../../../examples/browser-player/pacing.mjs";
@@ -32,6 +33,9 @@ const PACING_URL = "test:pacing";
 const HOST_URL = "test:host";
 const TICKS = 60;
 const FRAME_MS = 1000 / 60;
+const AUDIO_RATE = 48000;
+const QUANTUM = 128; // one AudioWorklet process() block
+const REPORT_QUANTA = 24; // audio-worklet.mjs reports every 24 quanta (~64 ms)
 
 // The same fixed 60-entry button script the capture drove.
 const BUTTONS = Array.from({ length: TICKS }, (_unused, index) =>
@@ -311,11 +315,39 @@ async function runWorkerLeg(name, leg, fixtures) {
 
   // Attach a real MessageChannel port: the worker is the sole sender of audio
   // on it, and the test collects every pushed chunk into one flat sample stream.
+  // The entangled end plays the worklet: it feeds the shipped AudioRing and
+  // reports on the real 24-quanta cadence, so the worker's release gate sees a
+  // fill baseline instead of treating a silent port as a dead worklet (WR-03).
+  const ring = new AudioRing();
+  const quantum = new Float32Array(QUANTUM);
+  let quanta = 0; // fractional quanta of audio processed, like the worklet
+  let pulled = 0; // samples the simulated worklet has consumed
+  let reportedAt = 0;
   const { port1, port2 } = new MessageChannel();
   port2.on("message", data => {
-    if (data && data.samples instanceof Int16Array) audio.push(Buffer.from(data.samples));
+    if (data && data.samples instanceof Int16Array) {
+      audio.push(Buffer.from(data.samples));
+      ring.push(data.samples);
+    }
   });
   port2.start();
+  // One 128-sample process() block: pull the ring and post a report every 24
+  // quanta, exactly as audio-worklet.mjs does. `currentFrame` is the consumed
+  // sample count, which advances every report (a frozen clock marks failed).
+  const processAudio = ms => {
+    quanta += (ms * AUDIO_RATE) / 1000 / QUANTUM;
+    while (quanta >= 1) {
+      quanta -= 1;
+      ring.pull(quantum);
+      pulled += QUANTUM;
+      if (pulled - reportedAt >= REPORT_QUANTA * QUANTUM) {
+        reportedAt = pulled;
+        port2.postMessage({
+          ...ring.report(), currentFrame: pulled, sampleRate: AUDIO_RATE, at: Date.now(),
+        });
+      }
+    }
+  };
   const attachId = 900;
   await core.receive({ type: "attachAudio", id: attachId, epoch: reply.epoch, port: port1 });
   const attached = sent.find(message => message.type === "audioAttached" && message.id === attachId);
@@ -337,6 +369,10 @@ async function runWorkerLeg(name, leg, fixtures) {
       type: "input", epoch: reply.epoch, buttons: BUTTONS[tick], audio: true,
     });
     runDue();
+    processAudio(FRAME_MS);
+    // The port crosses macrotasks: let the pushed chunks reach the simulated
+    // worklet and its reports reach the worker before the next tick.
+    await new Promise(resolve => setImmediate(resolve));
   }
   state.recording = false;
 
