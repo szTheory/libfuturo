@@ -584,8 +584,16 @@ async function runGate(options) {
     await writeRecord(join(latest, "gate.json"), evidence);
     await writeRecord(join(dir, "summary.json"), summary);
     await writeRecord(join(latest, "summary.json"), summary);
-    if (keyPicture !== undefined && keyPicture !== null) {
-      await writeRecord(join(latest, "key-picture.json"), keyPicture);
+    if (options.keyPicture) {
+      // Always replace `latest/`: a requested capture that produced no result
+      // must not leave a previous run's key-picture block in place.
+      const latestKeyPicture = keyPicture ?? rawKeyPicture ?? {
+        rate: 60, seed: RATE_SEEDS[2], n: 0, median: 0, p95: 0,
+        baseline: { median: 58.4, p95: 75.0 },
+        comparison: compareKeyPicture(null),
+        noResult: "the key-picture capture produced no result",
+      };
+      await writeRecord(join(latest, "key-picture.json"), latestKeyPicture);
     }
     if (options.jsonPath) await writeRecord(options.jsonPath, evidence);
 
