@@ -105,6 +105,9 @@ for (const [name, leave, back] of [
     const { page, last } = await playing();
     const flushed = flushes(page);
     const frames = fakeCore.frames.length;
+    // Samples the ring has received so far; the resume must add the 24 ms
+    // target within 100 ms of simulated time (D-07, P7).
+    const receivedBefore = last().ring?.received ?? 0;
     const mark = calls.length;
     leave(page);
     // The within-one-frame proof (D-06, P6): the rAF loop is cancelled
@@ -122,13 +125,33 @@ for (const [name, leave, back] of [
     assert.deepEqual(page.contexts[0].options, { sampleRate: 48000, latencyHint: "interactive" });
     assert.ok(flushes(page) > flushed, "queued sound was dropped");
 
+    // The 60 s jump is deliberate: a resume that caught up would advance
+    // hundreds of frames, so one frame proves the pacer reset (D-07).
     page.now += 60000;
     back(page);
     await settle();
     assert.equal(last().state, "playing");
     assert.equal(page.contexts[0].state, "running");
     page.tick();
+    await settle();
     assert.equal(fakeCore.frames.length, frames + 1, "one frame, not a burst");
+    assert.ok(last().ring.received > receivedBefore,
+      "the ring received nothing on the first wake");
+    // Six refreshes at 1000/60 ms is 100 ms of simulated time. The pacer's reset
+    // starts half a frame ahead, so each refresh owes exactly one console frame:
+    // the exact count is the no-burst proof (D-07).
+    for (let index = 0; index < 5; index += 1) page.tick();
+    await settle();
+    assert.equal(fakeCore.frames.length, frames + 6, "each later refresh owes one frame");
+    // 1152 samples is the 24 ms ring target (RING_TARGET), so the ring has
+    // received enough to prime well inside the bound. Player-level underruns are
+    // not claimed here: the fake adapter hard-codes underruns: 0, so asserting
+    // zero would be a tautology. The no-counted-underrun primitive is proven by
+    // audio-ring.test.mjs (a flush resets fill and prime without counting) and by
+    // the AudioRing case in plan 23-03.
+    assert.ok(last().ring.received - receivedBefore >= 1152,
+      "the ring did not receive the 24 ms target within 100 ms");
+    assert.equal(last().state, "playing");
   });
 
   test(`${name} leaves a game the player paused paused`, async () => {
