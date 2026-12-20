@@ -15,6 +15,7 @@ import { createInProcessHost } from "../../examples/browser-player/in-process-ho
 import { SYSTEMS, createPlayer } from "../../examples/browser-player/libfuturo-player.mjs";
 import * as pacing from "../../examples/browser-player/pacing.mjs";
 import { installPage, settle } from "./fake-dom.mjs";
+import { lastAdapter, lastWorker } from "./fake-glue/worker-bridge.mjs";
 
 const FAKE_GLUE = new URL("./fake-glue/", import.meta.url).href;
 const SHIPPED = new URL("../../examples/browser-player/", import.meta.url).href;
@@ -69,7 +70,7 @@ function makeStore() {
 
 // The player through the real adapter (worker-bridge.mjs) and the real worker
 // factory, with a deterministic store and lock.
-function openPlayer() {
+function openPlayer({ saveLock = async () => ({ release() {} }) } = {}) {
   const page = installPage();
   const store = makeStore();
   const player = createPlayer(page.canvas, {
@@ -82,7 +83,7 @@ function openPlayer() {
       workerHost: "worker-bridge.mjs",
     },
     saveStore: store,
-    saveLock: async () => ({ release() {} }),
+    saveLock,
     legacyIndexedDB: null,
     saveIntervalMs: 100000,
   });
@@ -281,4 +282,85 @@ test("an oversized import returns limit before the core is asked to import", asy
   assert.equal(globalThis.fakeCore.imports.length, 0, "an oversized import allocated and imported");
 
   await core.receive({ type: "shutdown" });
+});
+
+// N6/P8: one recording across the real adapter and worker factory proves the
+// destroy chain stop -> exact copy -> lock release -> shutdown -> terminate ->
+// close. A lock released before the copy, or a shutdown before the lock, would
+// put the events out of order.
+test("destroy records stop, the exact copy, the lock, shutdown, terminate and close in order", async () => {
+  const order = [];
+  const lock = { release() { order.push("lock_release"); } };
+  const page = installPage();
+  const store = makeStore();
+  const player = createPlayer(page.canvas, {
+    assetBase: FAKE_GLUE,
+    files: {
+      saveRules: new URL("saves.mjs", SHIPPED).href,
+      coreProtocol: new URL("core-protocol.mjs", SHIPPED).href,
+      pacing: new URL("pacing.mjs", SHIPPED).href,
+      host: new URL("in-process-host.mjs", SHIPPED).href,
+      workerHost: "worker-bridge.mjs",
+    },
+    saveStore: store,
+    saveLock: async () => lock,
+    legacyIndexedDB: null,
+    saveIntervalMs: 100000,
+  });
+  globalThis.fakeCore.media = savedBytes(A78_EXTENT, 1);
+  await player.load(cartridge());
+  await settle();
+
+  const worker = lastWorker;
+  const adapter = lastAdapter;
+  assert.ok(worker && adapter, "the player did not build the worker bridge");
+
+  let copyId = null;
+  const post = worker.postMessage;
+  worker.postMessage = (message, transfer) => {
+    order.push(`post:${message.type}`);
+    if (message.type === "copyMedia") copyId = message.id;
+    return post(message, transfer);
+  };
+  const onmessage = worker.onmessage;
+  worker.onmessage = event => {
+    if (copyId !== null && event.data?.id === copyId) order.push("copy_reply");
+    return onmessage(event);
+  };
+  let finished;
+  const finishedPromise = new Promise(resolve => { finished = resolve; });
+  const terminate = worker.terminate;
+  worker.terminate = () => {
+    order.push("terminate");
+    terminate();
+    finished();
+  };
+  const close = adapter.close;
+  adapter.close = () => {
+    order.push("close");
+    return close();
+  };
+
+  player.destroy();
+  await finishedPromise;
+  await settle();
+
+  const index = name => order.indexOf(name);
+  for (const name of ["post:stop", "post:copyMedia", "copy_reply", "lock_release",
+    "post:shutdown", "terminate", "close"]) {
+    assert.ok(index(name) >= 0, `missing ${name}: ${order.join(", ")}`);
+  }
+  assert.ok(index("post:stop") < index("post:copyMedia"), order.join(", "));
+  assert.ok(index("post:copyMedia") < index("copy_reply"),
+    `the lock could be released before the copy reply: ${order.join(", ")}`);
+  assert.ok(index("copy_reply") < index("lock_release"),
+    `the lock was not released after the exact copy: ${order.join(", ")}`);
+  assert.ok(index("lock_release") < index("post:shutdown"),
+    `shutdown posted before the lock was released: ${order.join(", ")}`);
+  assert.ok(index("post:shutdown") < index("terminate"), order.join(", "));
+  assert.ok(index("terminate") < index("close"), order.join(", "));
+  assert.equal(worker.terminations, 1, "terminate was not called exactly once");
+  const afterTerminate = order.slice(index("terminate") + 1);
+  assert.deepEqual(afterTerminate.filter(entry => entry.startsWith("post:")), [],
+    `a message was posted after terminate: ${afterTerminate.join(", ")}`);
 });
