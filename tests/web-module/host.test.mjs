@@ -394,6 +394,76 @@ test("copyMedia maps bridge statuses to codes", async () => {
   }
 });
 
+test("a successful load reply carries the initial media snapshot", async () => {
+  // No battery: the snapshot is the unsupported reply, and no tick re-copies.
+  const { host, events } = openHost();
+  const unsupported = await load(host);
+  assert.equal(unsupported.ok, true);
+  assert.equal(unsupported.media.ok, false);
+  assert.equal(unsupported.media.status, 2);
+  assert.equal(unsupported.media.code, "unsupported");
+  assert.equal(unsupported.media.epoch, unsupported.epoch);
+  tick(host, 0, 0, false);
+  assert.equal(events.filter(event => event.type === "media").length, 0);
+  host.close();
+
+  // A 34816-byte span: the snapshot is taken after insert at generation 0.
+  const { host: host2, fake: fake2 } = openHost();
+  fake2.media = Uint8Array.from({ length: 34816 }, (_unused, index) => index & 0xff);
+  const reply = await load(host2);
+  assert.equal(reply.media.ok, true);
+  assert.equal(reply.media.status, 0);
+  assert.equal(reply.media.extent, 34816);
+  assert.equal(reply.media.identity, "muhtari-battery-v1");
+  assert.equal(reply.media.generation, 0);
+  assert.equal(reply.media.epoch, reply.epoch);
+  assert.deepEqual(reply.media.bytes, fake2.media, "the snapshot matches the live media");
+  host2.close();
+});
+
+test("a tick after a media generation change emits one media event after the frame", async () => {
+  const { host, events, fake } = openHost();
+  fake.media = Uint8Array.from({ length: 34816 }, (_unused, index) => index & 0xff);
+  await load(host);
+  // The game writes the battery: a new generation and new bytes.
+  fake.generation = 1;
+  fake.media = Uint8Array.from({ length: 34816 }, (_unused, index) => (index + 1) & 0xff);
+  tick(host, 0, 0, false);
+
+  assert.deepEqual(events.map(event => event.type), ["frame", "media"],
+    "the event order inside a tick is audio, frame, media");
+  const [media] = events.filter(event => event.type === "media");
+  assert.equal(protocol.isValidEvent(media), true, JSON.stringify(media));
+  assert.equal(media.generation, 1);
+  assert.equal(media.extent, 34816);
+  assert.equal(media.identity, "muhtari-battery-v1");
+  assert.ok(media.bytes instanceof Uint8Array, "the event carries a copied typed array");
+  assert.deepEqual(media.bytes, fake.media);
+
+  // No further change: the next tick emits no media event.
+  tick(host, FRAME_MS, 0, false);
+  assert.equal(events.filter(event => event.type === "media").length, 1);
+  host.close();
+});
+
+test("an oversized media import is refused with limit before it reaches the core", async () => {
+  const { host, fake } = openHost();
+  const cap = protocol.MEDIA_MAX_BYTES.a78;
+  await load(host, cartridge(), { system: descriptor({ mediaMaxBytes: cap }) });
+
+  const over = host.importMedia(new Uint8Array(cap + 1));
+  assert.equal(over.ok, false);
+  assert.equal(over.code, "limit");
+  assert.equal(typeof over.epoch, "number");
+  assert.deepEqual(fake.imports, [], "the oversized payload never reached the core");
+  assert.ok(!fake.events.includes("media_import"), "the cap is checked before _malloc");
+
+  const at = host.importMedia(new Uint8Array(cap));
+  assert.equal(at.ok, true);
+  assert.equal(fake.imports.length, 1, "a payload at the cap imports");
+  host.close();
+});
+
 test("an oversized load is refused with limit before a module is created", async () => {
   const { host, fake } = openHost();
   const reply = await host.load(new Uint8Array(SYSTEMS.a78.maxBytes + 1), {

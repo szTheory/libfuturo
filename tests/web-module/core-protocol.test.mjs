@@ -30,18 +30,25 @@ const wellFormedEvents = {
   audio: { type: "audio", epoch: 1, seq: 2, samples: new Int16Array(800) },
   error: { type: "error", epoch: 1, seq: 3, code: "failed" },
   stopped: { type: "stopped", epoch: 1, seq: 4, reason: "stopped" },
+  media: {
+    type: "media", epoch: 1, seq: 5, bytes: new Uint8Array(4),
+    extent: protocol.MEDIA_MAX_BYTES.a78, identity: "muhtari-battery-v1", generation: 0,
+  },
 };
 
 test("the vocabulary is exactly the D-03 and D-09 sets", () => {
-  assert.equal(typeof protocol.PROTOCOL_VERSION, "string");
-  assert.ok(protocol.PROTOCOL_VERSION.length > 0);
+  assert.equal(protocol.PROTOCOL_VERSION, "libfuturo-host-v2");
   assert.deepEqual([...protocol.COMMAND_TYPES],
     ["load", "tick", "copyMedia", "importMedia", "stop", "close"]);
-  assert.deepEqual([...protocol.EVENT_TYPES], ["frame", "audio", "error", "stopped"]);
+  assert.deepEqual([...protocol.EVENT_TYPES], ["frame", "audio", "error", "stopped", "media"]);
+  assert.deepEqual([...protocol.WORKER_MESSAGE_TYPES],
+    ["init", "ready", "tickDone", "release", "shutdown", "closed"]);
   assert.deepEqual([...protocol.ERROR_CODES],
     ["unsupported", "limit", "failed", "refused", "stopped", "protocol"]);
   assert.equal(protocol.MAX_BYTES.a78, 1048704);
   assert.equal(protocol.MAX_BYTES.nes, 64 * 1024 * 1024);
+  assert.equal(protocol.MEDIA_MAX_BYTES.a78, 34816);
+  assert.equal(protocol.MEDIA_MAX_BYTES.nes, 8192);
 });
 
 test("every well-formed command and event is accepted", () => {
@@ -111,6 +118,58 @@ test("an import after a positive advance is refused", () => {
   // The host's counter wins when supplied, so a silent frame still refuses.
   assert.equal(protocol.commandRejection(wellFormedCommands.importMedia, { advances: 1 }), "refused");
   assert.equal(protocol.commandRejection(wellFormedCommands.importMedia, { advances: 0 }), null);
+});
+
+test("the worker lifecycle messages validate all six shapes", () => {
+  const wellFormed = {
+    init: {
+      type: "init", protocolVersion: protocol.PROTOCOL_VERSION,
+      protocolUrl: "core-protocol.abc.mjs", pacingUrl: "pacing.abc.mjs",
+      hostUrl: "in-process-host.abc.mjs", assetBase: "http://127.0.0.1/",
+      systems: { a78: { module: "a78.abc.mjs", wasm: "a78.abc.wasm" } },
+    },
+    ready: { type: "ready", protocolVersion: protocol.PROTOCOL_VERSION, ok: true },
+    tickDone: { type: "tickDone", epoch: 1, seq: 3, advances: 2, frames: 2, skipped: 0 },
+    release: { type: "release", buffer: new ArrayBuffer(8) },
+    shutdown: { type: "shutdown" },
+    closed: { type: "closed" },
+  };
+  for (const message of Object.values(wellFormed)) {
+    assert.equal(protocol.isValidWorkerMessage(message), true, message.type);
+    // The lifecycle vocabulary is not the host command or event vocabulary.
+    assert.equal(protocol.isKnownCommand(message.type), false, message.type);
+    assert.equal(protocol.isKnownEvent(message.type), false, message.type);
+  }
+  // A failed init reply carries the protocol code; the acknowledgement carries seq.
+  assert.equal(protocol.isValidWorkerMessage({
+    type: "ready", protocolVersion: protocol.PROTOCOL_VERSION, ok: false, code: "protocol",
+  }), true);
+  assert.equal(Number.isInteger(wellFormed.tickDone.seq), true);
+
+  // Rejected: a tickDone missing a counter, an unknown type, a bad release payload.
+  assert.equal(protocol.isValidWorkerMessage({
+    type: "tickDone", epoch: 1, seq: 3, advances: 2, frames: 2,
+  }), false);
+  assert.equal(protocol.isValidWorkerMessage({ type: "nope" }), false);
+  assert.equal(protocol.isValidWorkerMessage({ type: "release", buffer: new Uint8Array(4) }), false);
+  assert.equal(protocol.isValidWorkerMessage({ type: "init", protocolVersion: 1 }), false);
+  assert.equal(protocol.isValidWorkerMessage(null), false);
+});
+
+test("an importMedia over the media cap is refused before the advance check", () => {
+  const cap = protocol.MEDIA_MAX_BYTES.a78;
+  const at = { ...wellFormedCommands.importMedia, bytes: new Uint8Array(cap) };
+  const over = { ...wellFormedCommands.importMedia, bytes: new Uint8Array(cap + 1) };
+  assert.equal(protocol.commandRejection(at, { mediaMaxBytes: cap }), null);
+  assert.equal(protocol.commandRejection(over, { mediaMaxBytes: cap }), "limit");
+  assert.equal(protocol.isValidCommand(at, { mediaMaxBytes: cap }), true);
+  assert.equal(protocol.isValidCommand(over, { mediaMaxBytes: cap }), false);
+  // Without the option the cap is not applied and the five controls are unchanged.
+  assert.equal(protocol.commandRejection(over), null);
+  assert.equal(protocol.isValidCommand(over), true);
+  // The cap is checked before the advance rule: an oversized post-advance import
+  // reports limit, not refused.
+  assert.equal(protocol.commandRejection(over, { mediaMaxBytes: cap, advances: 1 }), "limit");
 });
 
 test("an unknown message type is refused as protocol", () => {

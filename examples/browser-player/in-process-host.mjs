@@ -17,6 +17,11 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
   let width = 0;
   let height = 0;
   let closed = false;
+  // The last media generation this host published to its caller (D-17). The
+  // player mirrors media bytes; a generation change is the only copy trigger.
+  let publishedMediaGeneration = null;
+  // The accepted descriptor's media import cap, or null when it declared none.
+  let mediaMaxBytes = null;
   // One module instance per system; a failed load forgets only that system.
   const corePromises = new Map();
 
@@ -82,6 +87,11 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     } catch {
       return null;
     }
+  }
+
+  // The core's media generation, or null when the bridge has no getter.
+  function mediaGeneration() {
+    return bridgeNumber("_lfweb_media_generation");
   }
 
   // Recorded with every save; never compared as a compatibility gate.
@@ -163,6 +173,8 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
 
     loadedName = descriptor.name;
     advances = 0;
+    // The import cap comes from the descriptor; a load without one is unbounded.
+    mediaMaxBytes = Number.isInteger(descriptor.mediaMaxBytes) ? descriptor.mediaMaxBytes : null;
     pacer = createPacer({ fpsNum: module._lfweb_fps_num(), fpsDen: module._lfweb_fps_den() });
     width = module._lfweb_width();
     height = module._lfweb_height();
@@ -172,7 +184,14 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     const fps = { num: module._lfweb_fps_num(), den: module._lfweb_fps_den() };
     // D-08: assign the epoch only once this attempt has installed its core.
     epoch += 1;
-    return { ok: true, epoch, system: descriptor.name, geometry, fps, provenance: readProvenance() };
+    // D-17: one media snapshot after insert, so the caller's save decision does
+    // not need a second round trip. The copy owns its bytes.
+    const media = copyMedia();
+    publishedMediaGeneration = mediaGeneration();
+    return {
+      ok: true, epoch, system: descriptor.name, geometry, fps,
+      provenance: readProvenance(), media,
+    };
   }
 
   // `reset` is the player's remaining console-switch hold: the first `frames`
@@ -218,6 +237,25 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
         // Borrowed until the handler returns; the player copies it (D-07).
         pixels: core.HEAPU8.subarray(start, start + width * height * 4),
       });
+      // D-17: after the frame, publish one media event when the generation moved.
+      // The event order inside a tick is audio, then frame, then media. A copy
+      // the core refuses (unsupported media) emits nothing.
+      const generation = mediaGeneration();
+      if (generation !== null && generation !== publishedMediaGeneration) {
+        const copied = copyMedia();
+        if (copied.ok) {
+          emit({
+            type: "media",
+            epoch,
+            seq: (seq += 1),
+            bytes: copied.bytes,
+            extent: copied.extent,
+            identity: copied.identity,
+            generation: copied.generation,
+          });
+          publishedMediaGeneration = copied.generation;
+        }
+      }
     } catch {
       // Never call _lfweb_destroy on a trap: only close() does.
       discardCore();
@@ -257,6 +295,18 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
       return { ok: false, status: 1, code: "failed", epoch };
     }
     const generation = core._lfweb_media_generation();
+    // D-10: the cap is enforced here too, before _malloc, so the worker boundary
+    // never allocates for an oversized payload even if the validator is bypassed.
+    if (mediaMaxBytes !== null && bytes.length > mediaMaxBytes) {
+      return {
+        ok: false,
+        status: 1,
+        generation,
+        code: "limit",
+        detail: "the save is too large",
+        epoch,
+      };
+    }
     if (!protocol.canImportMedia(advances)) {
       return {
         ok: false,
@@ -302,6 +352,8 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     epoch += 1;
     loadedName = null;
     pacer = null;
+    publishedMediaGeneration = null;
+    mediaMaxBytes = null;
   }
 
   return { load, tick, copyMedia, importMedia, stop, close };
