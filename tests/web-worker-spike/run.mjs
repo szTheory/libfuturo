@@ -3,8 +3,11 @@
 // headlessly and writes one machine-readable record; `--probes` answers the
 // port-transfer and Emscripten-glue questions; `--plan` prints the six-rate
 // matrix without opening a window; `--gate` runs the six-rate headed matrix and
-// writes the gate evidence; `--key-smoke` proves headlessly that an arrow key
-// changes the canvas. The six-rate gate is one phase-gate run, never per commit.
+// writes the gate evidence; `--soak [SECONDS]` runs one headed 60 Hz schedule of
+// arbitrary length (default 300 s) through the same measurement path, so the
+// gate instrument's robustness over a long single run is observable; `--key-smoke`
+// proves headlessly that an arrow key changes the canvas. The six-rate gate is
+// one phase-gate run, never per commit.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -20,7 +23,8 @@ import {
 } from "../web-module/pacing-sim.mjs";
 import { createSpikeServer } from "./server.mjs";
 import {
-  compareKeyPicture, evaluateRate, evidenceShape, modelDeliveryMs, summarizeRate, tailStats,
+  compareKeyPicture, evaluateRate, evaluateSoak, evidenceShape, modelDeliveryMs, summarizeRate,
+  tailStats,
 } from "./spike-helpers.mjs";
 
 const SPIKE_ROOT = fileURLToPath(new URL(".", import.meta.url));
@@ -42,12 +46,13 @@ const LIMITS = "One 60 s headed run per rate, each with a distinct seed from RAT
   + "core. One machine; the absolute picture-to-sound calibration is Phase 24 (LAT-05).";
 
 const USAGE = "usage: node tests/web-worker-spike/run.mjs "
-  + "(--wiring | --probes | --gate [--key-picture] | --key-smoke | --plan) [--json PATH]";
+  + "(--wiring | --probes | --gate [--key-picture] | --key-smoke | --plan | --soak [SECONDS]) "
+  + "[--json PATH]";
 
 export function parseSpikeArgs(argv) {
   const options = {
     wiring: false, probes: false, gate: false, keyPicture: false, plan: false, keySmoke: false,
-    jsonPath: undefined,
+    soak: undefined, jsonPath: undefined,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
@@ -57,7 +62,20 @@ export function parseSpikeArgs(argv) {
     else if (flag === "--key-picture") options.keyPicture = true;
     else if (flag === "--plan") options.plan = true;
     else if (flag === "--key-smoke") options.keySmoke = true;
-    else if (flag === "--json") {
+    else if (flag === "--soak") {
+      if (options.soak !== undefined) throw new Error("--soak was given more than once");
+      const value = argv[index + 1];
+      if (value === undefined || value.startsWith("--")) {
+        // The flag with no value means the documented default soak length.
+        options.soak = 300;
+      } else {
+        if (!/^\d+$/.test(value) || Number(value) <= 0) {
+          throw new Error(`--soak needs a positive integer number of seconds, got ${JSON.stringify(value)}`);
+        }
+        options.soak = Number(value);
+        index += 1;
+      }
+    } else if (flag === "--json") {
       if (options.jsonPath !== undefined) throw new Error("--json was given more than once");
       const value = argv[index + 1];
       if (value === undefined || value.startsWith("--")) throw new Error("--json needs a path");
@@ -70,6 +88,12 @@ export function parseSpikeArgs(argv) {
   if (options.gate && options.plan) throw new Error("--gate and --plan cannot be combined");
   if (options.gate && (options.wiring || options.probes || options.keySmoke)) {
     throw new Error("--gate cannot be combined with --wiring, --probes or --key-smoke");
+  }
+  if (options.soak !== undefined
+    && (options.gate || options.plan || options.wiring
+      || options.probes || options.keySmoke || options.keyPicture)) {
+    throw new Error("--soak cannot be combined with --gate, --plan, --wiring, "
+      + "--probes, --key-smoke or --key-picture");
   }
   if (options.keyPicture && !options.gate) throw new Error("--key-picture needs --gate");
   return options;
@@ -344,6 +368,56 @@ function stamp() {
   return new Date().toISOString().replace(/:/g, "-").replace(/\..*$/, "");
 }
 
+// One headed rate run: set the schedule, navigate behind a per-run token
+// barrier, wait for the worker's stop/flush, then summarize, model-cross-check
+// and evaluate. The six-rate gate and the single-rate soak both call this, so
+// the measurement logic (navigation barrier, READ_SPIKE, summarizeRate,
+// evaluateRate, model) is shared rather than copied.
+async function measureRate({ page, url, setSchedule, rate, seed, seconds, runId }) {
+  setSchedule({
+    runId, rate, seed, seconds, stopAfterSeconds: seconds,
+    times: timestamps(rate, seconds, { seed }),
+  });
+  await page.send("Page.navigate", { url });
+  await page.send("Page.bringToFront");
+  await waitFor(
+    () => page.evaluate(`Boolean(window.__spike && window.__spike.ready &&
+      window.__spike.runId === ${JSON.stringify(runId)})`),
+    `the ${rate} Hz page`, 30000);
+  const visible = await page.evaluate("document.visibilityState");
+  // Allow the 2 s warm-up and the stop/flush after a run of any length; the
+  // gate's 60 s run keeps its 90 s bound.
+  await waitFor(
+    () => page.evaluate(`Boolean(window.__spike &&
+      window.__spike.runId === ${JSON.stringify(runId)} && window.__spike.done)`),
+    `the ${rate} Hz run`, Math.max(90000, (seconds + 30) * 1000));
+  const run = await page.evaluate(READ_SPIKE);
+  if (!run) throw new Error("the page exposed no window.__spike");
+
+  const row = summarizeRate(run, { rate, seed, headed: true, displayRefresh: run.refreshHz });
+  if (row.tail.n > 0) {
+    const deliveryMs = modelDeliveryMs(row.tail.p95);
+    let worstMinFillMs = Infinity;
+    let modelUnderruns = 0;
+    for (const modelSeed of SEEDS) {
+      const model = simulateProducerClock({
+        AudioRing, createPacer, hz: rate, seed: modelSeed,
+        target: 1152, capacity: 4800, deliveryMs, seconds,
+      });
+      worstMinFillMs = Math.min(worstMinFillMs, model.minFill / 48);
+      modelUnderruns += model.underruns;
+    }
+    row.model = {
+      deliveryMs,
+      deliverySource: "max(p95, 1)",
+      worstMinFillMs,
+      underruns: modelUnderruns,
+    };
+  }
+  row.pass = evaluateRate(row).pass;
+  return { row, run, visible };
+}
+
 async function runGate(options) {
   if (RATE_SEEDS.length !== LATENCY_REFRESH_RATES.length) {
     throw new Error(`RATE_SEEDS has ${RATE_SEEDS.length} seeds, expected ${LATENCY_REFRESH_RATES.length}`);
@@ -393,50 +467,12 @@ async function runGate(options) {
       // previous run's `ready:true, done:true` document.
       const runId = `rate-${index}-${rate}-${seed}`;
       try {
-        setSchedule({
-          runId, rate, seed, seconds: 60, stopAfterSeconds: 60,
-          times: timestamps(rate, 60, { seed }),
+        const { row, run, visible } = await measureRate({
+          page, url, setSchedule, rate, seed, seconds: 60, runId,
         });
-        await page.send("Page.navigate", { url });
-        await page.send("Page.bringToFront");
-        await waitFor(
-          () => page.evaluate(`Boolean(window.__spike && window.__spike.ready &&
-            window.__spike.runId === ${JSON.stringify(runId)})`),
-          `the ${rate} Hz page`, 30000);
-        const visible = await page.evaluate("document.visibilityState");
         if (visible !== "visible") gateFailures.push(`visibility:${rate}`);
-        await waitFor(
-          () => page.evaluate(`Boolean(window.__spike &&
-            window.__spike.runId === ${JSON.stringify(runId)} && window.__spike.done)`),
-          `the ${rate} Hz run`, 90000);
-        const run = await page.evaluate(READ_SPIKE);
-        if (!run) throw new Error("the page exposed no window.__spike");
         crossOriginIsolated = run.crossOriginIsolated;
         for (const error of run.errors) pageErrors.push(`${rate}: ${error}`);
-
-        const row = summarizeRate(run, {
-          rate, seed, headed: true, displayRefresh: run.refreshHz,
-        });
-        if (row.tail.n > 0) {
-          const deliveryMs = modelDeliveryMs(row.tail.p95);
-          let worstMinFillMs = Infinity;
-          let modelUnderruns = 0;
-          for (const modelSeed of SEEDS) {
-            const model = simulateProducerClock({
-              AudioRing, createPacer, hz: rate, seed: modelSeed,
-              target: 1152, capacity: 4800, deliveryMs, seconds: 60,
-            });
-            worstMinFillMs = Math.min(worstMinFillMs, model.minFill / 48);
-            modelUnderruns += model.underruns;
-          }
-          row.model = {
-            deliveryMs,
-            deliverySource: "max(p95, 1)",
-            worstMinFillMs,
-            underruns: modelUnderruns,
-          };
-        }
-        row.pass = evaluateRate(row).pass;
         rows.push(row);
       } catch (error) {
         pageErrors.push(`${rate}: ${error instanceof Error ? error.message : error}`);
@@ -628,6 +664,118 @@ async function runGate(options) {
   }
 }
 
+async function runSoak(options) {
+  const seconds = options.soak;
+  const rate = 60;
+  const seed = RATE_SEEDS[LATENCY_REFRESH_RATES.indexOf(rate)];
+  if (seed === undefined) throw new Error(`no RATE_SEEDS entry for ${rate} Hz`);
+
+  const dir = join(EVIDENCE_ROOT, stamp());
+  const latest = join(EVIDENCE_ROOT, "latest");
+  await mkdir(dir, { recursive: true });
+  await mkdir(latest, { recursive: true });
+
+  const { server, port, setSchedule, files } = await createSpikeServer({ root: SPIKE_ROOT });
+  const url = `http://127.0.0.1:${port}/`;
+  const launchArgs = [
+    "--window-size=1280,900",
+    "--autoplay-policy=no-user-gesture-required",
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+  ];
+  const pageErrors = [];
+  const visibilityFailures = [];
+  let consoleErrors = [];
+  let crossOriginIsolated = false;
+  let chromeVersion = "";
+  let row = null;
+  let chrome;
+
+  try {
+    chrome = await launchChrome(launchArgs, { headed: true });
+    const page = chrome.page;
+    consoleErrors = watchConsole(page);
+    await page.send("Runtime.enable");
+    await page.send("Log.enable");
+    await page.send("Page.enable");
+    try {
+      chromeVersion = (await page.send("Browser.getVersion")).product;
+    } catch {
+      chromeVersion = await page.evaluate("navigator.userAgent");
+    }
+
+    const runId = `soak-${rate}-${seed}-${seconds}`;
+    try {
+      const measured = await measureRate({
+        page, url, setSchedule, rate, seed, seconds, runId,
+      });
+      row = measured.row;
+      if (measured.visible !== "visible") visibilityFailures.push(`visibility:${rate}`);
+      crossOriginIsolated = measured.run.crossOriginIsolated;
+      for (const error of measured.run.errors) pageErrors.push(`${rate}: ${error}`);
+    } catch (error) {
+      pageErrors.push(`${rate}: ${error instanceof Error ? error.message : error}`);
+      row = {
+        rate, seed, headed: true, displayRefresh: 0, seconds: 0,
+        underruns: 0, drops: 0, speed: 0, ringMedianMs: 0, ringMinMs: 0, ringMaxMs: 0,
+        tail: { n: 0, p50: 0, p95: 0, max: 0 }, model: null, pass: false, failure: "run-error",
+      };
+    }
+
+    // Terminate the worker and let the page release the audio graph.
+    try {
+      await page.evaluate("window.__spike && window.__spike.terminate && window.__spike.terminate()");
+    } catch {
+      // The page may already be gone.
+    }
+
+    const verdict = evaluateSoak(row, {
+      errors: pageErrors,
+      consoleErrors,
+      crossOriginIsolated,
+      extraFailures: visibilityFailures,
+    });
+    const evidence = {
+      recordedAt: new Date().toISOString(),
+      head: gitHead(),
+      macOS: macOSVersion(),
+      chrome: chromeVersion,
+      node: process.version,
+      displayRefresh: Number.isFinite(row.displayRefresh) && row.displayRefresh > 0
+        ? row.displayRefresh
+        : 0,
+      limits: LIMITS,
+      headed: true,
+      crossOriginIsolated,
+      files,
+      errors: pageErrors,
+      consoleErrors,
+      soak: { rate, seed, seconds },
+      row,
+      gate: { pass: verdict.pass, failures: verdict.failures },
+    };
+
+    await writeRecord(join(dir, "soak.json"), evidence);
+    await writeRecord(join(latest, "soak.json"), evidence);
+    if (options.jsonPath) await writeRecord(options.jsonPath, evidence);
+
+    process.stdout.write(`${JSON.stringify({
+      command: "soak",
+      evidence: dir.slice(REPO_ROOT.length),
+      pass: evidence.gate.pass,
+      failures: evidence.gate.failures,
+      rate,
+      seed,
+      seconds,
+      row,
+    }, null, 2)}\n`);
+    if (!evidence.gate.pass) process.exitCode = 1;
+  } finally {
+    if (chrome) await chrome.close().catch(() => {});
+    await new Promise(resolveClose => server.close(resolveClose));
+  }
+}
+
 async function run() {
   let options;
   try {
@@ -640,11 +788,12 @@ async function run() {
   try {
     if (options.plan) printPlan();
     else if (options.gate) await runGate(options);
+    else if (options.soak !== undefined) await runSoak(options);
     else if (options.keySmoke) await runKeySmoke(options);
     else if (options.wiring && options.probes) throw new Error("choose one of --wiring or --probes");
     else if (options.wiring) await runWiring(options);
     else if (options.probes) await runProbes(options);
-    else throw new Error("choose --wiring, --probes, --gate, --key-smoke or --plan");
+    else throw new Error("choose --wiring, --probes, --gate, --key-smoke, --plan or --soak");
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : error}\n`);
     process.exitCode = 1;

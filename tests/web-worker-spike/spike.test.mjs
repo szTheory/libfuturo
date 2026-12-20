@@ -8,9 +8,9 @@ import { fileURLToPath } from "node:url";
 
 import { LATENCY_REFRESH_RATES, timestamps } from "../web-module/pacing-sim.mjs";
 import { analyzeProbe, pageInternal } from "./key-picture.mjs";
-import { RATE_SEEDS, SEEDS } from "./run.mjs";
+import { RATE_SEEDS, SEEDS, parseSpikeArgs } from "./run.mjs";
 import {
-  compareKeyPicture, digestedName, evaluateGate, evaluateRate, evidenceShape,
+  compareKeyPicture, digestedName, evaluateGate, evaluateRate, evaluateSoak, evidenceShape,
   modelDeliveryMs, summarizeRate, tailStats,
 } from "./spike-helpers.mjs";
 import { AudioRing, RING_CAPACITY, RING_RATE_ADJUST, RING_TARGET } from "./spike-worklet.mjs";
@@ -83,6 +83,56 @@ test("evaluateRate fails a no-warm-report, no-tail, negative tail and model unde
   assert.equal(evaluateRate(modelUnderrun).pass, false);
 });
 
+test("evaluateSoak passes a clean row with no recorded errors", () => {
+  const verdict = evaluateSoak({ ...CLEAN, pass: true },
+    { errors: [], consoleErrors: [], crossOriginIsolated: false });
+  assert.deepEqual(verdict, { pass: true, failures: [] });
+});
+
+test("evaluateSoak fails the same four numeric criteria for the single row", () => {
+  for (const [change, failure] of [
+    [{ underruns: 1 }, "underruns"],
+    [{ drops: 1 }, "drops"],
+    [{ speed: 1.006 }, "speed"],
+    [{ speed: 0.994 }, "speed"],
+    [{ ringMedianMs: 25.1 }, "ringMedianMs"],
+  ]) {
+    const verdict = evaluateSoak({ ...CLEAN, ...change },
+      { errors: [], consoleErrors: [], crossOriginIsolated: false });
+    assert.equal(verdict.pass, false, `${JSON.stringify(change)} passed`);
+    assert.ok(verdict.failures.includes(failure),
+      `${JSON.stringify(change)} did not name ${failure}`);
+  }
+});
+
+test("evaluateSoak fails closed on errors, console errors and a non-isolated page", () => {
+  const cleanRow = { ...CLEAN, pass: true };
+  const cases = [
+    [{ errors: ["boom"], consoleErrors: [], crossOriginIsolated: false }, "errors"],
+    [{ errors: [], consoleErrors: ["csp"], crossOriginIsolated: false }, "consoleErrors"],
+    [{ errors: [], consoleErrors: [], crossOriginIsolated: true }, "crossOriginIsolated"],
+    [{ errors: [], consoleErrors: [], crossOriginIsolated: undefined }, "crossOriginIsolated"],
+  ];
+  for (const [extra, failure] of cases) {
+    const verdict = evaluateSoak(cleanRow, extra);
+    assert.equal(verdict.pass, false, `${JSON.stringify(extra)} passed`);
+    assert.ok(verdict.failures.includes(failure), `${JSON.stringify(extra)} did not name ${failure}`);
+  }
+});
+
+test("evaluateSoak fails a missing row and keeps an extra failure", () => {
+  const missing = evaluateSoak(null, { errors: [], consoleErrors: [], crossOriginIsolated: false });
+  assert.equal(missing.pass, false);
+  assert.ok(missing.failures.includes("no-row"));
+
+  const hidden = evaluateSoak({ ...CLEAN, pass: true }, {
+    errors: [], consoleErrors: [], crossOriginIsolated: false,
+    extraFailures: ["visibility:60"],
+  });
+  assert.equal(hidden.pass, false);
+  assert.ok(hidden.failures.includes("visibility:60"));
+});
+
 test("modelDeliveryMs floors the measured p95 at the 1 ms clock resolution", () => {
   assert.equal(modelDeliveryMs(0), 1);
   assert.equal(modelDeliveryMs(1), 1);
@@ -94,6 +144,32 @@ test("RATE_SEEDS has one seed per rate and the model uses the ten fixed seeds", 
   assert.equal(RATE_SEEDS.length, LATENCY_REFRESH_RATES.length);
   assert.deepEqual(RATE_SEEDS, [7, 11, 13, 17, 19, 23]);
   assert.deepEqual(SEEDS, [1, 2, 3, 5, 7, 11, 13, 17, 19, 23]);
+});
+
+test("the soak rate is 60 Hz with the gate's 60 Hz seed", () => {
+  assert.equal(RATE_SEEDS[LATENCY_REFRESH_RATES.indexOf(60)], 13);
+});
+
+test("--soak defaults to 300 s, takes a positive integer and rejects bad values", () => {
+  assert.equal(parseSpikeArgs(["--soak"]).soak, 300);
+  assert.equal(parseSpikeArgs(["--soak", "60"]).soak, 60);
+  assert.equal(parseSpikeArgs(["--soak", "300"]).soak, 300);
+  assert.equal(parseSpikeArgs(["--soak", "3600"]).soak, 3600);
+  assert.equal(parseSpikeArgs(["--soak", "60", "--json", "/tmp/soak.json"]).soak, 60);
+  // A following flag means the flag carried no value, so it takes the default.
+  assert.equal(parseSpikeArgs(["--soak", "--json", "/tmp/soak.json"]).soak, 300);
+  for (const bad of ["0", "-1", "1.5", "abc", "", "12s"]) {
+    assert.throws(() => parseSpikeArgs(["--soak", bad]), /positive integer/,
+      `--soak ${JSON.stringify(bad)} was accepted`);
+  }
+  assert.throws(() => parseSpikeArgs(["--soak", "60", "--soak", "120"]), /more than once/);
+});
+
+test("--soak cannot be combined with another mode", () => {
+  for (const other of ["--gate", "--plan", "--wiring", "--probes", "--key-smoke", "--key-picture"]) {
+    assert.throws(() => parseSpikeArgs(["--soak", "60", other]), /--soak cannot be combined/,
+      `--soak with ${other} was accepted`);
+  }
 });
 
 test("summarizeRate measures after the 2 s warm-up and reports the tail", () => {

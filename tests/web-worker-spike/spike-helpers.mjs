@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Pure helpers for the worker spike: digest naming, tail statistics, the
-// per-rate summary, the aggregate pass evaluation, the key-to-picture
-// comparison and the evidence shape. No Node or browser globals, so both the
-// runner and the unit test can import it.
+// per-rate summary, the aggregate pass evaluation, the single-rate soak
+// verdict, the key-to-picture comparison and the evidence shape. No Node or
+// browser globals, so both the runner and the unit test can import it.
 
 // The release digest rule: stem + "." + the first 16 hex characters + the
 // original extension. A name with no dot keeps no trailing dot.
@@ -165,6 +165,25 @@ export function evaluateGate(rows, rates, keyPicture) {
     };
   }
   return { pass: failures.length === 0 && missing.length === 0, failures, missing };
+}
+
+// The single-rate soak verdict. It applies the same per-row criteria as the
+// gate (`evaluateRate`: the four numeric thresholds plus tail/model validity)
+// and then fails closed on any recorded page/console error, a non-isolated
+// page, or an extra caller-supplied failure such as a hidden window. A missing
+// row is a failure, never a pass.
+export function evaluateSoak(row, {
+  errors = [], consoleErrors = [], crossOriginIsolated, extraFailures = [],
+} = {}) {
+  const failures = row ? [...evaluateRate(row).failures] : ["no-row"];
+  const add = name => {
+    if (!failures.includes(name)) failures.push(name);
+  };
+  for (const failure of extraFailures) add(failure);
+  if (errors.length > 0) add("errors");
+  if (consoleErrors.length > 0) add("consoleErrors");
+  if (crossOriginIsolated !== false) add("crossOriginIsolated");
+  return { pass: failures.length === 0, failures };
 }
 
 // The machine-readable gate record. Pure: the caller supplies the metadata and
