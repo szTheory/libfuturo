@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+
+// Frozen storage identity. These literals are one-way: changing either after
+// 0.1.0 ships orphans every IndexedDB save silently, because the profile is
+// keyed by userData and IndexedDB is keyed by origin. Never derive them from
+// app.getName() or the display name, so a queued rename cannot move the profile.
+const PROFILE_DIR_NAME = "LibFuturo Desktop";
+const SESSION_DIR_NAME = "session";
+
+function profilePaths(base) {
+  const userData = path.join(base, PROFILE_DIR_NAME);
+  const sessionData = path.join(userData, SESSION_DIR_NAME);
+  return { userData, sessionData };
+}
+
+// The gate needs to substitute the profile base to prove the third-launch
+// absence control; --user-data-dir and HOME cannot move appData on macOS. The
+// substitution is gated on --gate so production always uses appData.
+function resolveProfileBase(app) {
+  const gate = process.argv.includes("--gate");
+  const override = process.env.LIBFUTURO_DESKTOP_PROFILE_BASE;
+  if (gate && typeof override === "string" && override.length > 0) return override;
+  return app.getPath("appData");
+}
+
+// Must run before app.requestSingleInstanceLock() (the lock is scoped to
+// userData) and before ready. setPath does not create the directory on 45.8.2.
+function applyProfilePaths(app) {
+  const base = resolveProfileBase(app);
+  const { userData, sessionData } = profilePaths(base);
+  fs.mkdirSync(sessionData, { recursive: true });
+  app.setPath("userData", userData);
+  app.setPath("sessionData", sessionData);
+  return { base, userData, sessionData };
+}
+
+module.exports = {
+  PROFILE_DIR_NAME,
+  SESSION_DIR_NAME,
+  profilePaths,
+  resolveProfileBase,
+  applyProfilePaths,
+};

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Canonical local gate entry: verify the payload, stage it, assemble a fused
+# scratch Electron bundle, run the boot once, assert the receipt, and guard the
+# electron/ sources against forbidden renderer/network constructs.
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+readonly ROOT_DIR
+readonly PAYLOAD_DEST="$ROOT_DIR/.local/phase25/payload/player"
+readonly ELECTRON_DIR="$ROOT_DIR/electron"
+readonly FORBIDDEN='webSecurity[[:space:]]*:[[:space:]]*false|bypassCSP|loadFile\(|loadURL\(["'"'"']file:|--allow-file-access-from-files|file://|createServer|\.listen\('
+
+die() { printf 'error: %s\n' "$1" >&2; exit 1; }
+
+[[ -d "$ELECTRON_DIR" ]] || die "electron/ is missing"
+
+# The shipped payload must be untouched on every gate run.
+"$ROOT_DIR/scripts/verify-desktop-payload.sh"
+
+# Static guard: the main process must not reach for a renderer/network escape.
+if grep -REn "$FORBIDDEN" "$ELECTRON_DIR"; then
+  die "electron/ contains a forbidden renderer or network construct"
+fi
+
+# Stage the pinned archive under the ignored scratch directory.
+"$ROOT_DIR/scripts/stage-desktop-payload.sh" --dest "$PAYLOAD_DEST"
+
+# Assemble the fused scratch bundle, boot the real folder once, assert.
+node "$ROOT_DIR/tests/desktop/gate/harness.mjs"
+
+printf 'Desktop gate passed: boot receipt at .local/phase25/boot.json\n'

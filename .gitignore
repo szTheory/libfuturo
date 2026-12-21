@@ -7,3 +7,4 @@ __pycache__/
 gabbaboy-result-controls-*/
 macos-host-evidence-controls/
 /.local/
+/node_modules/

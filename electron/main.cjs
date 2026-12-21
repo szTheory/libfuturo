@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: Apache-2.0
+"use strict";
+
+const path = require("node:path");
+const { app, BrowserWindow, protocol } = require("electron");
+const { SCHEME, registerScheme, createHandler } = require("./protocol.cjs");
+const { applyProfilePaths } = require("./identity.cjs");
+
+const INDEX_URL = "app://libfuturo/index.html";
+
+function payloadRoot() {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, "player")
+    : path.join(__dirname, "..", "build", "browser-player", "dist");
+}
+
+async function openGateWindow() {
+  const window = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  await window.loadURL(INDEX_URL);
+  const origin = await window.webContents.executeJavaScript("location.origin");
+  const observed = {
+    origin,
+    userData: app.getPath("userData"),
+    sessionData: app.getPath("sessionData"),
+  };
+  window.destroy();
+  return observed;
+}
+
+/**
+ * Production boot. Order matters: the scheme is registered before ready, the
+ * frozen profile paths are applied before the single-instance lock (the lock is
+ * scoped to userData) and before ready, and the handler is installed on ready.
+ * Returns a promise that resolves to gate observations under --gate; production
+ * keeps the app alive and the promise stays pending.
+ */
+function run() {
+  registerScheme();
+  applyProfilePaths(app);
+
+  const gate = process.argv.includes("--gate");
+  if (!app.requestSingleInstanceLock()) {
+    app.quit();
+    return Promise.resolve(null);
+  }
+
+  return app.whenReady().then(async () => {
+    protocol.handle(SCHEME, createHandler({ root: payloadRoot() }));
+    if (!gate) return null;
+    if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
+    return openGateWindow();
+  });
+}
+
+// Electron loads the package.json `main` as a child of its internal module, so
+// require.main is the electron module, not this file. The app entry has no
+// parent; the gate entry requires this module and calls run() itself.
+if (!module.parent) {
+  run().catch(error => {
+    process.stderr.write(`Unable to start LibFuturo Desktop: ${error?.message ?? error}\n`);
+    app.exit(1);
+  });
+}
+
+module.exports = { run, payloadRoot, INDEX_URL };
