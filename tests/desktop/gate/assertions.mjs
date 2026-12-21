@@ -58,7 +58,12 @@ export function validateReceipt(receipt) {
   return { ok: errors.length === 0, errors };
 }
 
-export const FUSE_WIRE_EXPECTED = Object.freeze({ "0": 48, "3": 49, "5": 49, "7": 48 });
+// Wire bytes for the fuses the gate flips and pins. RunAsNode (0) and
+// NODE_OPTIONS (2) are disabled, OnlyLoadAppFromAsar (5) is enabled, and
+// GrantFileProtocolExtraPrivileges (7) is disabled. CLI-inspect (3) stays
+// enabled: the ROADMAP records it as debt (DEL-04), so flipping it would
+// contradict a locked decision.
+export const FUSE_WIRE_EXPECTED = Object.freeze({ "0": 48, "2": 48, "3": 49, "5": 49, "7": 48 });
 
 // @electron/fuses FuseState wire bytes: 48 disable, 49 enable, 114 removed.
 export function decodeFuseState(value) {
@@ -200,11 +205,15 @@ function pathAssertions(observed, expectedBase, prefix = "") {
 function fuseAssertions(fuseWire) {
   const observedWire = {
     "0": fuseWire?.["0"],
+    "2": fuseWire?.["2"],
     "3": fuseWire?.["3"],
     "5": fuseWire?.["5"],
     "7": fuseWire?.["7"],
   };
-  return [makeAssertion("fuse-wire", FUSE_WIRE_EXPECTED, observedWire)];
+  return [
+    makeAssertion("fuse-wire", FUSE_WIRE_EXPECTED, observedWire),
+    makeAssertion("fuse-node-options", "disabled", decodeFuseState(fuseWire?.["2"])),
+  ];
 }
 
 /**

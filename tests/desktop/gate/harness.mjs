@@ -116,6 +116,10 @@ export async function assembleBundle({ payloadDir = PAYLOAD_DIR } = {}) {  if (!
     version: FuseVersion.V1,
     resetAdHocDarwinSignature: true,
     [FuseV1Options.RunAsNode]: false,
+    // NODE_OPTIONS=--require would otherwise inject code into the privileged
+    // main process. CLI-inspect (index 3) stays enabled on purpose: the ROADMAP
+    // records the inspector fuse as debt for this milestone (DEL-04).
+    [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,
     [FuseV1Options.GrantFileProtocolExtraPrivileges]: false,
     [FuseV1Options.OnlyLoadAppFromAsar]: true,
   });
