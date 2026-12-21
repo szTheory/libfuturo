@@ -217,6 +217,171 @@ function fuseAssertions(fuseWire) {
   ];
 }
 
+const EMPTY_COPY = "No game loaded. Choose a .nes, .a78 or .bin file to play.";
+const ROM_EXTENSION = /\.(?:nes|a78|bin)\b/i;
+const PATH_SEPARATOR = /[\\/]/;
+
+function normalizeColor(value) {
+  return typeof value === "string" ? value.trim().toLowerCase() : null;
+}
+
+function rectOf(value) {
+  return value && Number.isFinite(value.x)
+    ? { x: value.x, y: value.y, width: value.width, height: value.height }
+    : null;
+}
+
+function windowAssertions(observed) {
+  const prefs = observed?.sandboxPrefs ?? {};
+  const caps = observed?.preloadCaps ?? {};
+  const globals = observed?.pageGlobals ?? {};
+  const title = observed?.title ?? {};
+  const permissions = observed?.permissions ?? {};
+  const windowOpen = observed?.windowOpen ?? {};
+
+  const titleAfter = typeof title.after === "string" ? title.after : null;
+  const bodyAfter = typeof title.bodyAfter === "string" ? title.bodyAfter : null;
+  const fixtureBase = typeof title.fixtureBase === "string" ? title.fixtureBase : null;
+  const titleClean = titleAfter !== null &&
+    !PATH_SEPARATOR.test(titleAfter) &&
+    !ROM_EXTENSION.test(titleAfter) &&
+    !(fixtureBase && titleAfter.includes(fixtureBase));
+  const bodyClean = bodyAfter !== null &&
+    !PATH_SEPARATOR.test(bodyAfter) &&
+    !(fixtureBase && bodyAfter.includes(fixtureBase));
+
+  return [
+    makeAssertion(
+      "window-sandbox",
+      {
+        sandboxed: true,
+        contextIsolated: true,
+        nodeIntegration: false,
+        webSecurity: true,
+        webviewTag: false,
+        buffer: "undefined",
+        setImmediate: "undefined",
+      },
+      {
+        sandboxed: caps.sandboxed ?? null,
+        contextIsolated: caps.contextIsolated ?? null,
+        nodeIntegration: prefs.nodeIntegration ?? null,
+        webSecurity: prefs.webSecurity ?? null,
+        webviewTag: prefs.webviewTag ?? null,
+        buffer: caps.buffer ?? null,
+        setImmediate: caps.setImmediate ?? null,
+      },
+    ),
+    makeAssertion(
+      "window-page-globals",
+      { require: "undefined", process: "undefined", module: "undefined", exports: "undefined" },
+      {
+        require: globals.require ?? null,
+        process: globals.process ?? null,
+        module: globals.module ?? null,
+        exports: globals.exports ?? null,
+      },
+    ),
+    makeAssertion(
+      "window-navigation",
+      {
+        originBefore: "app://libfuturo",
+        originAfter: "app://libfuturo",
+        willNavigate: ["https://example.org/nav"],
+      },
+      {
+        originBefore: observed?.originBefore ?? null,
+        originAfter: observed?.originAfter ?? null,
+        willNavigate: observed?.willNavigate ?? null,
+      },
+    ),
+    makeAssertion(
+      "window-open",
+      { returnedNull: true, handled: ["https://example.com/"] },
+      {
+        returnedNull: windowOpen.returnedNull ?? null,
+        handled: windowOpen.handled ?? null,
+      },
+    ),
+    makeAssertion(
+      "window-permissions",
+      { notification: "denied", fullscreenAllowed: true, notificationsAllowed: false },
+      {
+        notification: observed?.notification ?? null,
+        fullscreenAllowed: permissions.fullscreenAllowed ?? null,
+        notificationsAllowed: permissions.notificationsAllowed ?? null,
+      },
+    ),
+    makeAssertion(
+      "window-external",
+      { handled: ["https://example.org/nav"] },
+      { handled: observed?.navigationHandoff ?? null },
+    ),
+    makeAssertion(
+      "window-default-bounds",
+      { bounds: rectOf(observed?.defaultBounds), minSize: [960, 600] },
+      { bounds: rectOf(observed?.normalBounds), minSize: observed?.minSize ?? null },
+    ),
+    makeAssertion(
+      "window-background",
+      normalizeColor(observed?.expectedBackground),
+      normalizeColor(observed?.backgroundColor),
+    ),
+    makeAssertion(
+      "window-show",
+      { readyToShow: true, visible: true },
+      { readyToShow: observed?.readyToShow ?? null, visible: observed?.visible ?? null },
+    ),
+    makeAssertion(
+      "window-title",
+      {
+        before: "LibFuturo Player",
+        after: "LibFuturo NES Player",
+        lastIpcEqualsWindow: true,
+        includesNeutral: true,
+        titleClean: true,
+        bodyClean: true,
+      },
+      {
+        before: title.before ?? null,
+        after: title.after ?? null,
+        lastIpcEqualsWindow: title.lastIpcEqualsWindow ?? null,
+        includesNeutral: title.includesNeutral ?? null,
+        titleClean,
+        bodyClean,
+      },
+    ),
+    makeAssertion(
+      "window-empty-copy",
+      { status: EMPTY_COPY, inIndex: true },
+      { status: observed?.status ?? null, inIndex: observed?.copyInIndex ?? null },
+    ),
+    makeAssertion("window-recent-documents", [], observed?.recentDocuments ?? null),
+  ];
+}
+
+/** Evaluate the raw window receipt into pass/fail assertions plus evidence. */
+export function evaluateWindowReceipt({
+  window: observed,
+  fuseWire,
+  electron = null,
+  userData = null,
+  sessionData = null,
+} = {}) {
+  const assertions = windowAssertions(observed ?? {});
+  return {
+    schemaVersion: 1,
+    stage: "window",
+    electron,
+    userData,
+    sessionData,
+    fuseWire: fuseWire ?? null,
+    window: observed ?? null,
+    assertions,
+    summary: summarize(assertions),
+  };
+}
+
 /**
  * Evaluate the merged receipt. `capabilities` is the full-boot launch (base A);
  * `restart` is the second launch on base A; `absence` is the third launch on

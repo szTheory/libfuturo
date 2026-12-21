@@ -2,9 +2,10 @@
 "use strict";
 
 const path = require("node:path");
-const { app, BrowserWindow, protocol } = require("electron");
+const { app, BrowserWindow, protocol, session } = require("electron");
 const { SCHEME, registerScheme, createHandler } = require("./protocol.cjs");
 const { applyProfilePaths } = require("./identity.cjs");
+const { createMainWindow, installPermissionGuards } = require("./window.cjs");
 
 const INDEX_URL = "app://libfuturo/index.html";
 
@@ -54,9 +55,16 @@ function run() {
 
   return app.whenReady().then(async () => {
     protocol.handle(SCHEME, createHandler({ root: payloadRoot() }));
-    if (!gate) return null;
-    if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
-    return openGateWindow();
+    installPermissionGuards(session.defaultSession);
+    // The Phase 25 --gate observation path is kept intact for the probe; the
+    // Phase 26 harness has its own entry and never calls run().
+    if (gate) {
+      if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
+      return openGateWindow();
+    }
+    const { win } = createMainWindow();
+    await win.loadURL(INDEX_URL);
+    return null;
   });
 }
 

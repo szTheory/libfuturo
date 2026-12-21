@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { createPackage } from "@electron/asar";
 import { flipFuses, getCurrentFuseWire, FuseV1Options, FuseVersion } from "@electron/fuses";
 import { buildFixtures } from "../../web-module/fixtures.mjs";
-import { evaluateReceipt, validateReceipt } from "./assertions.mjs";
+import { evaluateReceipt, evaluateWindowReceipt, validateReceipt } from "./assertions.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = fs.realpathSync(path.resolve(HERE, "../../.."));
@@ -29,9 +29,17 @@ export const PROFILE_BASE_A = path.join(WORK_DIR, "profile-a");
 export const PROFILE_BASE_B = path.join(WORK_DIR, "profile-b");
 export const PAYLOAD_DIR = path.join(WORK_DIR, "payload/player");
 export const SYMLINK_ROOT = path.join(WORK_DIR, "symlink-root");
+export const PROFILE_WINDOW = path.join(REPO_ROOT, ".local/phase26/profile-window");
+export const WINDOW_RECEIPT = path.join(REPO_ROOT, ".local/phase26/window-receipt.json");
 const ASAR_STAGING = path.join(WORK_DIR, "asar-staging");
 
-const ELECTRON_MODULES = ["main.cjs", "protocol.cjs", "security.cjs", "identity.cjs"];
+// Every production module is packed, so a later phase's menu.cjs or
+// fullscreen.cjs is included without another harness edit.
+function electronModules() {
+  return fs.readdirSync(path.join(REPO_ROOT, "electron"))
+    .filter(name => name.endsWith(".cjs"))
+    .sort();
+}
 
 function copyTree(source, destination) {
   execFileSync("ditto", [source, destination], { stdio: "inherit" });
@@ -87,7 +95,7 @@ export async function assembleBundle({ payloadDir = PAYLOAD_DIR } = {}) {
       2,
     )}\n`,
   );
-  for (const name of ELECTRON_MODULES) {
+  for (const name of electronModules()) {
     await fsp.copyFile(path.join(REPO_ROOT, "electron", name), path.join(ASAR_STAGING, "electron", name));
   }
   await fsp.copyFile(path.join(HERE, "main.cjs"), path.join(ASAR_STAGING, "tests/desktop/gate/main.cjs"));
@@ -335,7 +343,60 @@ export async function runGateSuite({ payloadDir = PAYLOAD_DIR } = {}) {
   return { receipt, results: [firstResult, secondResult, thirdResult], fuseWire };
 }
 
+/**
+ * Run only the window stage. The gate child writes the raw receipt and exits;
+ * we terminate only that child by pid, then evaluate and rewrite the receipt.
+ */
+export async function runWindowSuite({ payloadDir = PAYLOAD_DIR } = {}) {
+  const { binary } = await assembleBundle({ payloadDir });
+  const fuseWire = await readFuseWire(binary);
+  const fixtures = buildFixtures();
+
+  await fsp.rm(PROFILE_WINDOW, { recursive: true, force: true });
+  await fsp.rm(WINDOW_RECEIPT, { force: true });
+
+  const run = spawnGate({
+    binary,
+    stage: "window",
+    base: PROFILE_WINDOW,
+    receiptPath: WINDOW_RECEIPT,
+    fixture: fixtures.nesInput,
+  });
+  const exited = run.done.then(result => {
+    if (!fs.existsSync(WINDOW_RECEIPT)) {
+      throw new Error(
+        `window launch exited ${result.code} without a receipt: ${result.stderr.trim()}`,
+      );
+    }
+    return result;
+  });
+  await Promise.race([waitForFile(WINDOW_RECEIPT, 120000, "the window receipt"), exited]);
+  await terminate(run.child, run.done);
+
+  const observed = readLaunchReceipt(WINDOW_RECEIPT);
+  const receipt = evaluateWindowReceipt({
+    window: observed.window,
+    fuseWire,
+    electron: observed.electron,
+    userData: observed.userData,
+    sessionData: observed.sessionData,
+  });
+  const validation = validateReceipt(receipt);
+  if (!validation.ok) throw new Error(`invalid receipt: ${validation.errors.join("; ")}`);
+  fs.writeFileSync(WINDOW_RECEIPT, `${JSON.stringify(receipt, null, 2)}\n`);
+  return { receipt, fuseWire };
+}
+
 async function main() {
+  if (process.argv.includes("--window-only")) {
+    const { receipt } = await runWindowSuite();
+    for (const assertion of receipt.assertions) {
+      process.stdout.write(`${assertion.status === "pass" ? "ok" : "not ok"} ${assertion.id}\n`);
+    }
+    process.stdout.write(`Gate: ${receipt.summary.pass} passed, ${receipt.summary.fail} failed\n`);
+    process.exit(receipt.summary.fail > 0 ? 1 : 0);
+    return;
+  }
   const { receipt, results } = await runGateSuite();
   for (const assertion of receipt.assertions) {
     process.stdout.write(`${assertion.status === "pass" ? "ok" : "not ok"} ${assertion.id}\n`);

@@ -8,12 +8,10 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT_DIR
 readonly PAYLOAD_DEST="$ROOT_DIR/.local/phase25/payload/player"
-readonly ELECTRON_DIR="$ROOT_DIR/electron"
-readonly FORBIDDEN='webSecurity[[:space:]]*:[[:space:]]*false|bypassCSP|loadFile\(|loadURL\(["'"'"']file:|--allow-file-access-from-files|file://|createServer|\.listen\('
 
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 
-[[ -d "$ELECTRON_DIR" ]] || die "electron/ is missing"
+[[ -d "$ROOT_DIR/electron" ]] || die "electron/ is missing"
 
 # The shipped payload must be untouched on every gate run. A clean checkout has
 # no archive; verify must persist the download it makes so staging reuses it.
@@ -32,9 +30,8 @@ if [[ "$HAD_ARCHIVE" -eq 0 ]]; then
 fi
 
 # Static guard: the main process must not reach for a renderer/network escape.
-if grep -REn "$FORBIDDEN" "$ELECTRON_DIR"; then
-  die "electron/ contains a forbidden renderer or network construct"
-fi
+# One shared definition lives in check-desktop-sources.sh so both gates agree.
+"$ROOT_DIR/scripts/check-desktop-sources.sh"
 
 # Stage the pinned archive under the ignored scratch directory.
 "$ROOT_DIR/scripts/stage-desktop-payload.sh" --dest "$PAYLOAD_DEST"

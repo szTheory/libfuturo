@@ -6,15 +6,23 @@
 // values. The production module owns the scheme, identity, lock and handler.
 const fs = require("node:fs");
 const path = require("node:path");
-const { app, BrowserWindow, protocol, session, net } = require("electron");
+const { app, BrowserWindow, ipcMain, protocol, screen, session, net } = require("electron");
 const { SCHEME, registerScheme, createHandler } = require("../../../electron/protocol.cjs");
 const { applyProfilePaths } = require("../../../electron/identity.cjs");
 const { payloadRoot, INDEX_URL } = require("../../../electron/main.cjs");
+const {
+  createMainWindow,
+  installPermissionGuards,
+  permissionAllowed,
+} = require("../../../electron/window.cjs");
+const { restoreBounds } = require("../../../electron/window-state.cjs");
 
 const STAGE = process.env.LIBFUTURO_GATE_STAGE || "capabilities";
 const RECEIPT_PATH =
   process.env.LIBFUTURO_GATE_RECEIPT ||
-  path.join(process.cwd(), ".local", "phase25", "receipt.json");
+  (STAGE === "window"
+    ? path.join(process.cwd(), ".local", "phase26", "window-receipt.json")
+    : path.join(process.cwd(), ".local", "phase25", "receipt.json"));
 const FIXTURE = process.env.LIBFUTURO_GATE_FIXTURE || "";
 const GATE_WORKER = process.env.LIBFUTURO_GATE_WORKER || "";
 const SYMLINK_ROOT = process.env.LIBFUTURO_GATE_SYMLINK_ROOT || "";
@@ -489,6 +497,190 @@ async function runCapabilities(window) {
   };
 }
 
+// --- window stage ---------------------------------------------------------
+// The window stage composes the production factory against the real payload.
+// It never reimplements guards; it only observes what the production window
+// does. createGateWindow owns loadURL and returns a destroy that disposes the
+// window's IPC/state listeners before destroying it.
+
+async function createGateWindow({ show = false, openExternal, beforeLoad } = {}) {
+  const { win, dispose } = createMainWindow({ show, openExternal });
+  if (typeof beforeLoad === "function") beforeLoad(win);
+  await win.loadURL(INDEX_URL);
+  return {
+    win,
+    dispose,
+    destroy: () => {
+      dispose();
+      if (!win.isDestroyed()) win.destroy();
+    },
+  };
+}
+
+// Parse --bg from the player.css actually staged into the bundle so the gate
+// compares against the shipped value, not a hard-coded literal.
+function readPlayerBackground() {
+  try {
+    const css = fs.readFileSync(path.join(payloadRoot(), "player.css"), "utf8");
+    const match = css.match(/--bg:\s*(#[0-9a-fA-F]{3,8})/);
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+async function runWindowStage() {
+  installPermissionGuards(session.defaultSession);
+
+  const receivedTitles = [];
+  let lastCaps = null;
+  ipcMain.on("lf:title", (_event, title) => {
+    receivedTitles.push(title);
+  });
+  ipcMain.on("lf:preload-caps", (_event, caps) => {
+    lastCaps = caps;
+  });
+
+  const openExternalCalls = [];
+  const willNavigate = [];
+  let readyToShow = false;
+
+  // W1: the visible production window. It stays alive through the bounds and
+  // menu steps added by later tasks; until those exist, the stage ends here.
+  const w1 = await createGateWindow({
+    show: true,
+    openExternal: url => openExternalCalls.push(url),
+    beforeLoad: win => {
+      win.once("ready-to-show", () => {
+        readyToShow = true;
+      });
+      win.webContents.on("will-navigate", (event, legacyUrl) => {
+        willNavigate.push(event?.url ?? legacyUrl);
+      });
+    },
+  });
+
+  const contents = w1.win.webContents;
+  const prefs = contents.getLastWebPreferences();
+  const pageGlobals = await contents.executeJavaScript(`({
+    require: typeof require,
+    process: typeof process,
+    module: typeof module,
+    exports: typeof exports
+  })`);
+  const statusText = await contents.executeJavaScript(
+    `document.querySelector("#status")?.textContent ?? null`,
+  );
+  const recentDocuments = app.getRecentDocuments();
+  const originBefore = await contents.executeJavaScript("location.origin");
+
+  // Navigation attempt: the guard must prevent it and hand the URL to the
+  // external opener. The willNavigate recorder is separate from the opener.
+  await contents.executeJavaScript(`location.href = "https://example.org/nav"`);
+  await delay(400);
+  const originAfter = await contents.executeJavaScript("location.origin");
+  const navigationHandoff = [...openExternalCalls];
+
+  // Window-open attempt with a cleared recorder, so the two handoffs cannot be
+  // confused. setWindowOpenHandler denies and window.open returns null.
+  openExternalCalls.length = 0;
+  const openReturn = await contents.executeJavaScript(`window.open("https://example.com/")`);
+  await delay(100);
+  const windowOpenHandoff = [...openExternalCalls];
+
+  const notification = await contents.executeJavaScript("Notification.requestPermission()");
+  const fullscreenAllowed = permissionAllowed("fullscreen");
+  const notificationsAllowed = permissionAllowed("notifications");
+
+  const backgroundColor = w1.win.getBackgroundColor();
+  const readyDeadline = Date.now() + 10000;
+  while (!readyToShow && Date.now() < readyDeadline) await delay(50);
+  await delay(100);
+  const visible = w1.win.isVisible();
+  const normalBounds = w1.win.getNormalBounds();
+  const minSize = w1.win.getMinimumSize();
+  const defaultBounds = restoreBounds(null, screen.getAllDisplays());
+  const expectedBackground = readPlayerBackground();
+
+  const titleBefore = w1.win.getTitle();
+  const bodyBefore = await contents.executeJavaScript("document.body.innerText");
+
+  const injected = await injectFixture(contents, FIXTURE);
+  await waitFor(
+    contents,
+    `(() => {
+      const status = document.querySelector("#status");
+      const text = status ? status.textContent || "" : "";
+      return text.startsWith("Playing") ? text : null;
+    })()`,
+    30000,
+    "the playing state",
+  );
+  // The title IPC is asynchronous; wait for the system title before sampling.
+  const titleDeadline = Date.now() + 5000;
+  while (Date.now() < titleDeadline && !receivedTitles.includes("LibFuturo NES Player")) {
+    await delay(50);
+  }
+  const titleAfter = w1.win.getTitle();
+  const bodyAfter = await contents.executeJavaScript("document.body.innerText");
+  const lastIpc = receivedTitles.length > 0 ? receivedTitles[receivedTitles.length - 1] : null;
+
+  let indexHtml = "";
+  try {
+    indexHtml = fs.readFileSync(path.join(payloadRoot(), "index.html"), "utf8");
+  } catch {
+    indexHtml = "";
+  }
+
+  const windowObserved = {
+    sandboxPrefs: {
+      sandbox: prefs?.sandbox ?? null,
+      contextIsolation: prefs?.contextIsolation ?? null,
+      nodeIntegration: prefs?.nodeIntegration ?? null,
+      webSecurity: prefs?.webSecurity ?? null,
+      webviewTag: prefs?.webviewTag ?? null,
+    },
+    preloadCaps: lastCaps,
+    pageGlobals,
+    originBefore,
+    originAfter,
+    willNavigate,
+    windowOpen: { returnedNull: openReturn === null, handled: windowOpenHandoff },
+    navigationHandoff,
+    notification,
+    permissions: { fullscreenAllowed, notificationsAllowed },
+    backgroundColor,
+    expectedBackground,
+    readyToShow,
+    visible,
+    normalBounds,
+    defaultBounds,
+    minSize,
+    title: {
+      before: titleBefore,
+      after: titleAfter,
+      received: [...receivedTitles],
+      lastIpc,
+      lastIpcEqualsWindow: lastIpc === titleAfter,
+      includesNeutral: receivedTitles.includes("LibFuturo Player"),
+      bodyBefore,
+      bodyAfter,
+      fixtureBase: FIXTURE ? path.basename(FIXTURE) : null,
+    },
+    status: statusText,
+    copyInIndex: typeof statusText === "string" && statusText.length > 0
+      ? indexHtml.includes(statusText)
+      : false,
+    recentDocuments,
+    injected,
+  };
+
+  // Single W1 dispose/destroy point. Later tasks insert their steps before this.
+  w1.destroy();
+
+  return { ...baseReceipt(), window: windowObserved };
+}
+
 async function main() {
   if (LOCK_PROBE) {
     const { probeSingleInstance } = require("../../../electron/main.cjs");
@@ -505,6 +697,19 @@ async function main() {
   await app.whenReady();
   protocol.handle(SCHEME, createGateHandler());
   if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
+
+  if (STAGE === "window") {
+    try {
+      const receipt = await runWindowStage();
+      receipt.profilePaths = paths;
+      writeReceipt(receipt);
+      app.exit(0);
+    } catch (error) {
+      process.stderr.write(`gate failed: ${error?.stack ?? error}\n`);
+      app.exit(1);
+    }
+    return;
+  }
 
   const window = new BrowserWindow({
     show: false,
