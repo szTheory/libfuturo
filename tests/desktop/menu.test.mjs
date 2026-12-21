@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: Apache-2.0
+// Shortcut hygiene over the menu template and the built-menu assertion logic.
+// The template table is pure; the built-menu rows drive the same
+// evaluateWindowReceipt the gate runs, so a synthetic dump proves the assertion
+// logic without an Electron launch.
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import { evaluateWindowReceipt } from "./gate/assertions.mjs";
+
+const require = createRequire(import.meta.url);
+const { buildMenuTemplate, installMenu, RELOAD_ITEM_ID, FULLSCREEN_ITEM_ID } =
+  require("../../electron/menu.cjs");
+
+const ELECTRON_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../electron");
+const DARWIN = process.platform === "darwin";
+
+const FORBIDDEN_TEMPLATE_ROLES = new Set([
+  "reload", "forceReload", "toggleDevTools", "resetZoom", "zoomIn", "zoomOut",
+  "recentDocuments", "viewMenu",
+]);
+
+function fakeWin() {
+  const calls = { reloadIgnoringCache: 0 };
+  return {
+    calls,
+    webContents: {
+      reloadIgnoringCache() {
+        calls.reloadIgnoringCache += 1;
+      },
+    },
+  };
+}
+
+function walkTemplate(template) {
+  const out = [];
+  const visit = entry => {
+    if (!entry || typeof entry !== "object") return;
+    out.push(entry);
+    for (const child of Array.isArray(entry.submenu) ? entry.submenu : []) visit(child);
+  };
+  for (const entry of template) visit(entry);
+  return out;
+}
+
+function viewSubmenu(template) {
+  return template.find(entry => entry.label === "View").submenu;
+}
+
+// Role menus carry no label in the template (Electron synthesizes it when the
+// menu is built), so the top-level names come from the role where one is set.
+const ROLE_NAMES = { appMenu: "appMenu", editMenu: "Edit", windowMenu: "Window" };
+
+function topNames(template) {
+  return template.map(entry => ROLE_NAMES[entry.role] ?? entry.label ?? null);
+}
+
+// A built-menu dump in the shape the gate records: top-level { label, role,
+// submenu } and children { id, label, role, type, accelerator, checked }.
+function builtMenu() {
+  const item = (id, label, role, accelerator = null) => ({
+    id, label, role, type: "normal", accelerator, checked: false,
+  });
+  return [
+    {
+      label: "libfuturo-gate",
+      role: "appmenu",
+      submenu: [item("about", "About libfuturo-gate", "about"), item("quit", "Quit", "quit", "CommandOrControl+Q")],
+    },
+    { label: "File", role: null, submenu: [item("close", "Close Window", "close", "CommandOrControl+W")] },
+    {
+      label: "Edit",
+      role: "editmenu",
+      submenu: [
+        item("undo", "Undo", "undo", "CmdOrCtrl+Z"),
+        item("redo", "Redo", "redo", "Shift+CmdOrCtrl+Z"),
+        item("cut", "Cut", "cut", "CmdOrCtrl+X"),
+        item("copy", "Copy", "copy", "CmdOrCtrl+C"),
+        item("paste", "Paste", "paste", "CmdOrCtrl+V"),
+        item("selectall", "Select All", "selectall", "CmdOrCtrl+A"),
+      ],
+    },
+    {
+      label: "View",
+      role: null,
+      submenu: [item(RELOAD_ITEM_ID, "Reload Player", null)],
+    },
+    {
+      label: "Window",
+      role: "windowmenu",
+      submenu: [item("minimize", "Minimize", "minimize", "CommandOrControl+M")],
+    },
+  ];
+}
+
+function menuReceipt(topLevel) {
+  return evaluateWindowReceipt({
+    window: {
+      menu: {
+        topLevel,
+        reload: { accelerator: null, loadsBefore: 0, loadsAfter: 1 },
+      },
+    },
+  });
+}
+
+function statusOf(topLevel, id) {
+  const receipt = menuReceipt(topLevel);
+  const assertion = receipt.assertions.find(entry => entry.id === id);
+  assert.ok(assertion, `${id} is missing from the evaluated receipt`);
+  return assertion.status;
+}
+
+function viewItem(topLevel) {
+  return topLevel.find(entry => entry.label === "View").submenu[0];
+}
+
+test("packaged template top level is appMenu/File/Edit/View/Window with no Help", { skip: !DARWIN }, () => {
+  const template = buildMenuTemplate({ isPackaged: true, win: fakeWin() });
+  assert.deepEqual(topNames(template), ["appMenu", "File", "Edit", "View", "Window"]);
+  assert.equal(topNames(template).includes("Help"), false);
+  assert.equal(template[0].role, "appMenu");
+  assert.deepEqual(template[1].submenu, [{ role: "close" }]);
+  assert.equal(template[2].role, "editMenu");
+  assert.equal(template[3].label, "View");
+  assert.equal(template[4].role, "windowMenu");
+});
+
+test("no packaged template item carries a forbidden role", () => {
+  const template = buildMenuTemplate({ isPackaged: true, win: fakeWin() });
+  const roles = walkTemplate(template).map(entry => entry.role).filter(Boolean);
+  assert.deepEqual(roles.filter(role => FORBIDDEN_TEMPLATE_ROLES.has(role)), []);
+  assert.equal(roles.includes("viewMenu"), false);
+});
+
+test("no packaged template label offers Settings or Open Recent", () => {
+  const template = buildMenuTemplate({ isPackaged: true, win: fakeWin() });
+  const labels = walkTemplate(template).map(entry => entry.label).filter(Boolean);
+  assert.deepEqual(labels.filter(label => /settings|open recent/i.test(label)), []);
+});
+
+test("Reload Player has no accelerator property and reloads through reloadPlayer", () => {
+  const win = fakeWin();
+  const template = buildMenuTemplate({ isPackaged: true, win });
+  const reload = viewSubmenu(template).find(entry => entry.id === RELOAD_ITEM_ID);
+  assert.ok(reload, "the View menu must contain the Reload Player item");
+  assert.equal(reload.label, "Reload Player");
+  assert.equal(Object.prototype.hasOwnProperty.call(reload, "accelerator"), false);
+  assert.equal(typeof reload.click, "function");
+  reload.click();
+  assert.equal(win.calls.reloadIgnoringCache, 1);
+});
+
+test("the packaged View menu is exactly Reload Player", () => {
+  const template = buildMenuTemplate({ isPackaged: true, win: fakeWin() });
+  assert.deepEqual(viewSubmenu(template).map(entry => entry.id ?? entry.role ?? entry.type), [RELOAD_ITEM_ID]);
+});
+
+test("the dev template adds exactly reload and toggleDevTools after a separator", () => {
+  const template = buildMenuTemplate({ isPackaged: false, win: fakeWin() });
+  const view = viewSubmenu(template);
+  assert.deepEqual(view.slice(-3), [
+    { type: "separator" },
+    { role: "reload" },
+    { role: "toggleDevTools" },
+  ]);
+  assert.equal(view.length, 4);
+});
+
+test("a non-null fullscreen item sits first in View, above a separator", () => {
+  const fullscreenItem = {
+    id: FULLSCREEN_ITEM_ID,
+    label: "Full Screen",
+    type: "checkbox",
+    accelerator: "Control+Command+F",
+    click() {},
+  };
+  const template = buildMenuTemplate({ isPackaged: true, win: fakeWin(), fullscreenItem });
+  const view = viewSubmenu(template);
+  assert.equal(view[0], fullscreenItem);
+  assert.deepEqual(view[1], { type: "separator" });
+  assert.equal(view[2].id, RELOAD_ITEM_ID);
+});
+
+test("a built menu with editMenu CmdOrCtrl+Z/X passes the accelerator check", () => {
+  assert.equal(statusOf(builtMenu(), "window-menu-accelerators"), "pass");
+});
+
+test("a bare gameplay key on a shell-owned item fails; a modified one passes", () => {
+  for (const key of ["Z", "X", "P", "Enter", "Space"]) {
+    const dump = builtMenu();
+    viewItem(dump).accelerator = key;
+    assert.equal(statusOf(dump, "window-menu-accelerators"), "fail", `bare ${key} must fail`);
+  }
+  for (const accelerator of ["Shift+Z", "CmdOrCtrl+Z"]) {
+    const dump = builtMenu();
+    viewItem(dump).accelerator = accelerator;
+    assert.equal(statusOf(dump, "window-menu-accelerators"), "pass", `${accelerator} must pass`);
+  }
+});
+
+test("a reload role or a CmdOrCtrl+R accelerator fails the accelerator check", () => {
+  const roleDump = builtMenu();
+  roleDump.find(entry => entry.label === "View").submenu.push({
+    id: "reload", label: "Reload", role: "reload", type: "normal", accelerator: null, checked: false,
+  });
+  assert.equal(statusOf(roleDump, "window-menu-accelerators"), "fail");
+
+  const acceleratorDump = builtMenu();
+  viewItem(acceleratorDump).accelerator = "CmdOrCtrl+R";
+  assert.equal(statusOf(acceleratorDump, "window-menu-accelerators"), "fail");
+});
+
+test("the built-menu assertions reject Help, Settings, Open Recent and a viewMenu role", () => {
+  const helpDump = builtMenu();
+  helpDump.push({ label: "Help", role: null, submenu: [] });
+  assert.equal(statusOf(helpDump, "window-menu"), "fail");
+
+  const settingsDump = builtMenu();
+  settingsDump.find(entry => entry.label === "View").submenu.push({
+    id: "settings", label: "Settings…", role: null, type: "normal", accelerator: null, checked: false,
+  });
+  assert.equal(statusOf(settingsDump, "window-menu"), "fail");
+
+  const recentDump = builtMenu();
+  recentDump.find(entry => entry.label === "File").submenu.push({
+    id: "recent", label: "Open Recent", role: null, type: "normal", accelerator: null, checked: false,
+  });
+  assert.equal(statusOf(recentDump, "window-menu"), "fail");
+
+  const viewMenuDump = builtMenu();
+  viewMenuDump[3] = { label: "View", role: "viewmenu", submenu: [] };
+  assert.equal(statusOf(viewMenuDump, "window-menu"), "fail");
+});
+
+test("installMenu and the item ids are exported for the production wiring", () => {
+  assert.equal(typeof installMenu, "function");
+  assert.equal(RELOAD_ITEM_ID, "view-reload-player");
+  assert.equal(FULLSCREEN_ITEM_ID, "view-toggle-fullscreen");
+});
+
+test("no electron/ source contains the process-global shortcut registrar", () => {
+  const names = fs.readdirSync(ELECTRON_DIR);
+  assert.ok(names.length > 0, "electron/ must contain sources");
+  const offenders = names.filter(name => {
+    const file = path.join(ELECTRON_DIR, name);
+    if (!fs.statSync(file).isFile()) return false;
+    return fs.readFileSync(file, "utf8").includes("globalShortcut");
+  });
+  assert.deepEqual(offenders, []);
+});
