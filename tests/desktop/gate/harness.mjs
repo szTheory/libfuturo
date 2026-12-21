@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Assemble a fused scratch Electron bundle around the staged v0.6.1 payload,
-// run the gate entry once, and turn the receipt into a pass/fail record.
+// run the gate entry, and turn the observed values into a pass/fail record.
 //
 //   node tests/desktop/gate/harness.mjs
 //
@@ -13,6 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createPackage } from "@electron/asar";
 import { flipFuses, getCurrentFuseWire, FuseV1Options, FuseVersion } from "@electron/fuses";
+import { buildFixtures } from "../../web-module/fixtures.mjs";
 import { evaluateReceipt, validateReceipt } from "./assertions.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -20,7 +21,7 @@ export const REPO_ROOT = fs.realpathSync(path.resolve(HERE, "../../.."));
 export const ELECTRON_APP = path.join(REPO_ROOT, "node_modules/electron/dist/Electron.app");
 export const WORK_DIR = path.join(REPO_ROOT, ".local/phase25");
 export const BUNDLE_DIR = path.join(WORK_DIR, "bundle/LibFuturo Desktop.app");
-export const RECEIPT_PATH = path.join(WORK_DIR, "boot.json");
+export const RECEIPT_PATH = path.join(WORK_DIR, "receipt.json");
 export const PROFILE_BASE = path.join(WORK_DIR, "profile");
 export const PAYLOAD_DIR = path.join(WORK_DIR, "payload/player");
 const ASAR_STAGING = path.join(WORK_DIR, "asar-staging");
@@ -93,15 +94,24 @@ export async function assembleBundle({ payloadDir = PAYLOAD_DIR } = {}) {
   return { bundleDir: BUNDLE_DIR, binary, resources, asarPath };
 }
 
-export function runGate({ binary, timeoutMs = 90000 } = {}) {
+export function runGate({
+  binary,
+  stage = "capabilities",
+  base = PROFILE_BASE,
+  receiptPath = RECEIPT_PATH,
+  fixture = "",
+  timeoutMs = 90000,
+} = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(binary, ["--gate"], {
       cwd: REPO_ROOT,
       env: {
         ...process.env,
         ELECTRON_FORCE_IS_PACKAGED: "1",
-        LIBFUTURO_DESKTOP_PROFILE_BASE: PROFILE_BASE,
-        LIBFUTURO_GATE_RECEIPT: RECEIPT_PATH,
+        LIBFUTURO_DESKTOP_PROFILE_BASE: base,
+        LIBFUTURO_GATE_RECEIPT: receiptPath,
+        LIBFUTURO_GATE_STAGE: stage,
+        LIBFUTURO_GATE_FIXTURE: fixture,
       },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -137,16 +147,27 @@ export function readFuseWire(binary) {
   return getCurrentFuseWire(binary);
 }
 
+function readLaunchReceipt(receiptPath) {
+  return JSON.parse(fs.readFileSync(receiptPath, "utf8"));
+}
+
 export async function runGateOnce({ payloadDir = PAYLOAD_DIR } = {}) {
   const { binary } = await assembleBundle({ payloadDir });
   const fuseWire = await readFuseWire(binary);
+  const fixtures = buildFixtures();
+
+  await fsp.rm(PROFILE_BASE, { recursive: true, force: true });
   await fsp.rm(RECEIPT_PATH, { force: true });
-  const result = await runGate({ binary });
+  const result = await runGate({ binary, receiptPath: RECEIPT_PATH, fixture: fixtures.nesInput });
   if (!fs.existsSync(RECEIPT_PATH)) {
     throw new Error(`the gate wrote no receipt (exit ${result.code}): ${result.stderr.trim()}`);
   }
-  const observed = JSON.parse(fs.readFileSync(RECEIPT_PATH, "utf8"));
-  const receipt = evaluateReceipt({ ...observed, fuseWire, expectedBase: PROFILE_BASE });
+  const observed = readLaunchReceipt(RECEIPT_PATH);
+  const receipt = evaluateReceipt({
+    capabilities: observed,
+    fuseWire,
+    expectedBase: PROFILE_BASE,
+  });
   const validation = validateReceipt(receipt);
   if (!validation.ok) throw new Error(`invalid receipt: ${validation.errors.join("; ")}`);
   fs.writeFileSync(RECEIPT_PATH, `${JSON.stringify(receipt, null, 2)}\n`);

@@ -1,37 +1,228 @@
 // SPDX-License-Identifier: Apache-2.0
 "use strict";
 
+// Gate entry. The harness packs this file into a scratch Electron.app with the
+// production modules; this file only adds instrumentation and records observed
+// values. The production module owns the scheme, identity, lock and handler.
 const fs = require("node:fs");
 const path = require("node:path");
-const { app } = require("electron");
-const { run } = require("../../../electron/main.cjs");
+const { app, BrowserWindow, protocol } = require("electron");
+const { SCHEME, registerScheme, createHandler } = require("../../../electron/protocol.cjs");
+const { applyProfilePaths } = require("../../../electron/identity.cjs");
+const { payloadRoot, INDEX_URL } = require("../../../electron/main.cjs");
 
-// The harness sets LIBFUTURO_GATE_RECEIPT to an absolute path under the ignored
-// .local directory. This entry only adds instrumentation and writes the receipt;
-// the production module owns the scheme, identity, lock and handler.
-const receiptPath =
+const STAGE = process.env.LIBFUTURO_GATE_STAGE || "capabilities";
+const RECEIPT_PATH =
   process.env.LIBFUTURO_GATE_RECEIPT ||
-  path.join(process.cwd(), ".local", "phase25", "boot.json");
+  path.join(process.cwd(), ".local", "phase25", "receipt.json");
+const FIXTURE = process.env.LIBFUTURO_GATE_FIXTURE || "";
+const SENTINEL = "libfuturo-gate-sentinel-v1";
 
-run()
-  .then(observed => {
-    const receipt = {
-      schemaVersion: 1,
-      electron: {
-        version: process.versions.electron,
-        chrome: process.versions.chrome,
-        node: process.versions.node,
-      },
-      origin: observed?.origin ?? null,
-      userData: observed?.userData ?? null,
-      sessionData: observed?.sessionData ?? null,
+// Belt-and-braces control: any DNS lookup in the gate fails loudly instead of
+// reaching the network. Set before ready.
+app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND");
+
+registerScheme();
+const paths = applyProfilePaths(app);
+
+function writeReceipt(receipt) {
+  fs.mkdirSync(path.dirname(RECEIPT_PATH), { recursive: true });
+  fs.writeFileSync(RECEIPT_PATH, `${JSON.stringify(receipt, null, 2)}\n`);
+  process.stdout.write(`GATE_RECEIPT ${JSON.stringify({ stage: STAGE, path: RECEIPT_PATH })}\n`);
+}
+
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function waitFor(contents, expression, timeoutMs, label) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const value = await contents.executeJavaScript(expression);
+    if (value) return value;
+    await delay(100);
+  }
+  throw new Error(`timed out waiting for ${label}`);
+}
+
+async function instrument(contents) {
+  return contents.executeJavaScript(`(() => {
+    const gate = { workers: [], addModuleCount: 0, addModuleError: null };
+    const OriginalWorker = window.Worker;
+    window.Worker = function (url, options) {
+      gate.workers.push({ url: String(url), type: (options && options.type) || "classic" });
+      return new OriginalWorker(url, options);
     };
-    fs.mkdirSync(path.dirname(receiptPath), { recursive: true });
-    fs.writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`);
-    process.stdout.write(`GATE_RECEIPT ${JSON.stringify(receipt)}\n`);
-    app.exit(0);
-  })
-  .catch(error => {
-    process.stderr.write(`gate failed: ${error?.stack ?? error}\n`);
-    app.exit(1);
+    window.Worker.prototype = OriginalWorker.prototype;
+    if (typeof AudioWorklet === "function" && AudioWorklet.prototype.addModule) {
+      const originalAddModule = AudioWorklet.prototype.addModule;
+      AudioWorklet.prototype.addModule = function (...args) {
+        gate.addModuleCount += 1;
+        return originalAddModule.apply(this, args).catch(error => {
+          gate.addModuleError = String((error && error.name) || error);
+          throw error;
+        });
+      };
+    }
+    window.__gate = gate;
+    return {
+      origin: location.origin,
+      secureContext: window.isSecureContext,
+      audioWorklet: typeof AudioWorklet === "function",
+      webLocks: typeof navigator.locks?.request === "function",
+    };
+  })()`);
+}
+
+async function readMimes(contents) {
+  return contents.executeJavaScript(`(async () => {
+    const names = ["manifest.json", "core-worker.mjs", "libfuturo-nes.wasm"];
+    const out = {};
+    for (const name of names) {
+      const response = await fetch(new URL(name, location.href), { cache: "no-store" });
+      out[name] = { status: response.status, type: response.headers.get("content-type") };
+    }
+    return out;
+  })()`);
+}
+
+async function compileWasmStreaming(contents) {
+  return contents.executeJavaScript(`(async () => {
+    try {
+      const response = await fetch(new URL("libfuturo-nes.wasm", location.href), { cache: "no-store" });
+      await WebAssembly.compileStreaming(response);
+      return { ok: true, error: null };
+    } catch (error) {
+      return { ok: false, error: String(error) };
+    }
+  })()`);
+}
+
+async function roundTripIndexedDb(contents) {
+  return contents.executeJavaScript(`(async () => {
+    const sentinel = ${JSON.stringify(SENTINEL)};
+    const open = () => new Promise((resolve, reject) => {
+      const request = indexedDB.open("libfuturo-gate", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("kv");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const db = await open();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("kv", "readwrite");
+      tx.objectStore("kv").put(sentinel, "sentinel");
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    const read = await new Promise((resolve, reject) => {
+      const tx = db.transaction("kv");
+      const request = tx.objectStore("kv").get("sentinel");
+      request.onsuccess = () => resolve(request.result ?? null);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return { written: sentinel, read };
+  })()`);
+}
+
+async function injectFixture(contents, fixturePath) {
+  const bytes = fs.readFileSync(fixturePath).toString("base64");
+  return contents.executeJavaScript(`(() => {
+    const binary = atob(${JSON.stringify(bytes)});
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+    const file = new File([bytes], "input.nes", { type: "application/octet-stream" });
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    const input = document.querySelector("#file");
+    input.files = transfer.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    return { bytes: bytes.length };
+  })()`);
+}
+
+async function runCapabilities(window) {
+  const contents = window.webContents;
+  await window.loadURL(INDEX_URL);
+  const capabilities = await instrument(contents);
+  const mimes = await readMimes(contents);
+  const wasmStreaming = await compileWasmStreaming(contents);
+  const indexeddb = await roundTripIndexedDb(contents);
+  const injected = await injectFixture(contents, FIXTURE);
+  const playing = await waitFor(
+    contents,
+    `(() => {
+      const status = document.querySelector("#status");
+      const root = document.documentElement;
+      if (!status) return null;
+      const text = status.textContent || "";
+      if (!text.startsWith("Playing")) return null;
+      return { status: text, player: root.dataset.player ?? null, worker: root.dataset.worker ?? null };
+    })()`,
+    30000,
+    "the playing state",
+  );
+  const instrumentation = await contents.executeJavaScript(
+    "({ workers: window.__gate.workers, addModuleCount: window.__gate.addModuleCount, addModuleError: window.__gate.addModuleError })",
+  );
+  const worker = instrumentation.workers[0] ?? { url: null, type: null };
+
+  return {
+    schemaVersion: 1,
+    stage: STAGE,
+    electron: {
+      version: process.versions.electron,
+      chrome: process.versions.chrome,
+      node: process.versions.node,
+    },
+    origin: capabilities.origin,
+    userData: app.getPath("userData"),
+    sessionData: app.getPath("sessionData"),
+    gate: {
+      secureContext: capabilities.secureContext,
+      audioWorklet: capabilities.audioWorklet,
+      webLocks: capabilities.webLocks,
+      mimes,
+      mjsMime: mimes["core-worker.mjs"]?.type ?? null,
+      wasmMime: mimes["libfuturo-nes.wasm"]?.type ?? null,
+      worker: { url: worker.url, type: worker.type, ready: playing.worker },
+      addModule: { count: instrumentation.addModuleCount, error: instrumentation.addModuleError },
+      wasmStreaming: wasmStreaming.ok,
+      wasmStreamingError: wasmStreaming.error,
+      indexeddb,
+      injected,
+      status: playing.status,
+    },
+  };
+}
+
+async function main() {
+  if (!app.requestSingleInstanceLock()) {
+    app.quit();
+    return;
+  }
+  await app.whenReady();
+  protocol.handle(SCHEME, createHandler({ root: payloadRoot() }));
+  if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
+
+  const window = new BrowserWindow({
+    show: false,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
   });
+  window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+
+  try {
+    const receipt = await runCapabilities(window);
+    receipt.profilePaths = paths;
+    writeReceipt(receipt);
+    window.destroy();
+    app.exit(0);
+  } catch (error) {
+    process.stderr.write(`gate failed: ${error?.stack ?? error}\n`);
+    window.destroy();
+    app.exit(1);
+  }
+}
+
+main().catch(error => {
+  process.stderr.write(`gate failed: ${error?.stack ?? error}\n`);
+  app.exit(1);
+});

@@ -29,4 +29,4 @@ fi
 # Assemble the fused scratch bundle, boot the real folder once, assert.
 node "$ROOT_DIR/tests/desktop/gate/harness.mjs"
 
-printf 'Desktop gate passed: boot receipt at .local/phase25/boot.json\n'
+printf 'Desktop gate passed: receipt at .local/phase25/receipt.json\n'

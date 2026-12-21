@@ -3,6 +3,14 @@
 // pass/fail bit, so a failure can be diagnosed from the receipt alone.
 import path from "node:path";
 
+export const EXPECTED_ELECTRON = "45.8.2";
+export const GATE_SENTINEL = "libfuturo-gate-sentinel-v1";
+export const WORKER_EXPECTED = Object.freeze({
+  url: "app://libfuturo/core-worker.mjs",
+  type: "module",
+  ready: "ready",
+});
+
 export function makeAssertion(id, expected, observed) {
   const status = JSON.stringify(expected) === JSON.stringify(observed) ? "pass" : "fail";
   return { id, status, expected, observed };
@@ -56,28 +64,149 @@ export function decodeFuseState(value) {
   return "unknown";
 }
 
-export function evaluateReceipt({ electron, origin, userData, sessionData, fuseWire, expectedBase }) {
+function capabilityAssertions(capabilities) {
+  const gate = capabilities?.gate ?? {};
+  const electron = capabilities?.electron ?? {};
+  const mime = name => gate.mimes?.[name] ?? { status: null, type: null };
+  const worker = gate.worker ?? {};
+  const indexeddb = gate.indexeddb ?? {};
+  return [
+    makeAssertion("version", { electron: EXPECTED_ELECTRON }, { electron: electron.version ?? null }),
+    makeAssertion("origin", "app://libfuturo", capabilities?.origin ?? null),
+    makeAssertion("secure-context", true, gate.secureContext ?? null),
+    makeAssertion("audio-worklet", true, gate.audioWorklet ?? null),
+    makeAssertion("web-locks", true, gate.webLocks ?? null),
+    makeAssertion(
+      "manifest",
+      { status: 200, type: "application/json; charset=utf-8" },
+      { status: mime("manifest.json").status ?? null, type: mime("manifest.json").type ?? null },
+    ),
+    makeAssertion("mjs-mime", "text/javascript; charset=utf-8", gate.mjsMime ?? null),
+    makeAssertion("wasm-mime", "application/wasm", gate.wasmMime ?? null),
+    makeAssertion(
+      "worker",
+      WORKER_EXPECTED,
+      {
+        url: worker.url ?? null,
+        type: worker.type ?? null,
+        ready: worker.ready ?? null,
+      },
+    ),
+    makeAssertion(
+      "add-module",
+      { count: 1, error: null },
+      { count: gate.addModule?.count ?? null, error: gate.addModule?.error ?? null },
+    ),
+    makeAssertion("wasm-streaming", true, gate.wasmStreaming ?? null),
+    makeAssertion("indexeddb", GATE_SENTINEL, indexeddb.read ?? null),
+  ];
+}
+
+function pathAssertions(observed, expectedBase) {
+  if (!expectedBase) return [];
   const expectedUserData = path.join(expectedBase, "LibFuturo Desktop");
   const expectedSessionData = path.join(expectedUserData, "session");
+  return [
+    makeAssertion("user-data", expectedUserData, observed?.userData ?? null),
+    makeAssertion("session-data", expectedSessionData, observed?.sessionData ?? null),
+  ];
+}
+
+function fuseAssertions(fuseWire) {
   const observedWire = {
     "0": fuseWire?.["0"],
     "3": fuseWire?.["3"],
     "5": fuseWire?.["5"],
     "7": fuseWire?.["7"],
   };
-  const assertions = [
-    makeAssertion("origin", "app://libfuturo", origin),
-    makeAssertion("user-data", expectedUserData, userData),
-    makeAssertion("session-data", expectedSessionData, sessionData),
-    makeAssertion("fuse-wire", FUSE_WIRE_EXPECTED, observedWire),
-  ];
+  return [makeAssertion("fuse-wire", FUSE_WIRE_EXPECTED, observedWire)];
+}
+
+/**
+ * Evaluate the merged receipt. `capabilities` is the full-boot launch (base A);
+ * `restart` is the second launch on base A; `absence` is the third launch on
+ * base B. Optional blocks are omitted until the plan task that adds them.
+ */
+export function evaluateReceipt({
+  capabilities,
+  restart,
+  absence,
+  fuseWire,
+  expectedBase,
+  singleInstance,
+  zeroNetwork,
+} = {}) {
+  const assertions = [];
+  const push = assertion => {
+    if (!assertions.some(existing => existing.id === assertion.id)) assertions.push(assertion);
+  };
+
+  for (const assertion of capabilityAssertions(capabilities)) push(assertion);
+  for (const assertion of pathAssertions(capabilities, expectedBase)) push(assertion);
+
+  if (restart) {
+    for (const assertion of pathAssertions(restart, expectedBase)) push(assertion);
+    push(makeAssertion("storage-restart", GATE_SENTINEL, restart?.gate?.indexeddb?.read ?? null));
+  }
+
+  if (absence) {
+    for (const assertion of pathAssertions(absence, expectedBase)) push(assertion);
+    push(makeAssertion("storage-absence", null, absence?.gate?.indexeddb?.read ?? null));
+  }
+
+  if (restart && absence) {
+    const expectedUserData = expectedBase ? path.join(expectedBase, "LibFuturo Desktop") : null;
+    const expectedSessionData = expectedUserData ? path.join(expectedUserData, "session") : null;
+    push(
+      makeAssertion(
+        "storage-paths",
+        { userData: expectedUserData, sessionData: expectedSessionData },
+        {
+          userData: capabilities?.userData ?? null,
+          sessionData: capabilities?.sessionData ?? null,
+        },
+      ),
+    );
+  }
+
+  if (singleInstance) {
+    push(
+      makeAssertion(
+        "single-instance",
+        { sameProfile: false, differentProfile: true },
+        {
+          sameProfile: singleInstance.sameProfile ?? null,
+          differentProfile: singleInstance.differentProfile ?? null,
+        },
+      ),
+    );
+  }
+
+  if (zeroNetwork) {
+    push(
+      makeAssertion(
+        "zero-network",
+        { allAppOrigin: true, nonAppUrls: [], countPositive: true },
+        {
+          allAppOrigin: zeroNetwork.allAppOrigin ?? null,
+          nonAppUrls: zeroNetwork.nonAppUrls ?? null,
+          countPositive: zeroNetwork.countPositive ?? null,
+        },
+      ),
+    );
+  }
+
+  for (const assertion of fuseAssertions(fuseWire)) push(assertion);
+
   return {
     schemaVersion: 1,
-    electron,
-    origin,
-    userData,
-    sessionData,
-    fuseWire,
+    electron: capabilities?.electron ?? null,
+    origin: capabilities?.origin ?? null,
+    userData: capabilities?.userData ?? null,
+    sessionData: capabilities?.sessionData ?? null,
+    fuseWire: fuseWire ?? null,
+    gate: capabilities?.gate ?? null,
+    zeroNetwork: zeroNetwork ?? null,
     assertions,
     summary: summarize(assertions),
   };
