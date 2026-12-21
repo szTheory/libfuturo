@@ -12,7 +12,10 @@ const HOST = "libfuturo";
 const ENCODED_SEPARATOR = /%2f|%5c|%00/i;
 const DRIVE_LETTER = /^\/?[A-Za-z]:/;
 
-// Exact, case-sensitive host pin. LIBFUTURO and any other host are refused.
+// Exact host pin. Chromium canonicalizes standard-scheme hosts to lowercase
+// before protocol.handle, so app://LIBFUTURO reaches the handler as
+// app://libfuturo (the same host, not a bypass); any genuinely different host
+// is refused.
 function hostIsAllowed(host) {
   return host === HOST;
 }
