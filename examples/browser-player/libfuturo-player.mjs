@@ -5,7 +5,7 @@
 // and lets this module import the save rules at load time.
 
 const AUDIO_RATE = 48000; // both supported cores produce 48 kHz mono
-const MODULE_VERSION = "0.6.0"; // the LibFuturo browser module, recorded as provenance
+const MODULE_VERSION = "0.6.1"; // the LibFuturo browser module, recorded as provenance
 const AUDIO_WAKE_MS = 250; // a resume() still pending after this has failed
 // The teardown bound for the final exact copy and shutdown: a wedged worker
 // cannot hang destroy() past this window (D-05).

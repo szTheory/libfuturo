@@ -7,7 +7,7 @@
   --muted: #9aa9b5;
   --faint: #7d8d99;
   --line: #1f2a33;
-  --line-strong: #33424e;
+  --line-strong: #5a6c7e;
   --accent: #ffcf5c;
   --accent-hover: #ffd977;
   --accent-ink: #10161b;
@@ -49,6 +49,7 @@ p { margin: 0; }
 }
 .topbar .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
 
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .console {
   display: flex;
   flex-wrap: wrap;

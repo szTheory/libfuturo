@@ -75,6 +75,9 @@ manifest_version() {
 archive_once() {
   local out="$1"
   mkdir -p "$(dirname "$out")"
+  # zip updates an existing archive in place, so remove it first: a file that
+  # left the dist must not survive in the archive.
+  rm -f "$out"
   STAGE="$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-release.XXXXXX")"
   cp -R "$DIST"/. "$STAGE"/
   (
@@ -94,6 +97,13 @@ verify_archive() {
   for name in manifest.json NOTICE.md LICENSE; do
     grep -Fxq "$name" <<<"$listing" || die "the archive is missing $name"
   done
+  # The archive must carry exactly the manifest's files plus the manifest; an
+  # extra entry (a stale file, .DS_Store) must fail rather than ship.
+  local expected actual
+  expected="$(node -p 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); ["manifest.json", ...m.files.map(file => file.name)].sort().join("\n")' \
+    "$DIST/manifest.json")"
+  actual="$(sort <<<"$listing")"
+  [[ "$actual" = "$expected" ]] || die "the archive entries do not match the manifest"
   EXTRACT="$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-release-check.XXXXXX")"
   unzip -q "$archive" -d "$EXTRACT"
   pairs="$(node -p 'const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); m.files.map(file => file.name + " " + file.sha256).join("\n")' \
@@ -111,7 +121,13 @@ verify_archive() {
 check_dist
 
 VERSION="$(manifest_version)"
-[[ -n "$VERSION" ]] || die "the manifest has no moduleVersion"
+[[ -n "$VERSION" && "$VERSION" != "undefined" ]] || die "the manifest has no moduleVersion"
+# The archive records the commit it was built from. A dirty tree would make that
+# record false, so refuse rather than record a commit that does not contain the
+# shipped bytes.
+if [[ -n "$(git -C "$ROOT_DIR" status --porcelain)" ]]; then
+  die "the working tree is dirty; commit before cutting a release"
+fi
 MANIFEST_DIGEST="$(sha256_of "$DIST/manifest.json")"
 SOURCE_COMMIT="$(git -C "$ROOT_DIR" rev-parse HEAD)"
 
@@ -129,8 +145,9 @@ if [[ "$MODE" == check ]]; then
   rm -rf "$CHECK_DIR"
   [[ "$CHECK_SHA256" = "$SHA256" ]] \
     || die "two archive runs differ: $SHA256 vs $CHECK_SHA256"
-  verify_archive "$ARCHIVE"
 fi
+# Verify the archive in both modes, not only under --check.
+verify_archive "$ARCHIVE"
 
 node -e '
   const fs = require("fs");

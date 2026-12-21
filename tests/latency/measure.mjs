@@ -664,7 +664,18 @@ if (steps.includes("core") && !have("core-wasm.json")) {
 }
 if (steps.includes("floor") && !have("floor-screen.json")) await floorStep(dir, probe);
 if (steps.includes("browser") && !have("browser-screen.json")) {
-  const screen = await browserStep(dir, cart, probe, options);
+  let screen;
+  try {
+    screen = await browserStep(dir, cart, probe, options);
+  } catch (error) {
+    // The probe exits non-zero with the named error, so the guard below never
+    // runs on that path; surface the recovery hint here instead.
+    if (/target_not_frontmost/.test(error.message)) {
+      die("the browser target was not frontmost (target_not_frontmost); "
+        + "close other Chrome instances and grant the terminal Accessibility");
+    }
+    throw error;
+  }
   // The probe records whether the target was frontmost at start. A browser leg
   // that ran on an unfocused or occluded page is a named failure before any
   // press analysis, never a silent 0/40 (D-13, N8).

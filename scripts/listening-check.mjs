@@ -158,9 +158,13 @@ async function run({ dry }) {
   console.log("TAB: switching away for 2 s, then back.");
   const second = await chrome.newPage("about:blank");
   await second.send("Page.bringToFront");
+  // The resume claim is only meaningful if the page actually became hidden.
+  const becameHidden = await waitFor(() => page.evaluate(
+    "document.visibilityState === 'hidden'"), "the first page to hide", 3000)
+    .then(() => true, () => false);
   await delay(2000);
   await page.send("Page.bringToFront");
-  const resumed = await waitFor(() => page.evaluate(
+  const resumed = becameHidden && await waitFor(() => page.evaluate(
     "document.querySelector('#status').textContent.startsWith('Playing your ')"),
   "the game to resume", 10000).then(() => true, () => false);
   console.log("LISTEN: after tab switch — sound should be back without a burst; listen for 10 s.");
@@ -172,13 +176,17 @@ async function run({ dry }) {
   const after = await counters();
   const audio = await page.evaluate(
     "window.__listeningContexts?.[0]?.state === 'running'");
+  const playing = after.status.startsWith("Playing your ");
   console.log(`listening-check: done — `
-    + `${after.status.startsWith("Playing your ") ? "playing" : `status "${after.status}"`}, `
-    + `${resumed ? "resumed after tab switch" : "did not resume after tab switch"}, `
+    + `${playing ? "playing" : `status "${after.status}"`}, `
+    + `${resumed ? "resumed after tab switch" : becameHidden
+      ? "did not resume after tab switch" : "tab switch was not observed (page stayed visible)"}, `
     + `audio ${audio ? "running" : "not running"}, `
     + `+${after.received - before.received} samples, `
     + `+${after.underruns - before.underruns} underruns, `
     + `+${after.drops - before.drops} drops`);
+  // A harness that cannot see the page play must not report success.
+  if (!playing || !resumed || !audio) process.exitCode = 1;
 }
 
 try {
