@@ -60,9 +60,7 @@ jobs:
         with:
           persist-credentials: false
           submodules: false
-      - name: Download the published v0.6.1 archive
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/libfuturo-browser-player-v0.6.1.zip" \
-            "https://github.com/szTheory/libfuturo/releases/download/v0.6.1/libfuturo-browser-player-v0.6.1.zip"
       - name: Verify the pinned payload
-        run: scripts/verify-desktop-payload.sh --archive "$RUNNER_TEMP/libfuturo-browser-player-v0.6.1.zip"
+        # The version, URL and digest live in one place (the verify script),
+        # which downloads with retry/TLS pinning when the archive is absent.
+        run: scripts/verify-desktop-payload.sh

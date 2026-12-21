@@ -53,7 +53,7 @@ if [[ ! -f "$ARCHIVE" ]]; then
   fi
   mkdir -p "$(dirname "$DEFAULT_ARCHIVE")"
   DOWNLOADED="$DEFAULT_ARCHIVE"
-  curl -fsSL -o "$DOWNLOADED" "$RELEASE_URL" \
+  curl -fsSL --retry 3 --proto '=https' -o "$DOWNLOADED" "$RELEASE_URL" \
     || die "could not download the published v${PINNED_VERSION} archive"
   ARCHIVE="$DOWNLOADED"
 fi

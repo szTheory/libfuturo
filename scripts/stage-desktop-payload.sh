@@ -64,7 +64,7 @@ if [[ ! -f "$ARCHIVE" ]]; then
     die "the given archive is missing: $ARCHIVE"
   fi
   DOWNLOADED="$(mktemp "${TMPDIR:-/tmp}/libfuturo-payload.XXXXXX")"
-  curl -fsSL -o "$DOWNLOADED" "$RELEASE_URL" \
+  curl -fsSL --retry 3 --proto '=https' -o "$DOWNLOADED" "$RELEASE_URL" \
     || die "could not download the published v${PINNED_VERSION} archive"
   ARCHIVE="$DOWNLOADED"
 fi
