@@ -2,6 +2,10 @@
 // Pure receipt helpers. Every assertion records the observed value, not only a
 // pass/fail bit, so a failure can be diagnosed from the receipt alone.
 import path from "node:path";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { CSP } = require("../../../electron/security.cjs");
 
 export const EXPECTED_ELECTRON = "45.8.2";
 export const GATE_SENTINEL = "libfuturo-gate-sentinel-v1";
@@ -102,6 +106,43 @@ function capabilityAssertions(capabilities) {
   ];
 }
 
+function cspAssertions(gate) {
+  const csp = gate?.csp ?? {};
+  const blob = csp.blob ?? {};
+  const file = csp.file ?? {};
+  const violation = entry => (entry
+    ? { effectiveDirective: entry.effectiveDirective ?? null, blockedURI: entry.blockedURI ?? null }
+    : null);
+  return [
+    makeAssertion(
+      "page-eval",
+      { threw: true, name: "EvalError" },
+      { threw: csp.pageEval?.threw ?? null, name: csp.pageEval?.name ?? null },
+    ),
+    makeAssertion("worker-eval", "EvalError", csp.workerEval?.error ?? null),
+    makeAssertion("header-worker", CSP, csp.headerWorker ?? null),
+    makeAssertion(
+      "blob-worker",
+      { replied: false, violation: { effectiveDirective: "worker-src", blockedURI: "blob" } },
+      { replied: blob.replied ?? null, violation: violation(blob.violation) },
+    ),
+    makeAssertion(
+      "file-fetch",
+      {
+        rejected: true,
+        errorName: "TypeError",
+        violation: { effectiveDirective: "connect-src", blockedURI: "file" },
+      },
+      {
+        rejected: file.rejected ?? null,
+        errorName: file.errorName ?? null,
+        violation: violation(file.violation),
+      },
+    ),
+    makeAssertion("player-violations", [], csp.playerViolations ?? null),
+  ];
+}
+
 function pathAssertions(observed, expectedBase) {
   if (!expectedBase) return [];
   const expectedUserData = path.join(expectedBase, "LibFuturo Desktop");
@@ -142,6 +183,7 @@ export function evaluateReceipt({
   };
 
   for (const assertion of capabilityAssertions(capabilities)) push(assertion);
+  for (const assertion of cspAssertions(capabilities?.gate)) push(assertion);
   for (const assertion of pathAssertions(capabilities, expectedBase)) push(assertion);
 
   if (restart) {

@@ -6,7 +6,7 @@
 // values. The production module owns the scheme, identity, lock and handler.
 const fs = require("node:fs");
 const path = require("node:path");
-const { app, BrowserWindow, protocol, session } = require("electron");
+const { app, BrowserWindow, protocol, session, net } = require("electron");
 const { SCHEME, registerScheme, createHandler } = require("../../../electron/protocol.cjs");
 const { applyProfilePaths } = require("../../../electron/identity.cjs");
 const { payloadRoot, INDEX_URL } = require("../../../electron/main.cjs");
@@ -16,6 +16,7 @@ const RECEIPT_PATH =
   process.env.LIBFUTURO_GATE_RECEIPT ||
   path.join(process.cwd(), ".local", "phase25", "receipt.json");
 const FIXTURE = process.env.LIBFUTURO_GATE_FIXTURE || "";
+const GATE_WORKER = process.env.LIBFUTURO_GATE_WORKER || "";
 const SENTINEL = "libfuturo-gate-sentinel-v1";
 const LOCK_PROBE = process.argv.includes("--lock-probe");
 
@@ -43,9 +44,23 @@ async function waitFor(contents, expression, timeoutMs, label) {
   throw new Error(`timed out waiting for ${label}`);
 }
 
+// The production handler is unchanged; the gate adds only the reserved route
+// that serves its own module worker from the same origin and header table.
+function createGateHandler() {
+  const reserved = GATE_WORKER ? { "/__gate/worker.mjs": GATE_WORKER } : undefined;
+  return createHandler({ root: payloadRoot(), reserved });
+}
+
 async function instrument(contents) {
   return contents.executeJavaScript(`(() => {
-    const gate = { workers: [], addModuleCount: 0, addModuleError: null };
+    const gate = { workers: [], addModuleCount: 0, addModuleError: null, violations: [] };
+    document.addEventListener("securitypolicyviolation", event => {
+      gate.violations.push({
+        effectiveDirective: event.effectiveDirective,
+        blockedURI: event.blockedURI,
+        violatedDirective: event.violatedDirective,
+      });
+    });
     const OriginalWorker = window.Worker;
     window.Worker = function (url, options) {
       gate.workers.push({ url: String(url), type: (options && options.type) || "classic" });
@@ -72,8 +87,112 @@ async function instrument(contents) {
   })()`);
 }
 
-async function readMimes(contents) {
+// Negative controls run in the page after the boot window is sealed. Each one
+// attempts a bypass and records the observed refusal plus the deduped
+// securitypolicyviolation events. Meta and header are two policies, so the same
+// violation is reported twice; dedupe by (effectiveDirective, blockedURI).
+async function runCspControls(contents) {
   return contents.executeJavaScript(`(async () => {
+    const gate = window.__gate;
+    const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const dedupe = list => {
+      const seen = new Set();
+      const out = [];
+      for (const entry of list) {
+        const key = entry.effectiveDirective + "|" + entry.blockedURI;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ effectiveDirective: entry.effectiveDirective, blockedURI: entry.blockedURI });
+      }
+      return out;
+    };
+    const waitFor = async (predicate, timeoutMs) => {
+      const start = Date.now();
+      while (Date.now() - start < timeoutMs) {
+        const found = predicate();
+        if (found) return found;
+        await delay(50);
+      }
+      return null;
+    };
+
+    let pageEval;
+    try {
+      new Function("return 1");
+      pageEval = { threw: false, name: null };
+    } catch (error) {
+      pageEval = { threw: true, name: (error && error.name) || null };
+    }
+
+    const workerEval = await new Promise(resolve => {
+      let worker;
+      try {
+        worker = new Worker("/__gate/worker.mjs", { type: "module" });
+      } catch (error) {
+        resolve({ error: "construct:" + ((error && error.name) || "Error") });
+        return;
+      }
+      const timer = setTimeout(() => {
+        try { worker.terminate(); } catch (error) {}
+        resolve({ error: "timeout" });
+      }, 8000);
+      worker.onmessage = event => {
+        clearTimeout(timer);
+        const data = event.data || {};
+        resolve({ error: data.error ?? null, allowed: data.allowed ?? null });
+        try { worker.terminate(); } catch (error) {}
+      };
+      worker.onerror = event => {
+        clearTimeout(timer);
+        resolve({ error: "onerror", message: String((event && event.message) || "") });
+        try { worker.terminate(); } catch (error) {}
+      };
+    });
+
+    const workerResponse = await fetch(new URL("core-worker.mjs", location.href), { cache: "no-store" });
+    const headerWorker = workerResponse.headers.get("content-security-policy");
+
+    const blobStart = (gate.violations || []).length;
+    let blobReplied = false;
+    try {
+      const blob = new Blob(["self.postMessage({ replied: true });"], { type: "text/javascript" });
+      const url = URL.createObjectURL(blob);
+      const worker = new Worker(url);
+      worker.onmessage = () => { blobReplied = true; };
+      await waitFor(() => (gate.violations || []).slice(blobStart).some(entry =>
+        entry.effectiveDirective === "worker-src" && entry.blockedURI === "blob"), 3000);
+      try { worker.terminate(); } catch (error) {}
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      // Construction can throw on some builds; the violation check still runs.
+    }
+    const blobViolation = dedupe((gate.violations || []).slice(blobStart)).find(entry =>
+      entry.effectiveDirective === "worker-src" && entry.blockedURI === "blob") || null;
+
+    const fileStart = (gate.violations || []).length;
+    let fileFetch;
+    try {
+      await fetch("file:///etc/hosts");
+      fileFetch = { rejected: false, errorName: null };
+    } catch (error) {
+      fileFetch = { rejected: true, errorName: (error && error.name) || null };
+    }
+    await waitFor(() => (gate.violations || []).slice(fileStart).some(entry =>
+      entry.effectiveDirective === "connect-src" && entry.blockedURI === "file"), 3000);
+    const fileViolation = dedupe((gate.violations || []).slice(fileStart)).find(entry =>
+      entry.effectiveDirective === "connect-src" && entry.blockedURI === "file") || null;
+
+    return {
+      pageEval,
+      workerEval,
+      headerWorker,
+      blob: { replied: blobReplied, violation: blobViolation },
+      file: { ...fileFetch, violation: fileViolation },
+    };
+  })()`);
+}
+
+async function readMimes(contents) {  return contents.executeJavaScript(`(async () => {
     const names = ["manifest.json", "core-worker.mjs", "libfuturo-nes.wasm"];
     const out = {};
     for (const name of names) {
@@ -192,10 +311,21 @@ async function runCapabilities(window) {
   // positive-ready signal. Worker, worklet and wasm activity all occur before
   // that signal; requests after the seal (later negative controls) are excluded.
   const requests = [];
+  const consoleMessages = [];
   let sealed = false;
   session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
     if (!sealed) requests.push({ url: details.url, type: details.resourceType });
     callback({});
+  });
+  // CSP violations are also reported on the console. Listen from before the
+  // first load so a violation during the player's own boot is still caught.
+  contents.on("console-message", details => {
+    if (sealed) return;
+    consoleMessages.push({
+      level: typeof details?.level === "string" ? details.level : "",
+      message: typeof details?.message === "string" ? details.message : "",
+      sourceId: typeof details?.sourceId === "string" ? details.sourceId : null,
+    });
   });
 
   await window.loadURL(INDEX_URL);
@@ -221,6 +351,9 @@ async function runCapabilities(window) {
   const instrumentation = await contents.executeJavaScript(
     "({ workers: window.__gate.workers, addModuleCount: window.__gate.addModuleCount, addModuleError: window.__gate.addModuleError })",
   );
+  const cspControls = await runCspControls(contents);
+  const playerViolations = consoleMessages.filter(({ message }) =>
+    /content security policy|refused to/i.test(message));
   const worker = instrumentation.workers[0] ?? { url: null, type: null };
   const urls = requests.map(request => request.url);
   const nonAppUrls = urls.filter(url => !url.startsWith("app://libfuturo/"));
@@ -249,6 +382,7 @@ async function runCapabilities(window) {
       indexeddb,
       injected,
       status: playing.status,
+      csp: { ...cspControls, playerViolations },
       zeroNetwork: {
         count: urls.length,
         schemes,
@@ -275,7 +409,7 @@ async function main() {
     return;
   }
   await app.whenReady();
-  protocol.handle(SCHEME, createHandler({ root: payloadRoot() }));
+  protocol.handle(SCHEME, createGateHandler());
   if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
 
   const window = new BrowserWindow({

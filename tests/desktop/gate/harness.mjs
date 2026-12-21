@@ -50,6 +50,12 @@ function bundleBinary() {
   return path.join(BUNDLE_DIR, "electron");
 }
 
+function bundleResources() {
+  return process.platform === "darwin"
+    ? path.join(BUNDLE_DIR, "Contents/Resources")
+    : path.join(BUNDLE_DIR, "resources");
+}
+
 export async function assembleBundle({ payloadDir = PAYLOAD_DIR } = {}) {
   if (!fs.existsSync(ELECTRON_APP)) {
     throw new Error("Electron dist is missing; run npm ci before the gate");
@@ -62,7 +68,7 @@ export async function assembleBundle({ payloadDir = PAYLOAD_DIR } = {}) {
   await fsp.mkdir(path.dirname(BUNDLE_DIR), { recursive: true });
   copyTree(ELECTRON_APP, BUNDLE_DIR);
 
-  const resources = path.join(BUNDLE_DIR, "Contents/Resources");
+  const resources = bundleResources();
   await fsp.rm(ASAR_STAGING, { recursive: true, force: true });
   await fsp.mkdir(path.join(ASAR_STAGING, "tests/desktop/gate"), { recursive: true });
   await fsp.mkdir(path.join(ASAR_STAGING, "electron"), { recursive: true });
@@ -85,6 +91,15 @@ export async function assembleBundle({ payloadDir = PAYLOAD_DIR } = {}) {
 
   await fsp.rm(path.join(resources, "player"), { recursive: true, force: true });
   copyTree(payloadDir, path.join(resources, "player"));
+
+  // The gate-owned worker is a real file next to the payload, served through
+  // the reserved route so it carries the same CSP header as the shipped worker.
+  await fsp.rm(path.join(resources, "gate"), { recursive: true, force: true });
+  await fsp.mkdir(path.join(resources, "gate"), { recursive: true });
+  await fsp.copyFile(
+    path.join(HERE, "fixtures/gate-worker.mjs"),
+    path.join(resources, "gate/worker.mjs"),
+  );
 
   const binary = bundleBinary();
   await flipFuses(binary, {
@@ -114,6 +129,7 @@ function gateEnv({ base, receiptPath, stage, fixture = "" }) {
     LIBFUTURO_GATE_RECEIPT: receiptPath,
     LIBFUTURO_GATE_STAGE: stage,
     LIBFUTURO_GATE_FIXTURE: fixture,
+    LIBFUTURO_GATE_WORKER: path.join(bundleResources(), "gate", "worker.mjs"),
   };
 }
 
