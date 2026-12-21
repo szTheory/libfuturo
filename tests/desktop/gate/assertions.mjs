@@ -143,6 +143,45 @@ function cspAssertions(gate) {
   ];
 }
 
+function refusalAssertions(gate) {
+  const refusals = gate?.refusals ?? {};
+  const summarize = entries => {
+    const list = Array.isArray(entries) ? entries : [];
+    return {
+      count: list.length,
+      allRefused: list.length > 0 && list.every(entry => entry.status === 404),
+      allHaveCsp: list.length > 0 && list.every(entry => entry.csp === CSP),
+    };
+  };
+  return [
+    makeAssertion(
+      "host-pin",
+      { status: 404, csp: CSP },
+      { status: refusals.hostPin?.status ?? null, csp: refusals.hostPin?.csp ?? null },
+    ),
+    makeAssertion("traversal", { count: 7, allRefused: true, allHaveCsp: true }, summarize(refusals.traversal)),
+    makeAssertion("symlink", { count: 2, allRefused: true, allHaveCsp: true }, summarize(refusals.symlink)),
+    makeAssertion(
+      "missing",
+      { status: 404, csp: CSP },
+      { status: refusals.missing?.status ?? null, csp: refusals.missing?.csp ?? null },
+    ),
+    makeAssertion(
+      "wire-mimes",
+      {
+        mjs: "text/javascript; charset=utf-8",
+        wasm: "application/wasm",
+        json: "application/json; charset=utf-8",
+      },
+      {
+        mjs: refusals.mimes?.mjs?.type ?? null,
+        wasm: refusals.mimes?.wasm?.type ?? null,
+        json: refusals.mimes?.json?.type ?? null,
+      },
+    ),
+  ];
+}
+
 function pathAssertions(observed, expectedBase) {
   if (!expectedBase) return [];
   const expectedUserData = path.join(expectedBase, "LibFuturo Desktop");
@@ -184,6 +223,7 @@ export function evaluateReceipt({
 
   for (const assertion of capabilityAssertions(capabilities)) push(assertion);
   for (const assertion of cspAssertions(capabilities?.gate)) push(assertion);
+  for (const assertion of refusalAssertions(capabilities?.gate)) push(assertion);
   for (const assertion of pathAssertions(capabilities, expectedBase)) push(assertion);
 
   if (restart) {

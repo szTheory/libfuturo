@@ -17,6 +17,7 @@ const RECEIPT_PATH =
   path.join(process.cwd(), ".local", "phase25", "receipt.json");
 const FIXTURE = process.env.LIBFUTURO_GATE_FIXTURE || "";
 const GATE_WORKER = process.env.LIBFUTURO_GATE_WORKER || "";
+const SYMLINK_ROOT = process.env.LIBFUTURO_GATE_SYMLINK_ROOT || "";
 const SENTINEL = "libfuturo-gate-sentinel-v1";
 const LOCK_PROBE = process.argv.includes("--lock-probe");
 
@@ -49,6 +50,68 @@ async function waitFor(contents, expression, timeoutMs, label) {
 function createGateHandler() {
   const reserved = GATE_WORKER ? { "/__gate/worker.mjs": GATE_WORKER } : undefined;
   return createHandler({ root: payloadRoot(), reserved });
+}
+
+// Main-process control request. net.fetch is the only correct place to test the
+// host pin: connect-src would block app://other from the page before the handler.
+async function fetchControl(url) {
+  try {
+    const response = await net.fetch(url);
+    return { url, status: response.status, csp: response.headers.get("content-security-policy") };
+  } catch (error) {
+    return { url, status: null, csp: null, error: String((error && error.message) || error) };
+  }
+}
+
+async function fetchMime(url) {
+  try {
+    const response = await net.fetch(url);
+    return { status: response.status, type: response.headers.get("content-type") };
+  } catch (error) {
+    return { status: null, type: null, error: String((error && error.message) || error) };
+  }
+}
+
+// Refusal controls against the real registered handler. The symlink pair needs
+// a scratch root, and Electron allows only one handler per scheme, so those two
+// requests invoke the same production createHandler directly.
+async function runRefusalControls() {
+  const base = "app://libfuturo";
+  const hostPin = await fetchControl("app://other/index.html");
+
+  const traversalUrls = [
+    `${base}/%2e%2e%2findex.html`,
+    `${base}/..%2findex.html`,
+    `${base}/%2fetc%2fhosts`,
+    `${base}/a%5cb`,
+    `${base}/%00index.html`,
+    `${base}//server/share/index.html`,
+    `${base}/C:/Windows/win.ini`,
+  ];
+  const traversal = [];
+  for (const url of traversalUrls) traversal.push(await fetchControl(url));
+
+  const missing = await fetchControl(`${base}/missing.mjs`);
+  const mimes = {
+    mjs: await fetchMime(`${base}/core-worker.mjs`),
+    wasm: await fetchMime(`${base}/libfuturo-nes.wasm`),
+    json: await fetchMime(`${base}/manifest.json`),
+  };
+
+  const symlink = [];
+  if (SYMLINK_ROOT) {
+    const scratchHandler = createHandler({ root: SYMLINK_ROOT });
+    for (const url of [`${base}/escape.mjs`, `${base}/inside.mjs`]) {
+      try {
+        const response = await scratchHandler(new Request(url));
+        symlink.push({ url, status: response.status, csp: response.headers.get("content-security-policy") });
+      } catch (error) {
+        symlink.push({ url, status: null, csp: null, error: String((error && error.message) || error) });
+      }
+    }
+  }
+
+  return { hostPin, traversal, missing, mimes, symlink };
 }
 
 async function instrument(contents) {
@@ -354,6 +417,7 @@ async function runCapabilities(window) {
   const cspControls = await runCspControls(contents);
   const playerViolations = consoleMessages.filter(({ message }) =>
     /content security policy|refused to/i.test(message));
+  const refusals = await runRefusalControls();
   const worker = instrumentation.workers[0] ?? { url: null, type: null };
   const urls = requests.map(request => request.url);
   const nonAppUrls = urls.filter(url => !url.startsWith("app://libfuturo/"));
@@ -383,6 +447,7 @@ async function runCapabilities(window) {
       injected,
       status: playing.status,
       csp: { ...cspControls, playerViolations },
+      refusals,
       zeroNetwork: {
         count: urls.length,
         schemes,

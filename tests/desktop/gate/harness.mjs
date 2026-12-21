@@ -28,6 +28,7 @@ export const ABSENCE_RECEIPT = path.join(WORK_DIR, "launch-absence.json");
 export const PROFILE_BASE_A = path.join(WORK_DIR, "profile-a");
 export const PROFILE_BASE_B = path.join(WORK_DIR, "profile-b");
 export const PAYLOAD_DIR = path.join(WORK_DIR, "payload/player");
+export const SYMLINK_ROOT = path.join(WORK_DIR, "symlink-root");
 const ASAR_STAGING = path.join(WORK_DIR, "asar-staging");
 
 const ELECTRON_MODULES = ["main.cjs", "protocol.cjs", "security.cjs", "identity.cjs"];
@@ -56,8 +57,17 @@ function bundleResources() {
     : path.join(BUNDLE_DIR, "resources");
 }
 
-export async function assembleBundle({ payloadDir = PAYLOAD_DIR } = {}) {
-  if (!fs.existsSync(ELECTRON_APP)) {
+// Scratch root for the symlink controls: one link escapes the root, one stays
+// inside it. The handler must refuse both, mirroring serve.mjs.
+async function prepareSymlinkRoot() {
+  await fsp.rm(SYMLINK_ROOT, { recursive: true, force: true });
+  await fsp.mkdir(SYMLINK_ROOT, { recursive: true });
+  await fsp.writeFile(path.join(SYMLINK_ROOT, "real.mjs"), "export const value = 1;\n");
+  await fsp.symlink("real.mjs", path.join(SYMLINK_ROOT, "inside.mjs"));
+  await fsp.symlink("/etc/hosts", path.join(SYMLINK_ROOT, "escape.mjs"));
+}
+
+export async function assembleBundle({ payloadDir = PAYLOAD_DIR } = {}) {  if (!fs.existsSync(ELECTRON_APP)) {
     throw new Error("Electron dist is missing; run npm ci before the gate");
   }
   if (!fs.existsSync(path.join(payloadDir, "manifest.json"))) {
@@ -130,6 +140,7 @@ function gateEnv({ base, receiptPath, stage, fixture = "" }) {
     LIBFUTURO_GATE_STAGE: stage,
     LIBFUTURO_GATE_FIXTURE: fixture,
     LIBFUTURO_GATE_WORKER: path.join(bundleResources(), "gate", "worker.mjs"),
+    LIBFUTURO_GATE_SYMLINK_ROOT: SYMLINK_ROOT,
   };
 }
 
@@ -251,6 +262,7 @@ export function runLockProbe({ binary, base, timeoutMs = 30000 }) {
 
 export async function runGateSuite({ payloadDir = PAYLOAD_DIR } = {}) {
   const { binary } = await assembleBundle({ payloadDir });
+  await prepareSymlinkRoot();
   const fuseWire = await readFuseWire(binary);
   const fixtures = buildFixtures();
 
@@ -269,7 +281,20 @@ export async function runGateSuite({ payloadDir = PAYLOAD_DIR } = {}) {
     receiptPath: CAPABILITIES_RECEIPT,
     fixture: fixtures.nesInput,
   });
-  await waitForFile(CAPABILITIES_RECEIPT, 120000, "the capabilities receipt");
+  // Fail fast with the child's stderr instead of waiting out the receipt timeout
+  // when the launch crashes before writing one.
+  const firstExited = first.done.then(result => {
+    if (!fs.existsSync(CAPABILITIES_RECEIPT)) {
+      throw new Error(
+        `capabilities launch exited ${result.code} without a receipt: ${result.stderr.trim()}`,
+      );
+    }
+    return result;
+  });
+  await Promise.race([
+    waitForFile(CAPABILITIES_RECEIPT, 120000, "the capabilities receipt"),
+    firstExited,
+  ]);
   const sameProfile = await runLockProbe({ binary, base: PROFILE_BASE_A });
   const differentProfile = await runLockProbe({ binary, base: PROFILE_BASE_B });
   const firstResult = await terminate(first.child, first.done);
