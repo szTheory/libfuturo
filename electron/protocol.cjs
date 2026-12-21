@@ -69,6 +69,13 @@ function notFound() {
   });
 }
 
+// Residual TOCTOU: the lstat walk, realpath and isContained checks run before
+// the open, and O_NOFOLLOW below protects only the final component. An
+// intermediate directory swapped to a symlink between the realpath check and
+// the open could redirect the read. Exploitability is low: it requires write
+// access to the app payload tree, the same trust level as the app itself.
+// serve.mjs documents the same residual race and no further mitigation is
+// attempted here.
 async function readRegularFile(filePath, request) {
   const real = await fsp.realpath(filePath);
   const entry = await fsp.lstat(real);
