@@ -15,7 +15,7 @@ const {
   installPermissionGuards,
   permissionAllowed,
 } = require("../../../electron/window.cjs");
-const { restoreBounds } = require("../../../electron/window-state.cjs");
+const { restoreBounds, readWindowState, writeWindowState } = require("../../../electron/window-state.cjs");
 
 const STAGE = process.env.LIBFUTURO_GATE_STAGE || "capabilities";
 const RECEIPT_PATH =
@@ -503,10 +503,14 @@ async function runCapabilities(window) {
 // does. createGateWindow owns loadURL and returns a destroy that disposes the
 // window's IPC/state listeners before destroying it.
 
-async function createGateWindow({ show = false, openExternal, beforeLoad } = {}) {
+async function createGateWindow({ show = false, openExternal, beforeLoad, label = "window" } = {}) {
   const { win, dispose } = createMainWindow({ show, openExternal });
   if (typeof beforeLoad === "function") beforeLoad(win);
-  await win.loadURL(INDEX_URL);
+  try {
+    await win.loadURL(INDEX_URL);
+  } catch (error) {
+    throw new Error(`${label} failed to load ${INDEX_URL}: ${error?.message ?? error}`);
+  }
   return {
     win,
     dispose,
@@ -548,6 +552,7 @@ async function runWindowStage() {
   // W1: the visible production window. It stays alive through the bounds and
   // menu steps added by later tasks; until those exist, the stage ends here.
   const w1 = await createGateWindow({
+    label: "W1",
     show: true,
     openExternal: url => openExternalCalls.push(url),
     beforeLoad: win => {
@@ -632,6 +637,23 @@ async function runWindowStage() {
     indexHtml = "";
   }
 
+  // Bounds save: move/resize W1 to a known on-screen rect and let the 500 ms
+  // debounce write it. Do not destroy W1 here; the menu step (26-02) inserts
+  // before the single destroy point below.
+  const displays = screen.getAllDisplays();
+  const primaryArea = displays[0]?.workArea ?? { x: 0, y: 33, width: 1512, height: 883 };
+  const knownRect = {
+    x: primaryArea.x + 40,
+    y: primaryArea.y + 40,
+    width: Math.max(960, Math.min(1100, primaryArea.width - 80)),
+    height: Math.max(600, Math.min(720, primaryArea.height - 80)),
+  };
+  const stateFile = path.join(app.getPath("userData"), "window-state.json");
+  w1.win.setBounds(knownRect);
+  await delay(700);
+  const savedBounds = readWindowState(stateFile);
+  const normalAfterMove = w1.win.getNormalBounds();
+
   const windowObserved = {
     sandboxPrefs: {
       sandbox: prefs?.sandbox ?? null,
@@ -673,10 +695,25 @@ async function runWindowStage() {
       : false,
     recentDocuments,
     injected,
+    boundsSave: { saved: savedBounds, normal: normalAfterMove },
   };
 
   // Single W1 dispose/destroy point. Later tasks insert their steps before this.
   w1.destroy();
+
+  // W2: restore from the saved file. Hidden, then destroyed before W3 exists.
+  const w2 = await createGateWindow({ show: false, label: "W2" });
+  const restoredBounds = w2.win.getNormalBounds();
+  w2.destroy();
+
+  // W3: an off-screen saved rect must fall back to the computed default.
+  writeWindowState(stateFile, { x: -5000, y: -5000, width: 1280, height: 800 });
+  const w3 = await createGateWindow({ show: false, label: "W3" });
+  const offscreenBounds = w3.win.getNormalBounds();
+  w3.destroy();
+
+  windowObserved.boundsRestore = { saved: savedBounds, observed: restoredBounds };
+  windowObserved.boundsOffscreen = { expected: defaultBounds, observed: offscreenBounds };
 
   return { ...baseReceipt(), window: windowObserved };
 }
@@ -697,6 +734,9 @@ async function main() {
   await app.whenReady();
   protocol.handle(SCHEME, createGateHandler());
   if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
+  // Sequenced windows: W1 is destroyed before W2 exists. Subscribe so the
+  // default quit-on-last-window does not tear the gate down across that gap.
+  app.on("window-all-closed", () => {});
 
   if (STAGE === "window") {
     try {

@@ -357,6 +357,21 @@ function windowAssertions(observed) {
       { status: observed?.status ?? null, inIndex: observed?.copyInIndex ?? null },
     ),
     makeAssertion("window-recent-documents", [], observed?.recentDocuments ?? null),
+    makeAssertion(
+      "window-bounds-save",
+      rectOf(observed?.boundsSave?.normal),
+      rectOf(observed?.boundsSave?.saved),
+    ),
+    makeAssertion(
+      "window-bounds-restore",
+      rectOf(observed?.boundsRestore?.saved),
+      rectOf(observed?.boundsRestore?.observed),
+    ),
+    makeAssertion(
+      "window-bounds-offscreen",
+      rectOf(observed?.boundsOffscreen?.expected),
+      rectOf(observed?.boundsOffscreen?.observed),
+    ),
   ];
 }
 
