@@ -17,7 +17,12 @@ die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 
 # The shipped payload must be untouched on every gate run. A clean checkout has
 # no archive; verify must persist the download it makes so staging reuses it.
-readonly DEFAULT_ARCHIVE="$ROOT_DIR/build/browser-player/libfuturo-browser-player-v0.6.1.zip"
+# The version is single-sourced in verify-desktop-payload.sh (PINNED_VERSION);
+# derive the archive path from it so a version bump cannot leave a stale literal.
+readonly VERIFY_SCRIPT="$ROOT_DIR/scripts/verify-desktop-payload.sh"
+PINNED_VERSION="$(sed -n 's/^readonly PINNED_VERSION="\([^"]*\)"$/\1/p' "$VERIFY_SCRIPT" | head -n1)"
+[[ -n "$PINNED_VERSION" ]] || die "could not read PINNED_VERSION from $VERIFY_SCRIPT"
+readonly DEFAULT_ARCHIVE="$ROOT_DIR/build/browser-player/libfuturo-browser-player-v${PINNED_VERSION}.zip"
 HAD_ARCHIVE=0
 [[ -f "$DEFAULT_ARCHIVE" ]] && HAD_ARCHIVE=1
 "$ROOT_DIR/scripts/verify-desktop-payload.sh"
