@@ -1,6 +1,6 @@
 {
-  "sourceRevision": "277c2471979f23fb97d9460a1eb9175e02a18d65",
-  "capturedAt": "2026-12-20T18:05:26.780Z",
+  "sourceRevision": "27978a5eb22d4f0fe680b36b30e3b7f958a3ac39",
+  "capturedAt": "2026-12-21T01:51:02.315Z",
   "refreshes": 120,
   "frames": [
     0,
@@ -275,7 +275,7 @@
       "configurationId": "muhtari-ntsc-play",
       "apiRevision": 8,
       "behaviourRevision": 9,
-      "moduleVersion": "0.5.0"
+      "moduleVersion": "0.6.0"
     }
   },
   "export": {
