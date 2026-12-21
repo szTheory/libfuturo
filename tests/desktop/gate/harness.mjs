@@ -15,6 +15,7 @@ import { createPackage } from "@electron/asar";
 import { flipFuses, getCurrentFuseWire, FuseV1Options, FuseVersion } from "@electron/fuses";
 import { buildFixtures } from "../../web-module/fixtures.mjs";
 import { evaluateReceipt, evaluateWindowReceipt, validateReceipt } from "./assertions.mjs";
+import { createTracker, installProcessCleanup } from "./cleanup.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = fs.realpathSync(path.resolve(HERE, "../../.."));
@@ -32,6 +33,11 @@ export const SYMLINK_ROOT = path.join(WORK_DIR, "symlink-root");
 export const PROFILE_WINDOW = path.join(REPO_ROOT, ".local/phase26/profile-window");
 export const WINDOW_RECEIPT = path.join(REPO_ROOT, ".local/phase26/window-receipt.json");
 const ASAR_STAGING = path.join(WORK_DIR, "asar-staging");
+
+// One tracker for the whole module. Every spawnGate child is tracked and killed
+// on exit/SIGINT/SIGTERM so no --gate Electron process survives a run.
+const tracker = createTracker();
+installProcessCleanup(tracker);
 
 // Every production module is packed, so a later phase's menu.cjs or
 // fullscreen.cjs is included without another harness edit.
@@ -171,6 +177,7 @@ export function spawnGate({ binary, stage, base, receiptPath, fixture = "" }) {
     child.on("error", reject);
     child.on("close", code => resolve({ code, stdout, stderr }));
   });
+  tracker.track(child);
   return { child, done };
 }
 
@@ -181,28 +188,6 @@ async function waitForFile(file, timeoutMs, label) {
     await new Promise(resolve => setTimeout(resolve, 50));
   }
   throw new Error(`timed out waiting for ${label}`);
-}
-
-async function terminate(child, done, timeoutMs = 5000) {
-  if (child.exitCode !== null || child.signalCode !== null) return done;
-  try {
-    process.kill(child.pid, "SIGTERM");
-  } catch {
-    // Already gone.
-  }
-  const timedOut = await Promise.race([
-    done.then(() => false),
-    new Promise(resolve => setTimeout(() => resolve(true), timeoutMs)),
-  ]);
-  if (timedOut) {
-    try {
-      process.kill(child.pid, "SIGKILL");
-    } catch {
-      // Already gone.
-    }
-    await done;
-  }
-  return done;
 }
 
 async function runToCompletion({ binary, stage, base, receiptPath, timeoutMs = 90000 }) {
@@ -306,7 +291,9 @@ export async function runGateSuite({ payloadDir = PAYLOAD_DIR } = {}) {
   ]);
   const sameProfile = await runLockProbe({ binary, base: PROFILE_BASE_A });
   const differentProfile = await runLockProbe({ binary, base: PROFILE_BASE_B });
-  const firstResult = await terminate(first.child, first.done);
+  await tracker.killAll();
+  const firstResult = await first.done;
+  if (tracker.size() !== 0) throw new Error("the gate tracker still owns a child after killAll");
   const capabilities = readLaunchReceipt(CAPABILITIES_RECEIPT);
 
   // Launch 2 reads the sentinel launch 1 wrote on the same profile.
@@ -371,7 +358,8 @@ export async function runWindowSuite({ payloadDir = PAYLOAD_DIR } = {}) {
     return result;
   });
   await Promise.race([waitForFile(WINDOW_RECEIPT, 120000, "the window receipt"), exited]);
-  await terminate(run.child, run.done);
+  await tracker.killAll();
+  if (tracker.size() !== 0) throw new Error("the gate tracker still owns a child after killAll");
 
   const observed = readLaunchReceipt(WINDOW_RECEIPT);
   const receipt = evaluateWindowReceipt({
