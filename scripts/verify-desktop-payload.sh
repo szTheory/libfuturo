@@ -1,26 +1,57 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # No-Electron payload check: the pinned archive, every manifest digest, the
-# module version, the 12 shipped sources byte-identical to dist, and an
-# unchanged player folder. Safe to run in CI without installing Electron.
+# module version, the shipped sources byte-identical to the archive, and an
+# unchanged player folder. Downloads the published archive only when it is not
+# present locally, so CI and local runs share one command.
+#
+#   scripts/verify-desktop-payload.sh [--archive <zip>]
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT_DIR
 readonly PINNED_SHA256="e4c687cb2eda3854b12fc9bc131160a7c939b5ec1c0d0dd6e36843553e42fdce"
 readonly PINNED_VERSION="0.6.1"
-readonly ARCHIVE="$ROOT_DIR/build/browser-player/libfuturo-browser-player-v0.6.1.zip"
+readonly RELEASE_URL="https://github.com/szTheory/libfuturo/releases/download/v${PINNED_VERSION}/libfuturo-browser-player-v${PINNED_VERSION}.zip"
+readonly DEFAULT_ARCHIVE="$ROOT_DIR/build/browser-player/libfuturo-browser-player-v${PINNED_VERSION}.zip"
 readonly DIST="$ROOT_DIR/build/browser-player/dist"
 readonly SOURCE="$ROOT_DIR/examples/browser-player"
+
+usage() {
+  printf '%s\n' 'Usage: scripts/verify-desktop-payload.sh [--archive <zip>]' >&2
+}
 
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 sha256_of() { shasum -a 256 "$1" | awk '{print $1}'; }
 
+ARCHIVE="$DEFAULT_ARCHIVE"
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --archive)
+      [[ $# -ge 2 ]] || { usage; exit 2; }
+      ARCHIVE="$2"; shift 2 ;;
+    *)
+      usage; exit 2 ;;
+  esac
+done
+
+DOWNLOADED=""
 EXTRACT=""
-cleanup() { if [[ -n "$EXTRACT" ]]; then rm -rf "$EXTRACT"; fi; }
+cleanup() {
+  if [[ -n "$DOWNLOADED" ]]; then rm -f "$DOWNLOADED"; fi
+  if [[ -n "$EXTRACT" ]]; then rm -rf "$EXTRACT"; fi
+}
 trap cleanup EXIT
 
-[[ -f "$ARCHIVE" ]] || die "the pinned archive is missing; expected build/browser-player/libfuturo-browser-player-v0.6.1.zip"
+# A local build tree is the default source; CI passes the downloaded archive.
+# Download only when the archive is absent, so a local run never touches the network.
+if [[ ! -f "$ARCHIVE" ]]; then
+  DOWNLOADED="$(mktemp "${TMPDIR:-/tmp}/libfuturo-payload.XXXXXX")"
+  curl -fsSL -o "$DOWNLOADED" "$RELEASE_URL" \
+    || die "could not download the published v${PINNED_VERSION} archive"
+  ARCHIVE="$DOWNLOADED"
+fi
+
 ACTUAL="$(sha256_of "$ARCHIVE")"
 [[ "$ACTUAL" = "$PINNED_SHA256" ]] || die "the archive SHA-256 does not match the pin"
 
@@ -53,16 +84,26 @@ for (const file of manifest.files) {
 }
 NODE
 
-# The release folder must be exactly the archive the project published.
-for name in \
-  libfuturo-player.mjs audio-worklet.mjs page.mjs index.html \
-  core-worker.mjs core-protocol.mjs worker-host.mjs in-process-host.mjs \
-  pacing.mjs saves.mjs boot.mjs player.css; do
-  cmp -s "$SOURCE/$name" "$DIST/$name" \
-    || die "examples/browser-player/$name differs from build/browser-player/dist/$name"
-  cmp -s "$EXTRACT/$name" "$DIST/$name" \
-    || die "the archive's $name differs from build/browser-player/dist/$name"
-done
+# The archive must be exactly the shipped sources. When the build tree exists,
+# it is compared too; CI has no build tree, so the tracked sources are the check.
+readonly SHIPPED=(
+  libfuturo-player.mjs audio-worklet.mjs page.mjs index.html
+  core-worker.mjs core-protocol.mjs worker-host.mjs in-process-host.mjs
+  pacing.mjs saves.mjs boot.mjs player.css
+)
+if [[ -d "$DIST" ]]; then
+  for name in "${SHIPPED[@]}"; do
+    cmp -s "$SOURCE/$name" "$DIST/$name" \
+      || die "examples/browser-player/$name differs from build/browser-player/dist/$name"
+    cmp -s "$EXTRACT/$name" "$DIST/$name" \
+      || die "the archive's $name differs from build/browser-player/dist/$name"
+  done
+else
+  for name in "${SHIPPED[@]}"; do
+    cmp -s "$EXTRACT/$name" "$SOURCE/$name" \
+      || die "the archive's $name differs from examples/browser-player/$name"
+  done
+fi
 
 CHANGED="$(git -C "$ROOT_DIR" status --porcelain -- examples/browser-player build/browser-player/dist)"
 [[ -z "$CHANGED" ]] || die "the player folder changed: $CHANGED"
