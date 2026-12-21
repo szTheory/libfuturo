@@ -416,11 +416,21 @@ async function runCapabilities(window) {
   // be recorded, so an empty player-violations list cannot pass vacuously when
   // the console capture or the filter regresses. The probe message is excluded
   // from the player's own zero-violation assertion below.
+  const PROBE_SENTINEL = "libfuturo-gate-capture-probe:";
   const probeStart = consoleMessages.length;
   await contents.executeJavaScript(`console.error(${JSON.stringify(
-    "libfuturo-gate-capture-probe: Refused to connect because it violates the following Content Security Policy directive (positive control)",
+    `${PROBE_SENTINEL} Refused to connect because it violates the following Content Security Policy directive (positive control)`,
   )})`);
-  await delay(200);
+  // Poll for the probe instead of a fixed sleep: a late IPC on a loaded machine
+  // would otherwise be dropped before sealing and fail the probe
+  // nondeterministically. Seal on arrival or after a bounded timeout; a timeout
+  // records captured: false so the gate still fails closed.
+  const probeDeadline = Date.now() + 2000;
+  const probeArrived = () => consoleMessages.slice(probeStart)
+    .some(({ message }) => message.includes(PROBE_SENTINEL));
+  while (Date.now() < probeDeadline && !probeArrived()) {
+    await delay(25);
+  }
   sealed = true;
   const instrumentation = await contents.executeJavaScript(
     "({ workers: window.__gate.workers, addModuleCount: window.__gate.addModuleCount, addModuleError: window.__gate.addModuleError })",
@@ -432,7 +442,7 @@ async function runCapabilities(window) {
   const probeMessages = consoleMessages.slice(probeStart).filter(isCspMessage);
   const captureProbe = {
     attempted: true,
-    captured: probeMessages.length > 0,
+    captured: probeMessages.some(entry => entry.message.includes(PROBE_SENTINEL)),
     count: probeMessages.length,
     messages: probeMessages.map(entry => entry.message),
   };
