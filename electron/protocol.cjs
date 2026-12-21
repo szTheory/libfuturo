@@ -62,8 +62,10 @@ async function hasNoSymlink(root, relative) {
   return true;
 }
 
-function notFound() {
-  return new Response("Not found\n", {
+function notFound(request) {
+  // HEAD responses carry no body, matching the 200 path.
+  const body = request?.method === "HEAD" ? null : "Not found\n";
+  return new Response(body, {
     status: 404,
     headers: { ...SECURITY_HEADERS, "Content-Type": "text/plain; charset=utf-8" },
   });
@@ -125,27 +127,27 @@ function createHandler({ root, reserved } = {}) {
   return async function handle(request) {
     try {
       const url = new URL(request.url);
-      if (!hostIsAllowed(url.host)) return notFound();
-      if (request.method !== "GET" && request.method !== "HEAD") return notFound();
+      if (!hostIsAllowed(url.host)) return notFound(request);
+      if (request.method !== "GET" && request.method !== "HEAD") return notFound(request);
       const raw = url.pathname;
-      if (requestPathIsRejected(raw)) return notFound();
+      if (requestPathIsRejected(raw)) return notFound(request);
 
       const decoded = decodeURIComponent(raw);
       if (reservedMap.has(decoded)) {
         const response = await readRegularFile(reservedMap.get(decoded), request);
-        return response ?? notFound();
+        return response ?? notFound(request);
       }
 
       const relative = decoded === "/" || decoded === "" ? "/index.html" : decoded;
       const filePath = path.resolve(rootPath, `.${relative}`);
-      if (!isContained(rootPath, filePath)) return notFound();
-      if (!(await hasNoSymlink(rootPath, relative))) return notFound();
+      if (!isContained(rootPath, filePath)) return notFound(request);
+      if (!(await hasNoSymlink(rootPath, relative))) return notFound(request);
       const real = await fsp.realpath(filePath);
-      if (!isContained(rootPath, real)) return notFound();
+      if (!isContained(rootPath, real)) return notFound(request);
       const response = await readRegularFile(real, request);
-      return response ?? notFound();
+      return response ?? notFound(request);
     } catch {
-      return notFound();
+      return notFound(request);
     }
   };
 }

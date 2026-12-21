@@ -103,6 +103,13 @@ test("a missing file returns the 404 Response shape with headers", async () => {
   assert.equal(response.headers.get("x-frame-options"), "DENY");
 });
 
+test("a missing file returns no body for HEAD", async () => {
+  const response = await get("app://libfuturo/missing.mjs", "HEAD");
+  assert.equal(response.status, 404);
+  assert.equal(await response.text(), "");
+  assert.equal(response.headers.get("content-security-policy"), SECURITY_HEADERS["Content-Security-Policy"]);
+});
+
 test("every refusal carries the shared security headers", async () => {
   for (const url of [
     "app://other/index.html",
