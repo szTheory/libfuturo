@@ -15,8 +15,16 @@ die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 
 [[ -d "$ELECTRON_DIR" ]] || die "electron/ is missing"
 
-# The shipped payload must be untouched on every gate run.
+# The shipped payload must be untouched on every gate run. A clean checkout has
+# no archive; verify must persist the download it makes so staging reuses it.
+readonly DEFAULT_ARCHIVE="$ROOT_DIR/build/browser-player/libfuturo-browser-player-v0.6.1.zip"
+HAD_ARCHIVE=0
+[[ -f "$DEFAULT_ARCHIVE" ]] && HAD_ARCHIVE=1
 "$ROOT_DIR/scripts/verify-desktop-payload.sh"
+if [[ "$HAD_ARCHIVE" -eq 0 ]]; then
+  [[ -f "$DEFAULT_ARCHIVE" ]] \
+    || die "verify did not persist the downloaded archive; clean-checkout staging is broken"
+fi
 
 # Static guard: the main process must not reach for a renderer/network escape.
 if grep -REn "$FORBIDDEN" "$ELECTRON_DIR"; then

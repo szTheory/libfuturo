@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # No-Electron payload check: the pinned archive, every manifest digest, the
 # module version, the shipped sources byte-identical to the archive, and an
-# unchanged player folder. Downloads the published archive only when it is not
-# present locally, so CI and local runs share one command.
+# unchanged player folder. Downloads the published archive only when the default
+# archive is absent, persisting it so staging reuses it (a clean checkout works
+# end to end).
 #
 #   scripts/verify-desktop-payload.sh [--archive <zip>]
 set -euo pipefail
@@ -25,11 +26,12 @@ die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 sha256_of() { shasum -a 256 "$1" | awk '{print $1}'; }
 
 ARCHIVE="$DEFAULT_ARCHIVE"
+EXPLICIT_ARCHIVE=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --archive)
       [[ $# -ge 2 ]] || { usage; exit 2; }
-      ARCHIVE="$2"; shift 2 ;;
+      ARCHIVE="$2"; EXPLICIT_ARCHIVE=1; shift 2 ;;
     *)
       usage; exit 2 ;;
   esac
@@ -43,17 +45,26 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# A local build tree is the default source; CI passes the downloaded archive.
-# Download only when the archive is absent, so a local run never touches the network.
+# Download only when the default archive is absent, persisting it so the next
+# staging step reuses it. An explicit --archive that is missing is an error.
 if [[ ! -f "$ARCHIVE" ]]; then
-  DOWNLOADED="$(mktemp "${TMPDIR:-/tmp}/libfuturo-payload.XXXXXX")"
+  if [[ "$EXPLICIT_ARCHIVE" -eq 1 ]]; then
+    die "the given archive is missing: $ARCHIVE"
+  fi
+  mkdir -p "$(dirname "$DEFAULT_ARCHIVE")"
+  DOWNLOADED="$DEFAULT_ARCHIVE"
   curl -fsSL -o "$DOWNLOADED" "$RELEASE_URL" \
     || die "could not download the published v${PINNED_VERSION} archive"
   ARCHIVE="$DOWNLOADED"
 fi
 
 ACTUAL="$(sha256_of "$ARCHIVE")"
-[[ "$ACTUAL" = "$PINNED_SHA256" ]] || die "the archive SHA-256 does not match the pin"
+if [[ "$ACTUAL" != "$PINNED_SHA256" ]]; then
+  [[ -n "$DOWNLOADED" ]] && rm -f "$DOWNLOADED"
+  die "the archive SHA-256 does not match the pin"
+fi
+# Keep the verified download so stage-desktop-payload.sh can reuse it.
+DOWNLOADED=""
 
 EXTRACT="$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-payload-check.XXXXXX")"
 unzip -q "$ARCHIVE" -d "$EXTRACT"

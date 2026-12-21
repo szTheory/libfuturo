@@ -3,20 +3,24 @@
 # Stage the published v0.6.1 browser-player archive as the desktop payload.
 # Verifies the pinned archive SHA-256 and every manifest digest before the tree
 # is used, extracts into a fresh temp directory, and only moves the verified
-# tree into place. Never writes into build/browser-player.
+# tree into place. Never writes into build/browser-player and never rebuilds.
 #
 #   scripts/stage-desktop-payload.sh --dest <dir> [--archive <zip>] [--sha256 <hex>]
 #
 # The default archive is build/browser-player/libfuturo-browser-player-v0.6.1.zip
-# and the default digest is the published v0.6.1 asset.
+# and the default digest is the published v0.6.1 asset. When the default archive
+# is absent (a clean checkout) the published asset is downloaded to a temp file
+# and verified before extraction, so the gate is self-contained.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT_DIR
 readonly PINNED_SHA256="e4c687cb2eda3854b12fc9bc131160a7c939b5ec1c0d0dd6e36843553e42fdce"
 readonly PINNED_VERSION="0.6.1"
+readonly RELEASE_URL="https://github.com/szTheory/libfuturo/releases/download/v${PINNED_VERSION}/libfuturo-browser-player-v${PINNED_VERSION}.zip"
 
-ARCHIVE="$ROOT_DIR/build/browser-player/libfuturo-browser-player-v0.6.1.zip"
+ARCHIVE="$ROOT_DIR/build/browser-player/libfuturo-browser-player-v${PINNED_VERSION}.zip"
+EXPLICIT_ARCHIVE=0
 DEST=""
 SHA256="$PINNED_SHA256"
 
@@ -30,7 +34,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --archive)
       [[ $# -ge 2 ]] || { usage; exit 2; }
-      ARCHIVE="$2"; shift 2 ;;
+      ARCHIVE="$2"; EXPLICIT_ARCHIVE=1; shift 2 ;;
     --dest)
       [[ $# -ge 2 ]] || { usage; exit 2; }
       DEST="$2"; shift 2 ;;
@@ -44,12 +48,26 @@ done
 [[ -n "$DEST" ]] || { usage; exit 2; }
 
 STAGE=""
-cleanup() { if [[ -n "$STAGE" ]]; then rm -rf "$STAGE"; fi; }
+DOWNLOADED=""
+cleanup() {
+  if [[ -n "$STAGE" ]]; then rm -rf "$STAGE"; fi
+  if [[ -n "$DOWNLOADED" ]]; then rm -f "$DOWNLOADED"; fi
+}
 trap cleanup EXIT
 
 sha256_of() { shasum -a 256 "$1" | awk '{print $1}'; }
 
-[[ -f "$ARCHIVE" ]] || die "the pinned archive is missing; expected build/browser-player/libfuturo-browser-player-v0.6.1.zip"
+# Self-sufficient on a clean checkout: download the published asset when the
+# default archive is absent. An explicit --archive that is missing is an error.
+if [[ ! -f "$ARCHIVE" ]]; then
+  if [[ "$EXPLICIT_ARCHIVE" -eq 1 ]]; then
+    die "the given archive is missing: $ARCHIVE"
+  fi
+  DOWNLOADED="$(mktemp "${TMPDIR:-/tmp}/libfuturo-payload.XXXXXX")"
+  curl -fsSL -o "$DOWNLOADED" "$RELEASE_URL" \
+    || die "could not download the published v${PINNED_VERSION} archive"
+  ARCHIVE="$DOWNLOADED"
+fi
 ACTUAL="$(sha256_of "$ARCHIVE")"
 [[ "$ACTUAL" = "$SHA256" ]] || die "the archive SHA-256 does not match the pin"
 
