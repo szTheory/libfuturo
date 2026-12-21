@@ -182,13 +182,18 @@ function refusalAssertions(gate) {
   ];
 }
 
-function pathAssertions(observed, expectedBase) {
+// Per-launch path assertions. Each launch gets a distinct id prefix so
+// `evaluateReceipt`'s dedup cannot drop the restart/absence path checks: the
+// capabilities launch owns `user-data`/`session-data`, launch 2 owns
+// `restart-*`, and launch 3 owns `absence-*`.
+function pathAssertions(observed, expectedBase, prefix = "") {
   if (!expectedBase) return [];
+  const label = prefix ? `${prefix}-` : "";
   const expectedUserData = path.join(expectedBase, "LibFuturo Desktop");
   const expectedSessionData = path.join(expectedUserData, "session");
   return [
-    makeAssertion("user-data", expectedUserData, observed?.userData ?? null),
-    makeAssertion("session-data", expectedSessionData, observed?.sessionData ?? null),
+    makeAssertion(`${label}user-data`, expectedUserData, observed?.userData ?? null),
+    makeAssertion(`${label}session-data`, expectedSessionData, observed?.sessionData ?? null),
   ];
 }
 
@@ -227,12 +232,12 @@ export function evaluateReceipt({
   for (const assertion of pathAssertions(capabilities, expectedBase)) push(assertion);
 
   if (restart) {
-    for (const assertion of pathAssertions(restart, expectedBase)) push(assertion);
+    for (const assertion of pathAssertions(restart, expectedBase, "restart")) push(assertion);
     push(makeAssertion("storage-restart", GATE_SENTINEL, restart?.gate?.indexeddb?.read ?? null));
   }
 
   if (absence) {
-    for (const assertion of pathAssertions(absence, expectedBase)) push(assertion);
+    for (const assertion of pathAssertions(absence, expectedBase, "absence")) push(assertion);
     push(makeAssertion("storage-absence", null, absence?.gate?.indexeddb?.read ?? null));
   }
 

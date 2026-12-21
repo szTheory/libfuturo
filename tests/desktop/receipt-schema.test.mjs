@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import test from "node:test";
 import assert from "node:assert/strict";
-import { makeAssertion, summarize, validateReceipt } from "./gate/assertions.mjs";
+import path from "node:path";
+import { evaluateReceipt, makeAssertion, summarize, validateReceipt } from "./gate/assertions.mjs";
 
 function validReceipt() {
   const assertions = [
@@ -53,4 +54,34 @@ test("makeAssertion records the observed value", () => {
   const assertion = makeAssertion("x", "a", "b");
   assert.deepEqual(assertion, { id: "x", status: "fail", expected: "a", observed: "b" });
   assert.equal(makeAssertion("x", "a", "a").status, "pass");
+});
+
+test("a wrong restart profile fails its own assertion instead of being deduped away", () => {
+  const base = path.join(path.sep, "scratch", "appData");
+  const goodUserData = path.join(base, "LibFuturo Desktop");
+  const capabilities = {
+    userData: goodUserData,
+    sessionData: path.join(goodUserData, "session"),
+    gate: {},
+  };
+  const wrongUserData = path.join(path.sep, "WRONG", "LibFuturo Desktop");
+  const restart = {
+    userData: wrongUserData,
+    sessionData: path.join(wrongUserData, "session"),
+    gate: {},
+  };
+
+  const receipt = evaluateReceipt({ capabilities, restart, expectedBase: base });
+  const byId = id => receipt.assertions.find(assertion => assertion.id === id);
+
+  // Distinct ids survive the dedup in evaluateReceipt.
+  assert.ok(byId("user-data"), "the capabilities path assertion must be present");
+  assert.ok(byId("restart-user-data"), "the restart path assertion must be present");
+  assert.ok(byId("restart-session-data"), "the restart session assertion must be present");
+
+  // The capabilities launch still passes; the wrong restart profile fails.
+  assert.equal(byId("user-data").status, "pass");
+  assert.equal(byId("restart-user-data").status, "fail");
+  assert.equal(byId("restart-session-data").status, "fail");
+  assert.equal(receipt.summary.fail >= 2, true);
 });
