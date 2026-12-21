@@ -31,7 +31,9 @@ body {
   flex-direction: column;
   min-height: 100dvh;
   margin: 0;
-  padding: 0;
+  /* The gutters live here, not on the children: sizeScreen() measures its
+     100% against this content box, so the screen can never overflow. */
+  padding: 0 16px;
 }
 
 h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: 0.01em; }
@@ -42,7 +44,7 @@ p { margin: 0; }
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  padding: 10px 16px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--line);
 }
 .topbar .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
@@ -52,7 +54,7 @@ p { margin: 0; }
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  padding: 10px 16px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--line);
 }
 /* A cluster wraps as a unit, so no control is orphaned on its own row. */
@@ -64,7 +66,7 @@ p { margin: 0; }
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 10px 16px 0;
+  padding: 10px 0 0;
 }
 #status { overflow-wrap: anywhere; font-size: 14px; }
 #status.error { color: var(--danger); }
@@ -121,7 +123,7 @@ canvas:focus-visible { outline: none; }
   align-items: center;
   justify-content: center;
   /* 6px padding leaves room for the focus ring and its offset. */
-  margin: 12px 16px 0;
+  margin: 12px 0 0;
   padding: 6px;
   /* sizeScreen() sets a per-system minimum that never exceeds the viewport */
   min-width: 0;
@@ -148,7 +150,7 @@ canvas { display: block; flex: none; }
 canvas.empty { visibility: hidden; } /* the dark box, until a game is loaded */
 
 .help {
-  margin: 10px 16px 0;
+  margin: 10px 0 0;
   max-width: 80ch;
   font-size: 12.5px;
   line-height: 1.55;
@@ -160,7 +162,7 @@ canvas.empty { visibility: hidden; } /* the dark box, until a game is loaded */
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin: 12px 16px 0;
+  margin: 12px 0 0;
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
@@ -183,7 +185,7 @@ canvas.empty { visibility: hidden; } /* the dark box, until a game is loaded */
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  margin: 12px 16px 0;
+  margin: 12px 0 0;
   padding: 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
@@ -195,7 +197,7 @@ canvas.empty { visibility: hidden; } /* the dark box, until a game is loaded */
 #file { position: absolute; width: 1px; height: 1px; opacity: 0; }
 
 footer {
-  margin: 16px 16px 0;
+  margin: 16px 0 0;
   padding: 12px 0 16px;
   max-width: 95ch;
   border-top: 1px solid var(--line);
@@ -226,11 +228,10 @@ a:hover { text-decoration-color: var(--accent); }
 }
 
 @media (max-width: 560px) {
-  .topbar, .console, .readout { padding-left: 12px; padding-right: 12px; }
+  body { padding: 0 12px; }
   .topbar .toolbar { margin-left: 0; width: 100%; }
   /* The primary action owns the first row; the secondary buttons share the next. */
   .topbar label[for="file"] { flex: 1 1 100%; }
-  .screen, .help, .panel, #pending, footer { margin-left: 12px; margin-right: 12px; }
 }
 
 @media (max-width: 420px) {
@@ -241,8 +242,7 @@ a:hover { text-decoration-color: var(--accent); }
 
 /* 8px gutters below 360px keep the focus ring visible at 320px. */
 @media (max-width: 359px) {
-  .topbar, .console, .readout { padding-left: 8px; padding-right: 8px; }
-  .screen, .help, .panel, #pending, footer { margin-left: 8px; margin-right: 8px; }
+  body { padding: 0 8px; }
   .hint { padding: 8px; }
   /* Tighter horizontal padding keeps each console cluster on one row. */
   .button { padding: 0 10px; }
