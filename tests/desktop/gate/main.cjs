@@ -410,13 +410,32 @@ async function runCapabilities(window) {
     30000,
     "the playing state",
   );
+
+  // Positive control for the boot-window capture. A deliberate console line that
+  // matches the CSP-violation filter is emitted during the boot window; it must
+  // be recorded, so an empty player-violations list cannot pass vacuously when
+  // the console capture or the filter regresses. The probe message is excluded
+  // from the player's own zero-violation assertion below.
+  const probeStart = consoleMessages.length;
+  await contents.executeJavaScript(`console.error(${JSON.stringify(
+    "libfuturo-gate-capture-probe: Refused to connect because it violates the following Content Security Policy directive (positive control)",
+  )})`);
+  await delay(200);
   sealed = true;
   const instrumentation = await contents.executeJavaScript(
     "({ workers: window.__gate.workers, addModuleCount: window.__gate.addModuleCount, addModuleError: window.__gate.addModuleError })",
   );
   const cspControls = await runCspControls(contents);
-  const playerViolations = consoleMessages.filter(({ message }) =>
-    /content security policy|refused to/i.test(message));
+  const isCspMessage = ({ message }) => /content security policy|refused to/i.test(message);
+  // The probe messages are excluded from the player's zero-violation assertion.
+  const playerViolations = consoleMessages.slice(0, probeStart).filter(isCspMessage);
+  const probeMessages = consoleMessages.slice(probeStart).filter(isCspMessage);
+  const captureProbe = {
+    attempted: true,
+    captured: probeMessages.length > 0,
+    count: probeMessages.length,
+    messages: probeMessages.map(entry => entry.message),
+  };
   const refusals = await runRefusalControls();
   const worker = instrumentation.workers[0] ?? { url: null, type: null };
   const urls = requests.map(request => request.url);
@@ -446,7 +465,7 @@ async function runCapabilities(window) {
       indexeddb,
       injected,
       status: playing.status,
-      csp: { ...cspControls, playerViolations },
+      csp: { ...cspControls, playerViolations, captureProbe },
       refusals,
       zeroNetwork: {
         count: urls.length,

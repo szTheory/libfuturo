@@ -106,3 +106,13 @@ test("the absence launch is checked against its own profile base", () => {
   const wrong = evaluateReceipt({ absence, expectedBase: baseA });
   assert.equal(wrong.assertions.find(assertion => assertion.id === "absence-user-data").status, "fail");
 });
+
+test("the capture probe fails the gate when violation capture is broken", () => {
+  const capabilities = {
+    gate: { csp: { playerViolations: [], captureProbe: { attempted: true, captured: false } } },
+  };
+  const receipt = evaluateReceipt({ capabilities });
+  const probe = receipt.assertions.find(assertion => assertion.id === "violation-capture-probe");
+  assert.ok(probe, "the capture probe assertion must be present");
+  assert.equal(probe.status, "fail", "a broken capture must not pass on an empty player-violations list");
+});

@@ -144,6 +144,7 @@ function cspAssertions(gate) {
         violation: violation(file.violation),
       },
     ),
+    makeAssertion("violation-capture-probe", true, csp.captureProbe?.captured ?? null),
     makeAssertion("player-violations", [], csp.playerViolations ?? null),
   ];
 }
