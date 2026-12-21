@@ -157,9 +157,34 @@ The height is always a whole multiple of the console's picture, at least 1x.
 ## Checks
 
 ```sh
-node --test tests/web-module/*.test.mjs                  # no build needed
+node --test tests/web-module/*.test.mjs                  # no build needed (the bundle test needs the tool below)
 scripts/play-web.sh --build-only
 node --test tests/web-module/wasm/*.test.mjs tests/web-module/parity/parity.test.mjs
 node tests/web-module/smoke.mjs                          # headless Chrome
 node tests/web-module/smoke.mjs --headed --measure       # opens a window for about 40 s
 ```
+
+The bundle test runs the same esbuild transform Playstead uses. It is a pinned
+tool, not a dependency, and it stays in ignored `.local/`; the test fails with
+this recipe when it is missing:
+
+```sh
+mkdir -p .local/tools/esbuild
+curl -sSL -o .local/tools/esbuild/darwin-arm64.tgz \
+  https://registry.npmjs.org/@esbuild/darwin-arm64/-/darwin-arm64-0.28.2.tgz
+echo '1980cde09749094452b20d36ff267585ccb3f72749c7bc97291cd9996ccf5a2a  .local/tools/esbuild/darwin-arm64.tgz' | shasum -a 256 -c -
+tar -xzf .local/tools/esbuild/darwin-arm64.tgz -C .local/tools/esbuild
+node --test tests/web-module/bundle.test.mjs
+```
+
+The release archive is the built folder as shipped, zipped deterministically
+(sorted list, fixed mtime, `zip -X -D`). `--check` builds it twice, proves the
+two SHA-256 values match, and writes the identity record to
+`.local/phase24/release.json`:
+
+```sh
+scripts/release-browser-player.sh --check
+```
+
+Neither the shipped folder nor the archive needs npm, a build step or a special
+server header.
