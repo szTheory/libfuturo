@@ -59,6 +59,77 @@ test("a missing page log invalidates the browser leg", () => {
   assert.equal(acceptance.accepts({ t0: 10, display: 50 }), false);
 });
 
+test("a state during warm-up or after the capture window is reported, not invalidating (D-14)", () => {
+  const page = {
+    timeOrigin: 0,
+    states: [["0", "Paused"], ["700", "Playing"]],
+    keys: [{ dispatched: 1000 }],
+    hits: [{ key: { dispatched: 1000 }, paint: 1040 }],
+  };
+  const presses = [{ t0: 1000, display: 1050 }];
+  const acceptance = browserAcceptance(page, { ...screen, presses });
+  assert.equal(acceptance.valid, true, "an out-of-window state invalidated the leg");
+  assert.equal(acceptance.reason, null);
+  assert.deepEqual(acceptance.window, { from: 800, to: 1250 }, "the measured press window");
+  assert.equal(acceptance.outOfWindowStates.length, 2, "out-of-window states are reported");
+  assert.equal(acceptance.accepts(presses[0]), true);
+});
+
+test("a state inside the measured window invalidates the browser leg (D-14)", () => {
+  const page = {
+    timeOrigin: 0,
+    states: [["0", "Playing"], ["1000", "Paused"]],
+    keys: [{ dispatched: 1000 }],
+    hits: [{ key: { dispatched: 1000 }, paint: 1040 }],
+  };
+  const presses = [{ t0: 1000, display: 1050 }];
+  const acceptance = browserAcceptance(page, { ...screen, presses });
+  assert.equal(acceptance.valid, false, "a pause inside the window was accepted");
+  assert.equal(acceptance.unconfirmed, true);
+  assert.match(acceptance.reason, /Paused/);
+  assert.equal(acceptance.accepts(presses[0]), false);
+});
+
+test("a pause before the window that never resumed is caught by the effective state (D-14)", () => {
+  const page = {
+    timeOrigin: 0,
+    states: [["0", "Paused"]],
+    keys: [{ dispatched: 1000 }],
+    hits: [{ key: { dispatched: 1000 }, paint: 1040 }],
+  };
+  const presses = [{ t0: 1000, display: 1050 }];
+  const acceptance = browserAcceptance(page, { ...screen, presses });
+  // The pause began before the window, so the leg is not invalidated by
+  // timestamp; the effective state at the press excludes it instead.
+  assert.equal(acceptance.valid, true);
+  assert.equal(acceptance.accepts(presses[0]), false,
+    "a press under a pause that never resumed was accepted");
+});
+
+test("a press with no page hit is excluded, not accepted (N7)", () => {
+  const page = {
+    timeOrigin: 0,
+    states: [["0", "Playing"]],
+    keys: [{ dispatched: 10 }],
+    hits: [],
+  };
+  const acceptance = browserAcceptance(page, screen);
+  assert.equal(acceptance.accepts({ t0: 10, display: 50 }), false,
+    "a press the page never confirmed with a hit was accepted");
+});
+
+test("a capture before the page's paint is excluded (N7)", () => {
+  const page = {
+    timeOrigin: 0,
+    states: [["0", "Playing"]],
+    keys: [{ dispatched: 10 }],
+    hits: [{ key: { dispatched: 10 }, paint: 50 }],
+  };
+  const acceptance = browserAcceptance(page, screen);
+  assert.equal(acceptance.accepts({ t0: 10, display: 40 }), false,
+    "a capture that preceded the paint was accepted");
+});
+
 test("--reuse latest names a missing evidence directory instead of throwing ENOENT (IN-07)", () => {
   assert.deepEqual(
     resolveReuseDir("latest", "/evidence", { exists: () => false, readdir: () => [] }),

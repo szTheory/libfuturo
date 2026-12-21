@@ -611,11 +611,16 @@ function summarize(dir, cart) {
     browser: browser ? {
       ...latency(browser, browserRule),
       // The rule actually used and whether the page confirmed it. A paused page
-      // is recorded as invalid with its reason, not silently swapped for the
-      // native rule (WR-02).
+      // inside the measured window is recorded as invalid with its reason, not
+      // silently swapped for the native rule (WR-02, D-14).
       rule: browserAccept.rule,
       unconfirmed: browserAccept.unconfirmed,
       exclusion_reason: browserAccept.reason,
+      active_at_start: browser.active_at_start,
+      // States outside the measured press window are reported, not invalidating.
+      window: browserAccept.window,
+      states_outside_window: browserAccept.outOfWindowStates.length,
+      states_outside_window_words: [...new Set(browserAccept.outOfWindowStates.map(([, word]) => word))],
       cadence: cadence(browser, coreWasm?.game_change_gaps),
       page: page ? browserPage(page, browser) : null,
       window_points: browser.window_points,
@@ -658,7 +663,16 @@ if (steps.includes("core") && !have("core-wasm.json")) {
   await coreStep(dir, cart);
 }
 if (steps.includes("floor") && !have("floor-screen.json")) await floorStep(dir, probe);
-if (steps.includes("browser") && !have("browser-screen.json")) await browserStep(dir, cart, probe, options);
+if (steps.includes("browser") && !have("browser-screen.json")) {
+  const screen = await browserStep(dir, cart, probe, options);
+  // The probe records whether the target was frontmost at start. A browser leg
+  // that ran on an unfocused or occluded page is a named failure before any
+  // press analysis, never a silent 0/40 (D-13, N8).
+  if (screen.active_at_start !== true) {
+    die("the browser target was not frontmost (target_not_frontmost); "
+      + "close other Chrome instances and grant the terminal Accessibility");
+  }
+}
 if (steps.includes("native") && !have("native-screen.json")) {
   await delay(1000);
   await nativeStep(dir, cart, probe, options);

@@ -247,6 +247,28 @@ func bringToFront() {
                                kAXFrontmostAttribute as CFString, kCFBooleanTrue)
 }
 
+/// Requests activation through the SDK's cooperative API (macOS 14+) or the
+/// legacy call, then the Accessibility frontmost attribute, and waits for the
+/// target to actually become active. The activation return value is a request,
+/// not a state: only `isActive()` is evidence. Returns whether the target is
+/// active after the poll.
+func activateAndWait(_ timeoutMs: Double = 2000) async -> Bool {
+  if let app = NSRunningApplication(processIdentifier: targetPid) {
+    if #available(macOS 14.0, *) {
+      _ = app.activate(from: NSRunningApplication.current, options: [.activateAllWindows])
+    } else {
+      _ = app.activate(options: [.activateAllWindows])
+    }
+  }
+  bringToFront()
+  let deadline = nowMs() + timeoutMs
+  while nowMs() < deadline {
+    if isActive() { return true }
+    await sleepMs(50)
+  }
+  return isActive()
+}
+
 // MARK: self-test target
 
 /// A window that inverts on the key and repaints a bar on every display refresh.
@@ -338,8 +360,14 @@ func run() async {
   }
   guard let window = found else { fail("no on-screen window for the target process") }
 
-  bringToFront()
-  await sleepMs(500)
+  // Activate and prove it before any calibration press: an occluded or
+  // unfocused page paints nothing, so a silent 0/40 would be a lie (D-13, N8).
+  if !(await activateAndWait()) {
+    result["error"] = "target_not_frontmost"
+    result["active"] = false
+    writeResult(result)
+    exit(1)
+  }
   result["active_at_start"] = isActive()
 
   let filter = SCContentFilter(desktopIndependentWindow: window)
@@ -438,9 +466,8 @@ func run() async {
     }
     var refocused = false
     if !isActive() {
-      bringToFront()
       refocused = true
-      await sleepMs(400)
+      _ = await activateAndWait()
     }
     let active = isActive()
     let t0: Double = locked {
@@ -483,7 +510,7 @@ func run() async {
     post(resetKey, down: false)
     await sleepMs(3000)
   }
-  if !isActive() { bringToFront(); await sleepMs(400) }
+  if !isActive() { _ = await activateAndWait() }
   snapshot(capture, "cadence-start")
   let cadenceStart = nowMs()
   locked {

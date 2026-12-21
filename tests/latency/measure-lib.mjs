@@ -5,40 +5,89 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-// The page's own confirmation of a press (D-13): the key reached the focused
-// page, the page did not pause, and the capture did not precede the paint the
-// page reported. The browser leg is judged by the page, never by the native
+// The page's own confirmation of a press (D-13, D-14): the key reached the
+// focused page, the page recorded a changed-paint hit, and the capture did not
+// precede that paint. The browser leg is judged by the page, never by the native
 // in-front rule: the Accessibility flag can be false while the key arrived and
 // true while the page did not paint.
 //
-// A page log with any state other than Loading/Playing is not evidence for a
-// browser run at all. The rule is then invalid and every press is excluded with
-// the reason recorded, instead of silently substituting `inFront` (WR-02).
+// The state check is windowed to the measured press interval (D-14). A
+// non-Loading/Playing state invalidates the leg only when it falls inside the
+// window; states during warm-up or after the capture window are reported but do
+// not invalidate. A pause that began before the window and never resumed is
+// caught by the effective state per press: the last state at or before the
+// press's page time. A press with no page hit is excluded (N7), not accepted.
+const WINDOW_GUARD_MS = 200;
+
+function pageTime(screen, page, machMs) {
+  return screen.clock.epoch_ms + (machMs - screen.clock.mach_ms) - page.timeOrigin;
+}
+
+// The measured press window in page time: first press `t0` to the last press's
+// capture, plus a guard at each end. No presses, or no captured press, means no
+// window: nothing is invalidated by timestamp, and the effective-state rule
+// still judges any press passed to `accepts`.
+function pressWindow(page, screen) {
+  const presses = screen?.presses ?? [];
+  if (presses.length === 0) return null;
+  const first = presses[0];
+  const last = [...presses].reverse().find(press => press.display !== undefined);
+  if (first?.t0 === undefined || !last) return null;
+  return {
+    from: pageTime(screen, page, first.t0) - WINDOW_GUARD_MS,
+    to: pageTime(screen, page, last.display) + WINDOW_GUARD_MS,
+  };
+}
+
+// The last page state at or before `at`, or null when the log has no state yet.
+function effectiveState(states, at) {
+  let word = null;
+  for (const [time, stateWord] of states) {
+    if (time <= at) word = stateWord;
+  }
+  return word;
+}
+
 export function browserAcceptance(page, screen) {
-  const invalid = reason => ({
-    rule: "pageConfirms",
-    valid: false,
-    unconfirmed: true,
-    reason,
-    accepts: () => false,
+  const rule = "pageConfirms";
+  const invalid = (reason, extra = {}) => ({
+    rule, valid: false, unconfirmed: true, reason,
+    window: null, outOfWindowStates: [], ...extra, accepts: () => false,
   });
   if (!page) return invalid("no page log was recorded");
-  const paused = (page.states ?? [])
-    .find(([, word]) => word !== "Loading" && word !== "Playing");
-  if (paused) return invalid(`the page log shows ${paused[1]}, not Loading/Playing`);
+  const states = page.states ?? [];
+  const hits = page.hits ?? [];
+  const window = pressWindow(page, screen);
+  const inWindow = at => window !== null && at >= window.from && at <= window.to;
+  const outOfWindowStates = window === null
+    ? states.map(([at, word]) => [at, word])
+    : states.filter(([at]) => !inWindow(at)).map(([at, word]) => [at, word]);
+  const paused = states.find(([at, word]) =>
+    inWindow(at) && word !== "Loading" && word !== "Playing");
+  if (paused) {
+    return invalid(`the page log shows ${paused[1]} inside the measured window`,
+      { window, outOfWindowStates });
+  }
   return {
-    rule: "pageConfirms",
+    rule,
     valid: true,
     unconfirmed: false,
     reason: null,
+    window,
+    outOfWindowStates,
     accepts: press => {
       const key = pageKeyFor(page, screen, press);
       if (!key) return false;
-      const hit = page.hits.find(entry => entry.key.dispatched === key.dispatched);
-      if (!hit || press.display === undefined) return true;
-      const capture = screen.clock.epoch_ms + (press.display - screen.clock.mach_ms)
-        - page.timeOrigin;
-      return capture >= hit.paint - 1;
+      const hit = hits.find(entry => entry.key.dispatched === key.dispatched);
+      // A press the page never confirmed with a changed-paint hit is excluded,
+      // not accepted on the native in-front rule (N7).
+      if (!hit) return false;
+      const state = effectiveState(states, pageTime(screen, page, press.t0));
+      if (state !== null && state !== "Loading" && state !== "Playing") return false;
+      // A hit but no captured response is a real miss, counted as
+      // no_response_within_600ms rather than excluded.
+      if (press.display === undefined) return true;
+      return pageTime(screen, page, press.display) >= hit.paint - 1;
     },
   };
 }
