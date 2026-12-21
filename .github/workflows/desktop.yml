@@ -4,19 +4,50 @@ on:
   pull_request:
     paths:
       - "examples/browser-player/**"
-      - "scripts/verify-desktop-payload.sh"
-      - "scripts/stage-desktop-payload.sh"
+      - "electron/**"
+      - "tests/desktop/**"
+      - "scripts/*desktop*"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/desktop.yml"
   push:
     branches: [main]
     paths:
       - "examples/browser-player/**"
-      - "scripts/verify-desktop-payload.sh"
-      - "scripts/stage-desktop-payload.sh"
+      - "electron/**"
+      - "tests/desktop/**"
+      - "scripts/*desktop*"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/desktop.yml"
   workflow_dispatch:
 
 jobs:
+  desktop-unit:
+    name: Desktop unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Set up Node.js
+        uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6 # v4.0.4
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - name: Install dependencies
+        # The unit tests never launch Electron, so skip the binary download.
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: npm ci
+      - name: Run the desktop unit tests
+        run: npm test
+
   desktop-payload:
     name: Verify the published v0.6.1 payload
     runs-on: ubuntu-24.04
