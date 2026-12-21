@@ -68,6 +68,11 @@ test("the shipped manifest covers every file with a matching digest", async t =>
   assert.deepEqual(nes.profiles, ["nesturbator-ntsc-v1"]);
   assert.deepEqual(nes.configurations, ["nesturbator-default"]);
 
+  // Exactly one file carries the worker role; boot.mjs resolves it by role.
+  const workers = manifest.files.filter(file => file.role === "worker");
+  assert.equal(workers.length, 1, "the manifest must name exactly one worker role");
+  assert.equal(workers[0].name, "core-worker.mjs");
+
   // The manifest is regenerable from the same folder.
   assert.deepEqual(buildManifest(DIST), manifest);
 });
@@ -157,6 +162,12 @@ test("a clean copy with digested names resolves every file", async t => {
       }
     });
 
+    // The worker role survives the rename as core-worker.<sha16>.mjs.
+    const worker = copied.files.find(file => file.role === "worker");
+    assert.ok(worker, "the digested copy has no worker");
+    assert.match(worker.name, /^core-worker\.[0-9a-f]{16}\.mjs$/,
+      "the digested worker name is not core-worker.<sha16>.mjs");
+
     // The rewritten manifest resolves every file and every digest still matches.
     const written = JSON.parse(await readFile(join(directory, "manifest.json"), "utf8"));
     assert.deepEqual(written.files, copied.files);
@@ -170,6 +181,40 @@ test("a clean copy with digested names resolves every file", async t => {
       .filter(file => file.name !== "index.html").map(file => file.name)].sort());
     assert.ok(!written.files.some(file => file.name === "manifest.json"));
   } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("a digested module and wasm are served with the correct content type", async t => {
+  if (!existsSync(MANIFEST)) return t.skip(MISSING);
+  // The claim is about the digest-renamed files, so serve a digested copy from
+  // a server that adds no headers: the release route has no MIME negotiation.
+  const directory = await mkdtemp(join(tmpdir(), "libfuturo-mime-"));
+  let server;
+  try {
+    const copied = await copyDigested(DIST, directory);
+    const worker = copied.files.find(file => file.role === "worker");
+    const wasm = copied.files.find(file => file.role === "a78-wasm" || file.role === "nes-wasm");
+    assert.ok(worker, "the digested copy has no worker");
+    assert.ok(wasm, "the digested copy has no core wasm");
+
+    server = await createStaticServer({ root: directory, port: 0, headers: false });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    for (const [file, type] of [
+      [worker, "text/javascript; charset=utf-8"],
+      [wasm, "application/wasm"],
+    ]) {
+      const response = await fetch(`${base}/${file.name}`);
+      assert.equal(response.status, 200, file.name);
+      assert.equal(response.headers.get("content-type"), type, file.name);
+      assert.equal(response.headers.get("content-security-policy"), null, `${file.name} CSP`);
+      await response.arrayBuffer();
+    }
+  } finally {
+    if (server) {
+      server.closeAllConnections?.();
+      await new Promise(resolve => server.close(resolve));
+    }
     await rm(directory, { recursive: true, force: true });
   }
 });

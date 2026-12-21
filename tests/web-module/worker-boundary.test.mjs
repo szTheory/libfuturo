@@ -69,6 +69,11 @@ test("the player reaches no core and imports only the protocol and the adapter",
   assert.ok(!text.includes("createInProcessHost"), "the player calls the in-process host factory");
   assert.match(text, /files\?\.workerHost/, "the player does not resolve the adapter through workerHost");
   assert.match(text, /files\?\.coreProtocol/, "the player does not import the protocol");
+  // The worker URL is the manifest's role name passed through `files`, never a
+  // module-relative primitive; boot.mjs forwards that role from the manifest.
+  assert.match(text, /files\?\.worker/, "the player does not resolve the worker through files.worker");
+  const boot = await read("boot.mjs");
+  assert.match(boot, /worker:\s*name\("worker"\)/, "the release entry does not forward the worker role");
   // The only in-process-host reference is the URL string forwarded to the worker
   // in the init payload, never an import.
   const lines = text.split("\n").filter(entry => entry.includes("in-process-host"));
@@ -91,6 +96,13 @@ test("the player keeps no audio sample and no transferred port on the main threa
 });
 
 test("the page CSP is unchanged with no worker-src and no inline script or style", async () => {
+  // A same-origin module worker is permitted without a worker-src directive:
+  // worker-src falls back to child-src, then script-src, then default-src, and
+  // `script-src 'self'` already allows the digest-renamed worker. Only one of
+  // these would force adding `worker-src 'self'`: (1) a blob:/data: worker URL;
+  // (2) a worker on a different origin; (3) a script-src narrowed to nonces or
+  // hashes with no host source; (4) a policy with neither script-src nor the
+  // worker directive, so the chain reaches default-src. None is true here.
   const html = await read("index.html");
   const expected = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "
     + "style-src 'self'; img-src 'self' data:; connect-src 'self'; "
