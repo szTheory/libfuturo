@@ -6,6 +6,7 @@ const { app, BrowserWindow, protocol, session } = require("electron");
 const { SCHEME, registerScheme, createHandler } = require("./protocol.cjs");
 const { applyProfilePaths } = require("./identity.cjs");
 const { createMainWindow, installPermissionGuards } = require("./window.cjs");
+const { installMenu } = require("./menu.cjs");
 
 const INDEX_URL = "app://libfuturo/index.html";
 
@@ -63,6 +64,9 @@ function run() {
       return openGateWindow();
     }
     const { win } = createMainWindow();
+    // The menu is installed after the window exists (its items act on it) and
+    // before the first load. 26-03 extends this call with the fullscreen slot.
+    installMenu({ isPackaged: app.isPackaged, win });
     await win.loadURL(INDEX_URL);
     return null;
   });

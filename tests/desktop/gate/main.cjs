@@ -6,7 +6,7 @@
 // values. The production module owns the scheme, identity, lock and handler.
 const fs = require("node:fs");
 const path = require("node:path");
-const { app, BrowserWindow, ipcMain, protocol, screen, session, net } = require("electron");
+const { app, BrowserWindow, ipcMain, Menu, protocol, screen, session, net } = require("electron");
 const { SCHEME, registerScheme, createHandler } = require("../../../electron/protocol.cjs");
 const { applyProfilePaths } = require("../../../electron/identity.cjs");
 const { payloadRoot, INDEX_URL } = require("../../../electron/main.cjs");
@@ -16,6 +16,7 @@ const {
   permissionAllowed,
 } = require("../../../electron/window.cjs");
 const { restoreBounds, readWindowState, writeWindowState } = require("../../../electron/window-state.cjs");
+const { installMenu, RELOAD_ITEM_ID } = require("../../../electron/menu.cjs");
 
 const STAGE = process.env.LIBFUTURO_GATE_STAGE || "capabilities";
 const RECEIPT_PATH =
@@ -521,6 +522,25 @@ async function createGateWindow({ show = false, openExternal, beforeLoad, label 
   };
 }
 
+// Dump the built application menu into a plain object. The gate asserts the
+// built menu, not the template source: buildFromTemplate creates new instances.
+function dumpMenu(menu) {
+  if (!menu || !Array.isArray(menu.items)) return [];
+  const child = item => ({
+    id: item.id ?? null,
+    label: item.label ?? null,
+    role: item.role ?? null,
+    type: item.type ?? null,
+    accelerator: item.accelerator ?? null,
+    checked: typeof item.checked === "boolean" ? item.checked : null,
+  });
+  return menu.items.map(top => ({
+    label: top.label ?? null,
+    role: top.role ?? null,
+    submenu: Array.isArray(top.submenu?.items) ? top.submenu.items.map(child) : null,
+  }));
+}
+
 // Parse --bg from the player.css actually staged into the bundle so the gate
 // compares against the shipped value, not a hard-coded literal.
 function readPlayerBackground() {
@@ -654,6 +674,32 @@ async function runWindowStage() {
   const savedBounds = readWindowState(stateFile);
   const normalAfterMove = w1.win.getNormalBounds();
 
+  // Menu step: install the production menu on W1 with the packaged template,
+  // dump the built menu, then click the non-accelerator Reload Player item and
+  // prove the page reloads. W1 is still alive; the single destroy point is below.
+  let finishLoads = 0;
+  contents.on("did-finish-load", () => {
+    finishLoads += 1;
+  });
+  const { menu } = installMenu({ isPackaged: true, win: w1.win });
+  const builtMenu = Menu.getApplicationMenu();
+  const reloadItem = menu.getMenuItemById(RELOAD_ITEM_ID);
+  const menuTopLevel = dumpMenu(builtMenu);
+  const loadsBefore = finishLoads;
+  if (typeof reloadItem?.click === "function") reloadItem.click();
+  const reloadDeadline = Date.now() + 10000;
+  while (finishLoads === loadsBefore && Date.now() < reloadDeadline) await delay(50);
+  await delay(100);
+  const menuObserved = {
+    topLevel: menuTopLevel,
+    reload: {
+      id: reloadItem?.id ?? null,
+      accelerator: reloadItem?.accelerator ?? null,
+      loadsBefore,
+      loadsAfter: finishLoads,
+    },
+  };
+
   const windowObserved = {
     sandboxPrefs: {
       sandbox: prefs?.sandbox ?? null,
@@ -696,6 +742,7 @@ async function runWindowStage() {
     recentDocuments,
     injected,
     boundsSave: { saved: savedBounds, normal: normalAfterMove },
+    menu: menuObserved,
   };
 
   // Single W1 dispose/destroy point. Later tasks insert their steps before this.

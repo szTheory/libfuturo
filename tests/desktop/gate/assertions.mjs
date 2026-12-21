@@ -231,6 +231,103 @@ function rectOf(value) {
     : null;
 }
 
+// Packaged-visible menu hygiene. Roles are compared as exact strings against the
+// built menu; role-expanded defaults (e.g. editMenu's CmdOrCtrl+Z/X) are read
+// from the built menu, never assumed. Electron lowercases role names on built
+// items ("appMenu" becomes "appmenu"), so comparisons are case-insensitive.
+const FORBIDDEN_MENU_ROLES = new Set([
+  "reload", "forcereload", "toggledevtools", "resetzoom", "zoomin", "zoomout",
+  "recentdocuments", "viewmenu",
+]);
+// Accelerators are compared as exact strings after normalizing the CmdOrCtrl
+// alias, because a built role item reports "CommandOrControl+R" while a template
+// literal may say "CmdOrCtrl+R". Gameplay keys are compared separately.
+const FORBIDDEN_ACCELERATORS = new Set([
+  "commandorcontrol+r", "shift+commandorcontrol+r", "alt+command+i",
+  "commandorcontrol+0", "commandorcontrol+plus", "commandorcontrol+-",
+  "commandorcontrol+f", "commandorcontrol+p",
+]);
+// Gameplay keys are page keydown listeners. Only a modifier-free base key on a
+// shell-owned item would collide; the mandated editMenu CmdOrCtrl+Z/X expansion
+// carries a modifier and is not a collision.
+const GAMEPLAY_BASE_KEYS = new Set([
+  "P", "LEFT", "RIGHT", "UP", "DOWN", "Z", "X", "ENTER", "RETURN", "SHIFT", "SPACE",
+]);
+const SETTINGS_LABEL = /settings|open recent/i;
+
+function normalizeAccelerator(value) {
+  if (typeof value !== "string") return null;
+  return value.replace(/CmdOrCtrl/gi, "CommandOrControl").toLowerCase();
+}
+
+function flattenMenu(menuTopLevel) {
+  const out = [];
+  for (const top of Array.isArray(menuTopLevel) ? menuTopLevel : []) {
+    if (!top || typeof top !== "object") continue;
+    out.push(top);
+    for (const child of Array.isArray(top.submenu) ? top.submenu : []) {
+      if (child && typeof child === "object") out.push(child);
+    }
+  }
+  return out;
+}
+
+function forbiddenMenuRoles(items) {
+  return items
+    .map(item => item.role)
+    .filter(role => typeof role === "string" && FORBIDDEN_MENU_ROLES.has(role.toLowerCase()));
+}
+
+function menuAssertions(observed) {
+  const menu = observed?.menu ?? {};
+  const topLevel = Array.isArray(menu.topLevel) ? menu.topLevel : [];
+  const items = flattenMenu(topLevel);
+  const names = topLevel.map(entry => (
+    typeof entry?.role === "string" && entry.role.toLowerCase() === "appmenu"
+      ? "appMenu"
+      : entry?.label ?? null
+  ));
+  const forbiddenRoles = forbiddenMenuRoles(items);
+  const forbiddenLabels = items
+    .map(item => item.label)
+    .filter(label => typeof label === "string" && SETTINGS_LABEL.test(label));
+  const forbiddenAccelerators = items
+    .filter(item => FORBIDDEN_ACCELERATORS.has(normalizeAccelerator(item.accelerator)))
+    .map(item => item.accelerator);
+  const gameplayViolations = items
+    .filter(item => typeof item.id === "string" && item.id.startsWith("view-"))
+    .filter(item => {
+      const accelerator = item.accelerator;
+      if (typeof accelerator !== "string" || accelerator.length === 0) return false;
+      if (accelerator.includes("+")) return false;
+      return GAMEPLAY_BASE_KEYS.has(accelerator.toUpperCase());
+    })
+    .map(item => ({ id: item.id, accelerator: item.accelerator }));
+  const reload = menu.reload ?? {};
+  const loadsBefore = Number.isFinite(reload.loadsBefore) ? reload.loadsBefore : null;
+  const loadsAfter = Number.isFinite(reload.loadsAfter) ? reload.loadsAfter : null;
+  return [
+    makeAssertion(
+      "window-menu",
+      { topLevel: ["appMenu", "File", "Edit", "View", "Window"], forbiddenRoles: [], forbiddenLabels: [] },
+      { topLevel: names, forbiddenRoles, forbiddenLabels },
+    ),
+    makeAssertion(
+      "window-menu-accelerators",
+      { forbiddenRoles: [], forbiddenAccelerators: [], gameplayViolations: [] },
+      { forbiddenRoles, forbiddenAccelerators, gameplayViolations },
+    ),
+    makeAssertion(
+      "window-reload",
+      { accelerator: null, loadDelta: 1 },
+      {
+        accelerator: reload.accelerator ?? null,
+        loadDelta: loadsBefore === null || loadsAfter === null ? null : loadsAfter - loadsBefore,
+      },
+    ),
+  ];
+}
+
 function windowAssertions(observed) {
   const prefs = observed?.sandboxPrefs ?? {};
   const caps = observed?.preloadCaps ?? {};
@@ -372,6 +469,7 @@ function windowAssertions(observed) {
       rectOf(observed?.boundsOffscreen?.expected),
       rectOf(observed?.boundsOffscreen?.observed),
     ),
+    ...menuAssertions(observed),
   ];
 }
 
