@@ -17,17 +17,17 @@ const RECEIPT_PATH =
   path.join(process.cwd(), ".local", "phase25", "receipt.json");
 const FIXTURE = process.env.LIBFUTURO_GATE_FIXTURE || "";
 const SENTINEL = "libfuturo-gate-sentinel-v1";
+const LOCK_PROBE = process.argv.includes("--lock-probe");
 
 // Belt-and-braces control: any DNS lookup in the gate fails loudly instead of
 // reaching the network. Set before ready.
 app.commandLine.appendSwitch("host-resolver-rules", "MAP * ~NOTFOUND");
 
-registerScheme();
-const paths = applyProfilePaths(app);
-
 function writeReceipt(receipt) {
   fs.mkdirSync(path.dirname(RECEIPT_PATH), { recursive: true });
-  fs.writeFileSync(RECEIPT_PATH, `${JSON.stringify(receipt, null, 2)}\n`);
+  const temp = `${RECEIPT_PATH}.tmp`;
+  fs.writeFileSync(temp, `${JSON.stringify(receipt, null, 2)}\n`);
+  fs.renameSync(temp, RECEIPT_PATH);
   process.stdout.write(`GATE_RECEIPT ${JSON.stringify({ stage: STAGE, path: RECEIPT_PATH })}\n`);
 }
 
@@ -123,6 +123,26 @@ async function roundTripIndexedDb(contents) {
   })()`);
 }
 
+async function readIndexedDb(contents) {
+  return contents.executeJavaScript(`(async () => {
+    const open = () => new Promise((resolve, reject) => {
+      const request = indexedDB.open("libfuturo-gate", 1);
+      request.onupgradeneeded = () => request.result.createObjectStore("kv");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const db = await open();
+    const read = await new Promise((resolve, reject) => {
+      const tx = db.transaction("kv");
+      const request = tx.objectStore("kv").get("sentinel");
+      request.onsuccess = () => resolve(request.result ?? null);
+      request.onerror = () => reject(request.error);
+    });
+    db.close();
+    return read;
+  })()`);
+}
+
 async function injectFixture(contents, fixturePath) {
   const bytes = fs.readFileSync(fixturePath).toString("base64");
   return contents.executeJavaScript(`(() => {
@@ -137,6 +157,32 @@ async function injectFixture(contents, fixturePath) {
     input.dispatchEvent(new Event("change", { bubbles: true }));
     return { bytes: bytes.length };
   })()`);
+}
+
+function baseReceipt() {
+  return {
+    schemaVersion: 1,
+    stage: STAGE,
+    electron: {
+      version: process.versions.electron,
+      chrome: process.versions.chrome,
+      node: process.versions.node,
+    },
+    userData: app.getPath("userData"),
+    sessionData: app.getPath("sessionData"),
+  };
+}
+
+async function runSentinelRead(window) {
+  const contents = window.webContents;
+  await window.loadURL(INDEX_URL);
+  const origin = await contents.executeJavaScript("location.origin");
+  const read = await readIndexedDb(contents);
+  return {
+    ...baseReceipt(),
+    origin,
+    gate: { indexeddb: { read } },
+  };
 }
 
 async function runCapabilities(window) {
@@ -166,16 +212,8 @@ async function runCapabilities(window) {
   const worker = instrumentation.workers[0] ?? { url: null, type: null };
 
   return {
-    schemaVersion: 1,
-    stage: STAGE,
-    electron: {
-      version: process.versions.electron,
-      chrome: process.versions.chrome,
-      node: process.versions.node,
-    },
+    ...baseReceipt(),
     origin: capabilities.origin,
-    userData: app.getPath("userData"),
-    sessionData: app.getPath("sessionData"),
     gate: {
       secureContext: capabilities.secureContext,
       audioWorklet: capabilities.audioWorklet,
@@ -195,6 +233,14 @@ async function runCapabilities(window) {
 }
 
 async function main() {
+  if (LOCK_PROBE) {
+    const { probeSingleInstance } = require("../../../electron/main.cjs");
+    probeSingleInstance();
+    return;
+  }
+
+  registerScheme();
+  const paths = applyProfilePaths(app);
   if (!app.requestSingleInstanceLock()) {
     app.quit();
     return;
@@ -210,9 +256,16 @@ async function main() {
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 
   try {
-    const receipt = await runCapabilities(window);
+    const receipt = STAGE === "capabilities"
+      ? await runCapabilities(window)
+      : await runSentinelRead(window);
     receipt.profilePaths = paths;
     writeReceipt(receipt);
+    if (STAGE === "capabilities") {
+      // Hold the single-instance lock while the harness probes it, then let the
+      // harness terminate this process by pid. The cap keeps a stray run short.
+      await delay(60000);
+    }
     window.destroy();
     app.exit(0);
   } catch (error) {

@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: Apache-2.0
+import test from "node:test";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const {
+  PROFILE_DIR_NAME,
+  SESSION_DIR_NAME,
+  profilePaths,
+  resolveProfileBase,
+} = require("../../electron/identity.cjs");
+
+const APP_DATA = path.join(path.sep, "scratch", "appData");
+const GATE_BASE = path.join(path.sep, "scratch", "gate-profile");
+const fakeApp = { getPath: name => (name === "appData" ? APP_DATA : null) };
+
+function withArguments(argumentsList, envValue, run) {
+  const savedArgv = process.argv;
+  const savedEnv = process.env.LIBFUTURO_DESKTOP_PROFILE_BASE;
+  process.argv = ["node", "gate", ...argumentsList];
+  if (envValue === undefined) delete process.env.LIBFUTURO_DESKTOP_PROFILE_BASE;
+  else process.env.LIBFUTURO_DESKTOP_PROFILE_BASE = envValue;
+  try {
+    return run();
+  } finally {
+    process.argv = savedArgv;
+    if (savedEnv === undefined) delete process.env.LIBFUTURO_DESKTOP_PROFILE_BASE;
+    else process.env.LIBFUTURO_DESKTOP_PROFILE_BASE = savedEnv;
+  }
+}
+
+test("profilePaths composes the frozen literals under any base", () => {
+  assert.equal(PROFILE_DIR_NAME, "LibFuturo Desktop");
+  assert.equal(SESSION_DIR_NAME, "session");
+  assert.deepEqual(profilePaths(APP_DATA), {
+    userData: path.join(APP_DATA, "LibFuturo Desktop"),
+    sessionData: path.join(APP_DATA, "LibFuturo Desktop", "session"),
+  });
+});
+
+test("the gate-only base is honoured when --gate is present", () => {
+  const base = withArguments(["--gate"], GATE_BASE, () => resolveProfileBase(fakeApp));
+  assert.equal(base, GATE_BASE);
+});
+
+test("the env base is ignored without --gate", () => {
+  const base = withArguments([], GATE_BASE, () => resolveProfileBase(fakeApp));
+  assert.equal(base, APP_DATA);
+});
+
+test("the env base is ignored with --gate when unset", () => {
+  const base = withArguments(["--gate"], undefined, () => resolveProfileBase(fakeApp));
+  assert.equal(base, APP_DATA);
+});
+
+test("the env base is ignored with --gate when empty", () => {
+  const base = withArguments(["--gate"], "", () => resolveProfileBase(fakeApp));
+  assert.equal(base, APP_DATA);
+});

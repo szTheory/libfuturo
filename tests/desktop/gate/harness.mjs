@@ -22,7 +22,11 @@ export const ELECTRON_APP = path.join(REPO_ROOT, "node_modules/electron/dist/Ele
 export const WORK_DIR = path.join(REPO_ROOT, ".local/phase25");
 export const BUNDLE_DIR = path.join(WORK_DIR, "bundle/LibFuturo Desktop.app");
 export const RECEIPT_PATH = path.join(WORK_DIR, "receipt.json");
-export const PROFILE_BASE = path.join(WORK_DIR, "profile");
+export const CAPABILITIES_RECEIPT = path.join(WORK_DIR, "launch-capabilities.json");
+export const RESTART_RECEIPT = path.join(WORK_DIR, "launch-restart.json");
+export const ABSENCE_RECEIPT = path.join(WORK_DIR, "launch-absence.json");
+export const PROFILE_BASE_A = path.join(WORK_DIR, "profile-a");
+export const PROFILE_BASE_B = path.join(WORK_DIR, "profile-b");
 export const PAYLOAD_DIR = path.join(WORK_DIR, "payload/player");
 const ASAR_STAGING = path.join(WORK_DIR, "asar-staging");
 
@@ -94,25 +98,104 @@ export async function assembleBundle({ payloadDir = PAYLOAD_DIR } = {}) {
   return { bundleDir: BUNDLE_DIR, binary, resources, asarPath };
 }
 
-export function runGate({
-  binary,
-  stage = "capabilities",
-  base = PROFILE_BASE,
-  receiptPath = RECEIPT_PATH,
-  fixture = "",
-  timeoutMs = 90000,
-} = {}) {
+export function readFuseWire(binary) {
+  return getCurrentFuseWire(binary);
+}
+
+function readLaunchReceipt(receiptPath) {
+  return JSON.parse(fs.readFileSync(receiptPath, "utf8"));
+}
+
+function gateEnv({ base, receiptPath, stage, fixture = "" }) {
+  return {
+    ...process.env,
+    ELECTRON_FORCE_IS_PACKAGED: "1",
+    LIBFUTURO_DESKTOP_PROFILE_BASE: base,
+    LIBFUTURO_GATE_RECEIPT: receiptPath,
+    LIBFUTURO_GATE_STAGE: stage,
+    LIBFUTURO_GATE_FIXTURE: fixture,
+  };
+}
+
+export function spawnGate({ binary, stage, base, receiptPath, fixture = "" }) {
+  const child = spawn(binary, ["--gate"], {
+    cwd: REPO_ROOT,
+    env: gateEnv({ base, receiptPath, stage, fixture }),
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let stdout = "";
+  let stderr = "";
+  child.stdout.on("data", chunk => {
+    stdout += chunk;
+  });
+  child.stderr.on("data", chunk => {
+    stderr += chunk;
+  });
+  const done = new Promise((resolve, reject) => {
+    child.on("error", reject);
+    child.on("close", code => resolve({ code, stdout, stderr }));
+  });
+  return { child, done };
+}
+
+async function waitForFile(file, timeoutMs, label) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (fs.existsSync(file)) return;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  throw new Error(`timed out waiting for ${label}`);
+}
+
+async function terminate(child, done, timeoutMs = 5000) {
+  if (child.exitCode !== null || child.signalCode !== null) return done;
+  try {
+    process.kill(child.pid, "SIGTERM");
+  } catch {
+    // Already gone.
+  }
+  const timedOut = await Promise.race([
+    done.then(() => false),
+    new Promise(resolve => setTimeout(() => resolve(true), timeoutMs)),
+  ]);
+  if (timedOut) {
+    try {
+      process.kill(child.pid, "SIGKILL");
+    } catch {
+      // Already gone.
+    }
+    await done;
+  }
+  return done;
+}
+
+async function runToCompletion({ binary, stage, base, receiptPath, timeoutMs = 90000 }) {
+  const { child, done } = spawnGate({ binary, stage, base, receiptPath });
+  const timer = setTimeout(() => {
+    try {
+      process.kill(child.pid, "SIGKILL");
+    } catch {
+      // Already gone.
+    }
+  }, timeoutMs);
+  const result = await done;
+  clearTimeout(timer);
+  if (result.code !== 0) {
+    throw new Error(`${stage} launch exited ${result.code}: ${result.stderr.trim()}`);
+  }
+  if (!fs.existsSync(receiptPath)) {
+    throw new Error(`${stage} launch wrote no receipt: ${result.stderr.trim()}`);
+  }
+  return result;
+}
+
+export function runLockProbe({ binary, base, timeoutMs = 30000 }) {
   return new Promise((resolve, reject) => {
-    const child = spawn(binary, ["--gate"], {
+    // --gate is required so the gate-only profile base is honoured; without it
+    // the probe would read the real appData profile.
+    const child = spawn(binary, ["--gate", "--lock-probe"], {
       cwd: REPO_ROOT,
-      env: {
-        ...process.env,
-        ELECTRON_FORCE_IS_PACKAGED: "1",
-        LIBFUTURO_DESKTOP_PROFILE_BASE: base,
-        LIBFUTURO_GATE_RECEIPT: receiptPath,
-        LIBFUTURO_GATE_STAGE: stage,
-        LIBFUTURO_GATE_FIXTURE: fixture,
-      },
+      env: gateEnv({ base, receiptPath: path.join(WORK_DIR, "lock-probe.json"), stage: "lock-probe" }),
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";
@@ -128,9 +211,9 @@ export function runGate({
       try {
         process.kill(child.pid, "SIGKILL");
       } catch {
-        // The process may already have exited.
+        // Already gone.
       }
-      finish(reject, new Error("the gate timed out"));
+      finish(reject, new Error("the lock probe timed out"));
     }, timeoutMs);
     child.stdout.on("data", chunk => {
       stdout += chunk;
@@ -139,52 +222,87 @@ export function runGate({
       stderr += chunk;
     });
     child.on("error", error => finish(reject, error));
-    child.on("close", code => finish(resolve, { code, stdout, stderr }));
+    child.on("close", code => {
+      const match = stdout.match(/LOCK_PROBE (true|false)/);
+      if (!match) {
+        finish(reject, new Error(`the lock probe printed no result (exit ${code}): ${stderr.trim()}`));
+        return;
+      }
+      finish(resolve, match[1] === "true");
+    });
   });
 }
 
-export function readFuseWire(binary) {
-  return getCurrentFuseWire(binary);
-}
-
-function readLaunchReceipt(receiptPath) {
-  return JSON.parse(fs.readFileSync(receiptPath, "utf8"));
-}
-
-export async function runGateOnce({ payloadDir = PAYLOAD_DIR } = {}) {
+export async function runGateSuite({ payloadDir = PAYLOAD_DIR } = {}) {
   const { binary } = await assembleBundle({ payloadDir });
   const fuseWire = await readFuseWire(binary);
   const fixtures = buildFixtures();
 
-  await fsp.rm(PROFILE_BASE, { recursive: true, force: true });
-  await fsp.rm(RECEIPT_PATH, { force: true });
-  const result = await runGate({ binary, receiptPath: RECEIPT_PATH, fixture: fixtures.nesInput });
-  if (!fs.existsSync(RECEIPT_PATH)) {
-    throw new Error(`the gate wrote no receipt (exit ${result.code}): ${result.stderr.trim()}`);
+  await fsp.rm(PROFILE_BASE_A, { recursive: true, force: true });
+  await fsp.rm(PROFILE_BASE_B, { recursive: true, force: true });
+  for (const file of [CAPABILITIES_RECEIPT, RESTART_RECEIPT, ABSENCE_RECEIPT, RECEIPT_PATH]) {
+    await fsp.rm(file, { force: true });
   }
-  const observed = readLaunchReceipt(RECEIPT_PATH);
+
+  // Launch 1 stays alive holding the single-instance lock while the harness
+  // probes a same-profile and a different-profile launch.
+  const first = spawnGate({
+    binary,
+    stage: "capabilities",
+    base: PROFILE_BASE_A,
+    receiptPath: CAPABILITIES_RECEIPT,
+    fixture: fixtures.nesInput,
+  });
+  await waitForFile(CAPABILITIES_RECEIPT, 120000, "the capabilities receipt");
+  const sameProfile = await runLockProbe({ binary, base: PROFILE_BASE_A });
+  const differentProfile = await runLockProbe({ binary, base: PROFILE_BASE_B });
+  const firstResult = await terminate(first.child, first.done);
+  const capabilities = readLaunchReceipt(CAPABILITIES_RECEIPT);
+
+  // Launch 2 reads the sentinel launch 1 wrote on the same profile.
+  const secondResult = await runToCompletion({
+    binary,
+    stage: "restart",
+    base: PROFILE_BASE_A,
+    receiptPath: RESTART_RECEIPT,
+  });
+  const restart = readLaunchReceipt(RESTART_RECEIPT);
+
+  // Launch 3 reads the same key on a different profile: absence.
+  const thirdResult = await runToCompletion({
+    binary,
+    stage: "absence",
+    base: PROFILE_BASE_B,
+    receiptPath: ABSENCE_RECEIPT,
+  });
+  const absence = readLaunchReceipt(ABSENCE_RECEIPT);
+
   const receipt = evaluateReceipt({
-    capabilities: observed,
+    capabilities,
+    restart,
+    absence,
     fuseWire,
-    expectedBase: PROFILE_BASE,
+    expectedBase: PROFILE_BASE_A,
+    singleInstance: { sameProfile, differentProfile },
   });
   const validation = validateReceipt(receipt);
   if (!validation.ok) throw new Error(`invalid receipt: ${validation.errors.join("; ")}`);
   fs.writeFileSync(RECEIPT_PATH, `${JSON.stringify(receipt, null, 2)}\n`);
-  return { receipt, result, fuseWire };
+  return { receipt, results: [firstResult, secondResult, thirdResult], fuseWire };
 }
 
 async function main() {
-  const { receipt, result } = await runGateOnce();
+  const { receipt, results } = await runGateSuite();
   for (const assertion of receipt.assertions) {
     process.stdout.write(`${assertion.status === "pass" ? "ok" : "not ok"} ${assertion.id}\n`);
   }
   process.stdout.write(
-    `Gate: ${receipt.summary.pass} passed, ${receipt.summary.fail} failed (exit ${result.code})\n`,
+    `Gate: ${receipt.summary.pass} passed, ${receipt.summary.fail} failed\n`,
   );
-  const failed = receipt.summary.fail > 0 || result.code !== 0;
-  if (failed && result.stderr.trim().length > 0) {
-    process.stderr.write(`${result.stderr.trim()}\n`);
+  const failed = receipt.summary.fail > 0;
+  if (failed) {
+    const stderr = results.map(result => result.stderr.trim()).filter(Boolean).join("\n");
+    if (stderr.length > 0) process.stderr.write(`${stderr}\n`);
   }
   process.exit(failed ? 1 : 0);
 }

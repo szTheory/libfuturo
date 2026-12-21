@@ -60,6 +60,20 @@ function run() {
   });
 }
 
+/**
+ * Gate-only single-instance probe: apply the frozen profile paths, ask for the
+ * lock, print the boolean and exit with no window and no receipt. The harness
+ * runs this against a live instance (same base -> false) and against an unused
+ * base (true) to prove the lock is scoped to userData.
+ */
+function probeSingleInstance() {
+  registerScheme();
+  applyProfilePaths(app);
+  const locked = app.requestSingleInstanceLock();
+  process.stdout.write(`LOCK_PROBE ${locked}\n`);
+  setTimeout(() => app.exit(0), 50);
+}
+
 // Electron loads the package.json `main` as a child of its internal module, so
 // require.main is the electron module, not this file. The app entry has no
 // parent; the gate entry requires this module and calls run() itself.
@@ -70,4 +84,4 @@ if (!module.parent) {
   });
 }
 
-module.exports = { run, payloadRoot, INDEX_URL };
+module.exports = { run, probeSingleInstance, payloadRoot, INDEX_URL };
