@@ -6,7 +6,7 @@
 // values. The production module owns the scheme, identity, lock and handler.
 const fs = require("node:fs");
 const path = require("node:path");
-const { app, BrowserWindow, protocol } = require("electron");
+const { app, BrowserWindow, protocol, session } = require("electron");
 const { SCHEME, registerScheme, createHandler } = require("../../../electron/protocol.cjs");
 const { applyProfilePaths } = require("../../../electron/identity.cjs");
 const { payloadRoot, INDEX_URL } = require("../../../electron/main.cjs");
@@ -187,6 +187,17 @@ async function runSentinelRead(window) {
 
 async function runCapabilities(window) {
   const contents = window.webContents;
+
+  // Record every request until the boot window is sealed at the post-injection
+  // positive-ready signal. Worker, worklet and wasm activity all occur before
+  // that signal; requests after the seal (later negative controls) are excluded.
+  const requests = [];
+  let sealed = false;
+  session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+    if (!sealed) requests.push({ url: details.url, type: details.resourceType });
+    callback({});
+  });
+
   await window.loadURL(INDEX_URL);
   const capabilities = await instrument(contents);
   const mimes = await readMimes(contents);
@@ -206,10 +217,20 @@ async function runCapabilities(window) {
     30000,
     "the playing state",
   );
+  sealed = true;
   const instrumentation = await contents.executeJavaScript(
     "({ workers: window.__gate.workers, addModuleCount: window.__gate.addModuleCount, addModuleError: window.__gate.addModuleError })",
   );
   const worker = instrumentation.workers[0] ?? { url: null, type: null };
+  const urls = requests.map(request => request.url);
+  const nonAppUrls = urls.filter(url => !url.startsWith("app://libfuturo/"));
+  const schemes = [...new Set(urls.map(url => {
+    try {
+      return new URL(url).protocol;
+    } catch {
+      return "invalid";
+    }
+  }))];
 
   return {
     ...baseReceipt(),
@@ -228,6 +249,14 @@ async function runCapabilities(window) {
       indexeddb,
       injected,
       status: playing.status,
+      zeroNetwork: {
+        count: urls.length,
+        schemes,
+        allAppOrigin: nonAppUrls.length === 0,
+        nonAppUrls,
+        countPositive: urls.length > 0,
+        requests,
+      },
     },
   };
 }

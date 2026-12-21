@@ -284,6 +284,7 @@ export async function runGateSuite({ payloadDir = PAYLOAD_DIR } = {}) {
     fuseWire,
     expectedBase: PROFILE_BASE_A,
     singleInstance: { sameProfile, differentProfile },
+    zeroNetwork: capabilities.gate?.zeroNetwork,
   });
   const validation = validateReceipt(receipt);
   if (!validation.ok) throw new Error(`invalid receipt: ${validation.errors.join("; ")}`);
