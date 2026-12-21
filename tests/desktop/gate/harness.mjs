@@ -34,27 +34,17 @@ const ASAR_STAGING = path.join(WORK_DIR, "asar-staging");
 const ELECTRON_MODULES = ["main.cjs", "protocol.cjs", "security.cjs", "identity.cjs"];
 
 function copyTree(source, destination) {
-  if (process.platform === "darwin") {
-    execFileSync("ditto", [source, destination], { stdio: "inherit" });
-    return;
-  }
-  fs.cpSync(source, destination, { recursive: true });
+  execFileSync("ditto", [source, destination], { stdio: "inherit" });
 }
 
+// The gate assembles a macOS .app bundle from Electron.app, so it is macOS-only
+// for now. Per-platform launch smokes are Phase 29.
 function bundleBinary() {
-  if (process.platform === "darwin") {
-    return path.join(BUNDLE_DIR, "Contents/MacOS/Electron");
-  }
-  if (process.platform === "win32") {
-    return path.join(BUNDLE_DIR, "electron.exe");
-  }
-  return path.join(BUNDLE_DIR, "electron");
+  return path.join(BUNDLE_DIR, "Contents/MacOS/Electron");
 }
 
 function bundleResources() {
-  return process.platform === "darwin"
-    ? path.join(BUNDLE_DIR, "Contents/Resources")
-    : path.join(BUNDLE_DIR, "resources");
+  return path.join(BUNDLE_DIR, "Contents/Resources");
 }
 
 // Scratch root for the symlink controls: one link escapes the root, one stays
@@ -67,7 +57,14 @@ async function prepareSymlinkRoot() {
   await fsp.symlink("/etc/hosts", path.join(SYMLINK_ROOT, "escape.mjs"));
 }
 
-export async function assembleBundle({ payloadDir = PAYLOAD_DIR } = {}) {  if (!fs.existsSync(ELECTRON_APP)) {
+export async function assembleBundle({ payloadDir = PAYLOAD_DIR } = {}) {
+  if (process.platform !== "darwin") {
+    throw new Error(
+      "the desktop gate currently supports macOS only (it assembles an Electron.app bundle); " +
+        "per-platform launch smokes are Phase 29",
+    );
+  }
+  if (!fs.existsSync(ELECTRON_APP)) {
     throw new Error("Electron dist is missing; run npm ci before the gate");
   }
   if (!fs.existsSync(path.join(payloadDir, "manifest.json"))) {
