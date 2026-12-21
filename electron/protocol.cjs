@@ -30,7 +30,6 @@ function requestPathIsRejected(raw) {
   } catch {
     return true;
   }
-  if (decoded === "") return false;
   if (ENCODED_SEPARATOR.test(decoded)) return true;
   if (decoded.includes("\0") || decoded.includes("\\")) return true;
   if (decoded.split("/").some(part => part === "..")) return true;
