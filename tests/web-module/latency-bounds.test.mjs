@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// The recorded v2.5 latency bound against its model, and the shipped v2.6
-// producer model against the same six-rate/skew/seed matrix. The v2.5 bound is
-// owned by Phase 24 and is not re-derived here (D-28); `simulateRing` runs on
-// `createDisplayPacer`, a test-only copy of the pre-Phase-21 display-lock pacer,
-// so the shipped timer pacer cannot move it. The producer half runs on the
-// shipped `createPacer` and the shipped frame-granular, report-gated producer.
+// The recorded v2.5 latency bound (history) and the v2.6 producer model against
+// the tightened v2.6 bound. `simulateRing` runs on `createDisplayPacer`, a
+// test-only copy of the pre-Phase-21 display-lock pacer, so the shipped timer
+// pacer cannot move it; it is kept to prove the v2.5 row is history and now
+// fails the new bound. The producer half runs on the shipped `createPacer` and
+// the shipped frame-granular, report-gated producer.
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -13,7 +13,9 @@ import { createPacer } from "../../examples/browser-player/pacing.mjs";
 import {
   createDisplayPacer, LATENCY_REFRESH_RATES, simulateProducerClock, simulateRing,
 } from "./pacing-sim.mjs";
-import { BASELINE, MODEL_WORST, MARGIN, BOUNDS } from "./latency-bounds.mjs";
+import {
+  BASELINE, BOUNDS, MARGIN, MARGIN_V26, MODEL_WORST, PRODUCER_WORST, V26_AFTER,
+} from "./latency-bounds.mjs";
 
 // The v2.5 baseline model: the display pacer and the recorded 2400/6000 ring.
 const model = simulateRing;
@@ -21,11 +23,11 @@ const run = (hz, options = {}) => model({
   AudioRing, createPacer: createDisplayPacer, hz, target: 2400, capacity: 6000, ...options,
 });
 
-const within = ({ underruns, drops, medianFill, maxFill }) =>
-  underruns <= BOUNDS.underruns
-  && drops <= BOUNDS.drops
-  && medianFill / 48 <= BOUNDS.ringMedianMs
-  && maxFill / 48 <= BOUNDS.ringMaxMs;
+const within = ({ underruns, drops, medianFill, maxFill }, bound = BOUNDS) =>
+  underruns <= bound.underruns
+  && drops <= bound.drops
+  && medianFill / 48 <= bound.ringMedianMs
+  && maxFill / 48 <= bound.ringMaxMs;
 
 // The shipped producer model: the worker timer pacer on the deadline chain,
 // frame-granular refill, 192-sample chunks and the target-sized report-gated
@@ -49,18 +51,13 @@ test("the producer clock reaches a 24 ms target with no underrun or drop", () =>
   }
 });
 
-test("the shipped model holds the recorded bound at 60 Hz", () => {
-  const result = run(60, { seed: 7, skew: 0 });
-  assert.ok(within(result), JSON.stringify(result));
-});
-
 const derive = (base, worst, margin) => Number(Math.max(base + margin, worst + margin).toFixed(1));
 
-test("the bound is derived from the recorded baseline, model worst and margin", () => {
+test("the bound is derived from the v2.6 after record, producer worst and margin", () => {
   assert.equal(BOUNDS.ringMedianMs,
-    derive(BASELINE.ringMedianMs, MODEL_WORST.ringMedianMs, MARGIN.ringMedianMs));
+    derive(V26_AFTER.ringMedianMs, PRODUCER_WORST.ringMedianMs, MARGIN_V26.ringMedianMs));
   assert.equal(BOUNDS.ringMaxMs,
-    derive(BASELINE.ringMaxMs, MODEL_WORST.ringMaxMs, MARGIN.ringMaxMs));
+    derive(V26_AFTER.ringMaxMs, PRODUCER_WORST.ringMaxMs, MARGIN_V26.ringMaxMs));
 });
 
 // Inclusive at the bound; one sample or one count over is rejected.
@@ -79,7 +76,8 @@ test("the bound is inclusive and one over fails", () => {
   }
 });
 
-// The recorded coverage: six claimed rates, three skews and ten fixed seeds.
+// The recorded coverage for the v2.5 model: six claimed rates, three skews and
+// ten fixed seeds. It is history now; the v2.6 bound must reject it.
 const SEEDS = [1, 2, 3, 5, 7, 11, 13, 17, 19, 23];
 const SKEWS = [-0.001, 0, 0.001];
 const matrix = [];
@@ -89,14 +87,25 @@ for (const hz of LATENCY_REFRESH_RATES) {
   }
 }
 
-test("every claimed rate, skew and seed holds the recorded bound", () => {
-  for (const { hz, skew, seed, result } of matrix) {
-    assert.ok(within(result), `${hz} Hz skew ${skew} seed ${seed}: ${JSON.stringify(result)}`);
-  }
+// N9: the v2.5 57.7/73.8 ms ring must fail the tightened v2.6 bound. This is the
+// proof that the bound tightened rather than merely moving.
+test("the v2.5 57.7 ms ring fails the new bound", () => {
+  const v25 = {
+    underruns: 0, drops: 0, medianFill: Math.round(57.7 * 48), maxFill: Math.round(73.8 * 48),
+  };
+  assert.ok(!within(v25), "the v2.5 ring still holds the new bound");
+  // The recorded v2.5 baseline values, as the negative-control source.
+  assert.ok(!within({
+    underruns: BASELINE.underruns,
+    drops: BASELINE.drops,
+    medianFill: Math.round(BASELINE.ringMedianMs * 48),
+    maxFill: Math.round(BASELINE.ringMaxMs * 48),
+  }), "the recorded v2.5 baseline still holds the new bound");
 });
 
-// MODEL_WORST must be the model's own observed maximum, not a hand-picked number.
-test("MODEL_WORST equals the observed model maximum", () => {
+// MODEL_WORST must be the v2.5 model's own observed maximum, not a hand-picked
+// number. It stays as history beside the v2.6 producer worst.
+test("MODEL_WORST equals the observed v2.5 model maximum", () => {
   const observedMedian = Math.max(...matrix.map(({ result }) => result.medianFill / 48));
   const observedMax = Math.max(...matrix.map(({ result }) => result.maxFill / 48));
   assert.equal(MODEL_WORST.ringMedianMs, Number(observedMedian.toFixed(1)));
@@ -124,6 +133,14 @@ for (const hz of LATENCY_REFRESH_RATES) {
   }
 }
 
+// PRODUCER_WORST must be the v2.6 producer model's own observed maximum.
+test("PRODUCER_WORST equals the observed producer maximum", () => {
+  const observedMedian = Math.max(...producerMatrix.map(({ result }) => result.medianFill / 48));
+  const observedMax = Math.max(...producerMatrix.map(({ result }) => result.maxFill / 48));
+  assert.equal(PRODUCER_WORST.ringMedianMs, Number(observedMedian.toFixed(1)));
+  assert.equal(PRODUCER_WORST.ringMaxMs, Number(observedMax.toFixed(1)));
+});
+
 test("the producer clock is clean at 24 ms across every claimed rate, skew and seed", t => {
   // The depth assertion is the point: a ring inflated toward the 4800-sample
   // capacity can stay free of underruns and still miss the 24 ms claim.
@@ -131,11 +148,10 @@ test("the producer clock is clean at 24 ms across every claimed rate, skew and s
     const medianMs = result.medianFill / 48;
     return at === null || medianMs > at.medianMs ? { medianMs, hz, skew, seed } : at;
   }, null);
-  // The minimum fill is recorded, not thresholded: Phase 24 owns any bound.
+  // The minimum fill is recorded, not thresholded: the bound is derived above.
   const minFill = producerMatrix.reduce(
     (at, { result }) => Math.min(at, result.minFill / 48), Infinity);
   assert.ok(Number.isFinite(minFill) && minFill >= 0, `min fill ${minFill} ms`);
-  // P3: record the minimum fill; no threshold is invented for it.
   t.diagnostic(`minimum fill ${minFill.toFixed(2)} ms; worst median `
     + `${worst.medianMs.toFixed(2)} ms at ${worst.hz} Hz skew ${worst.skew} seed ${worst.seed}`);
   for (const { hz, skew, seed, result } of producerMatrix) {

@@ -59,6 +59,33 @@ test("a missing browser latency is null and drops the estimate", () => {
   assert.equal(summary.headed, false);
 });
 
+// N4: the v2.5 ring plus the browser latencies is 87.0 ms and fails the 60 ms
+// wired bound; the v2.6 24 ms ring is 53.3 ms and passes. The three components
+// are reported separately, and the sum is an in-page estimate.
+const shaped = fills => ({
+  refresh: 120.48,
+  intervals: 3600,
+  start: { at: 1000, received: 0, underruns: 0, drops: 0 },
+  end: { at: 31000, received: 48000 * 30, underruns: 0, drops: 0 },
+  interrupted: [],
+  fills,
+  baseLatency: 0.0053,
+  outputLatency: 0.024,
+});
+
+test("the N4 picture-to-sound control: v2.5 fails 60 ms and v2.6 passes", () => {
+  const v25 = summarize(shaped([2770]), { headed: true, source: "v2.5 control" });
+  assert.ok(Math.abs(v25.pictureToSoundEstimateMs - 87.0) < 0.05,
+    `v2.5 estimate ${v25.pictureToSoundEstimateMs}`);
+  assert.ok(v25.pictureToSoundEstimateMs > 60,
+    `v2.5 estimate ${v25.pictureToSoundEstimateMs} did not exceed 60`);
+  const v26 = summarize(shaped([1152]), { headed: true, source: "v2.6 control" });
+  assert.ok(Math.abs(v26.pictureToSoundEstimateMs - 53.3) < 0.05,
+    `v2.6 estimate ${v26.pictureToSoundEstimateMs}`);
+  assert.ok(v26.pictureToSoundEstimateMs <= 60,
+    `v2.6 estimate ${v26.pictureToSoundEstimateMs} exceeded 60`);
+});
+
 test("summarize refuses a run that collected no audio reports", () => {
   assert.throws(
     () => summarize({ ...RUN, start: undefined, end: undefined },

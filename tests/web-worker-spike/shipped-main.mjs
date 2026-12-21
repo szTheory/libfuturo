@@ -98,7 +98,9 @@ async function main() {
             const key = tail && Number.isInteger(tail.seq) ? tail.seq : null;
             if (key === null || !seenTails.has(key)) {
               if (key !== null) seenTails.add(key);
-              gate.tails.push(tail);
+              // Store the delivery time in ms, matching the Phase 18 tail shape;
+              // the worker's tail entry is { seq, sentAt, seenAt }.
+              gate.tails.push(tail.seenAt - tail.sentAt);
             }
           }
         }
