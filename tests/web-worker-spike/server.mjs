@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { basename, extname, join, resolve } from "node:path";
+import { basename, extname, isAbsolute, join, resolve } from "node:path";
 
 import { digestedName } from "./spike-helpers.mjs";
 
@@ -18,7 +18,17 @@ const TYPES = new Map([
 ]);
 
 // Served under their fixed source names; every other module is digest-renamed.
-const FIXED_SOURCES = ["index.html", "spike-main.mjs", "probes.html", "probes-main.mjs"];
+// A caller may pass `sources` to retarget the gate at the shipped modules; the
+// defaults reproduce the Phase 18 spike folder exactly.
+const DEFAULT_SOURCES = {
+  fixed: ["index.html", "spike-main.mjs", "probes.html", "probes-main.mjs"],
+  digested: {
+    worker: "spike-worker.mjs",
+    worklet: "spike-worklet.mjs",
+    syntheticCore: "synthetic-core.mjs",
+  },
+  index: "index.html",
+};
 
 function sha256Of(file) {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
@@ -79,10 +89,13 @@ async function listenOnLoopback(server, port) {
  * Create and start the spike's static server on IPv4 loopback. The route map is
  * built once from the fixed sources and the digested modules; `extraAssets`
  * maps a manifest role to an absolute file path (for the built glue and wasm).
- * The returned `files` map carries the digested names the page learns from
- * `/manifest.json`; `setSchedule` replaces the body of `/schedule.json`.
+ * `sources` retargets the fixed/digested/index names at another folder (the
+ * Phase 24 shipped-module gate); a relative name resolves against `root`, an
+ * absolute path is used as-is. The returned `files` map carries the digested
+ * names the page learns from `/manifest.json`; `setSchedule` replaces the body
+ * of `/schedule.json`.
  */
-export async function createSpikeServer({ root, port = 0, extraAssets = {} } = {}) {
+export async function createSpikeServer({ root, port = 0, extraAssets = {}, sources } = {}) {
   if (typeof root !== "string" || root.length === 0) {
     throw new TypeError("root must be a non-empty directory path");
   }
@@ -91,23 +104,26 @@ export async function createSpikeServer({ root, port = 0, extraAssets = {} } = {
   }
 
   const rootPath = resolve(root);
+  const config = sources ?? DEFAULT_SOURCES;
+  const fixedSources = config.fixed ?? DEFAULT_SOURCES.fixed;
+  const digestedSources = config.digested ?? DEFAULT_SOURCES.digested;
+  const indexName = config.index ?? DEFAULT_SOURCES.index;
+  const resolveSource = name => (isAbsolute(name) ? name : join(rootPath, name));
+
   const routes = new Map();
-  for (const name of FIXED_SOURCES) {
-    routes.set(`/${name}`, { file: join(rootPath, name), type: typeOf(name) });
+  for (const name of fixedSources) {
+    const file = resolveSource(name);
+    routes.set(`/${basename(file)}`, { file, type: typeOf(file) });
   }
-  routes.set("/", { file: join(rootPath, "index.html"), type: typeOf("index.html") });
+  const indexFile = resolveSource(indexName);
+  routes.set("/", { file: indexFile, type: typeOf(indexFile) });
 
   const files = {};
-  const digestedSources = {
-    worker: "spike-worker.mjs",
-    worklet: "spike-worklet.mjs",
-    syntheticCore: "synthetic-core.mjs",
-  };
   for (const [role, name] of Object.entries(digestedSources)) {
-    const file = join(rootPath, name);
-    const digested = digestedName(name, sha256Of(file));
+    const file = resolveSource(name);
+    const digested = digestedName(basename(file), sha256Of(file));
     files[role] = digested;
-    routes.set(`/${digested}`, { file, type: typeOf(name) });
+    routes.set(`/${digested}`, { file, type: typeOf(file) });
   }
   for (const [role, absolute] of Object.entries(extraAssets)) {
     const file = resolve(absolute);

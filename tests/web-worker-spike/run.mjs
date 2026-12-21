@@ -46,13 +46,13 @@ const LIMITS = "One 60 s headed run per rate, each with a distinct seed from RAT
   + "core. One machine; the absolute picture-to-sound calibration is Phase 24 (LAT-05).";
 
 const USAGE = "usage: node tests/web-worker-spike/run.mjs "
-  + "(--wiring | --probes | --gate [--key-picture] | --key-smoke | --plan | --soak [SECONDS]) "
-  + "[--json PATH]";
+  + "(--wiring | --probes | --gate [--key-picture] | --key-smoke | --plan | --soak [SECONDS] "
+  + "| --shipped-wiring | --shipped-gate) [--json PATH]";
 
 export function parseSpikeArgs(argv) {
   const options = {
     wiring: false, probes: false, gate: false, keyPicture: false, plan: false, keySmoke: false,
-    soak: undefined, jsonPath: undefined,
+    soak: undefined, jsonPath: undefined, shippedWiring: false, shippedGate: false,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
@@ -62,6 +62,8 @@ export function parseSpikeArgs(argv) {
     else if (flag === "--key-picture") options.keyPicture = true;
     else if (flag === "--plan") options.plan = true;
     else if (flag === "--key-smoke") options.keySmoke = true;
+    else if (flag === "--shipped-wiring") options.shippedWiring = true;
+    else if (flag === "--shipped-gate") options.shippedGate = true;
     else if (flag === "--soak") {
       if (options.soak !== undefined) throw new Error("--soak was given more than once");
       const value = argv[index + 1];
@@ -88,6 +90,17 @@ export function parseSpikeArgs(argv) {
   if (options.gate && options.plan) throw new Error("--gate and --plan cannot be combined");
   if (options.gate && (options.wiring || options.probes || options.keySmoke)) {
     throw new Error("--gate cannot be combined with --wiring, --probes or --key-smoke");
+  }
+  if (options.shippedWiring && options.shippedGate) {
+    throw new Error("--shipped-wiring and --shipped-gate cannot be combined");
+  }
+  if (options.shippedWiring || options.shippedGate) {
+    const other = options.wiring || options.probes || options.gate || options.plan
+      || options.keySmoke || options.keyPicture || options.soak !== undefined;
+    if (other) {
+      throw new Error("--shipped-wiring and --shipped-gate cannot be combined with "
+        + "--wiring, --probes, --gate, --plan, --key-smoke, --key-picture or --soak");
+    }
   }
   if (options.soak !== undefined
     && (options.gate || options.plan || options.wiring
@@ -131,6 +144,21 @@ const READ_SPIKE = `(() => {
     refreshHz: s.refreshHz, intervals: s.intervals,
   };
 })()`;
+
+// The rate reader shared by the spike gate and the shipped-module gate: only
+// `window[gateName]` differs, so the six-rate loop is not copied.
+function readExpression(gateName) {
+  return `(() => {
+    const s = window[${JSON.stringify(gateName)}];
+    if (!s) return null;
+    return {
+      ready: s.ready, done: s.done, files: s.files, crossOriginIsolated: s.crossOriginIsolated,
+      startAt: s.startAt, reports: s.reports, finalReports: s.finalReports ?? null,
+      tails: s.tails, errors: s.errors, presented: s.presented,
+      refreshHz: s.refreshHz, intervals: s.intervals,
+    };
+  })()`;
+}
 
 function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
@@ -370,10 +398,13 @@ function stamp() {
 
 // One headed rate run: set the schedule, navigate behind a per-run token
 // barrier, wait for the worker's stop/flush, then summarize, model-cross-check
-// and evaluate. The six-rate gate and the single-rate soak both call this, so
-// the measurement logic (navigation barrier, READ_SPIKE, summarizeRate,
-// evaluateRate, model) is shared rather than copied.
-async function measureRate({ page, url, setSchedule, rate, seed, seconds, runId }) {
+// and evaluate. The six-rate gate, the single-rate soak and the shipped-module
+// gate all call this, so the measurement logic (navigation barrier, the rate
+// reader, summarizeRate, evaluateRate, model) is shared rather than copied.
+// `gateName` selects `window.__spike` (Phase 18) or `window.__gate` (shipped).
+async function measureRate({
+  page, url, setSchedule, rate, seed, seconds, runId, gateName = "__spike",
+}) {
   setSchedule({
     runId, rate, seed, seconds, stopAfterSeconds: seconds,
     times: timestamps(rate, seconds, { seed }),
@@ -381,18 +412,20 @@ async function measureRate({ page, url, setSchedule, rate, seed, seconds, runId 
   await page.send("Page.navigate", { url });
   await page.send("Page.bringToFront");
   await waitFor(
-    () => page.evaluate(`Boolean(window.__spike && window.__spike.ready &&
-      window.__spike.runId === ${JSON.stringify(runId)})`),
+    () => page.evaluate(`Boolean(window[${JSON.stringify(gateName)}] &&
+      window[${JSON.stringify(gateName)}].ready &&
+      window[${JSON.stringify(gateName)}].runId === ${JSON.stringify(runId)})`),
     `the ${rate} Hz page`, 30000);
   const visible = await page.evaluate("document.visibilityState");
   // Allow the 2 s warm-up and the stop/flush after a run of any length; the
   // gate's 60 s run keeps its 90 s bound.
   await waitFor(
-    () => page.evaluate(`Boolean(window.__spike &&
-      window.__spike.runId === ${JSON.stringify(runId)} && window.__spike.done)`),
+    () => page.evaluate(`Boolean(window[${JSON.stringify(gateName)}] &&
+      window[${JSON.stringify(gateName)}].runId === ${JSON.stringify(runId)} &&
+      window[${JSON.stringify(gateName)}].done)`),
     `the ${rate} Hz run`, Math.max(90000, (seconds + 30) * 1000));
-  const run = await page.evaluate(READ_SPIKE);
-  if (!run) throw new Error("the page exposed no window.__spike");
+  const run = await page.evaluate(readExpression(gateName));
+  if (!run) throw new Error(`the page exposed no window.${gateName}`);
 
   const row = summarizeRate(run, { rate, seed, headed: true, displayRefresh: run.refreshHz });
   if (row.tail.n > 0) {
@@ -776,6 +809,245 @@ async function runSoak(options) {
   }
 }
 
+// The shipped-module gate retargets the Phase 18 method at the shipped worker,
+// worklet, protocol, pacer and host, with the completed synthetic core. The
+// fixed page files and the synthetic core live beside the runner; the shipped
+// modules live in examples/browser-player, so `root` points there and only the
+// spike-local files are absolute paths.
+function shippedSources() {
+  return {
+    root: join(REPO_ROOT, "examples/browser-player"),
+    sources: {
+      fixed: [join(SPIKE_ROOT, "shipped.html"), join(SPIKE_ROOT, "shipped-main.mjs")],
+      digested: {
+        worker: "core-worker.mjs",
+        audioWorklet: "audio-worklet.mjs",
+        coreProtocol: "core-protocol.mjs",
+        pacing: "pacing.mjs",
+        host: "in-process-host.mjs",
+        workerHost: "worker-host.mjs",
+        syntheticCore: join(SPIKE_ROOT, "synthetic-core.mjs"),
+      },
+      index: join(SPIKE_ROOT, "shipped.html"),
+    },
+  };
+}
+
+const SHIPPED_LIMITS = "The six rates are simulated display callbacks from the pacing-sim "
+  + "model, not a forced physical display; the core is a pure-JS scheduling stand-in that "
+  + "implements the shipped host's _lfweb_* surface; one 60 s headed run per rate; the ten-seed "
+  + "Node producer model with deliveryMs = max(p95, 1). The real display refresh is recorded "
+  + "separately. One machine, one Chrome.";
+
+// Headless proof that the shipped worker, worklet, protocol, pacer and host are
+// wired end to end through the adapter with the synthetic core. One 3 s run.
+async function runShippedWiring(options) {
+  const { server, port, setSchedule, files } = await createSpikeServer(shippedSources());
+  setSchedule({ rate: 60, seed: 7, seconds: 3, stopAfterSeconds: 3, times: timestamps(60, 3, { seed: 7 }) });
+  const url = `http://127.0.0.1:${port}/`;
+  let chrome;
+  try {
+    chrome = await launchChrome(["--autoplay-policy=no-user-gesture-required"], { headed: false });
+    const page = chrome.page;
+    const consoleErrors = watchConsole(page);
+    await page.send("Runtime.enable");
+    await page.send("Log.enable");
+    await page.send("Page.enable");
+    await page.send("Page.navigate", { url });
+    await waitFor(
+      () => page.evaluate(
+        "Boolean(window.__gate && (window.__gate.done || window.__gate.errors.length > 0))"),
+      "the shipped gate to finish", 30000);
+
+    const gate = await page.evaluate(readExpression("__gate"));
+    if (!gate) throw new Error("the page exposed no window.__gate");
+
+    const failures = [];
+    if (gate.crossOriginIsolated !== false) failures.push("crossOriginIsolated is not false");
+    if (!gate.ready) failures.push("the shipped gate never became ready");
+    if (!(gate.startAt > 0)) failures.push("startAt is not Date.now()");
+    for (const [role, name] of Object.entries(files)) {
+      if (gate.files?.[role] !== name) {
+        failures.push(`digest name for ${role}: ${gate.files?.[role]} != ${name}`);
+      }
+    }
+    if (!/^core-worker\.[0-9a-f]{16}\.mjs$/.test(gate.files?.worker ?? "")) {
+      failures.push(`worker is not digest-renamed: ${gate.files?.worker}`);
+    }
+    if (!(gate.reports.length > 0)) failures.push("no worklet report");
+    if (!(gate.tails.length > 0)) failures.push("no tail sample");
+    if (gate.errors.length !== 0) failures.push(`page/worker errors: ${gate.errors.join("; ")}`);
+    if (consoleErrors.length !== 0) failures.push(`console errors: ${consoleErrors.join("; ")}`);
+
+    const record = {
+      command: "shipped-wiring",
+      recordedAt: new Date().toISOString(),
+      files: gate.files,
+      crossOriginIsolated: gate.crossOriginIsolated,
+      startAt: gate.startAt,
+      reports: gate.reports.length,
+      tails: gate.tails.length,
+      presented: gate.presented,
+      errors: gate.errors,
+      consoleErrors,
+      pass: failures.length === 0,
+      failures,
+    };
+    const target = options.jsonPath ?? join(REPO_ROOT, ".local/phase24/shipped-wiring.json");
+    await writeRecord(target, record);
+    process.stdout.write(`${JSON.stringify(record, null, 2)}\n`);
+    if (failures.length !== 0) process.exitCode = 1;
+  } finally {
+    if (chrome) {
+      try {
+        await chrome.page.evaluate(
+          "window.__gate && window.__gate.terminate && window.__gate.terminate()");
+      } catch {
+        // The page may already be gone.
+      }
+      await chrome.close();
+    }
+    await new Promise(resolveClose => server.close(resolveClose));
+  }
+}
+
+// The shipped-module six-rate gate: one headed window, six 60 s rates with the
+// fixed seeds and the ten-seed producer model. A failed rate is the finding;
+// it is never retried for a better sample.
+async function runShippedGate(options) {
+  if (RATE_SEEDS.length !== LATENCY_REFRESH_RATES.length) {
+    throw new Error(`RATE_SEEDS has ${RATE_SEEDS.length} seeds, expected ${LATENCY_REFRESH_RATES.length}`);
+  }
+  const dir = join(REPO_ROOT, ".local/phase24/gate");
+  await mkdir(dir, { recursive: true });
+
+  const { server, port, setSchedule, files } = await createSpikeServer(shippedSources());
+  const url = `http://127.0.0.1:${port}/`;
+  const rows = [];
+  const pageErrors = [];
+  const gateFailures = [];
+  let consoleErrors = [];
+  let crossOriginIsolated = false;
+  let chromeVersion = "";
+  let chrome;
+
+  const launchArgs = [
+    "--window-size=1280,900",
+    "--autoplay-policy=no-user-gesture-required",
+    "--disable-backgrounding-occluded-windows",
+    "--disable-renderer-backgrounding",
+  ];
+
+  try {
+    chrome = await launchChrome(launchArgs, { headed: true });
+    const page = chrome.page;
+    consoleErrors = watchConsole(page);
+    await page.send("Runtime.enable");
+    await page.send("Log.enable");
+    await page.send("Page.enable");
+    try {
+      chromeVersion = (await page.send("Browser.getVersion")).product;
+    } catch {
+      chromeVersion = await page.evaluate("navigator.userAgent");
+    }
+
+    for (let index = 0; index < LATENCY_REFRESH_RATES.length; index += 1) {
+      const rate = LATENCY_REFRESH_RATES[index];
+      const seed = RATE_SEEDS[index];
+      // A per-run token makes the same-URL reload observable.
+      const runId = `shipped-${index}-${rate}-${seed}`;
+      try {
+        const { row, run, visible } = await measureRate({
+          page, url, setSchedule, rate, seed, seconds: 60, runId, gateName: "__gate",
+        });
+        if (visible !== "visible") gateFailures.push(`visibility:${rate}`);
+        crossOriginIsolated = run.crossOriginIsolated;
+        for (const error of run.errors) pageErrors.push(`${rate}: ${error}`);
+        rows.push(row);
+      } catch (error) {
+        pageErrors.push(`${rate}: ${error instanceof Error ? error.message : error}`);
+        rows.push({
+          rate, seed, headed: true, displayRefresh: 0, seconds: 0,
+          underruns: 0, drops: 0, speed: 0, ringMedianMs: 0, ringMinMs: 0, ringMaxMs: 0,
+          tail: { n: 0, p50: 0, p95: 0, max: 0 }, model: null, pass: false, failure: "run-error",
+        });
+      }
+    }
+
+    // Terminate the last worker and let the page release the audio graph.
+    try {
+      await page.evaluate("window.__gate && window.__gate.terminate && window.__gate.terminate()");
+    } catch {
+      // The page may already be gone.
+    }
+
+    const refresh = rows.map(row => row.displayRefresh)
+      .filter(value => Number.isFinite(value) && value > 0);
+    const meta = {
+      recordedAt: new Date().toISOString(),
+      head: gitHead(),
+      macOS: macOSVersion(),
+      chrome: chromeVersion,
+      node: process.version,
+      displayRefresh: refresh.length > 0 ? median(refresh) : 0,
+      limits: SHIPPED_LIMITS,
+      headed: true,
+      crossOriginIsolated,
+      files,
+      errors: pageErrors,
+      consoleErrors,
+    };
+    const evidence = evidenceShape(rows, meta, LATENCY_REFRESH_RATES);
+    evidence.windows = 1;
+    for (const failure of gateFailures) evidence.gate.failures.push(failure);
+    if (gateFailures.length > 0) evidence.gate.pass = false;
+    if (pageErrors.length > 0) {
+      evidence.gate.failures.push("errors");
+      evidence.gate.pass = false;
+    }
+    if (consoleErrors.length > 0) {
+      evidence.gate.failures.push("consoleErrors");
+      evidence.gate.pass = false;
+    }
+    if (crossOriginIsolated !== false) {
+      evidence.gate.failures.push("crossOriginIsolated");
+      evidence.gate.pass = false;
+    }
+
+    const target = options.jsonPath ?? join(REPO_ROOT, ".local/phase24/rate-gate.json");
+    await writeRecord(target, evidence);
+    await writeRecord(join(dir, "gate.json"), evidence);
+
+    const table = rows.map(row => ({
+      rate: row.rate,
+      seed: row.seed,
+      underruns: row.underruns,
+      drops: row.drops,
+      speed: Number(row.speed.toFixed(6)),
+      ringMedianMs: Number(row.ringMedianMs.toFixed(2)),
+      ringMinMs: Number(row.ringMinMs.toFixed(2)),
+      ringMaxMs: Number(row.ringMaxMs.toFixed(2)),
+      tailP50: row.tail.p50,
+      tailP95: row.tail.p95,
+      tailMax: row.tail.max,
+      modelUnderruns: row.model ? row.model.underruns : null,
+      pass: row.pass,
+    }));
+    process.stdout.write(`${JSON.stringify({
+      command: "shipped-gate",
+      evidence: target.slice(REPO_ROOT.length),
+      pass: evidence.gate.pass,
+      failures: evidence.gate.failures,
+      displayRefresh: meta.displayRefresh,
+      rates: table,
+    }, null, 2)}\n`);
+    if (!evidence.gate.pass) process.exitCode = 1;
+  } finally {
+    if (chrome) await chrome.close().catch(() => {});
+    await new Promise(resolveClose => server.close(resolveClose));
+  }
+}
+
 async function run() {
   let options;
   try {
@@ -790,10 +1062,13 @@ async function run() {
     else if (options.gate) await runGate(options);
     else if (options.soak !== undefined) await runSoak(options);
     else if (options.keySmoke) await runKeySmoke(options);
+    else if (options.shippedWiring) await runShippedWiring(options);
+    else if (options.shippedGate) await runShippedGate(options);
     else if (options.wiring && options.probes) throw new Error("choose one of --wiring or --probes");
     else if (options.wiring) await runWiring(options);
     else if (options.probes) await runProbes(options);
-    else throw new Error("choose --wiring, --probes, --gate, --key-smoke, --plan or --soak");
+    else throw new Error("choose --wiring, --probes, --gate, --key-smoke, --plan, --soak, "
+      + "--shipped-wiring or --shipped-gate");
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : error}\n`);
     process.exitCode = 1;
