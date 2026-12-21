@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0
+// Negative control: drop files.worker. The player falls back to the
+// page-relative default core-worker.mjs, which is not the manifest's digest
+// name and would 404 in the release folder.
+import { createPlayer } from "../../../examples/browser-player/libfuturo-player.mjs";
+import { installPage, settle } from "../fake-dom.mjs";
+
+const WORKER_HOST = "data:text/javascript,export function createWorkerHost(options){globalThis.__recorded={workerUrl:options.workerUrl,wasm:options.init.systems};return{ready:new Promise(()=>{}),terminate(){},close(){},load(){},flush(){},input(){}}}";
+const CORE_PROTOCOL = "data:text/javascript,export const PROTOCOL_VERSION='libfuturo-host-v3';";
+
+export async function probe(files) {
+  const { worker: _dropped, ...withoutWorker } = files;
+  globalThis.isSecureContext = true;
+  const page = installPage();
+  const player = createPlayer(page.canvas, {
+    assetBase: "https://example.test/app/",
+    files: { ...withoutWorker, workerHost: WORKER_HOST, coreProtocol: CORE_PROTOCOL },
+  });
+  player.load(new Uint8Array(16512)).catch(() => {});
+  await settle();
+  return globalThis.__recorded;
+}
+
+globalThis.__probe = probe;
