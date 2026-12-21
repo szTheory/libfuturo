@@ -85,3 +85,24 @@ test("a wrong restart profile fails its own assertion instead of being deduped a
   assert.equal(byId("restart-session-data").status, "fail");
   assert.equal(receipt.summary.fail >= 2, true);
 });
+
+test("the absence launch is checked against its own profile base", () => {
+  const baseA = path.join(path.sep, "scratch", "profile-a");
+  const baseB = path.join(path.sep, "scratch", "profile-b");
+  const absenceUserData = path.join(baseB, "LibFuturo Desktop");
+  const absence = {
+    userData: absenceUserData,
+    sessionData: path.join(absenceUserData, "session"),
+    gate: {},
+  };
+
+  const receipt = evaluateReceipt({ absence, expectedBase: baseA, absenceBase: baseB });
+  const byId = id => receipt.assertions.find(assertion => assertion.id === id);
+
+  assert.equal(byId("absence-user-data").status, "pass");
+  assert.equal(byId("absence-session-data").status, "pass");
+
+  // If the absence launch is mistakenly held to base A, the check fails loudly.
+  const wrong = evaluateReceipt({ absence, expectedBase: baseA });
+  assert.equal(wrong.assertions.find(assertion => assertion.id === "absence-user-data").status, "fail");
+});

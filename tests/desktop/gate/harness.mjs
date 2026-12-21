@@ -328,6 +328,7 @@ export async function runGateSuite({ payloadDir = PAYLOAD_DIR } = {}) {
     absence,
     fuseWire,
     expectedBase: PROFILE_BASE_A,
+    absenceBase: PROFILE_BASE_B,
     singleInstance: { sameProfile, differentProfile },
     zeroNetwork: capabilities.gate?.zeroNetwork,
   });

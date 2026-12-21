@@ -219,7 +219,8 @@ function fuseAssertions(fuseWire) {
 /**
  * Evaluate the merged receipt. `capabilities` is the full-boot launch (base A);
  * `restart` is the second launch on base A; `absence` is the third launch on
- * base B. Optional blocks are omitted until the plan task that adds them.
+ * base B (`absenceBase`, defaulting to `expectedBase`). Optional blocks are
+ * omitted until the plan task that adds them.
  */
 export function evaluateReceipt({
   capabilities,
@@ -227,6 +228,7 @@ export function evaluateReceipt({
   absence,
   fuseWire,
   expectedBase,
+  absenceBase,
   singleInstance,
   zeroNetwork,
 } = {}) {
@@ -246,7 +248,7 @@ export function evaluateReceipt({
   }
 
   if (absence) {
-    for (const assertion of pathAssertions(absence, expectedBase, "absence")) push(assertion);
+    for (const assertion of pathAssertions(absence, absenceBase ?? expectedBase, "absence")) push(assertion);
     push(makeAssertion("storage-absence", null, absence?.gate?.indexeddb?.read ?? null));
   }
 
