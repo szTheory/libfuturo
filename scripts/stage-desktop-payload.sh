@@ -47,6 +47,20 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -n "$DEST" ]] || { usage; exit 2; }
 
+# Refuse dangerous --dest targets before any destructive operation. The
+# destination must resolve under the checkout's .local/ scratch root, so a typo
+# such as --dest / or --dest <checkout> cannot delete the filesystem or sources.
+DEST="${DEST%/}"
+[[ -n "$DEST" && "$DEST" != "/" ]] || die "--dest must not be empty or /"
+DEST_PARENT="$(dirname "$DEST")"
+mkdir -p "$DEST_PARENT"
+DEST_PARENT="$(cd "$DEST_PARENT" && pwd -P)"
+DEST="$DEST_PARENT/$(basename "$DEST")"
+case "$DEST" in
+  "$ROOT_DIR"/.local/*) : ;;
+  *) die "--dest must be under $ROOT_DIR/.local/ (got $DEST)" ;;
+esac
+
 STAGE=""
 DOWNLOADED=""
 cleanup() {
@@ -71,8 +85,6 @@ fi
 ACTUAL="$(sha256_of "$ARCHIVE")"
 [[ "$ACTUAL" = "$SHA256" ]] || die "the archive SHA-256 does not match the pin"
 
-DEST_PARENT="$(dirname "$DEST")"
-mkdir -p "$DEST_PARENT"
 STAGE="$(mktemp -d "$DEST_PARENT/.stage.XXXXXX")"
 unzip -q "$ARCHIVE" -d "$STAGE"
 
