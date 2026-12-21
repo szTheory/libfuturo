@@ -581,8 +581,17 @@ test("the ROADMAP carries the Phase 18 decision, links the record and re-scopes 
         assert.ok(paragraph.includes(id), `the fallback paragraph does not re-scope ${id}`);
       }
     }
-    assert.ok(!ROADMAP.includes("- [x] **Phase 19: Host Seam**"),
-      "Phase 19 is marked complete before its work started");
+    // Written when Phase 18 closed: the roadmap must not pre-claim work that has
+    // not happened. Later phases do legitimately complete, so the durable
+    // invariant is that a completed Phase 19 is backed by its own summary.
+    if (ROADMAP.includes("- [x] **Phase 19: Host Seam**")) {
+      const summary = fileURLToPath(new URL(
+        "../../.planning/workstreams/browser-host/phases/19-host-seam/19-01-SUMMARY.md",
+        import.meta.url,
+      ));
+      assert.ok(existsSync(summary),
+        "Phase 19 is marked complete with no summary artifact");
+    }
   });
 
 test("18-RESULT.md records exactly one unambiguous decision", { skip: RECORD_SKIP }, () => {
