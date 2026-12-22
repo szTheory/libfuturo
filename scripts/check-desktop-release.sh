@@ -6,7 +6,7 @@
 # profile. Every launch is bounded and only this script's own pid is ever
 # killed; receipts are path-free under .local/phase30/.
 #
-#   scripts/check-desktop-release.sh boot|launch|play|version-change|quarantine|all
+#   scripts/check-desktop-release.sh boot|launch|play|version-change|quarantine|released|all
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -24,13 +24,19 @@ readonly BUNDLE_ID="org.libfuturo.desktop"
 readonly PLAY_PROFILE="${TMPDIR:-/tmp}/lf-phase30-play-profile"
 readonly VERSION_CHANGE_DIR="$ROOT_DIR/desktop-dist/version-change"
 readonly VERSION_CHANGE_APP="$VERSION_CHANGE_DIR/mac-arm64/LibFuturo Desktop.app"
+# The released check installs the *published* DMG, so its receipts are kept
+# apart from the local-build boot/play evidence in .local/phase30/.
+readonly RELEASED_TAG="desktop-v0.1.0"
+readonly RELEASED_DIR="$ROOT_DIR/.local/desktop-release/released"
+readonly RELEASED_RECEIPT_DIR="$RECEIPT_DIR/released"
+readonly RELEASED_PLAY_PROFILE="${TMPDIR:-/tmp}/lf-phase30-released-play-profile"
 
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 note() { printf '%s\n' "$1"; }
 
 usage() {
   printf '%s\n' \
-    'usage: check-desktop-release.sh boot|launch|play|version-change|quarantine|all' >&2
+    'usage: check-desktop-release.sh boot|launch|play|version-change|quarantine|released|all' >&2
 }
 
 TMP_ROOT=""
@@ -318,6 +324,48 @@ if (!verdict.ok) process.exit(1);
   note "ok quarantine .local/phase30/quarantine.json"
 }
 
+cmd_released() {
+  # Fetch the served DMG from the release. The published bytes, not the local
+  # --dir build, are what boot and play must qualify.
+  rm -rf "$RELEASED_DIR"
+  mkdir -p "$RELEASED_DIR" "$RELEASED_RECEIPT_DIR"
+  gh release download "$RELEASED_TAG" --pattern '*.dmg' -D "$RELEASED_DIR" >/dev/null
+  local matches=()
+  local line
+  while IFS= read -r line; do
+    matches+=("$line")
+  done < <(find "$RELEASED_DIR" -maxdepth 1 -type f -name '*.dmg' -print)
+  [[ ${#matches[@]} -eq 1 ]] || die "expected exactly one published DMG, found ${#matches[@]}"
+  local dmg="${matches[0]}"
+
+  scripts/install-desktop-app.sh --dmg "$dmg"
+  local version
+  version="$(installed_version)"
+  [[ "$version" == "0.1.0" ]] || die "the installed app is $version, expected 0.1.0"
+
+  # Boot on a fresh temporary profile, then play on its own explicit profile so
+  # the two launches share a save without touching the local-build evidence.
+  local profile
+  profile="$(new_temp_profile)"
+  node scripts/run-desktop-smoke.mjs \
+    --app "$INSTALLED_BIN" \
+    --receipt "$RELEASED_RECEIPT_DIR/boot.json" \
+    --profile "$profile" \
+    --stage boot \
+    --skip-install
+
+  rm -rf "$RELEASED_PLAY_PROFILE"
+  mkdir -p "$RELEASED_PLAY_PROFILE"
+  node scripts/run-desktop-smoke.mjs \
+    --app "$INSTALLED_BIN" \
+    --receipt-dir "$RELEASED_RECEIPT_DIR" \
+    --profile "$RELEASED_PLAY_PROFILE" \
+    --play \
+    --skip-install
+
+  note "ok released .local/phase30/released/boot.json play-a.json play-b.json (installed $version)"
+}
+
 main() {
   case "${1:-}" in
     boot) cmd_boot ;;
@@ -325,6 +373,7 @@ main() {
     play) cmd_play ;;
     version-change) cmd_version_change ;;
     quarantine) cmd_quarantine ;;
+    released) cmd_released ;;
     all)
       cmd_boot
       cmd_launch
