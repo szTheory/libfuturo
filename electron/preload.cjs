@@ -379,18 +379,32 @@ async function injectFile({ name, bytes }) {
 }
 
 // A sandboxed preload can require only "electron", so it cannot import the
-// main-process intake. These two values are duplicated deliberately and must
-// stay identical to electron/intake.cjs: the 64 MiB bound and the extension
-// allow-list. The extension is checked before arrayBuffer, so an unsupported
-// drop is refused without reading it.
+// main-process intake. These values are duplicated deliberately and pinned
+// equal to electron/intake.cjs by the unit table: the 64 MiB bound, the
+// extension allow-list and the predicate's dotfile handling. The extension is
+// checked before arrayBuffer, so an unsupported drop is refused without reading.
 const MAX_BYTES = 64 * 1024 * 1024;
 const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin"]);
 
+// Match intake.cjs's isSupportedName, which uses path.extname: a single leading
+// dot with no other dot (".nes") has no extension and is unsupported, while
+// "..nes" resolves to ".nes" and is supported.
 function isSupportedName(name) {
   if (typeof name !== "string" || name.length === 0) return false;
   const dot = name.lastIndexOf(".");
-  if (dot < 0) return false;
+  if (dot <= 0) return false;
   return SUPPORTED_EXTENSIONS.includes(name.slice(dot).toLowerCase());
+}
+
+// The drop classification in the intake's order: extension first, then size.
+// Chromium reports a dropped directory as a zero-size entry, which the intake
+// rejects as not-file; an empty regular file is indistinguishable here, so it
+// takes the same copy. Returns a reason, or null when the drop is accepted.
+function classifyDrop(name, size) {
+  if (!isSupportedName(name)) return "unsupported";
+  if (size === 0) return "not-file";
+  if (size > MAX_BYTES) return "too-large";
+  return null;
 }
 
 function hasFiles(event) {
@@ -429,16 +443,9 @@ function handleDrop(event) {
   setDragOver(false);
   const file = event.dataTransfer?.files?.[0] ?? null;
   if (!file) return;
-  if (file.size === 0) {
-    showIntakeStatus("empty");
-    return;
-  }
-  if (file.size > MAX_BYTES) {
-    showIntakeStatus("too-large");
-    return;
-  }
-  if (!isSupportedName(file.name)) {
-    showIntakeStatus("unsupported");
+  const reason = classifyDrop(file.name, file.size);
+  if (reason) {
+    showIntakeStatus(reason);
     return;
   }
   file.arrayBuffer()

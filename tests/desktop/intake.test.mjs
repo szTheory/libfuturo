@@ -12,6 +12,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 
 const require = createRequire(import.meta.url);
 const {
@@ -101,6 +102,49 @@ test("isSupportedName is case-insensitive and rejects an unknown extension", () 
   for (const name of ["game.zip", "game.txt", "game", "", null, undefined]) {
     assert.equal(isSupportedName(name), false, `${name} must be rejected`);
   }
+});
+
+test("the preload drop policy matches the intake policy", () => {
+  // The preload cannot import the intake (a sandboxed preload may require only
+  // "electron"), so its copy is evaluated from source here and pinned equal.
+  const source = fs.readFileSync(path.join(ELECTRON_DIR, "preload.cjs"), "utf8");
+  const start = source.indexOf("const MAX_BYTES =");
+  const end = source.indexOf("function hasFiles");
+  assert.ok(start >= 0 && end > start, "the preload policy block is present");
+  const block = source.slice(start, end);
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(
+    `${block}\n;globalThis.__policy = { MAX_BYTES, SUPPORTED_EXTENSIONS, isSupportedName, classifyDrop };`,
+    context,
+  );
+  const policy = context.__policy;
+
+  assert.equal(policy.MAX_BYTES, MAX_BYTES);
+  assert.deepEqual([...policy.SUPPORTED_EXTENSIONS], [...SUPPORTED_EXTENSIONS]);
+
+  // Extension handling must agree on every name shape, including a dotfile
+  // named exactly ".nes" (path.extname -> "" -> unsupported) and "..nes"
+  // (path.extname -> ".nes" -> supported).
+  const names = [
+    ".nes", "..nes", "...nes", ".a78", ".nes.nes", "game.NES", "game.a78",
+    "game.Bin", "game.zip", "game.txt", "game", "", "a.b.nes", "game.",
+    null, undefined,
+  ];
+  for (const name of names) {
+    assert.equal(
+      policy.isSupportedName(name),
+      isSupportedName(name),
+      `isSupportedName(${JSON.stringify(name)}) must match the intake`,
+    );
+  }
+
+  // Order and size: extension first, then a zero-size (directory) drop as
+  // not-file, then the > 64 MiB bound with exactly 64 MiB accepted.
+  assert.equal(policy.classifyDrop("notes.txt", MAX_BYTES + 1), "unsupported", "extension is checked before size");
+  assert.equal(policy.classifyDrop("game.nes", 0), "not-file", "a zero-size drop is a directory, not empty");
+  assert.equal(policy.classifyDrop("game.nes", MAX_BYTES), null, "exactly 64 MiB is accepted");
+  assert.equal(policy.classifyDrop("game.nes", MAX_BYTES + 1), "too-large");
 });
 
 test("readGameFile returns the basename and exact bytes for a regular .nes", async t => {
