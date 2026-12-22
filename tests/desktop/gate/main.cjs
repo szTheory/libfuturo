@@ -2791,7 +2791,17 @@ async function runArgvStage() {
   const origin = await contents.executeJavaScript("location.origin");
   const windowCount = BrowserWindow.getAllWindows().length;
   const gateFlagPresent = process.argv.includes("--gate");
-  const gateFiltered = gateFlagPresent && (parsed === null || path.basename(parsed) !== "--gate");
+  // Prove the switch filter, not the extension check. "--decoy.nes" is a
+  // supported-looking switch appended after the real fixture: if the
+  // token.startsWith("-") filter were removed it would resolve to a supported
+  // path and win (last-wins), so the real fixture would no longer be parsed.
+  // With the filter intact the decoy is skipped and the fixture still wins.
+  const decoyParsed = parseFileArgument([...process.argv, "--decoy.nes"], {
+    defaultApp: process.defaultApp,
+    cwd: process.cwd(),
+  });
+  const decoyBasename = decoyParsed ? path.basename(decoyParsed) : null;
+  const gateFiltered = decoyBasename !== "--decoy.nes";
   writeReceipt({
     ...baseReceipt(),
     profilePaths: paths,
@@ -2799,6 +2809,7 @@ async function runArgvStage() {
       defaultApp: Boolean(process.defaultApp),
       gateFlagPresent,
       gateFiltered,
+      decoyBasename,
       parsedBasename: parsed ? path.basename(parsed) : null,
       parsedPath: parsed,
       title,
