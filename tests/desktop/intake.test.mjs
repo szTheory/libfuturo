@@ -377,6 +377,29 @@ test("createIntake holds a rejection until readiness, then flushes it", async t 
   assert.deepEqual(sends[0], { channel: "lf:open-status", payload: { reason: "not-file" } });
 });
 
+test("createIntake routes a rejection status through the injected send seam", async t => {
+  const dir = await tempDir(t);
+  const directory = path.join(dir, "rejected.nes");
+  await fsp.mkdir(directory);
+
+  // No live window: without the seam the status would be lost. The seam must
+  // carry both the game payload and the rejection status.
+  const sent = [];
+  const intake = createIntake({
+    ipc: fakeIpc(),
+    getWindow: () => null,
+    isAuthorizedEvent: () => true,
+    send: message => sent.push(message),
+  });
+  t.after(() => intake.dispose());
+  intake.markReady();
+
+  const rejected = await intake.openPath(directory);
+  assert.equal(rejected.reason, "not-file");
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0], { channel: "lf:open-status", reason: "not-file" });
+});
+
 test("createIntake ignores an unauthorized ready event and dispose removes its listener", async t => {
   const { sends, win } = fakeWindow();
   const ipc = fakeIpc();

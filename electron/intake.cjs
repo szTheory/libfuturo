@@ -111,6 +111,10 @@ function createIntake({ ipc, getWindow, isAuthorizedEvent, maxBytes = MAX_BYTES,
   };
 
   const sendStatus = reason => {
+    if (typeof send === "function") {
+      send({ channel: STATUS_CHANNEL, reason });
+      return;
+    }
     const win = windowNow();
     if (!win || win.isDestroyed?.()) return;
     win.webContents.send(STATUS_CHANNEL, { reason });
