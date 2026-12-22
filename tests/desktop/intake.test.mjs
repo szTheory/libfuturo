@@ -210,6 +210,25 @@ test("readGameFile rejects a directory, a FIFO and a device without blocking", {
   }
 });
 
+test("readGameFile accepts exactly 64 MiB and rejects 64 MiB plus one", async t => {
+  const dir = await tempDir(t);
+  // The bound is `>` (not `>=`), so exactly MAX_BYTES must be accepted; a
+  // `>=` regression would reject it even though the copy says "over 64 MiB".
+  const exact = path.join(dir, "exact.nes");
+  await fsp.writeFile(exact, "");
+  await fsp.truncate(exact, MAX_BYTES);
+  const accepted = await readGameFile(exact);
+  assert.equal(accepted.ok, true, "exactly 64 MiB is accepted");
+  assert.equal(accepted.bytes.length, MAX_BYTES);
+
+  const over = path.join(dir, "over.nes");
+  await fsp.writeFile(over, "");
+  await fsp.truncate(over, MAX_BYTES + 1);
+  const rejected = await readGameFile(over);
+  assert.equal(rejected.ok, false);
+  assert.equal(rejected.reason, "too-large");
+});
+
 test("readGameFile rejects a 64 MiB plus one sparse file before any read", async t => {
   const dir = await tempDir(t);
   const file = path.join(dir, "huge.nes");
