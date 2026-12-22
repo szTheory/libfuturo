@@ -37,6 +37,20 @@ export function assertAsarEntries(entries, electronDir) {
   return true;
 }
 
+/**
+ * Throw unless the packaged app's version matches the checkout's version, so a
+ * stale desktop-dist app cannot be recorded under the current checkout's
+ * identity.
+ */
+export function assertPackagedVersion(packagedVersion, checkoutVersion) {
+  if (packagedVersion !== checkoutVersion) {
+    throw new Error(
+      `the packaged app version ${packagedVersion} is not the checkout version ${checkoutVersion}`,
+    );
+  }
+  return true;
+}
+
 /** Throw unless the observed fuse wire matches the frozen posture. */
 export function assertFuseWire(wire) {
   const observed = Object.fromEntries(FUSE_INDICES.map(index => [index, wire?.[index] ?? null]));
@@ -342,6 +356,10 @@ async function main() {
 
   const packaged = JSON.parse(extractFile(asarPath, "package.json").toString("utf8"));
   const appVersion = packaged.version ?? null;
+  const checkoutVersion = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, "package.json"), "utf8"),
+  ).version;
+  assertPackagedVersion(appVersion, checkoutVersion);
 
   const fuseWire = await getCurrentFuseWire(findExecutable(appDir));
   assertFuseWire(fuseWire);

@@ -17,6 +17,7 @@ import {
   buildBinaryReceipt,
   isPeImage,
   receiptIsPathFree,
+  assertPackagedVersion,
 } from "../../scripts/record-desktop-artifact.mjs";
 import {
   sha256File,
@@ -298,6 +299,14 @@ test("the receipt path guard rejects a JSON-escaped Windows home path", () => {
   // escaped form; a single-backslash substring test silently passes it.
   assert.equal(receiptIsPathFree(JSON.stringify({ p: "C:\\Users\\example\\save.sav" })), false);
   assert.equal(receiptIsPathFree(JSON.stringify({ payloadRoot: "player" })), true);
+});
+
+test("the packaged app version must match the checkout", () => {
+  assert.equal(assertPackagedVersion("0.1.0", "0.1.0"), true);
+  assert.throws(
+    () => assertPackagedVersion("0.0.9", "0.1.0"),
+    /not the checkout version/,
+  );
 });
 
 test("the workflow has a three-platform package matrix with per-row artifacts", () => {
