@@ -108,6 +108,9 @@ function run() {
   const gate = process.argv.includes("--gate");
   const smoke = process.argv.includes("--smoke");
   const smokeReceipt = flagValue(process.argv, "--smoke-receipt");
+  // resolveProfileBase fails closed when --smoke has no --smoke-profile, so the
+  // receipt's profileMode reflects the resolved override rather than a guess.
+  const smokeProfile = flagValue(process.argv, "--smoke-profile");
   // Parse the command line before the lock so a second launch can forward its
   // file through additionalData, then fail the lock before ready. A smoke
   // launch passes --smoke-profile <base>; parseFileArgument would treat that
@@ -145,6 +148,7 @@ function run() {
         identityPath: path.join(process.resourcesPath, "player-identity.json"),
         receiptPath: smokeReceipt,
         appVersion: app.getVersion(),
+        profileMode: smokeProfile ? "override" : "default",
       });
       app.exit(result.ok ? 0 : 1);
       return null;

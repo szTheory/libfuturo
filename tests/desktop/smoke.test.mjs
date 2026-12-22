@@ -61,6 +61,14 @@ test("a passing observation yields one passing assertion per fact", () => {
   assert.equal(receipt.profileMode, "override");
 });
 
+test("the receipt profileMode reflects the resolved mode", () => {
+  assert.equal(buildSmokeReceipt(passingObservation()).profileMode, "override");
+  assert.equal(
+    buildSmokeReceipt(passingObservation({ profileMode: "default" })).profileMode,
+    "default",
+  );
+});
+
 test("a valid receipt validates", () => {
   const result = validateSmokeReceipt(buildSmokeReceipt(passingObservation()));
   assert.deepEqual(result, { ok: true, errors: [] });

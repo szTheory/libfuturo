@@ -36,11 +36,13 @@ function flagValue(argv, name) {
 // A smoke run must never touch the real profile: it honors --smoke-profile
 // before the single-instance lock and before ready (applyProfilePaths), so a
 // smoke on a machine with the app open neither fails the lock nor writes the
-// user's real profile.
+// user's real profile. It fails closed when the flag is absent rather than
+// silently falling through to appData.
 function resolveProfileBase(app) {
   if (process.argv.includes("--smoke")) {
     const smokeProfile = flagValue(process.argv, "--smoke-profile");
-    if (smokeProfile) return path.resolve(smokeProfile);
+    if (!smokeProfile) throw new Error("--smoke requires --smoke-profile <dir>");
+    return path.resolve(smokeProfile);
   }
   const gate = process.argv.includes("--gate");
   const override = process.env.LIBFUTURO_DESKTOP_PROFILE_BASE;

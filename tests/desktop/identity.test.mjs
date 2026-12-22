@@ -59,3 +59,20 @@ test("the env base is ignored with --gate when empty", () => {
   const base = withArguments(["--gate"], "", () => resolveProfileBase(fakeApp));
   assert.equal(base, APP_DATA);
 });
+
+test("a smoke run uses the explicit profile base", () => {
+  const smokeBase = path.join(path.sep, "scratch", "smoke-profile");
+  const base = withArguments(
+    ["--smoke", "--smoke-profile", smokeBase],
+    undefined,
+    () => resolveProfileBase(fakeApp),
+  );
+  assert.equal(base, path.resolve(smokeBase));
+});
+
+test("a smoke run without --smoke-profile fails closed", () => {
+  assert.throws(
+    () => withArguments(["--smoke"], undefined, () => resolveProfileBase(fakeApp)),
+    /--smoke requires --smoke-profile/,
+  );
+});

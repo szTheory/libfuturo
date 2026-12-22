@@ -98,7 +98,7 @@ function buildSmokeReceipt(observed = {}) {
     appVersion: observed.appVersion ?? null,
     payloadRoot: "player",
     identity: "player-identity.json",
-    profileMode: "override",
+    profileMode: observed.profileMode ?? "override",
     assertions,
     summary: summarize(assertions),
   };
@@ -260,10 +260,11 @@ function failureObservation(base, extra) {
  * directly, so a promise that never resolves still produces evidence.
  */
 async function runSmoke(options = {}) {
-  const { app, win, intake, payloadRoot, identityPath, receiptPath, appVersion } = options;
+  const { app, win, intake, payloadRoot, identityPath, receiptPath, appVersion, profileMode } = options;
   const base = {
     electron: process.versions?.electron ?? null,
     appVersion: appVersion ?? null,
+    profileMode: profileMode ?? "override",
   };
   let finished = false;
 
