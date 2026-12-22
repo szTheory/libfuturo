@@ -165,6 +165,9 @@ export function spawnGate({ binary, stage, base, receiptPath, fixture = "" }) {
     env: gateEnv({ base, receiptPath, stage, fixture }),
     stdio: ["ignore", "pipe", "pipe"],
   });
+  // Track at spawn time, before any await: a SIGINT/SIGTERM arriving during
+  // setup must still see and kill this child.
+  tracker.track(child);
   let stdout = "";
   let stderr = "";
   child.stdout.on("data", chunk => {
@@ -177,7 +180,6 @@ export function spawnGate({ binary, stage, base, receiptPath, fixture = "" }) {
     child.on("error", reject);
     child.on("close", code => resolve({ code, stdout, stderr }));
   });
-  tracker.track(child);
   return { child, done };
 }
 
@@ -219,9 +221,13 @@ export function runLockProbe({ binary, base, timeoutMs = 30000 }) {
       env: gateEnv({ base, receiptPath: path.join(WORK_DIR, "lock-probe.json"), stage: "lock-probe" }),
       stdio: ["ignore", "pipe", "pipe"],
     });
+    // Track at spawn time so a SIGINT/SIGTERM during the probe kills it; the
+    // probe is not otherwise reachable by the harness cleanup.
+    tracker.track(child);
     let stdout = "";
     let stderr = "";
     let settled = false;
+    let timedOut = false;
     const finish = (fn, value) => {
       if (settled) return;
       settled = true;
@@ -229,12 +235,12 @@ export function runLockProbe({ binary, base, timeoutMs = 30000 }) {
       fn(value);
     };
     const timer = setTimeout(() => {
+      timedOut = true;
       try {
         process.kill(child.pid, "SIGKILL");
       } catch {
         // Already gone.
       }
-      finish(reject, new Error("the lock probe timed out"));
     }, timeoutMs);
     child.stdout.on("data", chunk => {
       stdout += chunk;
@@ -244,6 +250,12 @@ export function runLockProbe({ binary, base, timeoutMs = 30000 }) {
     });
     child.on("error", error => finish(reject, error));
     child.on("close", code => {
+      // On timeout the SIGKILL above is what makes `close` fire; reject only
+      // after the child is reaped so no probe survives the harness.
+      if (timedOut) {
+        finish(reject, new Error("the lock probe timed out"));
+        return;
+      }
       const match = stdout.match(/LOCK_PROBE (true|false)/);
       if (!match) {
         finish(reject, new Error(`the lock probe printed no result (exit ${code}): ${stderr.trim()}`));
