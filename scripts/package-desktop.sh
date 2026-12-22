@@ -73,7 +73,9 @@ sha256_of() {
 
 # 1. Verify the published archive, then stage it. The staging step refuses any
 #    destination outside .local/ and only moves a verified tree into place.
-"$ROOT_DIR/scripts/verify-desktop-payload.sh"
+#    --archive-only: packaging consumes the pinned archive, not the current
+#    browser-host sources, so a legitimate player edit must not fail the build.
+"$ROOT_DIR/scripts/verify-desktop-payload.sh" --archive-only
 "$ROOT_DIR/scripts/stage-desktop-payload.sh" --dest "$PLAYER_DIR"
 [[ -d "$PLAYER_DIR" ]] || die "the staged player is missing at .local/desktop-stage/player"
 

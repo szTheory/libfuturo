@@ -3,7 +3,6 @@ name: Desktop payload
 on:
   pull_request:
     paths:
-      - "examples/browser-player/**"
       - "electron/**"
       - "tests/desktop/**"
       - "desktop-resources/**"
@@ -16,7 +15,6 @@ on:
   push:
     branches: [main]
     paths:
-      - "examples/browser-player/**"
       - "electron/**"
       - "tests/desktop/**"
       - "desktop-resources/**"
@@ -73,7 +71,10 @@ jobs:
       - name: Verify the pinned payload
         # The version, URL and digest live in one place (the verify script),
         # which downloads with retry/TLS pinning when the archive is absent.
-        run: scripts/verify-desktop-payload.sh
+        # --archive-only verifies the release pin, not the current sources: a
+        # legitimate browser-host edit must not turn this job red before the pin
+        # advances. The full source compare stays a release-time local check.
+        run: scripts/verify-desktop-payload.sh --archive-only
 
   package:
     name: Package (${{ matrix.os }})

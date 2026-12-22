@@ -6,7 +6,12 @@
 # archive is absent, persisting it so staging reuses it (a clean checkout works
 # end to end).
 #
-#   scripts/verify-desktop-payload.sh [--archive <zip>]
+#   scripts/verify-desktop-payload.sh [--archive <zip>] [--archive-only]
+#
+# --archive-only checks the pinned archive and manifest digests but skips the
+# source byte-compare and the clean-tree check. CI and packaging use it because
+# the desktop pipeline consumes the published pin, not the current browser-host
+# sources; the full check is a release-time invariant.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -19,7 +24,7 @@ readonly DIST="$ROOT_DIR/build/browser-player/dist"
 readonly SOURCE="$ROOT_DIR/examples/browser-player"
 
 usage() {
-  printf '%s\n' 'Usage: scripts/verify-desktop-payload.sh [--archive <zip>]' >&2
+  printf '%s\n' 'Usage: scripts/verify-desktop-payload.sh [--archive <zip>] [--archive-only]' >&2
 }
 
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
@@ -29,11 +34,14 @@ sha256_of() { node "$ROOT_DIR/scripts/desktop-archive.mjs" sha256 "$1"; }
 
 ARCHIVE="$DEFAULT_ARCHIVE"
 EXPLICIT_ARCHIVE=0
+ARCHIVE_ONLY=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --archive)
       [[ $# -ge 2 ]] || { usage; exit 2; }
       ARCHIVE="$2"; EXPLICIT_ARCHIVE=1; shift 2 ;;
+    --archive-only)
+      ARCHIVE_ONLY=1; shift ;;
     *)
       usage; exit 2 ;;
   esac
@@ -99,26 +107,34 @@ NODE
 
 # The archive must be exactly the shipped sources. When the build tree exists,
 # it is compared too; CI has no build tree, so the tracked sources are the check.
-readonly SHIPPED=(
-  libfuturo-player.mjs audio-worklet.mjs page.mjs index.html
-  core-worker.mjs core-protocol.mjs worker-host.mjs in-process-host.mjs
-  pacing.mjs saves.mjs boot.mjs player.css
-)
-if [[ -d "$DIST" ]]; then
-  for name in "${SHIPPED[@]}"; do
-    cmp -s "$SOURCE/$name" "$DIST/$name" \
-      || die "examples/browser-player/$name differs from build/browser-player/dist/$name"
-    cmp -s "$EXTRACT/$name" "$DIST/$name" \
-      || die "the archive's $name differs from build/browser-player/dist/$name"
-  done
-else
-  for name in "${SHIPPED[@]}"; do
-    cmp -s "$EXTRACT/$name" "$SOURCE/$name" \
-      || die "the archive's $name differs from examples/browser-player/$name"
-  done
+# This is a release-time invariant, so --archive-only skips it: a legitimate
+# browser-host edit must not turn the desktop pipeline red before the pin moves.
+if [[ "$ARCHIVE_ONLY" -eq 0 ]]; then
+  readonly SHIPPED=(
+    libfuturo-player.mjs audio-worklet.mjs page.mjs index.html
+    core-worker.mjs core-protocol.mjs worker-host.mjs in-process-host.mjs
+    pacing.mjs saves.mjs boot.mjs player.css
+  )
+  if [[ -d "$DIST" ]]; then
+    for name in "${SHIPPED[@]}"; do
+      cmp -s "$SOURCE/$name" "$DIST/$name" \
+        || die "examples/browser-player/$name differs from build/browser-player/dist/$name"
+      cmp -s "$EXTRACT/$name" "$DIST/$name" \
+        || die "the archive's $name differs from build/browser-player/dist/$name"
+    done
+  else
+    for name in "${SHIPPED[@]}"; do
+      cmp -s "$EXTRACT/$name" "$SOURCE/$name" \
+        || die "the archive's $name differs from examples/browser-player/$name"
+    done
+  fi
+
+  CHANGED="$(git -C "$ROOT_DIR" status --porcelain -- examples/browser-player build/browser-player/dist)"
+  [[ -z "$CHANGED" ]] || die "the player folder changed: $CHANGED"
 fi
 
-CHANGED="$(git -C "$ROOT_DIR" status --porcelain -- examples/browser-player build/browser-player/dist)"
-[[ -z "$CHANGED" ]] || die "the player folder changed: $CHANGED"
-
-printf 'Payload verified: v%s archive, manifest digests, and an unchanged player folder\n' "$PINNED_VERSION"
+if [[ "$ARCHIVE_ONLY" -eq 1 ]]; then
+  printf 'Payload verified: v%s archive and manifest digests (archive-only)\n' "$PINNED_VERSION"
+else
+  printf 'Payload verified: v%s archive, manifest digests, and an unchanged player folder\n' "$PINNED_VERSION"
+fi

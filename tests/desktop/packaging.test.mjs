@@ -303,6 +303,13 @@ test("the packaging script never publishes", () => {
   assert.equal(/--publish\s+(always|onTag)/i.test(script), false);
 });
 
+test("desktop CI verifies the pin, not the edited browser-player sources", () => {
+  assert.equal(WORKFLOW.includes("examples/browser-player/**"), false);
+  assert.ok(WORKFLOW.includes("scripts/verify-desktop-payload.sh --archive-only"));
+  const script = fs.readFileSync(path.join(REPO_ROOT, "scripts/package-desktop.sh"), "utf8");
+  assert.ok(script.includes("verify-desktop-payload.sh\" --archive-only"));
+});
+
 test("both path filters include desktop-resources", () => {
   const matches = WORKFLOW.match(/- "desktop-resources\/\*\*"/g) ?? [];
   assert.equal(matches.length, 2);
