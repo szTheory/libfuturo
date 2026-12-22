@@ -11,6 +11,7 @@ const { attachFullscreen } = require("./fullscreen.cjs");
 const { installAbout } = require("./about.cjs");
 const { createNoticesOpener } = require("./notices.cjs");
 const { attachDownloads } = require("./downloads.cjs");
+const { attachPreferenceIpc, PREFS_FILE_NAME } = require("./preferences.cjs");
 const {
   createGameLoadedTracker,
   attachLifecycle,
@@ -83,6 +84,13 @@ function run() {
     // save dialog. The handler must exist before the page can export, so it is
     // installed after the window and before the first load.
     attachDownloads(session.defaultSession, { win });
+    // Display preferences: the preload observes #mute/#sharp and this handler
+    // reads the stored file once, then writes only on a genuine transition.
+    attachPreferenceIpc({
+      ipc: ipcMain,
+      win,
+      file: path.join(app.getPath("userData"), PREFS_FILE_NAME),
+    });
     // Quit durability: the preload reports a loaded game from #status, the
     // close hold flushes through a real pagehide, and window-all-closed quits.
     // The notices window keeps the app alive because that event fires only

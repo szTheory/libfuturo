@@ -665,6 +665,8 @@ export function evaluateWindowReceipt({
 export function evaluateLifecycleReceipt({
   lifecycle,
   quit = null,
+  prefsApply = null,
+  prefsMalformed = null,
   sourcesLifecycleForcedExit = null,
   electron = null,
   userData = null,
@@ -678,6 +680,9 @@ export function evaluateLifecycleReceipt({
   const closeSecond = lifecycle?.closeSecond ?? {};
   const closeNoGame = lifecycle?.closeNoGame ?? {};
   const exportStep = lifecycle?.export ?? {};
+  const prefsWrite = lifecycle?.prefsWrite ?? {};
+  const prefsApplyStep = prefsApply ?? {};
+  const prefsMalformedStep = prefsMalformed ?? {};
   const quitPath = quit?.quit ?? {};
   const holdInRange = value => Number.isFinite(value) && value >= 600 && value <= 800;
   const options = about.options ?? {};
@@ -869,6 +874,37 @@ export function evaluateLifecycleReceipt({
         importFile: exportStep.importUntouched?.importFile ?? null,
         importButton: exportStep.importUntouched?.importButton ?? null,
         lfImportListeners: exportStep.importUntouched?.lfImportListeners ?? null,
+      },
+    ),
+    makeAssertion(
+      "prefs-write",
+      { file: { muted: true, sharp: true }, transitionCount: 3, duplicateCount: 0 },
+      {
+        file: prefsWrite.file ?? null,
+        transitionCount: prefsWrite.transitionCount ?? null,
+        duplicateCount: prefsWrite.duplicateCount ?? null,
+      },
+    ),
+    makeAssertion(
+      "prefs-apply",
+      { muted: "Unmute", sharp: "true", muteClicks: 1, sharpClicks: 1, reapplyClicks: 0 },
+      {
+        muted: prefsApplyStep.muted ?? null,
+        sharp: prefsApplyStep.sharp ?? null,
+        muteClicks: prefsApplyStep.muteClicks ?? null,
+        sharpClicks: prefsApplyStep.sharpClicks ?? null,
+        reapplyClicks: prefsApplyStep.reapplyClicks ?? null,
+      },
+    ),
+    makeAssertion(
+      "prefs-malformed",
+      { muted: "Mute", sharp: "false", clicks: 0, crashed: false, rewritten: false },
+      {
+        muted: prefsMalformedStep.muted ?? null,
+        sharp: prefsMalformedStep.sharp ?? null,
+        clicks: prefsMalformedStep.clicks ?? null,
+        crashed: prefsMalformedStep.crashed ?? null,
+        rewritten: prefsMalformedStep.rewritten ?? null,
       },
     ),
     makeAssertion(

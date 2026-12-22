@@ -28,6 +28,12 @@ const {
   attachWindowAllClosed,
 } = require("../../../electron/lifecycle.cjs");
 const { attachDownloads } = require("../../../electron/downloads.cjs");
+const {
+  attachPreferenceIpc,
+  PREFS_FILE_NAME,
+  PREFS_CHANGE_CHANNEL,
+  PREFS_STATE_CHANNEL,
+} = require("../../../electron/preferences.cjs");
 
 const STAGE = process.env.LIBFUTURO_GATE_STAGE || "capabilities";
 const RECEIPT_PATH =
@@ -38,7 +44,11 @@ const RECEIPT_PATH =
       ? path.join(process.cwd(), ".local", "phase27", "lifecycle-receipt.json")
       : STAGE === "quit"
         ? path.join(process.cwd(), ".local", "phase27", "quit-receipt.json")
-        : path.join(process.cwd(), ".local", "phase25", "receipt.json"));
+        : STAGE === "prefs-apply"
+          ? path.join(process.cwd(), ".local", "phase27", "prefs-apply-receipt.json")
+          : STAGE === "prefs-malformed"
+            ? path.join(process.cwd(), ".local", "phase27", "prefs-malformed-receipt.json")
+            : path.join(process.cwd(), ".local", "phase25", "receipt.json"));
 const FIXTURE = process.env.LIBFUTURO_GATE_FIXTURE || "";
 const GATE_WORKER = process.env.LIBFUTURO_GATE_WORKER || "";
 const SYMLINK_ROOT = process.env.LIBFUTURO_GATE_SYMLINK_ROOT || "";
@@ -1208,6 +1218,9 @@ async function runLifecycleStage() {
   // --- WIN-09 export steps -------------------------------------------------
   const exportStep = await runExportStep();
 
+  // --- WIN-10 preference write step ----------------------------------------
+  const prefsWriteStep = await runPrefsWriteStep();
+
   return {
     ...baseReceipt(),
     lifecycle: {
@@ -1279,6 +1292,7 @@ async function runLifecycleStage() {
         closed: noGameStep.closed,
       },
       export: exportStep,
+      prefsWrite: prefsWriteStep,
     },
   };
 }
@@ -1560,6 +1574,229 @@ async function runExportStep() {
   };
 }
 
+// --- WIN-10 preference steps ----------------------------------------------
+// The page's only mute signal is its label text and sharp is aria-pressed. The
+// preload observes both and the production IPC module persists the booleans.
+// The lifecycle stage writes once; the prefs-apply and prefs-malformed stages
+// are separate launches on the same or a fresh profile.
+
+const PREFERENCE_CLICK_COUNTER = `(() => {
+  window.__gateClicks = { mute: 0, sharp: 0 };
+  document.addEventListener("click", event => {
+    const id = event.target?.id;
+    if (id === "mute") window.__gateClicks.mute += 1;
+    if (id === "sharp") window.__gateClicks.sharp += 1;
+  }, true);
+  return true;
+})()`;
+
+const PREFERENCE_STATE = `({
+  muted: document.querySelector("#mute")?.textContent.trim() ?? null,
+  sharp: document.querySelector("#sharp")?.getAttribute("aria-pressed") ?? null,
+  muteClicks: window.__gateClicks?.mute ?? null,
+  sharpClicks: window.__gateClicks?.sharp ?? null,
+})`;
+
+function readPreferencesFile(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+async function waitForControlsEnabled(contents, label) {
+  await waitFor(
+    contents,
+    `(() => {
+      const mute = document.querySelector("#mute");
+      const sharp = document.querySelector("#sharp");
+      return mute && sharp && !mute.disabled && !sharp.disabled ? true : null;
+    })()`,
+    30000,
+    `${label} controls enabled`,
+  );
+}
+
+async function runPrefsWriteStep() {
+  const file = path.join(app.getPath("userData"), PREFS_FILE_NAME);
+  fs.rmSync(file, { force: true });
+
+  const reports = [];
+  const recorder = (_event, payload) => {
+    reports.push({ muted: payload?.muted === true, sharp: payload?.sharp === true });
+  };
+  ipcMain.on(PREFS_CHANGE_CHANNEL, recorder);
+
+  const refs = { disposePrefs: null };
+  const p7 = await createGateWindow({
+    show: false,
+    label: "P7",
+    beforeLoad: win => {
+      refs.disposePrefs = attachPreferenceIpc({ ipc: ipcMain, win, file });
+    },
+  });
+  const contents = p7.win.webContents;
+  await waitFor(
+    contents,
+    `document.documentElement.dataset.player === "ready" ? true : null`,
+    30000,
+    "P7 player boot",
+  );
+  await injectFixture(contents, FIXTURE);
+  await waitForControlsEnabled(contents, "P7");
+  await contents.executeJavaScript(PREFERENCE_CLICK_COUNTER);
+  // Wait for the initial report the preload sends once it has applied the stored
+  // defaults, so the first user click is a genuine second transition.
+  await pollCondition(() => reports.length >= 1, 15000);
+
+  // Click one at a time so each genuine transition is observed separately; the
+  // page repaints the label on every state emit and the preload dedupes.
+  await contents.executeJavaScript(`document.querySelector("#mute").click(); true`);
+  await pollCondition(() => reports.length >= 2, 15000);
+  await contents.executeJavaScript(`document.querySelector("#sharp").click(); true`);
+  await pollCondition(() => reports.length >= 3, 15000);
+  await pollCondition(() => {
+    const prefs = readPreferencesFile(file);
+    return prefs?.muted === true && prefs?.sharp === true;
+  }, 15000);
+  await delay(300);
+
+  const stored = readPreferencesFile(file);
+  const transitionCount = reports.length;
+  let duplicateCount = 0;
+  for (let index = 1; index < reports.length; index += 1) {
+    if (reports[index].muted === reports[index - 1].muted &&
+        reports[index].sharp === reports[index - 1].sharp) {
+      duplicateCount += 1;
+    }
+  }
+  const clicks = await contents.executeJavaScript(PREFERENCE_STATE);
+
+  if (refs.disposePrefs) refs.disposePrefs();
+  ipcMain.removeListener(PREFS_CHANGE_CHANNEL, recorder);
+  p7.destroy();
+
+  return {
+    file: stored,
+    transitionCount,
+    duplicateCount,
+    reports,
+    clicks: { mute: clicks.muteClicks, sharp: clicks.sharpClicks },
+  };
+}
+
+async function runPrefsApplyStage() {
+  const file = path.join(app.getPath("userData"), PREFS_FILE_NAME);
+  const refs = { disposePrefs: null };
+  const p1 = await createGateWindow({
+    show: false,
+    label: "PA1",
+    beforeLoad: win => {
+      refs.disposePrefs = attachPreferenceIpc({ ipc: ipcMain, win, file });
+    },
+  });
+  const contents = p1.win.webContents;
+  await contents.executeJavaScript(PREFERENCE_CLICK_COUNTER);
+  await waitFor(
+    contents,
+    `document.documentElement.dataset.player === "ready" ? true : null`,
+    30000,
+    "PA1 player boot",
+  );
+  await injectFixture(contents, FIXTURE);
+  await waitFor(
+    contents,
+    `(() => {
+      const mute = document.querySelector("#mute");
+      const sharp = document.querySelector("#sharp");
+      if (!mute || !sharp || mute.disabled || sharp.disabled) return null;
+      return mute.textContent.trim() === "Unmute" &&
+        sharp.getAttribute("aria-pressed") === "true" ? true : null;
+    })()`,
+    30000,
+    "PA1 stored preferences applied",
+  );
+  const applied = await contents.executeJavaScript(PREFERENCE_STATE);
+
+  // Re-send the same values twice; the applied flag must click nothing.
+  p1.win.webContents.send(PREFS_STATE_CHANNEL, { muted: true, sharp: true });
+  p1.win.webContents.send(PREFS_STATE_CHANNEL, { muted: true, sharp: true });
+  await delay(500);
+  const after = await contents.executeJavaScript(PREFERENCE_STATE);
+  const reapplyClicks = (after.muteClicks - applied.muteClicks) +
+    (after.sharpClicks - applied.sharpClicks);
+
+  if (refs.disposePrefs) refs.disposePrefs();
+  p1.destroy();
+
+  return {
+    ...baseReceipt(),
+    prefsApply: {
+      muted: applied.muted,
+      sharp: applied.sharp,
+      muteClicks: applied.muteClicks,
+      sharpClicks: applied.sharpClicks,
+      reapplyClicks,
+    },
+  };
+}
+
+async function runPrefsMalformedStage() {
+  const file = path.join(app.getPath("userData"), PREFS_FILE_NAME);
+  const malformed = `{ "muted": "yes", "sharp": 1 }\n`;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, malformed);
+
+  const changeCount = { value: 0 };
+  const recorder = () => {
+    changeCount.value += 1;
+  };
+  ipcMain.on(PREFS_CHANGE_CHANNEL, recorder);
+
+  const refs = { disposePrefs: null };
+  const p1 = await createGateWindow({
+    show: false,
+    label: "PM1",
+    beforeLoad: win => {
+      refs.disposePrefs = attachPreferenceIpc({ ipc: ipcMain, win, file });
+    },
+  });
+  const contents = p1.win.webContents;
+  await contents.executeJavaScript(PREFERENCE_CLICK_COUNTER);
+  await waitFor(
+    contents,
+    `document.documentElement.dataset.player === "ready" ? true : null`,
+    30000,
+    "PM1 player boot",
+  );
+  await injectFixture(contents, FIXTURE);
+  await waitForControlsEnabled(contents, "PM1");
+  // Let the initial page-default report settle before sampling.
+  await delay(500);
+
+  const observed = await contents.executeJavaScript(PREFERENCE_STATE);
+  const after = fs.readFileSync(file, "utf8");
+  const rewritten = after !== malformed;
+  const initialReport = changeCount.value > 0;
+
+  if (refs.disposePrefs) refs.disposePrefs();
+  ipcMain.removeListener(PREFS_CHANGE_CHANNEL, recorder);
+  p1.destroy();
+
+  return {
+    ...baseReceipt(),
+    prefsMalformed: {
+      muted: observed.muted,
+      sharp: observed.sharp,
+      clicks: (observed.muteClicks ?? 0) + (observed.sharpClicks ?? 0),
+      crashed: false,
+      rewritten,
+      initialReport,
+    },
+  };
+}
+
 // --- quit stage -----------------------------------------------------------
 // A separate launch records the real app.quit() sequence and writes its receipt
 // on will-quit. It must not install the gate's window-all-closed no-op and must
@@ -1697,6 +1934,32 @@ async function main() {
   if (STAGE === "lifecycle") {
     try {
       const receipt = await runLifecycleStage();
+      receipt.profilePaths = paths;
+      writeReceipt(receipt);
+      app.exit(0);
+    } catch (error) {
+      process.stderr.write(`gate failed: ${error?.stack ?? error}\n`);
+      app.exit(1);
+    }
+    return;
+  }
+
+  if (STAGE === "prefs-apply") {
+    try {
+      const receipt = await runPrefsApplyStage();
+      receipt.profilePaths = paths;
+      writeReceipt(receipt);
+      app.exit(0);
+    } catch (error) {
+      process.stderr.write(`gate failed: ${error?.stack ?? error}\n`);
+      app.exit(1);
+    }
+    return;
+  }
+
+  if (STAGE === "prefs-malformed") {
+    try {
+      const receipt = await runPrefsMalformedStage();
       receipt.profilePaths = paths;
       writeReceipt(receipt);
       app.exit(0);

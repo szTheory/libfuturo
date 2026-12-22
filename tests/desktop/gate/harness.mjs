@@ -36,6 +36,9 @@ export const PROFILE_LIFECYCLE = path.join(REPO_ROOT, ".local/phase27/profile-li
 export const LIFECYCLE_RECEIPT = path.join(REPO_ROOT, ".local/phase27/lifecycle-receipt.json");
 export const PROFILE_QUIT = path.join(REPO_ROOT, ".local/phase27/profile-quit");
 export const QUIT_RECEIPT = path.join(REPO_ROOT, ".local/phase27/quit-receipt.json");
+export const PROFILE_PREFS_MALFORMED = path.join(REPO_ROOT, ".local/phase27/profile-prefs-malformed");
+export const PREFS_APPLY_RECEIPT = path.join(REPO_ROOT, ".local/phase27/prefs-apply-receipt.json");
+export const PREFS_MALFORMED_RECEIPT = path.join(REPO_ROOT, ".local/phase27/prefs-malformed-receipt.json");
 const ASAR_STAGING = path.join(WORK_DIR, "asar-staging");
 
 // One tracker for the whole module. Every spawnGate child is tracked and killed
@@ -445,8 +448,38 @@ export async function runLifecycleSuite({ payloadDir = PAYLOAD_DIR, binary = nul
   });
   if (tracker.size() !== 0) throw new Error("the gate tracker still owns a child after the quit run");
 
+  // prefs-apply runs on the same profile as the lifecycle stage, so it reads the
+  // file the prefs-write step wrote. prefs-malformed runs on a fresh profile;
+  // its stage writes the malformed file before the window exists.
+  await fsp.rm(PREFS_APPLY_RECEIPT, { force: true });
+  await runToCompletion({
+    binary: target,
+    stage: "prefs-apply",
+    base: PROFILE_LIFECYCLE,
+    receiptPath: PREFS_APPLY_RECEIPT,
+    fixture: fixtures.battery,
+  });
+  if (tracker.size() !== 0) {
+    throw new Error("the gate tracker still owns a child after the prefs-apply run");
+  }
+
+  await fsp.rm(PROFILE_PREFS_MALFORMED, { recursive: true, force: true });
+  await fsp.rm(PREFS_MALFORMED_RECEIPT, { force: true });
+  await runToCompletion({
+    binary: target,
+    stage: "prefs-malformed",
+    base: PROFILE_PREFS_MALFORMED,
+    receiptPath: PREFS_MALFORMED_RECEIPT,
+    fixture: fixtures.battery,
+  });
+  if (tracker.size() !== 0) {
+    throw new Error("the gate tracker still owns a child after the prefs-malformed run");
+  }
+
   const observed = readLaunchReceipt(LIFECYCLE_RECEIPT);
   const quitObserved = readLaunchReceipt(QUIT_RECEIPT);
+  const prefsApplyObserved = readLaunchReceipt(PREFS_APPLY_RECEIPT);
+  const prefsMalformedObserved = readLaunchReceipt(PREFS_MALFORMED_RECEIPT);
   // Scoped to the lifecycle module: main.cjs's startup error path legitimately
   // uses the forced-exit call, so the shared source guard cannot forbid it.
   const lifecycleSource = fs.readFileSync(path.join(REPO_ROOT, "electron/lifecycle.cjs"), "utf8");
@@ -454,6 +487,8 @@ export async function runLifecycleSuite({ payloadDir = PAYLOAD_DIR, binary = nul
   const receipt = evaluateLifecycleReceipt({
     lifecycle: observed.lifecycle,
     quit: quitObserved.lifecycle,
+    prefsApply: prefsApplyObserved.prefsApply,
+    prefsMalformed: prefsMalformedObserved.prefsMalformed,
     sourcesLifecycleForcedExit,
     electron: observed.electron,
     userData: observed.userData,

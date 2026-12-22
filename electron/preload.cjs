@@ -13,6 +13,8 @@ const FULLSCREEN_ESCAPE_CHANNEL = "lf:fullscreen-escape";
 const NOTICES_CHANNEL = "lf:notices";
 const PAGEHIDE_CHANNEL = "lf:pagehide";
 const GAME_LOADED_CHANNEL = "lf:game-loaded";
+const PREFS_CHANGE_CHANNEL = "lf:prefs-change";
+const PREFS_STATE_CHANNEL = "lf:prefs";
 
 // Quit durability: main holds a close and asks for a real pagehide so the
 // page's own window listener runs flushSave(). Register at preload evaluation,
@@ -141,10 +143,88 @@ function observeGameLoaded() {
   reportGameLoaded();
 }
 
+// Display preferences (WIN-10). The shipped 0.6.1 markup exposes mute only
+// through its label (#mute has no aria-pressed) and sharp through aria-pressed.
+// Observe both, send only the boolean transition (the page repaints the label on
+// every state emit), and apply stored values with one synthetic click each only
+// after both controls are enabled and only when a value differs.
+function preferenceControls() {
+  return { mute: document.querySelector("#mute"), sharp: document.querySelector("#sharp") };
+}
+
+function isMuted() {
+  return preferenceControls().mute?.textContent.trim() === "Unmute";
+}
+
+function isSharp() {
+  return preferenceControls().sharp?.getAttribute("aria-pressed") === "true";
+}
+
+function controlsEnabled() {
+  const { mute, sharp } = preferenceControls();
+  return Boolean(mute && sharp && !mute.disabled && !sharp.disabled);
+}
+
+let lastMuted = null;
+let lastSharp = null;
+let pendingPreferences = null;
+let preferencesApplied = false;
+
+// The page repaints #mute on every state emit, including while it boots. Those
+// repaints are not user actions: until the stored value has been applied, a
+// report would clobber a non-default stored preference with the page default.
+// Suppress reports until applied, then send the first report of the resolved
+// state; later transitions report normally.
+function reportPreferences(force = false) {
+  if (!preferencesApplied && !force) return;
+  const muted = isMuted();
+  const sharp = isSharp();
+  if (!force && muted === lastMuted && sharp === lastSharp) return;
+  lastMuted = muted;
+  lastSharp = sharp;
+  ipcRenderer.send(PREFS_CHANGE_CHANNEL, { muted, sharp });
+}
+
+function applyPreferences() {
+  if (!pendingPreferences || preferencesApplied || !controlsEnabled()) return;
+  preferencesApplied = true;
+  const { mute, sharp } = preferenceControls();
+  if (pendingPreferences.muted !== isMuted()) mute.click();
+  if (pendingPreferences.sharp !== isSharp()) sharp.click();
+  // The page now reflects the resolved state; report it once.
+  reportPreferences(true);
+}
+
+function installPreferences() {
+  const { mute, sharp } = preferenceControls();
+  if (!mute || !sharp) return;
+  // MutationObserver passes (mutations, observer); wrap so `force` stays false.
+  new MutationObserver(() => reportPreferences()).observe(mute, {
+    childList: true, characterData: true, subtree: true,
+  });
+  new MutationObserver(() => reportPreferences()).observe(sharp, {
+    attributes: true, attributeFilter: ["aria-pressed"],
+  });
+  new MutationObserver(() => applyPreferences()).observe(mute, {
+    attributes: true, attributeFilter: ["disabled"],
+  });
+  new MutationObserver(() => applyPreferences()).observe(sharp, {
+    attributes: true, attributeFilter: ["disabled"],
+  });
+  applyPreferences();
+}
+
+ipcRenderer.on(PREFS_STATE_CHANNEL, (_event, prefs) => {
+  pendingPreferences = prefs;
+  preferencesApplied = false;
+  applyPreferences();
+});
+
 function installShell() {
   installFullscreen();
   installNoticesInterception();
   observeGameLoaded();
+  installPreferences();
 }
 
 if (document.readyState === "loading") {
