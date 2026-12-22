@@ -695,6 +695,7 @@ module.exports = {
   buildSmokeReceipt,
   validateSmokeReceipt,
   writeReceiptAtomic,
+  writeReceiptQuietly,
   receiptTextIsPathFree,
   writeRejectedStageReceipt,
   startSmokeWatchdog,

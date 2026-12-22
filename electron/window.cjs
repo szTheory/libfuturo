@@ -192,6 +192,10 @@ function createMainWindow({
   show = true,
   openExternal = url => shell.openExternal(url),
   additionalArguments = [],
+  // Production leaves throttling at Chromium's default. The packaged play
+  // harness passes false so a hidden window keeps producing frames for the
+  // picture assertion (Pitfall 4).
+  backgroundThrottling = true,
 } = {}) {
   const stateFile = path.join(app.getPath("userData"), STATE_FILE_NAME);
   // getAllDisplays() has no documented ordering; resolve the primary explicitly
@@ -219,6 +223,7 @@ function createMainWindow({
       webviewTag: false,
       preload: path.join(__dirname, "preload.cjs"),
       additionalArguments,
+      backgroundThrottling,
     },
   });
   installGuards(win, { openExternal });

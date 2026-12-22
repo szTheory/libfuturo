@@ -243,10 +243,12 @@ test("the smoke watchdog is 60 seconds", () => {
 
 test("the smoke watchdog is armed before the first load", () => {
   const source = fs.readFileSync(path.join(path.dirname(SCRIPT), "../electron/main.cjs"), "utf8");
-  const armed = source.indexOf("const watchdog = startSmokeWatchdog(");
-  const load = source.indexOf("await win.loadURL(INDEX_URL)", armed);
-  assert.ok(armed !== -1, "main arms the watchdog");
-  assert.ok(load > armed, "the watchdog is armed before loadURL");
+  const smokeArmed = source.indexOf("startSmokeWatchdog({");
+  const playArmed = source.indexOf("startPlayWatchdog({");
+  const load = source.indexOf("await win.loadURL(INDEX_URL)");
+  assert.ok(smokeArmed !== -1, "main arms the boot watchdog");
+  assert.ok(playArmed !== -1, "main arms the play watchdog");
+  assert.ok(load > smokeArmed && load > playArmed, "the watchdogs are armed before loadURL");
 });
 
 test("a non-zero app exit fails even when the receipt passes", () => {

@@ -1,0 +1,650 @@
+// SPDX-License-Identifier: Apache-2.0
+"use strict";
+
+// Packaged play stages (PLY-01, SHL-06). One module owns the three stages the
+// hidden smoke runs against the installed artifact:
+//
+//   play-a        open input.nes, prove title/status/picture/fullscreen, load
+//                 battery.nes, wait for Saved, record a history revision, and
+//                 quit through the production close hold.
+//   play-b        on the same profile, open battery.nes, wait for the restored
+//                 copy, and find the revision play-a recorded.
+//   play-version  after a 0.1.1-over-0.1.0 install, the same restore plus the
+//                 effective app version and the unchanged payload version.
+//
+// The module also owns fixture staging for the runner: the packaged app cannot
+// read the repository's tests/ tree, so the Node runner compiles
+// tests/web-module/make_fixtures.c with cc and copies the generated cartridges
+// into the profile before launching. Only node: builtins are required here; the
+// caller passes `app` and `win`, so the pure helpers load in plain Node.
+
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const {
+  makeAssertion,
+  summarize,
+  writeReceiptQuietly,
+} = require("./smoke.cjs");
+
+const PLAY_TIMEOUT_MS = 120000;
+const POLL_INTERVAL_MS = 50;
+const TITLE_NES = "LibFuturo NES Player";
+const STATUS_PLAYING = "Playing your NES game.";
+const SAVE_SAVED = "Saved";
+const SAVE_RESTORED = "Restored your saved game.";
+// The page's own second-writer copy. Its presence means another tab holds the
+// save lock; the harness must never pass with it showing (T-30-05).
+const SAVE_BUSY_PREFIX = "Saves are off in this tab";
+const PLAY_STAGES = Object.freeze(["play-a", "play-b", "play-version"]);
+const FIXTURE_NAMES = Object.freeze({ input: "input.nes", battery: "battery.nes" });
+const FIXTURE_OUTPUT_DIR_NAME = "lf-play-fixtures-";
+
+// Assertion ids per stage, in order. The unit table lists them explicitly so a
+// dropped or renamed check cannot pass on summary counts alone.
+const PLAY_ASSERTION_IDS = Object.freeze({
+  "play-a": [
+    "packaged",
+    "fixture-present",
+    "title",
+    "status-playing",
+    "key-delivered",
+    "picture-changed",
+    "fullscreen-enter",
+    "fullscreen-exit",
+    "saved",
+    "history-revision",
+    "no-second-writer",
+    "quit-held",
+    "receipt-path-free",
+  ],
+  "play-b": [
+    "packaged",
+    "fixture-present",
+    "restored",
+    "history-present",
+    "history-has-revision",
+    "no-second-writer",
+    "quit-held",
+    "receipt-path-free",
+  ],
+  "play-version": [
+    "packaged",
+    "fixture-present",
+    "restored",
+    "history-present",
+    "history-has-revision",
+    "app-version",
+    "identity-app-version",
+    "module-version",
+    "receipt-path-free",
+  ],
+});
+
+/** The fixtures a stage opens. play-a needs both; the others only the save. */
+function fixturesForStage(stage) {
+  if (stage === "play-a") return [FIXTURE_NAMES.input, FIXTURE_NAMES.battery];
+  if (stage === "play-b" || stage === "play-version") return [FIXTURE_NAMES.battery];
+  return [];
+}
+
+/**
+ * The argv that compiles make_fixtures.c with the same flags the repository's
+ * fixtures.mjs uses. The runner owns the output path; the packaged app never
+ * runs this.
+ */
+function fixtureCompileCommand({ rootDir, output }) {
+  return [
+    "cc",
+    "-std=c11",
+    "-Wall",
+    "-Wextra",
+    "-Werror",
+    "-Wno-unused-const-variable",
+    "-Wno-unused-function",
+    "-I", path.join(rootDir, "tests/installed-consumer"),
+    "-I", path.join(rootDir, "tests"),
+    path.join(rootDir, "tests/web-module/make_fixtures.c"),
+    "-o", output,
+  ];
+}
+
+/**
+ * Compile the fixtures into a private temp directory, run the generator, then
+ * copy the requested cartridges into the profile's userData directory. `spawn`
+ * and `tmpRoot` are test seams. Throws on any compile/generate failure so the
+ * runner fails closed before launching.
+ */
+function stageFixtures({
+  rootDir,
+  userData,
+  names = Object.values(FIXTURE_NAMES),
+  spawn = spawnSync,
+  tmpRoot = os.tmpdir(),
+} = {}) {
+  if (typeof rootDir !== "string" || typeof userData !== "string") {
+    throw new Error("stageFixtures needs rootDir and userData");
+  }
+  const work = fs.mkdtempSync(path.join(tmpRoot, FIXTURE_OUTPUT_DIR_NAME));
+  try {
+    const tool = path.join(work, "make_fixtures");
+    const [command, ...args] = fixtureCompileCommand({ rootDir, output: tool });
+    const compile = spawn(command, args, { stdio: "inherit" });
+    if (compile?.status !== 0) {
+      throw new Error(`cc could not build make_fixtures (status ${compile?.status ?? "null"})`);
+    }
+    const generate = spawn(tool, [work], { stdio: "inherit" });
+    if (generate?.status !== 0) {
+      throw new Error(`make_fixtures failed (status ${generate?.status ?? "null"})`);
+    }
+    fs.mkdirSync(userData, { recursive: true });
+    const staged = [];
+    for (const name of names) {
+      const source = path.join(work, name);
+      if (!fs.existsSync(source)) throw new Error(`the generator did not write ${name}`);
+      fs.copyFileSync(source, path.join(userData, name));
+      staged.push(name);
+    }
+    return { staged };
+  } finally {
+    try {
+      fs.rmSync(work, { recursive: true, force: true });
+    } catch {
+      // Best effort: a still-open handle must not mask the real result.
+    }
+  }
+}
+
+/** The play-a revision carried into play-b/play-version, or null. */
+function revisionFromReceipt(receipt) {
+  return typeof receipt?.revision === "string" && receipt.revision.length > 0
+    ? receipt.revision
+    : null;
+}
+
+/**
+ * Resolve the revision a later stage must find. An explicit `playRevision` (the
+ * runner's in-memory play-a result) wins; otherwise read play-a.json from the
+ * receipt directory. Returns null when neither exists, which fails the stage.
+ */
+function expectedRevisionForStage({
+  stage,
+  playRevision = null,
+  receiptDir = null,
+  readFile = name => fs.readFileSync(name, "utf8"),
+} = {}) {
+  if (stage !== "play-b" && stage !== "play-version") return null;
+  if (typeof playRevision === "string" && playRevision.length > 0) return playRevision;
+  if (typeof receiptDir !== "string" || receiptDir.length === 0) return null;
+  try {
+    return revisionFromReceipt(JSON.parse(readFile(path.join(receiptDir, "play-a.json"))));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Gatekeeper quarantine rehearsal verdict: rejected by spctl (exit 3) while the
+ * ad-hoc signature still verifies (codesign exit 0). "Damaged" and "rejected"
+ * must stay distinguishable, so both signals are required.
+ */
+function quarantineVerdict({ spctlCode, spctlOutput = "", codesignCode } = {}) {
+  const spctlRejected = Number(spctlCode) === 3 && String(spctlOutput).includes("rejected");
+  const codesignVerified = Number(codesignCode) === 0;
+  return { spctlRejected, codesignVerified, ok: spctlRejected && codesignVerified };
+}
+
+/**
+ * Build a play-stage receipt in the same contract shape as the boot smoke. The
+ * runner validates it with the shared validateSmokeReceipt, so a failing
+ * assertion can never look like a pass. Only booleans, ids and a UUID cross;
+ * never a path.
+ */
+function buildPlayReceipt(observed = {}) {
+  const stage = observed.stage ?? "play-a";
+  const assertions = [];
+  const push = (id, expected, actual) => assertions.push(makeAssertion(id, expected, actual));
+  const noSecondWriter = () => push("no-second-writer", true, observed.secondWriterText !== true);
+
+  push("packaged", true, observed.packaged === true);
+  if (stage === "play-a") {
+    push("fixture-present", true, observed.fixturePresent === true);
+    push("title", TITLE_NES, observed.title ?? null);
+    push("status-playing", true, observed.status === STATUS_PLAYING);
+    push("key-delivered", true, typeof observed.keyPath === "string" && observed.keyPath.length > 0);
+    push("picture-changed", true, observed.pictureChanged === true);
+    push("fullscreen-enter", true, observed.fullscreenEntered === true);
+    push("fullscreen-exit", true, observed.fullscreenExited === true);
+    push("saved", true, observed.saveText === SAVE_SAVED);
+    push(
+      "history-revision",
+      true,
+      typeof observed.revision === "string" && observed.revision.length > 0,
+    );
+    noSecondWriter();
+    push("quit-held", true, observed.quitHeld === true);
+  } else if (stage === "play-b") {
+    push("fixture-present", true, observed.fixturePresent === true);
+    push("restored", true, observed.saveText === SAVE_RESTORED);
+    push("history-present", true, observed.historyPresent === true);
+    push("history-has-revision", true, observed.revisionPresent === true);
+    noSecondWriter();
+    push("quit-held", true, observed.quitHeld === true);
+  } else if (stage === "play-version") {
+    push("fixture-present", true, observed.fixturePresent === true);
+    push("restored", true, observed.saveText === SAVE_RESTORED);
+    push("history-present", true, observed.historyPresent === true);
+    push("history-has-revision", true, observed.revisionPresent === true);
+    push("app-version", "0.1.1", observed.appVersionReported ?? null);
+    push("identity-app-version", "0.1.1", observed.identityAppVersion ?? null);
+    push("module-version", "0.6.1", observed.moduleVersion ?? null);
+  } else {
+    push("stage", PLAY_STAGES.join("|"), stage);
+  }
+  push("receipt-path-free", true, observed.pathFree === true);
+  if (observed.timeout === true) push("timeout", true, false);
+  if (observed.error === true) push("error", null, "run-failed");
+
+  return {
+    schemaVersion: 1,
+    stage,
+    electron: observed.electron ?? null,
+    appVersion: observed.appVersion ?? null,
+    payloadRoot: "player",
+    identity: "player-identity.json",
+    profileMode: observed.profileMode ?? "override",
+    assertions,
+    summary: summarize(assertions),
+    // Cross-stage data, never a path: the revision is a UUID.
+    revision: observed.revision ?? null,
+    keyPath: observed.keyPath ?? null,
+    windowShown: observed.windowShown === true,
+  };
+}
+
+/**
+ * Arm the play-stage hang watchdog. It writes a failure receipt for the stage
+ * and exits 1 if the run never finishes; runPlayStage clears it on completion.
+ */
+function startPlayWatchdog({ app, receiptPath, base = {}, timeoutMs = PLAY_TIMEOUT_MS }) {
+  let done = false;
+  const timer = setTimeout(() => {
+    if (done) return;
+    done = true;
+    writeReceiptQuietly(receiptPath, buildPlayReceipt({ ...base, timeout: true, pathFree: true }));
+    app.exit(1);
+  }, timeoutMs);
+  return {
+    clear() {
+      done = true;
+      clearTimeout(timer);
+    },
+  };
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function readJson(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/** Poll a value producer until the predicate holds or the ceiling expires. */
+async function pollValue(produce, predicate, ceilingMs) {
+  const deadline = Date.now() + ceilingMs;
+  let last = null;
+  while (Date.now() < deadline) {
+    try {
+      last = await produce();
+    } catch {
+      last = null;
+    }
+    if (predicate(last)) return last;
+    await sleep(POLL_INTERVAL_MS);
+  }
+  return last;
+}
+
+function waitForEvent(emitter, name, timeoutMs) {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => {
+      emitter.removeListener(name, onEvent);
+      resolve(false);
+    }, timeoutMs);
+    function onEvent() {
+      clearTimeout(timer);
+      resolve(true);
+    }
+    emitter.once(name, onEvent);
+  });
+}
+
+const PIXEL_EXPRESSION = `(() => {
+  const canvas = document.querySelector("#screen");
+  if (!canvas) return null;
+  const context = canvas.getContext("2d");
+  const data = context.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data;
+  return String(data[0]) + "," + String(data[1]) + "," + String(data[2]) + "," + String(data[3]);
+})()`;
+
+async function readText(win, selector) {
+  return win.webContents.executeJavaScript(
+    `document.querySelector(${JSON.stringify(selector)})?.textContent ?? null`,
+    true,
+  );
+}
+
+/**
+ * Deliver one real key event through the focused canvas. Order: the per-
+ * webContents debugger (the browser smoke's proven path), then Electron's
+ * sendInputEvent. Returns the path that worked, or null. The caller records the
+ * path so a fallback is visible evidence, not a silent pass (T-30-07).
+ */
+async function deliverKey(win, { type, code, key, windowsVirtualKeyCode, keyCode }) {
+  const debuggerApi = win.webContents.debugger;
+  try {
+    if (!debuggerApi.isAttached()) debuggerApi.attach("1.3");
+    const payload = {
+      type,
+      code,
+      key,
+      windowsVirtualKeyCode,
+      nativeVirtualKeyCode: windowsVirtualKeyCode,
+    };
+    if (type === "keyDown") payload.text = key;
+    await debuggerApi.sendCommand("Input.dispatchKeyEvent", payload);
+    return "debugger";
+  } catch {
+    // Fall through to Electron's synthesized input.
+  } finally {
+    try {
+      if (debuggerApi.isAttached()) debuggerApi.detach();
+    } catch {
+      // Detach is best effort.
+    }
+  }
+  try {
+    win.webContents.sendInputEvent({ type, keyCode: keyCode ?? code });
+    return "sendInputEvent";
+  } catch {
+    return null;
+  }
+}
+
+async function focusCanvas(win) {
+  try {
+    await win.webContents.executeJavaScript(
+      `(() => { const canvas = document.querySelector("#screen"); if (canvas) canvas.focus(); return true; })()`,
+      true,
+    );
+  } catch {
+    // A destroyed page fails the later assertions anyway.
+  }
+}
+
+/**
+ * Run one play stage against an already-loaded production window. The caller
+ * installs the production menu, fullscreen and lifecycle wiring and passes
+ * `holdState`, whose `value` flips true when the close hold engages. Returns
+ * `{ ok }`; the receipt is written before the hold releases.
+ */
+async function runPlayStage(options = {}) {
+  const {
+    app,
+    win,
+    intake,
+    stage = "play-a",
+    profileBase = null,
+    receiptPath = null,
+    identityPath = null,
+    expectRevision = null,
+    holdState = { value: false },
+    watchdog: providedWatchdog = null,
+  } = options;
+  const base = {
+    electron: process.versions?.electron ?? null,
+    appVersion: app.getVersion(),
+    profileMode: profileBase ? "override" : "default",
+    stage,
+  };
+  const watchdog =
+    providedWatchdog ?? startPlayWatchdog({ app, receiptPath, base });
+  const userData = app.getPath("userData");
+  const inputPath = path.join(userData, FIXTURE_NAMES.input);
+  const batteryPath = path.join(userData, FIXTURE_NAMES.battery);
+
+  try {
+    const observed = {
+      ...base,
+      packaged: app.isPackaged === true,
+      pathFree: true,
+      windowShown: false,
+    };
+
+    if (stage === "play-a") {
+      observed.fixturePresent = fs.existsSync(inputPath) && fs.existsSync(batteryPath);
+      await intake.openPath(inputPath);
+      observed.title = await pollValue(
+        () => win.getTitle(),
+        value => value === TITLE_NES,
+        20000,
+      );
+      observed.status = await pollValue(
+        () => readText(win, "#status"),
+        value => value === STATUS_PLAYING,
+        20000,
+      );
+      await focusCanvas(win);
+
+      const pixelBefore = await win.webContents.executeJavaScript(PIXEL_EXPRESSION, true);
+      observed.keyPath = await deliverKey(win, {
+        type: "keyDown",
+        code: "KeyZ",
+        key: "z",
+        windowsVirtualKeyCode: 90,
+        keyCode: "Z",
+      });
+      await sleep(300);
+      let pixelDuring = await win.webContents.executeJavaScript(PIXEL_EXPRESSION, true);
+      if (pixelDuring === pixelBefore) {
+        // The debugger/sendInputEvent paths did not move the picture. Try the
+        // recorded synthetic fallback before failing.
+        try {
+          await win.webContents.executeJavaScript(
+            `(() => {
+              const canvas = document.querySelector("#screen");
+              if (!canvas) return false;
+              canvas.focus();
+              canvas.dispatchEvent(new KeyboardEvent("keydown", {
+                code: "KeyZ", key: "z", bubbles: true, cancelable: true,
+              }));
+              return true;
+            })()`,
+            true,
+          );
+          await sleep(300);
+          pixelDuring = await win.webContents.executeJavaScript(PIXEL_EXPRESSION, true);
+          if (pixelDuring !== pixelBefore) observed.keyPath = "synthetic";
+        } catch {
+          // Keep the earlier path recorded; the assertion below fails.
+        }
+      }
+      await deliverKey(win, {
+        type: "keyUp",
+        code: "KeyZ",
+        key: "z",
+        windowsVirtualKeyCode: 90,
+        keyCode: "Z",
+      });
+      observed.pictureChanged =
+        typeof pixelBefore === "string" &&
+        typeof pixelDuring === "string" &&
+        pixelBefore !== pixelDuring;
+
+      // Fullscreen through the production mechanism: the page button is
+      // intercepted by the preload and reaches win.setFullScreen. One visible
+      // transition only; a hidden window that cannot enter is shown once.
+      let entered = waitForEvent(win, "enter-full-screen", 12000);
+      try {
+        await win.webContents.executeJavaScript(
+          `document.querySelector("#fullscreen")?.click(); true`,
+          true,
+        );
+      } catch {
+        // The assertion below fails if the click never reached main.
+      }
+      observed.fullscreenEntered = (await entered) || win.isFullScreen();
+      if (!observed.fullscreenEntered) {
+        try {
+          win.show();
+          observed.windowShown = true;
+          await sleep(500);
+        } catch {
+          // Showing is best effort.
+        }
+        entered = waitForEvent(win, "enter-full-screen", 8000);
+        try {
+          await win.webContents.executeJavaScript(
+            `document.querySelector("#fullscreen")?.click(); true`,
+            true,
+          );
+        } catch {
+          // Keep the recorded result.
+        }
+        observed.fullscreenEntered = (await entered) || win.isFullScreen();
+      }
+
+      const left = waitForEvent(win, "leave-full-screen", 8000);
+      await deliverKey(win, {
+        type: "keyDown",
+        code: "Escape",
+        key: "Escape",
+        windowsVirtualKeyCode: 27,
+        keyCode: "Escape",
+      });
+      await deliverKey(win, {
+        type: "keyUp",
+        code: "Escape",
+        key: "Escape",
+        windowsVirtualKeyCode: 27,
+        keyCode: "Escape",
+      });
+      observed.fullscreenExited = (await left) || !win.isFullScreen();
+      if (!observed.fullscreenExited) {
+        try {
+          win.setFullScreen(false);
+        } catch {
+          // The assertion below fails if fullscreen never cleared.
+        }
+        observed.fullscreenExited =
+          (await waitForEvent(win, "leave-full-screen", 5000)) || !win.isFullScreen();
+      }
+
+      // The save half uses battery.nes: it disables rendering and increments
+      // battery RAM, so the save status and history are the signal.
+      await intake.openPath(batteryPath);
+      observed.saveText = await pollValue(
+        () => readText(win, "#save"),
+        value => value === SAVE_SAVED,
+        25000,
+      );
+      observed.revision = await pollValue(
+        () =>
+          win.webContents.executeJavaScript(
+            `document.querySelector("#history button[data-revision]")?.dataset.revision ?? null`,
+            true,
+          ),
+        value => typeof value === "string" && value.length > 0,
+        15000,
+      );
+      observed.secondWriterText = String(observed.saveText ?? "").startsWith(SAVE_BUSY_PREFIX);
+    } else if (stage === "play-b" || stage === "play-version") {
+      observed.fixturePresent = fs.existsSync(batteryPath);
+      await intake.openPath(batteryPath);
+      observed.saveText = await pollValue(
+        () => readText(win, "#save"),
+        value => value === SAVE_RESTORED,
+        25000,
+      );
+      observed.historyPresent = await pollValue(
+        () =>
+          win.webContents.executeJavaScript(
+            `document.querySelectorAll("#history button[data-revision]").length > 0`,
+            true,
+          ),
+        value => value === true,
+        10000,
+      );
+      const revisions = await win.webContents.executeJavaScript(
+        `Array.from(document.querySelectorAll("#history button[data-revision]")).map(button => button.dataset.revision)`,
+        true,
+      );
+      observed.revisionPresent =
+        typeof expectRevision === "string" &&
+        Array.isArray(revisions) &&
+        revisions.includes(expectRevision);
+      observed.revision = expectRevision;
+      observed.secondWriterText = String(observed.saveText ?? "").startsWith(SAVE_BUSY_PREFIX);
+      if (stage === "play-version") {
+        const identity = readJson(identityPath);
+        observed.appVersionReported = app.getVersion();
+        observed.identityAppVersion = identity?.appVersion ?? null;
+        observed.moduleVersion = identity?.moduleVersion ?? null;
+      }
+    } else {
+      throw new Error(`unknown play stage: ${stage}`);
+    }
+
+    // Quit through the production close hold: win.close() is held once, the
+    // preload dispatches a real pagehide, then the window closes and
+    // window-all-closed quits the app. win.close() dispatches the close event
+    // synchronously, so the receipt below is written while the hold is armed.
+    try {
+      win.close();
+    } catch {
+      // A destroyed window already quit; the runner's exit code is the signal.
+    }
+    observed.quitHeld = stage === "play-a" || stage === "play-b"
+      ? holdState.value === true
+      : true;
+
+    const receipt = buildPlayReceipt(observed);
+    writeReceiptQuietly(receiptPath, receipt);
+    watchdog.clear();
+    return { ok: receipt.summary.fail === 0 };
+  } catch {
+    watchdog.clear();
+    writeReceiptQuietly(
+      receiptPath,
+      buildPlayReceipt({ ...base, error: true, pathFree: true }),
+    );
+    return { ok: false };
+  }
+}
+
+module.exports = {
+  PLAY_TIMEOUT_MS,
+  TITLE_NES,
+  STATUS_PLAYING,
+  SAVE_SAVED,
+  SAVE_RESTORED,
+  SAVE_BUSY_PREFIX,
+  PLAY_STAGES,
+  FIXTURE_NAMES,
+  PLAY_ASSERTION_IDS,
+  fixturesForStage,
+  fixtureCompileCommand,
+  stageFixtures,
+  revisionFromReceipt,
+  expectedRevisionForStage,
+  quarantineVerdict,
+  buildPlayReceipt,
+  startPlayWatchdog,
+  runPlayStage,
+};

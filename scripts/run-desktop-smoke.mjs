@@ -13,14 +13,29 @@ import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { SMOKE_TIMEOUT_MS, validateSmokeReceipt } from "../electron/smoke.cjs";
+import {
+  PLAY_TIMEOUT_MS,
+  PLAY_STAGES,
+  fixturesForStage,
+  stageFixtures,
+  revisionFromReceipt,
+  expectedRevisionForStage,
+} from "../electron/play-smoke.cjs";
+import { profilePaths } from "../electron/identity.cjs";
 
 const EXIT_GRACE_MS = 10000;
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = path.resolve(SCRIPT_DIR, "..");
 const INSTALL_SCRIPT = path.join(SCRIPT_DIR, "install-desktop-app.sh");
 
 /** The argv the app receives for a smoke launch, in order. */
-export function smokeArgs({ receipt, profile, stage = "boot" }) {
-  return ["--smoke", "--stage", stage, "--smoke-receipt", receipt, "--smoke-profile", profile];
+export function smokeArgs({ receipt, profile, stage = "boot", expectRevision = null }) {
+  const args = ["--smoke", "--stage", stage, "--smoke-receipt", receipt, "--smoke-profile", profile];
+  // The play-b/play-version cross-receipt link: a UUID, never a path.
+  if (typeof expectRevision === "string" && expectRevision.length > 0) {
+    args.push("--smoke-expect-revision", expectRevision);
+  }
+  return args;
 }
 
 /** Canonical platform names: the CLI uses macos/windows/linux. */
@@ -181,9 +196,9 @@ export function installCommand({ platform, artifact, home, destination }) {
  * sandbox-disable switch; when the AppArmor profile cannot load in CI, the
  * documented CI-only chrome-sandbox SUID fallback is the alternative.
  */
-export function launchCommand({ platform, binary, receipt, profile, stage = "boot" }) {
+export function launchCommand({ platform, binary, receipt, profile, stage = "boot", expectRevision = null }) {
   const canonical = normalizePlatform(platform);
-  const args = smokeArgs({ receipt, profile, stage });
+  const args = smokeArgs({ receipt, profile, stage, expectRevision });
   if (canonical === "linux") {
     return ["xvfb-run", "-a", binary ?? "/opt/LibFuturo Desktop/libfuturo-desktop", ...args];
   }
@@ -203,16 +218,41 @@ function usage() {
   process.stderr.write(
     "usage: run-desktop-smoke.mjs --receipt <path> [--app <binary> | --artifact <path-or-glob>]\n" +
       "         [--platform macos|windows|linux] [--artifact-dir <dir>] [--profile <dir>] [--timeout <ms>]\n" +
-      "         [--stage boot|play-a|play-b|play-version] [--install|--skip-install] [--dmg <path>] [--print-plan]\n",
+      "         [--stage boot|play-a|play-b|play-version] [--play] [--receipt-dir <dir>]\n" +
+      "         [--install|--skip-install] [--dmg <path>] [--print-plan]\n",
   );
+}
+
+/**
+ * The stages a run executes. --play with no explicit stage is the two-launch
+ * sequence on one profile; an explicit --stage runs just that stage.
+ */
+export function playStagesFor({ play = false, stage = "boot", stageExplicit = false } = {}) {
+  if (!play) return [stage];
+  if (stageExplicit) return [stage];
+  return ["play-a", "play-b"];
+}
+
+/**
+ * The receipt path for one stage. --receipt-dir writes <dir>/<stage>.json so a
+ * two-launch run never overwrites its own evidence; a single-stage run may use
+ * --receipt instead.
+ */
+export function stageReceiptPath({ receiptDir = null, receipt = null, stage, multi = false } = {}) {
+  if (receiptDir) return path.join(path.resolve(receiptDir), `${stage}.json`);
+  if (multi) throw new Error("--play needs --receipt-dir so each stage writes its own receipt");
+  if (!receipt) throw new Error("a receipt path is required: pass --receipt or --receipt-dir");
+  return path.resolve(receipt);
 }
 
 function parseArgs(argv) {
   const args = {
     app: null,
     receipt: null,
+    receiptDir: null,
     profile: null,
     timeout: SMOKE_TIMEOUT_MS,
+    timeoutExplicit: false,
     install: false,
     skipInstall: false,
     dmg: null,
@@ -220,6 +260,8 @@ function parseArgs(argv) {
     artifact: null,
     artifactDir: "desktop-dist",
     stage: "boot",
+    stageExplicit: false,
+    play: false,
     printPlan: false,
   };
   for (let index = 0; index < argv.length; index += 1) {
@@ -236,9 +278,14 @@ function parseArgs(argv) {
       args.printPlan = true;
       continue;
     }
+    if (flag === "--play") {
+      args.play = true;
+      continue;
+    }
     if (
       flag === "--app" ||
       flag === "--receipt" ||
+      flag === "--receipt-dir" ||
       flag === "--profile" ||
       flag === "--timeout" ||
       flag === "--dmg" ||
@@ -254,8 +301,12 @@ function parseArgs(argv) {
       if (value === undefined || value.startsWith("--")) {
         throw new Error(`${flag} needs a value`);
       }
-      const key = flag === "--artifact-dir" ? "artifactDir" : flag.slice(2);
+      const key = flag === "--artifact-dir"
+        ? "artifactDir"
+        : flag === "--receipt-dir" ? "receiptDir" : flag.slice(2);
       args[key] = key === "timeout" ? Number(value) : value;
+      if (flag === "--timeout") args.timeoutExplicit = true;
+      if (flag === "--stage") args.stageExplicit = true;
       index += 1;
     } else {
       throw new Error(`unknown argument: ${flag}`);
@@ -425,19 +476,27 @@ async function main() {
     return;
   }
 
-  if (!args.receipt || (!args.app && !args.artifact)) {
+  const stages = playStagesFor(args);
+  const multi = stages.length > 1;
+  const isPlayRun = stages.some(stage => PLAY_STAGES.includes(stage));
+
+  if ((!args.receipt && !args.receiptDir) || (!args.app && !args.artifact)) {
     usage();
     process.exit(2);
   }
+  if (multi && !args.receiptDir) {
+    fail("--play needs --receipt-dir so each stage writes its own receipt");
+  }
 
-  const receipt = path.resolve(args.receipt);
   const createdProfile = !args.profile;
   const profile = args.profile
     ? path.resolve(args.profile)
     : fs.mkdtempSync(path.join(os.tmpdir(), "lf-smoke-"));
   if (createdProfile) {
     // The runner owns this directory, so remove it on every exit path,
-    // including fail()'s process.exit. The smoke writes a fixture into it.
+    // including fail()'s process.exit. An explicitly supplied --profile is
+    // never deleted: check-desktop-release.sh keeps it across play and the
+    // version-change proof.
     process.on("exit", () => {
       try {
         fs.rmSync(profile, { recursive: true, force: true });
@@ -482,49 +541,99 @@ async function main() {
 
   if (!binary) fail("no launch binary: pass --app or --artifact");
 
-  // Remove a stale receipt so a missing file is distinguishable from an old pass.
-  fs.rmSync(receipt, { force: true });
-
-  const launchArgv = launchCommand({ platform, binary, receipt, profile, stage: args.stage });
-  const child = spawn(launchArgv[0], launchArgv.slice(1), {
-    stdio: ["ignore", "inherit", "inherit"],
-    // A detached POSIX child leads its own process group, so the timeout can
-    // sweep a wrapper (xvfb-run) and the app it launched together.
-    detached: process.platform !== "win32",
-  });
-  const exit = await waitForExit(child, Date.now() + args.timeout + EXIT_GRACE_MS);
-
-  const exitFailureMessage = exitFailure(exit);
-  if (exitFailureMessage) fail(exitFailureMessage);
-
-  let text;
-  try {
-    text = fs.readFileSync(receipt, "utf8");
-  } catch {
-    fail(`no receipt was written (${path.basename(receipt)})`);
+  // Play stages open real generated cartridges. The packaged app cannot read
+  // the repository's tests/ tree, so the runner compiles make_fixtures.c with cc
+  // and copies the cartridges into this profile's userData before launch.
+  if (isPlayRun) {
+    const { userData } = profilePaths(profile);
+    const names = [...new Set(stages.flatMap(stage => fixturesForStage(stage)))];
+    try {
+      stageFixtures({ rootDir: ROOT_DIR, userData, names });
+    } catch (error) {
+      fail(`could not stage the play fixtures: ${error.message}`);
+    }
   }
-  if (text.trim().length === 0) fail("the receipt is empty");
-  let parsed;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    fail("the receipt is not valid JSON");
-  }
-  const validation = validateSmokeReceipt(parsed);
-  if (!validation.ok) {
-    const failing = Array.isArray(parsed?.assertions)
-      ? parsed.assertions.filter(assertion => assertion?.status !== "pass").map(assertion => assertion.id)
-      : [];
-    const detail = failing.length > 0 ? ` (failing: ${failing.join(", ")})` : "";
-    fail(`the receipt is invalid: ${validation.errors.join("; ")}${detail}`);
-  }
-  const failing = parsed.assertions.filter(assertion => assertion.status !== "pass").map(assertion => assertion.id);
-  if (failing.length > 0) fail(`assertions failed: ${failing.join(", ")}`);
-  if (!receiptIsPathFree(text)) fail("the receipt contains an absolute path or a file: URL");
 
-  process.stdout.write(
-    `ok smoke ${path.basename(receipt)} ${parsed.summary.pass} assertions pass\n`,
-  );
+  const playReceipts = new Map();
+  for (const stage of stages) {
+    let receipt;
+    try {
+      receipt = stageReceiptPath({ receiptDir: args.receiptDir, receipt: args.receipt, stage, multi });
+    } catch (error) {
+      fail(error.message);
+    }
+    // Remove a stale receipt so a missing file is distinguishable from an old pass.
+    fs.rmSync(receipt, { force: true });
+
+    const timeout = args.timeoutExplicit
+      ? args.timeout
+      : PLAY_STAGES.includes(stage) ? PLAY_TIMEOUT_MS : SMOKE_TIMEOUT_MS;
+    const expectRevision = expectedRevisionForStage({
+      stage,
+      playRevision: playReceipts.get("play-a") ?? null,
+      receiptDir: args.receiptDir ? path.resolve(args.receiptDir) : null,
+    });
+    const launchArgv = launchCommand({
+      platform,
+      binary,
+      receipt,
+      profile,
+      stage,
+      expectRevision,
+    });
+    const child = spawn(launchArgv[0], launchArgv.slice(1), {
+      stdio: ["ignore", "inherit", "inherit"],
+      // A detached POSIX child leads its own process group, so the timeout can
+      // sweep a wrapper (xvfb-run) and the app it launched together.
+      detached: process.platform !== "win32",
+    });
+    const exit = await waitForExit(child, Date.now() + timeout + EXIT_GRACE_MS);
+
+    const exitFailureMessage = exitFailure(exit);
+    if (exitFailureMessage) fail(`${stage}: ${exitFailureMessage}`);
+
+    let text;
+    try {
+      text = fs.readFileSync(receipt, "utf8");
+    } catch {
+      fail(`${stage}: no receipt was written (${path.basename(receipt)})`);
+    }
+    if (text.trim().length === 0) fail(`${stage}: the receipt is empty`);
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      fail(`${stage}: the receipt is not valid JSON`);
+    }
+    // A stale installed build can ignore --stage and write a boot receipt. The
+    // requested stage must match the receipt, or a play claim would pass on a
+    // boot run (T-30-07).
+    if (parsed?.stage !== stage) {
+      fail(`${stage}: the receipt is for stage '${parsed?.stage ?? "unknown"}', not '${stage}'`);
+    }
+    const validation = validateSmokeReceipt(parsed);
+    if (!validation.ok) {
+      const failing = Array.isArray(parsed?.assertions)
+        ? parsed.assertions.filter(assertion => assertion?.status !== "pass").map(assertion => assertion.id)
+        : [];
+      const detail = failing.length > 0 ? ` (failing: ${failing.join(", ")})` : "";
+      fail(`${stage}: the receipt is invalid: ${validation.errors.join("; ")}${detail}`);
+    }
+    const failing = parsed.assertions.filter(assertion => assertion.status !== "pass").map(assertion => assertion.id);
+    if (failing.length > 0) fail(`${stage}: assertions failed: ${failing.join(", ")}`);
+    if (!receiptIsPathFree(text)) fail(`${stage}: the receipt contains an absolute path or a file: URL`);
+
+    // The cross-receipt link: play-b and play-version must find the revision
+    // this play-a recorded.
+    if (stage === "play-a") {
+      const revision = revisionFromReceipt(parsed);
+      if (revision) playReceipts.set("play-a", revision);
+    }
+
+    process.stdout.write(
+      `ok smoke ${path.basename(receipt)} ${parsed.summary.pass} assertions pass\n`,
+    );
+  }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -6,6 +6,7 @@ const { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } = requir
 const { SCHEME, registerScheme, createHandler } = require("./protocol.cjs");
 const { applyProfilePaths, flagValue } = require("./identity.cjs");
 const { runSmoke, startSmokeWatchdog, SMOKE_STAGES, writeRejectedStageReceipt } = require("./smoke.cjs");
+const { runPlayStage, startPlayWatchdog, PLAY_STAGES } = require("./play-smoke.cjs");
 const { createMainWindow, installPermissionGuards, isAuthorizedEvent } = require("./window.cjs");
 const { installMenu, createFullscreenItem, buildHelpItems } = require("./menu.cjs");
 const { createIntake, openGameDialog } = require("./intake.cjs");
@@ -154,18 +155,77 @@ function run() {
         return null;
       }
       if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
-      const { win } = createMainWindow({ show: false });
+      // Play stages need a live page: backgroundThrottling:false keeps a hidden
+      // window producing frames for the picture assertion. The boot stage keeps
+      // the production default.
+      const isPlay = PLAY_STAGES.includes(stage);
+      const { win } = createMainWindow({
+        show: false,
+        backgroundThrottling: isPlay ? false : true,
+      });
       winRef = win;
       win.webContents.on("did-start-loading", () => intake.reset());
       // Arm the watchdog before the first load: a protocol handler that never
-      // responds would otherwise hang before runSmoke creates its own timer and
-      // write no receipt. runSmoke adopts this controller and clears it.
-      const watchdog = startSmokeWatchdog({
-        app,
-        receiptPath: smokeReceipt,
-        base: { ...smokeBase, stage },
-      });
+      // responds would otherwise hang before the stage creates its own timer and
+      // write no receipt. Play stages need a larger ceiling for two fixtures and
+      // a fullscreen transition.
+      const watchdog = isPlay
+        ? startPlayWatchdog({
+          app,
+          receiptPath: smokeReceipt,
+          base: { ...smokeBase, stage },
+        })
+        : startSmokeWatchdog({
+          app,
+          receiptPath: smokeReceipt,
+          base: { ...smokeBase, stage },
+        });
       await win.loadURL(INDEX_URL);
+      if (isPlay) {
+        // Compose the production wiring the play stage drives: the menu and
+        // fullscreen owner for the enter/exit transition, and the close hold
+        // that proves the save flush path. holdState is flipped synchronously
+        // when the hold engages, so the receipt records it before the release.
+        const holdState = { value: false };
+        const gameLoaded = createGameLoadedTracker({ win });
+        attachLifecycle(win, {
+          isGameLoaded: gameLoaded.isGameLoaded,
+          onHold: () => {
+            holdState.value = true;
+          },
+        });
+        attachWindowAllClosed(app);
+        const fullscreenTemplate = createFullscreenItem({ win });
+        const { fullscreenItem } = installMenu({
+          isPackaged: app.isPackaged,
+          win,
+          fullscreenItem: fullscreenTemplate,
+          help: buildHelpItems({ openNotices: () => {}, showUpdates: () => {} }),
+        });
+        attachFullscreen(win, { menuItem: fullscreenItem });
+        const result = await runPlayStage({
+          app,
+          win,
+          intake,
+          stage,
+          profileBase,
+          receiptPath: smokeReceipt,
+          identityPath: path.join(process.resourcesPath, "player-identity.json"),
+          expectRevision: flagValue(process.argv, "--smoke-expect-revision"),
+          holdState,
+          watchdog,
+        });
+        if (!result.ok) {
+          app.exit(1);
+          return null;
+        }
+        // The receipt is written and the close hold is running; window-all-closed
+        // quits the app. A stuck close falls to a bounded exit so the runner's
+        // timeout is not the only backstop.
+        const fallback = setTimeout(() => app.exit(1), 15000);
+        if (typeof fallback.unref === "function") fallback.unref();
+        return null;
+      }
       const result = await runSmoke({
         app,
         win,
