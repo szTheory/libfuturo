@@ -8,6 +8,9 @@ const { SECURITY_HEADERS, typeFor } = require("./security.cjs");
 
 const SCHEME = "app";
 const HOST = "libfuturo";
+// Single source for the app origin prefix used by the window and fullscreen
+// guards. Keep the trailing slash so `app://libfuturo.evil/` cannot match.
+const APP_ORIGIN_PREFIX = `${SCHEME}://${HOST}/`;
 
 const ENCODED_SEPARATOR = /%2f|%5c|%00/i;
 const DRIVE_LETTER = /^\/?[A-Za-z]:/;
@@ -158,6 +161,7 @@ function createHandler({ root, reserved } = {}) {
 module.exports = {
   SCHEME,
   HOST,
+  APP_ORIGIN_PREFIX,
   hostIsAllowed,
   requestPathIsRejected,
   isContained,

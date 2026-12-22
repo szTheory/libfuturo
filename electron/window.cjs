@@ -22,9 +22,9 @@ const {
   readWindowState,
   writeWindowState,
 } = require("./window-state.cjs");
+const { APP_ORIGIN_PREFIX } = require("./protocol.cjs");
 
 const BACKGROUND_COLOR = "#0b0f13";
-const APP_ORIGIN_PREFIX = "app://libfuturo/";
 const TITLE_CHANNEL = "lf:title";
 const MAX_TITLE_LENGTH = 200;
 const BOUNDS_DEBOUNCE_MS = 500;

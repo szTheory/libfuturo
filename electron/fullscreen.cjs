@@ -9,8 +9,8 @@
 // on `did-finish-load` because the preload re-runs and the class starts absent.
 
 const { ipcMain } = require("electron");
+const { APP_ORIGIN_PREFIX } = require("./protocol.cjs");
 
-const APP_ORIGIN_PREFIX = "app://libfuturo/";
 const STATE_CHANNEL = "lf:fullscreen-state";
 const TOGGLE_CHANNEL = "lf:fullscreen-toggle";
 const ESCAPE_CHANNEL = "lf:fullscreen-escape";
@@ -79,7 +79,6 @@ function attachFullscreen(
 }
 
 module.exports = {
-  APP_ORIGIN_PREFIX,
   STATE_CHANNEL,
   TOGGLE_CHANNEL,
   ESCAPE_CHANNEL,
