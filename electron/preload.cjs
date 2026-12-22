@@ -45,6 +45,19 @@ html.desktop-fullscreen .screen {
 }
 `;
 
+// Drag feedback (OPEN-05): a static overlay, no file name and no path. It lives
+// in the same constructed stylesheet as fullscreen, so the shipped payload's
+// `style-src 'self'` CSP is satisfied without an injected <style> element.
+const DRAG_CSS = `
+html[data-drag-over] body::after {
+  content: "Drop a game file to play";
+  position: fixed; inset: 0; z-index: 2147483647;
+  display: grid; place-items: center;
+  background: rgba(11, 15, 19, 0.72); color: #fff;
+  font: 600 20px/1.4 system-ui, sans-serif; pointer-events: none;
+}
+`;
+
 let lastTitle = null;
 
 function forwardTitle() {
@@ -67,7 +80,7 @@ function observeTitle() {
 
 function installFullscreenStyles() {
   const sheet = new CSSStyleSheet();
-  sheet.replaceSync(FULLSCREEN_CSS);
+  sheet.replaceSync(`${FULLSCREEN_CSS}${DRAG_CSS}`);
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 }
 
@@ -335,6 +348,90 @@ async function injectFile({ name, bytes }) {
   return { ok: true, ack, ms: Math.round((performance.now() - started) * 10) / 10 };
 }
 
+// A sandboxed preload can require only "electron", so it cannot import the
+// main-process intake. These two values are duplicated deliberately and must
+// stay identical to electron/intake.cjs: the 64 MiB bound and the extension
+// allow-list. The extension is checked before arrayBuffer, so an unsupported
+// drop is refused without reading it.
+const MAX_BYTES = 64 * 1024 * 1024;
+const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin"]);
+
+function isSupportedName(name) {
+  if (typeof name !== "string" || name.length === 0) return false;
+  const dot = name.lastIndexOf(".");
+  if (dot < 0) return false;
+  return SUPPORTED_EXTENSIONS.includes(name.slice(dot).toLowerCase());
+}
+
+function hasFiles(event) {
+  const types = Array.from(event.dataTransfer?.types ?? []);
+  return types.includes("Files") || (event.dataTransfer?.files?.length ?? 0) > 0;
+}
+
+function setDragOver(active) {
+  if (!document.documentElement) return;
+  if (active) document.documentElement.dataset.dragOver = "";
+  else delete document.documentElement.dataset.dragOver;
+}
+
+function handleDragEnter(event) {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  setDragOver(true);
+}
+
+function handleDragOver(event) {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  setDragOver(true);
+}
+
+function handleDragLeave(event) {
+  if (!hasFiles(event)) return;
+  setDragOver(false);
+}
+
+function handleDrop(event) {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  setDragOver(false);
+  const file = event.dataTransfer?.files?.[0] ?? null;
+  if (!file) return;
+  if (file.size === 0) {
+    showIntakeStatus("empty");
+    return;
+  }
+  if (file.size > MAX_BYTES) {
+    showIntakeStatus("too-large");
+    return;
+  }
+  if (!isSupportedName(file.name)) {
+    showIntakeStatus("unsupported");
+    return;
+  }
+  file.arrayBuffer()
+    .then(buffer => injectFile({ name: file.name, bytes: new Uint8Array(buffer) }))
+    .catch(() => showIntakeStatus("unreadable"));
+}
+
+function handleDragEnd(event) {
+  if (!hasFiles(event)) return;
+  setDragOver(false);
+}
+
+// Capture-phase listeners on document: they run before any page handler, and
+// the will-navigate guard stays as the backstop. Every accepted drop reuses the
+// same readiness-gated injectFile as the dialog and OS channels.
+function installDragDrop() {
+  document.addEventListener("dragenter", handleDragEnter, true);
+  document.addEventListener("dragover", handleDragOver, true);
+  document.addEventListener("dragleave", handleDragLeave, true);
+  document.addEventListener("drop", handleDrop, true);
+  document.addEventListener("dragend", handleDragEnd, true);
+}
+
 function installOpenIntake() {
   ipcRenderer.on(OPEN_GAME_CHANNEL, (_event, payload) => {
     if (!payload || typeof payload.name !== "string" || !payload.bytes) return;
@@ -430,6 +527,7 @@ function installShell() {
   observeGameLoaded();
   installPreferences();
   installOpenIntake();
+  installDragDrop();
 }
 
 if (document.readyState === "loading") {

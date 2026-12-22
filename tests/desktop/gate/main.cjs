@@ -157,6 +157,20 @@ async function waitForTitle(win, expected, timeoutMs) {
   throw new Error(`timed out waiting for title ${expected} (saw ${win.getTitle()})`);
 }
 
+// Wait for the shell's exact status copy. The bounded dwell re-asserts it, so a
+// short poll catches it before the page repaints.
+async function pollForText(contents, expected, timeoutMs) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const text = await contents.executeJavaScript(
+      `document.querySelector("#status")?.textContent ?? null`,
+    );
+    if (text === expected) return text;
+    await delay(25);
+  }
+  return contents.executeJavaScript(`document.querySelector("#status")?.textContent ?? null`);
+}
+
 // Resolve true if the event fires before the deadline, false otherwise.
 function waitForEvent(emitter, name, timeoutMs) {
   return new Promise(resolve => {
@@ -1343,6 +1357,129 @@ async function runOpenStage() {
     nativeDialogs: nativeDialogs.length - dialogsBeforeDwell,
   };
 
+  // --- drag and drop (OPEN-05) ---------------------------------------------
+  // A supported drop shows the CSP-safe overlay, prevents default navigation,
+  // reads the bytes and loads through the same injection route.
+  const dragBytes = fs.readFileSync(FIXTURE).toString("base64");
+  const drag = await contents.executeJavaScript(`(() => {
+    const binary = atob(${JSON.stringify(dragBytes)});
+    const view = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) view[index] = binary.charCodeAt(index);
+    const file = new File([view], "input.nes", { type: "application/octet-stream" });
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    const over = new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer: transfer });
+    document.documentElement.dispatchEvent(over);
+    const attribute = document.documentElement.hasAttribute("data-drag-over");
+    const overlay = getComputedStyle(document.body, "::after").content;
+    const dropped = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer });
+    document.documentElement.dispatchEvent(dropped);
+    return {
+      overPrevented: over.defaultPrevented,
+      dropPrevented: dropped.defaultPrevented,
+      attribute,
+      overlay,
+      attributeAfterDrop: document.documentElement.hasAttribute("data-drag-over"),
+    };
+  })()`);
+  await waitForTitle(win, "LibFuturo NES Player", 30000);
+  const dragTitle = win.getTitle();
+  const dragOrigin = await contents.executeJavaScript("location.origin");
+
+  // A dropped headerless .bin shows the page's region prompt with the status
+  // unchanged; the page's own NTSC action then loads it.
+  const headerlessPath = FIXTURE ? path.join(path.dirname(FIXTURE), "headerless.bin") : null;
+  const binBytes = headerlessPath ? fs.readFileSync(headerlessPath).toString("base64") : "";
+  const statusBeforeBinDrop = await contents.executeJavaScript(
+    `document.querySelector("#status")?.textContent ?? null`,
+  );
+  await contents.executeJavaScript(`(() => {
+    const binary = atob(${JSON.stringify(binBytes)});
+    const view = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) view[index] = binary.charCodeAt(index);
+    const file = new File([view], "headerless.bin", { type: "application/octet-stream" });
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    const dropped = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer });
+    document.documentElement.dispatchEvent(dropped);
+    return null;
+  })()`);
+  const binDropShown = await pollPage(
+    contents,
+    `(() => { const p = document.querySelector("#pending"); return p && !p.hidden ? true : false; })()`,
+    10000,
+  );
+  const binDropStatus = await contents.executeJavaScript(
+    `document.querySelector("#status")?.textContent ?? null`,
+  );
+  const binDropStep = {
+    pendingVisible: binDropShown,
+    statusUnchanged: binDropStatus === statusBeforeBinDrop,
+    status: binDropStatus,
+  };
+  await contents.executeJavaScript(
+    `document.querySelector('#pending button[data-action="ntsc"]')?.click() ?? null`,
+  );
+  await pollPage(
+    contents,
+    `(() => { const p = document.querySelector("#pending"); return p && p.hidden ? true : false; })()`,
+    10000,
+  );
+  await waitForTitle(win, "LibFuturo Atari 7800 Player", 30000);
+
+  // A 65 MiB drop is rejected before any read: bounded copy, no load, and the
+  // current game keeps advancing.
+  const ringBeforeDrop = await contents.executeJavaScript(
+    `window.__ring && Number.isInteger(window.__ring.advances) ? window.__ring.advances : null`,
+  );
+  const titleBeforeTooLarge = win.getTitle();
+  await contents.executeJavaScript(`(() => {
+    const size = 65 * 1024 * 1024;
+    const file = new File([new ArrayBuffer(size)], "huge.nes", { type: "application/octet-stream" });
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    const dropped = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer });
+    document.documentElement.dispatchEvent(dropped);
+    return null;
+  })()`);
+  const tooLargeCopy = "That game file is too large to open (over 64 MiB).";
+  const tooLargeStatus = await pollForText(contents, tooLargeCopy, 5000);
+  await delay(200);
+  const ringAfterDrop = await contents.executeJavaScript(
+    `window.__ring && Number.isInteger(window.__ring.advances) ? window.__ring.advances : null`,
+  );
+  const tooLargeStep = {
+    copy: tooLargeStatus,
+    titleUnchanged: win.getTitle() === titleBeforeTooLarge,
+    ringBefore: ringBeforeDrop,
+    ringAfter: ringAfterDrop,
+  };
+
+  // An unsupported extension is rejected before the bytes are read.
+  const unsupportedCopy = "That file type is not a game file. Choose a .nes, .a78 or .bin file.";
+  await contents.executeJavaScript(`(() => {
+    const file = new File([new Uint8Array([1, 2, 3, 4])], "notes.txt", { type: "text/plain" });
+    const transfer = new DataTransfer();
+    transfer.items.add(file);
+    const dropped = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer });
+    document.documentElement.dispatchEvent(dropped);
+    return null;
+  })()`);
+  const unsupportedStatus = await pollForText(contents, unsupportedCopy, 5000);
+
+  const dragStep = {
+    over: { prevented: drag.overPrevented, attribute: drag.attribute, overlay: drag.overlay },
+    drop: {
+      prevented: drag.dropPrevented,
+      title: dragTitle,
+      attributeAfter: drag.attributeAfterDrop,
+    },
+    origin: dragOrigin,
+    bin: binDropStep,
+    tooLarge: tooLargeStep,
+    unsupported: { copy: unsupportedStatus },
+  };
+
   dialog.showMessageBox = originalShowMessageBox;
   dialog.showErrorBox = originalShowErrorBox;
   gate.destroy();
@@ -1364,6 +1501,7 @@ async function runOpenStage() {
       bin: binStep,
       cancel: cancelStep,
       dwell: dwellStep,
+      drag: dragStep,
     },
   };
 }

@@ -873,6 +873,63 @@ export function evaluateOpenReceipt({
     ),
     // Drag and drop (OPEN-05). The overlay copy is static; the drop never
     // navigates and a bounded rejection leaves the current game advancing.
+    makeAssertion(
+      "drag-over",
+      { attribute: true, overlayContains: true },
+      {
+        attribute: observed.drag?.over?.attribute ?? null,
+        overlayContains: typeof observed.drag?.over?.overlay === "string" &&
+          observed.drag.over.overlay.includes("Drop a game file to play"),
+      },
+    ),
+    makeAssertion(
+      "drop-load",
+      {
+        overPrevented: true,
+        dropPrevented: true,
+        title: "LibFuturo NES Player",
+        willNavigate: [],
+      },
+      {
+        overPrevented: observed.drag?.over?.prevented ?? null,
+        dropPrevented: observed.drag?.drop?.prevented ?? null,
+        title: observed.drag?.drop?.title ?? null,
+        willNavigate: observed.willNavigate ?? null,
+      },
+    ),
+    makeAssertion(
+      "drop-no-navigation",
+      { origin: "app://libfuturo" },
+      { origin: observed.drag?.origin ?? null },
+    ),
+    makeAssertion(
+      "drop-bin-prompt",
+      { pendingVisible: true, statusUnchanged: true },
+      {
+        pendingVisible: observed.drag?.bin?.pendingVisible ?? null,
+        statusUnchanged: observed.drag?.bin?.statusUnchanged ?? null,
+      },
+    ),
+    makeAssertion(
+      "drop-too-large",
+      {
+        copy: "That game file is too large to open (over 64 MiB).",
+        titleUnchanged: true,
+        ringIncreased: true,
+      },
+      {
+        copy: observed.drag?.tooLarge?.copy ?? null,
+        titleUnchanged: observed.drag?.tooLarge?.titleUnchanged ?? null,
+        ringIncreased: Number.isInteger(observed.drag?.tooLarge?.ringBefore) &&
+          Number.isInteger(observed.drag?.tooLarge?.ringAfter) &&
+          observed.drag.tooLarge.ringAfter > observed.drag.tooLarge.ringBefore,
+      },
+    ),
+    makeAssertion(
+      "drop-unsupported",
+      { copy: "That file type is not a game file. Choose a .nes, .a78 or .bin file." },
+      { copy: observed.drag?.unsupported?.copy ?? null },
+    ),
     makeAssertion("open-recent-documents", [], observed.recentDocuments ?? null),
   ];
 
