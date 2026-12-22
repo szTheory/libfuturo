@@ -33,6 +33,28 @@ test("killAll terminates a tracked child and empties the tracker", async t => {
   assert.equal(hasExited(child), true);
 });
 
+test("the exit handler SIGKILLs tracked children synchronously", async t => {
+  const tracker = createTracker();
+  const proc = new EventEmitter();
+  proc.kill = () => {};
+  const child = spawnLongLived();
+  t.after(() => {
+    try {
+      child.kill("SIGKILL");
+    } catch {
+      // Already gone.
+    }
+  });
+  tracker.track(child);
+  const exited = new Promise(resolve => child.once("exit", resolve));
+
+  installProcessCleanup(tracker, proc, { reraise: false });
+  proc.emit("exit");
+  await exited;
+
+  assert.equal(child.signalCode, "SIGKILL");
+});
+
 test("installProcessCleanup registers exit/SIGINT/SIGTERM and kills on SIGTERM", async t => {
   const tracker = createTracker();
   const proc = new EventEmitter();

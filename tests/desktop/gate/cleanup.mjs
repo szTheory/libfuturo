@@ -58,11 +58,24 @@ export function createTracker({ kill = (pid, signal) => process.kill(pid, signal
     await Promise.all([...children].map(child => waitForExit(child, timeoutMs)));
   }
 
+  // Node's `exit` event runs only synchronous work, so the async TERM-then-KILL
+  // escalation in killAll cannot complete there. SIGKILL every tracked child
+  // synchronously; the OS reaps them after the harness is gone.
+  function killAllSync() {
+    for (const child of [...children]) {
+      try {
+        kill(child.pid, "SIGKILL");
+      } catch {
+        // Already gone.
+      }
+    }
+  }
+
   function size() {
     return children.size;
   }
 
-  return { track, killAll, size };
+  return { track, killAll, killAllSync, size };
 }
 
 /**
@@ -84,7 +97,9 @@ export function installProcessCleanup(tracker, proc = process, { reraise = proc 
       }
     });
   };
-  handlers.exit = () => cleanup(null);
+  // `exit` is synchronous-only: use the SIGKILL path so a tracked child that
+  // outlives SIGTERM cannot survive a normal harness exit.
+  handlers.exit = () => tracker.killAllSync();
   handlers.SIGINT = () => cleanup("SIGINT");
   handlers.SIGTERM = () => cleanup("SIGTERM");
   proc.on("exit", handlers.exit);
