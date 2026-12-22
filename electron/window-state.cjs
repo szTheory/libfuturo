@@ -25,11 +25,6 @@ function intersects(a, b) {
     a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
-function workAreaOf(display, fallback) {
-  if (display && isRect(display.workArea)) return display.workArea;
-  return fallback;
-}
-
 function centered(area, defaultSize, minSize) {
   const width = Math.max(minSize.width, Math.min(defaultSize.width, area.width));
   const height = Math.max(minSize.height, Math.min(defaultSize.height, area.height));
@@ -75,7 +70,7 @@ function restoreBounds(
       : { x: 0, y: 0, width: defaultSize.width, height: defaultSize.height });
   const candidate = isRect(saved) && saved.width > 0 && saved.height > 0 ? saved : null;
   const display = candidate ? list.find(entry => intersects(candidate, entry.workArea)) : undefined;
-  if (!display) return centered(workAreaOf(display, fallbackArea), defaultSize, minSize);
+  if (!display) return centered(fallbackArea, defaultSize, minSize);
   return clampTo(candidate, display.workArea, minSize);
 }
 
