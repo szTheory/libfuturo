@@ -56,11 +56,19 @@ async function openGateWindow() {
  * keeps the app alive and the promise stays pending.
  */
 function run() {
-  registerScheme();
-  applyProfilePaths(app);
-  // The display name drives the app-menu and About labels. It is set after the
-  // frozen profile paths, so the storage identity never follows it.
-  app.setName("LibFuturo Desktop");
+  // The synchronous prologue runs before run() returns its promise, so a throw
+  // here (e.g. applyProfilePaths' mkdirSync on EACCES/ENOSPC) would escape the
+  // caller's run().catch and abort startup without the intended message.
+  // Convert it into a rejected promise so the startup error path handles it.
+  try {
+    registerScheme();
+    applyProfilePaths(app);
+    // The display name drives the app-menu and About labels. It is set after the
+    // frozen profile paths, so the storage identity never follows it.
+    app.setName("LibFuturo Desktop");
+  } catch (error) {
+    return Promise.reject(error);
+  }
 
   const gate = process.argv.includes("--gate");
   if (!app.requestSingleInstanceLock()) {
