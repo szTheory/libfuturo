@@ -254,6 +254,32 @@ async function runToCompletion({ binary, stage, base, receiptPath, fixture = "",
   return result;
 }
 
+// Await a spawned child's exit with a deadline. A hang must fail the gate, not
+// block it: on timeout, SIGKILL the child (the tracker also sweeps it) and
+// reject. Used for the waits that are not already bounded by runToCompletion.
+function awaitExit({ child, done }, timeoutMs, label) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      try {
+        process.kill(child.pid, "SIGKILL");
+      } catch {
+        // Already gone.
+      }
+      reject(new Error(`${label} did not exit within ${timeoutMs} ms`));
+    }, timeoutMs);
+    done.then(
+      result => {
+        clearTimeout(timer);
+        resolve(result);
+      },
+      error => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
+
 export function runLockProbe({ binary, base, timeoutMs = 30000 }) {
   return new Promise((resolve, reject) => {
     // --gate is required so the gate-only profile base is honoured; without it
@@ -592,7 +618,7 @@ export async function runLaunchSuite({ payloadDir = PAYLOAD_DIR, binary = null }
     readyPath: LAUNCH_READY,
     args: ["--gate", fixtures.nesInput],
   });
-  const secondResult = await second.done;
+  const secondResult = await awaitExit(second, 30000, "the second launch");
   if (secondResult.code !== 0) {
     throw new Error(`the second launch exited ${secondResult.code}: ${secondResult.stderr.trim()}`);
   }
@@ -658,7 +684,7 @@ export async function runLifecycleSuite({ payloadDir = PAYLOAD_DIR, binary = nul
   } catch {
     // Already exited after writing the receipt.
   }
-  await run.done;
+  await awaitExit(run, 15000, "the lifecycle stage after SIGTERM");
   if (tracker.size() !== 0) throw new Error("the gate tracker still owns a child after the lifecycle run");
 
   // The quit stage is a separate launch: it drives the real app.quit() path and
