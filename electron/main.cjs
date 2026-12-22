@@ -5,7 +5,7 @@ const path = require("node:path");
 const { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } = require("electron");
 const { SCHEME, registerScheme, createHandler } = require("./protocol.cjs");
 const { applyProfilePaths, flagValue } = require("./identity.cjs");
-const { runSmoke } = require("./smoke.cjs");
+const { runSmoke, startSmokeWatchdog } = require("./smoke.cjs");
 const { createMainWindow, installPermissionGuards, isAuthorizedEvent } = require("./window.cjs");
 const { installMenu, createFullscreenItem, buildHelpItems } = require("./menu.cjs");
 const { createIntake, openGameDialog } = require("./intake.cjs");
@@ -139,6 +139,15 @@ function run() {
       const { win } = createMainWindow({ show: false });
       winRef = win;
       win.webContents.on("did-start-loading", () => intake.reset());
+      // Arm the watchdog before the first load: a protocol handler that never
+      // responds would otherwise hang before runSmoke creates its own timer and
+      // write no receipt. runSmoke adopts this controller and clears it.
+      const smokeBase = {
+        electron: process.versions?.electron ?? null,
+        appVersion: app.getVersion(),
+        profileMode: smokeProfile ? "override" : "default",
+      };
+      const watchdog = startSmokeWatchdog({ app, receiptPath: smokeReceipt, base: smokeBase });
       await win.loadURL(INDEX_URL);
       const result = await runSmoke({
         app,
@@ -148,7 +157,8 @@ function run() {
         identityPath: path.join(process.resourcesPath, "player-identity.json"),
         receiptPath: smokeReceipt,
         appVersion: app.getVersion(),
-        profileMode: smokeProfile ? "override" : "default",
+        profileMode: smokeBase.profileMode,
+        watchdog,
       });
       app.exit(result.ok ? 0 : 1);
       return null;

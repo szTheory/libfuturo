@@ -114,6 +114,14 @@ test("the smoke watchdog is 60 seconds", () => {
   assert.equal(SMOKE_TIMEOUT_MS, 60000);
 });
 
+test("the smoke watchdog is armed before the first load", () => {
+  const source = fs.readFileSync(path.join(path.dirname(SCRIPT), "../electron/main.cjs"), "utf8");
+  const armed = source.indexOf("const watchdog = startSmokeWatchdog(");
+  const load = source.indexOf("await win.loadURL(INDEX_URL)", armed);
+  assert.ok(armed !== -1, "main arms the watchdog");
+  assert.ok(load > armed, "the watchdog is armed before loadURL");
+});
+
 test("a non-zero app exit fails even when the receipt passes", () => {
   assert.equal(exitFailure({ timedOut: false, code: 0, signal: null }), null);
   assert.match(exitFailure({ timedOut: false, code: 1, signal: null }), /exited with code 1/);

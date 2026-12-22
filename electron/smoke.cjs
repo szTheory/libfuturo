@@ -254,26 +254,50 @@ function failureObservation(base, extra) {
 }
 
 /**
+ * Arm the hang watchdog. It is started before the first load so a protocol
+ * handler that never responds still writes a failure receipt and exits 1;
+ * runSmoke adopts the same controller and clears it on completion.
+ */
+function startSmokeWatchdog({ app, receiptPath, base }) {
+  let done = false;
+  const timer = setTimeout(() => {
+    if (done) return;
+    done = true;
+    writeReceiptQuietly(receiptPath, buildSmokeReceipt(failureObservation(base, { timeout: true })));
+    app.exit(1);
+  }, SMOKE_TIMEOUT_MS);
+  return {
+    clear() {
+      done = true;
+      clearTimeout(timer);
+    },
+  };
+}
+
+/**
  * Run the hidden smoke against an already-loaded production window. Returns
  * `{ ok }`; every assertion passing is the only success. The watchdog owns the
  * hang path: it writes a failure receipt with a `timeout` assertion and exits 1
  * directly, so a promise that never resolves still produces evidence.
  */
 async function runSmoke(options = {}) {
-  const { app, win, intake, payloadRoot, identityPath, receiptPath, appVersion, profileMode } = options;
+  const {
+    app,
+    win,
+    intake,
+    payloadRoot,
+    identityPath,
+    receiptPath,
+    appVersion,
+    profileMode,
+    watchdog: providedWatchdog,
+  } = options;
   const base = {
     electron: process.versions?.electron ?? null,
     appVersion: appVersion ?? null,
     profileMode: profileMode ?? "override",
   };
-  let finished = false;
-
-  const watchdog = setTimeout(() => {
-    if (finished) return;
-    finished = true;
-    writeReceiptQuietly(receiptPath, buildSmokeReceipt(failureObservation(base, { timeout: true })));
-    app.exit(1);
-  }, SMOKE_TIMEOUT_MS);
+  const watchdog = providedWatchdog ?? startSmokeWatchdog({ app, receiptPath, base });
 
   try {
     // The fixture lives under the smoke profile, never the real profile. The
@@ -320,12 +344,10 @@ async function runSmoke(options = {}) {
     const receipt = buildSmokeReceipt(observed);
     writeReceiptQuietly(receiptPath, receipt);
 
-    finished = true;
-    clearTimeout(watchdog);
+    watchdog.clear();
     return { ok: receipt.summary.fail === 0 };
   } catch {
-    finished = true;
-    clearTimeout(watchdog);
+    watchdog.clear();
     writeReceiptQuietly(receiptPath, buildSmokeReceipt(failureObservation(base, { error: true })));
     return { ok: false };
   }
@@ -344,5 +366,6 @@ module.exports = {
   validateSmokeReceipt,
   writeReceiptAtomic,
   receiptTextIsPathFree,
+  startSmokeWatchdog,
   runSmoke,
 };
