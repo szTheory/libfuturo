@@ -80,9 +80,15 @@ test("parseFileArgument reads a packaged Windows shape", () => {
   assert.equal(path.extname(result), ".nes");
 });
 
-test("parseFileArgument skips switches", () => {
+test("parseFileArgument skips switches, including a supported-looking decoy", () => {
   const cwd = "/tmp/working";
   assert.equal(parseFileArgument(["exe", "--gate", "--flag", "input.a78"], { cwd }), "/tmp/working/input.a78");
+  // "--gate"/"--flag" have no supported extension, so the extension check alone
+  // would skip them. "--decoy.nes" is a switch whose token is itself a
+  // supported game name: if the token.startsWith("-") filter were removed it
+  // would resolve to a supported path, so null proves the filter.
+  assert.equal(parseFileArgument(["exe", "--decoy.nes"], { cwd }), null);
+  assert.equal(parseFileArgument(["exe", "--decoy.nes", "input.a78"], { cwd }), "/tmp/working/input.a78");
 });
 
 test("parseFileArgument skips the app path only when defaultApp is true", () => {
