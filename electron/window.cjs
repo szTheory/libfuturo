@@ -67,12 +67,18 @@ function installGuards(win, { openExternal }) {
     if (isExternalHttp(url)) openExternal(url);
     return { action: "deny" };
   });
-  win.webContents.on("will-navigate", (event, legacyUrl) => {
+  // will-navigate covers user/page-initiated main-frame navigation; redirects
+  // do not emit it, and subframe navigation does not either, so the same
+  // origin policy is registered for all three.
+  const guardNavigation = (event, legacyUrl) => {
     const url = event?.url ?? legacyUrl;
     if (isAppUrl(url)) return;
     if (event && typeof event.preventDefault === "function") event.preventDefault();
     if (isExternalHttp(url)) openExternal(url);
-  });
+  };
+  win.webContents.on("will-navigate", guardNavigation);
+  win.webContents.on("will-redirect", guardNavigation);
+  win.webContents.on("will-frame-navigate", guardNavigation);
 }
 
 /**

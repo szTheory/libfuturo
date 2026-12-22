@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import test from "node:test";
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -8,6 +9,7 @@ const {
   isExternalHttp,
   permissionAllowed,
   installPermissionGuards,
+  installGuards,
   installTitleHandler,
   reloadPlayer,
 } = require("../../electron/window.cjs");
@@ -64,6 +66,47 @@ function fakeWin({ destroyed = false } = {}) {
 function titleEvent(win, { url = "app://libfuturo/index.html", sender } = {}) {
   return { sender: sender ?? win.webContents, senderFrame: { url } };
 }
+
+function fakeContents() {
+  const contents = new EventEmitter();
+  contents.setWindowOpenHandler = fn => {
+    contents.windowOpenHandler = fn;
+  };
+  return contents;
+}
+
+function navigationEvent(url) {
+  return { url, prevented: 0, preventDefault() { this.prevented += 1; } };
+}
+
+test("installGuards blocks external will-navigate, will-redirect and will-frame-navigate", () => {
+  const contents = fakeContents();
+  const opened = [];
+  installGuards({ webContents: contents }, { openExternal: url => opened.push(url) });
+
+  const allowed = navigationEvent("app://libfuturo/index.html");
+  contents.emit("will-navigate", allowed);
+  assert.equal(allowed.prevented, 0);
+
+  const nav = navigationEvent("https://example.org/nav");
+  contents.emit("will-navigate", nav);
+  assert.equal(nav.prevented, 1);
+
+  const redirect = navigationEvent("https://example.org/redirect");
+  contents.emit("will-redirect", redirect);
+  assert.equal(redirect.prevented, 1);
+
+  const frame = navigationEvent("https://example.org/frame");
+  contents.emit("will-frame-navigate", frame);
+  assert.equal(frame.prevented, 1);
+
+  assert.deepEqual(opened, [
+    "https://example.org/nav",
+    "https://example.org/redirect",
+    "https://example.org/frame",
+  ]);
+  assert.deepEqual(contents.windowOpenHandler({ url: "https://example.com/" }), { action: "deny" });
+});
 
 test("isExternalHttp accepts only credential-free http(s) URLs", () => {
   assert.equal(isExternalHttp("https://example.com"), true);
