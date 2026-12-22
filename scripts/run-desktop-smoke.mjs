@@ -145,7 +145,11 @@ export function installCommand({ platform, artifact, home, destination }) {
   const canonical = normalizePlatform(platform);
   if (canonical === "windows") return [artifact, "/S"];
   if (canonical === "linux") {
-    return ["sudo", "apt-get", "install", "-y", "--no-install-recommends", artifact];
+    // apt treats a bare relative path as a package/release pair ("Unable to
+    // locate package desktop-dist"), so a local deb must start with ./ or /.
+    const local =
+      artifact.startsWith("/") || artifact.startsWith("./") ? artifact : `./${artifact}`;
+    return ["sudo", "apt-get", "install", "-y", "--no-install-recommends", local];
   }
   const base = home ?? os.homedir();
   const resolvedDestination = destination ?? path.join(base, "Applications", "LibFuturo Desktop.app");

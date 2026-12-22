@@ -174,6 +174,13 @@ test("the Linux install uses --no-install-recommends", () => {
   assert.equal(argv[argv.length - 1], "/tmp/x.deb");
 });
 
+test("a relative Linux deb is prefixed with ./ so apt reads a local file", () => {
+  const argv = installCommand({ platform: "linux", artifact: "desktop-dist/x.deb" });
+  assert.equal(argv[argv.length - 1], "./desktop-dist/x.deb");
+  const already = installCommand({ platform: "linux", artifact: "./desktop-dist/x.deb" });
+  assert.equal(already[already.length - 1], "./desktop-dist/x.deb");
+});
+
 test("the Linux launch begins with xvfb-run -a", () => {
   const argv = launchCommand({
     platform: "linux",
