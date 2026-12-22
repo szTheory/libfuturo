@@ -13,6 +13,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { FUSE_WIRE_EXPECTED } from "../tests/desktop/gate/assertions.mjs";
+import { receiptTextIsPathFree } from "../electron/smoke.cjs";
 
 const FUSE_INDICES = ["0", "2", "3", "5", "7"];
 
@@ -103,14 +104,12 @@ export function buildBinaryReceipt({ deb = null, exe = null }) {
 }
 
 /**
- * True when a receipt text carries no home directory or file: URL. JSON escapes
- * a Windows path's backslashes, so the Windows arm must match one or more
- * literal backslashes (`C:\\Users` in the serialized text), not a single one.
+ * True when a receipt text carries no home directory or file: URL. The one
+ * implementation lives in electron/smoke.cjs and is shared by the app, the
+ * runner and this recorder so the security predicate cannot drift (WR-06,
+ * IN-04).
  */
-export function receiptIsPathFree(text) {
-  if (typeof text !== "string") return false;
-  return !/\/Users\//.test(text) && !/C:\\+Users/i.test(text) && !/file:/i.test(text);
-}
+export const receiptIsPathFree = receiptTextIsPathFree;
 
 function run(program, args, options = {}) {  const result = spawnSync(program, args, { encoding: "utf8", ...options });
   if (result.error) throw result.error;

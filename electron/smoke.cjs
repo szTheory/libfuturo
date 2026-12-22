@@ -132,10 +132,12 @@ function buildSmokeReceipt(observed = {}) {
       observed.cspFileRejected === true && observed.cspFileViolation === true,
     ),
     makeAssertion("csp-worker-header", true, observed.cspWorkerHeader === true),
-    // The probe must have run (instrumented) and the player's own boot must
-    // have produced no violation; a vacuous pass is impossible.
+    // The probe must have run (instrumented) and the player's own boot after
+    // instrumentation must have produced no violation; a vacuous pass is
+    // impossible. The name states the scope: violations raised during the
+    // initial document parse, before instrumentation, are not observed (IN-07).
     makeAssertion(
-      "csp-no-violations",
+      "csp-no-player-boot-violations",
       { instrumented: true, violations: 0 },
       {
         instrumented: observed.cspInstrumented === true,
@@ -163,9 +165,19 @@ function buildSmokeReceipt(observed = {}) {
   };
 }
 
+// The one path-free predicate for receipts. It rejects a macOS home
+// (/Users/), a Linux home (/home/ or /root/) and a file: URL, so a receipt that
+// carried an absolute path on any supported platform is refused. The runner and
+// the artifact recorder import this implementation rather than duplicating it.
 function receiptTextIsPathFree(text) {
   if (typeof text !== "string") return false;
-  return !/\/Users\//.test(text) && !/C:\\+Users/i.test(text) && !/file:/i.test(text);
+  return (
+    !/\/Users\//.test(text) &&
+    !/\/home\//.test(text) &&
+    !/\/root\//.test(text) &&
+    !/C:\\+Users/i.test(text) &&
+    !/file:/i.test(text)
+  );
 }
 
 // Structural validation plus the semantic gate the runner relies on: a receipt
@@ -381,7 +393,6 @@ async function evaluatePage(win) {
       secureContext: isSecureContext === true,
       audioWorklet: typeof AudioWorklet,
       locks: typeof navigator.locks,
-      crossOriginIsolated: crossOriginIsolated === true,
       manifestStatus,
       moduleVersion,
       manifestFileCount,
@@ -401,7 +412,6 @@ async function evaluatePage(win) {
       secureContext: false,
       audioWorklet: "undefined",
       locks: "undefined",
-      crossOriginIsolated: false,
       manifestStatus: null,
       moduleVersion: null,
       manifestFileCount: 0,
@@ -601,7 +611,7 @@ async function runSmoke(options = {}) {
     const page = await evaluatePage(win);
     const instrumentation = await readInstrumentation(win);
     // Snapshot the player's own violations before the negative controls add
-    // theirs, so csp-no-violations measures the shipped boot only.
+    // theirs, so csp-no-player-boot-violations measures the shipped boot only.
     const cspPlayerViolations = instrumentation.violations;
     const csp = await evaluateCspControls(win);
 

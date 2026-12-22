@@ -48,7 +48,7 @@ const EXPECTED_ASSERTION_IDS = [
   "csp-blob-worker",
   "csp-file-fetch",
   "csp-worker-header",
-  "csp-no-violations",
+  "csp-no-player-boot-violations",
   "receipt-path-free",
 ];
 
@@ -154,15 +154,15 @@ test("a manifest digest or byte mismatch fails manifest-files", () => {
   );
 });
 
-test("a player CSP violation fails csp-no-violations", () => {
+test("a player boot CSP violation after instrumentation fails csp-no-player-boot-violations", () => {
   const receipt = buildSmokeReceipt(passingObservation({ cspPlayerViolations: 1 }));
   assert.equal(
-    receipt.assertions.find(assertion => assertion.id === "csp-no-violations").status,
+    receipt.assertions.find(assertion => assertion.id === "csp-no-player-boot-violations").status,
     "fail",
   );
   const uninstrumented = buildSmokeReceipt(passingObservation({ cspInstrumented: false }));
   assert.equal(
-    uninstrumented.assertions.find(assertion => assertion.id === "csp-no-violations").status,
+    uninstrumented.assertions.find(assertion => assertion.id === "csp-no-player-boot-violations").status,
     "fail",
   );
 });
