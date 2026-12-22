@@ -406,8 +406,13 @@ function menuAssertions(observed) {
     ),
     makeAssertion(
       "window-menu-accelerators",
-      { forbiddenRoles: [], forbiddenAccelerators: [], gameplayViolations: [] },
-      { forbiddenRoles, forbiddenAccelerators: badAccelerators, gameplayViolations: badGameplayKeys },
+      { menuNonEmpty: true, forbiddenRoles: [], forbiddenAccelerators: [], gameplayViolations: [] },
+      {
+        menuNonEmpty: items.length > 0,
+        forbiddenRoles,
+        forbiddenAccelerators: badAccelerators,
+        gameplayViolations: badGameplayKeys,
+      },
     ),
     makeAssertion(
       "window-reload",
@@ -435,6 +440,7 @@ function fullscreenMenuAssertions(observed) {
     makeAssertion(
       "window-fullscreen-menu-accelerators",
       {
+        menuNonEmpty: true,
         forbiddenRoles: [],
         forbiddenAccelerators: [],
         gameplayViolations: [],
@@ -443,6 +449,7 @@ function fullscreenMenuAssertions(observed) {
         builtInstanceLinked: true,
       },
       {
+        menuNonEmpty: items.length > 0,
         forbiddenRoles,
         forbiddenAccelerators: badAccelerators,
         gameplayViolations: badGameplayKeys,

@@ -233,6 +233,10 @@ test("window-console fails when the fullscreen capture probe was not observed", 
   assert.equal(status(true), "pass", "an empty list with a captured probe passes");
 });
 
+test("accelerator assertions fail on an empty menu dump instead of passing vacuously", () => {
+  assert.equal(statusOf([], "window-menu-accelerators"), "fail");
+});
+
 test("a built menu with editMenu CmdOrCtrl+Z/X passes the accelerator check", () => {
   assert.equal(statusOf(builtMenu(), "window-menu-accelerators"), "pass");
 });
