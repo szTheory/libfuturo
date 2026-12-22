@@ -67,6 +67,34 @@
       "gatekeeperAssess": false,
       "category": "public.app-category.games"
     },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "perMachine": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Utility",
+      "executableArgs": [
+        "%F"
+      ],
+      "maintainer": "szTheory <szTheory@users.noreply.github.com>"
+    },
     "fileAssociations": [
       {
         "ext": "nes",

@@ -43,10 +43,7 @@ if [[ -z "$TARGET" ]]; then
 fi
 
 case "$TARGET" in
-  mac) ;;
-  win|linux)
-    die "the --${TARGET} target is added in plan 29-03; only --mac builds in 29-01"
-    ;;
+  mac|win|linux) ;;
   *)
     usage
     exit 2
@@ -102,27 +99,51 @@ NODE
 BUILD_ENTRIES_BEFORE="$(ls -A "$BUILD_DIR" 2>/dev/null | sort || true)"
 
 # 4. Build. Invoke the Node entry point, never a .bin shim, so POSIX and Git
-#    Bash agree on which interpreter runs the CLI.
-( cd "$ROOT_DIR" && node node_modules/electron-builder/cli.js --mac dmg )
+#    Bash agree on which interpreter runs the CLI. Pass only the platform flag:
+#    naming a target on the CLI (`--win nsis`) would override the config's
+#    declared target AND arch, so a cross-build on an arm64 host would produce
+#    an arm64 installer. The config is the single source for target and arch.
+case "$TARGET" in
+  mac) ( cd "$ROOT_DIR" && node node_modules/electron-builder/cli.js --mac ) ;;
+  win) ( cd "$ROOT_DIR" && node node_modules/electron-builder/cli.js --win ) ;;
+  linux) ( cd "$ROOT_DIR" && node node_modules/electron-builder/cli.js --linux ) ;;
+esac
 
 BUILD_ENTRIES_AFTER="$(ls -A "$BUILD_DIR" 2>/dev/null | sort || true)"
 if [[ "$BUILD_ENTRIES_BEFORE" != "$BUILD_ENTRIES_AFTER" ]]; then
   die "the build changed the top-level entries of build/ (the CMake tree must not receive packaging output)"
 fi
 
-# 5. Gate on the ad-hoc signature. electron-builder signs the whole bundle
-#    after flipping the fuses and before creating the DMG.
-[[ -d "$APP_BUNDLE" ]] || die "the packaged app is missing at ${APP_BUNDLE#"$ROOT_DIR"/}"
-codesign --verify --deep --strict "$APP_BUNDLE"
-
-# 6. Record the packaged identity: the asar allowlist, the fuse wire and the
-#    asar/DMG digests. A mismatch fails the build here.
-DMG="$(find "$OUTPUT_DIR" -maxdepth 1 -name '*.dmg' -type f | head -n1)"
-[[ -n "$DMG" ]] || die "no DMG was produced under desktop-dist/"
-node "$ROOT_DIR/scripts/record-desktop-artifact.mjs" \
-  --app "$APP_BUNDLE" \
-  --dmg "$DMG" \
-  --out "$RECEIPT"
-
-# 7. Print the artifact digest and its checkout-relative path.
-printf '%s  %s\n' "$(sha256_of "$DMG")" "${DMG#"$ROOT_DIR"/}"
+# 5. Gate and record per target. macOS signs the whole bundle after flipping the
+#    fuses and before creating the DMG, so codesign is the gate there. The
+#    Windows installer and the Linux deb have no signature to verify; the
+#    recorder asserts their metadata and digest instead.
+case "$TARGET" in
+  mac)
+    [[ -d "$APP_BUNDLE" ]] || die "the packaged app is missing at ${APP_BUNDLE#"$ROOT_DIR"/}"
+    codesign --verify --deep --strict "$APP_BUNDLE"
+    DMG="$(find "$OUTPUT_DIR" -maxdepth 1 -name '*.dmg' -type f | head -n1)"
+    [[ -n "$DMG" ]] || die "no DMG was produced under desktop-dist/"
+    node "$ROOT_DIR/scripts/record-desktop-artifact.mjs" \
+      --app "$APP_BUNDLE" \
+      --dmg "$DMG" \
+      --out "$RECEIPT"
+    printf '%s  %s\n' "$(sha256_of "$DMG")" "${DMG#"$ROOT_DIR"/}"
+    ;;
+  win)
+    EXE="$(find "$OUTPUT_DIR" -maxdepth 1 -name '*.exe' -type f | head -n1)"
+    [[ -n "$EXE" ]] || die "no Windows installer was produced under desktop-dist/"
+    node "$ROOT_DIR/scripts/record-desktop-artifact.mjs" \
+      --exe "$EXE" \
+      --out "$OUTPUT_DIR/package-win.json"
+    printf '%s  %s\n' "$(sha256_of "$EXE")" "${EXE#"$ROOT_DIR"/}"
+    ;;
+  linux)
+    DEB="$(find "$OUTPUT_DIR" -maxdepth 1 -name '*.deb' -type f | head -n1)"
+    [[ -n "$DEB" ]] || die "no deb was produced under desktop-dist/"
+    node "$ROOT_DIR/scripts/record-desktop-artifact.mjs" \
+      --deb "$DEB" \
+      --out "$OUTPUT_DIR/package-linux.json"
+    printf '%s  %s\n' "$(sha256_of "$DEB")" "${DEB#"$ROOT_DIR"/}"
+    ;;
+esac

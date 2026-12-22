@@ -4,7 +4,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import {
   expectedAsarEntries,
@@ -12,7 +14,10 @@ import {
   assertFuseWire,
   readPngSize,
   buildReceipt,
+  buildBinaryReceipt,
+  isPeImage,
 } from "../../scripts/record-desktop-artifact.mjs";
+import { sha256File, extractArchive } from "../../scripts/desktop-archive.mjs";
 import { FUSE_WIRE_EXPECTED } from "./gate/assertions.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -136,4 +141,98 @@ test("electron/ never disables the sandbox or web security", () => {
 test("the committed icon is a 1024x1024 PNG", () => {
   const buffer = fs.readFileSync(path.join(REPO_ROOT, "desktop-resources/icon.png"));
   assert.deepEqual(readPngSize(buffer), { width: 1024, height: 1024 });
+});
+
+test("sha256File equals a direct createHash over the same bytes", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lf-archive-"));
+  try {
+    const file = path.join(dir, "sample.bin");
+    const bytes = Buffer.from("libfuturo archive fixture\n", "utf8");
+    fs.writeFileSync(file, bytes);
+    assert.equal(sha256File(file), createHash("sha256").update(bytes).digest("hex"));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function recordingSpawn() {
+  const calls = [];
+  const spawn = (program, args) => {
+    calls.push({ program, args });
+    return { status: 0 };
+  };
+  return { spawn, calls };
+}
+
+test("extractArchive dispatches unzip on linux", () => {
+  const { spawn, calls } = recordingSpawn();
+  const status = extractArchive("/a.zip", "/dest", { platform: "linux", spawn });
+  assert.equal(status, 0);
+  assert.deepEqual(calls, [{ program: "unzip", args: ["-q", "/a.zip", "-d", "/dest"] }]);
+});
+
+test("extractArchive dispatches /usr/bin/tar on darwin", () => {
+  const { spawn, calls } = recordingSpawn();
+  extractArchive("/a.zip", "/dest", { platform: "darwin", spawn });
+  assert.deepEqual(calls, [{ program: "/usr/bin/tar", args: ["-xf", "/a.zip", "-C", "/dest"] }]);
+});
+
+test("extractArchive dispatches System32 tar.exe on win32", () => {
+  const { spawn, calls } = recordingSpawn();
+  const expectedTar = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+  extractArchive("C:\\a.zip", "C:\\dest", { platform: "win32", spawn, exists: () => true });
+  assert.deepEqual(calls, [{ program: expectedTar, args: ["-xf", "C:\\a.zip", "-C", "C:\\dest"] }]);
+});
+
+test("extractArchive falls back to PowerShell when System32 tar.exe is absent", () => {
+  const { spawn, calls } = recordingSpawn();
+  extractArchive("C:\\a.zip", "C:\\dest", { platform: "win32", spawn, exists: () => false });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].program, "powershell.exe");
+  const command = calls[0].args.join(" ");
+  assert.ok(command.includes("Expand-Archive"));
+  assert.ok(command.includes("C:\\a.zip"));
+  assert.ok(command.includes("C:\\dest"));
+});
+
+test("extractArchive throws on an unsupported platform", () => {
+  assert.throws(
+    () => extractArchive("/a.zip", "/dest", { platform: "aix", spawn: () => ({ status: 0 }) }),
+    /unsupported platform/,
+  );
+});
+
+test("the Windows target is a single per-user NSIS x64 installer", () => {
+  assert.deepEqual(BUILD.win.target, [{ target: "nsis", arch: ["x64"] }]);
+  assert.equal(BUILD.nsis.perMachine, false);
+});
+
+test("the Linux target is a single deb x64 with %F and a maintainer", () => {
+  assert.deepEqual(BUILD.linux.target, [{ target: "deb", arch: ["x64"] }]);
+  assert.equal(BUILD.linux.category, "Utility");
+  assert.deepEqual(BUILD.linux.executableArgs, ["%F"]);
+  assert.equal(typeof BUILD.linux.maintainer, "string");
+  assert.ok(BUILD.linux.maintainer.length > 0);
+  assert.equal(typeof PKG.homepage, "string");
+  assert.ok(PKG.homepage.length > 0);
+});
+
+test("isPeImage accepts MZ and rejects other bytes", () => {
+  assert.equal(isPeImage(Buffer.from([0x4d, 0x5a, 0x00])), true);
+  assert.equal(isPeImage(Buffer.from("MZ")), true);
+  assert.equal(isPeImage(Buffer.from([0x7f, 0x45])), false);
+  assert.equal(isPeImage(Buffer.from([0x4d])), false);
+});
+
+test("a binary receipt records basenames and digests without a path", () => {
+  const receipt = buildBinaryReceipt({
+    deb: { name: "x.deb", sha256: "0".repeat(64) },
+    exe: { name: "x.exe", sha256: "1".repeat(64), peImage: true },
+  });
+  const serialized = JSON.stringify(receipt);
+  assert.equal(serialized.includes("/Users/"), false);
+  assert.equal(serialized.includes("C:\\Users"), false);
+  assert.equal(serialized.includes("file:"), false);
+  assert.equal(receipt.deb.name, "x.deb");
+  assert.equal(receipt.exe.peImage, true);
 });

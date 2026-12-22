@@ -23,7 +23,9 @@ usage() {
 }
 
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
-sha256_of() { shasum -a 256 "$1" | awk '{print $1}'; }
+# One cross-platform helper for hashing and zip extraction: the Windows runner
+# has no Git Bash `unzip` or `shasum`, and this script runs there too.
+sha256_of() { node "$ROOT_DIR/scripts/desktop-archive.mjs" sha256 "$1"; }
 
 ARCHIVE="$DEFAULT_ARCHIVE"
 EXPLICIT_ARCHIVE=0
@@ -67,7 +69,7 @@ fi
 DOWNLOADED=""
 
 EXTRACT="$(mktemp -d "${TMPDIR:-/tmp}/libfuturo-payload-check.XXXXXX")"
-unzip -q "$ARCHIVE" -d "$EXTRACT"
+node "$ROOT_DIR/scripts/desktop-archive.mjs" extract "$ARCHIVE" "$EXTRACT"
 
 node - "$EXTRACT" "$PINNED_VERSION" <<'NODE'
 "use strict";

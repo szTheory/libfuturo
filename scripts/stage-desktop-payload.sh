@@ -69,7 +69,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-sha256_of() { shasum -a 256 "$1" | awk '{print $1}'; }
+# One cross-platform helper for hashing and zip extraction: the Windows runner
+# has no Git Bash `unzip` or `shasum`, and this script runs there too.
+sha256_of() { node "$ROOT_DIR/scripts/desktop-archive.mjs" sha256 "$1"; }
 
 # Self-sufficient on a clean checkout: download the published asset when the
 # default archive is absent. An explicit --archive that is missing is an error.
@@ -86,7 +88,7 @@ ACTUAL="$(sha256_of "$ARCHIVE")"
 [[ "$ACTUAL" = "$SHA256" ]] || die "the archive SHA-256 does not match the pin"
 
 STAGE="$(mktemp -d "$DEST_PARENT/.stage.XXXXXX")"
-unzip -q "$ARCHIVE" -d "$STAGE"
+node "$ROOT_DIR/scripts/desktop-archive.mjs" extract "$ARCHIVE" "$STAGE"
 
 node - "$STAGE" "$PINNED_VERSION" <<'NODE'
 "use strict";

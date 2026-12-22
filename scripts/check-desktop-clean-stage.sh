@@ -14,6 +14,9 @@ trap cleanup EXIT
 mkdir -p "$SCRATCH/scripts"
 cp "$SOURCE_DIR/stage-desktop-payload.sh" "$SCRATCH/scripts/stage-desktop-payload.sh"
 cp "$SOURCE_DIR/verify-desktop-payload.sh" "$SCRATCH/scripts/verify-desktop-payload.sh"
+# The staging scripts resolve the archive helper from their own root, so the
+# scratch root needs its own copy beside them.
+cp "$SOURCE_DIR/desktop-archive.mjs" "$SCRATCH/scripts/desktop-archive.mjs"
 
 ARCHIVE="$SCRATCH/build/browser-player/libfuturo-browser-player-v0.6.1.zip"
 if [[ -e "$ARCHIVE" ]]; then
