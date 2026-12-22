@@ -39,8 +39,14 @@ usage() {
     'usage: check-desktop-release.sh boot|launch|play|version-change|quarantine|released|all' >&2
 }
 
-TMP_ROOT=""
+TEMP_ROOTS=()
 LAUNCH_PID=""
+# Set once this script starts the app, so cleanup can quit it even when a later
+# step fails before a pid is resolved. Cleared after a clean termination.
+LAUNCHED_APP=""
+# The release build to reinstall if a version-change leaves 0.1.1 installed on
+# an error path; cmd_version_change clears it after its own successful restore.
+RESTORE_RELEASE_APP=""
 cleanup() {
   # Kill only the pid this script started, and only if it survived the bounded
   # TERM wait. A user-launched instance is never a target.
@@ -49,8 +55,24 @@ cleanup() {
     sleep 1
     kill -KILL "$LAUNCH_PID" 2>/dev/null || true
   fi
-  if [[ -n "$TMP_ROOT" && -d "$TMP_ROOT" ]]; then
-    rm -rf "$TMP_ROOT"
+  # Fallback for the branch where the app started but no pid was ever resolved.
+  # The pre-launch check proved no instance was running, so a bundle-scoped quit
+  # can only target the app this script started. Never a pattern kill (CR-01).
+  if [[ -n "$LAUNCHED_APP" && -z "$LAUNCH_PID" ]]; then
+    /usr/bin/osascript -e 'tell application id "org.libfuturo.desktop" to quit' >/dev/null 2>&1 || true
+  fi
+  # Restore the release build if a version-change failed before reinstalling it
+  # (WR-01).
+  if [[ -n "$RESTORE_RELEASE_APP" && -d "$RESTORE_RELEASE_APP" ]]; then
+    scripts/install-desktop-app.sh --app "$RESTORE_RELEASE_APP" >/dev/null 2>&1 || true
+  fi
+  if [[ ${#TEMP_ROOTS[@]} -gt 0 ]]; then
+    local root
+    for root in "${TEMP_ROOTS[@]}"; do
+      if [[ -d "$root" ]]; then
+        rm -rf "$root"
+      fi
+    done
   fi
 }
 trap cleanup EXIT
@@ -101,8 +123,10 @@ build_and_install() {
 }
 
 new_temp_profile() {
-  TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/lf-release-check.XXXXXX")"
-  local profile="$TMP_ROOT/profile"
+  local root
+  root="$(mktemp -d "${TMPDIR:-/tmp}/lf-release-check.XXXXXX")"
+  TEMP_ROOTS+=("$root")
+  local profile="$root/profile"
   mkdir -p "$profile"
   printf '%s\n' "$profile"
 }
@@ -123,6 +147,12 @@ cmd_boot() {
 
 cmd_launch() {
   [[ -d "$INSTALLED_APP" ]] || die "the installed app is missing: $INSTALLED_APP"
+  # Refuse to qualify a build that is not the release: a version-change that left
+  # 0.1.1 installed must not record a passing launch receipt for it (WR-01).
+  local installed
+  installed="$(installed_version)"
+  [[ "$installed" == "0.1.0" ]] \
+    || die "the installed app is $installed, expected 0.1.0; refusing to launch"
   # Fail closed before launch: a user-launched instance must never be targeted
   # by the pid-scoped TERM below.
   if /usr/bin/lsappinfo list 2>/dev/null | grep -q 'bundleID="org.libfuturo.desktop"'; then
@@ -135,6 +165,11 @@ cmd_launch() {
 
   # Start through LaunchServices exactly as a user would, outside the harness.
   open -a "$INSTALLED_APP" || launched=false
+  # Record that this script started the app so cleanup can quit it even if a
+  # later step fails before a pid is resolved (CR-01).
+  if [[ "$launched" == true ]]; then
+    LAUNCHED_APP=1
+  fi
 
   # Bounded wait for the bundle id to appear.
   local seen_deadline=$((SECONDS + 30))
@@ -150,13 +185,10 @@ cmd_launch() {
     die "the app did not appear in lsappinfo"
   fi
 
-  # Let the window show and the page load before the close path runs. The
-  # production window persists its normal bounds on close, so a TERM before
-  # ready would skip the only write. Bounded so a stuck launch cannot hang.
-  sleep 5
-
-  # Resolve the running pid from LaunchServices. If it cannot be resolved, fail
-  # closed rather than falling back to a pattern kill.
+  # Resolve the running pid as soon as the bundle is visible, before the settle
+  # wait, so the cleanup trap owns this script's app on every later failure path.
+  # If it cannot be resolved, fail closed rather than falling back to a pattern
+  # kill; cleanup's bundle-scoped quit covers the app it just started (CR-01).
   local asn pid
   asn="$(/usr/bin/lsappinfo find bundleID=org.libfuturo.desktop 2>/dev/null || true)"
   [[ -n "$asn" ]] || {
@@ -170,6 +202,11 @@ cmd_launch() {
   }
   LAUNCH_PID="$pid"
 
+  # Let the window show and the page load before the close path runs. The
+  # production window persists its normal bounds on close, so a TERM before
+  # ready would skip the only write. Bounded so a stuck launch cannot hang.
+  sleep 5
+
   # The window persists its normal bounds on close; TERM triggers that close
   # path, so the mtime advance is the proof the real profile was used.
   kill -TERM "$pid" 2>/dev/null || true
@@ -180,6 +217,7 @@ cmd_launch() {
   if ! kill -0 "$pid" 2>/dev/null; then
     terminated=true
     LAUNCH_PID=""
+    LAUNCHED_APP=""
   fi
 
   # Bounded wait for LaunchServices to drop the bundle id.
@@ -265,6 +303,10 @@ process.stdout.write(String(body.version));
   # Install 0.1.1 over 0.1.0 and prove the save written by 0.1.0 is restored on
   # the same profile. The runner reads play-a.json from the receipt directory to
   # carry the expected revision into play-version.
+  # From here the installed app is 0.1.1: arm the cleanup restore so any failure
+  # in the runner or the reinstall still returns the release build to disk
+  # (WR-01).
+  RESTORE_RELEASE_APP="$APP_BUNDLE"
   scripts/install-desktop-app.sh --app "$VERSION_CHANGE_APP"
   node scripts/run-desktop-smoke.mjs \
     --app "$INSTALLED_BIN" \
@@ -276,13 +318,16 @@ process.stdout.write(String(body.version));
   # Leave the installed state matching the release.
   [[ -d "$APP_BUNDLE" ]] || die "the 0.1.0 --dir build is missing; run the play stage first"
   scripts/install-desktop-app.sh --app "$APP_BUNDLE"
+  RESTORE_RELEASE_APP=""
   note "ok version-change .local/phase30/play-version.json (0.1.0 reinstalled)"
 }
 
 cmd_quarantine() {
   [[ -d "$APP_BUNDLE" ]] || die "no built app to quarantine; run the play stage first"
-  TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/lf-quarantine.XXXXXX")"
-  local copy="$TMP_ROOT/LibFuturo Desktop.app"
+  local quarantine_root
+  quarantine_root="$(mktemp -d "${TMPDIR:-/tmp}/lf-quarantine.XXXXXX")"
+  TEMP_ROOTS+=("$quarantine_root")
+  local copy="$quarantine_root/LibFuturo Desktop.app"
   ditto "$APP_BUNDLE" "$copy"
   # Mark the copy as downloaded from the internet. Gatekeeper must class it
   # rejected while the ad-hoc signature still verifies, so "damaged" and
