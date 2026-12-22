@@ -3,9 +3,10 @@
 
 // Platform-correct application menu. Every packaged-visible item is explicit:
 // there is no default Electron menu, no role "viewMenu" (it brings reload,
-// DevTools and zoom accelerators), no Settings item, no Open Recent and no Help
-// menu until Phase 27. The View menu is custom so packaged builds expose no
-// reload, forceReload, toggleDevTools, resetZoom, zoomIn or zoomOut role.
+// DevTools and zoom accelerators), no Settings item and no Open Recent. The
+// View menu is custom so packaged builds expose no reload, forceReload,
+// toggleDevTools, resetZoom, zoomIn or zoomOut role. Help is explicit too: it
+// contains only the items buildHelpItems supplies.
 //
 // Reload Player is deliberately non-accelerator: it is a recovery entry, not a
 // production shortcut. buildMenuTemplate creates new MenuItem instances, so a
@@ -36,11 +37,27 @@ function createFullscreenItem({ win, platform = process.platform }) {
 }
 
 /**
+ * Help items. "Licence Notices" always exists; "Check for Updates…" is added
+ * first only when a handler is supplied, so Phase 27-03 adds the handler and
+ * not a second menu definition. No item carries an accelerator.
+ */
+function buildHelpItems({ openNotices, showUpdates = null }) {
+  const items = [];
+  if (typeof showUpdates === "function") {
+    items.push({ label: "Check for Updates…", click: showUpdates });
+  }
+  items.push({ label: "Licence Notices", click: openNotices });
+  return items;
+}
+
+/**
  * Build the menu template. `fullscreenItem` is an optional template entry for
  * the fullscreen checkbox; 26-03 supplies it and it sits first in View, above a
- * separator. A null slot simply omits the item.
+ * separator. A null slot simply omits the item. `help` is appended as its own
+ * top-level menu only when non-empty; the order on darwin is appMenu, File,
+ * Edit, View, Window, Help.
  */
-function buildMenuTemplate({ isPackaged, win, fullscreenItem = null }) {
+function buildMenuTemplate({ isPackaged, win, fullscreenItem = null, help = [] }) {
   const view = [];
   if (fullscreenItem) {
     view.push(fullscreenItem, { type: "separator" });
@@ -55,13 +72,17 @@ function buildMenuTemplate({ isPackaged, win, fullscreenItem = null }) {
     view.push({ type: "separator" }, { role: "reload" }, { role: "toggleDevTools" });
   }
 
-  return [
+  const template = [
     ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
     { label: "File", submenu: [{ role: "close" }] },
     { role: "editMenu" },
     { label: "View", submenu: view },
     { role: "windowMenu" },
   ];
+  if (Array.isArray(help) && help.length > 0) {
+    template.push({ label: "Help", submenu: help });
+  }
+  return template;
 }
 
 /**
@@ -69,8 +90,8 @@ function buildMenuTemplate({ isPackaged, win, fullscreenItem = null }) {
  * fullscreen MenuItem (resolved by id, never the template object) or null when
  * no slot was supplied.
  */
-function installMenu({ isPackaged, win, fullscreenItem = null }) {
-  const menu = Menu.buildFromTemplate(buildMenuTemplate({ isPackaged, win, fullscreenItem }));
+function installMenu({ isPackaged, win, fullscreenItem = null, help = [] }) {
+  const menu = Menu.buildFromTemplate(buildMenuTemplate({ isPackaged, win, fullscreenItem, help }));
   Menu.setApplicationMenu(menu);
   return {
     menu,
@@ -82,6 +103,7 @@ module.exports = {
   RELOAD_ITEM_ID,
   FULLSCREEN_ITEM_ID,
   createFullscreenItem,
+  buildHelpItems,
   buildMenuTemplate,
   installMenu,
 };

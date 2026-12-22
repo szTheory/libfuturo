@@ -12,7 +12,7 @@ import { createRequire } from "node:module";
 import { evaluateWindowReceipt } from "./gate/assertions.mjs";
 
 const require = createRequire(import.meta.url);
-const { buildMenuTemplate, installMenu, RELOAD_ITEM_ID, FULLSCREEN_ITEM_ID } =
+const { buildMenuTemplate, installMenu, buildHelpItems, RELOAD_ITEM_ID, FULLSCREEN_ITEM_ID } =
   require("../../electron/menu.cjs");
 
 const ELECTRON_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../electron");
@@ -93,6 +93,11 @@ function builtMenu() {
       role: "windowmenu",
       submenu: [item("minimize", "Minimize", "minimize", "CommandOrControl+M")],
     },
+    {
+      label: "Help",
+      role: null,
+      submenu: [item("help-licence-notices", "Licence Notices", null)],
+    },
   ];
 }
 
@@ -118,15 +123,39 @@ function viewItem(topLevel) {
   return topLevel.find(entry => entry.label === "View").submenu[0];
 }
 
-test("packaged template top level is appMenu/File/Edit/View/Window with no Help", { skip: !DARWIN }, () => {
-  const template = buildMenuTemplate({ isPackaged: true, win: fakeWin() });
-  assert.deepEqual(topNames(template), ["appMenu", "File", "Edit", "View", "Window"]);
-  assert.equal(topNames(template).includes("Help"), false);
+test("packaged template top level is appMenu/File/Edit/View/Window/Help", { skip: !DARWIN }, () => {
+  const help = buildHelpItems({ openNotices: () => {} });
+  const template = buildMenuTemplate({ isPackaged: true, win: fakeWin(), help });
+  assert.deepEqual(topNames(template), ["appMenu", "File", "Edit", "View", "Window", "Help"]);
   assert.equal(template[0].role, "appMenu");
   assert.deepEqual(template[1].submenu, [{ role: "close" }]);
   assert.equal(template[2].role, "editMenu");
   assert.equal(template[3].label, "View");
   assert.equal(template[4].role, "windowMenu");
+  const helpEntry = template[5];
+  assert.equal(helpEntry.label, "Help");
+  assert.deepEqual(helpEntry.submenu.map(item => item.label), ["Licence Notices"]);
+  assert.equal(Object.prototype.hasOwnProperty.call(helpEntry.submenu[0], "accelerator"), false);
+  assert.equal(typeof helpEntry.submenu[0].click, "function");
+});
+
+test("a template built without help has no Help top level", () => {
+  const template = buildMenuTemplate({ isPackaged: true, win: fakeWin() });
+  assert.equal(template.some(entry => entry.label === "Help"), false);
+});
+
+test("buildHelpItems puts Check for Updates first only when a handler is supplied", () => {
+  const openNotices = () => {};
+  assert.deepEqual(buildHelpItems({ openNotices }).map(item => item.label), ["Licence Notices"]);
+
+  const showUpdates = () => {};
+  const withUpdates = buildHelpItems({ openNotices, showUpdates });
+  assert.deepEqual(withUpdates.map(item => item.label), ["Check for Updates…", "Licence Notices"]);
+  assert.equal(withUpdates[0].click, showUpdates);
+  assert.equal(withUpdates[1].click, openNotices);
+  for (const item of withUpdates) {
+    assert.equal(Object.prototype.hasOwnProperty.call(item, "accelerator"), false);
+  }
 });
 
 test("no packaged template item carries a forbidden role", () => {
@@ -222,11 +251,38 @@ test("a reload role or a CmdOrCtrl+R accelerator fails the accelerator check", (
   assert.equal(statusOf(acceleratorDump, "window-menu-accelerators"), "fail");
 });
 
-test("the built-menu assertions reject Help, Settings, Open Recent and a viewMenu role", () => {
-  const helpDump = builtMenu();
-  helpDump.push({ label: "Help", role: null, submenu: [] });
-  assert.equal(statusOf(helpDump, "window-menu"), "fail");
+test("a valid Help submenu passes window-menu and window-help", () => {
+  assert.equal(statusOf(builtMenu(), "window-menu"), "pass");
+  assert.equal(statusOf(builtMenu(), "window-help"), "pass");
+});
 
+test("window-help fails when the Help items are not exactly Licence Notices", () => {
+  const emptyHelp = builtMenu();
+  emptyHelp.find(entry => entry.label === "Help").submenu = [];
+  assert.equal(statusOf(emptyHelp, "window-help"), "fail");
+
+  const extraHelp = builtMenu();
+  extraHelp.find(entry => entry.label === "Help").submenu.push({
+    id: "help-updates", label: "Check for Updates…", role: null, type: "normal", accelerator: null, checked: false,
+  });
+  assert.equal(statusOf(extraHelp, "window-help"), "fail");
+});
+
+test("a Help submenu with a Settings item or a forbidden role still fails window-menu", () => {
+  const settingsDump = builtMenu();
+  settingsDump.find(entry => entry.label === "Help").submenu.push({
+    id: "settings", label: "Settings…", role: null, type: "normal", accelerator: null, checked: false,
+  });
+  assert.equal(statusOf(settingsDump, "window-menu"), "fail");
+
+  const roleDump = builtMenu();
+  roleDump.find(entry => entry.label === "Help").submenu.push({
+    id: "reload", label: "Reload", role: "reload", type: "normal", accelerator: null, checked: false,
+  });
+  assert.equal(statusOf(roleDump, "window-menu"), "fail");
+});
+
+test("the built-menu assertions reject Settings, Open Recent and a viewMenu role", () => {
   const settingsDump = builtMenu();
   settingsDump.find(entry => entry.label === "View").submenu.push({
     id: "settings", label: "Settings…", role: null, type: "normal", accelerator: null, checked: false,

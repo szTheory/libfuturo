@@ -324,6 +324,13 @@ function forbiddenMenuRoles(items) {
     .filter(role => typeof role === "string" && FORBIDDEN_MENU_ROLES.has(role.toLowerCase()));
 }
 
+// The built Help submenu, read from the dumped top level. A missing Help entry
+// yields empty lists, so window-help fails rather than passing vacuously.
+function helpSubmenu(topLevel) {
+  const top = topLevel.find(entry => entry?.label === "Help");
+  return Array.isArray(top?.submenu) ? top.submenu : [];
+}
+
 function menuAssertions(observed) {
   const menu = observed?.menu ?? {};
   const topLevel = Array.isArray(menu.topLevel) ? menu.topLevel : [];
@@ -342,11 +349,24 @@ function menuAssertions(observed) {
   const reload = menu.reload ?? {};
   const loadsBefore = Number.isFinite(reload.loadsBefore) ? reload.loadsBefore : null;
   const loadsAfter = Number.isFinite(reload.loadsAfter) ? reload.loadsAfter : null;
+  const help = helpSubmenu(topLevel);
   return [
     makeAssertion(
       "window-menu",
-      { topLevel: ["appMenu", "File", "Edit", "View", "Window"], forbiddenRoles: [], forbiddenLabels: [] },
+      {
+        topLevel: ["appMenu", "File", "Edit", "View", "Window", "Help"],
+        forbiddenRoles: [],
+        forbiddenLabels: [],
+      },
       { topLevel: names, forbiddenRoles, forbiddenLabels },
+    ),
+    makeAssertion(
+      "window-help",
+      { labels: ["Licence Notices"], accelerators: [null] },
+      {
+        labels: help.map(item => item.label ?? null),
+        accelerators: help.map(item => item.accelerator ?? null),
+      },
     ),
     makeAssertion(
       "window-menu-accelerators",

@@ -6,7 +6,7 @@ const { app, BrowserWindow, ipcMain, protocol, session } = require("electron");
 const { SCHEME, registerScheme, createHandler } = require("./protocol.cjs");
 const { applyProfilePaths } = require("./identity.cjs");
 const { createMainWindow, installPermissionGuards, isAuthorizedEvent } = require("./window.cjs");
-const { installMenu, createFullscreenItem } = require("./menu.cjs");
+const { installMenu, createFullscreenItem, buildHelpItems } = require("./menu.cjs");
 const { attachFullscreen } = require("./fullscreen.cjs");
 const { installAbout } = require("./about.cjs");
 const { createNoticesOpener } = require("./notices.cjs");
@@ -82,12 +82,15 @@ function run() {
     // The menu is installed after the window exists (its items act on it) and
     // before the first load. installMenu returns the built fullscreen item
     // (resolved by id, never the template object); attachFullscreen observes
-    // the native events from the first transition.
+    // the native events from the first transition. Help reuses the same notices
+    // opener, so there is one notices window for both entry points.
     const fullscreenTemplate = createFullscreenItem({ win });
+    const help = buildHelpItems({ openNotices: () => notices.open() });
     const { fullscreenItem } = installMenu({
       isPackaged: app.isPackaged,
       win,
       fullscreenItem: fullscreenTemplate,
+      help,
     });
     attachFullscreen(win, { menuItem: fullscreenItem });
     await win.loadURL(INDEX_URL);

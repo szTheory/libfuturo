@@ -17,7 +17,7 @@ const {
   isAuthorizedEvent,
 } = require("../../../electron/window.cjs");
 const { restoreBounds, readWindowState, writeWindowState } = require("../../../electron/window-state.cjs");
-const { installMenu, RELOAD_ITEM_ID, FULLSCREEN_ITEM_ID, createFullscreenItem } =
+const { installMenu, RELOAD_ITEM_ID, FULLSCREEN_ITEM_ID, createFullscreenItem, buildHelpItems } =
   require("../../../electron/menu.cjs");
 const { attachFullscreen } = require("../../../electron/fullscreen.cjs");
 const { installAbout, readPlayerVersion } = require("../../../electron/about.cjs");
@@ -666,7 +666,12 @@ async function runFullscreenStage() {
   );
   // Exact production wiring: template item -> built menu -> built item -> attach.
   const item = createFullscreenItem({ win: w4.win });
-  const { fullscreenItem } = installMenu({ isPackaged: true, win: w4.win, fullscreenItem: item });
+  const { fullscreenItem } = installMenu({
+    isPackaged: true,
+    win: w4.win,
+    fullscreenItem: item,
+    help: buildHelpItems({ openNotices: () => {} }),
+  });
   const disposeFullscreen = attachFullscreen(w4.win, { menuItem: fullscreenItem });
   const builtMenu = Menu.getApplicationMenu();
   const linkedItem = builtMenu.getMenuItemById(FULLSCREEN_ITEM_ID);
@@ -921,7 +926,11 @@ async function runWindowStage() {
   contents.on("did-finish-load", () => {
     finishLoads += 1;
   });
-  const { menu } = installMenu({ isPackaged: true, win: w1.win });
+  const { menu } = installMenu({
+    isPackaged: true,
+    win: w1.win,
+    help: buildHelpItems({ openNotices: () => {} }),
+  });
   const builtMenu = Menu.getApplicationMenu();
   const reloadItem = menu.getMenuItemById(RELOAD_ITEM_ID);
   const menuTopLevel = dumpMenu(builtMenu);
@@ -1025,6 +1034,11 @@ function appMenuAbout(menu) {
   return child ? { role: child.role, accelerator: child.accelerator ?? null } : null;
 }
 
+function helpLabelsOf(menu) {
+  const top = Array.isArray(menu?.items) ? menu.items.find(item => item.label === "Help") : null;
+  return Array.isArray(top?.submenu?.items) ? top.submenu.items.map(item => item.label) : [];
+}
+
 function webPreferencesOf(win) {
   const prefs = win?.webContents?.getLastWebPreferences?.() ?? {};
   return {
@@ -1066,8 +1080,15 @@ async function runLifecycleStage() {
   // L1-About/menu on P1: the production window factory and the production menu.
   const p1 = await createGateWindow({ show: false, label: "P1" });
   const p1Item = createFullscreenItem({ win: p1.win });
-  installMenu({ isPackaged: true, win: p1.win, fullscreenItem: p1Item });
-  const aboutMenu = appMenuAbout(Menu.getApplicationMenu());
+  installMenu({
+    isPackaged: true,
+    win: p1.win,
+    fullscreenItem: p1Item,
+    help: buildHelpItems({ openNotices: () => {} }),
+  });
+  const builtMenu = Menu.getApplicationMenu();
+  const aboutMenu = appMenuAbout(builtMenu);
+  const helpLabels = helpLabelsOf(builtMenu);
 
   // L1-Notices on P1: the same IPC handler shape production uses, with the
   // gate's hidden notices opener.
@@ -1204,6 +1225,7 @@ async function runLifecycleStage() {
         willNavigate: controlNavigate,
         url: controlUrl,
       },
+      help: { labels: helpLabels },
     },
   };
 }
