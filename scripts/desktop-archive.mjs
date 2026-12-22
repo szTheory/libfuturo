@@ -28,6 +28,60 @@ export function powerShellString(value) {
   return `'${String(value).replace(/'/g, "''")}'`;
 }
 
+/** True when an archive entry would escape the extraction root. */
+export function isUnsafeArchiveEntry(entry) {
+  const normalized = String(entry).replace(/\\/g, "/");
+  if (normalized.startsWith("/")) return true; // POSIX absolute path
+  if (/^[A-Za-z]:/.test(normalized)) return true; // Windows drive path
+  return normalized.split("/").includes("..");
+}
+
+function listingCommand(archive, platform, exists) {
+  if (platform === "linux") return { program: "unzip", args: ["-Z1", archive] };
+  if (platform === "darwin") return { program: "/usr/bin/tar", args: ["-tf", archive] };
+  if (platform === "win32") {
+    const bsdtar = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
+    if (exists(bsdtar)) return { program: bsdtar, args: ["-tf", archive] };
+    return {
+      program: "powershell.exe",
+      args: [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `Add-Type -AssemblyName System.IO.Compression.FileSystem; $zip = [System.IO.Compression.ZipFile]::OpenRead(${powerShellString(archive)}); try { $zip.Entries | ForEach-Object { $_.FullName } } finally { $zip.Dispose() }`,
+      ],
+    };
+  }
+  throw new Error(`unsupported platform for archive extraction: ${platform}`);
+}
+
+/**
+ * List the archive entries and reject any absolute path or `..` segment before
+ * extraction. The pinned archive is SHA-checked first, but the staging script
+ * also accepts a developer-supplied archive, so a traversal entry must not be
+ * able to write outside the staging directory.
+ */
+export function assertSafeArchiveEntries(archive, options = {}) {
+  const platform = options.platform ?? process.platform;
+  const spawn = options.spawn ?? spawnSync;
+  const exists = options.exists ?? existsSync;
+  const listing = listingCommand(archive, platform, exists);
+  const result = spawn(listing.program, listing.args, { encoding: "utf8" });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    throw new Error(`could not list the archive entries (exit ${result.status ?? "unknown"})`);
+  }
+  const entries = String(result.stdout ?? "")
+    .split(/\r?\n/)
+    .filter(entry => entry.length > 0);
+  for (const entry of entries) {
+    if (isUnsafeArchiveEntry(entry)) {
+      throw new Error(`the archive contains an unsafe entry: ${entry}`);
+    }
+  }
+  return true;
+}
+
 /**
  * Extract a ZIP archive into `destination` using the platform's own tool.
  * `spawn` and `exists` are injectable so the dispatch can be unit-tested
@@ -37,6 +91,8 @@ export function extractArchive(archive, destination, options = {}) {
   const platform = options.platform ?? process.platform;
   const spawn = options.spawn ?? spawnSync;
   const exists = options.exists ?? existsSync;
+
+  assertSafeArchiveEntries(archive, { platform, spawn, exists });
 
   let program;
   let args;

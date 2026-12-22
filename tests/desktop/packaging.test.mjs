@@ -18,7 +18,12 @@ import {
   isPeImage,
   receiptIsPathFree,
 } from "../../scripts/record-desktop-artifact.mjs";
-import { sha256File, extractArchive } from "../../scripts/desktop-archive.mjs";
+import {
+  sha256File,
+  extractArchive,
+  assertSafeArchiveEntries,
+  isUnsafeArchiveEntry,
+} from "../../scripts/desktop-archive.mjs";
 import { FUSE_WIRE_EXPECTED } from "./gate/assertions.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -170,31 +175,70 @@ test("extractArchive dispatches unzip on linux", () => {
   const { spawn, calls } = recordingSpawn();
   const status = extractArchive("/a.zip", "/dest", { platform: "linux", spawn });
   assert.equal(status, 0);
-  assert.deepEqual(calls, [{ program: "unzip", args: ["-q", "/a.zip", "-d", "/dest"] }]);
+  assert.deepEqual(calls, [
+    { program: "unzip", args: ["-Z1", "/a.zip"] },
+    { program: "unzip", args: ["-q", "/a.zip", "-d", "/dest"] },
+  ]);
 });
 
 test("extractArchive dispatches /usr/bin/tar on darwin", () => {
   const { spawn, calls } = recordingSpawn();
   extractArchive("/a.zip", "/dest", { platform: "darwin", spawn });
-  assert.deepEqual(calls, [{ program: "/usr/bin/tar", args: ["-xf", "/a.zip", "-C", "/dest"] }]);
+  assert.deepEqual(calls, [
+    { program: "/usr/bin/tar", args: ["-tf", "/a.zip"] },
+    { program: "/usr/bin/tar", args: ["-xf", "/a.zip", "-C", "/dest"] },
+  ]);
 });
 
 test("extractArchive dispatches System32 tar.exe on win32", () => {
   const { spawn, calls } = recordingSpawn();
   const expectedTar = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
   extractArchive("C:\\a.zip", "C:\\dest", { platform: "win32", spawn, exists: () => true });
-  assert.deepEqual(calls, [{ program: expectedTar, args: ["-xf", "C:\\a.zip", "-C", "C:\\dest"] }]);
+  assert.deepEqual(calls, [
+    { program: expectedTar, args: ["-tf", "C:\\a.zip"] },
+    { program: expectedTar, args: ["-xf", "C:\\a.zip", "-C", "C:\\dest"] },
+  ]);
 });
 
 test("extractArchive falls back to PowerShell when System32 tar.exe is absent", () => {
   const { spawn, calls } = recordingSpawn();
   extractArchive("C:\\a.zip", "C:\\dest", { platform: "win32", spawn, exists: () => false });
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
   assert.equal(calls[0].program, "powershell.exe");
-  const command = calls[0].args.join(" ");
+  assert.equal(calls[1].program, "powershell.exe");
+  const command = calls[1].args.join(" ");
   assert.ok(command.includes("Expand-Archive"));
   assert.ok(command.includes("C:\\a.zip"));
   assert.ok(command.includes("C:\\dest"));
+});
+
+test("isUnsafeArchiveEntry rejects absolute and parent segments", () => {
+  assert.equal(isUnsafeArchiveEntry("manifest.json"), false);
+  assert.equal(isUnsafeArchiveEntry("player/index.html"), false);
+  assert.equal(isUnsafeArchiveEntry("../evil"), true);
+  assert.equal(isUnsafeArchiveEntry("a/../../evil"), true);
+  assert.equal(isUnsafeArchiveEntry("/etc/passwd"), true);
+  assert.equal(isUnsafeArchiveEntry("C:\\Windows\\x"), true);
+});
+
+test("extractArchive refuses a traversal entry before extracting", () => {
+  const calls = [];
+  const spawn = (program, args) => {
+    calls.push({ program, args });
+    return program === "unzip" && args[0] === "-Z1"
+      ? { status: 0, stdout: "manifest.json\n../evil\n" }
+      : { status: 0 };
+  };
+  assert.throws(
+    () => extractArchive("/a.zip", "/dest", { platform: "linux", spawn }),
+    /unsafe entry/,
+  );
+  assert.equal(calls.length, 1, "no extraction ran after the guard failed");
+});
+
+test("assertSafeArchiveEntries accepts a clean listing", () => {
+  const spawn = () => ({ status: 0, stdout: "manifest.json\nplayer/index.html\n" });
+  assert.equal(assertSafeArchiveEntries("/a.zip", { platform: "linux", spawn }), true);
 });
 
 test("extractArchive throws on an unsupported platform", () => {
