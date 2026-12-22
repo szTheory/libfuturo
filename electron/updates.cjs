@@ -66,14 +66,21 @@ async function showUpdateDialog({
   playerVersion,
   releasesUrl = RELEASES_URL,
 }) {
-  const { response } = await dialog.showMessageBox(win, {
-    type: "info",
-    title: "Check for Updates",
-    ...buildUpdateMessage({ appVersion, playerVersion }),
-    buttons: ["Open Releases Page", "Close"],
-    defaultId: 0,
-    cancelId: 1,
-  });
+  let response;
+  try {
+    ({ response } = await dialog.showMessageBox(win, {
+      type: "info",
+      title: "Check for Updates",
+      ...buildUpdateMessage({ appVersion, playerVersion }),
+      buttons: ["Open Releases Page", "Close"],
+      defaultId: 0,
+      cancelId: 1,
+    }));
+  } catch {
+    // A destroyed parent window or dialog failure must not surface as an
+    // unhandled rejection from the menu click handler.
+    return { opened: false };
+  }
   if (response !== 0) return { opened: false };
   if (!isAllowedReleaseUrl(releasesUrl)) return { opened: false };
   try {

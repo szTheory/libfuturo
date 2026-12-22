@@ -67,6 +67,19 @@ test("buildUpdateMessage renders unknown for a missing manifest, never null", ()
   assert.doesNotMatch(`${message} ${detail}`, /null/);
 });
 
+test("showUpdateDialog contains a rejected message box", async () => {
+  const dialog = { showMessageBox: async () => { throw new Error("parent destroyed"); } };
+  const shell = { openExternal: async () => {} };
+  const result = await showUpdateDialog({
+    dialog,
+    win: {},
+    shell,
+    appVersion: "0.0.0",
+    playerVersion: "0.6.1",
+  });
+  assert.deepEqual(result, { opened: false });
+});
+
 test("showUpdateDialog opens the validated URL only for response 0", async () => {
   const opened = [];
   const options = [];
