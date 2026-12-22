@@ -42,7 +42,7 @@ function defaultChooseSavePath({ dialog, win, item }) {
 }
 
 /**
- * Register one will-download handler on the session. It ignores a download from
+ * Register one will-download handler on the session. It denies a download from
  * any other webContents, cancels a non-app initiator, asks chooseSavePath for a
  * path and cancels when none is chosen, otherwise sets the path synchronously.
  * Returns a disposer that removes exactly this handler.
@@ -52,7 +52,12 @@ function attachDownloads(
   { win, dialog = require("electron").dialog, chooseSavePath = defaultChooseSavePath } = {},
 ) {
   const handler = (event, item, webContents) => {
-    if (webContents !== win.webContents) return;
+    // Deny by default: a download initiated by any webContents other than this
+    // window's own must not fall through to Electron's default save behavior.
+    if (webContents !== win.webContents) {
+      event.preventDefault();
+      return;
+    }
     if (item.getInitiatorOrigin() !== APP_ORIGIN) {
       event.preventDefault();
       return;

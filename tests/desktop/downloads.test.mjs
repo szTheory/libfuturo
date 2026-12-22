@@ -120,7 +120,7 @@ test("attachDownloads registers one will-download handler and its disposer remov
   assert.equal(ses.count("will-download"), 0);
 });
 
-test("attachDownloads ignores a download from a different webContents", () => {
+test("attachDownloads denies a download from a different webContents", () => {
   const ses = new FakeSession();
   const win = { webContents: {} };
   let chosen = 0;
@@ -129,7 +129,7 @@ test("attachDownloads ignores a download from a different webContents", () => {
   const ev = event();
   ses.emit("will-download", ev, item, { other: true });
   assert.equal(chosen, 0);
-  assert.equal(ev.prevented, false);
+  assert.equal(ev.prevented, true, "a foreign webContents is denied, not silently ignored");
   assert.deepEqual(item.calls, []);
 });
 
