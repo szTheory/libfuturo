@@ -12,7 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { SMOKE_TIMEOUT_MS, validateSmokeReceipt } from "../electron/smoke.cjs";
+import { SMOKE_TIMEOUT_MS, validateSmokeReceipt, receiptTextIsPathFree } from "../electron/smoke.cjs";
 import {
   PLAY_TIMEOUT_MS,
   PLAY_STAGES,
@@ -208,10 +208,52 @@ export function launchCommand({ platform, binary, receipt, profile, stage = "boo
   return [binary, ...args];
 }
 
-/** True when a receipt text carries no home directory or file: URL. */
-export function receiptIsPathFree(text) {
-  if (typeof text !== "string") return false;
-  return !/\/Users\//.test(text) && !/C:\\+Users/i.test(text) && !/file:/i.test(text);
+/**
+ * True when a receipt text carries no home directory or file: URL. This is the
+ * one implementation, imported from electron/smoke.cjs so the app and the runner
+ * cannot drift (WR-06, IN-04).
+ */
+export const receiptIsPathFree = receiptTextIsPathFree;
+
+/** The app's default appData base on this platform, before the frozen dir. */
+export function defaultProfileBase({ platform = process.platform, home = os.homedir(), env = process.env } = {}) {
+  const canonical = normalizePlatform(platform);
+  if (canonical === "macos") return path.join(home, "Library", "Application Support");
+  if (canonical === "windows") return env.APPDATA ?? path.join(home, "AppData", "Roaming");
+  return env.XDG_CONFIG_HOME ?? path.join(home, ".config");
+}
+
+/**
+ * Refuse an explicit --profile that would write into the real LibFuturo profile
+ * (T-30-01): the app's default appData base, its frozen `LibFuturo Desktop`
+ * directory, or that directory's `session` child. Any other profile must live
+ * under the OS temp directory unless the caller passes
+ * --allow-profile-outside-temp. The runner never deletes an explicit profile, so
+ * a refusal keeps a mistake from staging fixtures into the user's real saves.
+ */
+export function assertSafeProfile({
+  profile,
+  platform = process.platform,
+  home = os.homedir(),
+  env = process.env,
+  tempRoot = os.tmpdir(),
+  allowOutsideTemp = false,
+} = {}) {
+  const resolved = path.resolve(profile);
+  const base = path.resolve(defaultProfileBase({ platform, home, env }));
+  const userData = path.join(base, "LibFuturo Desktop");
+  const realProfilePaths = [base, userData, path.join(userData, "session")];
+  if (realProfilePaths.some(candidate => path.resolve(candidate) === resolved)) {
+    throw new Error(`refusing --profile ${resolved}: it is the real LibFuturo profile`);
+  }
+  const temp = path.resolve(tempRoot);
+  const underTemp = resolved === temp || resolved.startsWith(temp + path.sep);
+  if (!underTemp && allowOutsideTemp !== true) {
+    throw new Error(
+      `refusing --profile ${resolved}: an explicit profile outside ${temp} needs --allow-profile-outside-temp`,
+    );
+  }
+  return resolved;
 }
 
 function usage() {
@@ -219,7 +261,8 @@ function usage() {
     "usage: run-desktop-smoke.mjs --receipt <path> [--app <binary> | --artifact <path-or-glob>]\n" +
       "         [--platform macos|windows|linux] [--artifact-dir <dir>] [--profile <dir>] [--timeout <ms>]\n" +
       "         [--stage boot|play-a|play-b|play-version] [--play] [--receipt-dir <dir>]\n" +
-      "         [--install|--skip-install] [--dmg <path>] [--print-plan]\n",
+      "         [--install|--skip-install] [--dmg <path>] [--print-plan]\n" +
+      "         [--allow-profile-outside-temp]\n",
   );
 }
 
@@ -263,6 +306,7 @@ function parseArgs(argv) {
     stageExplicit: false,
     play: false,
     printPlan: false,
+    allowProfileOutsideTemp: false,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
@@ -280,6 +324,10 @@ function parseArgs(argv) {
     }
     if (flag === "--play") {
       args.play = true;
+      continue;
+    }
+    if (flag === "--allow-profile-outside-temp") {
+      args.allowProfileOutsideTemp = true;
       continue;
     }
     if (
@@ -489,9 +537,21 @@ async function main() {
   }
 
   const createdProfile = !args.profile;
-  const profile = args.profile
-    ? path.resolve(args.profile)
-    : fs.mkdtempSync(path.join(os.tmpdir(), "lf-smoke-"));
+  let profile;
+  if (args.profile) {
+    try {
+      profile = assertSafeProfile({
+        profile: args.profile,
+        platform,
+        home,
+        allowOutsideTemp: args.allowProfileOutsideTemp,
+      });
+    } catch (error) {
+      fail(error.message);
+    }
+  } else {
+    profile = fs.mkdtempSync(path.join(os.tmpdir(), "lf-smoke-"));
+  }
   if (createdProfile) {
     // The runner owns this directory, so remove it on every exit path,
     // including fail()'s process.exit. An explicitly supplied --profile is
