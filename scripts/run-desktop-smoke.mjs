@@ -290,18 +290,39 @@ function shouldInstall(args) {
   return discoverDmg(args.dmg) !== null;
 }
 
+/**
+ * Kill the launched process and anything it started. On POSIX the child is
+ * spawned detached, so it leads its own process group; killing the group also
+ * reaches the Electron process a wrapper such as xvfb-run launched. Windows has
+ * no process groups here, so taskkill /T walks the tree instead. Only this
+ * runner's own pid is ever targeted.
+ */
+function killTree(child) {
+  if (!child.pid) return;
+  if (process.platform === "win32") {
+    spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+    return;
+  }
+  try {
+    process.kill(-child.pid, "SIGKILL");
+  } catch {
+    // The process group may already be gone.
+  }
+  try {
+    child.kill("SIGKILL");
+  } catch {
+    // The direct child may already be gone.
+  }
+}
+
 function waitForExit(child, deadline) {
   return new Promise(resolve => {
     let settled = false;
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      // Bound the launch: kill only the process this runner started.
-      try {
-        child.kill("SIGKILL");
-      } catch {
-        // The process may already be gone.
-      }
+      // Bound the launch: kill only the process tree this runner started.
+      killTree(child);
       resolve({ timedOut: true, code: null, signal: "SIGKILL" });
     }, Math.max(0, deadline - Date.now()));
     child.once("exit", (code, signal) => {
@@ -403,9 +424,21 @@ async function main() {
   }
 
   const receipt = path.resolve(args.receipt);
+  const createdProfile = !args.profile;
   const profile = args.profile
     ? path.resolve(args.profile)
     : fs.mkdtempSync(path.join(os.tmpdir(), "lf-smoke-"));
+  if (createdProfile) {
+    // The runner owns this directory, so remove it on every exit path,
+    // including fail()'s process.exit. The smoke writes a fixture into it.
+    process.on("exit", () => {
+      try {
+        fs.rmSync(profile, { recursive: true, force: true });
+      } catch {
+        // Best effort: a still-open handle must not mask the real result.
+      }
+    });
+  }
 
   let binary;
   if (args.app) {
@@ -448,6 +481,9 @@ async function main() {
   const launchArgv = launchCommand({ platform, binary, receipt, profile });
   const child = spawn(launchArgv[0], launchArgv.slice(1), {
     stdio: ["ignore", "inherit", "inherit"],
+    // A detached POSIX child leads its own process group, so the timeout can
+    // sweep a wrapper (xvfb-run) and the app it launched together.
+    detached: process.platform !== "win32",
   });
   const exit = await waitForExit(child, Date.now() + args.timeout + EXIT_GRACE_MS);
 

@@ -124,6 +124,13 @@ test("a non-zero app exit fails even when the receipt passes", () => {
   );
 });
 
+test("the runner owns its temp profile and sweeps the process group on timeout", () => {
+  const source = fs.readFileSync(SCRIPT, "utf8");
+  assert.match(source, /process\.on\("exit"/);
+  assert.match(source, /process\.kill\(-child\.pid/);
+  assert.match(source, /detached: process\.platform !== "win32"/);
+});
+
 test("installCommand defaults the darwin destination beside the native app", () => {
   const argv = installCommand({
     platform: "darwin",
