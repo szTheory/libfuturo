@@ -7,6 +7,24 @@
 
 const { ipcRenderer } = require("electron");
 
+const FULLSCREEN_STATE_CHANNEL = "lf:fullscreen-state";
+const FULLSCREEN_TOGGLE_CHANNEL = "lf:fullscreen-toggle";
+const FULLSCREEN_ESCAPE_CHANNEL = "lf:fullscreen-escape";
+
+// The shipped payload's CSP is `style-src 'self'`, which refuses an injected
+// <style> element. A constructed stylesheet appended to document.adoptedStyleSheets
+// applies the same rules with no CSP violation and re-runs on every page load.
+const FULLSCREEN_CSS = `
+html.desktop-fullscreen body > *:not(.screen) { display: none !important; }
+html.desktop-fullscreen, html.desktop-fullscreen body { overflow: hidden !important; background: #000 !important; }
+html.desktop-fullscreen .screen {
+  position: fixed !important; inset: 0 !important; margin: 0 !important;
+  padding: 0 !important; border: 0 !important; border-radius: 0 !important;
+  min-width: 0 !important; min-height: 0 !important;
+  width: 100vw !important; height: 100vh !important; background: #000 !important;
+}
+`;
+
 let lastTitle = null;
 
 function forwardTitle() {
@@ -25,6 +43,49 @@ function observeTitle() {
   const observer = new MutationObserver(forwardTitle);
   observer.observe(target, { childList: true, characterData: true, subtree: true });
   forwardTitle();
+}
+
+function installFullscreenStyles() {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(FULLSCREEN_CSS);
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+}
+
+function applyFullscreenState(active) {
+  document.documentElement.classList.toggle("desktop-fullscreen", Boolean(active));
+}
+
+// The page's own #fullscreen button calls requestFullscreen(); intercept it in
+// the capture phase so the native mechanism is the only one. Refocus #screen
+// so gameplay keys (Space included) keep reaching the game instead of the
+// button the page's control() wrapper would have focused.
+function interceptFullscreenClick(event) {
+  const button = event.target?.closest?.("#fullscreen");
+  if (!button) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  ipcRenderer.send(FULLSCREEN_TOGGLE_CHANNEL);
+  document.querySelector("#screen")?.focus();
+}
+
+// Esc exits native fullscreen. Do not preventDefault or stopPropagation: the
+// page also uses Escape to cancel its own pending prompts.
+function forwardEscape(event) {
+  if (event.key !== "Escape") return;
+  ipcRenderer.send(FULLSCREEN_ESCAPE_CHANNEL);
+}
+
+function installFullscreen() {
+  installFullscreenStyles();
+  ipcRenderer.on(FULLSCREEN_STATE_CHANNEL, (_event, active) => applyFullscreenState(active));
+  document.addEventListener("click", interceptFullscreenClick, true);
+  document.addEventListener("keydown", forwardEscape, true);
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", installFullscreen, { once: true });
+} else {
+  installFullscreen();
 }
 
 // One capability report consumed only by the gate (production registers no

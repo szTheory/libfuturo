@@ -254,6 +254,10 @@ const GAMEPLAY_BASE_KEYS = new Set([
   "P", "LEFT", "RIGHT", "UP", "DOWN", "Z", "X", "ENTER", "RETURN", "SHIFT", "SPACE",
 ]);
 const SETTINGS_LABEL = /settings|open recent/i;
+// Item ids are duplicated here as literals so this module stays importable in
+// plain Node (menu.cjs requires Electron at load time).
+const FULLSCREEN_ITEM_ID = "view-toggle-fullscreen";
+const RELOAD_ITEM_ID = "view-reload-player";
 
 function normalizeAccelerator(value) {
   if (typeof value !== "string") return null;
@@ -325,6 +329,122 @@ function menuAssertions(observed) {
         loadDelta: loadsBefore === null || loadsAfter === null ? null : loadsAfter - loadsBefore,
       },
     ),
+  ];
+}
+
+// The same shortcut-hygiene checks as window-menu-accelerators, run over the
+// fullscreen stage's own built-menu dump. It proves the built fullscreen item
+// carries the platform accelerator and the Reload Player item carries none.
+function fullscreenMenuAssertions(observed) {
+  const fullscreen = observed?.fullscreen ?? {};
+  const topLevel = Array.isArray(fullscreen.menu?.topLevel) ? fullscreen.menu.topLevel : [];
+  const items = flattenMenu(topLevel);
+  const forbiddenRoles = forbiddenMenuRoles(items);
+  const forbiddenAccelerators = items
+    .filter(item => FORBIDDEN_ACCELERATORS.has(normalizeAccelerator(item.accelerator)))
+    .map(item => item.accelerator);
+  const gameplayViolations = items
+    .filter(item => typeof item.id === "string" && item.id.startsWith("view-"))
+    .filter(item => {
+      const accelerator = item.accelerator;
+      if (typeof accelerator !== "string" || accelerator.length === 0) return false;
+      if (accelerator.includes("+")) return false;
+      return GAMEPLAY_BASE_KEYS.has(accelerator.toUpperCase());
+    })
+    .map(item => ({ id: item.id, accelerator: item.accelerator }));
+  const findItem = id => items.find(item => item.id === id) ?? null;
+  return [
+    makeAssertion(
+      "window-fullscreen-menu-accelerators",
+      {
+        forbiddenRoles: [],
+        forbiddenAccelerators: [],
+        gameplayViolations: [],
+        fullscreenAccelerator: process.platform === "darwin" ? "Control+Command+F" : "F11",
+        reloadAccelerator: null,
+      },
+      {
+        forbiddenRoles,
+        forbiddenAccelerators,
+        gameplayViolations,
+        fullscreenAccelerator: findItem(FULLSCREEN_ITEM_ID)?.accelerator ?? null,
+        reloadAccelerator: findItem(RELOAD_ITEM_ID)?.accelerator ?? null,
+      },
+    ),
+  ];
+}
+
+function screenRectEqualsViewport(screenRect, viewport) {
+  return Boolean(
+    screenRect &&
+    viewport &&
+    Number.isFinite(screenRect.width) &&
+    Number.isFinite(screenRect.height) &&
+    screenRect.width === viewport.width &&
+    screenRect.height === viewport.height,
+  );
+}
+
+function fullscreenAssertions(observed) {
+  const fullscreen = observed?.fullscreen ?? {};
+  return [
+    makeAssertion(
+      "window-fullscreen",
+      {
+        entered: true,
+        isFullScreen: true,
+        onlyScreenVisible: ["screen"],
+        screenRectEqualsViewport: true,
+        documentFullscreenElement: false,
+        menuChecked: true,
+      },
+      {
+        entered: fullscreen.entered ?? null,
+        isFullScreen: fullscreen.isFullScreen ?? null,
+        onlyScreenVisible: fullscreen.visibleChildren ?? null,
+        screenRectEqualsViewport: screenRectEqualsViewport(fullscreen.screenRect, fullscreen.viewport),
+        documentFullscreenElement: fullscreen.documentFullscreenElement ?? null,
+        menuChecked: fullscreen.checkedAfterEnter ?? null,
+      },
+    ),
+    makeAssertion(
+      "window-click-interception",
+      { requestFullscreenCalls: 0, nativeEntered: true, activeElementId: "screen" },
+      {
+        requestFullscreenCalls: fullscreen.requestFullscreenCalls ?? null,
+        nativeEntered: fullscreen.entered ?? null,
+        activeElementId: fullscreen.activeElementId ?? null,
+      },
+    ),
+    makeAssertion(
+      "window-menu-sync",
+      { checkedAfterEnter: true, checkedAfterReload: true, checkedAfterExit: false },
+      {
+        checkedAfterEnter: fullscreen.checkedAfterEnter ?? null,
+        checkedAfterReload: fullscreen.checkedAfterReload ?? null,
+        checkedAfterExit: fullscreen.checkedAfterExit ?? null,
+      },
+    ),
+    makeAssertion(
+      "window-reload-fullscreen",
+      { classPresent: true, menuChecked: true },
+      {
+        classPresent: fullscreen.classAfterReload ?? null,
+        menuChecked: fullscreen.checkedAfterReload ?? null,
+      },
+    ),
+    makeAssertion(
+      "window-escape",
+      { escapes: 1, isFullScreen: false, classAfterExit: false, menuChecked: false },
+      {
+        escapes: fullscreen.escapes ?? null,
+        isFullScreen: fullscreen.isFullScreenAfterExit ?? null,
+        classAfterExit: fullscreen.classAfterExit ?? null,
+        menuChecked: fullscreen.checkedAfterExit ?? null,
+      },
+    ),
+    makeAssertion("window-console", [], fullscreen.console ?? null),
+    ...fullscreenMenuAssertions(observed),
   ];
 }
 
@@ -470,6 +590,7 @@ function windowAssertions(observed) {
       rectOf(observed?.boundsOffscreen?.observed),
     ),
     ...menuAssertions(observed),
+    ...fullscreenAssertions(observed),
   ];
 }
 

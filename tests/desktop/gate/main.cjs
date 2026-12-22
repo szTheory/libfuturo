@@ -16,7 +16,9 @@ const {
   permissionAllowed,
 } = require("../../../electron/window.cjs");
 const { restoreBounds, readWindowState, writeWindowState } = require("../../../electron/window-state.cjs");
-const { installMenu, RELOAD_ITEM_ID } = require("../../../electron/menu.cjs");
+const { installMenu, RELOAD_ITEM_ID, FULLSCREEN_ITEM_ID, createFullscreenItem } =
+  require("../../../electron/menu.cjs");
+const { attachFullscreen } = require("../../../electron/fullscreen.cjs");
 
 const STAGE = process.env.LIBFUTURO_GATE_STAGE || "capabilities";
 const RECEIPT_PATH =
@@ -52,6 +54,69 @@ async function waitFor(contents, expression, timeoutMs, label) {
     await delay(100);
   }
   throw new Error(`timed out waiting for ${label}`);
+}
+
+// Bounded poll on a page expression that returns false instead of throwing, so
+// the fullscreen stage can record a failure rather than losing the receipt.
+async function pollPage(contents, expression, timeoutMs) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const value = await contents.executeJavaScript(expression);
+      if (value) return true;
+    } catch {
+      // A navigation in flight can reject; keep polling until the deadline.
+    }
+    await delay(50);
+  }
+  return false;
+}
+
+// Bounded poll on a main-process predicate (e.g. the built item's checked).
+async function pollCondition(predicate, timeoutMs) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    let ok = false;
+    try {
+      ok = predicate();
+    } catch {
+      ok = false;
+    }
+    if (ok) return true;
+    await delay(50);
+  }
+  return false;
+}
+
+// Resolve true if the event fires before the deadline, false otherwise.
+function waitForEvent(emitter, name, timeoutMs) {
+  return new Promise(resolve => {
+    const timer = setTimeout(() => {
+      emitter.removeListener(name, onEvent);
+      resolve(false);
+    }, timeoutMs);
+    function onEvent() {
+      clearTimeout(timer);
+      resolve(true);
+    }
+    emitter.once(name, onEvent);
+  });
+}
+
+// Record only the messages that matter for the fullscreen stage: CSP
+// violations and renderer errors, deduped by message so a double report (meta
+// and header policies) is one entry.
+function dedupeConsoleProblems(messages) {
+  const seen = new Set();
+  const out = [];
+  for (const entry of messages) {
+    const isProblem = entry.level === "error" || /content security policy|refused to/i.test(entry.message);
+    if (!isProblem) continue;
+    if (seen.has(entry.message)) continue;
+    seen.add(entry.message);
+    out.push({ level: entry.level, message: entry.message });
+  }
+  return out;
 }
 
 // The production handler is unchanged; the gate adds only the reserved route
@@ -553,6 +618,167 @@ function readPlayerBackground() {
   }
 }
 
+// Fullscreen stage, run last: one native transition, then a reload while
+// fullscreen and an Esc exit, all against the exact production wiring. The
+// window becomes visible during the native transition, so this is the only
+// visible native step and it is never looped.
+async function runFullscreenStage() {
+  const w4 = await createGateWindow({ label: "W4" });
+  const contents = w4.win.webContents;
+
+  // Capture every console message during the stage; only CSP violations and
+  // errors are recorded, deduped.
+  const consoleMessages = [];
+  contents.on("console-message", details => {
+    consoleMessages.push({
+      level: typeof details?.level === "string" ? details.level : "",
+      message: typeof details?.message === "string" ? details.message : "",
+    });
+  });
+
+  // boot.mjs sets data-player="ready" once the player factory exists; inject
+  // only after that so the change handler is attached.
+  await waitFor(
+    contents,
+    `document.documentElement.dataset.player === "ready" ? true : null`,
+    30000,
+    "the W4 player boot",
+  );
+  const injected = await injectFixture(contents, FIXTURE);
+  await waitFor(
+    contents,
+    `(() => {
+      const status = document.querySelector("#status");
+      const text = status ? status.textContent || "" : "";
+      return text.startsWith("Playing") ? text : null;
+    })()`,
+    30000,
+    "the W4 playing state",
+  );
+  // Exact production wiring: template item -> built menu -> built item -> attach.
+  const item = createFullscreenItem({ win: w4.win });
+  const { fullscreenItem } = installMenu({ isPackaged: true, win: w4.win, fullscreenItem: item });
+  const disposeFullscreen = attachFullscreen(w4.win, { menuItem: fullscreenItem });
+  const builtMenu = Menu.getApplicationMenu();
+  const linkedItem = builtMenu.getMenuItemById(FULLSCREEN_ITEM_ID);
+  const fullscreenMenu = dumpMenu(builtMenu);
+  const builtItem = () => Menu.getApplicationMenu().getMenuItemById(FULLSCREEN_ITEM_ID);
+
+  // Gate-only instrumentation: count the page's own requestFullscreen calls and
+  // the Escape IPC the preload originates. Both must be installed before the click.
+  let escapeCount = 0;
+  const escapeCounter = () => {
+    escapeCount += 1;
+  };
+  ipcMain.on("lf:fullscreen-escape", escapeCounter);
+  await contents.executeJavaScript(`(() => {
+    window.__gateRequestFullscreenCalls = 0;
+    const original = Element.prototype.requestFullscreen;
+    Element.prototype.requestFullscreen = function (...args) {
+      window.__gateRequestFullscreenCalls += 1;
+      return original.apply(this, args);
+    };
+    return true;
+  })()`);
+
+  // Click the page's own button; the preload intercepts it in the capture phase.
+  const enterEvent = waitForEvent(w4.win, "enter-full-screen", 12000);
+  await contents.executeJavaScript(`document.querySelector("#fullscreen").click()`);
+  const entered = await enterEvent;
+
+  let domInFullscreen = null;
+  let checkedAfterEnter = null;
+  let isFullScreenInFullscreen = false;
+  if (entered) {
+    await pollPage(contents, `document.documentElement.classList.contains("desktop-fullscreen")`, 5000);
+    await pollCondition(() => builtItem()?.checked === true, 5000);
+    domInFullscreen = await contents.executeJavaScript(`(() => {
+      const visible = [...document.body.children]
+        .filter(element => getComputedStyle(element).display !== "none")
+        .map(element => element.id || element.className || element.tagName.toLowerCase());
+      const screenElement = document.querySelector(".screen");
+      const rect = screenElement ? screenElement.getBoundingClientRect() : null;
+      return {
+        visibleChildren: visible,
+        screenRect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        documentFullscreenElement: Boolean(document.fullscreenElement),
+        classPresent: document.documentElement.classList.contains("desktop-fullscreen"),
+        activeElementId: document.activeElement ? document.activeElement.id : null,
+        requestFullscreenCalls: window.__gateRequestFullscreenCalls ?? null,
+      };
+    })()`);
+    checkedAfterEnter = builtItem()?.checked ?? null;
+    isFullScreenInFullscreen = w4.win.isFullScreen();
+  }
+
+  // Reload while fullscreen: the preload re-runs, so main must re-send the state
+  // on did-finish-load or the class is lost in a still-fullscreen window.
+  let classAfterReload = null;
+  let checkedAfterReload = null;
+  if (entered) {
+    const reloadEvent = waitForEvent(contents, "did-finish-load", 12000);
+    contents.reloadIgnoringCache();
+    await reloadEvent;
+    await pollPage(contents, `document.documentElement.classList.contains("desktop-fullscreen")`, 5000);
+    classAfterReload = await contents.executeJavaScript(
+      `document.documentElement.classList.contains("desktop-fullscreen")`,
+    );
+    checkedAfterReload = builtItem()?.checked ?? null;
+  }
+
+  // Esc exits through the preload's capture-phase keydown (no preventDefault).
+  let isFullScreenAfterExit = w4.win.isFullScreen();
+  let classAfterExit = null;
+  let checkedAfterExit = null;
+  if (entered) {
+    const leaveEvent = waitForEvent(w4.win, "leave-full-screen", 12000);
+    contents.sendInputEvent({ type: "keyDown", keyCode: "Escape" });
+    contents.sendInputEvent({ type: "keyUp", keyCode: "Escape" });
+    await leaveEvent;
+    await pollPage(contents, `!document.documentElement.classList.contains("desktop-fullscreen")`, 5000);
+    isFullScreenAfterExit = w4.win.isFullScreen();
+    classAfterExit = await contents.executeJavaScript(
+      `document.documentElement.classList.contains("desktop-fullscreen")`,
+    );
+    checkedAfterExit = builtItem()?.checked ?? null;
+  }
+
+  // Never quit from fullscreen, even on a failed transition.
+  if (w4.win.isFullScreen()) {
+    w4.win.setFullScreen(false);
+    await waitForEvent(w4.win, "leave-full-screen", 12000);
+  }
+
+  disposeFullscreen();
+  ipcMain.removeListener("lf:fullscreen-escape", escapeCounter);
+  w4.dispose();
+  w4.destroy();
+
+  return {
+    builtInstanceLinked: linkedItem !== null && linkedItem === fullscreenItem,
+    menu: { topLevel: fullscreenMenu },
+    injected,
+    entered,
+    isFullScreen: isFullScreenInFullscreen,
+    requestFullscreenCalls: domInFullscreen?.requestFullscreenCalls ?? null,
+    activeElementId: domInFullscreen?.activeElementId ?? null,
+    classPresent: domInFullscreen?.classPresent ?? null,
+    visibleChildren: domInFullscreen?.visibleChildren ?? null,
+    screenRect: domInFullscreen?.screenRect ?? null,
+    viewport: domInFullscreen?.viewport ?? null,
+    documentFullscreenElement: domInFullscreen?.documentFullscreenElement ?? null,
+    checkedAfterEnter,
+    checkedAfterReload,
+    checkedAfterExit,
+    classAfterReload,
+    classAfterExit,
+    isFullScreenAfterExit,
+    escapes: escapeCount,
+    console: dedupeConsoleProblems(consoleMessages),
+  };
+}
+
 async function runWindowStage() {
   installPermissionGuards(session.defaultSession);
 
@@ -761,6 +987,10 @@ async function runWindowStage() {
 
   windowObserved.boundsRestore = { saved: savedBounds, observed: restoredBounds };
   windowObserved.boundsOffscreen = { expected: defaultBounds, observed: offscreenBounds };
+
+  // W4: the fullscreen stage, last, so exactly one native transition happens
+  // per run and it is exited before quitting.
+  windowObserved.fullscreen = await runFullscreenStage();
 
   return { ...baseReceipt(), window: windowObserved };
 }

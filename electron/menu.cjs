@@ -19,6 +19,23 @@ const RELOAD_ITEM_ID = "view-reload-player";
 const FULLSCREEN_ITEM_ID = "view-toggle-fullscreen";
 
 /**
+ * Template entry for the fullscreen checkbox. A custom checkbox (not
+ * `role: "togglefullscreen"`) is used because the role does not sync `checked`
+ * and `menuItem.click()` cannot drive it. The click handler calls the one
+ * native mechanism and deliberately does not write `checked`; attachFullscreen
+ * owns that from the native events.
+ */
+function createFullscreenItem({ win, platform = process.platform }) {
+  return {
+    id: FULLSCREEN_ITEM_ID,
+    label: "Full Screen",
+    type: "checkbox",
+    accelerator: platform === "darwin" ? "Control+Command+F" : "F11",
+    click: () => win.setFullScreen(!win.isFullScreen()),
+  };
+}
+
+/**
  * Build the menu template. `fullscreenItem` is an optional template entry for
  * the fullscreen checkbox; 26-03 supplies it and it sits first in View, above a
  * separator. A null slot simply omits the item.
@@ -64,6 +81,7 @@ function installMenu({ isPackaged, win, fullscreenItem = null }) {
 module.exports = {
   RELOAD_ITEM_ID,
   FULLSCREEN_ITEM_ID,
+  createFullscreenItem,
   buildMenuTemplate,
   installMenu,
 };
