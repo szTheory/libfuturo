@@ -856,7 +856,10 @@ async function runWindowStage() {
   const visible = w1.win.isVisible();
   const normalBounds = w1.win.getNormalBounds();
   const minSize = w1.win.getMinimumSize();
-  const defaultBounds = restoreBounds(null, screen.getAllDisplays());
+  // Production centers on the primary display (WR-06); use the same work area
+  // here so the default-bounds baseline exercises that path on any platform.
+  const primaryArea = screen.getPrimaryDisplay()?.workArea ?? null;
+  const defaultBounds = restoreBounds(null, screen.getAllDisplays(), undefined, undefined, primaryArea);
   const expectedBackground = readPlayerBackground();
 
   const titleBefore = w1.win.getTitle();
@@ -893,12 +896,12 @@ async function runWindowStage() {
   // debounce write it. Do not destroy W1 here; the menu step (26-02) inserts
   // before the single destroy point below.
   const displays = screen.getAllDisplays();
-  const primaryArea = displays[0]?.workArea ?? { x: 0, y: 33, width: 1512, height: 883 };
+  const boundsArea = primaryArea ?? displays[0]?.workArea ?? { x: 0, y: 33, width: 1512, height: 883 };
   const knownRect = {
-    x: primaryArea.x + 40,
-    y: primaryArea.y + 40,
-    width: Math.max(960, Math.min(1100, primaryArea.width - 80)),
-    height: Math.max(600, Math.min(720, primaryArea.height - 80)),
+    x: boundsArea.x + 40,
+    y: boundsArea.y + 40,
+    width: Math.max(960, Math.min(1100, boundsArea.width - 80)),
+    height: Math.max(600, Math.min(720, boundsArea.height - 80)),
   };
   const stateFile = path.join(app.getPath("userData"), "window-state.json");
   w1.win.setBounds(knownRect);
