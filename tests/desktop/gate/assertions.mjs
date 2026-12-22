@@ -299,7 +299,6 @@ function menuAssertions(observed) {
     .filter(item => FORBIDDEN_ACCELERATORS.has(normalizeAccelerator(item.accelerator)))
     .map(item => item.accelerator);
   const gameplayViolations = items
-    .filter(item => typeof item.id === "string" && item.id.startsWith("view-"))
     .filter(item => {
       const accelerator = item.accelerator;
       if (typeof accelerator !== "string" || accelerator.length === 0) return false;
@@ -344,7 +343,6 @@ function fullscreenMenuAssertions(observed) {
     .filter(item => FORBIDDEN_ACCELERATORS.has(normalizeAccelerator(item.accelerator)))
     .map(item => item.accelerator);
   const gameplayViolations = items
-    .filter(item => typeof item.id === "string" && item.id.startsWith("view-"))
     .filter(item => {
       const accelerator = item.accelerator;
       if (typeof accelerator !== "string" || accelerator.length === 0) return false;

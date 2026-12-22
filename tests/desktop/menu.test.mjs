@@ -202,6 +202,14 @@ test("a bare gameplay key on a shell-owned item fails; a modified one passes", (
   }
 });
 
+test("a bare gameplay accelerator on a non-view shell item fails", () => {
+  // The id filter must not limit the check to the View menu: a future File or
+  // Edit custom item with a bare gameplay key is the same collision.
+  const dump = builtMenu();
+  dump.find(entry => entry.label === "File").submenu[0].accelerator = "Z";
+  assert.equal(statusOf(dump, "window-menu-accelerators"), "fail");
+});
+
 test("a reload role or a CmdOrCtrl+R accelerator fails the accelerator check", () => {
   const roleDump = builtMenu();
   roleDump.find(entry => entry.label === "View").submenu.push({
