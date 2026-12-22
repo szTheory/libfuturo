@@ -13,8 +13,15 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT_DIR
 
 TARGET=""
+DIR_MODE=false
+APP_VERSION_OVERRIDE=""
+OUTPUT_OVERRIDE=""
 
-usage() { printf '%s\n' 'Usage: scripts/package-desktop.sh [--mac|--win|--linux]' >&2; }
+usage() {
+  printf '%s\n' \
+    'Usage: scripts/package-desktop.sh [--mac|--win|--linux] [--dir]' \
+    '       [--app-version <version>] [--output <dir>]' >&2
+}
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 
 while [[ $# -gt 0 ]]; do
@@ -22,6 +29,20 @@ while [[ $# -gt 0 ]]; do
     --mac|--win|--linux)
       TARGET="${1#--}"
       shift
+      ;;
+    --dir)
+      DIR_MODE=true
+      shift
+      ;;
+    --app-version)
+      [[ $# -ge 2 ]] || die "--app-version needs a value"
+      APP_VERSION_OVERRIDE="$2"
+      shift 2
+      ;;
+    --output)
+      [[ $# -ge 2 ]] || die "--output needs a value"
+      OUTPUT_OVERRIDE="$2"
+      shift 2
       ;;
     *)
       usage
@@ -63,7 +84,14 @@ readonly STAGE_DIR="$ROOT_DIR/.local/desktop-stage"
 readonly PLAYER_DIR="$STAGE_DIR/player"
 readonly IDENTITY_FILE="$STAGE_DIR/player-identity.json"
 readonly BUILD_DIR="$ROOT_DIR/build"
-readonly OUTPUT_DIR="$ROOT_DIR/desktop-dist"
+# --output lets the version-change proof build beside the 0.1.0 artifact so it
+# never clobbers the release candidate.
+if [[ -n "$OUTPUT_OVERRIDE" ]]; then
+  OUTPUT_DIR="$ROOT_DIR/$OUTPUT_OVERRIDE"
+else
+  OUTPUT_DIR="$ROOT_DIR/desktop-dist"
+fi
+readonly OUTPUT_DIR
 readonly APP_BUNDLE="$OUTPUT_DIR/mac-arm64/LibFuturo Desktop.app"
 readonly RECEIPT="$OUTPUT_DIR/package-receipt.json"
 
@@ -81,8 +109,10 @@ sha256_of() {
 
 # 2. Write the identity beside the payload. extraResources copies it to
 #    resources/player-identity.json, outside resources/player, so the payload
-#    folder stays exactly the archive.
-APP_VERSION="$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$ROOT_DIR/package.json")"
+#    folder stays exactly the archive. --app-version overrides the effective
+#    version here too: a bumped build must never report the package.json value
+#    (Pitfall 6).
+APP_VERSION="${APP_VERSION_OVERRIDE:-$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$ROOT_DIR/package.json")}"
 MODULE_VERSION="$(node -e 'process.stdout.write(require(process.argv[1]).moduleVersion)' "$PLAYER_DIR/manifest.json")"
 MANIFEST_SHA256="$(sha256_of "$PLAYER_DIR/manifest.json")"
 node - "$IDENTITY_FILE" "$APP_VERSION" "$MODULE_VERSION" "$PINNED_SHA256" "$MANIFEST_SHA256" <<'NODE'
@@ -107,12 +137,20 @@ BUILD_ENTRIES_BEFORE="$(ls -A "$BUILD_DIR" 2>/dev/null | sort || true)"
 #    an arm64 installer. The config is the single source for target and arch.
 #    `--publish never` is required: electron-builder auto-publishes when it
 #    detects CI and would fail (or create a release) without a GitHub token.
-#    Publishing belongs to Phase 30.
-case "$TARGET" in
-  mac) ( cd "$ROOT_DIR" && node node_modules/electron-builder/cli.js --mac --publish never ) ;;
-  win) ( cd "$ROOT_DIR" && node node_modules/electron-builder/cli.js --win --publish never ) ;;
-  linux) ( cd "$ROOT_DIR" && node node_modules/electron-builder/cli.js --linux --publish never ) ;;
-esac
+#    Publishing belongs to Phase 30. --dir skips the DMG for the short
+#    version-change loop; -c.extraMetadata.version drives Info.plist and the
+#    asar package.json without editing the tree.
+BUILDER_ARGS=("--$TARGET" "--publish" "never")
+if [[ "$DIR_MODE" == true ]]; then
+  BUILDER_ARGS+=("--dir")
+fi
+if [[ -n "$APP_VERSION_OVERRIDE" ]]; then
+  BUILDER_ARGS+=("-c.extraMetadata.version=$APP_VERSION_OVERRIDE")
+fi
+if [[ -n "$OUTPUT_OVERRIDE" ]]; then
+  BUILDER_ARGS+=("-c.directories.output=$OUTPUT_OVERRIDE")
+fi
+( cd "$ROOT_DIR" && node node_modules/electron-builder/cli.js "${BUILDER_ARGS[@]}" )
 
 BUILD_ENTRIES_AFTER="$(ls -A "$BUILD_DIR" 2>/dev/null | sort || true)"
 if [[ "$BUILD_ENTRIES_BEFORE" != "$BUILD_ENTRIES_AFTER" ]]; then
@@ -137,6 +175,23 @@ one_artifact() {
   fi
   printf '%s\n' "${matches[0]}"
 }
+
+# 5. A --dir build produces no installer, so there is no artifact to record.
+#    The macOS bundle is still signature-checked; the version-change proof reads
+#    its Info.plist, asar and player-identity.json directly.
+if [[ "$DIR_MODE" == true ]]; then
+  case "$TARGET" in
+    mac)
+      [[ -d "$APP_BUNDLE" ]] || die "the --dir build did not produce the app bundle at ${APP_BUNDLE#"$ROOT_DIR"/}"
+      codesign --verify --deep --strict "$APP_BUNDLE"
+      printf 'ok dir-build %s\n' "${APP_BUNDLE#"$ROOT_DIR"/}"
+      ;;
+    *)
+      printf 'ok dir-build %s\n' "${OUTPUT_DIR#"$ROOT_DIR"/}"
+      ;;
+  esac
+  exit 0
+fi
 
 # 5. Gate and record per target. macOS signs the whole bundle after flipping the
 #    fuses and before creating the DMG, so codesign is the gate there. The

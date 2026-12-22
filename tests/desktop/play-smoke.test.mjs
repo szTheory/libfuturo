@@ -16,6 +16,7 @@ import {
   revisionFromReceipt,
   expectedRevisionForStage,
   buildPlayReceipt,
+  quarantineVerdict,
 } from "../../electron/play-smoke.cjs";
 import { validateSmokeReceipt } from "../../electron/smoke.cjs";
 import {
@@ -26,6 +27,8 @@ import {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PLAY_SMOKE = path.join(ROOT, "electron/play-smoke.cjs");
+const PACKAGE_SCRIPT = path.join(ROOT, "scripts/package-desktop.sh");
+const RELEASE_SCRIPT = path.join(ROOT, "scripts/check-desktop-release.sh");
 
 function playAObservation(overrides = {}) {
   return {
@@ -245,4 +248,81 @@ test("the play stage quits through the production close hold", () => {
   assert.match(source, /win\.close\(\)/);
   assert.match(source, /holdState\.value === true/);
   assert.match(source, /holdState = \{ value: false \}/);
+});
+
+function playVersionObservation(overrides = {}) {
+  return {
+    stage: "play-version",
+    electron: "45.8.2",
+    appVersion: "0.1.1",
+    packaged: true,
+    fixturePresent: true,
+    saveText: SAVE_RESTORED,
+    historyPresent: true,
+    revisionPresent: true,
+    revision: "3f2b1c4a-0000-4000-8000-000000000000",
+    appVersionReported: "0.1.1",
+    identityAppVersion: "0.1.1",
+    moduleVersion: "0.6.1",
+    pathFree: true,
+    ...overrides,
+  };
+}
+
+test("a passing play-version observation yields the exact assertion set and validates", () => {
+  const receipt = buildPlayReceipt(playVersionObservation());
+  assert.equal(receipt.summary.fail, 0);
+  assert.deepEqual(receipt.assertions.map(assertion => assertion.id), PLAY_ASSERTION_IDS["play-version"]);
+  assert.deepEqual(validateSmokeReceipt(receipt), { ok: true, errors: [] });
+});
+
+test("a 0.1.0 app version fails app-version and identity-app-version", () => {
+  const receipt = buildPlayReceipt(
+    playVersionObservation({ appVersionReported: "0.1.0", identityAppVersion: "0.1.0" }),
+  );
+  assert.equal(statusOf(receipt, "app-version"), "fail");
+  assert.equal(statusOf(receipt, "identity-app-version"), "fail");
+});
+
+test("a payload version other than 0.6.1 fails module-version", () => {
+  const receipt = buildPlayReceipt(playVersionObservation({ moduleVersion: "0.6.2" }));
+  assert.equal(statusOf(receipt, "module-version"), "fail");
+});
+
+test("quarantine needs both spctl rejected and a verifying signature", () => {
+  assert.deepEqual(
+    quarantineVerdict({ spctlCode: 3, spctlOutput: "rejected (the code is valid but is not signed)", codesignCode: 0 }),
+    { spctlRejected: true, codesignVerified: true, ok: true },
+  );
+  assert.equal(
+    quarantineVerdict({ spctlCode: 3, spctlOutput: "rejected", codesignCode: 1 }).ok,
+    false,
+  );
+  assert.equal(
+    quarantineVerdict({ spctlCode: 3, spctlOutput: "invalid", codesignCode: 0 }).ok,
+    false,
+  );
+  assert.equal(
+    quarantineVerdict({ spctlCode: 0, spctlOutput: "accepted", codesignCode: 0 }).ok,
+    false,
+  );
+});
+
+test("package-desktop.sh supports the version-bump argv and effective identity", () => {
+  const source = fs.readFileSync(PACKAGE_SCRIPT, "utf8");
+  assert.match(source, /--app-version\)/);
+  assert.match(source, /--dir\)/);
+  assert.match(source, /-c\.extraMetadata\.version=/);
+  assert.match(source, /APP_VERSION="\$\{APP_VERSION_OVERRIDE:-/);
+  assert.match(source, /codesign --verify --deep --strict "\$APP_BUNDLE"/);
+});
+
+test("check-desktop-release.sh runs version-change and quarantine with both signals", () => {
+  const source = fs.readFileSync(RELEASE_SCRIPT, "utf8");
+  assert.match(source, /version-change\) cmd_version_change/);
+  assert.match(source, /quarantine\) cmd_quarantine/);
+  assert.match(source, /spctl --assess --type execute/);
+  assert.match(source, /codesign --verify --deep --strict/);
+  assert.match(source, /quarantineVerdict/);
+  assert.match(source, /--profile "\$PLAY_PROFILE"/);
 });

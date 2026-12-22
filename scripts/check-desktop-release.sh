@@ -18,6 +18,12 @@ readonly INSTALLED_APP="$HOME/Applications/LibFuturo Desktop.app"
 readonly INSTALLED_BIN="$INSTALLED_APP/Contents/MacOS/LibFuturo Desktop"
 readonly RECEIPT_DIR="$ROOT_DIR/.local/phase30"
 readonly BUNDLE_ID="org.libfuturo.desktop"
+# The version-change proof reads the save play-a wrote. play owns this explicit
+# profile under $TMPDIR and leaves it in place; the runner deletes a profile
+# only when it created one (no --profile).
+readonly PLAY_PROFILE="${TMPDIR:-/tmp}/lf-phase30-play-profile"
+readonly VERSION_CHANGE_DIR="$ROOT_DIR/desktop-dist/version-change"
+readonly VERSION_CHANGE_APP="$VERSION_CHANGE_DIR/mac-arm64/LibFuturo Desktop.app"
 
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 note() { printf '%s\n' "$1"; }
@@ -78,12 +84,12 @@ fs.writeFileSync(file, `${JSON.stringify({ schemaVersion: 1, stage: "launch", as
 }
 
 # One build/install path for every stage: verify and stage the pinned payload,
-# build the macOS app with --dir (no DMG, so the loop stays short), install it
-# beside the native player, and smoke the installed copy.
+# write player-identity.json with the package.json version, build the macOS app
+# with --dir (no DMG, so the loop stays short), install it beside the native
+# player, and smoke the installed copy. Reusing package-desktop.sh keeps the
+# identity in step with the bundle after a version-change build.
 build_and_install() {
-  scripts/verify-desktop-payload.sh
-  scripts/stage-desktop-payload.sh --dest .local/desktop-stage/player
-  node node_modules/electron-builder/cli.js --mac --dir
+  scripts/package-desktop.sh --mac --dir
   [[ -d "$APP_BUNDLE" ]] || die "the --dir build did not produce the app bundle"
   scripts/install-desktop-app.sh --app "$APP_BUNDLE"
 }
@@ -196,15 +202,120 @@ cmd_launch() {
 }
 
 cmd_play() {
-  die "the play stage is implemented by Plan 30-02"
+  build_and_install
+  # Recreate the shared profile so a stale save from an earlier run cannot pass.
+  # This explicit path is passed with --profile, so the runner leaves it for the
+  # version-change stage instead of deleting it.
+  rm -rf "$PLAY_PROFILE"
+  mkdir -p "$PLAY_PROFILE" "$RECEIPT_DIR"
+  node scripts/run-desktop-smoke.mjs \
+    --app "$INSTALLED_BIN" \
+    --receipt-dir "$RECEIPT_DIR" \
+    --profile "$PLAY_PROFILE" \
+    --play \
+    --skip-install
+  note "ok play .local/phase30/play-a.json .local/phase30/play-b.json"
+}
+
+installed_version() {
+  /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
+    "$INSTALLED_APP/Contents/Info.plist" 2>/dev/null || printf 'absent'
 }
 
 cmd_version_change() {
-  die "the version-change stage is implemented by Plan 30-02"
+  [[ -d "$PLAY_PROFILE/LibFuturo Desktop" ]] \
+    || die "run the play stage first: the shared profile is missing"
+  [[ -d "$INSTALLED_APP" ]] || die "the installed app is missing: $INSTALLED_APP"
+  local installed
+  installed="$(installed_version)"
+  [[ "$installed" == "0.1.0" ]] \
+    || die "the installed app is $installed, expected 0.1.0; run the play stage first"
+
+  # Build 0.1.1 beside the release candidate. --app-version writes the identity
+  # with the effective version, so the app cannot report 0.1.0 from a stale file
+  # (Pitfall 6). The payload stays 0.6.1.
+  scripts/package-desktop.sh --mac --dir --app-version 0.1.1 --output desktop-dist/version-change
+  [[ -d "$VERSION_CHANGE_APP" ]] || die "the 0.1.1 --dir build is missing"
+
+  local plist_version asar_version identity_app module_version
+  plist_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
+    "$VERSION_CHANGE_APP/Contents/Info.plist")"
+  [[ "$plist_version" == "0.1.1" ]] || die "Info.plist says $plist_version, expected 0.1.1"
+  asar_version="$(node -e '
+const asar = require("@electron/asar");
+const body = JSON.parse(asar.extractFile(process.argv[1], "package.json").toString("utf8"));
+process.stdout.write(String(body.version));
+' "$VERSION_CHANGE_APP/Contents/Resources/app.asar")"
+  [[ "$asar_version" == "0.1.1" ]] || die "the asar package.json says $asar_version, expected 0.1.1"
+  identity_app="$(node -e 'process.stdout.write(String(require(process.argv[1]).appVersion))' \
+    "$VERSION_CHANGE_APP/Contents/Resources/player-identity.json")"
+  module_version="$(node -e 'process.stdout.write(String(require(process.argv[1]).moduleVersion))' \
+    "$VERSION_CHANGE_APP/Contents/Resources/player-identity.json")"
+  [[ "$identity_app" == "0.1.1" ]] \
+    || die "player-identity.json appVersion says $identity_app, expected 0.1.1"
+  [[ "$module_version" == "0.6.1" ]] \
+    || die "player-identity.json moduleVersion says $module_version, expected 0.6.1"
+
+  # Install 0.1.1 over 0.1.0 and prove the save written by 0.1.0 is restored on
+  # the same profile. The runner reads play-a.json from the receipt directory to
+  # carry the expected revision into play-version.
+  scripts/install-desktop-app.sh --app "$VERSION_CHANGE_APP"
+  node scripts/run-desktop-smoke.mjs \
+    --app "$INSTALLED_BIN" \
+    --receipt-dir "$RECEIPT_DIR" \
+    --profile "$PLAY_PROFILE" \
+    --stage play-version \
+    --skip-install
+
+  # Leave the installed state matching the release.
+  [[ -d "$APP_BUNDLE" ]] || die "the 0.1.0 --dir build is missing; run the play stage first"
+  scripts/install-desktop-app.sh --app "$APP_BUNDLE"
+  note "ok version-change .local/phase30/play-version.json (0.1.0 reinstalled)"
 }
 
 cmd_quarantine() {
-  die "the quarantine stage is implemented by Plan 30-02"
+  [[ -d "$APP_BUNDLE" ]] || die "no built app to quarantine; run the play stage first"
+  TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/lf-quarantine.XXXXXX")"
+  local copy="$TMP_ROOT/LibFuturo Desktop.app"
+  ditto "$APP_BUNDLE" "$copy"
+  # Mark the copy as downloaded from the internet. Gatekeeper must class it
+  # rejected while the ad-hoc signature still verifies, so "damaged" and
+  # "rejected" stay distinguishable.
+  xattr -w com.apple.quarantine "0083;00000000;Safari;" "$copy"
+  xattr -r -w com.apple.quarantine "0083;00000000;Safari;" "$copy" 2>/dev/null || true
+
+  local spctl_out spctl_code codesign_code
+  set +e
+  spctl_out="$(spctl --assess --type execute --verbose=4 "$copy" 2>&1)"
+  spctl_code=$?
+  codesign --verify --deep --strict "$copy" >/dev/null 2>&1
+  codesign_code=$?
+  set -e
+
+  mkdir -p "$RECEIPT_DIR"
+  node -e '
+const { quarantineVerdict } = require("./electron/play-smoke.cjs");
+const fs = require("node:fs");
+const [file, spctlCode, spctlOut, codesignCode] = process.argv.slice(1);
+const verdict = quarantineVerdict({
+  spctlCode: Number(spctlCode),
+  spctlOutput: spctlOut,
+  codesignCode: Number(codesignCode),
+});
+const assertions = [
+  ["spctl-rejected", verdict.spctlRejected],
+  ["codesign-verifies", verdict.codesignVerified],
+].map(([id, value]) => ({
+  id, status: value ? "pass" : "fail", expected: true, observed: value,
+}));
+const summary = {
+  pass: assertions.filter(assertion => assertion.status === "pass").length,
+  fail: assertions.filter(assertion => assertion.status === "fail").length,
+};
+fs.writeFileSync(file, `${JSON.stringify({ schemaVersion: 1, stage: "quarantine", assertions, summary }, null, 2)}\n`);
+if (!verdict.ok) process.exit(1);
+' "$RECEIPT_DIR/quarantine.json" "$spctl_code" "$spctl_out" "$codesign_code"
+  note "ok quarantine .local/phase30/quarantine.json"
 }
 
 main() {
@@ -217,6 +328,9 @@ main() {
     all)
       cmd_boot
       cmd_launch
+      cmd_play
+      cmd_version_change
+      cmd_quarantine
       ;;
     *)
       usage
