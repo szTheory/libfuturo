@@ -262,9 +262,12 @@ function probeSingleInstance() {
 // Run when this file is the app entry. Neither check alone is sufficient: a
 // packaged asar main has `module.parent` set (measured: boot silently skipped),
 // while a dev launch via the Electron binary has `require.main` elsewhere. The
-// union covers both, and the gate harness (which requires this module and calls
-// run() itself) satisfies neither, so it never double-runs.
-const isAppEntry = !module.parent || require.main === module;
+// packaged case is keyed on require.main === module; the !module.parent
+// fallback is gated on !app.isPackaged so a future loader that nulls
+// module.parent inside a packaged app cannot auto-run this module. The gate
+// harness (which requires this module and calls run() itself) satisfies
+// neither predicate, so it never double-runs.
+const isAppEntry = require.main === module || (!app.isPackaged && !module.parent);
 if (isAppEntry) {
   run().catch(error => {
     process.stderr.write(`Unable to start LibFuturo Desktop: ${error?.message ?? error}\n`);

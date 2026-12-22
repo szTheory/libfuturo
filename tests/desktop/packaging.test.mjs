@@ -146,6 +146,11 @@ test("electron/ never disables the sandbox or web security", () => {
   }
 });
 
+test("the app entry guard prefers require.main and gates the fallback", () => {
+  const source = fs.readFileSync(path.join(ELECTRON_DIR, "main.cjs"), "utf8");
+  assert.match(source, /require\.main === module \|\| \(!app\.isPackaged && !module\.parent\)/);
+});
+
 test("the committed icon is a 1024x1024 PNG", () => {
   const buffer = fs.readFileSync(path.join(REPO_ROOT, "desktop-resources/icon.png"));
   assert.deepEqual(readPngSize(buffer), { width: 1024, height: 1024 });
