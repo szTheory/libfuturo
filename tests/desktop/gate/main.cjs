@@ -27,6 +27,7 @@ const {
   attachLifecycle,
   attachWindowAllClosed,
 } = require("../../../electron/lifecycle.cjs");
+const { attachDownloads } = require("../../../electron/downloads.cjs");
 
 const STAGE = process.env.LIBFUTURO_GATE_STAGE || "capabilities";
 const RECEIPT_PATH =
@@ -1204,6 +1205,9 @@ async function runLifecycleStage() {
   const secondStep = await runCloseStep({ label: "P4", fixture: FIXTURE, closeCalls: 2 });
   const noGameStep = await runCloseStep({ label: "P5", fixture: "", closeCalls: 1 });
 
+  // --- WIN-09 export steps -------------------------------------------------
+  const exportStep = await runExportStep();
+
   return {
     ...baseReceipt(),
     lifecycle: {
@@ -1274,6 +1278,7 @@ async function runLifecycleStage() {
         held: noGameStep.closeCount > 1 || noGameStep.pagehideCount > 0,
         closed: noGameStep.closed,
       },
+      export: exportStep,
     },
   };
 }
@@ -1386,6 +1391,173 @@ async function runCloseStep({ label, fixture = "", closeCalls = 1 }) {
     }
     recorder.dispose();
   }
+}
+
+// --- WIN-09 export steps --------------------------------------------------
+// The page's own export builds a blob and clicks an <a download>. The gate
+// installs the production download handler with an injected save path so the
+// native dialog never blocks a hidden run, then records every download from the
+// session: the page export, an exact 64-byte synthetic blob and a cancel.
+
+function filenameSafe(value) {
+  return typeof value === "string" && value.endsWith(".sav") && value.length > 4 && !/[\\/]/.test(value);
+}
+
+async function runExportStep() {
+  const exportDir = path.join(process.cwd(), ".local", "phase27", "export");
+  fs.rmSync(exportDir, { recursive: true, force: true });
+  fs.mkdirSync(exportDir, { recursive: true });
+
+  const downloads = [];
+  let chosenPath = path.join(exportDir, "page.sav");
+  const chooseSavePath = () => chosenPath;
+  const refs = { disposeDownloads: null, disposeRecorder: null };
+
+  const p6 = await createGateWindow({
+    show: false,
+    label: "P6",
+    beforeLoad: win => {
+      refs.disposeDownloads = attachDownloads(session.defaultSession, {
+        win,
+        chooseSavePath,
+        dialog: { showSaveDialogSync: () => null },
+      });
+      const recorder = (event, item, webContents) => {
+        if (webContents !== win.webContents) return;
+        const entry = {
+          initiatorOrigin: item.getInitiatorOrigin(),
+          filename: item.getFilename(),
+          mime: item.getMimeType(),
+          totalBytes: item.getTotalBytes(),
+          doneStates: [],
+        };
+        item.on("done", (_event, state) => entry.doneStates.push(state));
+        downloads.push(entry);
+      };
+      session.defaultSession.on("will-download", recorder);
+      refs.disposeRecorder = () => session.defaultSession.removeListener("will-download", recorder);
+    },
+  });
+
+  const contents = p6.win.webContents;
+  await waitFor(
+    contents,
+    `document.documentElement.dataset.player === "ready" ? true : null`,
+    30000,
+    "P6 player boot",
+  );
+  await injectFixture(contents, FIXTURE);
+  await waitFor(
+    contents,
+    `(() => {
+      const button = document.querySelector("#export");
+      return button && !button.disabled ? true : null;
+    })()`,
+    30000,
+    "P6 export enabled",
+  );
+
+  // L3-Export-page: the real page export.
+  await contents.executeJavaScript(`document.querySelector("#export").click()`);
+  await pollCondition(() => downloads[0]?.doneStates.includes("completed"), 15000);
+  const pageDownload = downloads[0] ?? null;
+  const pagePath = path.join(exportDir, "page.sav");
+  const pageBytes = fs.existsSync(pagePath) ? fs.statSync(pagePath).size : 0;
+  const originAfterPage = await contents.executeJavaScript("location.origin");
+
+  // L3-Export-sync: a known 64-byte blob, compared byte for byte.
+  chosenPath = path.join(exportDir, "probe-save.sav");
+  const probeBytes = Buffer.from(Array.from({ length: 64 }, (_value, index) => index));
+  await contents.executeJavaScript(`(() => {
+    const bytes = new Uint8Array(64);
+    for (let index = 0; index < 64; index += 1) bytes[index] = index;
+    const blob = new Blob([bytes], { type: "application/octet-stream" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "probe-save.sav";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+  })()`);
+  await pollCondition(() => downloads[1]?.doneStates.includes("completed"), 15000);
+  const syncDownload = downloads[1] ?? null;
+  const probePath = path.join(exportDir, "probe-save.sav");
+  const probeWritten = fs.existsSync(probePath) ? fs.readFileSync(probePath) : Buffer.alloc(0);
+  const originAfterSync = await contents.executeJavaScript("location.origin");
+
+  // L3-Export-cancel: a null chosen path cancels and writes nothing. The cancel
+  // path fires done twice with "cancelled"; the assertion tolerates the count.
+  chosenPath = null;
+  await contents.executeJavaScript(`(() => {
+    const blob = new Blob([new Uint8Array(8)], { type: "application/octet-stream" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "cancelled-save.sav";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
+  })()`);
+  await pollCondition(() => downloads[2]?.doneStates.includes("cancelled"), 15000);
+  const cancelDownload = downloads[2] ?? null;
+  const cancelFileAbsent = !fs.existsSync(path.join(exportDir, "cancelled-save.sav"));
+  const originAfterCancel = await contents.executeJavaScript("location.origin");
+
+  // L3-Import-untouched: the page's import path is present and no shell import
+  // channel was registered.
+  const importState = await contents.executeJavaScript(`({
+    importFile: Boolean(document.querySelector("#import-file")),
+    importButton: Boolean(document.querySelector("#import")),
+  })`);
+  const lfImportListeners = ipcMain.listenerCount("lf:import");
+
+  if (refs.disposeRecorder) refs.disposeRecorder();
+  if (refs.disposeDownloads) refs.disposeDownloads();
+  p6.destroy();
+
+  return {
+    page: {
+      initiatorOrigin: pageDownload?.initiatorOrigin ?? null,
+      filename: pageDownload?.filename ?? null,
+      filenameSafe: filenameSafe(pageDownload?.filename),
+      mime: pageDownload?.mime ?? null,
+      totalBytes: pageDownload?.totalBytes ?? null,
+      state: pageDownload?.doneStates.includes("completed")
+        ? "completed"
+        : (pageDownload?.doneStates.at(-1) ?? null),
+      fileNonEmpty: pageBytes > 0,
+      originAfter: originAfterPage,
+    },
+    sync: {
+      initiatorOrigin: syncDownload?.initiatorOrigin ?? null,
+      filename: syncDownload?.filename ?? null,
+      mime: syncDownload?.mime ?? null,
+      totalBytes: syncDownload?.totalBytes ?? null,
+      state: syncDownload?.doneStates.includes("completed")
+        ? "completed"
+        : (syncDownload?.doneStates.at(-1) ?? null),
+      bytesMatch: probeWritten.equals(probeBytes),
+      originAfter: originAfterSync,
+    },
+    cancel: {
+      state: cancelDownload?.doneStates.includes("cancelled")
+        ? "cancelled"
+        : (cancelDownload?.doneStates.at(-1) ?? null),
+      doneStates: cancelDownload?.doneStates ?? null,
+      fileAbsent: cancelFileAbsent,
+      originAfter: originAfterCancel,
+    },
+    importUntouched: {
+      importFile: importState.importFile,
+      importButton: importState.importButton,
+      lfImportListeners,
+    },
+  };
 }
 
 // --- quit stage -----------------------------------------------------------

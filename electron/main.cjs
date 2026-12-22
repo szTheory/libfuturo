@@ -10,6 +10,7 @@ const { installMenu, createFullscreenItem, buildHelpItems } = require("./menu.cj
 const { attachFullscreen } = require("./fullscreen.cjs");
 const { installAbout } = require("./about.cjs");
 const { createNoticesOpener } = require("./notices.cjs");
+const { attachDownloads } = require("./downloads.cjs");
 const {
   createGameLoadedTracker,
   attachLifecycle,
@@ -78,6 +79,10 @@ function run() {
       return openGateWindow();
     }
     const { win } = createMainWindow();
+    // Export durability: the page's blob download is routed through a native
+    // save dialog. The handler must exist before the page can export, so it is
+    // installed after the window and before the first load.
+    attachDownloads(session.defaultSession, { win });
     // Quit durability: the preload reports a loaded game from #status, the
     // close hold flushes through a real pagehide, and window-all-closed quits.
     // The notices window keeps the app alive because that event fires only

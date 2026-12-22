@@ -677,6 +677,7 @@ export function evaluateLifecycleReceipt({
   const closeHold = lifecycle?.closeHold ?? {};
   const closeSecond = lifecycle?.closeSecond ?? {};
   const closeNoGame = lifecycle?.closeNoGame ?? {};
+  const exportStep = lifecycle?.export ?? {};
   const quitPath = quit?.quit ?? {};
   const holdInRange = value => Number.isFinite(value) && value >= 600 && value <= 800;
   const options = about.options ?? {};
@@ -812,6 +813,62 @@ export function evaluateLifecycleReceipt({
         closeCount: closeNoGame.closeCount ?? null,
         pagehideCount: closeNoGame.pagehideCount ?? null,
         held: closeNoGame.held ?? null,
+      },
+    ),
+    makeAssertion(
+      "export-page",
+      {
+        initiatorOrigin: "app://libfuturo",
+        filenameSafe: true,
+        state: "completed",
+        fileNonEmpty: true,
+        originAfter: "app://libfuturo",
+      },
+      {
+        initiatorOrigin: exportStep.page?.initiatorOrigin ?? null,
+        filenameSafe: exportStep.page?.filenameSafe ?? null,
+        state: exportStep.page?.state ?? null,
+        fileNonEmpty: exportStep.page?.fileNonEmpty ?? null,
+        originAfter: exportStep.page?.originAfter ?? null,
+      },
+    ),
+    makeAssertion(
+      "export-sync",
+      {
+        initiatorOrigin: "app://libfuturo",
+        filename: "probe-save.sav",
+        mime: "application/octet-stream",
+        totalBytes: 64,
+        state: "completed",
+        bytesMatch: true,
+        originAfter: "app://libfuturo",
+      },
+      {
+        initiatorOrigin: exportStep.sync?.initiatorOrigin ?? null,
+        filename: exportStep.sync?.filename ?? null,
+        mime: exportStep.sync?.mime ?? null,
+        totalBytes: exportStep.sync?.totalBytes ?? null,
+        state: exportStep.sync?.state ?? null,
+        bytesMatch: exportStep.sync?.bytesMatch ?? null,
+        originAfter: exportStep.sync?.originAfter ?? null,
+      },
+    ),
+    makeAssertion(
+      "export-cancel",
+      { state: "cancelled", fileAbsent: true, originAfter: "app://libfuturo" },
+      {
+        state: exportStep.cancel?.state ?? null,
+        fileAbsent: exportStep.cancel?.fileAbsent ?? null,
+        originAfter: exportStep.cancel?.originAfter ?? null,
+      },
+    ),
+    makeAssertion(
+      "import-untouched",
+      { importFile: true, importButton: true, lfImportListeners: 0 },
+      {
+        importFile: exportStep.importUntouched?.importFile ?? null,
+        importButton: exportStep.importUntouched?.importButton ?? null,
+        lfImportListeners: exportStep.importUntouched?.lfImportListeners ?? null,
       },
     ),
     makeAssertion(

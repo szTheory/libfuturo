@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: Apache-2.0
+"use strict";
+
+// Native save export (WIN-09). The page's own export builds a blob and clicks an
+// <a download>; the shell only chooses the destination. The handler validates
+// the window and the initiator origin, asks a synchronous native save dialog,
+// and sets the path inside will-download. A cancel prevents the download and
+// writes nothing; the renderer never navigates and the page's #import-file input
+// is untouched.
+
+const DEFAULT_NAME = "libfuturo-save.sav";
+const APP_ORIGIN = "app://libfuturo";
+const SAVE_EXTENSION = ".sav";
+const MAX_STEM = 120;
+
+/**
+ * Never let the page-supplied download name reach defaultPath as a path: take
+ * the basename, strip control characters, trim, cap the stem at MAX_STEM and
+ * force a .sav name. A value that sanitizes to nothing falls back to the
+ * constant. The final path is always the native dialog's choice.
+ */
+function sanitizeDefaultName(value) {
+  const base = String(value ?? "").split(/[\\/]/).pop() ?? "";
+  const withoutControl = base.replace(/[\u0000-\u001f\u007f]/g, "").trim();
+  const stem = withoutControl.replace(/\.[^.]*$/, "").slice(0, MAX_STEM);
+  return stem ? `${stem}${SAVE_EXTENSION}` : DEFAULT_NAME;
+}
+
+/**
+ * Ask for a path with the synchronous native dialog. It returns a path string on
+ * success and an empty string on cancel; `|| null` normalizes cancel. The async
+ * dialog plus setSavePath after the await sets the path but writes no file
+ * (measured), so the synchronous form is the one used here.
+ */
+function defaultChooseSavePath({ dialog, win, item }) {
+  const filePath = dialog.showSaveDialogSync(win, {
+    title: "Export save",
+    defaultPath: sanitizeDefaultName(item.getFilename()),
+    filters: [{ name: "Save files", extensions: ["sav"] }],
+  }) || null;
+  return filePath;
+}
+
+/**
+ * Register one will-download handler on the session. It ignores a download from
+ * any other webContents, cancels a non-app initiator, asks chooseSavePath for a
+ * path and cancels when none is chosen, otherwise sets the path synchronously.
+ * Returns a disposer that removes exactly this handler.
+ */
+function attachDownloads(
+  ses,
+  { win, dialog = require("electron").dialog, chooseSavePath = defaultChooseSavePath } = {},
+) {
+  const handler = (event, item, webContents) => {
+    if (webContents !== win.webContents) return;
+    if (item.getInitiatorOrigin() !== APP_ORIGIN) {
+      event.preventDefault();
+      return;
+    }
+    const filePath = chooseSavePath({ dialog, win, item });
+    if (!filePath) {
+      event.preventDefault();
+      return;
+    }
+    item.setSavePath(filePath);
+  };
+  ses.on("will-download", handler);
+  return () => ses.removeListener("will-download", handler);
+}
+
+module.exports = {
+  APP_ORIGIN,
+  DEFAULT_NAME,
+  sanitizeDefaultName,
+  defaultChooseSavePath,
+  attachDownloads,
+};
