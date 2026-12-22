@@ -10,7 +10,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT_DIR
 readonly ELECTRON_DIR="$ROOT_DIR/electron"
-readonly FORBIDDEN='webSecurity[[:space:]]*:[[:space:]]*false|bypassCSP|loadFile\(|loadURL\(["'"'"']file:|--allow-file-access-from-files|file://|createServer|\.listen\(|globalShortcut|electron-updater|autoUpdater'
+readonly FORBIDDEN='webSecurity[[:space:]]*:[[:space:]]*false|bypassCSP|loadFile\(|loadURL\(["'"'"']file:|--allow-file-access-from-files|file://|createServer|\.listen\(|globalShortcut|electron-updater|autoUpdater|addRecentDocument'
 
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 

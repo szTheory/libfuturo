@@ -64,6 +64,27 @@ function electronModules() {
     .sort();
 }
 
+// Static source claims that belong in the same open receipt as the runtime
+// claims. Plain fs only: the harness stays Node-only and never imports the
+// production modules it inspects.
+//
+// preloadHasWorkerSignal matches a real dataset.worker property access, not the
+// prose literal: the preload's explanatory comment names the deadlock on
+// purpose, and a naive substring search would flag the documentation instead of
+// a regression.
+function readOpenSources() {
+  const read = name => fs.readFileSync(path.join(REPO_ROOT, "electron", name), "utf8");
+  const intake = read("intake.cjs");
+  const preload = read("preload.cjs");
+  const main = read("main.cjs");
+  return {
+    intakeHasElectronImport: /require\(\s*["']electron["']\s*\)/.test(intake),
+    preloadHasWorkerSignal: /\.\s*dataset\s*\??\.\s*worker\b/.test(preload),
+    mainHasGlobalShortcut: /globalShortcut/.test(main),
+    mainHasRecentDocument: /addRecentDocument/.test(main),
+  };
+}
+
 function copyTree(source, destination) {
   execFileSync("ditto", [source, destination], { stdio: "inherit" });
 }
@@ -446,6 +467,7 @@ export async function runOpenSuite({ payloadDir = PAYLOAD_DIR, binary = null } =
   const observed = readLaunchReceipt(OPEN_RECEIPT);
   const receipt = evaluateOpenReceipt({
     open: observed.open,
+    sources: readOpenSources(),
     electron: observed.electron,
     userData: observed.userData,
     sessionData: observed.sessionData,

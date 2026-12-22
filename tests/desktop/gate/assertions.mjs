@@ -712,6 +712,74 @@ export function evaluateWindowReceipt({
   };
 }
 
+// Intake rejection rows (OPEN-06). Each row must report its reason enum and the
+// matching reason copy, change no title, inject nothing and leave the current
+// game advancing. A directory, device or oversized file whose supported
+// extension should reach not-file/too-large must fail if it reports unsupported.
+const INTAKE_COPY = Object.freeze({
+  "not-file": "That is not a game file. Choose a file, not a folder or device.",
+  "too-large": "That game file is too large to open (over 64 MiB).",
+  unsupported: "That file type is not a game file. Choose a .nes, .a78 or .bin file.",
+});
+
+function rejectionAssertions(rejects) {
+  const rows = rejects?.rows ?? {};
+  const observed = key => rows[key] ?? {};
+  const ringIncreased = row => Number.isInteger(row.ringBefore) &&
+    Number.isInteger(row.ringAfter) &&
+    row.ringAfter > row.ringBefore;
+  const rejectAssertion = (id, key, expectedReason) => {
+    const row = observed(key);
+    return makeAssertion(
+      id,
+      {
+        reason: expectedReason,
+        copy: INTAKE_COPY[expectedReason],
+        titleUnchanged: true,
+        injections: 0,
+        ringIncreased: true,
+      },
+      {
+        reason: row.reason ?? null,
+        copy: row.status ?? null,
+        titleUnchanged: row.titleUnchanged ?? null,
+        injections: row.injections ?? null,
+        ringIncreased: ringIncreased(row),
+      },
+    );
+  };
+  const keys = ["directory", "device", "tooLarge", "unsupported"];
+  return [
+    rejectAssertion("intake-reject-directory", "directory", "not-file"),
+    rejectAssertion("intake-reject-device", "device", "not-file"),
+    rejectAssertion("intake-reject-too-large", "tooLarge", "too-large"),
+    rejectAssertion("intake-reject-unsupported", "unsupported", "unsupported"),
+    makeAssertion(
+      "intake-no-native-dialog",
+      { showMessageBox: 0, showErrorBox: 0 },
+      {
+        showMessageBox: rejects?.nativeDialogs?.showMessageBox ?? null,
+        showErrorBox: rejects?.nativeDialogs?.showErrorBox ?? null,
+      },
+    ),
+    makeAssertion(
+      "intake-game-untouched",
+      {
+        titleUnchanged: { directory: true, device: true, tooLarge: true, unsupported: true },
+        ringIncreased: { directory: true, device: true, tooLarge: true, unsupported: true },
+      },
+      {
+        titleUnchanged: Object.fromEntries(
+          keys.map(key => [key, observed(key).titleUnchanged ?? null]),
+        ),
+        ringIncreased: Object.fromEntries(
+          keys.map(key => [key, ringIncreased(observed(key))]),
+        ),
+      },
+    ),
+  ];
+}
+
 /**
  * Evaluate the hidden open receipt (OPEN-01): the built File submenu, the stub
  * dialog options, the page's own load through the injected File, and the empty
@@ -929,6 +997,62 @@ export function evaluateOpenReceipt({
       "drop-unsupported",
       { copy: "That file type is not a game file. Choose a .nes, .a78 or .bin file." },
       { copy: observed.drag?.unsupported?.copy ?? null },
+    ),
+    // Rejections on real filesystem objects, rapid last-wins and path privacy
+    // (OPEN-06 and success criteria 1, 4 and 5). The static source claims are
+    // folded into the same receipt so the runtime and static facts fail together.
+    ...rejectionAssertions(observed.rejects),
+    makeAssertion(
+      "intake-last-wins",
+      {
+        title: "LibFuturo Atari 7800 Player",
+        windowCount: 1,
+        origin: "app://libfuturo",
+      },
+      {
+        title: observed.lastWins?.title ?? null,
+        windowCount: observed.lastWins?.windowCount ?? null,
+        origin: observed.lastWins?.origin ?? null,
+      },
+    ),
+    makeAssertion(
+      "path-privacy",
+      {
+        bodyClean: true,
+        titleClean: true,
+        windowTitleClean: true,
+        payloadKeys: ["name", "bytes"],
+        injectedName: fixtureBase,
+      },
+      (() => {
+        const privacy = observed.privacy ?? {};
+        const dir = typeof privacy.fixtureDir === "string" ? privacy.fixtureDir : null;
+        const full = typeof privacy.fullPath === "string" ? privacy.fullPath : null;
+        const leaks = value => dir !== null && full !== null &&
+          (value.includes(dir) || value.includes(full));
+        return {
+          bodyClean: typeof privacy.body === "string" && !leaks(privacy.body),
+          titleClean: typeof privacy.documentTitle === "string" && !leaks(privacy.documentTitle),
+          windowTitleClean: typeof privacy.windowTitle === "string" && !leaks(privacy.windowTitle),
+          payloadKeys: privacy.payloadKeys ?? null,
+          injectedName: privacy.payloadName ?? null,
+        };
+      })(),
+    ),
+    makeAssertion(
+      "sources",
+      {
+        intakeHasElectronImport: false,
+        preloadHasWorkerSignal: false,
+        mainHasGlobalShortcut: false,
+        mainHasRecentDocument: false,
+      },
+      {
+        intakeHasElectronImport: sources?.intakeHasElectronImport ?? null,
+        preloadHasWorkerSignal: sources?.preloadHasWorkerSignal ?? null,
+        mainHasGlobalShortcut: sources?.mainHasGlobalShortcut ?? null,
+        mainHasRecentDocument: sources?.mainHasRecentDocument ?? null,
+      },
     ),
     makeAssertion("open-recent-documents", [], observed.recentDocuments ?? null),
   ];

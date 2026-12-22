@@ -1157,10 +1157,19 @@ async function runOpenStage() {
     dialogCalls.push({ win: target, options });
     return dialogResult;
   };
+  // Record the intake's return value for the dialog path so a rejection's
+  // reason enum can be asserted from the receipt, not only inferred from copy.
+  let lastIntakeResult = null;
   const openGame = () => openGameDialog({
     win: gateWin,
     showOpenDialog,
-    openPath: target => intake.openPath(target),
+    openPath: target => {
+      const result = intake.openPath(target);
+      Promise.resolve(result).then(value => {
+        lastIntakeResult = value;
+      }).catch(() => {});
+      return result;
+    },
   });
 
   const gate = await createGateWindow({
@@ -1182,6 +1191,9 @@ async function runOpenStage() {
       const payload = args[0] ?? {};
       gamePayloads.push({
         keys: Object.keys(payload).sort(),
+        // Insertion order is the wire order; the privacy check asserts it is
+        // exactly ["name", "bytes"].
+        rawKeys: Object.keys(payload),
         name: payload.name ?? null,
         byteLength: payload.bytes?.length ?? payload.bytes?.byteLength ?? null,
       });
@@ -1480,6 +1492,118 @@ async function runOpenStage() {
     unsupported: { copy: unsupportedStatus },
   };
 
+  // --- intake rejections on real filesystem objects (OPEN-06) --------------
+  // Each target carries a supported extension except the .txt row, so the
+  // directory, device and oversized rows reach not-file/not-file/too-large
+  // instead of being short-circuited as unsupported. Every row must leave the
+  // current game advancing, change no title, inject nothing and open no native
+  // dialog. The native-dialog stubs stay installed for the whole stage.
+  const NOT_FILE_COPY = "That is not a game file. Choose a file, not a folder or device.";
+  const TOO_LARGE_COPY = "That game file is too large to open (over 64 MiB).";
+  const UNSUPPORTED_COPY = "That file type is not a game file. Choose a .nes, .a78 or .bin file.";
+
+  const rejectsRoot = path.join(process.cwd(), ".local", "phase28", "rejects");
+  fs.rmSync(rejectsRoot, { recursive: true, force: true });
+  fs.mkdirSync(rejectsRoot, { recursive: true });
+  const dirTarget = path.join(rejectsRoot, "dir.nes");
+  fs.mkdirSync(dirTarget, { recursive: true });
+  const zeroTarget = path.join(rejectsRoot, "zero.nes");
+  if (process.platform !== "win32") fs.symlinkSync("/dev/zero", zeroTarget);
+  const hugeTarget = path.join(rejectsRoot, "huge.nes");
+  fs.writeFileSync(hugeTarget, "");
+  fs.truncateSync(hugeTarget, 67108865);
+  const txtTarget = path.join(rejectsRoot, "notes.txt");
+  fs.writeFileSync(txtTarget, "not a game file\n");
+
+  // The first three dialog clicks (initial open, .bin, cancel) own the
+  // open-dialog assertion; the rejection and last-wins clicks are recorded
+  // separately below.
+  const dialogCallsBeforeRejects = dialogCalls.length;
+
+  const readRejectSurface = async () => {
+    const page = await contents.executeJavaScript(`(() => {
+      const status = document.querySelector("#status");
+      const pending = document.querySelector("#pending");
+      return {
+        status: status ? status.textContent : null,
+        documentTitle: document.title,
+        pendingHidden: pending ? pending.hidden : null,
+        ring: window.__ring && Number.isInteger(window.__ring.advances) ? window.__ring.advances : null,
+      };
+    })()`);
+    return { ...page, windowTitle: win.getTitle() };
+  };
+
+  const runRejection = async (target, expectedCopy) => {
+    const before = await readRejectSurface();
+    const sendsBefore = gamePayloads.length;
+    lastIntakeResult = null;
+    dialogResult = { canceled: false, filePaths: [target] };
+    if (typeof item?.click === "function") item.click();
+    await delay(400);
+    // The dwell re-asserts the copy while the page repaints its previous text,
+    // so poll briefly for the exact copy instead of sampling one instant.
+    const statusCopy = await pollForText(contents, expectedCopy, 3000);
+    const after = await readRejectSurface();
+    return {
+      reason: lastIntakeResult?.reason ?? null,
+      status: statusCopy,
+      documentTitle: after.documentTitle,
+      windowTitle: after.windowTitle,
+      titleUnchanged: after.windowTitle === before.windowTitle,
+      injections: gamePayloads.length - sendsBefore,
+      pendingUnchanged: after.pendingHidden === before.pendingHidden,
+      ringBefore: before.ring,
+      ringAfter: after.ring,
+    };
+  };
+
+  const rejectRows = {
+    directory: await runRejection(dirTarget, NOT_FILE_COPY),
+    device: process.platform === "win32"
+      ? { skipped: true }
+      : await runRejection(zeroTarget, NOT_FILE_COPY),
+    tooLarge: await runRejection(hugeTarget, TOO_LARGE_COPY),
+    unsupported: await runRejection(txtTarget, UNSUPPORTED_COPY),
+  };
+  const nativeDialogsObserved = {
+    showMessageBox: nativeDialogs.filter(name => name === "showMessageBox").length,
+    showErrorBox: nativeDialogs.filter(name => name === "showErrorBox").length,
+  };
+
+  // --- rapid opens are last-wins (success criterion 5) --------------------
+  // Two clicks with no wait: the intake generation counter discards the older
+  // read, so the final state is the Atari 7800 file with one window.
+  const a78Input = process.env.LIBFUTURO_GATE_FIXTURE_A78 ||
+    (FIXTURE ? path.join(path.dirname(FIXTURE), "input.a78") : "");
+  dialogResult = { canceled: false, filePaths: [FIXTURE] };
+  if (typeof item?.click === "function") item.click();
+  dialogResult = { canceled: false, filePaths: [a78Input] };
+  if (typeof item?.click === "function") item.click();
+  await waitFor(contents, PLAYING, 30000, "the last-wins playing state");
+  await waitForTitle(win, "LibFuturo Atari 7800 Player", 30000);
+  const lastWins = {
+    title: win.getTitle(),
+    status: await contents.executeJavaScript(`document.querySelector("#status")?.textContent ?? null`),
+    windowCount: BrowserWindow.getAllWindows().length,
+    origin: await contents.executeJavaScript("location.origin"),
+  };
+
+  // --- path privacy at the shipped consumer boundary ----------------------
+  // The first accepted payload is the fixture; only its basename may appear in
+  // any rendered surface, and its keys are exactly name and bytes.
+  const firstAccepted = gamePayloads[0] ?? {};
+  const privacy = {
+    body: await contents.executeJavaScript("document.body.innerText"),
+    documentTitle: await contents.executeJavaScript("document.title"),
+    windowTitle: win.getTitle(),
+    fixtureDir: FIXTURE ? path.dirname(FIXTURE) : null,
+    fullPath: FIXTURE || null,
+    fixtureBase: FIXTURE ? path.basename(FIXTURE) : null,
+    payloadKeys: firstAccepted.rawKeys ?? null,
+    payloadName: firstAccepted.name ?? null,
+  };
+
   dialog.showMessageBox = originalShowMessageBox;
   dialog.showErrorBox = originalShowErrorBox;
   gate.destroy();
@@ -1488,7 +1612,10 @@ async function runOpenStage() {
     ...baseReceipt(),
     open: {
       menu: { topLevel },
-      dialogCalls: dialogCalls.map(call => call.options),
+      // The first three clicks own the open-dialog assertion; the rejection and
+      // last-wins clicks are counted separately so that assertion stays focused.
+      dialogCalls: dialogCalls.slice(0, dialogCallsBeforeRejects).map(call => call.options),
+      dialogCallTotal: dialogCalls.length,
       fixtureBase: FIXTURE ? path.basename(FIXTURE) : null,
       fixtureDir: FIXTURE ? path.dirname(FIXTURE) : null,
       payloads: gamePayloads,
@@ -1502,6 +1629,9 @@ async function runOpenStage() {
       cancel: cancelStep,
       dwell: dwellStep,
       drag: dragStep,
+      rejects: { rows: rejectRows, nativeDialogs: nativeDialogsObserved },
+      lastWins,
+      privacy,
     },
   };
 }
