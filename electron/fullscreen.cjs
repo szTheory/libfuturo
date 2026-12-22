@@ -42,8 +42,12 @@ function attachFullscreen(
   { menuItem = null, onState = null, ipc = ipcMain, platform = process.platform } = {},
 ) {
   const sync = () => {
+    // A teardown race (quit while fullscreen, reload during close) must not
+    // throw on a destroyed window or webContents.
+    if (win.isDestroyed()) return;
     const active = win.isFullScreen();
     if (menuItem) menuItem.checked = active;
+    if (win.webContents.isDestroyed()) return;
     win.webContents.send(STATE_CHANNEL, active);
     if (platform !== "darwin") win.setMenuBarVisibility(!active);
     if (typeof onState === "function") onState(active);

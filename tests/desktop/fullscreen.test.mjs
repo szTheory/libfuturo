@@ -36,7 +36,10 @@ function fakeWin() {
   win.setMenuBarVisibility = value => {
     win.menuBarVisibility.push(value);
   };
-  win.isDestroyed = () => false;
+  win.destroyed = false;
+  win.isDestroyed = () => win.destroyed;
+  win.webContents.destroyed = false;
+  win.webContents.isDestroyed = () => win.webContents.destroyed;
   return win;
 }
 
@@ -228,6 +231,33 @@ test("the escape handler exits only this window's main app frame while fullscree
   // App main frame while fullscreen: exit.
   ipc.emit(ESCAPE_CHANNEL, { sender: win.webContents, senderFrame: APP_FRAME });
   assert.deepEqual(win.setFullScreenCalls, [false]);
+});
+
+test("sync does not throw or send on a destroyed webContents", () => {
+  const win = fakeWin();
+  const ipc = fakeIpc();
+  const item = { id: FULLSCREEN_ITEM_ID, type: "checkbox", checked: false };
+  attachFullscreen(win, { menuItem: item, ipc, platform: "win32" });
+
+  win.fullScreen = true;
+  win.webContents.destroyed = true;
+  assert.doesNotThrow(() => win.emit("enter-full-screen"));
+  assert.deepEqual(win.sent, []);
+  assert.deepEqual(win.menuBarVisibility, []);
+  // The menu state is still derived before the send is skipped.
+  assert.equal(item.checked, true);
+});
+
+test("sync returns early on a destroyed window", () => {
+  const win = fakeWin();
+  const ipc = fakeIpc();
+  const item = { id: FULLSCREEN_ITEM_ID, type: "checkbox", checked: false };
+  attachFullscreen(win, { menuItem: item, ipc, platform: "darwin" });
+
+  win.destroyed = true;
+  assert.doesNotThrow(() => win.emit("enter-full-screen"));
+  assert.deepEqual(win.sent, []);
+  assert.equal(item.checked, false);
 });
 
 test("the disposer removes the window, webContents and ipc listeners", () => {
