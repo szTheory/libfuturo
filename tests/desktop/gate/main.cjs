@@ -1369,6 +1369,27 @@ async function runOpenStage() {
     nativeDialogs: nativeDialogs.length - dialogsBeforeDwell,
   };
 
+  // --- two rejections inside one dwell (WR-03) -----------------------------
+  // A second rejection must start a fresh 2.5 s dwell, not inherit the first
+  // rejection's timer. The rejections are 1.2 s apart; the first timer would
+  // fire at ~1.3 s after the second write, so sampling 1.6 s after the second
+  // write catches the regression (copy cleared early) without waiting out the
+  // full second dwell. Then wait past the second dwell and require a restore.
+  const rejectedDirB = path.join(process.cwd(), ".local", "phase28", "rejected-b.nes");
+  fs.mkdirSync(rejectedDirB, { recursive: true });
+  const rapidBefore = await readStatus();
+  await intake.openPath(rejectedDir);
+  await delay(1200);
+  await intake.openPath(rejectedDirB);
+  await delay(1600);
+  const rapidHeld = await readStatus();
+  await delay(1200);
+  const rapidRestored = await readStatus();
+  const rapidDwell = {
+    heldAt1600: rapidHeld?.text === NOT_FILE_COPY,
+    restored: typeof rapidBefore?.text === "string" && rapidRestored?.text === rapidBefore.text,
+  };
+
   // --- drag and drop (OPEN-05) ---------------------------------------------
   // A supported drop shows the CSP-safe overlay, prevents default navigation,
   // reads the bytes and loads through the same injection route.
@@ -1627,7 +1648,7 @@ async function runOpenStage() {
       recentDocuments,
       bin: binStep,
       cancel: cancelStep,
-      dwell: dwellStep,
+      dwell: { ...dwellStep, rapid: rapidDwell },
       drag: dragStep,
       rejects: { rows: rejectRows, nativeDialogs: nativeDialogsObserved },
       lastWins,

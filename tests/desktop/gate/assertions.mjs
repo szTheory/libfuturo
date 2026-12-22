@@ -939,6 +939,17 @@ export function evaluateOpenReceipt({
         nativeDialogs: dwell.nativeDialogs ?? null,
       },
     ),
+    // Two rejections inside one dwell (WR-03): the second gets its own full
+    // dwell (a stale first timer must not clear it early) and the status
+    // restores after it, which also proves the second observer disconnected.
+    makeAssertion(
+      "intake-status-dwell-rapid",
+      { heldAt1600: true, restored: true },
+      {
+        heldAt1600: dwell.rapid?.heldAt1600 ?? null,
+        restored: dwell.rapid?.restored ?? null,
+      },
+    ),
     // Drag and drop (OPEN-05). The overlay copy is static; the drop never
     // navigates and a bounded rejection leaves the current game advancing.
     makeAssertion(

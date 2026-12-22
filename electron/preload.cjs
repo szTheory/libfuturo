@@ -242,6 +242,7 @@ const INTAKE_DWELL_MS = 2500;
 // shell's own text so the Phase 27 close hold does not flip to no-game.
 let intakeStatus = null;
 let stopIntakeStatus = null;
+let intakeStatusSeq = 0;
 
 function showIntakeStatus(reason) {
   const status = document.querySelector("#status");
@@ -249,13 +250,17 @@ function showIntakeStatus(reason) {
   if (!status || !copy) return;
   if (typeof stopIntakeStatus === "function") stopIntakeStatus();
 
+  // A token identifies this status instance. A stale timer from a previous
+  // rejection must not clear a newer one, so stop() checks the token before it
+  // acts and cancels its own timer.
+  const token = ++intakeStatusSeq;
   const previous = {
     text: status.textContent,
     role: status.getAttribute("role"),
     live: status.getAttribute("aria-live"),
     error: status.classList.contains("error"),
   };
-  intakeStatus = { text: copy, previous, until: performance.now() + INTAKE_DWELL_MS };
+  intakeStatus = { text: copy, previous, until: performance.now() + INTAKE_DWELL_MS, token };
   const write = () => {
     status.textContent = copy;
     status.setAttribute("role", "alert");
@@ -265,7 +270,7 @@ function showIntakeStatus(reason) {
   status.setAttribute("aria-live", "off");
 
   const observer = new MutationObserver(() => {
-    if (!intakeStatus) {
+    if (!intakeStatus || intakeStatus.token !== token) {
       observer.disconnect();
       return;
     }
@@ -280,8 +285,10 @@ function showIntakeStatus(reason) {
     if (status.textContent !== intakeStatus.text) write();
   });
 
+  let timer = null;
   const stop = () => {
-    if (!intakeStatus) return;
+    if (!intakeStatus || intakeStatus.token !== token) return;
+    if (timer) clearTimeout(timer);
     const { text, previous: prior } = intakeStatus;
     intakeStatus = null;
     stopIntakeStatus = null;
@@ -300,7 +307,7 @@ function showIntakeStatus(reason) {
 
   stopIntakeStatus = stop;
   observer.observe(status, { childList: true, characterData: true, subtree: true });
-  setTimeout(stop, INTAKE_DWELL_MS);
+  timer = setTimeout(stop, INTAKE_DWELL_MS);
 }
 
 async function injectFile({ name, bytes }) {
