@@ -47,15 +47,19 @@ async function openGateWindow() {
     },
   });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  await window.loadURL(INDEX_URL);
-  const origin = await window.webContents.executeJavaScript("location.origin");
-  const observed = {
-    origin,
-    userData: app.getPath("userData"),
-    sessionData: app.getPath("sessionData"),
-  };
-  window.destroy();
-  return observed;
+  try {
+    await window.loadURL(INDEX_URL);
+    const origin = await window.webContents.executeJavaScript("location.origin");
+    return {
+      origin,
+      userData: app.getPath("userData"),
+      sessionData: app.getPath("sessionData"),
+    };
+  } finally {
+    // Destroy the hidden window even when the load or eval rejects, so a gate
+    // failure never leaves a window alive for the rest of the process (IN-08).
+    window.destroy();
+  }
 }
 
 /**
@@ -143,14 +147,23 @@ function run() {
       // Every stage rides on --smoke so --smoke-profile and the watchdog are
       // inherited. An unknown stage fails closed with a receipt instead of
       // silently running the boot assertions under another name.
-      const stage = flagValue(process.argv, "--stage") ?? "boot";
+      const rawStage = flagValue(process.argv, "--stage");
+      const stage = rawStage ?? "boot";
+      // A --stage flag with a missing or --prefixed value is malformed, not
+      // absent: fail closed with a rejected-stage receipt rather than treating
+      // it as boot (IN-01).
+      const stageMalformed = process.argv.includes("--stage") && rawStage === null;
       const smokeBase = {
         electron: process.versions?.electron ?? null,
         appVersion: app.getVersion(),
         profileMode: smokeProfile ? "override" : "default",
       };
-      if (!SMOKE_STAGES.includes(stage)) {
-        writeRejectedStageReceipt({ receiptPath: smokeReceipt, base: smokeBase, stage });
+      if (stageMalformed || !SMOKE_STAGES.includes(stage)) {
+        writeRejectedStageReceipt({
+          receiptPath: smokeReceipt,
+          base: smokeBase,
+          stage: stageMalformed ? "invalid" : stage,
+        });
         app.exit(1);
         return null;
       }
