@@ -185,6 +185,9 @@ cmd_publish() {
     --notes-file "$NOTES" \
     "$DMG" "$EXE" "$DEB"
   note "ok publish $TAG"
+  # Self-verify against the published body so the post-upload integrity check
+  # cannot be skipped by forgetting a separate --verify invocation (WR-02).
+  cmd_verify
 }
 
 # Verify the release identity and re-hash the served bytes against the digests
@@ -213,7 +216,43 @@ process.stdout.write(String(JSON.parse(fs.readFileSync(0, "utf8")).prerelease ??
     || die "the latest release is $latest_tag, expected $LATEST_BROWSER_TAG"
   [[ "$tag_name" != "$latest_tag" ]] || die "$TAG is marked Latest"
 
-  [[ -f "$NOTES" ]] || die "the notes are missing; run --preflight or --publish first"
+  # Re-hash against the *published* body, not the local notes file: if the body
+  # was edited on GitHub after upload, the check must follow the served text.
+  # The release must also be a real (non-draft) release (WR-02).
+  local body_file="$RELEASE_ROOT/published-notes.md"
+  mkdir -p "$RELEASE_ROOT"
+  node -e '
+const fs = require("node:fs");
+const view = JSON.parse(fs.readFileSync(0, "utf8"));
+if (view.draft !== false) {
+  console.error("the release is still a draft");
+  process.exit(1);
+}
+const body = String(view.body ?? "");
+if (body.length === 0) {
+  console.error("the published release body is empty");
+  process.exit(1);
+}
+fs.writeFileSync(process.argv[1], body.endsWith("\n") ? body : `${body}\n`);
+' "$body_file" <<<"$view" || die "the published release body is missing or still a draft"
+
+  # The tag must still resolve to the commit the notes quote, so a moved tag
+  # cannot pass the post-upload provenance check (WR-03).
+  local notes_head tag_sha
+  notes_head="$(node -e '
+const fs = require("node:fs");
+const text = fs.readFileSync(process.argv[1], "utf8");
+const match = text.match(/at commit `([0-9a-f]{40})`/);
+if (!match) {
+  console.error("the notes quote no head SHA");
+  process.exit(1);
+}
+process.stdout.write(match[1]);
+' "$body_file")" || die "the published notes quote no head SHA"
+  tag_sha="$(gh api "repos/$REPOSITORY/commits/$TAG" --jq .sha)"
+  [[ "$tag_sha" == "$notes_head" ]] \
+    || die "the tag resolves to $tag_sha, but the notes quote $notes_head"
+
   PUBLISHED_DIR="$RELEASE_ROOT/published"
   rm -rf "$PUBLISHED_DIR"
   mkdir -p "$PUBLISHED_DIR"
@@ -243,7 +282,7 @@ for (const digest of digests) {
   }
   process.stdout.write(`ok published ${digest.name} ${measured}\n`);
 }
-' "$NOTES" "$PUBLISHED_DIR" || die "a published asset does not match the notes"
+' "$body_file" "$PUBLISHED_DIR" || die "a published asset does not match the published notes"
 
   note "ok verify $TAG is a pre-release and $LATEST_BROWSER_TAG is still latest"
 }
