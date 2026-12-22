@@ -64,7 +64,10 @@ function createNoticesOpener({
     win.on("closed", () => {
       if (current === win) current = null;
     });
-    win.loadURL(url);
+    win.loadURL(url).catch(() => {
+      // The window already exists; a failed document load is contained here
+      // rather than surfacing as an unhandled rejection in the main process.
+    });
     return win;
   }
 

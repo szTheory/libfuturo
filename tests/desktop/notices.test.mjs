@@ -33,6 +33,7 @@ class FakeWebContents {
 
   loadURL(url) {
     this.loadedUrls.push(url);
+    return FakeWindow.loadRejects ? Promise.reject(FakeWindow.loadRejects) : Promise.resolve();
   }
 }
 
@@ -41,6 +42,7 @@ class FakeWindow {
 
   static reset() {
     FakeWindow.instances = [];
+    FakeWindow.loadRejects = null;
   }
 
   constructor(options) {
@@ -95,7 +97,7 @@ class FakeWindow {
   }
 
   loadURL(url) {
-    this.webContents.loadURL(url);
+    return this.webContents.loadURL(url);
   }
 
   close() {
@@ -122,6 +124,17 @@ test("createNoticesOpener creates one sandboxed, preload-less window", () => {
   });
   assert.equal(Object.prototype.hasOwnProperty.call(win.options.webPreferences, "preload"), false);
   assert.deepEqual(win.webContents.loadedUrls, [NOTICES_URL]);
+});
+
+test("a rejected loadURL is contained, not an unhandled rejection", async () => {
+  FakeWindow.reset();
+  FakeWindow.loadRejects = new Error("document load failed");
+  const opener = createNoticesOpener({ BrowserWindow: FakeWindow, show: false });
+  const win = opener.open();
+  assert.equal(opener.getWindow(), win);
+  assert.deepEqual(win.webContents.loadedUrls, [NOTICES_URL]);
+  // Let the rejection settle; the module must have attached a catch.
+  await new Promise(resolve => setTimeout(resolve, 0));
 });
 
 test("a second open reuses the window and only focuses when show is false", () => {
