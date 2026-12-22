@@ -15,14 +15,20 @@ const MAX_STEM = 120;
 
 /**
  * Never let the page-supplied download name reach defaultPath as a path: take
- * the basename, strip control characters, trim, cap the stem at MAX_STEM and
- * force a .sav name. A value that sanitizes to nothing falls back to the
- * constant. The final path is always the native dialog's choice.
+ * the basename, drop a drive-letter prefix and colons, strip control
+ * characters and leading dots, trim, cap the stem at MAX_STEM and force a .sav
+ * name. A value that sanitizes to nothing falls back to the constant. The final
+ * path is always the native dialog's choice.
  */
 function sanitizeDefaultName(value) {
   const base = String(value ?? "").split(/[\\/]/).pop() ?? "";
-  const withoutControl = base.replace(/[\u0000-\u001f\u007f]/g, "").trim();
-  const stem = withoutControl.replace(/\.[^.]*$/, "").slice(0, MAX_STEM);
+  // Drop a Windows drive-letter prefix and any remaining colon (a colon in
+  // defaultPath is drive-relative on Windows), then control characters.
+  const withoutDrive = base.replace(/^[A-Za-z]:/, "");
+  const withoutControl = withoutDrive.replace(/[\u0000-\u001f\u007f:]/g, "").trim();
+  // Strip the extension and any leading dots so a hidden/dot-only stem cannot
+  // survive as "..sav"; an empty stem falls back to the constant.
+  const stem = withoutControl.replace(/\.[^.]*$/, "").replace(/^\.+/, "").slice(0, MAX_STEM);
   return stem ? `${stem}${SAVE_EXTENSION}` : DEFAULT_NAME;
 }
 

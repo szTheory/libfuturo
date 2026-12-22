@@ -73,6 +73,18 @@ test("sanitizeDefaultName strips control characters and trims", () => {
   assert.equal(sanitizeDefaultName("  game.nes  "), "game.sav");
 });
 
+test("sanitizeDefaultName strips colons and drive-letter prefixes", () => {
+  assert.equal(sanitizeDefaultName("C:evil"), "evil.sav");
+  assert.equal(sanitizeDefaultName("C:\\evil"), "evil.sav");
+  assert.equal(sanitizeDefaultName("a:b.sav"), "b.sav");
+  assert.equal(sanitizeDefaultName("game:name.nes"), "gamename.sav");
+});
+
+test("sanitizeDefaultName strips leading dots", () => {
+  assert.equal(sanitizeDefaultName("..evil.nes"), "evil.sav");
+  assert.equal(sanitizeDefaultName("...evil"), DEFAULT_NAME);
+});
+
 test("sanitizeDefaultName caps the stem at 120 characters", () => {
   const long = `${"a".repeat(200)}.nes`;
   const safe = sanitizeDefaultName(long);
