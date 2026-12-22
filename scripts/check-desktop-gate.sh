@@ -10,6 +10,9 @@ readonly ROOT_DIR
 readonly PAYLOAD_DEST="$ROOT_DIR/.local/phase25/payload/player"
 readonly BUNDLE_BINARY="$ROOT_DIR/.local/phase25/bundle/LibFuturo Desktop.app/Contents/MacOS/Electron"
 
+# shellcheck source=lib/desktop-gate-sweep.sh
+source "$ROOT_DIR/scripts/lib/desktop-gate-sweep.sh"
+
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 
 [[ -d "$ROOT_DIR/electron" ]] || die "electron/ is missing"
@@ -37,23 +40,9 @@ fi
 # Stage the pinned archive under the ignored scratch directory.
 "$ROOT_DIR/scripts/stage-desktop-payload.sh" --dest "$PAYLOAD_DEST"
 
-# Assemble the fused scratch bundle, boot the real folder once, assert.
-node "$ROOT_DIR/tests/desktop/gate/harness.mjs"
-
-# No --gate Electron process may survive the run. Scope the pattern to the
-# scratch bundle so an unrelated Electron app can never match.
-SURVIVORS="$(pgrep -f "$BUNDLE_BINARY --gate" || true)"
-if [[ -n "$SURVIVORS" ]]; then
-  printf 'error: surviving --gate Electron processes: %s\n' "$SURVIVORS" >&2
-  # shellcheck disable=SC2086  # split the pid list
-  kill -TERM $SURVIVORS 2>/dev/null || true
-  sleep 1
-  REMAIN="$(pgrep -f "$BUNDLE_BINARY --gate" || true)"
-  if [[ -n "$REMAIN" ]]; then
-    # shellcheck disable=SC2086  # split the pid list
-    kill -KILL $REMAIN 2>/dev/null || true
-  fi
-  exit 1
-fi
+# Assemble the fused scratch bundle, boot the real folder once, assert. The
+# survivor sweep is unconditional: a failing harness must not skip it, because
+# that is the path where a leaked --gate Electron process is most likely.
+run_gate_then_sweep "$BUNDLE_BINARY --gate" node "$ROOT_DIR/tests/desktop/gate/harness.mjs"
 
 printf 'Desktop gate passed: receipt at .local/phase25/receipt.json\n'
