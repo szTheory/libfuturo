@@ -47,7 +47,7 @@ function fakeIpc() {
 }
 
 function fakeWin({ destroyed = false } = {}) {
-  const webContents = {};
+  const webContents = { mainFrame: { url: "app://libfuturo/index.html" } };
   return {
     webContents,
     destroyed,
@@ -63,8 +63,8 @@ function fakeWin({ destroyed = false } = {}) {
   };
 }
 
-function titleEvent(win, { url = "app://libfuturo/index.html", sender } = {}) {
-  return { sender: sender ?? win.webContents, senderFrame: { url } };
+function titleEvent(win, { sender } = {}) {
+  return { sender: sender ?? win.webContents, senderFrame: win.webContents.mainFrame };
 }
 
 function fakeContents() {
@@ -203,14 +203,23 @@ test("installTitleHandler sets the title and notifies once for an app-frame titl
   assert.deepEqual(seen, ["LibFuturo NES Player"]);
 });
 
-test("installTitleHandler ignores another window, a foreign frame, and bad titles", () => {
+test("installTitleHandler ignores another window, a subframe, a foreign frame, and bad titles", () => {
   const win = fakeWin();
   const ipc = fakeIpc();
   installTitleHandler(win, { ipc });
 
   const otherWin = fakeWin();
   ipc.emit("lf:title", titleEvent(otherWin), "LibFuturo NES Player");
-  ipc.emit("lf:title", titleEvent(win, { url: "https://example.com/" }), "LibFuturo NES Player");
+  // An app-origin subframe (a different frame object) must be ignored.
+  ipc.emit(
+    "lf:title",
+    { sender: win.webContents, senderFrame: { url: "app://libfuturo/index.html" } },
+    "LibFuturo NES Player",
+  );
+  // The main frame at a foreign URL must be ignored.
+  win.webContents.mainFrame.url = "https://example.com/";
+  ipc.emit("lf:title", titleEvent(win), "LibFuturo NES Player");
+  win.webContents.mainFrame.url = "app://libfuturo/index.html";
   ipc.emit("lf:title", titleEvent(win), 123);
   ipc.emit("lf:title", titleEvent(win), "");
   ipc.emit("lf:title", titleEvent(win), "a".repeat(201));

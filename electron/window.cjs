@@ -127,6 +127,9 @@ function installTitleHandler(win, { onTitle = null, ipc = ipcMain } = {}) {
   const handler = (event, title) => {
     if (win.isDestroyed()) return;
     if (!event || event.sender !== win.webContents) return;
+    // Match isAuthorizedEvent: require the main frame by identity, so a
+    // subframe holding an app-origin ipcRenderer cannot spoof the title.
+    if (event.senderFrame !== win.webContents.mainFrame) return;
     if (!isAppUrl(event.senderFrame?.url)) return;
     if (typeof title !== "string" || title.length === 0 || title.length > MAX_TITLE_LENGTH) return;
     win.setTitle(title);
