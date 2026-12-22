@@ -264,6 +264,28 @@ function normalizeAccelerator(value) {
   return value.replace(/CmdOrCtrl/gi, "CommandOrControl").toLowerCase();
 }
 
+// Shortcut hygiene shared by the window and fullscreen built-menu assertions,
+// so the two copies cannot drift.
+function forbiddenAccelerators(items) {
+  return items
+    .filter(item => FORBIDDEN_ACCELERATORS.has(normalizeAccelerator(item.accelerator)))
+    .map(item => item.accelerator);
+}
+
+function gameplayViolations(items) {
+  return items
+    .filter(item => {
+      const accelerator = item.accelerator;
+      if (typeof accelerator !== "string" || accelerator.length === 0) return false;
+      // Role-expanded accelerators all carry a modifier ("CommandOrControl+Z"),
+      // so the "+" check skips them; a bare base key on any shell item collides
+      // with a page gameplay listener.
+      if (accelerator.includes("+")) return false;
+      return GAMEPLAY_BASE_KEYS.has(accelerator.toUpperCase());
+    })
+    .map(item => ({ id: item.id, accelerator: item.accelerator }));
+}
+
 function flattenMenu(menuTopLevel) {
   const out = [];
   for (const top of Array.isArray(menuTopLevel) ? menuTopLevel : []) {
@@ -295,17 +317,8 @@ function menuAssertions(observed) {
   const forbiddenLabels = items
     .map(item => item.label)
     .filter(label => typeof label === "string" && SETTINGS_LABEL.test(label));
-  const forbiddenAccelerators = items
-    .filter(item => FORBIDDEN_ACCELERATORS.has(normalizeAccelerator(item.accelerator)))
-    .map(item => item.accelerator);
-  const gameplayViolations = items
-    .filter(item => {
-      const accelerator = item.accelerator;
-      if (typeof accelerator !== "string" || accelerator.length === 0) return false;
-      if (accelerator.includes("+")) return false;
-      return GAMEPLAY_BASE_KEYS.has(accelerator.toUpperCase());
-    })
-    .map(item => ({ id: item.id, accelerator: item.accelerator }));
+  const badAccelerators = forbiddenAccelerators(items);
+  const badGameplayKeys = gameplayViolations(items);
   const reload = menu.reload ?? {};
   const loadsBefore = Number.isFinite(reload.loadsBefore) ? reload.loadsBefore : null;
   const loadsAfter = Number.isFinite(reload.loadsAfter) ? reload.loadsAfter : null;
@@ -318,7 +331,7 @@ function menuAssertions(observed) {
     makeAssertion(
       "window-menu-accelerators",
       { forbiddenRoles: [], forbiddenAccelerators: [], gameplayViolations: [] },
-      { forbiddenRoles, forbiddenAccelerators, gameplayViolations },
+      { forbiddenRoles, forbiddenAccelerators: badAccelerators, gameplayViolations: badGameplayKeys },
     ),
     makeAssertion(
       "window-reload",
@@ -339,17 +352,8 @@ function fullscreenMenuAssertions(observed) {
   const topLevel = Array.isArray(fullscreen.menu?.topLevel) ? fullscreen.menu.topLevel : [];
   const items = flattenMenu(topLevel);
   const forbiddenRoles = forbiddenMenuRoles(items);
-  const forbiddenAccelerators = items
-    .filter(item => FORBIDDEN_ACCELERATORS.has(normalizeAccelerator(item.accelerator)))
-    .map(item => item.accelerator);
-  const gameplayViolations = items
-    .filter(item => {
-      const accelerator = item.accelerator;
-      if (typeof accelerator !== "string" || accelerator.length === 0) return false;
-      if (accelerator.includes("+")) return false;
-      return GAMEPLAY_BASE_KEYS.has(accelerator.toUpperCase());
-    })
-    .map(item => ({ id: item.id, accelerator: item.accelerator }));
+  const badAccelerators = forbiddenAccelerators(items);
+  const badGameplayKeys = gameplayViolations(items);
   const findItem = id => items.find(item => item.id === id) ?? null;
   return [
     makeAssertion(
@@ -363,8 +367,8 @@ function fullscreenMenuAssertions(observed) {
       },
       {
         forbiddenRoles,
-        forbiddenAccelerators,
-        gameplayViolations,
+        forbiddenAccelerators: badAccelerators,
+        gameplayViolations: badGameplayKeys,
         fullscreenAccelerator: findItem(FULLSCREEN_ITEM_ID)?.accelerator ?? null,
         reloadAccelerator: findItem(RELOAD_ITEM_ID)?.accelerator ?? null,
       },
