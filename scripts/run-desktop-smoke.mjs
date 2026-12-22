@@ -246,7 +246,12 @@ function parseArgs(argv) {
       flag === "--artifact-dir"
     ) {
       const value = argv[index + 1];
-      if (value === undefined) throw new Error(`${flag} needs a value`);
+      // A following --flag is a missing value, not a path: accepting it would
+      // set app="--receipt" and then fail on the real value with a confusing
+      // "unknown argument" message.
+      if (value === undefined || value.startsWith("--")) {
+        throw new Error(`${flag} needs a value`);
+      }
       const key = flag === "--artifact-dir" ? "artifactDir" : flag.slice(2);
       args[key] = key === "timeout" ? Number(value) : value;
       index += 1;

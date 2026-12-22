@@ -359,6 +359,14 @@ test("resolveArtifact discovers the single platform artifact by extension", () =
   assert.equal(resolved, path.join("dist", "a.deb"));
 });
 
+test("the runner rejects a flag as the value of a value-taking flag", () => {
+  const result = spawnSync(process.execPath, [SCRIPT, "--app", "--receipt", "x"], {
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /--app needs a value/);
+});
+
 test("--print-plan emits JSON with install and launch arrays", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lf-plan-"));
   try {
