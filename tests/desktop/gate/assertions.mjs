@@ -377,6 +377,7 @@ function fullscreenMenuAssertions(observed) {
         gameplayViolations: [],
         fullscreenAccelerator: process.platform === "darwin" ? "Control+Command+F" : "F11",
         reloadAccelerator: null,
+        builtInstanceLinked: true,
       },
       {
         forbiddenRoles,
@@ -384,6 +385,7 @@ function fullscreenMenuAssertions(observed) {
         gameplayViolations: badGameplayKeys,
         fullscreenAccelerator: findItem(FULLSCREEN_ITEM_ID)?.accelerator ?? null,
         reloadAccelerator: findItem(RELOAD_ITEM_ID)?.accelerator ?? null,
+        builtInstanceLinked: fullscreen.builtInstanceLinked ?? null,
       },
     ),
   ];
@@ -411,6 +413,7 @@ function fullscreenAssertions(observed) {
         onlyScreenVisible: ["screen"],
         screenRectEqualsViewport: true,
         documentFullscreenElement: false,
+        classPresent: true,
         menuChecked: true,
       },
       {
@@ -419,6 +422,7 @@ function fullscreenAssertions(observed) {
         onlyScreenVisible: fullscreen.visibleChildren ?? null,
         screenRectEqualsViewport: screenRectEqualsViewport(fullscreen.screenRect, fullscreen.viewport),
         documentFullscreenElement: fullscreen.documentFullscreenElement ?? null,
+        classPresent: fullscreen.classPresent ?? null,
         menuChecked: fullscreen.checkedAfterEnter ?? null,
       },
     ),
