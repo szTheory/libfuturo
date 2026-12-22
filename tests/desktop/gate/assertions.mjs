@@ -224,6 +224,14 @@ const PATH_SEPARATOR = /[\\/]/;
 // WIN-07 lifecycle constants. The payload is pinned, so the manifest version is
 // asserted literally; a payload bump must update this deliberately.
 const PLAYER_VERSION = "0.6.1";
+// The shell version is app.getVersion() (package.json). Until the packaging
+// phase stamps a real version it is this recorded placeholder. Accept either a
+// real semver or the known placeholder so a stale value is explicit, never a
+// silent pass.
+const SHELL_VERSION_PLACEHOLDER = "0.0.0";
+const isShellVersionRealOrPlaceholder = value =>
+  typeof value === "string" &&
+  (value === SHELL_VERSION_PLACEHOLDER || /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(value));
 const NOTICES_URL = "app://libfuturo/NOTICE.md";
 const NOTICES_TITLE = "Licence Notices";
 const NOTICES_FIRST_LINE = "# LibFuturo browser player licence notices";
@@ -726,6 +734,7 @@ export function evaluateLifecycleReceipt({
         aboutItem: { role: "about", accelerator: null },
         showAboutPanel: "function",
         applicationVersionMatchesApp: true,
+        applicationVersionRealOrPlaceholder: true,
         manifestVersion: PLAYER_VERSION,
         versionMatchesManifest: true,
         creditsHasPlayer: true,
@@ -739,6 +748,7 @@ export function evaluateLifecycleReceipt({
         applicationVersionMatchesApp:
           typeof options.applicationVersion === "string" &&
           options.applicationVersion === about.appVersion,
+        applicationVersionRealOrPlaceholder: isShellVersionRealOrPlaceholder(options.applicationVersion),
         manifestVersion,
         versionMatchesManifest: manifestVersion !== null && options.version === manifestVersion,
         creditsHasPlayer:

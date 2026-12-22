@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { evaluateReceipt, makeAssertion, summarize, validateReceipt } from "./gate/assertions.mjs";
+import { evaluateReceipt, evaluateLifecycleReceipt, makeAssertion, summarize, validateReceipt } from "./gate/assertions.mjs";
 
 function validReceipt() {
   const assertions = [
@@ -105,6 +105,29 @@ test("the absence launch is checked against its own profile base", () => {
   // If the absence launch is mistakenly held to base A, the check fails loudly.
   const wrong = evaluateReceipt({ absence, expectedBase: baseA });
   assert.equal(wrong.assertions.find(assertion => assertion.id === "absence-user-data").status, "fail");
+});
+
+test("about-menu accepts the placeholder or a real shell version but not a malformed one", () => {
+  const lifecycleFor = applicationVersion => ({
+    about: {
+      options: {
+        applicationName: "LibFuturo Desktop",
+        applicationVersion,
+        version: "0.6.1",
+        credits: "Bundled browser player 0.6.1",
+        copyright: "Apache-2.0",
+      },
+      appVersion: applicationVersion,
+      menuAbout: { role: "about", accelerator: null },
+      showAboutPanel: "function",
+      manifestVersion: "0.6.1",
+    },
+  });
+  const statusOf = version => evaluateLifecycleReceipt({ lifecycle: lifecycleFor(version) })
+    .assertions.find(entry => entry.id === "about-menu").status;
+  assert.equal(statusOf("0.0.0"), "pass", "the recorded placeholder is explicit and accepted");
+  assert.equal(statusOf("1.2.3"), "pass", "a real semver is accepted");
+  assert.equal(statusOf(""), "fail", "a malformed version fails");
 });
 
 test("the capture probe fails the gate when violation capture is broken", () => {
