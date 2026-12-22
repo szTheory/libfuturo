@@ -245,13 +245,13 @@ function probeSingleInstance() {
   setTimeout(() => app.exit(0), 50);
 }
 
-// Run when this file is the app entry. `module.parent` is not a reliable test:
-// in a packaged app Electron loads the asar main with a parent set while
-// `require.main` is still this module, so a `!module.parent` guard silently
-// skipped boot entirely (measured: the packaged app idled with no window). The
-// gate entry requires this module and calls run() itself, so `require.main`
-// correctly excludes it.
-if (require.main === module) {
+// Run when this file is the app entry. Neither check alone is sufficient: a
+// packaged asar main has `module.parent` set (measured: boot silently skipped),
+// while a dev launch via the Electron binary has `require.main` elsewhere. The
+// union covers both, and the gate harness (which requires this module and calls
+// run() itself) satisfies neither, so it never double-runs.
+const isAppEntry = !module.parent || require.main === module;
+if (isAppEntry) {
   run().catch(error => {
     process.stderr.write(`Unable to start LibFuturo Desktop: ${error?.message ?? error}\n`);
     app.exit(1);

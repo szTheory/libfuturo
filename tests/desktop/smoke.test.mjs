@@ -130,3 +130,23 @@ test("dmg and app sources produce different first arguments", () => {
   assert.equal(dmg[1], "--dmg");
   assert.equal(app[1], "--app");
 });
+
+test("validateSmokeReceipt rejects a null receipt", () => {
+  assert.equal(validateSmokeReceipt(null).ok, false);
+});
+
+test("validateSmokeReceipt rejects an empty assertions array", () => {
+  const receipt = buildSmokeReceipt(passingObservation());
+  receipt.assertions = [];
+  receipt.summary = { pass: 0, fail: 0 };
+  assert.equal(validateSmokeReceipt(receipt).ok, false);
+});
+
+test("a passing receipt is path-free text", () => {
+  const text = `${JSON.stringify(buildSmokeReceipt(passingObservation()), null, 2)}\n`;
+  assert.equal(receiptIsPathFree(text), true);
+});
+
+test("receiptIsPathFree rejects a file: URL", () => {
+  assert.equal(receiptIsPathFree('{"a":"file:///tmp/x"}'), false);
+});
