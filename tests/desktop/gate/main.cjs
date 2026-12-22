@@ -2788,62 +2788,6 @@ async function runArgvStage() {
   app.exit(0);
 }
 
-// --- argv stage -----------------------------------------------------------
-// Hidden proof for OPEN-04: the production parser opens a command-line file,
-// including one whose name contains a space (still a single argv element).
-async function runArgvStage() {
-  let gateWin = null;
-  const intake = createIntake({ ipc: ipcMain, getWindow: () => gateWin, isAuthorizedEvent });
-  const parsed = parseFileArgument(process.argv, {
-    defaultApp: process.defaultApp,
-    cwd: process.cwd(),
-  });
-
-  registerScheme();
-  const paths = applyProfilePaths(app);
-  if (!acquireSingleInstance(app, { filePath: parsed })) {
-    app.quit();
-    return;
-  }
-  await app.whenReady();
-  protocol.handle(SCHEME, createGateHandler());
-  if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
-  app.on("window-all-closed", () => {});
-
-  const gate = await createGateWindow({
-    label: "A1",
-    show: false,
-    beforeLoad: win => {
-      gateWin = win;
-    },
-  });
-  const win = gate.win;
-  const contents = win.webContents;
-  if (parsed) intake.openPath(parsed);
-  await waitFor(contents, PLAYING, 30000, "the argv load");
-  await waitForTitle(win, "LibFuturo NES Player", 5000);
-  const title = win.getTitle();
-  const origin = await contents.executeJavaScript("location.origin");
-  const windowCount = BrowserWindow.getAllWindows().length;
-  const gateFlagPresent = process.argv.includes("--gate");
-  const gateFiltered = gateFlagPresent && (parsed === null || path.basename(parsed) !== "--gate");
-  writeReceipt({
-    ...baseReceipt(),
-    profilePaths: paths,
-    argv: {
-      defaultApp: Boolean(process.defaultApp),
-      gateFlagPresent,
-      gateFiltered,
-      parsedBasename: parsed ? path.basename(parsed) : null,
-      parsedPath: parsed,
-      title,
-      windowCount,
-      origin,
-    },
-  });
-  app.exit(0);
-}
-
 async function main() {
   if (LOCK_PROBE) {
     const { probeSingleInstance } = require("../../../electron/main.cjs");
