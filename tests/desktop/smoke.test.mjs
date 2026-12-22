@@ -19,6 +19,7 @@ import {
   launchCommand,
   locateWindowsExecutable,
   resolveArtifact,
+  exitFailure,
 } from "../../scripts/run-desktop-smoke.mjs";
 
 const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../scripts/run-desktop-smoke.mjs");
@@ -111,6 +112,16 @@ test("receiptIsPathFree rejects home paths and file: URLs, accepts relative name
 
 test("the smoke watchdog is 60 seconds", () => {
   assert.equal(SMOKE_TIMEOUT_MS, 60000);
+});
+
+test("a non-zero app exit fails even when the receipt passes", () => {
+  assert.equal(exitFailure({ timedOut: false, code: 0, signal: null }), null);
+  assert.match(exitFailure({ timedOut: false, code: 1, signal: null }), /exited with code 1/);
+  assert.match(exitFailure({ timedOut: true, code: null, signal: "SIGKILL" }), /did not exit/);
+  assert.match(
+    exitFailure({ timedOut: false, code: null, signal: "SIGTERM" }),
+    /exited with code SIGTERM/,
+  );
 });
 
 test("installCommand defaults the darwin destination beside the native app", () => {

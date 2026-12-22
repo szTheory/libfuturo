@@ -324,6 +324,18 @@ function fail(message) {
   process.exit(1);
 }
 
+/**
+ * The failure message for a finished launch, or null when it exited cleanly. A
+ * valid receipt is not enough: a wrapper (for example xvfb-run) that returns
+ * non-zero after the app wrote a passing receipt still means the launch failed.
+ */
+export function exitFailure(exit) {
+  if (exit.error) return `could not launch the app: ${exit.error.message}`;
+  if (exit.timedOut) return "the app did not exit before the timeout";
+  if (exit.code !== 0) return `the app exited with code ${exit.code ?? exit.signal}`;
+  return null;
+}
+
 function installedBinary(platform, home) {
   switch (platform) {
     case "macos":
@@ -439,13 +451,14 @@ async function main() {
   });
   const exit = await waitForExit(child, Date.now() + args.timeout + EXIT_GRACE_MS);
 
-  if (exit.error) fail(`could not launch the app: ${exit.error.message}`);
+  const exitFailureMessage = exitFailure(exit);
+  if (exitFailureMessage) fail(exitFailureMessage);
 
   let text;
   try {
     text = fs.readFileSync(receipt, "utf8");
   } catch {
-    fail(`no receipt was written (${path.basename(receipt)})${exit.timedOut ? " after a timeout" : ""}`);
+    fail(`no receipt was written (${path.basename(receipt)})`);
   }
   if (text.trim().length === 0) fail("the receipt is empty");
   let parsed;
@@ -465,7 +478,6 @@ async function main() {
   const failing = parsed.assertions.filter(assertion => assertion.status !== "pass").map(assertion => assertion.id);
   if (failing.length > 0) fail(`assertions failed: ${failing.join(", ")}`);
   if (!receiptIsPathFree(text)) fail("the receipt contains an absolute path or a file: URL");
-  if (exit.timedOut) fail("the app did not exit before the timeout");
 
   process.stdout.write(
     `ok smoke ${path.basename(receipt)} ${parsed.summary.pass} assertions pass\n`,
