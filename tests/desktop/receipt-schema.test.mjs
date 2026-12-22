@@ -130,6 +130,13 @@ test("about-menu accepts the placeholder or a real shell version but not a malfo
   assert.equal(statusOf(""), "fail", "a malformed version fails");
 });
 
+test("path assertions fail closed when the profile base is missing", () => {
+  const receipt = evaluateReceipt({ capabilities: { userData: "/x", sessionData: "/x/session", gate: {} } });
+  const byId = id => receipt.assertions.find(assertion => assertion.id === id);
+  assert.equal(byId("user-data").status, "fail");
+  assert.equal(byId("session-data").status, "fail");
+});
+
 test("the capture probe fails the gate when violation capture is broken", () => {
   const capabilities = {
     gate: { csp: { playerViolations: [], captureProbe: { attempted: true, captured: false } } },

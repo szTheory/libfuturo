@@ -193,8 +193,16 @@ function refusalAssertions(gate) {
 // capabilities launch owns `user-data`/`session-data`, launch 2 owns
 // `restart-*`, and launch 3 owns `absence-*`.
 function pathAssertions(observed, expectedBase, prefix = "") {
-  if (!expectedBase) return [];
   const label = prefix ? `${prefix}-` : "";
+  if (!expectedBase) {
+    // Fail closed: a caller that omits the profile base must not silently drop
+    // the path checks. The expected value is descriptive so the failure is
+    // self-explanatory in the receipt.
+    return [
+      makeAssertion(`${label}user-data`, "an expected profile base", null),
+      makeAssertion(`${label}session-data`, "an expected profile base", null),
+    ];
+  }
   const expectedUserData = path.join(expectedBase, "LibFuturo Desktop");
   const expectedSessionData = path.join(expectedUserData, "session");
   return [
