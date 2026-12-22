@@ -9,6 +9,7 @@ const {
   PROFILE_DIR_NAME,
   SESSION_DIR_NAME,
   profilePaths,
+  flagValue,
   resolveProfileBase,
 } = require("../../electron/identity.cjs");
 
@@ -68,6 +69,12 @@ test("a smoke run uses the explicit profile base", () => {
     () => resolveProfileBase(fakeApp),
   );
   assert.equal(base, path.resolve(smokeBase));
+});
+
+test("flagValue accepts a single-dash value but not a following switch", () => {
+  assert.equal(flagValue(["--smoke-receipt", "-receipt.json"], "--smoke-receipt"), "-receipt.json");
+  assert.equal(flagValue(["--smoke-receipt", "--smoke-profile", "x"], "--smoke-receipt"), null);
+  assert.equal(flagValue(["--smoke-receipt"], "--smoke-receipt"), null);
 });
 
 test("a smoke run without --smoke-profile fails closed", () => {

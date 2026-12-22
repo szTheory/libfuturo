@@ -18,14 +18,16 @@ function profilePaths(base) {
 }
 
 // Return the token immediately after `name` only when it exists and is not
-// itself a switch. Used for --smoke-receipt and --smoke-profile so a missing
-// value never consumes the next flag as a path.
+// itself a long switch. Used for --smoke-receipt and --smoke-profile so a
+// missing value never consumes the next flag as a path. A path that merely
+// starts with one dash (for example -receipt.json) is a legitimate value; the
+// old startsWith("-") test dropped it silently and no receipt was written.
 function flagValue(argv, name) {
   if (!Array.isArray(argv)) return null;
   const index = argv.indexOf(name);
   if (index === -1) return null;
   const value = argv[index + 1];
-  if (typeof value !== "string" || value.startsWith("-")) return null;
+  if (typeof value !== "string" || value.startsWith("--")) return null;
   return value;
 }
 
