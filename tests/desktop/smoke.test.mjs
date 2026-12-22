@@ -112,10 +112,22 @@ test("validateSmokeReceipt rejects a summary mismatch", () => {
   assert.ok(result.errors.some(error => error.includes("summary.pass")));
 });
 
-test("smokeArgs returns the smoke launch arguments in order", () => {
+test("smokeArgs returns the staged smoke launch arguments in order", () => {
   assert.deepEqual(
     smokeArgs({ receipt: "/tmp/receipt.json", profile: "/tmp/profile" }),
-    ["--smoke", "--smoke-receipt", "/tmp/receipt.json", "--smoke-profile", "/tmp/profile"],
+    [
+      "--smoke",
+      "--stage",
+      "boot",
+      "--smoke-receipt",
+      "/tmp/receipt.json",
+      "--smoke-profile",
+      "/tmp/profile",
+    ],
+  );
+  assert.deepEqual(
+    smokeArgs({ receipt: "r", profile: "p", stage: "play-a" }),
+    ["--smoke", "--stage", "play-a", "--smoke-receipt", "r", "--smoke-profile", "p"],
   );
 });
 

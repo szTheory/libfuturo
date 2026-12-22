@@ -24,6 +24,9 @@ const POLL_INTERVAL_MS = 50;
 const EXPECTED_MODULE_VERSION = "0.6.1";
 const EXPECTED_ORIGIN = "app://libfuturo";
 const MANIFEST_URL = "app://libfuturo/manifest.json";
+// Every stage stays behind --smoke so --smoke-profile and the watchdog are
+// inherited; a second argv contract would let them drift.
+const SMOKE_STAGES = Object.freeze(["boot", "play-a", "play-b", "play-version"]);
 
 // A synthetic NES image with the iNES magic, one PRG bank, one CHR bank and a
 // zeroed body: 24592 bytes. The page's magic check accepts it and the real
@@ -93,7 +96,7 @@ function buildSmokeReceipt(observed = {}) {
   }
   return {
     schemaVersion: 1,
-    stage: "smoke",
+    stage: observed.stage ?? "boot",
     electron: observed.electron ?? null,
     appVersion: observed.appVersion ?? null,
     payloadRoot: "player",
@@ -254,6 +257,17 @@ function failureObservation(base, extra) {
 }
 
 /**
+ * Write a failure receipt for a stage this build does not accept and let the
+ * caller exit non-zero. The receipt keeps the rejected stage so a harness log
+ * names what was refused instead of looking like a silent hang.
+ */
+function writeRejectedStageReceipt({ receiptPath, base = {}, stage = null }) {
+  const receipt = buildSmokeReceipt(failureObservation({ ...base, stage }, { error: true }));
+  writeReceiptQuietly(receiptPath, receipt);
+  return receipt;
+}
+
+/**
  * Arm the hang watchdog. It is started before the first load so a protocol
  * handler that never responds still writes a failure receipt and exits 1;
  * runSmoke adopts the same controller and clears it on completion.
@@ -290,12 +304,14 @@ async function runSmoke(options = {}) {
     receiptPath,
     appVersion,
     profileMode,
+    stage = "boot",
     watchdog: providedWatchdog,
   } = options;
   const base = {
     electron: process.versions?.electron ?? null,
     appVersion: appVersion ?? null,
     profileMode: profileMode ?? "override",
+    stage,
   };
   const watchdog = providedWatchdog ?? startSmokeWatchdog({ app, receiptPath, base });
 
@@ -359,6 +375,7 @@ module.exports = {
   EXPECTED_MODULE_VERSION,
   EXPECTED_ORIGIN,
   MANIFEST_URL,
+  SMOKE_STAGES,
   syntheticNesImage,
   makeAssertion,
   summarize,
@@ -366,6 +383,7 @@ module.exports = {
   validateSmokeReceipt,
   writeReceiptAtomic,
   receiptTextIsPathFree,
+  writeRejectedStageReceipt,
   startSmokeWatchdog,
   runSmoke,
 };

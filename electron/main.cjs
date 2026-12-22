@@ -5,7 +5,7 @@ const path = require("node:path");
 const { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } = require("electron");
 const { SCHEME, registerScheme, createHandler } = require("./protocol.cjs");
 const { applyProfilePaths, flagValue } = require("./identity.cjs");
-const { runSmoke, startSmokeWatchdog } = require("./smoke.cjs");
+const { runSmoke, startSmokeWatchdog, SMOKE_STAGES, writeRejectedStageReceipt } = require("./smoke.cjs");
 const { createMainWindow, installPermissionGuards, isAuthorizedEvent } = require("./window.cjs");
 const { installMenu, createFullscreenItem, buildHelpItems } = require("./menu.cjs");
 const { createIntake, openGameDialog } = require("./intake.cjs");
@@ -135,6 +135,20 @@ function run() {
     // preferences and lifecycle are deliberately not installed: the close-hold
     // would race the deterministic exit, and the smoke asserts the boot path only.
     if (smoke) {
+      // Every stage rides on --smoke so --smoke-profile and the watchdog are
+      // inherited. An unknown stage fails closed with a receipt instead of
+      // silently running the boot assertions under another name.
+      const stage = flagValue(process.argv, "--stage") ?? "boot";
+      const smokeBase = {
+        electron: process.versions?.electron ?? null,
+        appVersion: app.getVersion(),
+        profileMode: smokeProfile ? "override" : "default",
+      };
+      if (!SMOKE_STAGES.includes(stage)) {
+        writeRejectedStageReceipt({ receiptPath: smokeReceipt, base: smokeBase, stage });
+        app.exit(1);
+        return null;
+      }
       if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
       const { win } = createMainWindow({ show: false });
       winRef = win;
@@ -142,12 +156,11 @@ function run() {
       // Arm the watchdog before the first load: a protocol handler that never
       // responds would otherwise hang before runSmoke creates its own timer and
       // write no receipt. runSmoke adopts this controller and clears it.
-      const smokeBase = {
-        electron: process.versions?.electron ?? null,
-        appVersion: app.getVersion(),
-        profileMode: smokeProfile ? "override" : "default",
-      };
-      const watchdog = startSmokeWatchdog({ app, receiptPath: smokeReceipt, base: smokeBase });
+      const watchdog = startSmokeWatchdog({
+        app,
+        receiptPath: smokeReceipt,
+        base: { ...smokeBase, stage },
+      });
       await win.loadURL(INDEX_URL);
       const result = await runSmoke({
         app,
@@ -158,6 +171,7 @@ function run() {
         receiptPath: smokeReceipt,
         appVersion: app.getVersion(),
         profileMode: smokeBase.profileMode,
+        stage,
         watchdog,
       });
       app.exit(result.ok ? 0 : 1);

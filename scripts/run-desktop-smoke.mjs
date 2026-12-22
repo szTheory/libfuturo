@@ -19,8 +19,8 @@ const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const INSTALL_SCRIPT = path.join(SCRIPT_DIR, "install-desktop-app.sh");
 
 /** The argv the app receives for a smoke launch, in order. */
-export function smokeArgs({ receipt, profile }) {
-  return ["--smoke", "--smoke-receipt", receipt, "--smoke-profile", profile];
+export function smokeArgs({ receipt, profile, stage = "boot" }) {
+  return ["--smoke", "--stage", stage, "--smoke-receipt", receipt, "--smoke-profile", profile];
 }
 
 /** Canonical platform names: the CLI uses macos/windows/linux. */
@@ -181,9 +181,9 @@ export function installCommand({ platform, artifact, home, destination }) {
  * sandbox-disable switch; when the AppArmor profile cannot load in CI, the
  * documented CI-only chrome-sandbox SUID fallback is the alternative.
  */
-export function launchCommand({ platform, binary, receipt, profile }) {
+export function launchCommand({ platform, binary, receipt, profile, stage = "boot" }) {
   const canonical = normalizePlatform(platform);
-  const args = smokeArgs({ receipt, profile });
+  const args = smokeArgs({ receipt, profile, stage });
   if (canonical === "linux") {
     return ["xvfb-run", "-a", binary ?? "/opt/LibFuturo Desktop/libfuturo-desktop", ...args];
   }
@@ -203,7 +203,7 @@ function usage() {
   process.stderr.write(
     "usage: run-desktop-smoke.mjs --receipt <path> [--app <binary> | --artifact <path-or-glob>]\n" +
       "         [--platform macos|windows|linux] [--artifact-dir <dir>] [--profile <dir>] [--timeout <ms>]\n" +
-      "         [--install|--skip-install] [--dmg <path>] [--print-plan]\n",
+      "         [--stage boot|play-a|play-b|play-version] [--install|--skip-install] [--dmg <path>] [--print-plan]\n",
   );
 }
 
@@ -219,6 +219,7 @@ function parseArgs(argv) {
     platform: null,
     artifact: null,
     artifactDir: "desktop-dist",
+    stage: "boot",
     printPlan: false,
   };
   for (let index = 0; index < argv.length; index += 1) {
@@ -243,7 +244,8 @@ function parseArgs(argv) {
       flag === "--dmg" ||
       flag === "--platform" ||
       flag === "--artifact" ||
-      flag === "--artifact-dir"
+      flag === "--artifact-dir" ||
+      flag === "--stage"
     ) {
       const value = argv[index + 1];
       // A following --flag is a missing value, not a path: accepting it would
@@ -418,7 +420,7 @@ async function main() {
       ? path.resolve(args.receipt)
       : path.resolve(args.artifactDir, `smoke-${platform}.json`);
     const profile = args.profile ? path.resolve(args.profile) : "<profile>";
-    const launch = launchCommand({ platform, binary, receipt, profile });
+    const launch = launchCommand({ platform, binary, receipt, profile, stage: args.stage });
     process.stdout.write(`${JSON.stringify({ install, launch }, null, 2)}\n`);
     return;
   }
@@ -483,7 +485,7 @@ async function main() {
   // Remove a stale receipt so a missing file is distinguishable from an old pass.
   fs.rmSync(receipt, { force: true });
 
-  const launchArgv = launchCommand({ platform, binary, receipt, profile });
+  const launchArgv = launchCommand({ platform, binary, receipt, profile, stage: args.stage });
   const child = spawn(launchArgv[0], launchArgv.slice(1), {
     stdio: ["ignore", "inherit", "inherit"],
     // A detached POSIX child leads its own process group, so the timeout can
