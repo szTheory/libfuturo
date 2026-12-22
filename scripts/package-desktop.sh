@@ -1,0 +1,120 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Build the LibFuturo Desktop artifact for the current platform from the pinned
+# v0.6.1 payload. Verifies and stages the archive, writes player-identity.json
+# beside (never inside) the payload, snapshots the CMake build/ tree so packaging
+# cannot write into it, runs electron-builder, gates on the macOS ad-hoc
+# signature, and prints the artifact digest and checkout-relative path.
+#
+#   scripts/package-desktop.sh [--mac|--win|--linux]
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+readonly ROOT_DIR
+
+TARGET=""
+
+usage() { printf '%s\n' 'Usage: scripts/package-desktop.sh [--mac|--win|--linux]' >&2; }
+die() { printf 'error: %s\n' "$1" >&2; exit 1; }
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --mac|--win|--linux)
+      TARGET="${1#--}"
+      shift
+      ;;
+    *)
+      usage
+      exit 2
+      ;;
+  esac
+done
+
+# With no target flag, dispatch on the host so CI can call the script bare.
+if [[ -z "$TARGET" ]]; then
+  case "$(uname -s)" in
+    Darwin) TARGET=mac ;;
+    MINGW*|MSYS*|CYGWIN*) TARGET=win ;;
+    Linux) TARGET=linux ;;
+    *)
+      die "unsupported host '$(uname -s)'; pass --mac, --win or --linux"
+      ;;
+  esac
+fi
+
+case "$TARGET" in
+  mac) ;;
+  win|linux)
+    die "the --${TARGET} target is added in plan 29-03; only --mac builds in 29-01"
+    ;;
+  *)
+    usage
+    exit 2
+    ;;
+esac
+
+# One source for the pin: derive both values from the verify script so a
+# substituted archive fails before staging and the version cannot drift.
+readonly VERIFY_SCRIPT="$ROOT_DIR/scripts/verify-desktop-payload.sh"
+PINNED_VERSION="$(sed -n 's/^readonly PINNED_VERSION="\([^"]*\)"$/\1/p' "$VERIFY_SCRIPT" | head -n1)"
+PINNED_SHA256="$(sed -n 's/^readonly PINNED_SHA256="\([^"]*\)"$/\1/p' "$VERIFY_SCRIPT" | head -n1)"
+[[ -n "$PINNED_VERSION" ]] || die "could not read PINNED_VERSION from ${VERIFY_SCRIPT#"$ROOT_DIR"/}"
+[[ -n "$PINNED_SHA256" ]] || die "could not read PINNED_SHA256 from ${VERIFY_SCRIPT#"$ROOT_DIR"/}"
+readonly PINNED_VERSION PINNED_SHA256
+
+readonly STAGE_DIR="$ROOT_DIR/.local/desktop-stage"
+readonly PLAYER_DIR="$STAGE_DIR/player"
+readonly IDENTITY_FILE="$STAGE_DIR/player-identity.json"
+readonly BUILD_DIR="$ROOT_DIR/build"
+readonly OUTPUT_DIR="$ROOT_DIR/desktop-dist"
+readonly APP_BUNDLE="$OUTPUT_DIR/mac-arm64/LibFuturo Desktop.app"
+
+sha256_of() {
+  node -e 'const c=require("node:crypto"),f=require("node:fs");process.stdout.write(c.createHash("sha256").update(f.readFileSync(process.argv[1])).digest("hex"))' "$1"
+}
+
+# 1. Verify the published archive, then stage it. The staging step refuses any
+#    destination outside .local/ and only moves a verified tree into place.
+"$ROOT_DIR/scripts/verify-desktop-payload.sh"
+"$ROOT_DIR/scripts/stage-desktop-payload.sh" --dest "$PLAYER_DIR"
+[[ -d "$PLAYER_DIR" ]] || die "the staged player is missing at .local/desktop-stage/player"
+
+# 2. Write the identity beside the payload. extraResources copies it to
+#    resources/player-identity.json, outside resources/player, so the payload
+#    folder stays exactly the archive.
+APP_VERSION="$(node -e 'process.stdout.write(require(process.argv[1]).version)' "$ROOT_DIR/package.json")"
+MODULE_VERSION="$(node -e 'process.stdout.write(require(process.argv[1]).moduleVersion)' "$PLAYER_DIR/manifest.json")"
+MANIFEST_SHA256="$(sha256_of "$PLAYER_DIR/manifest.json")"
+node - "$IDENTITY_FILE" "$APP_VERSION" "$MODULE_VERSION" "$PINNED_SHA256" "$MANIFEST_SHA256" <<'NODE'
+"use strict";
+const fs = require("node:fs");
+const [out, appVersion, moduleVersion, archiveSha256, manifestSha256] = process.argv.slice(2);
+fs.writeFileSync(
+  out,
+  `${JSON.stringify({ appVersion, moduleVersion, archiveSha256, manifestSha256 }, null, 2)}\n`,
+);
+NODE
+
+# 3. Snapshot the CMake build/ tree. Packaging output belongs in desktop-dist/;
+#    a change to build/'s top-level entry set means the config drifted into the
+#    native build tree.
+BUILD_ENTRIES_BEFORE="$(ls -A "$BUILD_DIR" 2>/dev/null | sort || true)"
+
+# 4. Build. Invoke the Node entry point, never a .bin shim, so POSIX and Git
+#    Bash agree on which interpreter runs the CLI.
+( cd "$ROOT_DIR" && node node_modules/electron-builder/cli.js --mac dmg )
+
+BUILD_ENTRIES_AFTER="$(ls -A "$BUILD_DIR" 2>/dev/null | sort || true)"
+if [[ "$BUILD_ENTRIES_BEFORE" != "$BUILD_ENTRIES_AFTER" ]]; then
+  die "the build changed the top-level entries of build/ (the CMake tree must not receive packaging output)"
+fi
+
+# 5. Gate on the ad-hoc signature. electron-builder signs the whole bundle
+#    after flipping the fuses and before creating the DMG.
+[[ -d "$APP_BUNDLE" ]] || die "the packaged app is missing at ${APP_BUNDLE#"$ROOT_DIR"/}"
+codesign --verify --deep --strict "$APP_BUNDLE"
+
+# 6. Print the artifact digest and its checkout-relative path.
+DMG="$(find "$OUTPUT_DIR" -maxdepth 1 -name '*.dmg' -type f | head -n1)"
+[[ -n "$DMG" ]] || die "no DMG was produced under desktop-dist/"
+printf '%s  %s\n' "$(sha256_of "$DMG")" "${DMG#"$ROOT_DIR"/}"

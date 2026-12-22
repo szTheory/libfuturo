@@ -1,9 +1,14 @@
 {
   "name": "libfuturo-desktop",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "LibFuturo desktop shell: serves the shipped browser-player release folder from app://libfuturo",
   "license": "Apache-2.0",
+  "homepage": "https://github.com/szTheory/libfuturo",
+  "author": {
+    "name": "LibFuturo contributors",
+    "email": "szTheory@users.noreply.github.com"
+  },
   "main": "electron/main.cjs",
   "engines": {
     "node": ">=22.12.0"
@@ -16,6 +21,69 @@
   "devDependencies": {
     "@electron/asar": "4.3.4",
     "@electron/fuses": "2.1.3",
-    "electron": "45.8.2"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.1"
+  },
+  "build": {
+    "appId": "org.libfuturo.desktop",
+    "productName": "LibFuturo Desktop",
+    "artifactName": "LibFuturo-Desktop-${version}-${arch}.${ext}",
+    "npmRebuild": false,
+    "directories": {
+      "output": "desktop-dist",
+      "buildResources": "desktop-resources"
+    },
+    "files": [
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": ".local/desktop-stage/player",
+        "to": "player"
+      },
+      {
+        "from": ".local/desktop-stage/player-identity.json",
+        "to": "player-identity.json"
+      }
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "grantFileProtocolExtraPrivileges": false,
+      "onlyLoadAppFromAsar": true
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "category": "public.app-category.games"
+    },
+    "fileAssociations": [
+      {
+        "ext": "nes",
+        "name": "Nintendo Entertainment System ROM",
+        "description": "Nintendo Entertainment System ROM",
+        "role": "Viewer",
+        "rank": "Owner",
+        "mimeType": "application/x-nes-rom"
+      },
+      {
+        "ext": "a78",
+        "name": "Atari 7800 ROM",
+        "description": "Atari 7800 ROM",
+        "role": "Viewer",
+        "rank": "Owner",
+        "mimeType": "application/x-atari-7800-rom"
+      }
+    ]
   }
 }
