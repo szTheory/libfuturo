@@ -20,6 +20,7 @@ const { createFullscreenItem, FULLSCREEN_ITEM_ID } = require("../../electron/men
 function fakeWin() {
   const win = new EventEmitter();
   win.webContents = new EventEmitter();
+  win.webContents.mainFrame = APP_FRAME;
   win.sent = [];
   win.webContents.send = (channel, payload) => {
     win.sent.push({ channel, payload });
@@ -183,34 +184,49 @@ test("did-finish-load re-sends the current fullscreen state", () => {
   assert.deepEqual(win.sent.at(-1), { channel: STATE_CHANNEL, payload: true });
 });
 
-test("the toggle handler drives setFullScreen only for an app frame", () => {
+test("the toggle handler drives setFullScreen only for this window's main app frame", () => {
   const win = fakeWin();
   const ipc = fakeIpc();
   attachFullscreen(win, { ipc, platform: "darwin" });
 
-  ipc.emit(TOGGLE_CHANNEL, { senderFrame: APP_FRAME });
+  ipc.emit(TOGGLE_CHANNEL, { sender: win.webContents, senderFrame: APP_FRAME });
   assert.deepEqual(win.setFullScreenCalls, [true]);
 
-  ipc.emit(TOGGLE_CHANNEL, { senderFrame: { url: "https://example.com/" } });
+  // Foreign origin.
+  ipc.emit(TOGGLE_CHANNEL, { sender: win.webContents, senderFrame: { url: "https://example.com/" } });
+  assert.deepEqual(win.setFullScreenCalls, [true]);
+
+  // Another window's app-origin main frame.
+  const other = fakeWin();
+  ipc.emit(TOGGLE_CHANNEL, { sender: other.webContents, senderFrame: APP_FRAME });
+  assert.deepEqual(win.setFullScreenCalls, [true]);
+
+  // An app-origin subframe of this window is not the main frame.
+  ipc.emit(TOGGLE_CHANNEL, { sender: win.webContents, senderFrame: { url: "app://libfuturo/frame.html" } });
   assert.deepEqual(win.setFullScreenCalls, [true]);
 });
 
-test("the escape handler exits only an app frame while fullscreen", () => {
+test("the escape handler exits only this window's main app frame while fullscreen", () => {
   const win = fakeWin();
   const ipc = fakeIpc();
   attachFullscreen(win, { ipc, platform: "darwin" });
 
   // Not fullscreen: nothing happens.
-  ipc.emit(ESCAPE_CHANNEL, { senderFrame: APP_FRAME });
+  ipc.emit(ESCAPE_CHANNEL, { sender: win.webContents, senderFrame: APP_FRAME });
   assert.deepEqual(win.setFullScreenCalls, []);
 
   // Foreign frame while fullscreen: nothing happens.
   win.fullScreen = true;
-  ipc.emit(ESCAPE_CHANNEL, { senderFrame: { url: "https://example.com/" } });
+  ipc.emit(ESCAPE_CHANNEL, { sender: win.webContents, senderFrame: { url: "https://example.com/" } });
   assert.deepEqual(win.setFullScreenCalls, []);
 
-  // App frame while fullscreen: exit.
-  ipc.emit(ESCAPE_CHANNEL, { senderFrame: APP_FRAME });
+  // Another window's main frame while fullscreen: nothing happens.
+  const other = fakeWin();
+  ipc.emit(ESCAPE_CHANNEL, { sender: other.webContents, senderFrame: APP_FRAME });
+  assert.deepEqual(win.setFullScreenCalls, []);
+
+  // App main frame while fullscreen: exit.
+  ipc.emit(ESCAPE_CHANNEL, { sender: win.webContents, senderFrame: APP_FRAME });
   assert.deepEqual(win.setFullScreenCalls, [false]);
 });
 

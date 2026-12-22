@@ -21,6 +21,17 @@ function isAppFrame(frame) {
 }
 
 /**
+ * True only for this window's main frame at the app origin. The IPC channels
+ * are registered on the global ipcMain, so a second window's app-origin frame
+ * (or an app-origin subframe) must not be able to drive this window's state.
+ */
+function isAuthorizedEvent(event, win) {
+  return event?.sender === win.webContents &&
+    event.senderFrame === win.webContents.mainFrame &&
+    isAppFrame(event.senderFrame);
+}
+
+/**
  * Attach the fullscreen state owner to one window. `menuItem` is the built
  * MenuItem (resolved by id), never the template object; its `checked` is the
  * only state it holds. Returns a disposer that removes every listener and both
@@ -39,12 +50,12 @@ function attachFullscreen(
   };
 
   const toggle = event => {
-    if (!isAppFrame(event?.senderFrame)) return;
+    if (!isAuthorizedEvent(event, win)) return;
     win.setFullScreen(!win.isFullScreen());
   };
 
   const escape = event => {
-    if (!isAppFrame(event?.senderFrame)) return;
+    if (!isAuthorizedEvent(event, win)) return;
     if (win.isFullScreen()) win.setFullScreen(false);
   };
 
