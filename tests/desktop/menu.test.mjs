@@ -222,6 +222,17 @@ test("a non-null fullscreen item sits first in View, above a separator", () => {
   assert.equal(view[2].id, RELOAD_ITEM_ID);
 });
 
+test("window-console fails when the fullscreen capture probe was not observed", () => {
+  const status = probeCaptured => {
+    const receipt = evaluateWindowReceipt({
+      window: { fullscreen: { console: [], consoleProbeCaptured: probeCaptured } },
+    });
+    return receipt.assertions.find(entry => entry.id === "window-console").status;
+  };
+  assert.equal(status(false), "fail", "an empty list without a captured probe must fail");
+  assert.equal(status(true), "pass", "an empty list with a captured probe passes");
+});
+
 test("a built menu with editMenu CmdOrCtrl+Z/X passes the accelerator check", () => {
   assert.equal(statusOf(builtMenu(), "window-menu-accelerators"), "pass");
 });

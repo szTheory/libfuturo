@@ -682,6 +682,20 @@ async function runFullscreenStage() {
     30000,
     "the W4 player boot",
   );
+  // Positive control for this stage's console capture. A deliberate error-level
+  // line that matches dedupeConsoleProblems' filter must be recorded; without
+  // it an empty window-console list could pass vacuously if the listener or
+  // filter regressed. The probe is excluded from the real problem list below.
+  const CONSOLE_PROBE_SENTINEL = "libfuturo-gate-fullscreen-console-probe:";
+  await contents.executeJavaScript(`console.error(${JSON.stringify(
+    `${CONSOLE_PROBE_SENTINEL} capture probe (positive control)`,
+  )})`);
+  const isConsoleProbe = entry =>
+    typeof entry.message === "string" && entry.message.includes(CONSOLE_PROBE_SENTINEL);
+  const consoleProbeDeadline = Date.now() + 2000;
+  while (Date.now() < consoleProbeDeadline && !consoleMessages.some(isConsoleProbe)) {
+    await delay(25);
+  }
   const injected = await injectFixture(contents, FIXTURE);
   await waitFor(
     contents,
@@ -820,7 +834,8 @@ async function runFullscreenStage() {
     classAfterExit,
     isFullScreenAfterExit,
     escapes: escapeCount,
-    console: dedupeConsoleProblems(consoleMessages),
+    consoleProbeCaptured: consoleMessages.some(isConsoleProbe),
+    console: dedupeConsoleProblems(consoleMessages.filter(entry => !isConsoleProbe(entry))),
   };
 }
 

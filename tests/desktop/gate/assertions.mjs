@@ -510,7 +510,14 @@ function fullscreenAssertions(observed) {
         menuChecked: fullscreen.checkedAfterExit ?? null,
       },
     ),
-    makeAssertion("window-console", [], fullscreen.console ?? null),
+    makeAssertion(
+      "window-console",
+      { probeCaptured: true, problems: [] },
+      {
+        probeCaptured: fullscreen.consoleProbeCaptured ?? null,
+        problems: fullscreen.console ?? null,
+      },
+    ),
     ...fullscreenMenuAssertions(observed),
   ];
 }
