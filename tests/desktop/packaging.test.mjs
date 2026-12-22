@@ -287,6 +287,12 @@ test("the workflow keeps read-only permissions and no secrets", () => {
   assert.equal(WORKFLOW.includes("${{ secrets."), false);
 });
 
+test("the packaging script never publishes", () => {
+  const script = fs.readFileSync(path.join(REPO_ROOT, "scripts/package-desktop.sh"), "utf8");
+  assert.equal(script.includes("--publish never"), true);
+  assert.equal(/--publish\s+(always|onTag)/i.test(script), false);
+});
+
 test("both path filters include desktop-resources", () => {
   const matches = WORKFLOW.match(/- "desktop-resources\/\*\*"/g) ?? [];
   assert.equal(matches.length, 2);

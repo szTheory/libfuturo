@@ -103,10 +103,13 @@ BUILD_ENTRIES_BEFORE="$(ls -A "$BUILD_DIR" 2>/dev/null | sort || true)"
 #    naming a target on the CLI (`--win nsis`) would override the config's
 #    declared target AND arch, so a cross-build on an arm64 host would produce
 #    an arm64 installer. The config is the single source for target and arch.
+#    `--publish never` is required: electron-builder auto-publishes when it
+#    detects CI and would fail (or create a release) without a GitHub token.
+#    Publishing belongs to Phase 30.
 case "$TARGET" in
-  mac) ( cd "$ROOT_DIR" && node node_modules/electron-builder/cli.js --mac ) ;;
-  win) ( cd "$ROOT_DIR" && node node_modules/electron-builder/cli.js --win ) ;;
-  linux) ( cd "$ROOT_DIR" && node node_modules/electron-builder/cli.js --linux ) ;;
+  mac) ( cd "$ROOT_DIR" && node node_modules/electron-builder/cli.js --mac --publish never ) ;;
+  win) ( cd "$ROOT_DIR" && node node_modules/electron-builder/cli.js --win --publish never ) ;;
+  linux) ( cd "$ROOT_DIR" && node node_modules/electron-builder/cli.js --linux --publish never ) ;;
 esac
 
 BUILD_ENTRIES_AFTER="$(ls -A "$BUILD_DIR" 2>/dev/null | sort || true)"

@@ -1,0 +1,4 @@
+# The desktop payload is byte-compared to the pinned v0.6.1 archive. A Windows
+# checkout must not rewrite the shipped sources to CRLF, or the comparison
+# fails for a reason that is not a source change.
+examples/browser-player/** text eol=lf
