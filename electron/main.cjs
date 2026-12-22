@@ -8,6 +8,13 @@ const { applyProfilePaths } = require("./identity.cjs");
 const { createMainWindow, installPermissionGuards, isAuthorizedEvent } = require("./window.cjs");
 const { installMenu, createFullscreenItem, buildHelpItems } = require("./menu.cjs");
 const { createIntake, openGameDialog } = require("./intake.cjs");
+const {
+  installOpenFile,
+  installSingleInstance,
+  acquireSingleInstance,
+  parseFileArgument,
+  focusWindow,
+} = require("./single-instance.cjs");
 const { attachFullscreen } = require("./fullscreen.cjs");
 const { installAbout, readPlayerVersion } = require("./about.cjs");
 const { createNoticesOpener } = require("./notices.cjs");
@@ -57,6 +64,32 @@ async function openGateWindow() {
  * keeps the app alive and the promise stays pending.
  */
 function run() {
+  let winRef = null;
+  // One intake for every OS entry point (the menu, open-file, second-instance,
+  // argv and drag/drop all end here). It exists before the listeners and the
+  // first load so a path arriving before ready is queued and the preload's
+  // one-shot lf:open-ready is authorized; it lives for the app lifetime.
+  const intake = createIntake({
+    ipc: ipcMain,
+    getWindow: () => winRef,
+    isAuthorizedEvent,
+  });
+  // macOS open-file is registered synchronously before applyProfilePaths (a
+  // blocking mkdirSync) and before ready. The intake holds only the last
+  // pre-ready path until the player reports ready.
+  installOpenFile(app, {
+    onPath: filePath => {
+      focusWindow(winRef, { app });
+      intake.openPath(filePath);
+    },
+  });
+  // A second launch fails the lock before ready, forwards its file and focuses
+  // the running window; this process never creates a second one.
+  installSingleInstance(app, {
+    onFile: filePath => intake.openPath(filePath),
+    focusWindow: () => focusWindow(winRef, { app }),
+  });
+
   // The synchronous prologue runs before run() returns its promise, so a throw
   // here (e.g. applyProfilePaths' mkdirSync on EACCES/ENOSPC) would escape the
   // caller's run().catch and abort startup without the intended message.
@@ -72,7 +105,13 @@ function run() {
   }
 
   const gate = process.argv.includes("--gate");
-  if (!app.requestSingleInstanceLock()) {
+  // Parse the command line before the lock so a second launch can forward its
+  // file through additionalData, then fail the lock before ready.
+  const commandLinePath = parseFileArgument(process.argv, {
+    defaultApp: process.defaultApp,
+    cwd: process.cwd(),
+  });
+  if (!acquireSingleInstance(app, { filePath: commandLinePath })) {
     app.quit();
     return Promise.resolve(null);
   }
@@ -90,15 +129,9 @@ function run() {
       return openGateWindow();
     }
     const { win } = createMainWindow();
-    // One intake for every OS entry point (this phase adds the menu and the
-    // preload injection; later plans add open-file, second-instance and argv).
-    // It exists before the first load so the preload's one-shot lf:open-ready
-    // is authorized, and it lives for the app lifetime.
-    const intake = createIntake({
-      ipc: ipcMain,
-      getWindow: () => win,
-      isAuthorizedEvent,
-    });
+    // Assign the ref before the first load so the preload's lf:open-ready and
+    // the queued command-line/open-file path can find the window.
+    winRef = win;
     const openGame = () => openGameDialog({
       win,
       showOpenDialog: (target, options) => dialog.showOpenDialog(target, options),
@@ -153,6 +186,9 @@ function run() {
     });
     attachFullscreen(win, { menuItem: fullscreenItem });
     await win.loadURL(INDEX_URL);
+    // The intake queue holds this until the preload reports ready; a null path
+    // (no file argument) is a plain launch.
+    if (commandLinePath) intake.openPath(commandLinePath);
     return null;
   });
 }

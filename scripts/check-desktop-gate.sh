@@ -46,8 +46,9 @@ fi
 # The capabilities suite runs here only; --all never runs it.
 run_gate_then_sweep "$BUNDLE_BINARY --gate" node "$ROOT_DIR/tests/desktop/gate/harness.mjs"
 
-# Phase 27/28: the hidden lifecycle (WIN-07) and open (OPEN-01) stages, then the
-# window stage, assembled once; the one visible fullscreen transition stays last.
+# Phase 27/28: the hidden lifecycle (WIN-07), open (OPEN-01) and launch
+# (OPEN-02/OPEN-03) stages, then the window stage, assembled once; the one
+# visible fullscreen transition stays last.
 run_gate_then_sweep "$BUNDLE_BINARY --gate" node "$ROOT_DIR/tests/desktop/gate/harness.mjs" --all
 
-printf 'Desktop gate passed: receipts at .local/phase25/receipt.json, .local/phase27/lifecycle-receipt.json, .local/phase28/open-receipt.json and .local/phase26/window-receipt.json\n'
+printf 'Desktop gate passed: receipts at .local/phase25/receipt.json, .local/phase27/lifecycle-receipt.json, .local/phase28/open-receipt.json, .local/phase28/launch-receipt.json and .local/phase26/window-receipt.json\n'

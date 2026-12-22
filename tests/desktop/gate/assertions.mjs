@@ -871,6 +871,8 @@ export function evaluateOpenReceipt({
         nativeDialogs: dwell.nativeDialogs ?? null,
       },
     ),
+    // Drag and drop (OPEN-05). The overlay copy is static; the drop never
+    // navigates and a bounded rejection leaves the current game advancing.
     makeAssertion("open-recent-documents", [], observed.recentDocuments ?? null),
   ];
 
@@ -882,6 +884,92 @@ export function evaluateOpenReceipt({
     sessionData,
     sources: sources ?? null,
     open: observed,
+    assertions,
+    summary: summarize(assertions),
+  };
+}
+
+/**
+ * Evaluate the hidden launch receipt (OPEN-02/OPEN-03): open-file registered
+ * before ready with a last-wins pre-ready queue, a post-ready open-file that
+ * loads immediately, and a real second process that fails the lock, forwards
+ * its file through additionalData, focuses once and never opens a window.
+ */
+export function evaluateLaunchReceipt({
+  launch,
+  electron = null,
+  userData = null,
+  sessionData = null,
+} = {}) {
+  const observed = launch ?? {};
+  const openFile = observed.openFile ?? {};
+  const afterReady = observed.afterReady ?? {};
+  const secondInstance = observed.secondInstance ?? {};
+  const secondExit = observed.secondExit ?? {};
+  const marker = secondExit.marker ?? {};
+
+  const assertions = [
+    makeAssertion(
+      "open-file-queue",
+      {
+        preventDefaultCalled: true,
+        queuedBeforeReady: true,
+        loadsBeforeReady: 1,
+        preReadyTitle: "LibFuturo Atari 7800 Player",
+      },
+      {
+        preventDefaultCalled: openFile.preventDefaultCalled ?? null,
+        queuedBeforeReady: openFile.queuedBeforeReady ?? null,
+        loadsBeforeReady: openFile.loadsBeforeReady ?? null,
+        preReadyTitle: observed.preReadyTitle ?? null,
+      },
+    ),
+    makeAssertion(
+      "open-file-after-ready",
+      { loads: 1, windowCount: 1 },
+      { loads: afterReady.loads ?? null, windowCount: afterReady.windowCount ?? null },
+    ),
+    makeAssertion(
+      "second-instance",
+      {
+        exitCode: 0,
+        lock: false,
+        ready: false,
+        file: true,
+        events: 1,
+        forwardedBasename: "input.nes",
+      },
+      {
+        exitCode: Number.isInteger(secondExit.code) ? secondExit.code : null,
+        lock: marker.lock ?? null,
+        ready: marker.ready ?? null,
+        file: marker.file ?? null,
+        events: secondInstance.events ?? null,
+        forwardedBasename: secondInstance.forwardedBasename ?? null,
+      },
+    ),
+    makeAssertion(
+      "second-instance-no-window",
+      { windowCount: 1, allWindows: 1 },
+      {
+        windowCount: secondInstance.windowCount ?? null,
+        allWindows: secondInstance.allWindows ?? null,
+      },
+    ),
+    makeAssertion(
+      "second-instance-focus",
+      { focusCount: 1 },
+      { focusCount: secondInstance.focusCount ?? null },
+    ),
+  ];
+
+  return {
+    schemaVersion: 1,
+    stage: "launch",
+    electron,
+    userData,
+    sessionData,
+    launch: observed,
     assertions,
     summary: summarize(assertions),
   };

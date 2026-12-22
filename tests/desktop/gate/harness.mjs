@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { createPackage } from "@electron/asar";
 import { flipFuses, getCurrentFuseWire, FuseV1Options, FuseVersion } from "@electron/fuses";
 import { buildFixtures } from "../../web-module/fixtures.mjs";
-import { evaluateReceipt, evaluateWindowReceipt, evaluateLifecycleReceipt, evaluateOpenReceipt, validateReceipt } from "./assertions.mjs";
+import { evaluateReceipt, evaluateWindowReceipt, evaluateLifecycleReceipt, evaluateOpenReceipt, evaluateLaunchReceipt, validateReceipt } from "./assertions.mjs";
 import { createTracker, installProcessCleanup } from "./cleanup.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -41,6 +41,9 @@ export const PREFS_APPLY_RECEIPT = path.join(REPO_ROOT, ".local/phase27/prefs-ap
 export const PREFS_MALFORMED_RECEIPT = path.join(REPO_ROOT, ".local/phase27/prefs-malformed-receipt.json");
 export const PROFILE_OPEN = path.join(REPO_ROOT, ".local/phase28/profile-open");
 export const OPEN_RECEIPT = path.join(REPO_ROOT, ".local/phase28/open-receipt.json");
+export const PROFILE_LAUNCH = path.join(REPO_ROOT, ".local/phase28/profile-launch");
+export const LAUNCH_READY = path.join(REPO_ROOT, ".local/phase28/launch-ready.json");
+export const LAUNCH_RECEIPT = path.join(REPO_ROOT, ".local/phase28/launch-receipt.json");
 const ASAR_STAGING = path.join(WORK_DIR, "asar-staging");
 
 // One tracker for the whole module. Every spawnGate child is tracked and killed
@@ -155,7 +158,7 @@ function readLaunchReceipt(receiptPath) {
   return JSON.parse(fs.readFileSync(receiptPath, "utf8"));
 }
 
-function gateEnv({ base, receiptPath, stage, fixture = "" }) {
+function gateEnv({ base, receiptPath, stage, fixture = "", readyPath = "" }) {
   return {
     ...process.env,
     ELECTRON_FORCE_IS_PACKAGED: "1",
@@ -163,15 +166,19 @@ function gateEnv({ base, receiptPath, stage, fixture = "" }) {
     LIBFUTURO_GATE_RECEIPT: receiptPath,
     LIBFUTURO_GATE_STAGE: stage,
     LIBFUTURO_GATE_FIXTURE: fixture,
+    // The launch stage's second pre-ready path: the Atari 7800 fixture next to
+    // the NES fixture. Empty when there is no fixture.
+    LIBFUTURO_GATE_FIXTURE_A78: fixture ? path.join(path.dirname(fixture), "input.a78") : "",
+    LIBFUTURO_GATE_READY: readyPath,
     LIBFUTURO_GATE_WORKER: path.join(bundleResources(), "gate", "worker.mjs"),
     LIBFUTURO_GATE_SYMLINK_ROOT: SYMLINK_ROOT,
   };
 }
 
-export function spawnGate({ binary, stage, base, receiptPath, fixture = "" }) {
-  const child = spawn(binary, ["--gate"], {
+export function spawnGate({ binary, stage, base, receiptPath, fixture = "", readyPath = "", args = ["--gate"] }) {
+  const child = spawn(binary, args, {
     cwd: REPO_ROOT,
-    env: gateEnv({ base, receiptPath, stage, fixture }),
+    env: gateEnv({ base, receiptPath, stage, fixture, readyPath }),
     stdio: ["ignore", "pipe", "pipe"],
   });
   // Track at spawn time, before any await: a SIGINT/SIGTERM arriving during
@@ -201,8 +208,8 @@ async function waitForFile(file, timeoutMs, label) {
   throw new Error(`timed out waiting for ${label}`);
 }
 
-async function runToCompletion({ binary, stage, base, receiptPath, fixture = "", timeoutMs = 90000 }) {
-  const { child, done } = spawnGate({ binary, stage, base, receiptPath, fixture });
+async function runToCompletion({ binary, stage, base, receiptPath, fixture = "", readyPath = "", args = ["--gate"], timeoutMs = 90000 }) {
+  const { child, done } = spawnGate({ binary, stage, base, receiptPath, fixture, readyPath, args });
   const timer = setTimeout(() => {
     try {
       process.kill(child.pid, "SIGKILL");
@@ -445,6 +452,92 @@ export async function runOpenSuite({ payloadDir = PAYLOAD_DIR, binary = null } =
 }
 
 
+function parseSecondExit(result) {
+  const match = result.stdout.match(/SECOND_INSTANCE_EXIT lock=(\w+) ready=(\w+) file=(\w+)/);
+  if (!match) {
+    throw new Error(
+      `the second launch printed no marker (exit ${result.code}): ${result.stdout.trim()} ${result.stderr.trim()}`,
+    );
+  }
+  return { lock: match[1] === "true", ready: match[2] === "true", file: match[3] === "true" };
+}
+
+/**
+ * Run only the hidden launch stage (OPEN-02/OPEN-03). The primary stays alive
+ * holding the lock after writing its readiness marker; a real second process
+ * (the same bundle, same profile base, the fixture as an argv element) fails
+ * the lock, prints its marker and exits. The primary then records the forwarded
+ * file, the focus count and the final window count and writes its receipt.
+ */
+export async function runLaunchSuite({ payloadDir = PAYLOAD_DIR, binary = null } = {}) {
+  const assembled = binary === null ? await assembleBundle({ payloadDir }) : null;
+  const target = binary ?? assembled.binary;
+  const fuseWire = await readFuseWire(target);
+  const fixtures = buildFixtures();
+
+  await fsp.rm(PROFILE_LAUNCH, { recursive: true, force: true });
+  await fsp.rm(LAUNCH_READY, { force: true });
+  await fsp.rm(LAUNCH_RECEIPT, { force: true });
+
+  const primary = spawnGate({
+    binary: target,
+    stage: "launch",
+    base: PROFILE_LAUNCH,
+    receiptPath: LAUNCH_RECEIPT,
+    fixture: fixtures.nesInput,
+    readyPath: LAUNCH_READY,
+  });
+  const primaryExited = primary.done.then(result => {
+    if (!fs.existsSync(LAUNCH_READY)) {
+      throw new Error(`the launch primary exited ${result.code} before readiness: ${result.stderr.trim()}`);
+    }
+    return result;
+  });
+  await Promise.race([
+    waitForFile(LAUNCH_READY, 120000, "the launch readiness marker"),
+    primaryExited,
+  ]);
+
+  // The primary is alive holding the lock; spawn the real second process.
+  const second = spawnGate({
+    binary: target,
+    stage: "launch",
+    base: PROFILE_LAUNCH,
+    receiptPath: LAUNCH_RECEIPT,
+    fixture: fixtures.nesInput,
+    readyPath: LAUNCH_READY,
+    args: ["--gate", fixtures.nesInput],
+  });
+  const secondResult = await second.done;
+  if (secondResult.code !== 0) {
+    throw new Error(`the second launch exited ${secondResult.code}: ${secondResult.stderr.trim()}`);
+  }
+  const marker = parseSecondExit(secondResult);
+
+  const receiptExited = primary.done.then(result => {
+    if (!fs.existsSync(LAUNCH_RECEIPT)) {
+      throw new Error(`the launch primary exited ${result.code} without a receipt: ${result.stderr.trim()}`);
+    }
+    return result;
+  });
+  await Promise.race([waitForFile(LAUNCH_RECEIPT, 60000, "the launch receipt"), receiptExited]);
+  await tracker.killAll();
+  if (tracker.size() !== 0) throw new Error("the gate tracker still owns a child after the launch run");
+
+  const observed = readLaunchReceipt(LAUNCH_RECEIPT);
+  const receipt = evaluateLaunchReceipt({
+    launch: { ...observed.launch, secondExit: { code: secondResult.code, marker } },
+    electron: observed.electron,
+    userData: observed.userData,
+    sessionData: observed.sessionData,
+  });
+  const validation = validateReceipt(receipt);
+  if (!validation.ok) throw new Error(`invalid receipt: ${validation.errors.join("; ")}`);
+  fs.writeFileSync(LAUNCH_RECEIPT, `${JSON.stringify(receipt, null, 2)}\n`);
+  return { receipt, fuseWire };
+}
+
+
 /**
  * Run only the hidden lifecycle stage (WIN-07). It opens no visible window: the
  * notices window is constructed with show:false and every player window is
@@ -575,18 +668,27 @@ async function main() {
     process.exit(receipt.summary.fail > 0 ? 1 : 0);
     return;
   }
+  if (process.argv.includes("--launch-only")) {
+    const { receipt } = await runLaunchSuite();
+    printReceipt(receipt);
+    process.exit(receipt.summary.fail > 0 ? 1 : 0);
+    return;
+  }
   if (process.argv.includes("--all")) {
-    // Assemble once, then run the hidden lifecycle and open stages before the
-    // window stage, whose one visible fullscreen transition stays last.
+    // Assemble once, then run the hidden lifecycle, open and launch stages
+    // before the window stage, whose one visible fullscreen transition stays last.
     const { binary } = await assembleBundle();
     const lifecycle = await runLifecycleSuite({ binary });
     const open = await runOpenSuite({ binary });
+    const launch = await runLaunchSuite({ binary });
     const window = await runWindowSuite({ binary });
     printReceipt(lifecycle.receipt);
     printReceipt(open.receipt);
+    printReceipt(launch.receipt);
     printReceipt(window.receipt);
     const failed = lifecycle.receipt.summary.fail +
       open.receipt.summary.fail +
+      launch.receipt.summary.fail +
       window.receipt.summary.fail;
     process.exit(failed > 0 ? 1 : 0);
   }

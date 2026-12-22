@@ -19,7 +19,14 @@ const {
 const { restoreBounds, readWindowState, writeWindowState } = require("../../../electron/window-state.cjs");
 const { installMenu, RELOAD_ITEM_ID, FULLSCREEN_ITEM_ID, OPEN_GAME_ITEM_ID, createFullscreenItem, buildHelpItems } =
   require("../../../electron/menu.cjs");
-const { createIntake, openGameDialog, GAME_CHANNEL } = require("../../../electron/intake.cjs");
+const { createIntake, openGameDialog, GAME_CHANNEL, READY_CHANNEL } = require("../../../electron/intake.cjs");
+const {
+  installOpenFile,
+  installSingleInstance,
+  acquireSingleInstance,
+  parseFileArgument,
+  focusWindow,
+} = require("../../../electron/single-instance.cjs");
 const { attachFullscreen } = require("../../../electron/fullscreen.cjs");
 const { installAbout, readPlayerVersion } = require("../../../electron/about.cjs");
 const { createNoticesOpener, NOTICES_TITLE } = require("../../../electron/notices.cjs");
@@ -54,9 +61,11 @@ const RECEIPT_PATH =
           ? path.join(process.cwd(), ".local", "phase27", "prefs-apply-receipt.json")
           : STAGE === "prefs-malformed"
             ? path.join(process.cwd(), ".local", "phase27", "prefs-malformed-receipt.json")
-            : STAGE === "open"
-              ? path.join(process.cwd(), ".local", "phase28", "open-receipt.json")
-              : path.join(process.cwd(), ".local", "phase25", "receipt.json"));
+              : STAGE === "open"
+                ? path.join(process.cwd(), ".local", "phase28", "open-receipt.json")
+                : STAGE === "launch"
+                  ? path.join(process.cwd(), ".local", "phase28", "launch-receipt.json")
+                  : path.join(process.cwd(), ".local", "phase25", "receipt.json"));
 const FIXTURE = process.env.LIBFUTURO_GATE_FIXTURE || "";
 const GATE_WORKER = process.env.LIBFUTURO_GATE_WORKER || "";
 const SYMLINK_ROOT = process.env.LIBFUTURO_GATE_SYMLINK_ROOT || "";
@@ -125,6 +134,25 @@ async function pollCondition(predicate, timeoutMs) {
     await delay(50);
   }
   return false;
+}
+
+// The page's own playing predicate, shared by the argv and launch stages.
+const PLAYING = `(() => {
+  const status = document.querySelector("#status");
+  const text = status ? status.textContent || "" : "";
+  return text.startsWith("Playing") ? text : null;
+})()`;
+
+// Wait for the mirrored window title. The title arrives through lf:title, so
+// getTitle() may lag the page by a frame.
+async function waitForTitle(win, expected, timeoutMs) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (win.isDestroyed()) throw new Error(`the window was destroyed before title ${expected}`);
+    if (win.getTitle() === expected) return true;
+    await delay(50);
+  }
+  throw new Error(`timed out waiting for title ${expected} (saw ${win.getTitle()})`);
 }
 
 // Resolve true if the event fires before the deadline, false otherwise.
@@ -2272,10 +2300,240 @@ async function runQuitStage() {
   app.quit();
 }
 
+// --- launch stage ---------------------------------------------------------
+// Hidden proof for OPEN-02/OPEN-03. It runs the production prologue in order:
+// open-file listener, single-instance handler, mkdir and both setPath calls,
+// parse argv, then the lock. A second process fails the lock, prints its
+// marker and quits before ready. The primary queues two pre-ready open-file
+// events (NES then Atari 7800, last wins), writes a readiness marker and keeps
+// the lock while the harness spawns the second process, then records the
+// forwarded file and focus count. No window is shown.
+
+async function runLaunchStage() {
+  const openFileEvents = [];
+  const prevent = { called: false };
+  let gateWin = null;
+  let readyMarked = false;
+  let gameSends = 0;
+  let postReadyLoads = 0;
+  const second = { events: 0, forwardedBasename: null, source: null, focusCount: 0 };
+
+  // The intake exists before the listeners so the preload's one-shot
+  // lf:open-ready is authorized; the window ref is assigned in beforeLoad.
+  const intake = createIntake({ ipc: ipcMain, getWindow: () => gateWin, isAuthorizedEvent });
+
+  installOpenFile(app, {
+    onPath: filePath => {
+      openFileEvents.push(path.basename(filePath));
+      intake.openPath(filePath);
+    },
+  });
+  installSingleInstance(app, {
+    onFile: filePath => intake.openPath(filePath),
+    focusWindow: () => {
+      second.focusCount += 1;
+    },
+  });
+
+  // Registered after the intake's listener, so a game send during the intake's
+  // ready flush is counted as before-ready.
+  ipcMain.on(READY_CHANNEL, () => {
+    readyMarked = true;
+  });
+  // Record the forwarded path independently of the production handler.
+  app.on("second-instance", (_event, argv, workingDirectory, additionalData) => {
+    second.events += 1;
+    if (additionalData && typeof additionalData === "object" && !Array.isArray(additionalData) &&
+        typeof additionalData.filePath === "string") {
+      second.forwardedBasename = path.basename(additionalData.filePath);
+      second.source = "additionalData";
+    } else {
+      const parsed = parseFileArgument(argv, { defaultApp: process.defaultApp, cwd: workingDirectory });
+      second.forwardedBasename = parsed ? path.basename(parsed) : null;
+      second.source = "argv";
+    }
+  });
+
+  registerScheme();
+  const paths = applyProfilePaths(app);
+  const commandLinePath = parseFileArgument(process.argv, {
+    defaultApp: process.defaultApp,
+    cwd: process.cwd(),
+  });
+  if (!acquireSingleInstance(app, { filePath: commandLinePath })) {
+    // The second process: no ready, no window, no receipt. The marker is the
+    // harness's proof that the lock failed and the file was parsed.
+    process.stdout.write(
+      `SECOND_INSTANCE_EXIT lock=false ready=false file=${commandLinePath !== null}\n`,
+    );
+    app.quit();
+    return;
+  }
+
+  // Two pre-ready open-file events, NES first then Atari 7800. The intake holds
+  // only the last until the player is ready.
+  const a78 = process.env.LIBFUTURO_GATE_FIXTURE_A78 ||
+    (FIXTURE ? path.join(path.dirname(FIXTURE), "input.a78") : "");
+  const event = () => ({ preventDefault() { prevent.called = true; } });
+  app.emit("open-file", event(), FIXTURE);
+  app.emit("open-file", event(), a78);
+  const queuedBeforeReady = app.isReady() === false;
+
+  await app.whenReady();
+  protocol.handle(SCHEME, createGateHandler());
+  if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
+  app.on("window-all-closed", () => {});
+
+  const gate = await createGateWindow({
+    label: "L1",
+    show: false,
+    beforeLoad: win => {
+      gateWin = win;
+      const originalSend = win.webContents.send.bind(win.webContents);
+      win.webContents.send = (channel, ...args) => {
+        if (channel === GAME_CHANNEL) {
+          gameSends += 1;
+          if (readyMarked) postReadyLoads += 1;
+        }
+        return originalSend(channel, ...args);
+      };
+    },
+  });
+  const win = gate.win;
+  const contents = win.webContents;
+
+  // The queued A78 flushes only when the preload reports ready, so the first
+  // load is the Atari title (last-wins over the earlier NES event).
+  await waitFor(contents, PLAYING, 30000, "the L1 pre-ready load");
+  await waitForTitle(win, "LibFuturo Atari 7800 Player", 5000);
+  const preReadyTitle = win.getTitle();
+  const loadsBeforeReady = gameSends;
+
+  // A post-ready open-file loads immediately and keeps one window.
+  app.emit("open-file", event(), FIXTURE);
+  await waitForTitle(win, "LibFuturo NES Player", 30000);
+  const afterReadyTitle = win.getTitle();
+  const afterReadyLoads = postReadyLoads;
+  const afterReadyWindowCount = BrowserWindow.getAllWindows().length;
+
+  // Keep the primary alive holding the lock; the harness spawns the second
+  // process now. The final receipt waits for the forwarded event (or timeout).
+  const readyFile = process.env.LIBFUTURO_GATE_READY;
+  if (readyFile) {
+    fs.mkdirSync(path.dirname(readyFile), { recursive: true });
+    fs.writeFileSync(readyFile, `${JSON.stringify({ ready: true })}\n`);
+  }
+
+  const deadline = Date.now() + 30000;
+  while (second.events === 0 && Date.now() < deadline) await delay(100);
+
+  const windowCount = BrowserWindow.getAllWindows().length;
+  writeReceipt({
+    ...baseReceipt(),
+    profilePaths: paths,
+    launch: {
+      openFile: {
+        preventDefaultCalled: prevent.called,
+        queuedBeforeReady,
+        eventOrder: openFileEvents,
+        loadsBeforeReady,
+      },
+      preReadyTitle,
+      afterReady: {
+        loads: afterReadyLoads,
+        windowCount: afterReadyWindowCount,
+        title: afterReadyTitle,
+      },
+      secondInstance: {
+        events: second.events,
+        forwardedBasename: second.forwardedBasename,
+        source: second.source,
+        focusCount: second.focusCount,
+        windowCount,
+        allWindows: windowCount,
+      },
+      finalTitle: win.getTitle(),
+      fixture: {
+        nes: FIXTURE ? path.basename(FIXTURE) : null,
+        a78: a78 ? path.basename(a78) : null,
+      },
+    },
+  });
+  app.exit(0);
+}
+
+// --- argv stage -----------------------------------------------------------
+// Hidden proof for OPEN-04: the production parser opens a command-line file,
+// including one whose name contains a space (still a single argv element).
+async function runArgvStage() {
+  let gateWin = null;
+  const intake = createIntake({ ipc: ipcMain, getWindow: () => gateWin, isAuthorizedEvent });
+  const parsed = parseFileArgument(process.argv, {
+    defaultApp: process.defaultApp,
+    cwd: process.cwd(),
+  });
+
+  registerScheme();
+  const paths = applyProfilePaths(app);
+  if (!acquireSingleInstance(app, { filePath: parsed })) {
+    app.quit();
+    return;
+  }
+  await app.whenReady();
+  protocol.handle(SCHEME, createGateHandler());
+  if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
+  app.on("window-all-closed", () => {});
+
+  const gate = await createGateWindow({
+    label: "A1",
+    show: false,
+    beforeLoad: win => {
+      gateWin = win;
+    },
+  });
+  const win = gate.win;
+  const contents = win.webContents;
+  if (parsed) intake.openPath(parsed);
+  await waitFor(contents, PLAYING, 30000, "the argv load");
+  await waitForTitle(win, "LibFuturo NES Player", 5000);
+  const title = win.getTitle();
+  const origin = await contents.executeJavaScript("location.origin");
+  const windowCount = BrowserWindow.getAllWindows().length;
+  const gateFlagPresent = process.argv.includes("--gate");
+  const gateFiltered = gateFlagPresent && (parsed === null || path.basename(parsed) !== "--gate");
+  writeReceipt({
+    ...baseReceipt(),
+    profilePaths: paths,
+    argv: {
+      defaultApp: Boolean(process.defaultApp),
+      gateFlagPresent,
+      gateFiltered,
+      parsedBasename: parsed ? path.basename(parsed) : null,
+      parsedPath: parsed,
+      title,
+      windowCount,
+      origin,
+    },
+  });
+  app.exit(0);
+}
+
 async function main() {
   if (LOCK_PROBE) {
     const { probeSingleInstance } = require("../../../electron/main.cjs");
     probeSingleInstance();
+    return;
+  }
+
+  // The launch stage runs its own prologue in the production order, so it is
+  // dispatched before the generic prologue below.
+  if (STAGE === "launch") {
+    try {
+      await runLaunchStage();
+    } catch (error) {
+      process.stderr.write(`gate failed: ${error?.stack ?? error}\n`);
+      app.exit(1);
+    }
     return;
   }
 
