@@ -108,6 +108,41 @@ test("installGuards blocks external will-navigate, will-redirect and will-frame-
   assert.deepEqual(contents.windowOpenHandler({ url: "https://example.com/" }), { action: "deny" });
 });
 
+test("a rejected openExternal handoff is swallowed", async () => {
+  const contents = fakeContents();
+  const calls = [];
+  installGuards(
+    { webContents: contents },
+    {
+      openExternal: url => {
+        calls.push(url);
+        return Promise.reject(new Error("no handler for the scheme"));
+      },
+    },
+  );
+
+  contents.emit("will-navigate", navigationEvent("https://example.org/nav"));
+  contents.emit("will-redirect", navigationEvent("https://example.org/redirect"));
+  // Let the rejection settle; an uncaught rejection fails the test runner.
+  await new Promise(resolve => setImmediate(resolve));
+
+  assert.deepEqual(calls, ["https://example.org/nav", "https://example.org/redirect"]);
+});
+
+test("a synchronous openExternal throw is swallowed", () => {
+  const contents = fakeContents();
+  installGuards(
+    { webContents: contents },
+    {
+      openExternal: () => {
+        throw new Error("boom");
+      },
+    },
+  );
+
+  assert.doesNotThrow(() => contents.emit("will-navigate", navigationEvent("https://example.org/nav")));
+});
+
 test("isExternalHttp accepts only credential-free http(s) URLs", () => {
   assert.equal(isExternalHttp("https://example.com"), true);
   assert.equal(isExternalHttp("http://example.com/path?q=1"), true);

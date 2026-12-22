@@ -64,8 +64,20 @@ function installPermissionGuards(ses) {
 }
 
 function installGuards(win, { openExternal }) {
+  // shell.openExternal returns a promise. A rejected handoff (no handler for
+  // the scheme, OS refusal) must not become an unhandled rejection in the main
+  // process, and a synchronous throw must not escape the guard.
+  const handOff = url => {
+    if (!isExternalHttp(url)) return;
+    try {
+      const result = openExternal(url);
+      if (result && typeof result.catch === "function") result.catch(() => {});
+    } catch {
+      // Best effort: the OS browser is a convenience, not a guarantee.
+    }
+  };
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (isExternalHttp(url)) openExternal(url);
+    handOff(url);
     return { action: "deny" };
   });
   // will-navigate covers user/page-initiated main-frame navigation; redirects
@@ -75,7 +87,7 @@ function installGuards(win, { openExternal }) {
     const url = event?.url ?? legacyUrl;
     if (isAppUrl(url)) return;
     if (event && typeof event.preventDefault === "function") event.preventDefault();
-    if (isExternalHttp(url)) openExternal(url);
+    handOff(url);
   };
   win.webContents.on("will-navigate", guardNavigation);
   win.webContents.on("will-redirect", guardNavigation);
