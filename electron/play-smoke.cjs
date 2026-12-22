@@ -487,6 +487,29 @@ async function runPlayStage(options = {}) {
         typeof pixelDuring === "string" &&
         pixelBefore !== pixelDuring;
 
+      // The save half uses battery.nes: it disables rendering and increments
+      // battery RAM, so the save status and history are the signal. It runs
+      // BEFORE the fullscreen transition: leaving fullscreen blurs the window,
+      // the player treats that as away and halts, and the autosave stops while
+      // halted. The history row needs a second autosave (the first save is the
+      // current record), so a transition first made history-revision a race.
+      await intake.openPath(batteryPath);
+      observed.saveText = await pollValue(
+        () => readText(win, "#save"),
+        value => value === SAVE_SAVED,
+        25000,
+      );
+      observed.revision = await pollValue(
+        () =>
+          win.webContents.executeJavaScript(
+            `document.querySelector("#history button[data-revision]")?.dataset.revision ?? null`,
+            true,
+          ),
+        value => typeof value === "string" && value.length > 0,
+        20000,
+      );
+      observed.secondWriterText = String(observed.saveText ?? "").startsWith(SAVE_BUSY_PREFIX);
+
       // Fullscreen through the production mechanism: the page button is
       // intercepted by the preload and reaches win.setFullScreen. One visible
       // transition only; a hidden window that cannot enter is shown once.
@@ -545,25 +568,6 @@ async function runPlayStage(options = {}) {
         observed.fullscreenExited =
           (await waitForEvent(win, "leave-full-screen", 5000)) || !win.isFullScreen();
       }
-
-      // The save half uses battery.nes: it disables rendering and increments
-      // battery RAM, so the save status and history are the signal.
-      await intake.openPath(batteryPath);
-      observed.saveText = await pollValue(
-        () => readText(win, "#save"),
-        value => value === SAVE_SAVED,
-        25000,
-      );
-      observed.revision = await pollValue(
-        () =>
-          win.webContents.executeJavaScript(
-            `document.querySelector("#history button[data-revision]")?.dataset.revision ?? null`,
-            true,
-          ),
-        value => typeof value === "string" && value.length > 0,
-        15000,
-      );
-      observed.secondWriterText = String(observed.saveText ?? "").startsWith(SAVE_BUSY_PREFIX);
     } else if (stage === "play-b" || stage === "play-version") {
       observed.fixturePresent = fs.existsSync(batteryPath);
       await intake.openPath(batteryPath);
