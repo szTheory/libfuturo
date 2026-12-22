@@ -108,8 +108,9 @@ test("missing, NaN, zero and negative dimensions fall back to the default", () =
   }
 });
 
-test("readWindowState returns null for a missing file and never throws", () => {
-  const { file } = tempStateFile();
+test("readWindowState returns null for a missing file and never throws", t => {
+  const { directory, file } = tempStateFile();
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   assert.equal(readWindowState(file), null);
 });
 
