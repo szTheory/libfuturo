@@ -2672,7 +2672,12 @@ async function runLaunchStage() {
   const event = () => ({ preventDefault() { prevent.called = true; } });
   app.emit("open-file", event(), FIXTURE);
   app.emit("open-file", event(), a78);
-  const queuedBeforeReady = app.isReady() === false;
+  // The reads are async, so wait for the intake's pending slot to hold the
+  // queued file, then record the real queue state. (!app.isReady() is always
+  // true here and proves nothing about the intake.)
+  const queueDeadline = Date.now() + 2000;
+  while (!intake.hasPending() && Date.now() < queueDeadline) await delay(25);
+  const queuedBeforeReady = intake.hasPending();
 
   await app.whenReady();
   protocol.handle(SCHEME, createGateHandler());
