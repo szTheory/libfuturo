@@ -68,6 +68,7 @@ readonly IDENTITY_FILE="$STAGE_DIR/player-identity.json"
 readonly BUILD_DIR="$ROOT_DIR/build"
 readonly OUTPUT_DIR="$ROOT_DIR/desktop-dist"
 readonly APP_BUNDLE="$OUTPUT_DIR/mac-arm64/LibFuturo Desktop.app"
+readonly RECEIPT="$OUTPUT_DIR/package-receipt.json"
 
 sha256_of() {
   node -e 'const c=require("node:crypto"),f=require("node:fs");process.stdout.write(c.createHash("sha256").update(f.readFileSync(process.argv[1])).digest("hex"))' "$1"
@@ -114,7 +115,14 @@ fi
 [[ -d "$APP_BUNDLE" ]] || die "the packaged app is missing at ${APP_BUNDLE#"$ROOT_DIR"/}"
 codesign --verify --deep --strict "$APP_BUNDLE"
 
-# 6. Print the artifact digest and its checkout-relative path.
+# 6. Record the packaged identity: the asar allowlist, the fuse wire and the
+#    asar/DMG digests. A mismatch fails the build here.
 DMG="$(find "$OUTPUT_DIR" -maxdepth 1 -name '*.dmg' -type f | head -n1)"
 [[ -n "$DMG" ]] || die "no DMG was produced under desktop-dist/"
+node "$ROOT_DIR/scripts/record-desktop-artifact.mjs" \
+  --app "$APP_BUNDLE" \
+  --dmg "$DMG" \
+  --out "$RECEIPT"
+
+# 7. Print the artifact digest and its checkout-relative path.
 printf '%s  %s\n' "$(sha256_of "$DMG")" "${DMG#"$ROOT_DIR"/}"
