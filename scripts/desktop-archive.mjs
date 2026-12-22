@@ -20,6 +20,15 @@ export function sha256File(file) {
 }
 
 /**
+ * Quote a value as a PowerShell single-quoted string. Doubling embedded single
+ * quotes keeps a checkout path such as C:\Users\O'Brien\... from terminating
+ * the literal, which would break extraction or inject a command.
+ */
+export function powerShellString(value) {
+  return `'${String(value).replace(/'/g, "''")}'`;
+}
+
+/**
  * Extract a ZIP archive into `destination` using the platform's own tool.
  * `spawn` and `exists` are injectable so the dispatch can be unit-tested
  * without touching a real archive or the real filesystem.
@@ -45,13 +54,13 @@ export function extractArchive(archive, destination, options = {}) {
     } else {
       // Expand-Archive is the only zip reader guaranteed on a stock Windows
       // runner when System32 tar.exe is unavailable. LiteralPath keeps a path
-      // with spaces or brackets intact.
+      // with spaces or brackets intact; powerShellString keeps quotes literal.
       program = "powershell.exe";
       args = [
         "-NoProfile",
         "-NonInteractive",
         "-Command",
-        `Expand-Archive -LiteralPath '${archive}' -DestinationPath '${destination}' -Force`,
+        `Expand-Archive -LiteralPath ${powerShellString(archive)} -DestinationPath ${powerShellString(destination)} -Force`,
       ];
     }
   } else {

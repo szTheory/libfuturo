@@ -204,6 +204,18 @@ test("extractArchive throws on an unsupported platform", () => {
   );
 });
 
+test("the PowerShell fallback doubles single quotes in paths", () => {
+  const { spawn, calls } = recordingSpawn();
+  extractArchive("C:\\O'Brien\\a.zip", "C:\\O'Brien\\dest", {
+    platform: "win32",
+    spawn,
+    exists: () => false,
+  });
+  const command = calls.map(call => call.args.join(" ")).join("\n");
+  assert.ok(command.includes("C:\\O''Brien\\a.zip"), command);
+  assert.ok(command.includes("C:\\O''Brien\\dest"), command);
+});
+
 test("the Windows target is a single per-user NSIS x64 installer", () => {
   assert.deepEqual(BUILD.win.target, [{ target: "nsis", arch: ["x64"] }]);
   assert.equal(BUILD.nsis.perMachine, false);
