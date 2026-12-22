@@ -119,6 +119,25 @@ if [[ "$BUILD_ENTRIES_BEFORE" != "$BUILD_ENTRIES_AFTER" ]]; then
   die "the build changed the top-level entries of build/ (the CMake tree must not receive packaging output)"
 fi
 
+# Resolve exactly one artifact matching a name pattern. Reading find's output
+# fully avoids the SIGPIPE that `find | head -n1` produces under pipefail when
+# more than one file matches, and a stale artifact in desktop-dist can never be
+# recorded in place of the one this build produced.
+one_artifact() {
+  local pattern="$1" label="$2"
+  local matches=()
+  local line
+  while IFS= read -r line; do
+    matches+=("$line")
+  done < <(find "$OUTPUT_DIR" -maxdepth 1 -name "$pattern" -type f -print)
+  if [[ ${#matches[@]} -ne 1 ]]; then
+    local listing="none"
+    [[ ${#matches[@]} -eq 0 ]] || listing="${matches[*]}"
+    die "expected exactly one ${label} under desktop-dist/, found ${#matches[@]}: ${listing}"
+  fi
+  printf '%s\n' "${matches[0]}"
+}
+
 # 5. Gate and record per target. macOS signs the whole bundle after flipping the
 #    fuses and before creating the DMG, so codesign is the gate there. The
 #    Windows installer and the Linux deb have no signature to verify; the
@@ -127,8 +146,7 @@ case "$TARGET" in
   mac)
     [[ -d "$APP_BUNDLE" ]] || die "the packaged app is missing at ${APP_BUNDLE#"$ROOT_DIR"/}"
     codesign --verify --deep --strict "$APP_BUNDLE"
-    DMG="$(find "$OUTPUT_DIR" -maxdepth 1 -name '*.dmg' -type f | head -n1)"
-    [[ -n "$DMG" ]] || die "no DMG was produced under desktop-dist/"
+    DMG="$(one_artifact '*.dmg' DMG)"
     node "$ROOT_DIR/scripts/record-desktop-artifact.mjs" \
       --app "$APP_BUNDLE" \
       --dmg "$DMG" \
@@ -136,16 +154,14 @@ case "$TARGET" in
     printf '%s  %s\n' "$(sha256_of "$DMG")" "${DMG#"$ROOT_DIR"/}"
     ;;
   win)
-    EXE="$(find "$OUTPUT_DIR" -maxdepth 1 -name '*.exe' -type f | head -n1)"
-    [[ -n "$EXE" ]] || die "no Windows installer was produced under desktop-dist/"
+    EXE="$(one_artifact '*.exe' 'Windows installer')"
     node "$ROOT_DIR/scripts/record-desktop-artifact.mjs" \
       --exe "$EXE" \
       --out "$OUTPUT_DIR/package-win.json"
     printf '%s  %s\n' "$(sha256_of "$EXE")" "${EXE#"$ROOT_DIR"/}"
     ;;
   linux)
-    DEB="$(find "$OUTPUT_DIR" -maxdepth 1 -name '*.deb' -type f | head -n1)"
-    [[ -n "$DEB" ]] || die "no deb was produced under desktop-dist/"
+    DEB="$(one_artifact '*.deb' deb)"
     node "$ROOT_DIR/scripts/record-desktop-artifact.mjs" \
       --deb "$DEB" \
       --out "$OUTPUT_DIR/package-linux.json"

@@ -303,6 +303,16 @@ test("the packaging script never publishes", () => {
   assert.equal(/--publish\s+(always|onTag)/i.test(script), false);
 });
 
+test("the packaging script resolves exactly one artifact without a pipe", () => {
+  const script = fs.readFileSync(path.join(REPO_ROOT, "scripts/package-desktop.sh"), "utf8");
+  assert.ok(script.includes("one_artifact"));
+  const code = script
+    .split("\n")
+    .filter(line => !line.trimStart().startsWith("#"))
+    .join("\n");
+  assert.equal(/find[^\n]*\|\s*head/.test(code), false);
+});
+
 test("desktop CI verifies the pin, not the edited browser-player sources", () => {
   assert.equal(WORKFLOW.includes("examples/browser-player/**"), false);
   assert.ok(WORKFLOW.includes("scripts/verify-desktop-payload.sh --archive-only"));
