@@ -429,8 +429,9 @@ function fullscreenAssertions(observed) {
     ),
     makeAssertion(
       "window-reload-fullscreen",
-      { classPresent: true, menuChecked: true },
+      { reloaded: true, classPresent: true, menuChecked: true },
       {
+        reloaded: fullscreen.reloaded ?? null,
         classPresent: fullscreen.classAfterReload ?? null,
         menuChecked: fullscreen.checkedAfterReload ?? null,
       },

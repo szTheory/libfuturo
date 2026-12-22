@@ -716,10 +716,11 @@ async function runFullscreenStage() {
   // on did-finish-load or the class is lost in a still-fullscreen window.
   let classAfterReload = null;
   let checkedAfterReload = null;
+  let reloaded = false;
   if (entered) {
     const reloadEvent = waitForEvent(contents, "did-finish-load", 12000);
     contents.reloadIgnoringCache();
-    await reloadEvent;
+    reloaded = await reloadEvent;
     await pollPage(contents, `document.documentElement.classList.contains("desktop-fullscreen")`, 5000);
     classAfterReload = await contents.executeJavaScript(
       `document.documentElement.classList.contains("desktop-fullscreen")`,
@@ -771,6 +772,7 @@ async function runFullscreenStage() {
     checkedAfterEnter,
     checkedAfterReload,
     checkedAfterExit,
+    reloaded,
     classAfterReload,
     classAfterExit,
     isFullScreenAfterExit,
