@@ -161,7 +161,7 @@ test("a show opener shows on ready-to-show and on a second open", () => {
   assert.equal(win.focused, 1);
 });
 
-test("the notices window denies window.open and guards will-navigate", () => {
+test("the notices window denies window.open and guards will-navigate and will-redirect", () => {
   FakeWindow.reset();
   const opener = createNoticesOpener({ BrowserWindow: FakeWindow });
   const win = opener.open();
@@ -176,9 +176,23 @@ test("the notices window denies window.open and guards will-navigate", () => {
   win.webContents.emit("will-navigate", event("https://example.com/"));
   assert.deepEqual(prevented, ["app://libfuturo/index.html", "https://example.com/"]);
 
+  // A redirect to any other document is prevented by the same predicate.
+  win.webContents.emit("will-redirect", event(NOTICES_URL));
+  win.webContents.emit("will-redirect", event("https://example.com/redirected"));
+  assert.deepEqual(prevented, [
+    "app://libfuturo/index.html",
+    "https://example.com/",
+    "https://example.com/redirected",
+  ]);
+
   // The legacy (event, url) signature is still honoured.
   win.webContents.emit("will-navigate", { preventDefault: () => prevented.push("legacy") }, "https://example.org/");
-  assert.deepEqual(prevented, ["app://libfuturo/index.html", "https://example.com/", "legacy"]);
+  assert.deepEqual(prevented, [
+    "app://libfuturo/index.html",
+    "https://example.com/",
+    "https://example.com/redirected",
+    "legacy",
+  ]);
 });
 
 test("did-finish-load sets the notices title", () => {

@@ -48,10 +48,14 @@ function createNoticesOpener({
     });
     current = win;
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    win.webContents.on("will-navigate", (event, legacyUrl) => {
+    // Redirects do not emit will-navigate, so the same exact-URL policy is
+    // registered for both; a redirect to any other document is prevented.
+    const guardNavigation = (event, legacyUrl) => {
       const target = event?.url ?? legacyUrl;
       if (target !== url) event.preventDefault();
-    });
+    };
+    win.webContents.on("will-navigate", guardNavigation);
+    win.webContents.on("will-redirect", guardNavigation);
     if (show) {
       win.once("ready-to-show", () => {
         if (!win.isDestroyed()) win.show();
