@@ -34,6 +34,11 @@ const {
   PREFS_CHANGE_CHANNEL,
   PREFS_STATE_CHANNEL,
 } = require("../../../electron/preferences.cjs");
+const {
+  RELEASES_URL,
+  isAllowedReleaseUrl,
+  showUpdateDialog,
+} = require("../../../electron/updates.cjs");
 
 const STAGE = process.env.LIBFUTURO_GATE_STAGE || "capabilities";
 const RECEIPT_PATH =
@@ -694,7 +699,7 @@ async function runFullscreenStage() {
     isPackaged: true,
     win: w4.win,
     fullscreenItem: item,
-    help: buildHelpItems({ openNotices: () => {} }),
+    help: buildHelpItems({ openNotices: () => {}, showUpdates: () => {} }),
   });
   const disposeFullscreen = attachFullscreen(w4.win, { menuItem: fullscreenItem });
   const builtMenu = Menu.getApplicationMenu();
@@ -953,7 +958,7 @@ async function runWindowStage() {
   const { menu } = installMenu({
     isPackaged: true,
     win: w1.win,
-    help: buildHelpItems({ openNotices: () => {} }),
+    help: buildHelpItems({ openNotices: () => {}, showUpdates: () => {} }),
   });
   const builtMenu = Menu.getApplicationMenu();
   const reloadItem = menu.getMenuItemById(RELOAD_ITEM_ID);
@@ -1108,7 +1113,7 @@ async function runLifecycleStage() {
     isPackaged: true,
     win: p1.win,
     fullscreenItem: p1Item,
-    help: buildHelpItems({ openNotices: () => {} }),
+    help: buildHelpItems({ openNotices: () => {}, showUpdates: () => {} }),
   });
   const builtMenu = Menu.getApplicationMenu();
   const aboutMenu = appMenuAbout(builtMenu);
@@ -1221,6 +1226,9 @@ async function runLifecycleStage() {
   // --- WIN-10 preference write step ----------------------------------------
   const prefsWriteStep = await runPrefsWriteStep();
 
+  // --- UPD-01 update step --------------------------------------------------
+  const updatesStep = await runUpdatesStep();
+
   return {
     ...baseReceipt(),
     lifecycle: {
@@ -1293,6 +1301,7 @@ async function runLifecycleStage() {
       },
       export: exportStep,
       prefsWrite: prefsWriteStep,
+      updates: updatesStep,
     },
   };
 }
@@ -1794,6 +1803,75 @@ async function runPrefsMalformedStage() {
       rewritten,
       initialReport,
     },
+  };
+}
+
+// --- UPD-01 update step ---------------------------------------------------
+// The update surface is a pure validator plus a message-box handoff. The gate
+// injects a recording dialog and shell, so no visible box opens and no URL is
+// really opened.
+
+const RELEASE_REJECT_URLS = [
+  "http://github.com/szTheory/libfuturo/releases",
+  "https://github.com.evil/szTheory/libfuturo/releases",
+  "https://user:pass@github.com/szTheory/libfuturo/releases",
+  "https://github.com:8443/szTheory/libfuturo/releases",
+  "https://github.com/szTheory/libfuturo/releases/latest",
+  "javascript:alert(1)",
+  "file:///etc/hosts",
+  "not a url",
+];
+
+async function runUpdatesStep() {
+  const p8 = await createGateWindow({ show: false, label: "P8" });
+  const messageBoxCalls = [];
+  const opened = [];
+  const dialog = {
+    showMessageBox: async (win, options) => {
+      messageBoxCalls.push({ win, options });
+      return { response: messageBoxCalls.length === 1 ? 0 : 1 };
+    },
+  };
+  const shell = {
+    openExternal: async url => {
+      opened.push(url);
+    },
+  };
+
+  const first = await showUpdateDialog({
+    dialog,
+    win: p8.win,
+    shell,
+    appVersion: "0.0.0",
+    playerVersion: "0.6.1",
+  });
+  const second = await showUpdateDialog({
+    dialog,
+    win: p8.win,
+    shell,
+    appVersion: "0.0.0",
+    playerVersion: "0.6.1",
+  });
+
+  const options = messageBoxCalls[0]?.options ?? {};
+  const message = typeof options.message === "string" ? options.message : "";
+  const detail = typeof options.detail === "string" ? options.detail : "";
+  const acceptsExact = isAllowedReleaseUrl(RELEASES_URL);
+  const rejects = RELEASE_REJECT_URLS.map(url => ({ url, accepted: isAllowedReleaseUrl(url) }));
+
+  p8.destroy();
+
+  return {
+    dialog: {
+      messageHasShell: message.includes("0.0.0"),
+      detailHasPlayer: detail.includes("0.6.1"),
+      manual: /manual/i.test(detail),
+      noUpToDate: !/up to date/i.test(`${message} ${detail}`),
+      openedUrl: opened[0] ?? null,
+      response1Opened: second.opened === true,
+      firstOpened: first.opened === true,
+    },
+    url: { acceptsExact, rejects },
   };
 }
 

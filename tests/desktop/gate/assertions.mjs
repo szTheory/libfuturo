@@ -227,6 +227,19 @@ const PLAYER_VERSION = "0.6.1";
 const NOTICES_URL = "app://libfuturo/NOTICE.md";
 const NOTICES_TITLE = "Licence Notices";
 const NOTICES_FIRST_LINE = "# LibFuturo browser player licence notices";
+const RELEASES_URL = "https://github.com/szTheory/libfuturo/releases?q=desktop-v&expanded=true";
+// The reject table, mirrored by the gate's own list. A validator change that
+// accepts any of these must fail here.
+const RELEASE_REJECT_URLS = [
+  "http://github.com/szTheory/libfuturo/releases",
+  "https://github.com.evil/szTheory/libfuturo/releases",
+  "https://user:pass@github.com/szTheory/libfuturo/releases",
+  "https://github.com:8443/szTheory/libfuturo/releases",
+  "https://github.com/szTheory/libfuturo/releases/latest",
+  "javascript:alert(1)",
+  "file:///etc/hosts",
+  "not a url",
+];
 
 function normalizeColor(value) {
   return typeof value === "string" ? value.trim().toLowerCase() : null;
@@ -362,7 +375,7 @@ function menuAssertions(observed) {
     ),
     makeAssertion(
       "window-help",
-      { labels: ["Licence Notices"], accelerators: [null] },
+      { labels: ["Check for Updates…", "Licence Notices"], accelerators: [null, null] },
       {
         labels: help.map(item => item.label ?? null),
         accelerators: help.map(item => item.accelerator ?? null),
@@ -683,6 +696,7 @@ export function evaluateLifecycleReceipt({
   const prefsWrite = lifecycle?.prefsWrite ?? {};
   const prefsApplyStep = prefsApply ?? {};
   const prefsMalformedStep = prefsMalformed ?? {};
+  const updatesStep = lifecycle?.updates ?? {};
   const quitPath = quit?.quit ?? {};
   const holdInRange = value => Number.isFinite(value) && value >= 600 && value <= 800;
   const options = about.options ?? {};
@@ -905,6 +919,36 @@ export function evaluateLifecycleReceipt({
         clicks: prefsMalformedStep.clicks ?? null,
         crashed: prefsMalformedStep.crashed ?? null,
         rewritten: prefsMalformedStep.rewritten ?? null,
+      },
+    ),
+    makeAssertion(
+      "updates-dialog",
+      {
+        messageHasShell: true,
+        detailHasPlayer: true,
+        manual: true,
+        noUpToDate: true,
+        openedUrl: RELEASES_URL,
+        response1Opened: false,
+      },
+      {
+        messageHasShell: updatesStep.dialog?.messageHasShell ?? null,
+        detailHasPlayer: updatesStep.dialog?.detailHasPlayer ?? null,
+        manual: updatesStep.dialog?.manual ?? null,
+        noUpToDate: updatesStep.dialog?.noUpToDate ?? null,
+        openedUrl: updatesStep.dialog?.openedUrl ?? null,
+        response1Opened: updatesStep.dialog?.response1Opened ?? null,
+      },
+    ),
+    makeAssertion(
+      "updates-url",
+      {
+        acceptsExact: true,
+        rejects: RELEASE_REJECT_URLS.map(url => ({ url, accepted: false })),
+      },
+      {
+        acceptsExact: updatesStep.url?.acceptsExact ?? null,
+        rejects: updatesStep.url?.rejects ?? null,
       },
     ),
     makeAssertion(

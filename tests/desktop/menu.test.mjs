@@ -96,7 +96,10 @@ function builtMenu() {
     {
       label: "Help",
       role: null,
-      submenu: [item("help-licence-notices", "Licence Notices", null)],
+      submenu: [
+        item("help-updates", "Check for Updates…", null),
+        item("help-licence-notices", "Licence Notices", null),
+      ],
     },
   ];
 }
@@ -124,7 +127,7 @@ function viewItem(topLevel) {
 }
 
 test("packaged template top level is appMenu/File/Edit/View/Window/Help", { skip: !DARWIN }, () => {
-  const help = buildHelpItems({ openNotices: () => {} });
+  const help = buildHelpItems({ openNotices: () => {}, showUpdates: () => {} });
   const template = buildMenuTemplate({ isPackaged: true, win: fakeWin(), help });
   assert.deepEqual(topNames(template), ["appMenu", "File", "Edit", "View", "Window", "Help"]);
   assert.equal(template[0].role, "appMenu");
@@ -134,9 +137,14 @@ test("packaged template top level is appMenu/File/Edit/View/Window/Help", { skip
   assert.equal(template[4].role, "windowMenu");
   const helpEntry = template[5];
   assert.equal(helpEntry.label, "Help");
-  assert.deepEqual(helpEntry.submenu.map(item => item.label), ["Licence Notices"]);
-  assert.equal(Object.prototype.hasOwnProperty.call(helpEntry.submenu[0], "accelerator"), false);
-  assert.equal(typeof helpEntry.submenu[0].click, "function");
+  assert.deepEqual(
+    helpEntry.submenu.map(item => item.label),
+    ["Check for Updates…", "Licence Notices"],
+  );
+  for (const item of helpEntry.submenu) {
+    assert.equal(Object.prototype.hasOwnProperty.call(item, "accelerator"), false);
+    assert.equal(typeof item.click, "function");
+  }
 });
 
 test("a template built without help has no Help top level", () => {
@@ -256,14 +264,27 @@ test("a valid Help submenu passes window-menu and window-help", () => {
   assert.equal(statusOf(builtMenu(), "window-help"), "pass");
 });
 
-test("window-help fails when the Help items are not exactly Licence Notices", () => {
+test("window-help fails when the Help items are not Check for Updates… then Licence Notices", () => {
   const emptyHelp = builtMenu();
   emptyHelp.find(entry => entry.label === "Help").submenu = [];
   assert.equal(statusOf(emptyHelp, "window-help"), "fail");
 
+  const missingUpdates = builtMenu();
+  missingUpdates.find(entry => entry.label === "Help").submenu = [
+    { id: "help-licence-notices", label: "Licence Notices", role: null, type: "normal", accelerator: null, checked: false },
+  ];
+  assert.equal(statusOf(missingUpdates, "window-help"), "fail");
+
+  const reversed = builtMenu();
+  reversed.find(entry => entry.label === "Help").submenu = [
+    { id: "help-licence-notices", label: "Licence Notices", role: null, type: "normal", accelerator: null, checked: false },
+    { id: "help-updates", label: "Check for Updates…", role: null, type: "normal", accelerator: null, checked: false },
+  ];
+  assert.equal(statusOf(reversed, "window-help"), "fail");
+
   const extraHelp = builtMenu();
   extraHelp.find(entry => entry.label === "Help").submenu.push({
-    id: "help-updates", label: "Check for Updates…", role: null, type: "normal", accelerator: null, checked: false,
+    id: "help-extra", label: "Extras", role: null, type: "normal", accelerator: null, checked: false,
   });
   assert.equal(statusOf(extraHelp, "window-help"), "fail");
 });

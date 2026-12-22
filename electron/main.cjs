@@ -2,16 +2,17 @@
 "use strict";
 
 const path = require("node:path");
-const { app, BrowserWindow, ipcMain, protocol, session } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } = require("electron");
 const { SCHEME, registerScheme, createHandler } = require("./protocol.cjs");
 const { applyProfilePaths } = require("./identity.cjs");
 const { createMainWindow, installPermissionGuards, isAuthorizedEvent } = require("./window.cjs");
 const { installMenu, createFullscreenItem, buildHelpItems } = require("./menu.cjs");
 const { attachFullscreen } = require("./fullscreen.cjs");
-const { installAbout } = require("./about.cjs");
+const { installAbout, readPlayerVersion } = require("./about.cjs");
 const { createNoticesOpener } = require("./notices.cjs");
 const { attachDownloads } = require("./downloads.cjs");
 const { attachPreferenceIpc, PREFS_FILE_NAME } = require("./preferences.cjs");
+const { showUpdateDialog } = require("./updates.cjs");
 const {
   createGameLoadedTracker,
   attachLifecycle,
@@ -110,7 +111,16 @@ function run() {
     // the native events from the first transition. Help reuses the same notices
     // opener, so there is one notices window for both entry points.
     const fullscreenTemplate = createFullscreenItem({ win });
-    const help = buildHelpItems({ openNotices: () => notices.open() });
+    // Check for Updates… states the manual update path and opens only the
+    // validated desktop releases page; there is no network check.
+    const showUpdates = () => showUpdateDialog({
+      dialog,
+      win,
+      shell,
+      appVersion: app.getVersion(),
+      playerVersion: readPlayerVersion(payloadRoot()),
+    });
+    const help = buildHelpItems({ openNotices: () => notices.open(), showUpdates });
     const { fullscreenItem } = installMenu({
       isPackaged: app.isPackaged,
       win,
