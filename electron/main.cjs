@@ -66,6 +66,7 @@ async function openGateWindow() {
  */
 function run() {
   let winRef = null;
+  let profileBase = null;
   // One intake for every OS entry point (the menu, open-file, second-instance,
   // argv and drag/drop all end here). It exists before the listeners and the
   // first load so a path arriving before ready is queued and the preload's
@@ -97,7 +98,10 @@ function run() {
   // Convert it into a rejected promise so the startup error path handles it.
   try {
     registerScheme();
-    applyProfilePaths(app);
+    // The returned paths are the frozen values the packaged smoke asserts; keep
+    // the base so runSmoke can compute the expected paths without re-reading
+    // app.getPath a second time.
+    profileBase = applyProfilePaths(app).base;
     // The display name drives the app-menu and About labels. It is set after the
     // frozen profile paths, so the storage identity never follows it.
     app.setName("LibFuturo Desktop");
@@ -171,6 +175,7 @@ function run() {
         receiptPath: smokeReceipt,
         appVersion: app.getVersion(),
         profileMode: smokeBase.profileMode,
+        profileBase,
         stage,
         watchdog,
       });

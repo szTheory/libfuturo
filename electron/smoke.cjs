@@ -66,10 +66,36 @@ function buildSmokeReceipt(observed = {}) {
   const assertions = [
     makeAssertion("packaged", true, observed.packaged === true),
     makeAssertion("origin", EXPECTED_ORIGIN, observed.origin ?? null),
+    // Both frozen paths are compared against the literal directory names, not
+    // the imported constants, so a rename cannot pass. Only booleans cross.
+    makeAssertion(
+      "user-data",
+      true,
+      observed.userDataMatches === true && observed.userDataBasename === true,
+    ),
+    makeAssertion(
+      "session-data",
+      true,
+      observed.sessionDataMatches === true && observed.sessionDataBasename === true,
+    ),
     makeAssertion("secure-context", true, observed.secureContext === true),
     makeAssertion("audio-worklet", true, observed.audioWorklet === "function"),
     makeAssertion("web-locks", true, observed.locks === "object"),
     makeAssertion("worker-ready", true, observed.workerReady === true),
+    makeAssertion(
+      "add-module",
+      true,
+      Number(observed.addModuleCount) >= 1 && observed.addModuleError === null,
+    ),
+    makeAssertion("streaming-wasm", true, observed.streamingWasm === true),
+    makeAssertion("indexeddb", true, observed.indexedDbPassed === true),
+    makeAssertion(
+      "saves-enabled",
+      true,
+      observed.indexedDbPassed === true &&
+        observed.saveTextBusy !== true &&
+        observed.saveTextUnavailable !== true,
+    ),
     makeAssertion(
       "manifest",
       { status: 200, moduleVersion: EXPECTED_MODULE_VERSION },
@@ -84,6 +110,36 @@ function buildSmokeReceipt(observed = {}) {
       {
         moduleVersion: observed.identityModuleVersion ?? null,
         digestMatches: observed.digestMatches === true,
+      },
+    ),
+    // Complete means every manifest entry was fetched and digested and none
+    // disagreed; zero entries fail closed rather than passing vacuously.
+    makeAssertion(
+      "manifest-files",
+      { checked: true, mismatched: 0 },
+      {
+        checked:
+          Number(observed.manifestFileCount) > 0 &&
+          observed.manifestFilesChecked === observed.manifestFileCount,
+        mismatched: observed.manifestFilesMismatched ?? null,
+      },
+    ),
+    makeAssertion("csp-page-eval", true, observed.cspPageEvalThrew === true),
+    makeAssertion("csp-blob-worker", true, observed.cspBlobBlocked === true),
+    makeAssertion(
+      "csp-file-fetch",
+      true,
+      observed.cspFileRejected === true && observed.cspFileViolation === true,
+    ),
+    makeAssertion("csp-worker-header", true, observed.cspWorkerHeader === true),
+    // The probe must have run (instrumented) and the player's own boot must
+    // have produced no violation; a vacuous pass is impossible.
+    makeAssertion(
+      "csp-no-violations",
+      { instrumented: true, violations: 0 },
+      {
+        instrumented: observed.cspInstrumented === true,
+        violations: observed.cspPlayerViolations ?? null,
       },
     ),
     makeAssertion("receipt-path-free", true, observed.pathFree === true),
@@ -201,18 +257,125 @@ async function pollDataset(win, key, expected, ceilingMs) {
   return false;
 }
 
+// Instrument the page before the fixture is injected: count AudioWorklet
+// addModule calls and collect securitypolicyviolation events. The gate proved
+// this shape; the same code runs here so a packaged pass is the shipped path.
+async function instrumentPage(win) {
+  const script = `(() => {
+    const smoke = { addModuleCount: 0, addModuleError: null, violations: [] };
+    document.addEventListener("securitypolicyviolation", event => {
+      smoke.violations.push({
+        effectiveDirective: event.effectiveDirective,
+        blockedURI: event.blockedURI,
+      });
+    });
+    if (typeof AudioWorklet === "function" && AudioWorklet.prototype.addModule) {
+      const originalAddModule = AudioWorklet.prototype.addModule;
+      AudioWorklet.prototype.addModule = function (...args) {
+        smoke.addModuleCount += 1;
+        return originalAddModule.apply(this, args).catch(error => {
+          smoke.addModuleError = String((error && error.name) || error);
+          throw error;
+        });
+      };
+    }
+    window.__smoke = smoke;
+    return true;
+  })()`;
+  try {
+    return (await win.webContents.executeJavaScript(script, true)) === true;
+  } catch {
+    return false;
+  }
+}
+
+async function readInstrumentation(win) {
+  try {
+    return await win.webContents.executeJavaScript(
+      `({
+        addModuleCount: window.__smoke?.addModuleCount ?? 0,
+        addModuleError: window.__smoke?.addModuleError ?? null,
+        violations: (window.__smoke?.violations ?? []).length,
+      })`,
+      true,
+    );
+  } catch {
+    return { addModuleCount: 0, addModuleError: null, violations: 0 };
+  }
+}
+
+// The packaged capability set. Every expression is the one the Phase 25 gate
+// proved in the packaged shell; the manifest loop digests every entry with
+// crypto.subtle and compares both sha256 and byte count.
 async function evaluatePage(win) {
   const script = `(async () => {
     let manifestStatus = null;
     let moduleVersion = null;
+    let manifestFileCount = 0;
+    let manifestFilesChecked = 0;
+    let manifestFilesMismatched = 0;
     try {
-      const response = await fetch(${JSON.stringify(MANIFEST_URL)});
+      const response = await fetch(${JSON.stringify(MANIFEST_URL)}, { cache: "no-store" });
       manifestStatus = response.status;
+      let body = null;
       try {
-        const body = await response.json();
-        moduleVersion = body?.moduleVersion ?? null;
+        body = await response.json();
       } catch {}
+      moduleVersion = body?.moduleVersion ?? null;
+      const files = Array.isArray(body?.files) ? body.files : [];
+      manifestFileCount = files.length;
+      for (const entry of files) {
+        try {
+          const fileResponse = await fetch(new URL(entry.name, location.href), { cache: "no-store" });
+          const buffer = await fileResponse.arrayBuffer();
+          const digest = await crypto.subtle.digest("SHA-256", buffer);
+          const hex = [...new Uint8Array(digest)]
+            .map(byte => byte.toString(16).padStart(2, "0"))
+            .join("");
+          manifestFilesChecked += 1;
+          if (hex !== entry.sha256 || buffer.byteLength !== entry.bytes) {
+            manifestFilesMismatched += 1;
+          }
+        } catch {
+          manifestFilesMismatched += 1;
+        }
+      }
     } catch {}
+
+    let streamingWasm = false;
+    try {
+      const response = await fetch(new URL("libfuturo-nes.wasm", location.href), { cache: "no-store" });
+      await WebAssembly.compileStreaming(response);
+      streamingWasm = true;
+    } catch {}
+
+    let indexedDbPassed = false;
+    try {
+      const sentinel = "libfuturo-smoke-sentinel";
+      const open = () => new Promise((resolve, reject) => {
+        const request = indexedDB.open("libfuturo-smoke", 1);
+        request.onupgradeneeded = () => request.result.createObjectStore("kv");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const db = await open();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction("kv", "readwrite");
+        tx.objectStore("kv").put(sentinel, "sentinel");
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      const read = await new Promise((resolve, reject) => {
+        const tx = db.transaction("kv");
+        const request = tx.objectStore("kv").get("sentinel");
+        request.onsuccess = () => resolve(request.result ?? null);
+        request.onerror = () => reject(request.error);
+      });
+      db.close();
+      indexedDbPassed = read === sentinel;
+    } catch {}
+
+    const saveText = document.querySelector("#save")?.textContent ?? "";
     return {
       origin: location.origin,
       secureContext: isSecureContext === true,
@@ -221,6 +384,13 @@ async function evaluatePage(win) {
       crossOriginIsolated: crossOriginIsolated === true,
       manifestStatus,
       moduleVersion,
+      manifestFileCount,
+      manifestFilesChecked,
+      manifestFilesMismatched,
+      streamingWasm,
+      indexedDbPassed,
+      saveTextBusy: saveText.startsWith("Saves are off in this tab"),
+      saveTextUnavailable: saveText.startsWith("Saves aren't available in this browser."),
     };
   })()`;
   try {
@@ -234,6 +404,84 @@ async function evaluatePage(win) {
       crossOriginIsolated: false,
       manifestStatus: null,
       moduleVersion: null,
+      manifestFileCount: 0,
+      manifestFilesChecked: 0,
+      manifestFilesMismatched: 0,
+      streamingWasm: false,
+      indexedDbPassed: false,
+      saveTextBusy: false,
+      saveTextUnavailable: false,
+    };
+  }
+}
+
+// The Phase 25 CSP negative controls, repeated after the boot window is sealed.
+// Each control asserts the bypass was actually attempted and refused; a
+// vacuous pass is impossible.
+async function evaluateCspControls(win) {
+  const script = `(async () => {
+    const smoke = window.__smoke ?? { violations: [] };
+    const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const waitFor = async (predicate, timeoutMs) => {
+      const start = Date.now();
+      while (Date.now() - start < timeoutMs) {
+        if (predicate()) return true;
+        await delay(50);
+      }
+      return false;
+    };
+
+    let pageEvalThrew = false;
+    try {
+      new Function("return 1");
+    } catch {
+      pageEvalThrew = true;
+    }
+
+    const workerStart = (smoke.violations || []).length;
+    try {
+      const blob = new Blob(["self.postMessage({ replied: true });"], { type: "text/javascript" });
+      const url = URL.createObjectURL(blob);
+      const worker = new Worker(url);
+      worker.onmessage = () => {};
+      await waitFor(() => (smoke.violations || []).slice(workerStart).some(entry =>
+        entry.effectiveDirective === "worker-src" && entry.blockedURI === "blob"), 3000);
+      try { worker.terminate(); } catch {}
+      URL.revokeObjectURL(url);
+    } catch {}
+    const blobBlocked = (smoke.violations || []).slice(workerStart).some(entry =>
+      entry.effectiveDirective === "worker-src" && entry.blockedURI === "blob");
+
+    const fileStart = (smoke.violations || []).length;
+    let fileRejected = false;
+    try {
+      await fetch("file:///etc/hosts");
+    } catch {
+      fileRejected = true;
+    }
+    await waitFor(() => (smoke.violations || []).slice(fileStart).some(entry =>
+      entry.effectiveDirective === "connect-src" && entry.blockedURI === "file"), 3000);
+    const fileViolation = (smoke.violations || []).slice(fileStart).some(entry =>
+      entry.effectiveDirective === "connect-src" && entry.blockedURI === "file");
+
+    let workerHeader = false;
+    try {
+      const response = await fetch(new URL("core-worker.mjs", location.href), { cache: "no-store" });
+      const header = response.headers.get("content-security-policy");
+      workerHeader = typeof header === "string" && header.length > 0;
+    } catch {}
+
+    return { pageEvalThrew, blobBlocked, fileRejected, fileViolation, workerHeader };
+  })()`;
+  try {
+    return await win.webContents.executeJavaScript(script, true);
+  } catch {
+    return {
+      pageEvalThrew: false,
+      blobBlocked: false,
+      fileRejected: false,
+      fileViolation: false,
+      workerHeader: false,
     };
   }
 }
@@ -243,14 +491,34 @@ function failureObservation(base, extra) {
     ...base,
     packaged: false,
     origin: null,
+    userDataMatches: false,
+    userDataBasename: false,
+    sessionDataMatches: false,
+    sessionDataBasename: false,
     secureContext: false,
     audioWorklet: "undefined",
     locks: "undefined",
     workerReady: false,
+    addModuleCount: 0,
+    addModuleError: null,
+    streamingWasm: false,
+    indexedDbPassed: false,
+    saveTextBusy: false,
+    saveTextUnavailable: false,
     manifestStatus: null,
     moduleVersion: null,
     identityModuleVersion: null,
     digestMatches: false,
+    manifestFileCount: 0,
+    manifestFilesChecked: 0,
+    manifestFilesMismatched: 0,
+    cspInstrumented: false,
+    cspPageEvalThrew: false,
+    cspBlobBlocked: false,
+    cspFileRejected: false,
+    cspFileViolation: false,
+    cspWorkerHeader: false,
+    cspPlayerViolations: 0,
     pathFree: true,
     ...extra,
   };
@@ -304,6 +572,7 @@ async function runSmoke(options = {}) {
     receiptPath,
     appVersion,
     profileMode,
+    profileBase = null,
     stage = "boot",
     watchdog: providedWatchdog,
   } = options;
@@ -320,6 +589,9 @@ async function runSmoke(options = {}) {
     // page receives only its basename and bytes through the preload channel.
     const fixturePath = path.join(app.getPath("userData"), SMOKE_FIXTURE_NAME);
     fs.writeFileSync(fixturePath, syntheticNesImage());
+    // Install the counters and the violation listener before the fixture so a
+    // worklet module load and any boot-time violation are observed.
+    const cspInstrumented = await instrumentPage(win);
     await intake.openPath(fixturePath);
 
     const playerReady = await pollDataset(win, "player", "ready", PLAYER_CEILING_MS);
@@ -327,6 +599,27 @@ async function runSmoke(options = {}) {
       ? await pollDataset(win, "worker", "ready", WORKER_CEILING_MS)
       : false;
     const page = await evaluatePage(win);
+    const instrumentation = await readInstrumentation(win);
+    // Snapshot the player's own violations before the negative controls add
+    // theirs, so csp-no-violations measures the shipped boot only.
+    const cspPlayerViolations = instrumentation.violations;
+    const csp = await evaluateCspControls(win);
+
+    // The expected paths are built from the literal frozen names, not the
+    // imported constants, so a rename cannot pass. Only booleans cross into the
+    // receipt; the base never does.
+    const expectedUserData = profileBase
+      ? path.join(path.resolve(profileBase), "LibFuturo Desktop")
+      : null;
+    const expectedSessionData = expectedUserData
+      ? path.join(expectedUserData, "session")
+      : null;
+    const actualUserData = app.getPath("userData");
+    const actualSessionData = app.getPath("sessionData");
+    const userDataMatches = expectedUserData !== null && actualUserData === expectedUserData;
+    const userDataBasename = path.basename(actualUserData) === "LibFuturo Desktop";
+    const sessionDataMatches = expectedSessionData !== null && actualSessionData === expectedSessionData;
+    const sessionDataBasename = path.basename(actualSessionData) === "session";
 
     const identity = readJson(identityPath);
     let digestMatches = false;
@@ -342,14 +635,34 @@ async function runSmoke(options = {}) {
       ...base,
       packaged: app.isPackaged === true,
       origin: page.origin,
+      userDataMatches,
+      userDataBasename,
+      sessionDataMatches,
+      sessionDataBasename,
       secureContext: page.secureContext,
       audioWorklet: page.audioWorklet,
       locks: page.locks,
       workerReady,
+      addModuleCount: instrumentation.addModuleCount,
+      addModuleError: instrumentation.addModuleError,
+      streamingWasm: page.streamingWasm,
+      indexedDbPassed: page.indexedDbPassed,
+      saveTextBusy: page.saveTextBusy,
+      saveTextUnavailable: page.saveTextUnavailable,
       manifestStatus: page.manifestStatus,
       moduleVersion: page.moduleVersion,
       identityModuleVersion: identity?.moduleVersion ?? null,
       digestMatches,
+      manifestFileCount: page.manifestFileCount,
+      manifestFilesChecked: page.manifestFilesChecked,
+      manifestFilesMismatched: page.manifestFilesMismatched,
+      cspInstrumented,
+      cspPageEvalThrew: csp.pageEvalThrew,
+      cspBlobBlocked: csp.blobBlocked,
+      cspFileRejected: csp.fileRejected,
+      cspFileViolation: csp.fileViolation,
+      cspWorkerHeader: csp.workerHeader,
+      cspPlayerViolations,
       pathFree: true,
     };
 
