@@ -1068,6 +1068,17 @@ export function evaluateOpenReceipt({
     makeAssertion("open-recent-documents", [], observed.recentDocuments ?? null),
   ];
 
+  // Receipts are meant to be portable evidence: keep the fixture basenames and
+  // the boolean privacy results, but never persist the absolute fixture
+  // directory or full path from this checkout.
+  const persistedOpen = {
+    ...observed,
+    fixtureDir: undefined,
+    privacy: observed.privacy
+      ? { ...observed.privacy, fixtureDir: undefined, fullPath: undefined }
+      : observed.privacy,
+  };
+
   return {
     schemaVersion: 1,
     stage: "open",
@@ -1075,7 +1086,7 @@ export function evaluateOpenReceipt({
     userData,
     sessionData,
     sources: sources ?? null,
-    open: observed,
+    open: persistedOpen,
     assertions,
     summary: summarize(assertions),
   };
