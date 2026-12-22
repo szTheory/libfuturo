@@ -29,6 +29,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const PLAY_SMOKE = path.join(ROOT, "electron/play-smoke.cjs");
 const PACKAGE_SCRIPT = path.join(ROOT, "scripts/package-desktop.sh");
 const RELEASE_SCRIPT = path.join(ROOT, "scripts/check-desktop-release.sh");
+const MAIN_CJS = path.join(ROOT, "electron/main.cjs");
 
 function playAObservation(overrides = {}) {
   return {
@@ -325,4 +326,38 @@ test("check-desktop-release.sh runs version-change and quarantine with both sign
   assert.match(source, /codesign --verify --deep --strict/);
   assert.match(source, /quarantineVerdict/);
   assert.match(source, /--profile "\$PLAY_PROFILE"/);
+});
+
+test("check-desktop-release.sh resolves the launch pid before the settle wait", () => {
+  const source = fs.readFileSync(RELEASE_SCRIPT, "utf8");
+  const pidAssign = source.indexOf('LAUNCH_PID="$pid"');
+  const settle = source.indexOf("sleep 5");
+  assert.ok(pidAssign !== -1, "LAUNCH_PID is never assigned");
+  assert.ok(settle !== -1, "the 5 s settle wait is missing");
+  assert.ok(pidAssign < settle, "LAUNCH_PID must be assigned before the settle wait (CR-01)");
+});
+
+test("check-desktop-release.sh quits a pid-less launch so no app is left running", () => {
+  const source = fs.readFileSync(RELEASE_SCRIPT, "utf8");
+  // The launched-but-unresolved branch is the only failure path with no pid.
+  assert.match(source, /if \[\[ "\$launched" == true \]\]; then\s+LAUNCHED_APP=1/);
+  assert.match(source, /-n "\$LAUNCHED_APP" && -z "\$LAUNCH_PID"/);
+  assert.match(source, /osascript -e 'tell application id "org\.libfuturo\.desktop" to quit'/);
+  // A clean termination clears both, so cleanup never quits an app that exited.
+  assert.match(source, /LAUNCH_PID=""\s*\n\s*LAUNCHED_APP=""/);
+});
+
+test("check-desktop-release.sh restores the release build on a version-change failure", () => {
+  const source = fs.readFileSync(RELEASE_SCRIPT, "utf8");
+  assert.match(source, /RESTORE_RELEASE_APP="\$APP_BUNDLE"/);
+  assert.match(source, /install-desktop-app\.sh --app "\$RESTORE_RELEASE_APP"/);
+  // The launch stage refuses to qualify a non-release build.
+  assert.match(source, /the installed app is \$installed, expected 0\.1\.0/);
+});
+
+test("main wires the production close hold into the play stage", () => {
+  const source = fs.readFileSync(MAIN_CJS, "utf8");
+  assert.match(source, /const holdState = \{ value: false \}/);
+  assert.match(source, /onHold: \(\) => \{\s*holdState\.value = true;\s*\}/);
+  assert.match(source, /holdState,\s*\n\s*watchdog,/);
 });
