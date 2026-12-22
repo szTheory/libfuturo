@@ -34,6 +34,8 @@ export const PROFILE_WINDOW = path.join(REPO_ROOT, ".local/phase26/profile-windo
 export const WINDOW_RECEIPT = path.join(REPO_ROOT, ".local/phase26/window-receipt.json");
 export const PROFILE_LIFECYCLE = path.join(REPO_ROOT, ".local/phase27/profile-lifecycle");
 export const LIFECYCLE_RECEIPT = path.join(REPO_ROOT, ".local/phase27/lifecycle-receipt.json");
+export const PROFILE_QUIT = path.join(REPO_ROOT, ".local/phase27/profile-quit");
+export const QUIT_RECEIPT = path.join(REPO_ROOT, ".local/phase27/quit-receipt.json");
 const ASAR_STAGING = path.join(WORK_DIR, "asar-staging");
 
 // One tracker for the whole module. Every spawnGate child is tracked and killed
@@ -194,8 +196,8 @@ async function waitForFile(file, timeoutMs, label) {
   throw new Error(`timed out waiting for ${label}`);
 }
 
-async function runToCompletion({ binary, stage, base, receiptPath, timeoutMs = 90000 }) {
-  const { child, done } = spawnGate({ binary, stage, base, receiptPath });
+async function runToCompletion({ binary, stage, base, receiptPath, fixture = "", timeoutMs = 90000 }) {
+  const { child, done } = spawnGate({ binary, stage, base, receiptPath, fixture });
   const timer = setTimeout(() => {
     try {
       process.kill(child.pid, "SIGKILL");
@@ -430,9 +432,29 @@ export async function runLifecycleSuite({ payloadDir = PAYLOAD_DIR, binary = nul
   await run.done;
   if (tracker.size() !== 0) throw new Error("the gate tracker still owns a child after the lifecycle run");
 
+  // The quit stage is a separate launch: it drives the real app.quit() path and
+  // writes its receipt on will-quit, so the lifecycle stage stays alive.
+  await fsp.rm(PROFILE_QUIT, { recursive: true, force: true });
+  await fsp.rm(QUIT_RECEIPT, { force: true });
+  await runToCompletion({
+    binary: target,
+    stage: "quit",
+    base: PROFILE_QUIT,
+    receiptPath: QUIT_RECEIPT,
+    fixture: fixtures.battery,
+  });
+  if (tracker.size() !== 0) throw new Error("the gate tracker still owns a child after the quit run");
+
   const observed = readLaunchReceipt(LIFECYCLE_RECEIPT);
+  const quitObserved = readLaunchReceipt(QUIT_RECEIPT);
+  // Scoped to the lifecycle module: main.cjs's startup error path legitimately
+  // uses the forced-exit call, so the shared source guard cannot forbid it.
+  const lifecycleSource = fs.readFileSync(path.join(REPO_ROOT, "electron/lifecycle.cjs"), "utf8");
+  const sourcesLifecycleForcedExit = /app\.exit\s*\(/.test(lifecycleSource);
   const receipt = evaluateLifecycleReceipt({
     lifecycle: observed.lifecycle,
+    quit: quitObserved.lifecycle,
+    sourcesLifecycleForcedExit,
     electron: observed.electron,
     userData: observed.userData,
     sessionData: observed.sessionData,

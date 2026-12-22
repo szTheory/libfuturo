@@ -664,6 +664,8 @@ export function evaluateWindowReceipt({
  */
 export function evaluateLifecycleReceipt({
   lifecycle,
+  quit = null,
+  sourcesLifecycleForcedExit = null,
   electron = null,
   userData = null,
   sessionData = null,
@@ -673,6 +675,9 @@ export function evaluateLifecycleReceipt({
   const single = lifecycle?.noticesSingle ?? {};
   const control = lifecycle?.noticesControl ?? {};
   const closeHold = lifecycle?.closeHold ?? {};
+  const closeSecond = lifecycle?.closeSecond ?? {};
+  const closeNoGame = lifecycle?.closeNoGame ?? {};
+  const quitPath = quit?.quit ?? {};
   const holdInRange = value => Number.isFinite(value) && value >= 600 && value <= 800;
   const options = about.options ?? {};
   const prefs = notices.prefs ?? {};
@@ -790,6 +795,54 @@ export function evaluateLifecycleReceipt({
         closed: closeHold.closed ?? null,
         destroyed: closeHold.destroyed ?? null,
       },
+    ),
+    makeAssertion(
+      "close-second",
+      { closeCount: 3, holdMsInRange: true, closed: true },
+      {
+        closeCount: closeSecond.closeCount ?? null,
+        holdMsInRange: holdInRange(closeSecond.holdMs),
+        closed: closeSecond.closed ?? null,
+      },
+    ),
+    makeAssertion(
+      "close-no-game",
+      { closeCount: 1, pagehideCount: 0, held: false },
+      {
+        closeCount: closeNoGame.closeCount ?? null,
+        pagehideCount: closeNoGame.pagehideCount ?? null,
+        held: closeNoGame.held ?? null,
+      },
+    ),
+    makeAssertion(
+      "quit-path",
+      {
+        events: [
+          "before-quit", "close", "close", "closed",
+          "window-all-closed", "before-quit", "will-quit",
+        ],
+        closeCount: 2,
+        pagehideCount: 1,
+        holdMsInRange: true,
+        forcedExit: false,
+      },
+      {
+        events: quitPath.events ?? null,
+        closeCount: quitPath.closeCount ?? null,
+        pagehideCount: quitPath.pagehideCount ?? null,
+        holdMsInRange: holdInRange(quitPath.holdMs),
+        forcedExit: quitPath.forcedExit ?? null,
+      },
+    ),
+    makeAssertion(
+      "window-all-closed",
+      { event: true },
+      { event: quit?.windowAllClosed === true },
+    ),
+    makeAssertion(
+      "sources-lifecycle",
+      false,
+      typeof sourcesLifecycleForcedExit === "boolean" ? sourcesLifecycleForcedExit : null,
     ),
   ];
 

@@ -35,7 +35,9 @@ const RECEIPT_PATH =
     ? path.join(process.cwd(), ".local", "phase26", "window-receipt.json")
     : STAGE === "lifecycle"
       ? path.join(process.cwd(), ".local", "phase27", "lifecycle-receipt.json")
-      : path.join(process.cwd(), ".local", "phase25", "receipt.json"));
+      : STAGE === "quit"
+        ? path.join(process.cwd(), ".local", "phase27", "quit-receipt.json")
+        : path.join(process.cwd(), ".local", "phase25", "receipt.json"));
 const FIXTURE = process.env.LIBFUTURO_GATE_FIXTURE || "";
 const GATE_WORKER = process.env.LIBFUTURO_GATE_WORKER || "";
 const SYMLINK_ROOT = process.env.LIBFUTURO_GATE_SYMLINK_ROOT || "";
@@ -1199,6 +1201,8 @@ async function runLifecycleStage() {
   // Each step owns one hidden window; the close path destroys it, so no window
   // is reused. The stage's window-all-closed no-op keeps the gate alive.
   const holdStep = await runCloseStep({ label: "P3", fixture: FIXTURE, closeCalls: 1 });
+  const secondStep = await runCloseStep({ label: "P4", fixture: FIXTURE, closeCalls: 2 });
+  const noGameStep = await runCloseStep({ label: "P5", fixture: "", closeCalls: 1 });
 
   return {
     ...baseReceipt(),
@@ -1256,6 +1260,19 @@ async function runLifecycleStage() {
           statusText: holdStep.statusText,
           messages: holdStep.messages,
         },
+      },
+      closeSecond: {
+        closeCount: secondStep.closeCount,
+        holdMs: secondStep.holdMs,
+        closed: secondStep.closed,
+        destroyed: secondStep.destroyed,
+        preventedCount: secondStep.preventedCount,
+      },
+      closeNoGame: {
+        closeCount: noGameStep.closeCount,
+        pagehideCount: noGameStep.pagehideCount,
+        held: noGameStep.closeCount > 1 || noGameStep.pagehideCount > 0,
+        closed: noGameStep.closed,
       },
     },
   };
@@ -1371,6 +1388,93 @@ async function runCloseStep({ label, fixture = "", closeCalls = 1 }) {
   }
 }
 
+// --- quit stage -----------------------------------------------------------
+// A separate launch records the real app.quit() sequence and writes its receipt
+// on will-quit. It must not install the gate's window-all-closed no-op and must
+// never use the forced-exit API on this success path.
+
+async function runQuitStage() {
+  const events = [];
+  const observed = {
+    closeCount: 0,
+    pagehideCount: 0,
+    preventedCount: 0,
+    holdMs: null,
+    forcedExit: false,
+  };
+  let windowAllClosed = false;
+  let firstCloseAt = null;
+
+  app.on("before-quit", () => events.push("before-quit"));
+  app.on("window-all-closed", () => {
+    windowAllClosed = true;
+    events.push("window-all-closed");
+  });
+  app.on("will-quit", () => {
+    events.push("will-quit");
+    writeReceipt({
+      ...baseReceipt(),
+      lifecycle: {
+        quit: {
+          events: [...events],
+          closeCount: observed.closeCount,
+          pagehideCount: observed.pagehideCount,
+          preventedCount: observed.preventedCount,
+          holdMs: observed.holdMs,
+          forcedExit: false,
+        },
+        windowAllClosed,
+      },
+    });
+  });
+
+  const recorder = createGameLoadedRecorder();
+  const refs = { tracker: null, disposeLifecycle: null };
+  const gate = await createGateWindow({
+    label: "Q1",
+    beforeLoad: win => {
+      refs.tracker = createGameLoadedTracker({ win });
+      refs.disposeLifecycle = attachLifecycle(win, { isGameLoaded: refs.tracker.isGameLoaded });
+    },
+  });
+  // Registered after the recorders above, so window-all-closed is observed
+  // before this listener calls app.quit().
+  attachWindowAllClosed(app);
+
+  const contents = gate.win.webContents;
+  await waitFor(
+    contents,
+    `document.documentElement.dataset.player === "ready" ? true : null`,
+    30000,
+    "Q1 player boot",
+  );
+  await injectFixture(contents, FIXTURE);
+  const loaded = await recorder.waitForLoaded(true, 15000);
+  if (!loaded) throw new Error("Q1: the game never reported loaded true");
+
+  contents.on("console-message", details => {
+    if (typeof details?.message === "string" && details.message.includes("GATE_PAGEHIDE")) {
+      observed.pagehideCount += 1;
+    }
+  });
+  await contents.executeJavaScript(GATE_PAGEHIDE_LISTENER);
+
+  gate.win.on("close", event => {
+    observed.closeCount += 1;
+    if (event?.defaultPrevented === true) observed.preventedCount += 1;
+    events.push("close");
+    if (firstCloseAt === null) firstCloseAt = Date.now();
+  });
+  gate.win.once("closed", () => {
+    events.push("closed");
+    if (firstCloseAt !== null) observed.holdMs = Date.now() - firstCloseAt;
+  });
+
+  recorder.dispose();
+  // The natural quit path; the app exits after will-quit writes the receipt.
+  app.quit();
+}
+
 async function main() {
   if (LOCK_PROBE) {
     const { probeSingleInstance } = require("../../../electron/main.cjs");
@@ -1387,6 +1491,20 @@ async function main() {
   await app.whenReady();
   protocol.handle(SCHEME, createGateHandler());
   if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
+
+  // The quit stage observes the real app.quit() path and must not install the
+  // gate's window-all-closed no-op; it writes its receipt on will-quit and lets
+  // the app exit naturally.
+  if (STAGE === "quit") {
+    try {
+      await runQuitStage();
+    } catch (error) {
+      process.stderr.write(`gate failed: ${error?.stack ?? error}\n`);
+      app.exit(1);
+    }
+    return;
+  }
+
   // Sequenced windows: W1 is destroyed before W2 exists. Subscribe so the
   // default quit-on-last-window does not tear the gate down across that gap.
   app.on("window-all-closed", () => {});
