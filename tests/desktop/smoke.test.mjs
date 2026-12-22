@@ -24,6 +24,20 @@ import {
 
 const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../scripts/run-desktop-smoke.mjs");
 const SANDBOX_DISABLE = "--no-sandbox";
+// The exact assertion set a passing smoke must produce, in order. Listing the
+// ids explicitly catches a silently dropped or renamed check; comparing
+// summary.pass to assertions.length cannot.
+const EXPECTED_ASSERTION_IDS = [
+  "packaged",
+  "origin",
+  "secure-context",
+  "audio-worklet",
+  "web-locks",
+  "worker-ready",
+  "manifest",
+  "identity",
+  "receipt-path-free",
+];
 
 function passingObservation(overrides = {}) {
   return {
@@ -55,8 +69,10 @@ test("the synthetic NES fixture is a well-formed one-bank iNES image", () => {
 test("a passing observation yields one passing assertion per fact", () => {
   const receipt = buildSmokeReceipt(passingObservation());
   assert.equal(receipt.summary.fail, 0);
-  assert.equal(receipt.summary.pass, receipt.assertions.length);
-  assert.ok(receipt.assertions.length >= 9);
+  assert.deepEqual(receipt.assertions.map(assertion => assertion.id), EXPECTED_ASSERTION_IDS);
+  for (const assertion of receipt.assertions) {
+    assert.equal(assertion.status, "pass", assertion.id);
+  }
   assert.equal(receipt.payloadRoot, "player");
   assert.equal(receipt.identity, "player-identity.json");
   assert.equal(receipt.profileMode, "override");
