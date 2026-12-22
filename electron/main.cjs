@@ -4,7 +4,8 @@
 const path = require("node:path");
 const { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } = require("electron");
 const { SCHEME, registerScheme, createHandler } = require("./protocol.cjs");
-const { applyProfilePaths } = require("./identity.cjs");
+const { applyProfilePaths, flagValue } = require("./identity.cjs");
+const { runSmoke } = require("./smoke.cjs");
 const { createMainWindow, installPermissionGuards, isAuthorizedEvent } = require("./window.cjs");
 const { installMenu, createFullscreenItem, buildHelpItems } = require("./menu.cjs");
 const { createIntake, openGameDialog } = require("./intake.cjs");
@@ -105,12 +106,18 @@ function run() {
   }
 
   const gate = process.argv.includes("--gate");
+  const smoke = process.argv.includes("--smoke");
+  const smokeReceipt = flagValue(process.argv, "--smoke-receipt");
   // Parse the command line before the lock so a second launch can forward its
-  // file through additionalData, then fail the lock before ready.
-  const commandLinePath = parseFileArgument(process.argv, {
-    defaultApp: process.defaultApp,
-    cwd: process.cwd(),
-  });
+  // file through additionalData, then fail the lock before ready. A smoke
+  // launch passes --smoke-profile <base>; parseFileArgument would treat that
+  // base as a candidate game file, so skip it entirely and pass no path.
+  const commandLinePath = smoke
+    ? null
+    : parseFileArgument(process.argv, {
+      defaultApp: process.defaultApp,
+      cwd: process.cwd(),
+    });
   if (!acquireSingleInstance(app, { filePath: commandLinePath })) {
     app.quit();
     return Promise.resolve(null);
@@ -119,6 +126,29 @@ function run() {
   return app.whenReady().then(async () => {
     protocol.handle(SCHEME, createHandler({ root: payloadRoot() }));
     installPermissionGuards(session.defaultSession);
+    // Hidden packaged smoke. It composes the production window (createMainWindow,
+    // the production protocol handler and the production preload) with show:false
+    // so it proves the shipped boot path, not a test entry. The menu, downloads,
+    // preferences and lifecycle are deliberately not installed: the close-hold
+    // would race the deterministic exit, and the smoke asserts the boot path only.
+    if (smoke) {
+      if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
+      const { win } = createMainWindow({ show: false });
+      winRef = win;
+      win.webContents.on("did-start-loading", () => intake.reset());
+      await win.loadURL(INDEX_URL);
+      const result = await runSmoke({
+        app,
+        win,
+        intake,
+        payloadRoot: payloadRoot(),
+        identityPath: path.join(process.resourcesPath, "player-identity.json"),
+        receiptPath: smokeReceipt,
+        appVersion: app.getVersion(),
+      });
+      app.exit(result.ok ? 0 : 1);
+      return null;
+    }
     // The native About panel reads the shell version at ready and the bundled
     // player version from the staged payload manifest.
     installAbout({ app, payloadRoot: payloadRoot() });
@@ -215,10 +245,13 @@ function probeSingleInstance() {
   setTimeout(() => app.exit(0), 50);
 }
 
-// Electron loads the package.json `main` as a child of its internal module, so
-// require.main is the electron module, not this file. The app entry has no
-// parent; the gate entry requires this module and calls run() itself.
-if (!module.parent) {
+// Run when this file is the app entry. `module.parent` is not a reliable test:
+// in a packaged app Electron loads the asar main with a parent set while
+// `require.main` is still this module, so a `!module.parent` guard silently
+// skipped boot entirely (measured: the packaged app idled with no window). The
+// gate entry requires this module and calls run() itself, so `require.main`
+// correctly excludes it.
+if (require.main === module) {
   run().catch(error => {
     process.stderr.write(`Unable to start LibFuturo Desktop: ${error?.message ?? error}\n`);
     app.exit(1);

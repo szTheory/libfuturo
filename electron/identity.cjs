@@ -17,10 +17,31 @@ function profilePaths(base) {
   return { userData, sessionData };
 }
 
+// Return the token immediately after `name` only when it exists and is not
+// itself a switch. Used for --smoke-receipt and --smoke-profile so a missing
+// value never consumes the next flag as a path.
+function flagValue(argv, name) {
+  if (!Array.isArray(argv)) return null;
+  const index = argv.indexOf(name);
+  if (index === -1) return null;
+  const value = argv[index + 1];
+  if (typeof value !== "string" || value.startsWith("-")) return null;
+  return value;
+}
+
 // The gate needs to substitute the profile base to prove the third-launch
 // absence control; --user-data-dir and HOME cannot move appData on macOS. The
 // substitution is gated on --gate so production always uses appData.
+//
+// A smoke run must never touch the real profile: it honors --smoke-profile
+// before the single-instance lock and before ready (applyProfilePaths), so a
+// smoke on a machine with the app open neither fails the lock nor writes the
+// user's real profile.
 function resolveProfileBase(app) {
+  if (process.argv.includes("--smoke")) {
+    const smokeProfile = flagValue(process.argv, "--smoke-profile");
+    if (smokeProfile) return path.resolve(smokeProfile);
+  }
   const gate = process.argv.includes("--gate");
   const override = process.env.LIBFUTURO_DESKTOP_PROFILE_BASE;
   if (gate && typeof override === "string" && override.length > 0) return override;
@@ -42,6 +63,7 @@ module.exports = {
   PROFILE_DIR_NAME,
   SESSION_DIR_NAME,
   profilePaths,
+  flagValue,
   resolveProfileBase,
   applyProfilePaths,
 };

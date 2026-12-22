@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: Apache-2.0
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  SMOKE_TIMEOUT_MS,
+  buildSmokeReceipt,
+  syntheticNesImage,
+  validateSmokeReceipt,
+} from "../../electron/smoke.cjs";
+import { receiptIsPathFree, smokeArgs } from "../../scripts/run-desktop-smoke.mjs";
+
+function passingObservation(overrides = {}) {
+  return {
+    electron: "45.8.2",
+    appVersion: "0.1.0",
+    packaged: true,
+    origin: "app://libfuturo",
+    secureContext: true,
+    audioWorklet: "function",
+    locks: "object",
+    workerReady: true,
+    manifestStatus: 200,
+    moduleVersion: "0.6.1",
+    identityModuleVersion: "0.6.1",
+    digestMatches: true,
+    pathFree: true,
+    ...overrides,
+  };
+}
+
+test("the synthetic NES fixture is a well-formed one-bank iNES image", () => {
+  const image = syntheticNesImage();
+  assert.equal(image.length, 24592);
+  assert.deepEqual([...image.subarray(0, 4)], [0x4e, 0x45, 0x53, 0x1a]);
+  assert.equal(image[4], 1, "one PRG bank");
+  assert.equal(image[5], 1, "one CHR bank");
+});
+
+test("a passing observation yields one passing assertion per fact", () => {
+  const receipt = buildSmokeReceipt(passingObservation());
+  assert.equal(receipt.summary.fail, 0);
+  assert.equal(receipt.summary.pass, receipt.assertions.length);
+  assert.ok(receipt.assertions.length >= 9);
+  assert.equal(receipt.payloadRoot, "player");
+  assert.equal(receipt.identity, "player-identity.json");
+  assert.equal(receipt.profileMode, "override");
+});
+
+test("a valid receipt validates", () => {
+  const result = validateSmokeReceipt(buildSmokeReceipt(passingObservation()));
+  assert.deepEqual(result, { ok: true, errors: [] });
+});
+
+test("validateSmokeReceipt rejects a missing schemaVersion", () => {
+  const receipt = buildSmokeReceipt(passingObservation());
+  delete receipt.schemaVersion;
+  assert.equal(validateSmokeReceipt(receipt).ok, false);
+});
+
+test("validateSmokeReceipt rejects a fail assertion", () => {
+  const receipt = buildSmokeReceipt(passingObservation({ packaged: false }));
+  const result = validateSmokeReceipt(receipt);
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some(error => error.includes("failing")));
+});
+
+test("validateSmokeReceipt rejects a summary mismatch", () => {
+  const receipt = buildSmokeReceipt(passingObservation());
+  receipt.summary.pass += 1;
+  const result = validateSmokeReceipt(receipt);
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some(error => error.includes("summary.pass")));
+});
+
+test("smokeArgs returns the smoke launch arguments in order", () => {
+  assert.deepEqual(
+    smokeArgs({ receipt: "/tmp/receipt.json", profile: "/tmp/profile" }),
+    ["--smoke", "--smoke-receipt", "/tmp/receipt.json", "--smoke-profile", "/tmp/profile"],
+  );
+});
+
+test("receiptIsPathFree rejects home paths and file: URLs, accepts relative names", () => {
+  assert.equal(receiptIsPathFree('{"payloadRoot":"player"}'), true);
+  assert.equal(receiptIsPathFree('{"a":"/Users/example/x"}'), false);
+  assert.equal(receiptIsPathFree('{"a":"C:\\\\Users\\\\example"}'), false);
+  assert.equal(receiptIsPathFree('{"a":"file:///x"}'), false);
+});
+
+test("the smoke watchdog is 60 seconds", () => {
+  assert.equal(SMOKE_TIMEOUT_MS, 60000);
+});
