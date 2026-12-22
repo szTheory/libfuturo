@@ -8,8 +8,10 @@ on:
       - "tests/desktop/**"
       - "desktop-resources/**"
       - "scripts/*desktop*"
+      - "scripts/lib/**"
       - "package.json"
       - "package-lock.json"
+      - ".gitattributes"
       - ".github/workflows/desktop.yml"
   push:
     branches: [main]
@@ -19,8 +21,10 @@ on:
       - "tests/desktop/**"
       - "desktop-resources/**"
       - "scripts/*desktop*"
+      - "scripts/lib/**"
       - "package.json"
       - "package-lock.json"
+      - ".gitattributes"
       - ".github/workflows/desktop.yml"
   workflow_dispatch:
 

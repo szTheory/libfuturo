@@ -307,3 +307,8 @@ test("both path filters include desktop-resources", () => {
   const matches = WORKFLOW.match(/- "desktop-resources\/\*\*"/g) ?? [];
   assert.equal(matches.length, 2);
 });
+
+test("both path filters include .gitattributes and scripts/lib", () => {
+  assert.equal((WORKFLOW.match(/- "\.gitattributes"/g) ?? []).length, 2);
+  assert.equal((WORKFLOW.match(/- "scripts\/lib\/\*\*"/g) ?? []).length, 2);
+});
