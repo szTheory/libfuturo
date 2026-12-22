@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   LATEST_BROWSER_TAG,
   REQUIRED_CLAIMS,
@@ -27,6 +30,11 @@ const NOTES = renderNotes({
   runId: "51092069386",
   headSha: "8146dcfa8010bb51f9b59e50c39817cdc2854e6c",
 });
+
+const RELEASE_SH = path.join(
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../.."),
+  "scripts/release-desktop.sh",
+);
 
 test("the tag namespace is desktop-v*", () => {
   assert.match(TAG, /^desktop-v\d+\.\d+\.\d+$/);
@@ -152,4 +160,20 @@ test("the preflight is fail-closed on an unknown predicate", () => {
   // A caller that forgets to pass a predicate must refuse, not publish.
   const reasons = preflightPredicates({});
   assert.equal(reasons.length, 4);
+});
+
+test("release-desktop.sh pins the release-critical publish and verify commands", () => {
+  const source = fs.readFileSync(RELEASE_SH, "utf8");
+  assert.match(source, /--prerelease/);
+  assert.match(source, /--latest=false/);
+  assert.match(source, /--target "\$HEAD_SHA"/);
+  assert.equal(
+    (source.match(/assert_receipt_digest (?:macos|windows|linux) /g) ?? []).length,
+    3,
+    "one digest comparison per platform",
+  );
+  assert.match(source, /repos\/\$REPOSITORY\/releases\/latest/);
+  // The post-upload verify reads the published body and re-checks the tag SHA.
+  assert.match(source, /published-notes\.md/);
+  assert.match(source, /repos\/\$REPOSITORY\/commits\/\$TAG/);
 });
