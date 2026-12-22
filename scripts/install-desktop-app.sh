@@ -95,6 +95,15 @@ else
 fi
 readonly SOURCE_APP
 
+# Refuse installing the app over itself: when --app names the already-installed
+# bundle, the rm -rf below would delete the source and leave ditto nothing to
+# copy. Compare physical paths so a symlinked or trailing-slash form matches.
+if [[ -d "$DEST_APP" ]]; then
+  SOURCE_REAL="$(cd "$SOURCE_APP" && pwd -P)"
+  DEST_REAL="$(cd "$DEST_APP" && pwd -P)"
+  [[ "$SOURCE_REAL" != "$DEST_REAL" ]] || die "refusing to install $SOURCE_APP over itself"
+fi
+
 # Capture the native player's Battery Saves mtime before the install so the
 # separation claim is measured, not assumed.
 NATIVE_BATTERY="$NATIVE_STORAGE/Battery Saves"

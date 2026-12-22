@@ -130,6 +130,15 @@ export function locateWindowsExecutable({
   throw new Error(`LibFuturo Desktop.exe was not found under ${root}`);
 }
 
+/** Resolve symlinks when the path exists; otherwise normalize lexically. */
+function realPathOrResolved(target) {
+  try {
+    return fs.realpathSync(target);
+  } catch {
+    return path.resolve(target);
+  }
+}
+
 /**
  * The argv for the install step. macOS installs beside the native player with
  * the shell installer; Windows runs the NSIS installer silently (/S); Linux
@@ -156,6 +165,12 @@ export function installCommand({ platform, artifact, home, destination }) {
   const native = path.join(base, "Applications", "LibFuturo.app");
   if (path.resolve(resolvedDestination) === path.resolve(native)) {
     throw new Error("refusing to install over the native player at ~/Applications/LibFuturo.app");
+  }
+  // The source bundle and the destination must be different physical paths:
+  // installing the already-installed app over itself would rm -rf the source
+  // and leave ditto with nothing to copy, deleting the installed app.
+  if (realPathOrResolved(artifact) === realPathOrResolved(resolvedDestination)) {
+    throw new Error("refusing to install the app over itself");
   }
   const isDmg = artifact.toLowerCase().endsWith(".dmg");
   return [INSTALL_SCRIPT, isDmg ? "--dmg" : "--app", artifact, "--dest", resolvedDestination];

@@ -127,6 +127,28 @@ test("installCommand refuses the native player's path", () => {
   );
 });
 
+test("installCommand refuses to install the app over itself", () => {
+  assert.throws(
+    () =>
+      installCommand({
+        platform: "darwin",
+        artifact: "/home/example/Applications/LibFuturo Desktop.app",
+        home: "/home/example",
+      }),
+    /over itself/,
+  );
+  assert.throws(
+    () =>
+      installCommand({
+        platform: "darwin",
+        artifact: "/home/example/Applications/LibFuturo Desktop.app",
+        home: "/home/example",
+        destination: "/home/example/Applications/LibFuturo Desktop.app",
+      }),
+    /over itself/,
+  );
+});
+
 test("installCommand returns an explicit destination as given", () => {
   const destination = "/home/example/Applications/LibFuturo Desktop (beta).app";
   const argv = installCommand({
