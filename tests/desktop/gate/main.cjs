@@ -1385,8 +1385,11 @@ async function runOpenStage() {
   const rapidHeld = await readStatus();
   await delay(1200);
   const rapidRestored = await readStatus();
+  // The not-file copy is declared later (in the rejects section), so use a local
+  // literal here to avoid the temporal dead zone.
+  const notFileCopy = "That is not a game file. Choose a file, not a folder or device.";
   const rapidDwell = {
-    heldAt1600: rapidHeld?.text === NOT_FILE_COPY,
+    heldAt1600: rapidHeld?.text === notFileCopy,
     restored: typeof rapidBefore?.text === "string" && rapidRestored?.text === rapidBefore.text,
   };
 
