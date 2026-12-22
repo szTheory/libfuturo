@@ -28,7 +28,7 @@ die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 note() { printf '%s\n' "$1"; }
 
 usage() {
-  printf '%s\n' 'usage: release-desktop.sh --preflight' >&2
+  printf '%s\n' 'usage: release-desktop.sh --preflight | --publish | --verify' >&2
 }
 
 # Resolve exactly one file matching a pattern anywhere under a directory. Zero
@@ -171,9 +171,88 @@ fs.writeFileSync(out, text.endsWith("\n") ? text : `${text}\n`);
   note "notes .local/desktop-release/notes.md"
 }
 
+# Publish the three downloaded artifacts as the desktop-v* pre-release. The
+# preflight runs again here, so a re-run refuses on the existing tag instead of
+# overwriting published bytes, and the target is the exact run's headSha.
+cmd_publish() {
+  run_preflight
+  local title
+  title="$(node -e 'process.stdout.write(require("./scripts/desktop-release.mjs").RELEASE_TITLE)')"
+  gh release create "$TAG" \
+    --prerelease --latest=false \
+    --target "$HEAD_SHA" \
+    --title "$title" \
+    --notes-file "$NOTES" \
+    "$DMG" "$EXE" "$DEB"
+  note "ok publish $TAG"
+}
+
+# Verify the release identity and re-hash the served bytes against the digests
+# the notes published. isLatest is not a gh release-view field, so the API's
+# releases/latest is the authoritative check that the browser v0.6.1 stays
+# Latest and this pre-release does not take it.
+cmd_verify() {
+  local view tag_name prerelease latest_tag view_prerelease
+  view="$(gh api "repos/$REPOSITORY/releases/tags/$TAG" 2>/dev/null)" \
+    || die "the release $TAG does not exist"
+  tag_name="$(node -e '
+const fs = require("node:fs");
+process.stdout.write(String(JSON.parse(fs.readFileSync(0, "utf8")).tag_name ?? ""));
+' <<<"$view")"
+  prerelease="$(node -e '
+const fs = require("node:fs");
+process.stdout.write(String(JSON.parse(fs.readFileSync(0, "utf8")).prerelease ?? ""));
+' <<<"$view")"
+  [[ "$tag_name" == "$TAG" ]] || die "the release tag is '$tag_name', expected $TAG"
+  [[ "$prerelease" == "true" ]] || die "$TAG is not a pre-release"
+  view_prerelease="$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)"
+  [[ "$view_prerelease" == "true" ]] || die "gh release view does not report $TAG as a pre-release"
+
+  latest_tag="$(gh api "repos/$REPOSITORY/releases/latest" --jq .tag_name)"
+  [[ "$latest_tag" == "$LATEST_BROWSER_TAG" ]] \
+    || die "the latest release is $latest_tag, expected $LATEST_BROWSER_TAG"
+  [[ "$tag_name" != "$latest_tag" ]] || die "$TAG is marked Latest"
+
+  [[ -f "$NOTES" ]] || die "the notes are missing; run --preflight or --publish first"
+  PUBLISHED_DIR="$RELEASE_ROOT/published"
+  rm -rf "$PUBLISHED_DIR"
+  mkdir -p "$PUBLISHED_DIR"
+  gh release download "$TAG" -D "$PUBLISHED_DIR" >/dev/null
+
+  node -e '
+const fs = require("node:fs");
+const path = require("node:path");
+const release = require("./scripts/desktop-release.mjs");
+const { sha256File } = require("./scripts/desktop-archive.mjs");
+const [notesPath, dir] = process.argv.slice(1);
+const digests = release.parseNotesDigests(fs.readFileSync(notesPath, "utf8"));
+if (digests.length === 0) {
+  console.error("the notes quote no digests");
+  process.exit(1);
+}
+for (const digest of digests) {
+  const file = path.join(dir, digest.name);
+  if (!fs.existsSync(file)) {
+    console.error(`published asset missing: ${digest.name}`);
+    process.exit(1);
+  }
+  const measured = sha256File(file);
+  if (measured !== digest.sha256) {
+    console.error(`${digest.name}: the published bytes are ${measured}, the notes say ${digest.sha256}`);
+    process.exit(1);
+  }
+  process.stdout.write(`ok published ${digest.name} ${measured}\n`);
+}
+' "$NOTES" "$PUBLISHED_DIR" || die "a published asset does not match the notes"
+
+  note "ok verify $TAG is a pre-release and $LATEST_BROWSER_TAG is still latest"
+}
+
 main() {
   case "${1:-}" in
     --preflight) run_preflight ;;
+    --publish) cmd_publish ;;
+    --verify) cmd_verify ;;
     *)
       usage
       exit 2
