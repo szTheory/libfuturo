@@ -23,14 +23,129 @@ export function smokeArgs({ receipt, profile }) {
   return ["--smoke", "--smoke-receipt", receipt, "--smoke-profile", profile];
 }
 
+/** Canonical platform names: the CLI uses macos/windows/linux. */
+export function normalizePlatform(platform = process.platform) {
+  if (platform === "darwin" || platform === "macos") return "macos";
+  if (platform === "win32" || platform === "windows") return "windows";
+  if (platform === "linux") return "linux";
+  return platform;
+}
+
+function platformExtension(platform) {
+  switch (normalizePlatform(platform)) {
+    case "macos":
+      return ".dmg";
+    case "windows":
+      return ".exe";
+    case "linux":
+      return ".deb";
+    default:
+      throw new Error(`unsupported platform: ${platform}`);
+  }
+}
+
+function globMatches(pattern, name) {
+  const parts = pattern.split("*");
+  if (parts.length === 1) return pattern === name;
+  if (!name.startsWith(parts[0]) || !name.endsWith(parts[parts.length - 1])) return false;
+  let index = parts[0].length;
+  for (const part of parts.slice(1, -1)) {
+    const found = name.indexOf(part, index);
+    if (found === -1) return false;
+    index = found + part.length;
+  }
+  return true;
+}
+
 /**
- * The argv for the install step. The default destination is beside the native
- * player; the native player's own path is refused here as well as in the shell
- * installer, so both enforce the same separation rule.
+ * Turn a matrix artifact glob (or an explicit path) into exactly one artifact.
+ * A missing or ambiguous match is an error that lists what was found, so a
+ * stale artifact in desktop-dist cannot be mistaken for the one this row built.
+ */
+export function resolveArtifact({
+  artifact = null,
+  platform = process.platform,
+  dir = "desktop-dist",
+  readdir = fs.readdirSync,
+  exists = fs.existsSync,
+} = {}) {
+  const list = searchDir => {
+    try {
+      return readdir(searchDir);
+    } catch {
+      return [];
+    }
+  };
+
+  if (artifact) {
+    if (!artifact.includes("*") && exists(artifact)) return artifact;
+    if (artifact.includes("*")) {
+      const pattern = path.basename(artifact);
+      const searchDir = path.dirname(artifact) === "." ? dir : path.dirname(artifact);
+      const listing = list(searchDir);
+      const matches = listing.filter(name => globMatches(pattern, name));
+      if (matches.length === 1) return path.join(searchDir, matches[0]);
+      throw new Error(
+        `expected exactly one artifact matching ${pattern} in ${searchDir}, found ${matches.length}: ${listing.join(", ") || "(empty)"}`,
+      );
+    }
+    throw new Error(`the artifact is missing: ${artifact}`);
+  }
+
+  const extension = platformExtension(platform);
+  const listing = list(dir);
+  const matches = listing.filter(name => name.toLowerCase().endsWith(extension));
+  if (matches.length === 1) return path.join(dir, matches[0]);
+  throw new Error(
+    `expected exactly one ${extension} artifact in ${dir}, found ${matches.length}: ${listing.join(", ") || "(empty)"}`,
+  );
+}
+
+/**
+ * The one-click NSIS install directory is the sanitized package name, not the
+ * product name, so the exe is found by search under %LOCALAPPDATA%\Programs.
+ */
+export function locateWindowsExecutable({
+  localAppData = process.env.LOCALAPPDATA,
+  exists = fs.existsSync,
+  readdir = fs.readdirSync,
+} = {}) {
+  const root = path.join(localAppData ?? "", "Programs");
+  if (!exists(root)) throw new Error(`no Programs directory under ${root}`);
+  const stack = [root];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    let names;
+    try {
+      names = readdir(current);
+    } catch {
+      continue;
+    }
+    for (const name of names) {
+      if (name === "LibFuturo Desktop.exe") return path.join(current, name);
+      const full = path.join(current, name);
+      if (exists(full)) stack.push(full);
+    }
+  }
+  throw new Error(`LibFuturo Desktop.exe was not found under ${root}`);
+}
+
+/**
+ * The argv for the install step. macOS installs beside the native player with
+ * the shell installer; Windows runs the NSIS installer silently (/S); Linux
+ * installs the deb with --no-install-recommends (the deb Recommends
+ * libappindicator3-1, which Ubuntu 24.04 replaced). The native player's own
+ * path is refused on macOS, so both this builder and the shell installer
+ * enforce the same separation rule.
  */
 export function installCommand({ platform, artifact, home, destination }) {
   if (typeof artifact !== "string" || artifact.length === 0) {
     throw new Error("installCommand needs an artifact");
+  }
+  const canonical = normalizePlatform(platform);
+  if (canonical === "windows") return [artifact, "/S"];
+  if (canonical === "linux") {
+    return ["sudo", "apt-get", "install", "-y", "--no-install-recommends", artifact];
   }
   const base = home ?? os.homedir();
   const resolvedDestination = destination ?? path.join(base, "Applications", "LibFuturo Desktop.app");
@@ -42,6 +157,24 @@ export function installCommand({ platform, artifact, home, destination }) {
   return [INSTALL_SCRIPT, isDmg ? "--dmg" : "--app", artifact, "--dest", resolvedDestination];
 }
 
+/**
+ * The argv for the launch step. Linux runs under xvfb-run with no
+ * sandbox-disable switch; when the AppArmor profile cannot load in CI, the
+ * documented CI-only chrome-sandbox SUID fallback is the alternative, never
+ * `--no-sandbox`.
+ */
+export function launchCommand({ platform, binary, receipt, profile }) {
+  const canonical = normalizePlatform(platform);
+  const args = smokeArgs({ receipt, profile });
+  if (canonical === "linux") {
+    return ["xvfb-run", "-a", binary ?? "/opt/LibFuturo Desktop/libfuturo-desktop", ...args];
+  }
+  if (typeof binary !== "string" || binary.length === 0) {
+    throw new Error("launchCommand needs a binary");
+  }
+  return [binary, ...args];
+}
+
 /** True when a receipt text carries no home directory or file: URL. */
 export function receiptIsPathFree(text) {
   if (typeof text !== "string") return false;
@@ -50,7 +183,9 @@ export function receiptIsPathFree(text) {
 
 function usage() {
   process.stderr.write(
-    "usage: run-desktop-smoke.mjs --app <binary> --receipt <path> [--profile <dir>] [--timeout <ms>] [--install|--skip-install] [--dmg <path>]\n",
+    "usage: run-desktop-smoke.mjs --receipt <path> [--app <binary> | --artifact <path-or-glob>]\n" +
+      "         [--platform macos|windows|linux] [--artifact-dir <dir>] [--profile <dir>] [--timeout <ms>]\n" +
+      "         [--install|--skip-install] [--dmg <path>] [--print-plan]\n",
   );
 }
 
@@ -63,6 +198,10 @@ function parseArgs(argv) {
     install: false,
     skipInstall: false,
     dmg: null,
+    platform: null,
+    artifact: null,
+    artifactDir: "desktop-dist",
+    printPlan: false,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
@@ -74,16 +213,23 @@ function parseArgs(argv) {
       args.skipInstall = true;
       continue;
     }
+    if (flag === "--print-plan") {
+      args.printPlan = true;
+      continue;
+    }
     if (
       flag === "--app" ||
       flag === "--receipt" ||
       flag === "--profile" ||
       flag === "--timeout" ||
-      flag === "--dmg"
+      flag === "--dmg" ||
+      flag === "--platform" ||
+      flag === "--artifact" ||
+      flag === "--artifact-dir"
     ) {
       const value = argv[index + 1];
       if (value === undefined) throw new Error(`${flag} needs a value`);
-      const key = flag.slice(2);
+      const key = flag === "--artifact-dir" ? "artifactDir" : flag.slice(2);
       args[key] = key === "timeout" ? Number(value) : value;
       index += 1;
     } else {
@@ -160,6 +306,37 @@ function fail(message) {
   process.exit(1);
 }
 
+function installedBinary(platform, home) {
+  switch (platform) {
+    case "macos":
+      return path.join(home, "Applications", "LibFuturo Desktop.app", "Contents", "MacOS", "LibFuturo Desktop");
+    case "windows":
+      return locateWindowsExecutable({ localAppData: process.env.LOCALAPPDATA });
+    case "linux":
+      return "/opt/LibFuturo Desktop/libfuturo-desktop";
+    default:
+      throw new Error(`unsupported platform: ${platform}`);
+  }
+}
+
+// A dry-run must not require an install, so Windows falls back to the
+// documented one-click location when the app is not present on this host.
+function plannedBinary(platform, home) {
+  if (platform === "windows") {
+    try {
+      return locateWindowsExecutable({ localAppData: process.env.LOCALAPPDATA });
+    } catch {
+      return path.join(
+        process.env.LOCALAPPDATA ?? "%LOCALAPPDATA%",
+        "Programs",
+        "libfuturo-desktop",
+        "LibFuturo Desktop.exe",
+      );
+    }
+  }
+  return installedBinary(platform, home);
+}
+
 async function main() {
   let args;
   try {
@@ -169,49 +346,77 @@ async function main() {
     usage();
     process.exit(2);
   }
-  if (!args.app || !args.receipt) {
+  const platform = normalizePlatform(args.platform ?? process.platform);
+  const home = os.homedir();
+
+  if (args.printPlan) {
+    let artifact;
+    try {
+      artifact = resolveArtifact({ artifact: args.artifact, platform, dir: args.artifactDir });
+    } catch (error) {
+      fail(error.message);
+    }
+    const install = installCommand({ platform, artifact, home });
+    const binary = plannedBinary(platform, home);
+    const receipt = args.receipt
+      ? path.resolve(args.receipt)
+      : path.resolve(args.artifactDir, `smoke-${platform}.json`);
+    const profile = args.profile ? path.resolve(args.profile) : "<profile>";
+    const launch = launchCommand({ platform, binary, receipt, profile });
+    process.stdout.write(`${JSON.stringify({ install, launch }, null, 2)}\n`);
+    return;
+  }
+
+  if (!args.receipt || (!args.app && !args.artifact)) {
     usage();
     process.exit(2);
   }
 
-  let binary = path.resolve(args.app);
   const receipt = path.resolve(args.receipt);
   const profile = args.profile
     ? path.resolve(args.profile)
     : fs.mkdtempSync(path.join(os.tmpdir(), "lf-smoke-"));
 
-  if (!fs.existsSync(binary)) fail(`the app binary is missing: ${path.basename(binary)}`);
+  let binary;
+  if (args.app) {
+    binary = path.resolve(args.app);
+    if (!fs.existsSync(binary)) fail(`the app binary is missing: ${path.basename(binary)}`);
+  }
 
-  if (shouldInstall(args)) {
-    const artifact = args.dmg ? path.resolve(args.dmg) : bundleFromBinary(binary);
+  // An explicit artifact always installs it first; an app on macOS installs by
+  // default when a DMG is present. Both end at the installed location.
+  let installArtifact = null;
+  if (args.artifact) {
+    try {
+      installArtifact = resolveArtifact({ artifact: args.artifact, platform, dir: args.artifactDir });
+    } catch (error) {
+      fail(error.message);
+    }
+  } else if (shouldInstall(args)) {
+    installArtifact = args.dmg ? path.resolve(args.dmg) : bundleFromBinary(binary);
+  }
+
+  if (installArtifact) {
     let installArgv;
     try {
-      installArgv = installCommand({
-        platform: process.platform,
-        artifact,
-        home: os.homedir(),
-      });
+      installArgv = installCommand({ platform, artifact: installArtifact, home });
     } catch (error) {
       fail(error.message);
     }
     const install = spawnSync(installArgv[0], installArgv.slice(1), { stdio: "inherit" });
     if (install.error) fail(`could not run the installer: ${install.error.message}`);
     if (install.status !== 0) fail("the install step failed");
-    binary = path.join(
-      os.homedir(),
-      "Applications",
-      "LibFuturo Desktop.app",
-      "Contents",
-      "MacOS",
-      "LibFuturo Desktop",
-    );
-    process.stdout.write("ok install LibFuturo Desktop.app\n");
+    binary = installedBinary(platform, home);
+    process.stdout.write(`ok install ${path.basename(binary)}\n`);
   }
+
+  if (!binary) fail("no launch binary: pass --app or --artifact");
 
   // Remove a stale receipt so a missing file is distinguishable from an old pass.
   fs.rmSync(receipt, { force: true });
 
-  const child = spawn(binary, smokeArgs({ receipt, profile }), {
+  const launchArgv = launchCommand({ platform, binary, receipt, profile });
+  const child = spawn(launchArgv[0], launchArgv.slice(1), {
     stdio: ["ignore", "inherit", "inherit"],
   });
   const exit = await waitForExit(child, Date.now() + args.timeout + EXIT_GRACE_MS);

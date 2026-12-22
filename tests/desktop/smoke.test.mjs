@@ -1,13 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import {
   SMOKE_TIMEOUT_MS,
   buildSmokeReceipt,
   syntheticNesImage,
   validateSmokeReceipt,
 } from "../../electron/smoke.cjs";
-import { receiptIsPathFree, smokeArgs, installCommand } from "../../scripts/run-desktop-smoke.mjs";
+import {
+  receiptIsPathFree,
+  smokeArgs,
+  installCommand,
+  launchCommand,
+  locateWindowsExecutable,
+  resolveArtifact,
+} from "../../scripts/run-desktop-smoke.mjs";
+
+const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../scripts/run-desktop-smoke.mjs");
+const SANDBOX_DISABLE = "--no-sandbox";
 
 function passingObservation(overrides = {}) {
   return {
@@ -149,4 +164,148 @@ test("a passing receipt is path-free text", () => {
 
 test("receiptIsPathFree rejects a file: URL", () => {
   assert.equal(receiptIsPathFree('{"a":"file:///tmp/x"}'), false);
+});
+
+test("the Linux install uses --no-install-recommends", () => {
+  const argv = installCommand({ platform: "linux", artifact: "/tmp/x.deb" });
+  assert.equal(argv[0], "sudo");
+  assert.equal(argv[1], "apt-get");
+  assert.equal(argv.includes("--no-install-recommends"), true);
+  assert.equal(argv[argv.length - 1], "/tmp/x.deb");
+});
+
+test("the Linux launch begins with xvfb-run -a", () => {
+  const argv = launchCommand({
+    platform: "linux",
+    binary: "/opt/LibFuturo Desktop/libfuturo-desktop",
+    receipt: "/tmp/receipt.json",
+    profile: "/tmp/profile",
+  });
+  assert.equal(argv[0], "xvfb-run");
+  assert.equal(argv[1], "-a");
+  assert.equal(argv[2], "/opt/LibFuturo Desktop/libfuturo-desktop");
+  assert.deepEqual(argv.slice(3), smokeArgs({ receipt: "/tmp/receipt.json", profile: "/tmp/profile" }));
+});
+
+test("no install or launch command contains the sandbox-disable switch", () => {
+  const commands = [
+    installCommand({ platform: "linux", artifact: "/tmp/x.deb" }),
+    installCommand({ platform: "windows", artifact: "C:\\x.exe" }),
+    installCommand({ platform: "macos", artifact: "/tmp/x.dmg", home: "/home/example" }),
+    launchCommand({ platform: "linux", binary: "/opt/x", receipt: "/tmp/r", profile: "/tmp/p" }),
+    launchCommand({ platform: "windows", binary: "C:\\x.exe", receipt: "r", profile: "p" }),
+    launchCommand({ platform: "macos", binary: "/x", receipt: "r", profile: "p" }),
+  ];
+  for (const argv of commands) assert.equal(argv.includes(SANDBOX_DISABLE), false, argv.join(" "));
+});
+
+test("locateWindowsExecutable finds the exe under Programs", () => {
+  const localAppData = path.join("/fake", "LocalAppData");
+  const root = path.join(localAppData, "Programs");
+  const installDir = path.join(root, "libfuturo-desktop");
+  const layout = new Map([
+    [root, ["libfuturo-desktop"]],
+    [installDir, ["LibFuturo Desktop.exe"]],
+  ]);
+  const readdir = dir => {
+    if (layout.has(dir)) return layout.get(dir);
+    throw new Error("ENOENT");
+  };
+  const exists = candidate => layout.has(candidate);
+  const found = locateWindowsExecutable({ localAppData, exists, readdir });
+  assert.equal(found, path.join(installDir, "LibFuturo Desktop.exe"));
+});
+
+test("locateWindowsExecutable throws when Programs holds no exe", () => {
+  const localAppData = path.join("/fake", "LocalAppData");
+  const root = path.join(localAppData, "Programs");
+  assert.throws(
+    () =>
+      locateWindowsExecutable({
+        localAppData,
+        exists: candidate => candidate === root,
+        readdir: () => [],
+      }),
+    /not found under/,
+  );
+});
+
+test("resolveArtifact returns a concrete path unchanged", () => {
+  assert.equal(resolveArtifact({ artifact: "/tmp/x.dmg", exists: () => true }), "/tmp/x.dmg");
+});
+
+test("resolveArtifact resolves a one-match glob", () => {
+  const resolved = resolveArtifact({
+    artifact: "dist/*.deb",
+    dir: "dist",
+    readdir: () => ["a.deb", "b.dmg"],
+    exists: () => false,
+  });
+  assert.equal(resolved, path.join("dist", "a.deb"));
+});
+
+test("resolveArtifact throws on zero glob matches", () => {
+  assert.throws(
+    () =>
+      resolveArtifact({
+        artifact: "dist/*.deb",
+        dir: "dist",
+        readdir: () => ["b.dmg"],
+        exists: () => false,
+      }),
+    /expected exactly one/,
+  );
+});
+
+test("resolveArtifact throws on two glob matches", () => {
+  assert.throws(
+    () =>
+      resolveArtifact({
+        artifact: "dist/*.deb",
+        dir: "dist",
+        readdir: () => ["a.deb", "b.deb"],
+        exists: () => false,
+      }),
+    /expected exactly one/,
+  );
+});
+
+test("resolveArtifact discovers the single platform artifact by extension", () => {
+  const resolved = resolveArtifact({
+    platform: "linux",
+    dir: "dist",
+    readdir: () => ["a.deb", "b.exe"],
+    exists: () => false,
+  });
+  assert.equal(resolved, path.join("dist", "a.deb"));
+});
+
+test("--print-plan emits JSON with install and launch arrays", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lf-plan-"));
+  try {
+    fs.writeFileSync(path.join(dir, "LibFuturo-Desktop-0.1.0-amd64.deb"), "");
+    const result = spawnSync(
+      process.execPath,
+      [
+        SCRIPT,
+        "--platform",
+        "linux",
+        "--artifact",
+        path.join(dir, "*.deb"),
+        "--artifact-dir",
+        dir,
+        "--print-plan",
+      ],
+      { encoding: "utf8" },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const plan = JSON.parse(result.stdout);
+    assert.ok(Array.isArray(plan.install));
+    assert.ok(Array.isArray(plan.launch));
+    assert.equal(plan.install.includes("--no-install-recommends"), true);
+    assert.equal(plan.launch[0], "xvfb-run");
+    assert.equal(plan.install.includes(SANDBOX_DISABLE), false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
