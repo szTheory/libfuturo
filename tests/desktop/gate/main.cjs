@@ -1778,47 +1778,59 @@ async function runPrefsMalformedStage() {
   };
   ipcMain.on(PREFS_CHANGE_CHANNEL, recorder);
 
-  const refs = { disposePrefs: null };
-  const p1 = await createGateWindow({
-    show: false,
-    label: "PM1",
-    beforeLoad: win => {
-      refs.disposePrefs = attachPreferenceIpc({ ipc: ipcMain, win, file });
-    },
-  });
-  const contents = p1.win.webContents;
-  await contents.executeJavaScript(PREFERENCE_CLICK_COUNTER);
-  await waitFor(
-    contents,
-    `document.documentElement.dataset.player === "ready" ? true : null`,
-    30000,
-    "PM1 player boot",
-  );
-  await injectFixture(contents, FIXTURE);
-  await waitForControlsEnabled(contents, "PM1");
-  // Let the initial page-default report settle before sampling.
-  await delay(500);
-
-  const observed = await contents.executeJavaScript(PREFERENCE_STATE);
-  const after = fs.readFileSync(file, "utf8");
-  const rewritten = after !== malformed;
-  const initialReport = changeCount.value > 0;
-
-  if (refs.disposePrefs) refs.disposePrefs();
-  ipcMain.removeListener(PREFS_CHANGE_CHANNEL, recorder);
-  p1.destroy();
-
-  return {
-    ...baseReceipt(),
-    prefsMalformed: {
-      muted: observed.muted,
-      sharp: observed.sharp,
-      clicks: (observed.muteClicks ?? 0) + (observed.sharpClicks ?? 0),
-      crashed: false,
-      rewritten,
-      initialReport,
-    },
+  // Record a crash as an observation, not a literal. An uncaught exception in
+  // this stage increments the counter; cleanup still runs in the finally block.
+  let crashCount = 0;
+  const onUncaught = () => {
+    crashCount += 1;
   };
+  process.on("uncaughtException", onUncaught);
+
+  const refs = { disposePrefs: null };
+  let p1 = null;
+  try {
+    p1 = await createGateWindow({
+      show: false,
+      label: "PM1",
+      beforeLoad: win => {
+        refs.disposePrefs = attachPreferenceIpc({ ipc: ipcMain, win, file });
+      },
+    });
+    const contents = p1.win.webContents;
+    await contents.executeJavaScript(PREFERENCE_CLICK_COUNTER);
+    await waitFor(
+      contents,
+      `document.documentElement.dataset.player === "ready" ? true : null`,
+      30000,
+      "PM1 player boot",
+    );
+    await injectFixture(contents, FIXTURE);
+    await waitForControlsEnabled(contents, "PM1");
+    // Let the initial page-default report settle before sampling.
+    await delay(500);
+
+    const observed = await contents.executeJavaScript(PREFERENCE_STATE);
+    const after = fs.readFileSync(file, "utf8");
+    const rewritten = after !== malformed;
+    const initialReport = changeCount.value > 0;
+
+    return {
+      ...baseReceipt(),
+      prefsMalformed: {
+        muted: observed.muted,
+        sharp: observed.sharp,
+        clicks: (observed.muteClicks ?? 0) + (observed.sharpClicks ?? 0),
+        crashed: crashCount > 0,
+        rewritten,
+        initialReport,
+      },
+    };
+  } finally {
+    if (refs.disposePrefs) refs.disposePrefs();
+    ipcMain.removeListener(PREFS_CHANGE_CHANNEL, recorder);
+    process.removeListener("uncaughtException", onUncaught);
+    if (p1) p1.destroy();
+  }
 }
 
 // --- UPD-01 update step ---------------------------------------------------
