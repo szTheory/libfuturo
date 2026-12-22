@@ -100,6 +100,12 @@ test("installGuards blocks external will-navigate, will-redirect and will-frame-
   contents.emit("will-frame-navigate", frame);
   assert.equal(frame.prevented, 1);
 
+  // The main frame is left to will-navigate/will-redirect so that event can
+  // still observe and hand off the navigation.
+  const mainFrame = { ...navigationEvent("https://example.org/main"), isMainFrame: true };
+  contents.emit("will-frame-navigate", mainFrame);
+  assert.equal(mainFrame.prevented, 0);
+
   assert.deepEqual(opened, [
     "https://example.org/nav",
     "https://example.org/redirect",

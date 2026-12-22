@@ -572,7 +572,9 @@ async function runCapabilities(window) {
 // window's IPC/state listeners before destroying it.
 
 async function createGateWindow({ show = false, openExternal, beforeLoad, label = "window" } = {}) {
-  const { win, dispose } = createMainWindow({ show, openExternal });
+  // The caps flag reaches the sandboxed preload through process.argv; the
+  // browser-process --gate switch does not propagate to the renderer.
+  const { win, dispose } = createMainWindow({ show, openExternal, additionalArguments: ["--lf-gate-caps"] });
   if (typeof beforeLoad === "function") beforeLoad(win);
   try {
     await win.loadURL(INDEX_URL);

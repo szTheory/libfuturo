@@ -90,9 +90,11 @@ if (document.readyState === "loading") {
 
 // One capability report consumed only by the gate (production registers no
 // handler for this channel). It records the sandboxed preload's real globals.
-// The gate launches Electron with `--gate`; production never passes it, so the
-// shipped preload sends nothing on a normal page load.
-if (Array.isArray(process.argv) && process.argv.includes("--gate")) {
+// The gate passes GATE_CAPS_ARG via webPreferences.additionalArguments, which
+// Electron appends to process.argv in the renderer; production passes nothing,
+// so the shipped preload sends nothing on a normal page load.
+const GATE_CAPS_ARG = "--lf-gate-caps";
+if (Array.isArray(process.argv) && process.argv.includes(GATE_CAPS_ARG)) {
   ipcRenderer.send("lf:preload-caps", {
     sandboxed: Boolean(process.sandboxed),
     contextIsolated: Boolean(process.contextIsolated),

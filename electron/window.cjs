@@ -82,16 +82,23 @@ function installGuards(win, { openExternal }) {
   });
   // will-navigate covers user/page-initiated main-frame navigation; redirects
   // do not emit it, and subframe navigation does not either, so the same
-  // origin policy is registered for all three.
+  // origin policy is registered for all three. will-frame-navigate also fires
+  // for the main frame, but that case is left to will-navigate/will-redirect:
+  // preventing it there would cancel the navigation before will-navigate can
+  // observe and hand it off.
   const guardNavigation = (event, legacyUrl) => {
     const url = event?.url ?? legacyUrl;
     if (isAppUrl(url)) return;
     if (event && typeof event.preventDefault === "function") event.preventDefault();
     handOff(url);
   };
+  const guardFrameNavigation = (event, legacyUrl) => {
+    if (event?.isMainFrame) return;
+    guardNavigation(event, legacyUrl);
+  };
   win.webContents.on("will-navigate", guardNavigation);
   win.webContents.on("will-redirect", guardNavigation);
-  win.webContents.on("will-frame-navigate", guardNavigation);
+  win.webContents.on("will-frame-navigate", guardFrameNavigation);
 }
 
 /**
@@ -162,7 +169,11 @@ function reloadPlayer(win) {
  * pre-load state) and destroy (so the gate can sequence windows); dispose only
  * detaches this window's IPC and state listeners.
  */
-function createMainWindow({ show = true, openExternal = url => shell.openExternal(url) } = {}) {
+function createMainWindow({
+  show = true,
+  openExternal = url => shell.openExternal(url),
+  additionalArguments = [],
+} = {}) {
   const stateFile = path.join(app.getPath("userData"), STATE_FILE_NAME);
   // getAllDisplays() has no documented ordering; resolve the primary explicitly
   // so a first launch or an off-screen saved rect centers on the primary.
@@ -188,6 +199,7 @@ function createMainWindow({ show = true, openExternal = url => shell.openExterna
       webSecurity: true,
       webviewTag: false,
       preload: path.join(__dirname, "preload.cjs"),
+      additionalArguments,
     },
   });
   installGuards(win, { openExternal });
