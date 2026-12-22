@@ -28,3 +28,31 @@ if [[ "$status" -gt 1 ]]; then
 fi
 
 printf 'Desktop sources clean\n'
+
+# Second guard: the sandbox-disable switch must appear nowhere in the builder
+# config, the desktop scripts or the workflow. This script names the literal it
+# forbids, so it is deliberately not in the scanned list (scanning itself would
+# always fail). A grep exit of 2 means the guard could not run; fail loudly
+# rather than report clean.
+readonly SANDBOX_SWITCH='--no-sandbox'
+readonly SANDBOX_FILES=(
+  "$ROOT_DIR/package.json"
+  "$ROOT_DIR/scripts/package-desktop.sh"
+  "$ROOT_DIR/scripts/run-desktop-smoke.mjs"
+  "$ROOT_DIR/scripts/install-desktop-app.sh"
+  "$ROOT_DIR/scripts/check-desktop-package.sh"
+  "$ROOT_DIR/scripts/desktop-archive.mjs"
+  "$ROOT_DIR/scripts/record-desktop-artifact.mjs"
+  "$ROOT_DIR/.github/workflows/desktop.yml"
+)
+
+status=0
+grep -n -- "$SANDBOX_SWITCH" "${SANDBOX_FILES[@]}" || status=$?
+if [[ "$status" -eq 0 ]]; then
+  die "a scanned file contains the sandbox-disable switch"
+fi
+if [[ "$status" -gt 1 ]]; then
+  die "the sandbox guard failed to run (grep exit $status)"
+fi
+
+printf 'No sandbox-disable switch in the config, desktop scripts or workflow\n'

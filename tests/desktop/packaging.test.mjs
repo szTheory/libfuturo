@@ -24,6 +24,7 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 const ELECTRON_DIR = path.join(REPO_ROOT, "electron");
 const PKG = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
 const BUILD = PKG.build;
+const WORKFLOW = fs.readFileSync(path.join(REPO_ROOT, ".github/workflows/desktop.yml"), "utf8");
 
 test("expectedAsarEntries is package.json plus every electron .cjs", () => {
   const cjs = fs.readdirSync(ELECTRON_DIR).filter(name => name.endsWith(".cjs")).sort();
@@ -235,4 +236,58 @@ test("a binary receipt records basenames and digests without a path", () => {
   assert.equal(serialized.includes("file:"), false);
   assert.equal(receipt.deb.name, "x.deb");
   assert.equal(receipt.exe.peImage, true);
+});
+
+test("the workflow has a three-platform package matrix with per-row artifacts", () => {
+  assert.match(WORKFLOW, /^ {2}package:/m);
+  const rows = [
+    ["macos-15", "desktop-dist/*.dmg"],
+    ["windows-latest", "desktop-dist/*.exe"],
+    ["ubuntu-24.04", "desktop-dist/*.deb"],
+  ];
+  for (const [os, artifact] of rows) {
+    assert.ok(WORKFLOW.includes(`os: ${os}`), `the matrix names ${os}`);
+    assert.ok(WORKFLOW.includes(`artifact: ${artifact}`), `the matrix names ${artifact}`);
+  }
+  assert.ok(WORKFLOW.includes("fail-fast: false"));
+  assert.ok(WORKFLOW.includes("timeout-minutes: 30"));
+});
+
+test("the package job dispatches on the host with no target flag", () => {
+  assert.ok(WORKFLOW.includes("run: scripts/package-desktop.sh"));
+  assert.equal(/scripts\/package-desktop\.sh --/.test(WORKFLOW), false);
+});
+
+test("the package job passes the matrix artifact to the launch smoke", () => {
+  assert.ok(WORKFLOW.includes("node scripts/run-desktop-smoke.mjs --artifact"));
+  assert.ok(WORKFLOW.includes("${{ matrix.artifact }}"));
+});
+
+test("the upload step runs even when the smoke fails", () => {
+  assert.match(WORKFLOW, /name: Upload the artifact and its receipts\n\s+if: always\(\)/);
+});
+
+test("the Windows step asserts per-user associations and absent machine-wide keys", () => {
+  assert.ok(WORKFLOW.includes("if: runner.os == 'Windows'"));
+  assert.ok(WORKFLOW.includes("HKCU:\\Software\\Classes\\$ext"));
+  assert.ok(WORKFLOW.includes("HKLM:\\Software\\Classes\\$ext"));
+  assert.ok(WORKFLOW.includes("HKCU:\\Software\\Classes\\.bin"));
+  assert.ok(WORKFLOW.includes("@('.nes', '.a78')"));
+});
+
+test("the package job installs xvfb on Linux and never disables the sandbox", () => {
+  assert.ok(WORKFLOW.includes("if: runner.os == 'Linux'"));
+  assert.ok(WORKFLOW.includes("sudo apt-get install -y xvfb"));
+  assert.equal(WORKFLOW.includes("--no-sandbox"), false);
+});
+
+test("the workflow keeps read-only permissions and no secrets", () => {
+  assert.ok(WORKFLOW.includes("contents: read"));
+  assert.ok(WORKFLOW.includes("persist-credentials: false"));
+  assert.equal(WORKFLOW.includes("${{ secrets."), false);
+});
+
+test("both path filters include desktop-resources", () => {
+  const matches = WORKFLOW.match(/- "desktop-resources\/\*\*"/g) ?? [];
+  assert.equal(matches.length, 2);
 });

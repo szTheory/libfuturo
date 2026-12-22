@@ -6,6 +6,7 @@ on:
       - "examples/browser-player/**"
       - "electron/**"
       - "tests/desktop/**"
+      - "desktop-resources/**"
       - "scripts/*desktop*"
       - "package.json"
       - "package-lock.json"
@@ -16,6 +17,7 @@ on:
       - "examples/browser-player/**"
       - "electron/**"
       - "tests/desktop/**"
+      - "desktop-resources/**"
       - "scripts/*desktop*"
       - "package.json"
       - "package-lock.json"
@@ -64,3 +66,102 @@ jobs:
         # The version, URL and digest live in one place (the verify script),
         # which downloads with retry/TLS pinning when the archive is absent.
         run: scripts/verify-desktop-payload.sh
+
+  package:
+    name: Package (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            artifact: desktop-dist/*.dmg
+          - os: windows-latest
+            artifact: desktop-dist/*.exe
+          - os: ubuntu-24.04
+            artifact: desktop-dist/*.deb
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Set up Node.js
+        uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6 # v4.0.4
+        with:
+          node-version: 22.12.0
+          cache: npm
+      - name: Cache Electron and electron-builder
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+            ~/.cache/electron
+            ~/.cache/electron-builder
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: ${{ runner.os }}-electron-${{ hashFiles('package-lock.json') }}
+      - name: Install dependencies
+        run: npm ci
+      - name: Package the current platform
+        # No --mac/--win/--linux flag: the script dispatches on the runner OS
+        # (macos-15 reports Darwin, windows-latest reports MINGW64, ubuntu-24.04
+        # reports Linux), and the config supplies the target and arch.
+        shell: bash
+        run: scripts/package-desktop.sh
+      - name: Install xvfb
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y xvfb
+      - name: Launch-smoke the installed artifact
+        # resolveArtifact turns the row's glob into exactly one artifact and
+        # fails on zero or multiple, so this launches what this row built.
+        run: node scripts/run-desktop-smoke.mjs --artifact "${{ matrix.artifact }}" --receipt "desktop-dist/smoke-${{ runner.os }}.json"
+      - name: Assert the per-user file associations
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $fail = $false
+          foreach ($ext in @('.nes', '.a78')) {
+            $key = "HKCU:\Software\Classes\$ext"
+            if (-not (Test-Path $key)) {
+              Write-Error "missing per-user key $key"
+              $fail = $true
+              continue
+            }
+            $value = (Get-ItemProperty -Path $key).'(default)'
+            if ([string]::IsNullOrEmpty($value)) {
+              Write-Error "empty per-user key $key"
+              $fail = $true
+            } else {
+              Write-Host "ok $key -> $value"
+            }
+          }
+          if (Test-Path "HKCU:\Software\Classes\.bin") {
+            Write-Error ".bin is registered"
+            $fail = $true
+          } else {
+            Write-Host "ok .bin absent"
+          }
+          foreach ($ext in @('.nes', '.a78')) {
+            $key = "HKLM:\Software\Classes\$ext"
+            if (Test-Path $key) {
+              Write-Error "machine-wide key $key exists"
+              $fail = $true
+            } else {
+              Write-Host "ok $key absent"
+            }
+          }
+          if ($fail) { exit 1 }
+      - name: Upload the artifact and its receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: desktop-${{ runner.os }}
+          path: |
+            ${{ matrix.artifact }}
+            desktop-dist/*.json
+          retention-days: 14

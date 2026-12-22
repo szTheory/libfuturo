@@ -160,8 +160,7 @@ export function installCommand({ platform, artifact, home, destination }) {
 /**
  * The argv for the launch step. Linux runs under xvfb-run with no
  * sandbox-disable switch; when the AppArmor profile cannot load in CI, the
- * documented CI-only chrome-sandbox SUID fallback is the alternative, never
- * `--no-sandbox`.
+ * documented CI-only chrome-sandbox SUID fallback is the alternative.
  */
 export function launchCommand({ platform, binary, receipt, profile }) {
   const canonical = normalizePlatform(platform);
