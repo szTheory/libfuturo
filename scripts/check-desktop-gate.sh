@@ -10,7 +10,7 @@ readonly ROOT_DIR
 readonly PAYLOAD_DEST="$ROOT_DIR/.local/phase25/payload/player"
 readonly BUNDLE_BINARY="$ROOT_DIR/.local/phase25/bundle/LibFuturo Desktop.app/Contents/MacOS/Electron"
 
-# shellcheck source=lib/desktop-gate-sweep.sh
+# shellcheck source=scripts/lib/desktop-gate-sweep.sh
 source "$ROOT_DIR/scripts/lib/desktop-gate-sweep.sh"
 
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
