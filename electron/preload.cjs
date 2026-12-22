@@ -132,6 +132,10 @@ let lastGameLoaded = null;
 
 function reportGameLoaded() {
   const text = document.querySelector("#status")?.textContent ?? "";
+  // The shell's own rejection copy is not a page state: ignore it so the close
+  // hold does not flip to no-game during the dwell. The page's next repaint
+  // restores the true state.
+  if (intakeStatus && text === intakeStatus.text) return;
   const loaded = text.startsWith("Playing");
   if (loaded === lastGameLoaded) return;
   lastGameLoaded = loaded;
@@ -177,7 +181,93 @@ function announceReady() {
   send();
 }
 
-function injectFile({ name, bytes }) {
+// Rejection copy (OPEN-06). A reason enum only: the copy never names a file,
+// a folder or a path. "timeout" is the local no-ack branch, not an intake
+// reason; main never sends it.
+const INTAKE_COPY = Object.freeze({
+  unsupported: "That file type is not a game file. Choose a .nes, .a78 or .bin file.",
+  "not-file": "That is not a game file. Choose a file, not a folder or device.",
+  "too-large": "That game file is too large to open (over 64 MiB).",
+  empty: "That game file is empty.",
+  unreadable: "That game file could not be read.",
+  timeout: "The game did not respond to that file. Try opening it again.",
+});
+const INTAKE_STATUS_REASONS = new Set([
+  "unsupported", "not-file", "too-large", "empty", "unreadable",
+]);
+const INTAKE_ACK_MS = 300;
+const INTAKE_DWELL_MS = 2500;
+
+// The page repaints #status on every state emit (~76 ms during play), so a
+// single write would vanish. While the shell copy is displayed, re-assert it
+// only when the page rewrites its previous text; stop when the page moves to a
+// different state or the dwell expires. The first write is announced; later
+// re-asserts set aria-live off so they are silent. reportGameLoaded ignores the
+// shell's own text so the Phase 27 close hold does not flip to no-game.
+let intakeStatus = null;
+let stopIntakeStatus = null;
+
+function showIntakeStatus(reason) {
+  const status = document.querySelector("#status");
+  const copy = INTAKE_COPY[reason];
+  if (!status || !copy) return;
+  if (typeof stopIntakeStatus === "function") stopIntakeStatus();
+
+  const previous = {
+    text: status.textContent,
+    role: status.getAttribute("role"),
+    live: status.getAttribute("aria-live"),
+    error: status.classList.contains("error"),
+  };
+  intakeStatus = { text: copy, previous, until: performance.now() + INTAKE_DWELL_MS };
+  const write = () => {
+    status.textContent = copy;
+    status.setAttribute("role", "alert");
+    status.classList.add("error");
+  };
+  write();
+  status.setAttribute("aria-live", "off");
+
+  const observer = new MutationObserver(() => {
+    if (!intakeStatus) {
+      observer.disconnect();
+      return;
+    }
+    if (performance.now() > intakeStatus.until) {
+      stop();
+      return;
+    }
+    if (status.textContent !== intakeStatus.text && status.textContent !== previous.text) {
+      stop();
+      return;
+    }
+    if (status.textContent !== intakeStatus.text) write();
+  });
+
+  const stop = () => {
+    if (!intakeStatus) return;
+    const { text, previous: prior } = intakeStatus;
+    intakeStatus = null;
+    stopIntakeStatus = null;
+    observer.disconnect();
+    // The page does not touch aria-live, so restore it even when the page has
+    // already moved to a new state (Loading/Playing/error).
+    if (prior.live === null) status.removeAttribute("aria-live");
+    else status.setAttribute("aria-live", prior.live);
+    if (status.textContent === text) {
+      status.textContent = prior.text;
+      if (prior.role === null) status.removeAttribute("role");
+      else status.setAttribute("role", prior.role);
+      status.classList.toggle("error", prior.error);
+    }
+  };
+
+  stopIntakeStatus = stop;
+  observer.observe(status, { childList: true, characterData: true, subtree: true });
+  setTimeout(stop, INTAKE_DWELL_MS);
+}
+
+async function injectFile({ name, bytes }) {
   const input = document.querySelector("#file");
   if (!input || input.disabled || !isPlayerReady()) return { ok: false, ack: "not-ready" };
   const status = document.querySelector("#status");
@@ -192,23 +282,67 @@ function injectFile({ name, bytes }) {
   transfer.items.add(file);
   input.files = transfer.files;
   input.dispatchEvent(new Event("change", { bubbles: true }));
-  const after = {
-    status: status ? status.textContent : "",
-    pendingHidden: pending ? pending.hidden : true,
-    files: input.files ? input.files.length : 0,
-  };
+
   // Accept the first observable signal: the page's status changed, the .bin
-  // region prompt appeared, or the page cleared #file.files on its own.
-  const ack = after.status !== before.status ? "status"
-    : after.pendingHidden !== before.pendingHidden ? "pending"
-    : after.files === 0 ? "cleared" : "none";
-  return { ok: ack !== "none", ack, ms: Math.round((performance.now() - started) * 10) / 10 };
+  // region prompt appeared, or the page cleared #file.files on its own. A
+  // signal that arrives slightly later is still accepted within ~300 ms.
+  const signal = () => {
+    if ((status ? status.textContent : "") !== before.status) return "status";
+    if ((pending ? pending.hidden : true) !== before.pendingHidden) return "pending";
+    if ((input.files ? input.files.length : 0) === 0) return "cleared";
+    return null;
+  };
+  let ack = signal();
+  if (!ack) {
+    ack = await new Promise(resolve => {
+      let settled = false;
+      let timer = null;
+      const observers = [];
+      const finish = value => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        for (const observer of observers) observer.disconnect();
+        resolve(value);
+      };
+      if (status) {
+        const observer = new MutationObserver(() => {
+          const value = signal();
+          if (value) finish(value);
+        });
+        observer.observe(status, { childList: true, characterData: true, subtree: true });
+        observers.push(observer);
+      }
+      if (pending) {
+        const observer = new MutationObserver(() => {
+          const value = signal();
+          if (value) finish(value);
+        });
+        observer.observe(pending, { attributes: true, attributeFilter: ["hidden"] });
+        observers.push(observer);
+      }
+      timer = setTimeout(() => finish(null), INTAKE_ACK_MS);
+    });
+  }
+  if (!ack) {
+    showIntakeStatus("timeout");
+    return {
+      ok: false,
+      ack: "timeout",
+      ms: Math.round((performance.now() - started) * 10) / 10,
+    };
+  }
+  return { ok: true, ack, ms: Math.round((performance.now() - started) * 10) / 10 };
 }
 
 function installOpenIntake() {
   ipcRenderer.on(OPEN_GAME_CHANNEL, (_event, payload) => {
     if (!payload || typeof payload.name !== "string" || !payload.bytes) return;
-    injectFile({ name: payload.name, bytes: payload.bytes });
+    void injectFile({ name: payload.name, bytes: payload.bytes });
+  });
+  ipcRenderer.on(OPEN_STATUS_CHANNEL, (_event, payload) => {
+    if (!payload || !INTAKE_STATUS_REASONS.has(payload.reason)) return;
+    showIntakeStatus(payload.reason);
   });
   announceReady();
 }

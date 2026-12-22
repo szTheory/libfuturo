@@ -6,7 +6,7 @@
 // values. The production module owns the scheme, identity, lock and handler.
 const fs = require("node:fs");
 const path = require("node:path");
-const { app, BrowserWindow, ipcMain, Menu, protocol, screen, session, net } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, session, net } = require("electron");
 const { SCHEME, registerScheme, createHandler } = require("../../../electron/protocol.cjs");
 const { applyProfilePaths } = require("../../../electron/identity.cjs");
 const { payloadRoot, INDEX_URL } = require("../../../electron/main.cjs");
@@ -1092,6 +1092,19 @@ async function runOpenStage() {
   let gateWin = null;
   let dialogResult = { canceled: false, filePaths: [FIXTURE] };
 
+  // A rejection must report through the page's status line, never a native
+  // dialog. Record (and neutralize) any native message box for this stage.
+  const nativeDialogs = [];
+  const originalShowMessageBox = dialog.showMessageBox;
+  const originalShowErrorBox = dialog.showErrorBox;
+  dialog.showMessageBox = () => {
+    nativeDialogs.push("showMessageBox");
+    return Promise.resolve({ response: 0 });
+  };
+  dialog.showErrorBox = () => {
+    nativeDialogs.push("showErrorBox");
+  };
+
   // The intake exists before the window so the preload's one-shot lf:open-ready
   // is authorized. The window ref is assigned in beforeLoad, before loadURL, so
   // the readiness message always finds it.
@@ -1165,6 +1178,143 @@ async function runOpenStage() {
   const origin = await contents.executeJavaScript("location.origin");
   const recentDocuments = app.getRecentDocuments();
 
+  // --- headerless .bin region prompt (OPEN-01) -----------------------------
+  const headerless = FIXTURE ? path.join(path.dirname(FIXTURE), "headerless.bin") : null;
+  const statusBeforeBin = await contents.executeJavaScript(
+    `document.querySelector("#status")?.textContent ?? null`,
+  );
+  const dialogsBeforeBin = nativeDialogs.length;
+  dialogResult = { canceled: false, filePaths: [headerless] };
+  if (typeof item?.click === "function") item.click();
+  const binPromptShown = await pollPage(
+    contents,
+    `(() => { const p = document.querySelector("#pending"); return p && !p.hidden ? true : false; })()`,
+    10000,
+  );
+  const binPrompt = await contents.executeJavaScript(`(() => {
+    const pending = document.querySelector("#pending");
+    const status = document.querySelector("#status");
+    return {
+      pendingVisible: pending ? !pending.hidden : null,
+      actions: pending
+        ? [...pending.querySelectorAll("button")].map(button => button.dataset.action ?? null)
+        : [],
+      status: status ? status.textContent : null,
+    };
+  })()`);
+  // Choose the page's own NTSC action; the page loads and the prompt closes.
+  await contents.executeJavaScript(
+    `document.querySelector('#pending button[data-action="ntsc"]')?.click() ?? null`,
+  );
+  const promptClosed = await pollPage(
+    contents,
+    `(() => { const p = document.querySelector("#pending"); return p && p.hidden ? true : false; })()`,
+    10000,
+  );
+  await waitFor(
+    contents,
+    `(() => {
+      const status = document.querySelector("#status");
+      const text = status ? status.textContent || "" : "";
+      return text.startsWith("Playing") ? text : null;
+    })()`,
+    30000,
+    "the O1 a78 playing state",
+  );
+  const binStep = {
+    shown: binPromptShown,
+    pendingVisible: binPrompt.pendingVisible,
+    actions: binPrompt.actions,
+    statusUnchanged: binPrompt.status === statusBeforeBin,
+    promptClosed,
+    nativeDialogs: nativeDialogs.length - dialogsBeforeBin,
+  };
+
+  // --- canceled dialog changes nothing (OPEN-01) ---------------------------
+  const readOpenState = () => contents.executeJavaScript(`(() => {
+    const input = document.querySelector("#file");
+    const pending = document.querySelector("#pending");
+    const status = document.querySelector("#status");
+    return {
+      status: status ? status.textContent : null,
+      files: input ? input.files.length : null,
+      pendingHidden: pending ? pending.hidden : null,
+    };
+  })()`);
+  const cancelBefore = await readOpenState();
+  const titleBeforeCancel = win.getTitle();
+  const payloadsBeforeCancel = gamePayloads.length;
+  dialogResult = { canceled: true };
+  if (typeof item?.click === "function") item.click();
+  await delay(500);
+  const cancelAfter = await readOpenState();
+  const titleAfterCancel = win.getTitle();
+  const cancelStep = {
+    statusUnchanged: cancelAfter.status === cancelBefore.status,
+    filesUnchanged: cancelAfter.files === cancelBefore.files,
+    pendingUnchanged: cancelAfter.pendingHidden === cancelBefore.pendingHidden,
+    titleUnchanged: titleAfterCancel === titleBeforeCancel,
+    openGameSent: gamePayloads.length - payloadsBeforeCancel,
+  };
+
+  // --- rejection dwell (OPEN-06) -------------------------------------------
+  const statusBeforeDwell = await contents.executeJavaScript(
+    `document.querySelector("#status")?.textContent ?? null`,
+  );
+  const ringBefore = await contents.executeJavaScript(
+    `window.__ring && Number.isInteger(window.__ring.advances) ? window.__ring.advances : null`,
+  );
+  const gameLoadedMessages = [];
+  const onGameLoaded = (_event, payload) => gameLoadedMessages.push(payload?.loaded === true);
+  ipcMain.on("lf:game-loaded", onGameLoaded);
+  const readStatus = () => contents.executeJavaScript(`(() => {
+    const status = document.querySelector("#status");
+    return status ? {
+      text: status.textContent,
+      role: status.getAttribute("role"),
+      live: status.getAttribute("aria-live"),
+    } : null;
+  })()`);
+  // A ring repaint can land between the page's write and the dwell re-assert;
+  // retry briefly so a sample reads the shell copy, not that race.
+  const sampleStatus = async () => {
+    let value = await readStatus();
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      if (value && value.text !== statusBeforeDwell) return value;
+      await delay(15);
+      value = await readStatus();
+    }
+    return value;
+  };
+  const dialogsBeforeDwell = nativeDialogs.length;
+  const rejectedDir = path.join(process.cwd(), ".local", "phase28", "rejected.nes");
+  fs.mkdirSync(rejectedDir, { recursive: true });
+  const rejection = await intake.openPath(rejectedDir);
+  await delay(100);
+  const sample100 = await sampleStatus();
+  await delay(400);
+  const sample500 = await sampleStatus();
+  await delay(500);
+  const sample1000 = await sampleStatus();
+  await delay(1700); // ~2.7 s after the write: the dwell has stopped
+  const restored = await readStatus();
+  const ringAfter = await contents.executeJavaScript(
+    `window.__ring && Number.isInteger(window.__ring.advances) ? window.__ring.advances : null`,
+  );
+  ipcMain.removeListener("lf:game-loaded", onGameLoaded);
+  const dwellStep = {
+    reason: rejection?.reason ?? null,
+    samples: [sample100, sample500, sample1000],
+    statusBefore: statusBeforeDwell,
+    restored,
+    ringBefore,
+    ringAfter,
+    gameLoadedMessages,
+    nativeDialogs: nativeDialogs.length - dialogsBeforeDwell,
+  };
+
+  dialog.showMessageBox = originalShowMessageBox;
+  dialog.showErrorBox = originalShowErrorBox;
   gate.destroy();
 
   return {
@@ -1181,6 +1331,9 @@ async function runOpenStage() {
       origin,
       willNavigate,
       recentDocuments,
+      bin: binStep,
+      cancel: cancelStep,
+      dwell: dwellStep,
     },
   };
 }

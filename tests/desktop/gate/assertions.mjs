@@ -740,8 +740,27 @@ export function evaluateOpenReceipt({
   const extensions = Array.isArray(filters[0]?.extensions) ? filters[0].extensions : null;
   const properties = Array.isArray(firstCall.properties) ? firstCall.properties : null;
   const payloads = Array.isArray(observed.payloads) ? observed.payloads : [];
-  const lastPayload = payloads[payloads.length - 1] ?? {};
+  // The first accepted payload is the fixture; the later .bin step sends its own.
+  const firstPayload = payloads[0] ?? {};
   const fixtureBase = observed.fixtureBase ?? null;
+
+  // Rejection dwell: a stable shell copy at all three samples, aria-live off
+  // during the dwell, the page's previous text/role/aria-live restored after
+  // it, the game still advancing, and the close-hold state never flipped.
+  const dwell = observed.dwell ?? {};
+  const samples = Array.isArray(dwell.samples) ? dwell.samples : [];
+  const copyText = samples[0]?.text ?? null;
+  const copyStable = samples.length === 3 &&
+    typeof copyText === "string" &&
+    copyText !== (dwell.statusBefore ?? null) &&
+    samples.every(sample => sample && sample.text === copyText);
+  const restoredText = typeof dwell.statusBefore === "string" &&
+    dwell.restored?.text === dwell.statusBefore;
+  const ringIncreased = Number.isInteger(dwell.ringBefore) &&
+    Number.isInteger(dwell.ringAfter) &&
+    dwell.ringAfter > dwell.ringBefore;
+  const gameLoadedFlipped = Array.isArray(dwell.gameLoadedMessages) &&
+    dwell.gameLoadedMessages.includes(false);
 
   const assertions = [
     makeAssertion(
@@ -762,7 +781,7 @@ export function evaluateOpenReceipt({
     makeAssertion(
       "open-dialog",
       {
-        calls: 1,
+        calls: 3,
         extensions: ["nes", "a78", "bin"],
         properties: ["openFile", "dontAddToRecent"],
         multiSelections: false,
@@ -788,9 +807,68 @@ export function evaluateOpenReceipt({
         title: observed.documentTitle ?? null,
         origin: observed.origin ?? null,
         willNavigate: observed.willNavigate ?? null,
-        injectedName: lastPayload.name ?? null,
-        payloadKeys: lastPayload.keys ?? null,
-        payloadName: lastPayload.name ?? null,
+        injectedName: firstPayload.name ?? null,
+        payloadKeys: firstPayload.keys ?? null,
+        payloadName: firstPayload.name ?? null,
+      },
+    ),
+    makeAssertion(
+      "open-bin-prompt",
+      {
+        pendingVisible: true,
+        actions: ["ntsc", "pal", "cancel"],
+        statusUnchanged: true,
+        nativeDialogs: 0,
+      },
+      {
+        pendingVisible: observed.bin?.pendingVisible ?? null,
+        actions: observed.bin?.actions ?? null,
+        statusUnchanged: observed.bin?.statusUnchanged ?? null,
+        nativeDialogs: observed.bin?.nativeDialogs ?? null,
+      },
+    ),
+    makeAssertion(
+      "open-cancel",
+      {
+        statusUnchanged: true,
+        filesUnchanged: true,
+        pendingUnchanged: true,
+        titleUnchanged: true,
+        openGameSent: 0,
+      },
+      {
+        statusUnchanged: observed.cancel?.statusUnchanged ?? null,
+        filesUnchanged: observed.cancel?.filesUnchanged ?? null,
+        pendingUnchanged: observed.cancel?.pendingUnchanged ?? null,
+        titleUnchanged: observed.cancel?.titleUnchanged ?? null,
+        openGameSent: observed.cancel?.openGameSent ?? null,
+      },
+    ),
+    makeAssertion(
+      "intake-status-dwell",
+      {
+        reason: "not-file",
+        copyStable: true,
+        roles: ["alert", "alert", "alert"],
+        live: ["off", "off", "off"],
+        restoredText: true,
+        restoredRole: "status",
+        restoredLive: "polite",
+        ringIncreased: true,
+        gameLoadedFlipped: false,
+        nativeDialogs: 0,
+      },
+      {
+        reason: dwell.reason ?? null,
+        copyStable,
+        roles: samples.map(sample => sample?.role ?? null),
+        live: samples.map(sample => sample?.live ?? null),
+        restoredText,
+        restoredRole: dwell.restored?.role ?? null,
+        restoredLive: dwell.restored?.live ?? null,
+        ringIncreased,
+        gameLoadedFlipped,
+        nativeDialogs: dwell.nativeDialogs ?? null,
       },
     ),
     makeAssertion("open-recent-documents", [], observed.recentDocuments ?? null),
