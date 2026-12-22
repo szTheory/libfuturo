@@ -23,6 +23,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const {
+  EXPECTED_MODULE_VERSION,
   makeAssertion,
   summarize,
   writeReceiptQuietly,
@@ -34,6 +35,9 @@ const TITLE_NES = "LibFuturo NES Player";
 const STATUS_PLAYING = "Playing your NES game.";
 const SAVE_SAVED = "Saved";
 const SAVE_RESTORED = "Restored your saved game.";
+// The unreleased build installed over 0.1.0 for the version-change proof. The
+// payload version is EXPECTED_MODULE_VERSION, shared with the boot smoke.
+const VERSION_CHANGE_APP_VERSION = "0.1.1";
 // The page's own second-writer copy. Its presence means another tab holds the
 // save lock; the harness must never pass with it showing (T-30-05).
 const SAVE_BUSY_PREFIX = "Saves are off in this tab";
@@ -236,11 +240,9 @@ function buildPlayReceipt(observed = {}) {
     push("restored", true, observed.saveText === SAVE_RESTORED);
     push("history-present", true, observed.historyPresent === true);
     push("history-has-revision", true, observed.revisionPresent === true);
-    push("app-version", "0.1.1", observed.appVersionReported ?? null);
-    push("identity-app-version", "0.1.1", observed.identityAppVersion ?? null);
-    push("module-version", "0.6.1", observed.moduleVersion ?? null);
-  } else {
-    push("stage", PLAY_STAGES.join("|"), stage);
+    push("app-version", VERSION_CHANGE_APP_VERSION, observed.appVersionReported ?? null);
+    push("identity-app-version", VERSION_CHANGE_APP_VERSION, observed.identityAppVersion ?? null);
+    push("module-version", EXPECTED_MODULE_VERSION, observed.moduleVersion ?? null);
   }
   push("receipt-path-free", true, observed.pathFree === true);
   if (observed.timeout === true) push("timeout", true, false);
