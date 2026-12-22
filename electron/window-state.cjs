@@ -56,13 +56,23 @@ function clampTo(candidate, area, minSize) {
  * Accept a saved rect only when it has finite positive dimensions and touches a
  * display work area, then clamp it fully inside that work area. Anything else
  * (missing, off-screen, malformed) falls back to the default size centered on
- * the primary work area.
+ * the primary work area. `primaryArea` is the display the caller resolved via
+ * `screen.getPrimaryDisplay()`; `getAllDisplays()` has no documented ordering,
+ * so the first entry is only a fallback.
  */
-function restoreBounds(saved, displays, defaultSize = DEFAULT_SIZE, minSize = MIN_SIZE) {
+function restoreBounds(
+  saved,
+  displays,
+  defaultSize = DEFAULT_SIZE,
+  minSize = MIN_SIZE,
+  primaryArea = null,
+) {
   const list = Array.isArray(displays) ? displays.filter(display => display && isRect(display.workArea)) : [];
-  const fallbackArea = list.length > 0
-    ? list[0].workArea
-    : { x: 0, y: 0, width: defaultSize.width, height: defaultSize.height };
+  const fallbackArea = isRect(primaryArea)
+    ? primaryArea
+    : (list.length > 0
+      ? list[0].workArea
+      : { x: 0, y: 0, width: defaultSize.width, height: defaultSize.height });
   const candidate = isRect(saved) && saved.width > 0 && saved.height > 0 ? saved : null;
   const display = candidate ? list.find(entry => intersects(candidate, entry.workArea)) : undefined;
   if (!display) return centered(workAreaOf(display, fallbackArea), defaultSize, minSize);

@@ -45,6 +45,21 @@ test("restoreBounds(null) centers the default size on the primary work area", ()
   assert.deepEqual(restoreBounds(null, DISPLAYS), DEFAULT_BOUNDS);
 });
 
+test("a supplied primary area overrides display enumeration order", () => {
+  // getAllDisplays() has no documented ordering, so the primary can be second.
+  assert.deepEqual(
+    restoreBounds(null, DISPLAYS, DEFAULT_SIZE, MIN_SIZE, SECONDARY),
+    { x: 1832, y: 162, width: 1280, height: 800 },
+  );
+});
+
+test("a malformed primary area falls back to the first display", () => {
+  assert.deepEqual(
+    restoreBounds(null, DISPLAYS, DEFAULT_SIZE, MIN_SIZE, { x: 0 }),
+    DEFAULT_BOUNDS,
+  );
+});
+
 test("an intersecting rect is clamped inside its work area", () => {
   assert.deepEqual(
     restoreBounds({ x: -50, y: -50, width: 1000, height: 700 }, DISPLAYS),

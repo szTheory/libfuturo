@@ -16,6 +16,7 @@ const {
 } = require("electron");
 const {
   STATE_FILE_NAME,
+  DEFAULT_SIZE,
   MIN_SIZE,
   restoreBounds,
   readWindowState,
@@ -151,7 +152,16 @@ function reloadPlayer(win) {
  */
 function createMainWindow({ show = true, openExternal = url => shell.openExternal(url) } = {}) {
   const stateFile = path.join(app.getPath("userData"), STATE_FILE_NAME);
-  const bounds = restoreBounds(readWindowState(stateFile), screen.getAllDisplays());
+  // getAllDisplays() has no documented ordering; resolve the primary explicitly
+  // so a first launch or an off-screen saved rect centers on the primary.
+  const primaryArea = screen.getPrimaryDisplay()?.workArea ?? null;
+  const bounds = restoreBounds(
+    readWindowState(stateFile),
+    screen.getAllDisplays(),
+    DEFAULT_SIZE,
+    MIN_SIZE,
+    primaryArea,
+  );
   const win = new BrowserWindow({
     ...bounds,
     minWidth: MIN_SIZE.width,
