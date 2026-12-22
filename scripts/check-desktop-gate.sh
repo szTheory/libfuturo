@@ -23,7 +23,7 @@ die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 # derive the archive path from it so a version bump cannot leave a stale literal.
 readonly VERIFY_SCRIPT="$ROOT_DIR/scripts/verify-desktop-payload.sh"
 PINNED_VERSION="$(sed -n 's/^readonly PINNED_VERSION="\([^"]*\)"$/\1/p' "$VERIFY_SCRIPT" | head -n1)"
-[[ -n "$PINNED_VERSION" ]] || die "could not read PINNED_VERSION from $VERIFY_SCRIPT"
+[[ -n "$PINNED_VERSION" ]] || die "could not read PINNED_VERSION from ${VERIFY_SCRIPT#"$ROOT_DIR"/}"
 readonly DEFAULT_ARCHIVE="$ROOT_DIR/build/browser-player/libfuturo-browser-player-v${PINNED_VERSION}.zip"
 HAD_ARCHIVE=0
 [[ -f "$DEFAULT_ARCHIVE" ]] && HAD_ARCHIVE=1

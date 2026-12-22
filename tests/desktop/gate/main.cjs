@@ -41,7 +41,9 @@ function writeReceipt(receipt) {
   const temp = `${RECEIPT_PATH}.tmp`;
   fs.writeFileSync(temp, `${JSON.stringify(receipt, null, 2)}\n`);
   fs.renameSync(temp, RECEIPT_PATH);
-  process.stdout.write(`GATE_RECEIPT ${JSON.stringify({ stage: STAGE, path: RECEIPT_PATH })}\n`);
+  // Relative so a forwarded stderr line cannot leak the home directory.
+  const relativeReceipt = path.relative(process.cwd(), RECEIPT_PATH);
+  process.stdout.write(`GATE_RECEIPT ${JSON.stringify({ stage: STAGE, path: relativeReceipt })}\n`);
 }
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
