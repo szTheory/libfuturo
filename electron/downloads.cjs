@@ -68,12 +68,24 @@ function attachDownloads(
       event.preventDefault();
       return;
     }
-    const filePath = chooseSavePath({ dialog, win, item });
+    let filePath;
+    try {
+      filePath = chooseSavePath({ dialog, win, item });
+    } catch {
+      // A dialog failure must cancel the download, not escape the handler.
+      event.preventDefault();
+      return;
+    }
     if (!filePath) {
       event.preventDefault();
       return;
     }
-    item.setSavePath(filePath);
+    try {
+      item.setSavePath(filePath);
+    } catch {
+      // A rejected path must cancel rather than let the download proceed.
+      event.preventDefault();
+    }
   };
   ses.on("will-download", handler);
   return () => ses.removeListener("will-download", handler);

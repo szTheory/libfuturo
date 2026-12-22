@@ -187,6 +187,32 @@ test("attachDownloads cancels on a null path and never sets a path", () => {
   assert.deepEqual(item.calls, []);
 });
 
+test("attachDownloads cancels when the save dialog throws", () => {
+  const ses = new FakeSession();
+  const win = { webContents: {} };
+  attachDownloads(ses, {
+    win,
+    chooseSavePath: () => { throw new Error("dialog failed"); },
+    dialog: {},
+  });
+  const item = downloadItem();
+  const ev = event();
+  assert.doesNotThrow(() => ses.emit("will-download", ev, item, win.webContents));
+  assert.equal(ev.prevented, true);
+  assert.deepEqual(item.calls, []);
+});
+
+test("attachDownloads cancels when setSavePath throws", () => {
+  const ses = new FakeSession();
+  const win = { webContents: {} };
+  attachDownloads(ses, { win, chooseSavePath: () => "/tmp/x.sav", dialog: {} });
+  const item = downloadItem();
+  item.setSavePath = () => { throw new Error("bad path"); };
+  const ev = event();
+  assert.doesNotThrow(() => ses.emit("will-download", ev, item, win.webContents));
+  assert.equal(ev.prevented, true);
+});
+
 test("attachDownloads defaults the dialog from Electron only when called in production", () => {
   // The default argument is not evaluated when a dialog is supplied, so plain
   // Node (where require("electron") is a path string) never touches it.
