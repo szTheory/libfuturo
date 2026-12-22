@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import {
   SMOKE_TIMEOUT_MS,
   buildSmokeReceipt,
+  receiptTextIsPathFree,
   syntheticNesImage,
   validateSmokeReceipt,
 } from "../../electron/smoke.cjs";
@@ -30,12 +31,24 @@ const SANDBOX_DISABLE = "--no-sandbox";
 const EXPECTED_ASSERTION_IDS = [
   "packaged",
   "origin",
+  "user-data",
+  "session-data",
   "secure-context",
   "audio-worklet",
   "web-locks",
   "worker-ready",
+  "add-module",
+  "streaming-wasm",
+  "indexeddb",
+  "saves-enabled",
   "manifest",
   "identity",
+  "manifest-files",
+  "csp-page-eval",
+  "csp-blob-worker",
+  "csp-file-fetch",
+  "csp-worker-header",
+  "csp-no-violations",
   "receipt-path-free",
 ];
 
@@ -45,14 +58,34 @@ function passingObservation(overrides = {}) {
     appVersion: "0.1.0",
     packaged: true,
     origin: "app://libfuturo",
+    userDataMatches: true,
+    userDataBasename: true,
+    sessionDataMatches: true,
+    sessionDataBasename: true,
     secureContext: true,
     audioWorklet: "function",
     locks: "object",
     workerReady: true,
+    addModuleCount: 1,
+    addModuleError: null,
+    streamingWasm: true,
+    indexedDbPassed: true,
+    saveTextBusy: false,
+    saveTextUnavailable: false,
     manifestStatus: 200,
     moduleVersion: "0.6.1",
     identityModuleVersion: "0.6.1",
     digestMatches: true,
+    manifestFileCount: 18,
+    manifestFilesChecked: 18,
+    manifestFilesMismatched: 0,
+    cspInstrumented: true,
+    cspPageEvalThrew: true,
+    cspBlobBlocked: true,
+    cspFileRejected: true,
+    cspFileViolation: true,
+    cspWorkerHeader: true,
+    cspPlayerViolations: 0,
     pathFree: true,
     ...overrides,
   };
@@ -83,6 +116,72 @@ test("the receipt profileMode reflects the resolved mode", () => {
   assert.equal(
     buildSmokeReceipt(passingObservation({ profileMode: "default" })).profileMode,
     "default",
+  );
+});
+
+test("the receipt stage reflects the requested stage", () => {
+  assert.equal(buildSmokeReceipt(passingObservation()).stage, "boot");
+  assert.equal(buildSmokeReceipt(passingObservation({ stage: "play-a" })).stage, "play-a");
+});
+
+test("a wrong userData or sessionData observation fails its assertion and stays path-free", () => {
+  const userData = buildSmokeReceipt(passingObservation({ userDataMatches: false }));
+  assert.equal(
+    userData.assertions.find(assertion => assertion.id === "user-data").status,
+    "fail",
+  );
+  const sessionData = buildSmokeReceipt(passingObservation({ sessionDataMatches: false }));
+  assert.equal(
+    sessionData.assertions.find(assertion => assertion.id === "session-data").status,
+    "fail",
+  );
+  assert.equal(receiptTextIsPathFree(`${JSON.stringify(userData, null, 2)}\n`), true);
+  assert.equal(receiptTextIsPathFree(`${JSON.stringify(sessionData, null, 2)}\n`), true);
+});
+
+test("a manifest digest or byte mismatch fails manifest-files", () => {
+  const mismatch = buildSmokeReceipt(passingObservation({ manifestFilesMismatched: 1 }));
+  assert.equal(
+    mismatch.assertions.find(assertion => assertion.id === "manifest-files").status,
+    "fail",
+  );
+  const empty = buildSmokeReceipt(
+    passingObservation({ manifestFileCount: 0, manifestFilesChecked: 0 }),
+  );
+  assert.equal(
+    empty.assertions.find(assertion => assertion.id === "manifest-files").status,
+    "fail",
+  );
+});
+
+test("a player CSP violation fails csp-no-violations", () => {
+  const receipt = buildSmokeReceipt(passingObservation({ cspPlayerViolations: 1 }));
+  assert.equal(
+    receipt.assertions.find(assertion => assertion.id === "csp-no-violations").status,
+    "fail",
+  );
+  const uninstrumented = buildSmokeReceipt(passingObservation({ cspInstrumented: false }));
+  assert.equal(
+    uninstrumented.assertions.find(assertion => assertion.id === "csp-no-violations").status,
+    "fail",
+  );
+});
+
+test("saves-enabled fails when the page reports saves are off or unavailable", () => {
+  const busy = buildSmokeReceipt(passingObservation({ saveTextBusy: true }));
+  assert.equal(
+    busy.assertions.find(assertion => assertion.id === "saves-enabled").status,
+    "fail",
+  );
+  const unavailable = buildSmokeReceipt(passingObservation({ saveTextUnavailable: true }));
+  assert.equal(
+    unavailable.assertions.find(assertion => assertion.id === "saves-enabled").status,
+    "fail",
+  );
+  const noIndexedDb = buildSmokeReceipt(passingObservation({ indexedDbPassed: false }));
+  assert.equal(
+    noIndexedDb.assertions.find(assertion => assertion.id === "saves-enabled").status,
+    "fail",
   );
 });
 
