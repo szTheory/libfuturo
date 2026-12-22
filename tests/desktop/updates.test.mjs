@@ -11,7 +11,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const {
   RELEASES_URL,
-  RELEASES_PATH_PREFIX,
+  RELEASES_PATH,
   isAllowedReleaseUrl,
   buildUpdateMessage,
   showUpdateDialog,
@@ -24,6 +24,12 @@ const REJECT_URLS = [
   "https://github.com:8443/szTheory/libfuturo/releases",
   "https://github.com/szTheory/libfuturo/releases/latest",
   "https://github.com/szTheory/libfuturo/releases/latest/",
+  "https://github.com/szTheory/libfuturo/releases/latestx",
+  "https://github.com/szTheory/libfuturo/releases-evil",
+  "https://github.com/szTheory/libfuturo/releasesXYZ",
+  "https://github.com/szTheory/libfuturo/releases%2Flatest",
+  "https://github.com/szTheory/libfuturo/releases",
+  "https://github.com/szTheory/libfuturo/releases?q=desktop-v&expanded=false",
   "javascript:alert(1)",
   "file:///etc/hosts",
   "not a url",
@@ -33,14 +39,13 @@ const REJECT_URLS = [
   42,
 ];
 
-test("isAllowedReleaseUrl accepts the exact desktop releases URL", () => {
+test("isAllowedReleaseUrl accepts only the exact desktop releases URL", () => {
   assert.equal(RELEASES_URL, "https://github.com/szTheory/libfuturo/releases?q=desktop-v&expanded=true");
-  assert.equal(RELEASES_PATH_PREFIX, "/szTheory/libfuturo/releases");
+  assert.equal(RELEASES_PATH, "/szTheory/libfuturo/releases");
   assert.equal(isAllowedReleaseUrl(RELEASES_URL), true);
-  assert.equal(isAllowedReleaseUrl("https://github.com/szTheory/libfuturo/releases"), true);
 });
 
-test("isAllowedReleaseUrl rejects the scheme, host, credential, port and /latest rows", () => {
+test("isAllowedReleaseUrl rejects scheme, host, credentials, port, sibling paths and queries", () => {
   for (const url of REJECT_URLS) {
     assert.equal(isAllowedReleaseUrl(url), false, JSON.stringify(url));
   }

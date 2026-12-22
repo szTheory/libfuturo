@@ -8,13 +8,16 @@
 // a constant; the validator is defense in depth.
 
 const RELEASES_URL = "https://github.com/szTheory/libfuturo/releases?q=desktop-v&expanded=true";
-const RELEASES_PATH_PREFIX = "/szTheory/libfuturo/releases";
+const RELEASES_PATH = "/szTheory/libfuturo/releases";
+const RELEASES_SEARCH = "?q=desktop-v&expanded=true";
 
 /**
- * Accept only the desktop releases URL on github.com: https, exact host, no
- * credentials, no explicit port, the releases path prefix and never /latest.
- * Anything else — another scheme, a look-alike host, credentials, a port,
- * /releases/latest or an unparsable value — is rejected.
+ * Accept only the exact desktop releases URL on github.com: https, exact host,
+ * no credentials, no explicit port, the exact releases path and the exact
+ * desktop-filter query. Anything else — another scheme, a look-alike host,
+ * credentials, a port, a sibling path (releases-evil, releasesXYZ,
+ * /releases/latestx), an encoded path, a different or absent query — is
+ * rejected. The URL is a constant; this validator is defense in depth.
  */
 function isAllowedReleaseUrl(value) {
   if (typeof value !== "string") return false;
@@ -28,8 +31,8 @@ function isAllowedReleaseUrl(value) {
   if (url.hostname !== "github.com") return false;
   if (url.username !== "" || url.password !== "") return false;
   if (url.port !== "") return false;
-  if (!url.pathname.startsWith(RELEASES_PATH_PREFIX)) return false;
-  if (/\/latest\/?$/.test(url.pathname)) return false;
+  if (url.pathname !== RELEASES_PATH) return false;
+  if (url.search !== RELEASES_SEARCH) return false;
   return true;
 }
 
@@ -80,7 +83,8 @@ async function showUpdateDialog({
 
 module.exports = {
   RELEASES_URL,
-  RELEASES_PATH_PREFIX,
+  RELEASES_PATH,
+  RELEASES_SEARCH,
   isAllowedReleaseUrl,
   buildUpdateMessage,
   showUpdateDialog,
