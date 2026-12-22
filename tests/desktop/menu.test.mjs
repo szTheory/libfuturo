@@ -12,7 +12,7 @@ import { createRequire } from "node:module";
 import { evaluateWindowReceipt } from "./gate/assertions.mjs";
 
 const require = createRequire(import.meta.url);
-const { buildMenuTemplate, installMenu, buildHelpItems, RELOAD_ITEM_ID, FULLSCREEN_ITEM_ID } =
+const { buildMenuTemplate, installMenu, buildHelpItems, RELOAD_ITEM_ID, FULLSCREEN_ITEM_ID, OPEN_GAME_ITEM_ID } =
   require("../../electron/menu.cjs");
 
 const ELECTRON_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../electron");
@@ -70,7 +70,7 @@ function builtMenu() {
       role: "appmenu",
       submenu: [item("about", "About libfuturo-gate", "about"), item("quit", "Quit", "quit", "CommandOrControl+Q")],
     },
-    { label: "File", role: null, submenu: [item("close", "Close Window", "close", "CommandOrControl+W")] },
+    { label: "File", role: null, submenu: [item(OPEN_GAME_ITEM_ID, "Open Game…", null, "CmdOrCtrl+O"), item("close", "Close Window", "close", "CommandOrControl+W")] },
     {
       label: "Edit",
       role: "editmenu",
@@ -150,6 +150,20 @@ test("packaged template top level is appMenu/File/Edit/View/Window/Help", { skip
 test("a template built without help has no Help top level", () => {
   const template = buildMenuTemplate({ isPackaged: true, win: fakeWin() });
   assert.equal(template.some(entry => entry.label === "Help"), false);
+});
+
+test("a File submenu with an openGame handler is Open Game…, a separator and Close", () => {
+  const openGame = () => {};
+  const template = buildMenuTemplate({ isPackaged: true, win: fakeWin(), openGame });
+  const file = template.find(entry => entry.label === "File");
+  assert.deepEqual(
+    file.submenu.map(entry => entry.id ?? entry.role ?? entry.type),
+    [OPEN_GAME_ITEM_ID, "separator", "close"],
+  );
+  const open = file.submenu[0];
+  assert.equal(open.label, "Open Game…");
+  assert.equal(open.accelerator, "CmdOrCtrl+O");
+  assert.equal(open.click, openGame);
 });
 
 test("buildHelpItems puts Check for Updates first only when a handler is supplied", () => {
@@ -258,7 +272,8 @@ test("a bare gameplay accelerator on a non-view shell item fails", () => {
   // The id filter must not limit the check to the View menu: a future File or
   // Edit custom item with a bare gameplay key is the same collision.
   const dump = builtMenu();
-  dump.find(entry => entry.label === "File").submenu[0].accelerator = "Z";
+  dump.find(entry => entry.label === "File").submenu
+    .find(item => item.role === "close").accelerator = "Z";
   assert.equal(statusOf(dump, "window-menu-accelerators"), "fail");
 });
 
@@ -340,6 +355,7 @@ test("installMenu and the item ids are exported for the production wiring", () =
   assert.equal(typeof installMenu, "function");
   assert.equal(RELOAD_ITEM_ID, "view-reload-player");
   assert.equal(FULLSCREEN_ITEM_ID, "view-toggle-fullscreen");
+  assert.equal(OPEN_GAME_ITEM_ID, "file-open-game");
 });
 
 test("no electron/ source contains the process-global shortcut registrar", () => {

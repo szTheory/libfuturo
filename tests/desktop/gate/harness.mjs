@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { createPackage } from "@electron/asar";
 import { flipFuses, getCurrentFuseWire, FuseV1Options, FuseVersion } from "@electron/fuses";
 import { buildFixtures } from "../../web-module/fixtures.mjs";
-import { evaluateReceipt, evaluateWindowReceipt, evaluateLifecycleReceipt, validateReceipt } from "./assertions.mjs";
+import { evaluateReceipt, evaluateWindowReceipt, evaluateLifecycleReceipt, evaluateOpenReceipt, validateReceipt } from "./assertions.mjs";
 import { createTracker, installProcessCleanup } from "./cleanup.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -39,6 +39,8 @@ export const QUIT_RECEIPT = path.join(REPO_ROOT, ".local/phase27/quit-receipt.js
 export const PROFILE_PREFS_MALFORMED = path.join(REPO_ROOT, ".local/phase27/profile-prefs-malformed");
 export const PREFS_APPLY_RECEIPT = path.join(REPO_ROOT, ".local/phase27/prefs-apply-receipt.json");
 export const PREFS_MALFORMED_RECEIPT = path.join(REPO_ROOT, ".local/phase27/prefs-malformed-receipt.json");
+export const PROFILE_OPEN = path.join(REPO_ROOT, ".local/phase28/profile-open");
+export const OPEN_RECEIPT = path.join(REPO_ROOT, ".local/phase28/open-receipt.json");
 const ASAR_STAGING = path.join(WORK_DIR, "asar-staging");
 
 // One tracker for the whole module. Every spawnGate child is tracked and killed
@@ -397,6 +399,53 @@ export async function runWindowSuite({ payloadDir = PAYLOAD_DIR, binary = null }
 }
 
 /**
+ * Run only the hidden open stage (OPEN-01). It composes the production intake,
+ * dialog wrapper and menu item with a stub dialog; no window is shown. The
+ * child writes the raw receipt and exits; terminate only that child by pid.
+ */
+export async function runOpenSuite({ payloadDir = PAYLOAD_DIR, binary = null } = {}) {
+  const assembled = binary === null ? await assembleBundle({ payloadDir }) : null;
+  const target = binary ?? assembled.binary;
+  const fuseWire = await readFuseWire(target);
+  const fixtures = buildFixtures();
+
+  await fsp.rm(PROFILE_OPEN, { recursive: true, force: true });
+  await fsp.rm(OPEN_RECEIPT, { force: true });
+
+  const run = spawnGate({
+    binary: target,
+    stage: "open",
+    base: PROFILE_OPEN,
+    receiptPath: OPEN_RECEIPT,
+    fixture: fixtures.nesInput,
+  });
+  const exited = run.done.then(result => {
+    if (!fs.existsSync(OPEN_RECEIPT)) {
+      throw new Error(
+        `open launch exited ${result.code} without a receipt: ${result.stderr.trim()}`,
+      );
+    }
+    return result;
+  });
+  await Promise.race([waitForFile(OPEN_RECEIPT, 120000, "the open receipt"), exited]);
+  await tracker.killAll();
+  if (tracker.size() !== 0) throw new Error("the gate tracker still owns a child after killAll");
+
+  const observed = readLaunchReceipt(OPEN_RECEIPT);
+  const receipt = evaluateOpenReceipt({
+    open: observed.open,
+    electron: observed.electron,
+    userData: observed.userData,
+    sessionData: observed.sessionData,
+  });
+  const validation = validateReceipt(receipt);
+  if (!validation.ok) throw new Error(`invalid receipt: ${validation.errors.join("; ")}`);
+  fs.writeFileSync(OPEN_RECEIPT, `${JSON.stringify(receipt, null, 2)}\n`);
+  return { receipt, fuseWire };
+}
+
+
+/**
  * Run only the hidden lifecycle stage (WIN-07). It opens no visible window: the
  * notices window is constructed with show:false and every player window is
  * hidden. Terminate only the stage child, by pid.
@@ -520,15 +569,25 @@ async function main() {
     process.exit(receipt.summary.fail > 0 ? 1 : 0);
     return;
   }
+  if (process.argv.includes("--open-only")) {
+    const { receipt } = await runOpenSuite();
+    printReceipt(receipt);
+    process.exit(receipt.summary.fail > 0 ? 1 : 0);
+    return;
+  }
   if (process.argv.includes("--all")) {
-    // Assemble once, then run the hidden lifecycle stage before the window
-    // stage, whose one visible fullscreen transition stays last.
+    // Assemble once, then run the hidden lifecycle and open stages before the
+    // window stage, whose one visible fullscreen transition stays last.
     const { binary } = await assembleBundle();
     const lifecycle = await runLifecycleSuite({ binary });
+    const open = await runOpenSuite({ binary });
     const window = await runWindowSuite({ binary });
     printReceipt(lifecycle.receipt);
+    printReceipt(open.receipt);
     printReceipt(window.receipt);
-    const failed = lifecycle.receipt.summary.fail + window.receipt.summary.fail;
+    const failed = lifecycle.receipt.summary.fail +
+      open.receipt.summary.fail +
+      window.receipt.summary.fail;
     process.exit(failed > 0 ? 1 : 0);
   }
   const { receipt, results } = await runGateSuite();

@@ -24,8 +24,9 @@ die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 # because that is the path where a leaked --gate Electron process is most
 # likely. Scope the pattern to the scratch bundle so an unrelated Electron app
 # can never match.
-# Fast gate: the hidden lifecycle stage (WIN-07 About/notices) runs first, then
-# the window stage, whose one visible fullscreen transition stays last.
+# Fast gate: the hidden lifecycle stage (WIN-07 About/notices), then the hidden
+# open stage (OPEN-01 File > Open Game…), then the window stage, whose one
+# visible fullscreen transition stays last.
 run_gate_then_sweep "$BUNDLE_BINARY --gate" node "$ROOT_DIR/tests/desktop/gate/harness.mjs" --all
 
-printf 'Window gate passed: receipts at .local/phase27/lifecycle-receipt.json and .local/phase26/window-receipt.json\n'
+printf 'Window gate passed: receipts at .local/phase27/lifecycle-receipt.json, .local/phase28/open-receipt.json and .local/phase26/window-receipt.json\n'

@@ -17,8 +17,9 @@ const {
   isAuthorizedEvent,
 } = require("../../../electron/window.cjs");
 const { restoreBounds, readWindowState, writeWindowState } = require("../../../electron/window-state.cjs");
-const { installMenu, RELOAD_ITEM_ID, FULLSCREEN_ITEM_ID, createFullscreenItem, buildHelpItems } =
+const { installMenu, RELOAD_ITEM_ID, FULLSCREEN_ITEM_ID, OPEN_GAME_ITEM_ID, createFullscreenItem, buildHelpItems } =
   require("../../../electron/menu.cjs");
+const { createIntake, openGameDialog, GAME_CHANNEL } = require("../../../electron/intake.cjs");
 const { attachFullscreen } = require("../../../electron/fullscreen.cjs");
 const { installAbout, readPlayerVersion } = require("../../../electron/about.cjs");
 const { createNoticesOpener, NOTICES_TITLE } = require("../../../electron/notices.cjs");
@@ -53,7 +54,9 @@ const RECEIPT_PATH =
           ? path.join(process.cwd(), ".local", "phase27", "prefs-apply-receipt.json")
           : STAGE === "prefs-malformed"
             ? path.join(process.cwd(), ".local", "phase27", "prefs-malformed-receipt.json")
-            : path.join(process.cwd(), ".local", "phase25", "receipt.json"));
+            : STAGE === "open"
+              ? path.join(process.cwd(), ".local", "phase28", "open-receipt.json")
+              : path.join(process.cwd(), ".local", "phase25", "receipt.json"));
 const FIXTURE = process.env.LIBFUTURO_GATE_FIXTURE || "";
 const GATE_WORKER = process.env.LIBFUTURO_GATE_WORKER || "";
 const SYMLINK_ROOT = process.env.LIBFUTURO_GATE_SYMLINK_ROOT || "";
@@ -974,6 +977,9 @@ async function runWindowStage() {
     isPackaged: true,
     win: w1.win,
     help: buildHelpItems({ openNotices: () => {}, showUpdates: () => {} }),
+    // The production menu shape includes File > Open Game…; the no-op handler
+    // keeps this stage's observations unchanged.
+    openGame: () => {},
   });
   const builtMenu = Menu.getApplicationMenu();
   const reloadItem = menu.getMenuItemById(RELOAD_ITEM_ID);
@@ -1060,6 +1066,123 @@ async function runWindowStage() {
   windowObserved.fullscreen = await runFullscreenStage();
 
   return { ...baseReceipt(), window: windowObserved };
+}
+
+// --- open stage -----------------------------------------------------------
+// Hidden end-to-end proof for OPEN-01 (and OPEN-06 in later tasks): the
+// production intake, dialog wrapper and menu item against the real payload,
+// with a stub showOpenDialog. No window is shown; the one visible fullscreen
+// transition stays in the window stage, last.
+
+async function waitForOpenReady(contents, label) {
+  await waitFor(
+    contents,
+    `(() => {
+      const input = document.querySelector("#file");
+      return document.documentElement.dataset.player === "ready" &&
+        input && !input.disabled ? true : null;
+    })()`,
+    30000,
+    `${label} player ready predicate`,
+  );
+}
+
+async function runOpenStage() {
+  const dialogCalls = [];
+  let gateWin = null;
+  let dialogResult = { canceled: false, filePaths: [FIXTURE] };
+
+  // The intake exists before the window so the preload's one-shot lf:open-ready
+  // is authorized. The window ref is assigned in beforeLoad, before loadURL, so
+  // the readiness message always finds it.
+  const intake = createIntake({ ipc: ipcMain, getWindow: () => gateWin, isAuthorizedEvent });
+  const showOpenDialog = async (target, options) => {
+    dialogCalls.push({ win: target, options });
+    return dialogResult;
+  };
+  const openGame = () => openGameDialog({
+    win: gateWin,
+    showOpenDialog,
+    openPath: target => intake.openPath(target),
+  });
+
+  const gate = await createGateWindow({
+    label: "O1",
+    show: false,
+    beforeLoad: win => {
+      gateWin = win;
+    },
+  });
+  const win = gate.win;
+  const contents = win.webContents;
+
+  // Record the lf:open-game payload shape from the moment the window exists and
+  // before the menu click. Only the keys, basename and byte length are recorded.
+  const gamePayloads = [];
+  const originalSend = win.webContents.send.bind(win.webContents);
+  win.webContents.send = (channel, ...args) => {
+    if (channel === GAME_CHANNEL) {
+      const payload = args[0] ?? {};
+      gamePayloads.push({
+        keys: Object.keys(payload).sort(),
+        name: payload.name ?? null,
+        byteLength: payload.bytes?.length ?? payload.bytes?.byteLength ?? null,
+      });
+    }
+    return originalSend(channel, ...args);
+  };
+
+  const willNavigate = [];
+  contents.on("will-navigate", (event, legacyUrl) => {
+    willNavigate.push(event?.url ?? legacyUrl);
+  });
+
+  const { menu } = installMenu({ isPackaged: true, win, openGame, help: [] });
+  const topLevel = dumpMenu(Menu.getApplicationMenu());
+  const item = menu.getMenuItemById(OPEN_GAME_ITEM_ID);
+
+  await waitForOpenReady(contents, "O1");
+  if (typeof item?.click === "function") item.click();
+  await waitFor(
+    contents,
+    `(() => {
+      const status = document.querySelector("#status");
+      const text = status ? status.textContent || "" : "";
+      return text.startsWith("Playing") ? text : null;
+    })()`,
+    30000,
+    "the O1 playing state",
+  );
+
+  const titleDeadline = Date.now() + 5000;
+  while (Date.now() < titleDeadline && win.getTitle() !== "LibFuturo NES Player") {
+    await delay(50);
+  }
+
+  const documentTitle = await contents.executeJavaScript("document.title");
+  const windowTitle = win.getTitle();
+  const bodyText = await contents.executeJavaScript("document.body.innerText");
+  const origin = await contents.executeJavaScript("location.origin");
+  const recentDocuments = app.getRecentDocuments();
+
+  gate.destroy();
+
+  return {
+    ...baseReceipt(),
+    open: {
+      menu: { topLevel },
+      dialogCalls: dialogCalls.map(call => call.options),
+      fixtureBase: FIXTURE ? path.basename(FIXTURE) : null,
+      fixtureDir: FIXTURE ? path.dirname(FIXTURE) : null,
+      payloads: gamePayloads,
+      documentTitle,
+      windowTitle,
+      bodyText,
+      origin,
+      willNavigate,
+      recentDocuments,
+    },
+  };
 }
 
 // --- lifecycle stage ------------------------------------------------------
@@ -2000,6 +2123,31 @@ async function main() {
   if (LOCK_PROBE) {
     const { probeSingleInstance } = require("../../../electron/main.cjs");
     probeSingleInstance();
+    return;
+  }
+
+  // The open stage owns its prologue so it can create the intake before the
+  // window and still write a schemaVersion 1 receipt. It is hidden throughout.
+  if (STAGE === "open") {
+    registerScheme();
+    const paths = applyProfilePaths(app);
+    if (!app.requestSingleInstanceLock()) {
+      app.quit();
+      return;
+    }
+    await app.whenReady();
+    protocol.handle(SCHEME, createGateHandler());
+    if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
+    app.on("window-all-closed", () => {});
+    try {
+      const receipt = await runOpenStage();
+      receipt.profilePaths = paths;
+      writeReceipt(receipt);
+      app.exit(0);
+    } catch (error) {
+      process.stderr.write(`gate failed: ${error?.stack ?? error}\n`);
+      app.exit(1);
+    }
     return;
   }
 

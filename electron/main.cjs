@@ -7,6 +7,7 @@ const { SCHEME, registerScheme, createHandler } = require("./protocol.cjs");
 const { applyProfilePaths } = require("./identity.cjs");
 const { createMainWindow, installPermissionGuards, isAuthorizedEvent } = require("./window.cjs");
 const { installMenu, createFullscreenItem, buildHelpItems } = require("./menu.cjs");
+const { createIntake, openGameDialog } = require("./intake.cjs");
 const { attachFullscreen } = require("./fullscreen.cjs");
 const { installAbout, readPlayerVersion } = require("./about.cjs");
 const { createNoticesOpener } = require("./notices.cjs");
@@ -89,6 +90,20 @@ function run() {
       return openGateWindow();
     }
     const { win } = createMainWindow();
+    // One intake for every OS entry point (this phase adds the menu and the
+    // preload injection; later plans add open-file, second-instance and argv).
+    // It exists before the first load so the preload's one-shot lf:open-ready
+    // is authorized, and it lives for the app lifetime.
+    const intake = createIntake({
+      ipc: ipcMain,
+      getWindow: () => win,
+      isAuthorizedEvent,
+    });
+    const openGame = () => openGameDialog({
+      win,
+      showOpenDialog: (target, options) => dialog.showOpenDialog(target, options),
+      openPath: target => intake.openPath(target),
+    });
     // Export durability: the page's blob download is routed through a native
     // save dialog. The handler must exist before the page can export, so it is
     // installed after the window and before the first load.
@@ -134,6 +149,7 @@ function run() {
       win,
       fullscreenItem: fullscreenTemplate,
       help,
+      openGame,
     });
     attachFullscreen(win, { menuItem: fullscreenItem });
     await win.loadURL(INDEX_URL);

@@ -314,6 +314,7 @@ const SETTINGS_LABEL = /settings|open recent/i;
 // plain Node (menu.cjs requires Electron at load time).
 const FULLSCREEN_ITEM_ID = "view-toggle-fullscreen";
 const RELOAD_ITEM_ID = "view-reload-player";
+const OPEN_GAME_ITEM_ID = "file-open-game";
 
 function normalizeAccelerator(value) {
   if (typeof value !== "string") return null;
@@ -386,6 +387,9 @@ function menuAssertions(observed) {
   const loadsBefore = Number.isFinite(reload.loadsBefore) ? reload.loadsBefore : null;
   const loadsAfter = Number.isFinite(reload.loadsAfter) ? reload.loadsAfter : null;
   const help = helpSubmenu(topLevel);
+  const fileTop = topLevel.find(entry => entry?.label === "File");
+  const fileItems = Array.isArray(fileTop?.submenu) ? fileTop.submenu : [];
+  const fileHasOpenGame = fileItems.some(item => item?.id === OPEN_GAME_ITEM_ID);
   return [
     makeAssertion(
       "window-menu",
@@ -393,8 +397,9 @@ function menuAssertions(observed) {
         topLevel: ["appMenu", "File", "Edit", "View", "Window", "Help"],
         forbiddenRoles: [],
         forbiddenLabels: [],
+        fileHasOpenGame: true,
       },
-      { topLevel: names, forbiddenRoles, forbiddenLabels },
+      { topLevel: names, forbiddenRoles, forbiddenLabels, fileHasOpenGame },
     ),
     makeAssertion(
       "window-help",
@@ -702,6 +707,103 @@ export function evaluateWindowReceipt({
     sessionData,
     fuseWire: fuseWire ?? null,
     window: observed ?? null,
+    assertions,
+    summary: summarize(assertions),
+  };
+}
+
+/**
+ * Evaluate the hidden open receipt (OPEN-01): the built File submenu, the stub
+ * dialog options, the page's own load through the injected File, and the empty
+ * recent-documents list. Later tasks extend the same stage with the .bin
+ * prompt, cancel and the rejection dwell.
+ */
+export function evaluateOpenReceipt({
+  open,
+  sources = null,
+  electron = null,
+  userData = null,
+  sessionData = null,
+} = {}) {
+  const observed = open ?? {};
+  const menu = observed.menu ?? {};
+  const topLevel = Array.isArray(menu.topLevel) ? menu.topLevel : [];
+  const fileTop = topLevel.find(entry => entry?.label === "File") ?? null;
+  const fileItems = Array.isArray(fileTop?.submenu) ? fileTop.submenu : [];
+  const openItem = fileItems.find(item => item?.id === OPEN_GAME_ITEM_ID) ?? null;
+  const openRecent = fileItems
+    .map(item => item?.label)
+    .filter(label => typeof label === "string" && /open recent/i.test(label));
+  const calls = Array.isArray(observed.dialogCalls) ? observed.dialogCalls : [];
+  const firstCall = calls[0] ?? {};
+  const filters = Array.isArray(firstCall.filters) ? firstCall.filters : [];
+  const extensions = Array.isArray(filters[0]?.extensions) ? filters[0].extensions : null;
+  const properties = Array.isArray(firstCall.properties) ? firstCall.properties : null;
+  const payloads = Array.isArray(observed.payloads) ? observed.payloads : [];
+  const lastPayload = payloads[payloads.length - 1] ?? {};
+  const fixtureBase = observed.fixtureBase ?? null;
+
+  const assertions = [
+    makeAssertion(
+      "open-menu",
+      {
+        openGame: true,
+        label: "Open Game…",
+        accelerator: "commandorcontrol+o",
+        openRecent: [],
+      },
+      {
+        openGame: openItem !== null,
+        label: openItem?.label ?? null,
+        accelerator: normalizeAccelerator(openItem?.accelerator),
+        openRecent,
+      },
+    ),
+    makeAssertion(
+      "open-dialog",
+      {
+        calls: 1,
+        extensions: ["nes", "a78", "bin"],
+        properties: ["openFile", "dontAddToRecent"],
+        multiSelections: false,
+      },
+      {
+        calls: calls.length,
+        extensions,
+        properties,
+        multiSelections: Array.isArray(properties) ? properties.includes("multiSelections") : null,
+      },
+    ),
+    makeAssertion(
+      "open-dialog-load",
+      {
+        title: "LibFuturo NES Player",
+        origin: "app://libfuturo",
+        willNavigate: [],
+        injectedName: fixtureBase,
+        payloadKeys: ["bytes", "name"],
+        payloadName: fixtureBase,
+      },
+      {
+        title: observed.documentTitle ?? null,
+        origin: observed.origin ?? null,
+        willNavigate: observed.willNavigate ?? null,
+        injectedName: lastPayload.name ?? null,
+        payloadKeys: lastPayload.keys ?? null,
+        payloadName: lastPayload.name ?? null,
+      },
+    ),
+    makeAssertion("open-recent-documents", [], observed.recentDocuments ?? null),
+  ];
+
+  return {
+    schemaVersion: 1,
+    stage: "open",
+    electron,
+    userData,
+    sessionData,
+    sources: sources ?? null,
+    open: observed,
     assertions,
     summary: summarize(assertions),
   };

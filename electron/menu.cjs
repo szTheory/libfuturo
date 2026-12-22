@@ -18,6 +18,7 @@ const { reloadPlayer } = require("./window.cjs");
 
 const RELOAD_ITEM_ID = "view-reload-player";
 const FULLSCREEN_ITEM_ID = "view-toggle-fullscreen";
+const OPEN_GAME_ITEM_ID = "file-open-game";
 
 /**
  * Template entry for the fullscreen checkbox. A custom checkbox (not
@@ -51,13 +52,29 @@ function buildHelpItems({ openNotices, showUpdates = null }) {
 }
 
 /**
+ * The File submenu. An optional openGame handler adds the native File > Open
+ * Game… item; when it is null the submenu stays exactly [{ role: "close" }] so
+ * every gate stage that supplies no handler keeps the Phase 25/26 shape. The
+ * item never adds a recent-documents entry (the dialog passes
+ * dontAddToRecent), and CmdOrCtrl+O is not a gameplay key.
+ */
+function fileSubmenu(openGame) {
+  if (typeof openGame !== "function") return [{ role: "close" }];
+  return [
+    { id: OPEN_GAME_ITEM_ID, label: "Open Game…", accelerator: "CmdOrCtrl+O", click: openGame },
+    { type: "separator" },
+    { role: "close" },
+  ];
+}
+
+/**
  * Build the menu template. `fullscreenItem` is an optional template entry for
  * the fullscreen checkbox; 26-03 supplies it and it sits first in View, above a
  * separator. A null slot simply omits the item. `help` is appended as its own
  * top-level menu only when non-empty; the order on darwin is appMenu, File,
  * Edit, View, Window, Help.
  */
-function buildMenuTemplate({ isPackaged, win, fullscreenItem = null, help = [] }) {
+function buildMenuTemplate({ isPackaged, win, fullscreenItem = null, help = [], openGame = null }) {
   const view = [];
   if (fullscreenItem) {
     view.push(fullscreenItem, { type: "separator" });
@@ -74,7 +91,7 @@ function buildMenuTemplate({ isPackaged, win, fullscreenItem = null, help = [] }
 
   const template = [
     ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
-    { label: "File", submenu: [{ role: "close" }] },
+    { label: "File", submenu: fileSubmenu(openGame) },
     { role: "editMenu" },
     { label: "View", submenu: view },
     { role: "windowMenu" },
@@ -90,8 +107,10 @@ function buildMenuTemplate({ isPackaged, win, fullscreenItem = null, help = [] }
  * fullscreen MenuItem (resolved by id, never the template object) or null when
  * no slot was supplied.
  */
-function installMenu({ isPackaged, win, fullscreenItem = null, help = [] }) {
-  const menu = Menu.buildFromTemplate(buildMenuTemplate({ isPackaged, win, fullscreenItem, help }));
+function installMenu({ isPackaged, win, fullscreenItem = null, help = [], openGame = null }) {
+  const menu = Menu.buildFromTemplate(
+    buildMenuTemplate({ isPackaged, win, fullscreenItem, help, openGame }),
+  );
   Menu.setApplicationMenu(menu);
   return {
     menu,
@@ -102,6 +121,7 @@ function installMenu({ isPackaged, win, fullscreenItem = null, help = [] }) {
 module.exports = {
   RELOAD_ITEM_ID,
   FULLSCREEN_ITEM_ID,
+  OPEN_GAME_ITEM_ID,
   createFullscreenItem,
   buildHelpItems,
   buildMenuTemplate,

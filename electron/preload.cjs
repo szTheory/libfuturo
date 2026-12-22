@@ -15,6 +15,9 @@ const PAGEHIDE_CHANNEL = "lf:pagehide";
 const GAME_LOADED_CHANNEL = "lf:game-loaded";
 const PREFS_CHANGE_CHANNEL = "lf:prefs-change";
 const PREFS_STATE_CHANNEL = "lf:prefs";
+const OPEN_READY_CHANNEL = "lf:open-ready";
+const OPEN_GAME_CHANNEL = "lf:open-game";
+const OPEN_STATUS_CHANNEL = "lf:open-status";
 
 // Quit durability: main holds a close and asks for a real pagehide so the
 // page's own window listener runs flushSave(). Register at preload evaluation,
@@ -143,6 +146,73 @@ function observeGameLoaded() {
   reportGameLoaded();
 }
 
+// OS intake (OPEN-01). The page's ready signal is dataset.player === "ready"
+// plus an enabled #file; dataset.worker is set only during a load and deadlocks
+// at boot. The shell announces readiness once, then injects the accepted file
+// through the page's own #file change handler so the page's load path (and its
+// headerless .bin region prompt) runs unchanged. Only the basename and bytes
+// arrive here; no path is ever rendered.
+let openReadySent = false;
+
+function isPlayerReady() {
+  const input = document.querySelector("#file");
+  return document.documentElement?.dataset?.player === "ready" &&
+    Boolean(input) && !input.disabled;
+}
+
+function announceReady() {
+  const send = () => {
+    if (openReadySent || !isPlayerReady()) return;
+    openReadySent = true;
+    ipcRenderer.send(OPEN_READY_CHANNEL);
+  };
+  const root = document.documentElement;
+  if (root) {
+    new MutationObserver(send).observe(root, { attributes: true, attributeFilter: ["data-player"] });
+  }
+  const input = document.querySelector("#file");
+  if (input) {
+    new MutationObserver(send).observe(input, { attributes: true, attributeFilter: ["disabled"] });
+  }
+  send();
+}
+
+function injectFile({ name, bytes }) {
+  const input = document.querySelector("#file");
+  if (!input || input.disabled || !isPlayerReady()) return { ok: false, ack: "not-ready" };
+  const status = document.querySelector("#status");
+  const pending = document.querySelector("#pending");
+  const before = {
+    status: status ? status.textContent : "",
+    pendingHidden: pending ? pending.hidden : true,
+  };
+  const started = performance.now();
+  const file = new File([bytes], name, { type: "application/octet-stream" });
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  input.files = transfer.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  const after = {
+    status: status ? status.textContent : "",
+    pendingHidden: pending ? pending.hidden : true,
+    files: input.files ? input.files.length : 0,
+  };
+  // Accept the first observable signal: the page's status changed, the .bin
+  // region prompt appeared, or the page cleared #file.files on its own.
+  const ack = after.status !== before.status ? "status"
+    : after.pendingHidden !== before.pendingHidden ? "pending"
+    : after.files === 0 ? "cleared" : "none";
+  return { ok: ack !== "none", ack, ms: Math.round((performance.now() - started) * 10) / 10 };
+}
+
+function installOpenIntake() {
+  ipcRenderer.on(OPEN_GAME_CHANNEL, (_event, payload) => {
+    if (!payload || typeof payload.name !== "string" || !payload.bytes) return;
+    injectFile({ name: payload.name, bytes: payload.bytes });
+  });
+  announceReady();
+}
+
 // Display preferences (WIN-10). The shipped 0.6.1 markup exposes mute only
 // through its label (#mute has no aria-pressed) and sharp through aria-pressed.
 // Observe both, send only the boolean transition (the page repaints the label on
@@ -225,6 +295,7 @@ function installShell() {
   installNoticesInterception();
   observeGameLoaded();
   installPreferences();
+  installOpenIntake();
 }
 
 if (document.readyState === "loading") {
