@@ -42,9 +42,12 @@ function isAllowedReleaseUrl(value) {
  * no "up to date" branch because no check is performed.
  */
 function buildUpdateMessage({ appVersion, playerVersion }) {
+  // Mirror about.cjs: a missing or invalid payload manifest reads as "unknown",
+  // never the string "null".
+  const player = playerVersion ?? "unknown";
   return {
     message: `LibFuturo Desktop ${appVersion}`,
-    detail: `Bundled browser player ${playerVersion}\n\n` +
+    detail: `Bundled browser player ${player}\n\n` +
       "Updates are manual: download the new version and replace the app. " +
       "There is no automatic update check.",
   };

@@ -61,6 +61,12 @@ test("buildUpdateMessage names both versions and states the manual path", () => 
   assert.doesNotMatch(`${message} ${detail}`, /up to date/i);
 });
 
+test("buildUpdateMessage renders unknown for a missing manifest, never null", () => {
+  const { message, detail } = buildUpdateMessage({ appVersion: "0.1.0", playerVersion: null });
+  assert.match(detail, /Bundled browser player unknown/);
+  assert.doesNotMatch(`${message} ${detail}`, /null/);
+});
+
 test("showUpdateDialog opens the validated URL only for response 0", async () => {
   const opened = [];
   const options = [];
