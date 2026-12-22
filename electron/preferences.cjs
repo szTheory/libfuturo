@@ -76,7 +76,12 @@ function attachPreferenceIpc({ ipc, win, file, onPreferences = null } = {}) {
     const next = normalizePreferences(payload);
     if (typeof onPreferences === "function") onPreferences(next);
     if (next.muted === current.muted && next.sharp === current.sharp) return;
-    current = writeDisplayPreferences(file, next);
+    try {
+      current = writeDisplayPreferences(file, next);
+    } catch {
+      // Persistence is best effort; a full disk must not crash the main
+      // process. Keep the in-memory value so a later report can retry.
+    }
   };
 
   ipc.on(PREFS_CHANGE_CHANNEL, handler);

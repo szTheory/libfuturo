@@ -214,6 +214,27 @@ test("a malformed file is not rewritten by the initial default report", t => {
   assert.equal(fs.readFileSync(file, "utf8"), malformed, "the malformed file is untouched");
 });
 
+test("attachPreferenceIpc does not crash when the write fails", t => {
+  const dir = tempDir(t);
+  // A regular file where the parent directory should be makes mkdirSync throw.
+  const blocker = path.join(dir, "blocker");
+  fs.writeFileSync(blocker, "not a directory");
+  const file = path.join(blocker, PREFS_FILE_NAME);
+  const win = new FakeWindow();
+  const ipc = new FakeIpc();
+  attachPreferenceIpc({ ipc, win, file });
+  const event = authorizedEvent(win);
+
+  assert.doesNotThrow(() => {
+    ipc.emit("lf:prefs-change", event, { muted: true, sharp: false });
+  }, "a failed write must not escape the IPC handler");
+  // current was not advanced, so the same report retries the write; still safe.
+  assert.doesNotThrow(() => {
+    ipc.emit("lf:prefs-change", event, { muted: true, sharp: false });
+  });
+  assert.equal(fs.existsSync(file), false);
+});
+
 test("attachPreferenceIpc's disposer removes every listener", t => {
   const dir = tempDir(t);
   const file = path.join(dir, PREFS_FILE_NAME);
