@@ -7,7 +7,7 @@ import {
   syntheticNesImage,
   validateSmokeReceipt,
 } from "../../electron/smoke.cjs";
-import { receiptIsPathFree, smokeArgs } from "../../scripts/run-desktop-smoke.mjs";
+import { receiptIsPathFree, smokeArgs, installCommand } from "../../scripts/run-desktop-smoke.mjs";
 
 function passingObservation(overrides = {}) {
   return {
@@ -88,4 +88,45 @@ test("receiptIsPathFree rejects home paths and file: URLs, accepts relative name
 
 test("the smoke watchdog is 60 seconds", () => {
   assert.equal(SMOKE_TIMEOUT_MS, 60000);
+});
+
+test("installCommand defaults the darwin destination beside the native app", () => {
+  const argv = installCommand({
+    platform: "darwin",
+    artifact: "/home/example/Desktop/LibFuturo Desktop.app",
+    home: "/home/example",
+  });
+  const destination = argv[argv.length - 1];
+  assert.ok(destination.endsWith("Applications/LibFuturo Desktop.app"));
+  assert.equal(argv[1], "--app");
+});
+
+test("installCommand refuses the native player's path", () => {
+  assert.throws(() =>
+    installCommand({
+      platform: "darwin",
+      artifact: "/home/example/Desktop/x.dmg",
+      home: "/home/example",
+      destination: "/home/example/Applications/LibFuturo.app",
+    }),
+  );
+});
+
+test("installCommand returns an explicit destination as given", () => {
+  const destination = "/home/example/Applications/LibFuturo Desktop (beta).app";
+  const argv = installCommand({
+    platform: "darwin",
+    artifact: "/home/example/Desktop/x.dmg",
+    home: "/home/example",
+    destination,
+  });
+  assert.equal(argv[argv.length - 1], destination);
+});
+
+test("dmg and app sources produce different first arguments", () => {
+  const dmg = installCommand({ platform: "darwin", artifact: "/home/example/x.dmg", home: "/home/example" });
+  const app = installCommand({ platform: "darwin", artifact: "/home/example/x.app", home: "/home/example" });
+  assert.notEqual(dmg[1], app[1]);
+  assert.equal(dmg[1], "--dmg");
+  assert.equal(app[1], "--app");
 });
