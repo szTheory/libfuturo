@@ -57,6 +57,8 @@ readonly SANDBOX_FILES=(
   "$ROOT_DIR/scripts/verify-desktop-payload.sh"
   "$ROOT_DIR/scripts/desktop-archive.mjs"
   "$ROOT_DIR/scripts/record-desktop-artifact.mjs"
+  "$ROOT_DIR/scripts/check-desktop-release.sh"
+  "$ROOT_DIR/scripts/release-desktop.sh"
   "$ROOT_DIR/.github/workflows/desktop.yml"
 )
 
