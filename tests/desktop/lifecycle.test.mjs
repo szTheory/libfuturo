@@ -262,3 +262,17 @@ test("electron/lifecycle.cjs contains no forced-exit call", () => {
   const source = fs.readFileSync(new URL("../../electron/lifecycle.cjs", import.meta.url), "utf8");
   assert.equal(/app\.exit\s*\(/.test(source), false);
 });
+
+test("the preload counts paused and suspended statuses as a loaded game", () => {
+  // The close hold depends on the page reporting a loaded game. The page's
+  // loaded states are playing, paused and suspended; a hidden harness window
+  // can be suspended ("Paused while you are away."), so a predicate that only
+  // accepts "Playing" skips the hold and drops the save flush (30-03).
+  const source = fs.readFileSync(new URL("../../electron/preload.cjs", import.meta.url), "utf8");
+  assert.match(source, /GAME_LOADED_PREFIXES\s*=\s*\[/);
+  assert.match(source, /"Playing"/);
+  assert.match(source, /"Paused\. Select Resume"/);
+  assert.match(source, /"Paused while you are away\."/);
+  assert.match(source, /GAME_LOADED_PREFIXES\.some\(prefix => text\.startsWith\(prefix\)\)/);
+  assert.equal(source.includes('text.startsWith("Playing")'), false);
+});

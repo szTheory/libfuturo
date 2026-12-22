@@ -143,13 +143,23 @@ function installNoticesInterception() {
 // state emit, so dedupe to the transition.
 let lastGameLoaded = null;
 
+// The page's loaded states are playing, paused and suspended, and each has its
+// own status text. A hidden harness window can legitimately be suspended
+// ("Paused while you are away."), so accepting only "Playing" would skip the
+// close hold and drop the save flush whenever the away check ran first.
+const GAME_LOADED_PREFIXES = [
+  "Playing",
+  "Paused. Select Resume",
+  "Paused while you are away.",
+];
+
 function reportGameLoaded() {
   const text = document.querySelector("#status")?.textContent ?? "";
   // The shell's own rejection copy is not a page state: ignore it so the close
   // hold does not flip to no-game during the dwell. The page's next repaint
   // restores the true state.
   if (intakeStatus && text === intakeStatus.text) return;
-  const loaded = text.startsWith("Playing");
+  const loaded = GAME_LOADED_PREFIXES.some(prefix => text.startsWith(prefix));
   if (loaded === lastGameLoaded) return;
   lastGameLoaded = loaded;
   ipcRenderer.send(GAME_LOADED_CHANNEL, { loaded });
