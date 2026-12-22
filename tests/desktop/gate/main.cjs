@@ -22,6 +22,11 @@ const { installMenu, RELOAD_ITEM_ID, FULLSCREEN_ITEM_ID, createFullscreenItem, b
 const { attachFullscreen } = require("../../../electron/fullscreen.cjs");
 const { installAbout, readPlayerVersion } = require("../../../electron/about.cjs");
 const { createNoticesOpener, NOTICES_TITLE } = require("../../../electron/notices.cjs");
+const {
+  createGameLoadedTracker,
+  attachLifecycle,
+  attachWindowAllClosed,
+} = require("../../../electron/lifecycle.cjs");
 
 const STAGE = process.env.LIBFUTURO_GATE_STAGE || "capabilities";
 const RECEIPT_PATH =
@@ -36,6 +41,12 @@ const GATE_WORKER = process.env.LIBFUTURO_GATE_WORKER || "";
 const SYMLINK_ROOT = process.env.LIBFUTURO_GATE_SYMLINK_ROOT || "";
 const SENTINEL = "libfuturo-gate-sentinel-v1";
 const LOCK_PROBE = process.argv.includes("--lock-probe");
+
+// A native pagehide fires when the window closes; only the preload's synthetic
+// dispatch (isTrusted false) proves the shell actually sent lf:pagehide.
+const GATE_PAGEHIDE_LISTENER = `window.addEventListener("pagehide", event => {
+  if (!event.isTrusted) console.log("GATE_PAGEHIDE");
+}); true`;
 
 // Belt-and-braces control: any DNS lookup in the gate fails loudly instead of
 // reaching the network. Set before ready.
@@ -1184,6 +1195,11 @@ async function runLifecycleStage() {
   }
   p2.destroy();
 
+  // --- WIN-08 close hold steps ---------------------------------------------
+  // Each step owns one hidden window; the close path destroys it, so no window
+  // is reused. The stage's window-all-closed no-op keeps the gate alive.
+  const holdStep = await runCloseStep({ label: "P3", fixture: FIXTURE, closeCalls: 1 });
+
   return {
     ...baseReceipt(),
     lifecycle: {
@@ -1226,8 +1242,133 @@ async function runLifecycleStage() {
         url: controlUrl,
       },
       help: { labels: helpLabels },
+      closeHold: {
+        closeCount: holdStep.closeCount,
+        pagehideCount: holdStep.pagehideCount,
+        holdMs: holdStep.holdMs,
+        closed: holdStep.closed,
+        destroyed: holdStep.destroyed,
+        preventedCount: holdStep.preventedCount,
+        firstClosePrevented: holdStep.firstClosePrevented,
+        debug: {
+          loadedObserved: holdStep.loadedObserved,
+          trackerLoaded: holdStep.trackerLoaded,
+          statusText: holdStep.statusText,
+          messages: holdStep.messages,
+        },
+      },
     },
   };
+}
+
+// --- WIN-08 close steps ---------------------------------------------------
+// Each step composes the production window factory with the production
+// game-loaded tracker and close hold, then observes one close path.
+
+function createGameLoadedRecorder() {
+  const messages = [];
+  const handler = (_event, payload) => {
+    messages.push({ loaded: payload?.loaded === true, at: Date.now() });
+  };
+  ipcMain.on("lf:game-loaded", handler);
+  return {
+    messages,
+    waitForLoaded(expected, timeoutMs) {
+      return pollCondition(() => messages.some(entry => entry.loaded === expected), timeoutMs);
+    },
+    dispose() {
+      ipcMain.removeListener("lf:game-loaded", handler);
+    },
+  };
+}
+
+async function createLifecycleWindow({ label }) {
+  const refs = { tracker: null, disposeLifecycle: null };
+  const gate = await createGateWindow({
+    label,
+    beforeLoad: win => {
+      refs.tracker = createGameLoadedTracker({ win });
+      refs.disposeLifecycle = attachLifecycle(win, { isGameLoaded: refs.tracker.isGameLoaded });
+    },
+  });
+  return { ...gate, tracker: refs.tracker, disposeLifecycle: refs.disposeLifecycle };
+}
+
+async function runCloseStep({ label, fixture = "", closeCalls = 1 }) {
+  const recorder = createGameLoadedRecorder();
+  const observed = {
+    closeCount: 0,
+    pagehideCount: 0,
+    preventedCount: 0,
+    firstClosePrevented: null,
+    holdMs: null,
+    closed: false,
+    destroyed: false,
+  };
+  let gate = null;
+  try {
+    gate = await createLifecycleWindow({ label });
+    const contents = gate.win.webContents;
+
+    let loadedObserved = null;
+    if (fixture) {
+      // boot.mjs sets data-player="ready" after page.start attaches the file
+      // handler; injecting earlier drops the change event.
+      await waitFor(
+        contents,
+        `document.documentElement.dataset.player === "ready" ? true : null`,
+        30000,
+        `${label} player boot`,
+      );
+      await injectFixture(contents, fixture);
+      loadedObserved = await recorder.waitForLoaded(true, 15000);
+      if (!loadedObserved) throw new Error(`${label}: the game never reported loaded true`);
+    } else {
+      loadedObserved = await recorder.waitForLoaded(false, 5000);
+    }
+    observed.loadedObserved = loadedObserved;
+    observed.messages = recorder.messages;
+    observed.trackerLoaded = gate.tracker.isGameLoaded();
+    try {
+      observed.statusText = await contents.executeJavaScript(
+        `document.querySelector("#status")?.textContent ?? null`,
+      );
+    } catch {
+      observed.statusText = null;
+    }
+
+    // Count the pagehide the page actually observes; the preload dispatches it
+    // synchronously on lf:pagehide.
+    contents.on("console-message", details => {
+      if (typeof details?.message === "string" && details.message.includes("GATE_PAGEHIDE")) {
+        observed.pagehideCount += 1;
+      }
+    });
+    await contents.executeJavaScript(GATE_PAGEHIDE_LISTENER);
+
+    gate.win.on("close", event => {
+      const prevented = event?.defaultPrevented === true;
+      observed.closeCount += 1;
+      if (prevented) observed.preventedCount += 1;
+      if (observed.firstClosePrevented === null) observed.firstClosePrevented = prevented;
+    });
+    const closedPromise = new Promise(resolve => gate.win.once("closed", () => resolve(true)));
+
+    const firstCloseAt = Date.now();
+    for (let index = 0; index < closeCalls; index += 1) gate.win.close();
+    const closedInTime = await Promise.race([closedPromise, delay(5000).then(() => false)]);
+    observed.closed = closedInTime;
+    observed.destroyed = gate.win.isDestroyed();
+    observed.holdMs = closedInTime ? Date.now() - firstCloseAt : null;
+    return observed;
+  } finally {
+    if (gate) {
+      if (gate.tracker) gate.tracker.dispose();
+      if (typeof gate.disposeLifecycle === "function") gate.disposeLifecycle();
+      gate.destroy();
+    }
+    recorder.dispose();
+  }
 }
 
 async function main() {

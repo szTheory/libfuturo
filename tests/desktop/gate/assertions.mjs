@@ -672,6 +672,8 @@ export function evaluateLifecycleReceipt({
   const notices = lifecycle?.notices ?? {};
   const single = lifecycle?.noticesSingle ?? {};
   const control = lifecycle?.noticesControl ?? {};
+  const closeHold = lifecycle?.closeHold ?? {};
+  const holdInRange = value => Number.isFinite(value) && value >= 600 && value <= 800;
   const options = about.options ?? {};
   const prefs = notices.prefs ?? {};
   const globals = notices.globals ?? {};
@@ -776,6 +778,17 @@ export function evaluateLifecycleReceipt({
         webSecurity: prefs.webSecurity ?? null,
         webviewTag: prefs.webviewTag ?? null,
         hasPreload: prefs.hasPreload ?? null,
+      },
+    ),
+    makeAssertion(
+      "close-hold",
+      { closeCount: 2, pagehideCount: 1, holdMsInRange: true, closed: true, destroyed: true },
+      {
+        closeCount: closeHold.closeCount ?? null,
+        pagehideCount: closeHold.pagehideCount ?? null,
+        holdMsInRange: holdInRange(closeHold.holdMs),
+        closed: closeHold.closed ?? null,
+        destroyed: closeHold.destroyed ?? null,
       },
     ),
   ];

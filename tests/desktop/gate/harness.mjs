@@ -400,6 +400,7 @@ export async function runLifecycleSuite({ payloadDir = PAYLOAD_DIR, binary = nul
   const assembled = binary === null ? await assembleBundle({ payloadDir }) : null;
   const target = binary ?? assembled.binary;
   const fuseWire = await readFuseWire(target);
+  const fixtures = buildFixtures();
 
   await fsp.rm(PROFILE_LIFECYCLE, { recursive: true, force: true });
   await fsp.rm(LIFECYCLE_RECEIPT, { force: true });
@@ -409,6 +410,8 @@ export async function runLifecycleSuite({ payloadDir = PAYLOAD_DIR, binary = nul
     stage: "lifecycle",
     base: PROFILE_LIFECYCLE,
     receiptPath: LIFECYCLE_RECEIPT,
+    // The 27-01 notices steps needed no fixture; every 27-02 close step does.
+    fixture: fixtures.battery,
   });
   const exited = run.done.then(result => {
     if (!fs.existsSync(LIFECYCLE_RECEIPT)) {

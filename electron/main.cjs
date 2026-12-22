@@ -10,6 +10,11 @@ const { installMenu, createFullscreenItem, buildHelpItems } = require("./menu.cj
 const { attachFullscreen } = require("./fullscreen.cjs");
 const { installAbout } = require("./about.cjs");
 const { createNoticesOpener } = require("./notices.cjs");
+const {
+  createGameLoadedTracker,
+  attachLifecycle,
+  attachWindowAllClosed,
+} = require("./lifecycle.cjs");
 
 const INDEX_URL = "app://libfuturo/index.html";
 
@@ -73,6 +78,13 @@ function run() {
       return openGateWindow();
     }
     const { win } = createMainWindow();
+    // Quit durability: the preload reports a loaded game from #status, the
+    // close hold flushes through a real pagehide, and window-all-closed quits.
+    // The notices window keeps the app alive because that event fires only
+    // after every window closes. Disposers live for the app lifetime.
+    const gameLoaded = createGameLoadedTracker({ win });
+    attachLifecycle(win, { isGameLoaded: gameLoaded.isGameLoaded });
+    attachWindowAllClosed(app);
     // One notices window per app lifetime. The preload originates lf:notices
     // from the footer click; main accepts it only from this window's app frame.
     const notices = createNoticesOpener({ BrowserWindow });

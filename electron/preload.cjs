@@ -11,6 +11,15 @@ const FULLSCREEN_STATE_CHANNEL = "lf:fullscreen-state";
 const FULLSCREEN_TOGGLE_CHANNEL = "lf:fullscreen-toggle";
 const FULLSCREEN_ESCAPE_CHANNEL = "lf:fullscreen-escape";
 const NOTICES_CHANNEL = "lf:notices";
+const PAGEHIDE_CHANNEL = "lf:pagehide";
+const GAME_LOADED_CHANNEL = "lf:game-loaded";
+
+// Quit durability: main holds a close and asks for a real pagehide so the
+// page's own window listener runs flushSave(). Register at preload evaluation,
+// not DOMContentLoaded, so it is ready before any game can load.
+ipcRenderer.on(PAGEHIDE_CHANNEL, () => {
+  window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false }));
+});
 
 // The footer link is rewritten by boot.mjs to the absolute URL, so the matcher
 // reads the resolved anchor.href, never the literal NOTICE.md attribute.
@@ -111,9 +120,31 @@ function installNoticesInterception() {
   document.addEventListener("click", interceptNoticesClick, true);
 }
 
+// The page reports a loaded game only through #status. Send the boolean once on
+// install and again only when it changes: the page repaints the status on every
+// state emit, so dedupe to the transition.
+let lastGameLoaded = null;
+
+function reportGameLoaded() {
+  const text = document.querySelector("#status")?.textContent ?? "";
+  const loaded = text.startsWith("Playing");
+  if (loaded === lastGameLoaded) return;
+  lastGameLoaded = loaded;
+  ipcRenderer.send(GAME_LOADED_CHANNEL, { loaded });
+}
+
+function observeGameLoaded() {
+  const status = document.querySelector("#status");
+  if (!status) return;
+  const observer = new MutationObserver(reportGameLoaded);
+  observer.observe(status, { childList: true, characterData: true, subtree: true });
+  reportGameLoaded();
+}
+
 function installShell() {
   installFullscreen();
   installNoticesInterception();
+  observeGameLoaded();
 }
 
 if (document.readyState === "loading") {
