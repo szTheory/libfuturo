@@ -88,8 +88,17 @@ export function buildBinaryReceipt({ deb = null, exe = null }) {
   return receipt;
 }
 
-function run(program, args, options = {}) {
-  const result = spawnSync(program, args, { encoding: "utf8", ...options });
+/**
+ * True when a receipt text carries no home directory or file: URL. JSON escapes
+ * a Windows path's backslashes, so the Windows arm must match one or more
+ * literal backslashes (`C:\\Users` in the serialized text), not a single one.
+ */
+export function receiptIsPathFree(text) {
+  if (typeof text !== "string") return false;
+  return !/\/Users\//.test(text) && !/C:\\+Users/i.test(text) && !/file:/i.test(text);
+}
+
+function run(program, args, options = {}) {  const result = spawnSync(program, args, { encoding: "utf8", ...options });
   if (result.error) throw result.error;
   if (result.status !== 0) {
     const detail = (result.stderr ?? "").trim();
@@ -300,7 +309,7 @@ async function main() {
     }
     const receipt = buildBinaryReceipt({ deb, exe });
     const serialized = `${JSON.stringify(receipt, null, 2)}\n`;
-    if (serialized.includes("/Users/") || serialized.includes("C:\\Users") || serialized.includes("file:")) {
+    if (!receiptIsPathFree(serialized)) {
       throw new Error("the receipt contains an absolute path or file: URL");
     }
     fs.mkdirSync(path.dirname(path.resolve(args.out)), { recursive: true });
@@ -353,7 +362,7 @@ async function main() {
 
   const receipt = buildReceipt({ appVersion, asarEntries, fuseWire, artifactSha256, asarSha256 });
   const serialized = `${JSON.stringify(receipt, null, 2)}\n`;
-  if (serialized.includes("/Users/") || serialized.includes("C:\\Users") || serialized.includes("file:")) {
+  if (!receiptIsPathFree(serialized)) {
     throw new Error("the receipt contains an absolute path or file: URL");
   }
   fs.mkdirSync(path.dirname(path.resolve(args.out)), { recursive: true });

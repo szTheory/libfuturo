@@ -16,6 +16,7 @@ import {
   buildReceipt,
   buildBinaryReceipt,
   isPeImage,
+  receiptIsPathFree,
 } from "../../scripts/record-desktop-artifact.mjs";
 import { sha256File, extractArchive } from "../../scripts/desktop-archive.mjs";
 import { FUSE_WIRE_EXPECTED } from "./gate/assertions.mjs";
@@ -231,11 +232,16 @@ test("a binary receipt records basenames and digests without a path", () => {
     exe: { name: "x.exe", sha256: "1".repeat(64), peImage: true },
   });
   const serialized = JSON.stringify(receipt);
-  assert.equal(serialized.includes("/Users/"), false);
-  assert.equal(serialized.includes("C:\\Users"), false);
-  assert.equal(serialized.includes("file:"), false);
+  assert.equal(receiptIsPathFree(serialized), true);
   assert.equal(receipt.deb.name, "x.deb");
   assert.equal(receipt.exe.peImage, true);
+});
+
+test("the receipt path guard rejects a JSON-escaped Windows home path", () => {
+  // JSON.stringify escapes C:\Users to C:\\Users, so the guard must match the
+  // escaped form; a single-backslash substring test silently passes it.
+  assert.equal(receiptIsPathFree(JSON.stringify({ p: "C:\\Users\\example\\save.sav" })), false);
+  assert.equal(receiptIsPathFree(JSON.stringify({ payloadRoot: "player" })), true);
 });
 
 test("the workflow has a three-platform package matrix with per-row artifacts", () => {
