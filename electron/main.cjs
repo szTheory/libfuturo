@@ -132,6 +132,14 @@ function run() {
     // Assign the ref before the first load so the preload's lf:open-ready and
     // the queued command-line/open-file path can find the window.
     winRef = win;
+    // Readiness is two-way: a reload (the shipped View > Reload Player item) or
+    // a renderer crash tears down the page and its preload, and the new page
+    // re-announces lf:open-ready. Reset the intake on each navigation start and
+    // crash so a file that arrives during the gap is queued again and flushed by
+    // the next ready instead of being sent to a page that is not ready and lost.
+    // The initial load's did-start-loading resets an already-false flag.
+    win.webContents.on("did-start-loading", () => intake.reset());
+    win.webContents.on("render-process-gone", () => intake.reset());
     const openGame = () => openGameDialog({
       win,
       showOpenDialog: (target, options) => dialog.showOpenDialog(target, options),

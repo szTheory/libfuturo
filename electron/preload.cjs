@@ -170,6 +170,22 @@ function observeGameLoaded() {
 // headerless .bin region prompt) runs unchanged. Only the basename and bytes
 // arrive here; no path is ever rendered.
 let openReadySent = false;
+// A payload that arrives while the page is not ready (a reload race: main still
+// believed the old page was ready) is held here and retried once the page
+// reports ready, so a reload never silently drops a file.
+let pendingInject = null;
+
+function deliverGame(payload) {
+  injectFile(payload).then(result => {
+    if (result.ok) {
+      pendingInject = null;
+      return;
+    }
+    if (result.ack === "not-ready") pendingInject = payload;
+  }).catch(() => {
+    pendingInject = null;
+  });
+}
 
 function isPlayerReady() {
   const input = document.querySelector("#file");
@@ -179,7 +195,14 @@ function isPlayerReady() {
 
 function announceReady() {
   const send = () => {
-    if (openReadySent || !isPlayerReady()) return;
+    if (!isPlayerReady()) return;
+    // Retry a payload that arrived before this page was ready.
+    if (pendingInject) {
+      const payload = pendingInject;
+      pendingInject = null;
+      deliverGame(payload);
+    }
+    if (openReadySent) return;
     openReadySent = true;
     ipcRenderer.send(OPEN_READY_CHANNEL);
   };
@@ -435,7 +458,7 @@ function installDragDrop() {
 function installOpenIntake() {
   ipcRenderer.on(OPEN_GAME_CHANNEL, (_event, payload) => {
     if (!payload || typeof payload.name !== "string" || !payload.bytes) return;
-    void injectFile({ name: payload.name, bytes: payload.bytes });
+    deliverGame({ name: payload.name, bytes: payload.bytes });
   });
   ipcRenderer.on(OPEN_STATUS_CHANNEL, (_event, payload) => {
     if (!payload || !INTAKE_STATUS_REASONS.has(payload.reason)) return;

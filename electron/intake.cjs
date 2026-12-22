@@ -165,7 +165,14 @@ function createIntake({ ipc, getWindow, isAuthorizedEvent, maxBytes = MAX_BYTES,
   return {
     openPath,
     markReady,
+    // A reload or renderer crash tears down the page and its preload. Reset so
+    // a file that arrives during the gap is queued again (and flushed by the
+    // next lf:open-ready) instead of being sent to a page that is not ready.
+    reset: () => {
+      ready = false;
+    },
     isReady: () => ready,
+    hasPending: () => pending !== null,
     dispose: () => {
       if (ipc && typeof ipc.removeListener === "function") {
         ipc.removeListener(READY_CHANNEL, onReady);

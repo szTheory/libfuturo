@@ -353,6 +353,38 @@ test("createIntake ignores an unauthorized ready event and dispose removes its l
   assert.equal(sends.length, 0);
 });
 
+test("createIntake queues an open during a reload and delivers it on the next ready", async t => {
+  const dir = await tempDir(t);
+  const file = path.join(dir, "reload.nes");
+  await fsp.writeFile(file, Buffer.from([1, 2, 3]));
+
+  const { sends, win } = fakeWindow();
+  const intake = createIntake({
+    ipc: fakeIpc(),
+    getWindow: () => win,
+    isAuthorizedEvent: () => true,
+  });
+  t.after(() => intake.dispose());
+  intake.markReady();
+  assert.equal(intake.isReady(), true);
+
+  // A reload tears down the page and its preload; readiness must reset so a
+  // file arriving in the gap is queued, not sent to a page that is not ready.
+  intake.reset();
+  assert.equal(intake.isReady(), false);
+  const result = await intake.openPath(file);
+  assert.equal(result.ok, true);
+  assert.equal(sends.length, 0, "nothing is sent while the renderer is reloading");
+  assert.equal(intake.hasPending(), true, "the file is queued during the reload");
+
+  // The new page re-announces readiness; the queued file is flushed.
+  intake.markReady();
+  assert.equal(sends.length, 1);
+  assert.equal(sends[0].channel, "lf:open-game");
+  assert.equal(sends[0].payload.name, "reload.nes");
+  assert.equal(intake.hasPending(), false);
+});
+
 test("openGameDialog pins the filter, openFile, dontAddToRecent and no multiSelections", async () => {
   const calls = [];
   const opened = [];
