@@ -16,8 +16,15 @@ die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 
 [[ -d "$ELECTRON_DIR" ]] || die "electron/ is missing"
 
-if grep -REn "$FORBIDDEN" "$ELECTRON_DIR"; then
+status=0
+grep -REn "$FORBIDDEN" "$ELECTRON_DIR" || status=$?
+if [[ "$status" -eq 0 ]]; then
   die "electron/ contains a forbidden renderer or network construct"
+fi
+if [[ "$status" -gt 1 ]]; then
+  # grep exit 2 is an unreadable file or bad pattern, not "no match". A broken
+  # guard must not report the sources clean.
+  die "the source guard failed to run (grep exit $status)"
 fi
 
 printf 'Desktop sources clean\n'
