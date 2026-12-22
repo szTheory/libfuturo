@@ -17,14 +17,25 @@ die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 [[ -d "$ELECTRON_DIR" ]] || die "electron/ is missing"
 
 status=0
-grep -REn "$FORBIDDEN" "$ELECTRON_DIR" || status=$?
-if [[ "$status" -eq 0 ]]; then
-  die "electron/ contains a forbidden renderer or network construct"
-fi
+matches="$(grep -REn "$FORBIDDEN" "$ELECTRON_DIR")" || status=$?
 if [[ "$status" -gt 1 ]]; then
   # grep exit 2 is an unreadable file or bad pattern, not "no match". A broken
   # guard must not report the sources clean.
   die "the source guard failed to run (grep exit $status)"
+fi
+if [[ "$status" -eq 0 ]]; then
+  # The packaged smoke's CSP negative control attempts one file: fetch from the
+  # page to prove the policy blocks it. That is a page-side probe inside an
+  # executeJavaScript string, not a main-process load, so exactly that line is
+  # exempt. The whole matched line must equal the probe; any other file://
+  # occurrence, and any extra construct on the same line, still fails.
+  unexpected="$(printf '%s\n' "$matches" \
+    | grep -vE '^[^:]+:[0-9]+:[[:space:]]*await fetch\("file:///etc/hosts"\);[[:space:]]*$' \
+    || true)"
+  if [[ -n "$unexpected" ]]; then
+    printf '%s\n' "$unexpected" >&2
+    die "electron/ contains a forbidden renderer or network construct"
+  fi
 fi
 
 printf 'Desktop sources clean\n'
