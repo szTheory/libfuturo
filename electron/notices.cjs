@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: Apache-2.0
+"use strict";
+
+// One shell-owned notices window. The window is sandboxed, context-isolated,
+// has no preload and exposes no IPC surface; it displays the shipped notice
+// document and allows no navigation except that document. A second request
+// focuses the existing window instead of opening another.
+
+const NOTICES_URL = "app://libfuturo/NOTICE.md";
+const NOTICES_TITLE = "Licence Notices";
+
+/**
+ * Build a notices opener. Each opener owns one window: `open()` constructs it
+ * on first use and focuses it on every later call; `getWindow()` returns the
+ * current window or null. Production uses the default `show: true`; the gate
+ * constructs an opener with `show: false` so no notices window becomes visible.
+ */
+function createNoticesOpener({
+  BrowserWindow,
+  url = NOTICES_URL,
+  title = NOTICES_TITLE,
+  show = true,
+} = {}) {
+  if (typeof BrowserWindow !== "function") {
+    throw new TypeError("createNoticesOpener requires a BrowserWindow constructor");
+  }
+  let current = null;
+
+  function open() {
+    if (current && !current.isDestroyed()) {
+      if (show) current.show();
+      current.focus();
+      return current;
+    }
+    const win = new BrowserWindow({
+      width: 900,
+      height: 700,
+      show: false,
+      title,
+      webPreferences: {
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        webSecurity: true,
+        webviewTag: false,
+        // no preload: the notices window needs no shell signalling
+      },
+    });
+    current = win;
+    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    win.webContents.on("will-navigate", (event, legacyUrl) => {
+      const target = event?.url ?? legacyUrl;
+      if (target !== url) event.preventDefault();
+    });
+    if (show) {
+      win.once("ready-to-show", () => {
+        if (!win.isDestroyed()) win.show();
+      });
+    }
+    // A text/markdown document has no <title>; set the window title after load.
+    win.webContents.on("did-finish-load", () => {
+      if (!win.isDestroyed()) win.setTitle(title);
+    });
+    win.on("closed", () => {
+      if (current === win) current = null;
+    });
+    win.loadURL(url);
+    return win;
+  }
+
+  function getWindow() {
+    return current && !current.isDestroyed() ? current : null;
+  }
+
+  return { open, getWindow };
+}
+
+/**
+ * Test-only seam: close the opener's current window so the next open()
+ * constructs a fresh one. The `closed` handler clears the reference.
+ */
+function resetNoticesForTest(opener) {
+  const win = typeof opener?.getWindow === "function" ? opener.getWindow() : null;
+  if (!win || win.isDestroyed()) return;
+  win.close();
+}
+
+module.exports = {
+  NOTICES_URL,
+  NOTICES_TITLE,
+  createNoticesOpener,
+  resetNoticesForTest,
+};

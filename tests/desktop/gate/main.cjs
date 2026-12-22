@@ -14,18 +14,23 @@ const {
   createMainWindow,
   installPermissionGuards,
   permissionAllowed,
+  isAuthorizedEvent,
 } = require("../../../electron/window.cjs");
 const { restoreBounds, readWindowState, writeWindowState } = require("../../../electron/window-state.cjs");
 const { installMenu, RELOAD_ITEM_ID, FULLSCREEN_ITEM_ID, createFullscreenItem } =
   require("../../../electron/menu.cjs");
 const { attachFullscreen } = require("../../../electron/fullscreen.cjs");
+const { installAbout, readPlayerVersion } = require("../../../electron/about.cjs");
+const { createNoticesOpener, NOTICES_TITLE } = require("../../../electron/notices.cjs");
 
 const STAGE = process.env.LIBFUTURO_GATE_STAGE || "capabilities";
 const RECEIPT_PATH =
   process.env.LIBFUTURO_GATE_RECEIPT ||
   (STAGE === "window"
     ? path.join(process.cwd(), ".local", "phase26", "window-receipt.json")
-    : path.join(process.cwd(), ".local", "phase25", "receipt.json"));
+    : STAGE === "lifecycle"
+      ? path.join(process.cwd(), ".local", "phase27", "lifecycle-receipt.json")
+      : path.join(process.cwd(), ".local", "phase25", "receipt.json"));
 const FIXTURE = process.env.LIBFUTURO_GATE_FIXTURE || "";
 const GATE_WORKER = process.env.LIBFUTURO_GATE_WORKER || "";
 const SYMLINK_ROOT = process.env.LIBFUTURO_GATE_SYMLINK_ROOT || "";
@@ -1004,6 +1009,205 @@ async function runWindowStage() {
   return { ...baseReceipt(), window: windowObserved };
 }
 
+// --- lifecycle stage ------------------------------------------------------
+// Hidden end-to-end proof for WIN-07: the native About options, the built
+// appMenu about item, and one shell-owned notices window opened from the real
+// footer click. No window is shown; the one visible fullscreen transition stays
+// in the window stage, last.
+
+function appMenuAbout(menu) {
+  const top = Array.isArray(menu?.items)
+    ? menu.items.find(item => typeof item.role === "string" && item.role.toLowerCase() === "appmenu")
+    : null;
+  const child = Array.isArray(top?.submenu?.items)
+    ? top.submenu.items.find(item => (item.role ?? "").toLowerCase() === "about")
+    : null;
+  return child ? { role: child.role, accelerator: child.accelerator ?? null } : null;
+}
+
+function webPreferencesOf(win) {
+  const prefs = win?.webContents?.getLastWebPreferences?.() ?? {};
+  return {
+    sandbox: prefs.sandbox ?? null,
+    contextIsolation: prefs.contextIsolation ?? null,
+    nodeIntegration: prefs.nodeIntegration ?? null,
+    webSecurity: prefs.webSecurity ?? null,
+    webviewTag: prefs.webviewTag ?? null,
+    hasPreload: Boolean(prefs.preload),
+  };
+}
+
+// Read the notices document from inside its own sandboxed window: content type,
+// body, first line, the shared CSP header and the page globals.
+async function readNoticesPage(contents) {
+  return contents.executeJavaScript(`(async () => {
+    const text = document.body ? document.body.innerText : "";
+    let csp = null;
+    try {
+      const response = await fetch("app://libfuturo/NOTICE.md", { cache: "no-store" });
+      csp = response.headers.get("content-security-policy");
+    } catch (error) {
+      csp = "error:" + ((error && error.name) || error);
+    }
+    return {
+      contentType: document.contentType,
+      bodyLength: text.length,
+      firstLine: text.split("\\n")[0] ?? null,
+      csp,
+      globals: { require: typeof require, process: typeof process, module: typeof module },
+    };
+  })()`);
+}
+
+async function runLifecycleStage() {
+  const aboutOptions = installAbout({ app, payloadRoot: payloadRoot() });
+  const manifestVersion = readPlayerVersion(payloadRoot());
+
+  // L1-About/menu on P1: the production window factory and the production menu.
+  const p1 = await createGateWindow({ show: false, label: "P1" });
+  const p1Item = createFullscreenItem({ win: p1.win });
+  installMenu({ isPackaged: true, win: p1.win, fullscreenItem: p1Item });
+  const aboutMenu = appMenuAbout(Menu.getApplicationMenu());
+
+  // L1-Notices on P1: the same IPC handler shape production uses, with the
+  // gate's hidden notices opener.
+  const notices = createNoticesOpener({ BrowserWindow, show: false });
+  const onNotices = event => {
+    if (isAuthorizedEvent(event, p1.win)) notices.open();
+  };
+  ipcMain.on("lf:notices", onNotices);
+
+  const playerOriginBefore = await p1.win.webContents.executeJavaScript("location.origin");
+  const playerUrlBefore = await p1.win.webContents.executeJavaScript("location.href");
+  const playerWillNavigate = [];
+  p1.win.webContents.on("will-navigate", (event, legacyUrl) => {
+    playerWillNavigate.push(event?.url ?? legacyUrl);
+  });
+
+  const footerHref = await p1.win.webContents.executeJavaScript(
+    `(() => { const link = document.querySelector("footer a"); return link ? link.href : null; })()`,
+  );
+  await p1.win.webContents.executeJavaScript(
+    `document.querySelector("footer a")?.click() ?? null`,
+  );
+  const firstDeadline = Date.now() + 10000;
+  while (!notices.getWindow() && Date.now() < firstDeadline) await delay(50);
+  const firstNotices = notices.getWindow();
+  const firstNoticesId = firstNotices ? firstNotices.id : null;
+
+  // A second click must focus the existing window, never open another.
+  await p1.win.webContents.executeJavaScript(
+    `document.querySelector("footer a")?.click() ?? null`,
+  );
+  await delay(300);
+  const secondNotices = notices.getWindow();
+  const secondNoticesId = secondNotices ? secondNotices.id : null;
+  const noticesWindowCount = BrowserWindow.getAllWindows()
+    .filter(candidate => candidate !== p1.win && !candidate.isDestroyed()).length;
+
+  let noticesUrl = null;
+  let noticesTitle = null;
+  let noticesPrefs = webPreferencesOf(null);
+  let noticesPage = null;
+  let noticesLoaded = false;
+  if (secondNotices) {
+    noticesLoaded = await pollPage(
+      secondNotices.webContents,
+      `document.readyState === "complete" && document.body ? document.body.innerText.length > 0 : false`,
+      15000,
+    );
+    const titleDeadline = Date.now() + 5000;
+    while (Date.now() < titleDeadline && secondNotices.getTitle() !== NOTICES_TITLE) await delay(50);
+    noticesUrl = secondNotices.webContents.getURL();
+    noticesTitle = secondNotices.getTitle();
+    noticesPrefs = webPreferencesOf(secondNotices);
+    try {
+      noticesPage = await readNoticesPage(secondNotices.webContents);
+    } catch (error) {
+      noticesPage = { error: String((error && error.message) || error) };
+    }
+  }
+
+  // Close the notices window, then prove the player never moved.
+  if (secondNotices && !secondNotices.isDestroyed()) {
+    const closed = waitForEvent(secondNotices, "closed", 5000);
+    secondNotices.close();
+    await closed;
+  }
+  await delay(100);
+  const playerOriginAfter = await p1.win.webContents.executeJavaScript("location.origin");
+  const playerUrlAfter = await p1.win.webContents.executeJavaScript("location.href");
+
+  ipcMain.removeListener("lf:notices", onNotices);
+  p1.destroy();
+
+  // L1-Notices-control on P2: without the interception the same-origin guard
+  // allows the navigation, proving the preload interception is required.
+  const p2 = await createGateWindow({ show: false, label: "P2" });
+  const controlNavigate = [];
+  p2.win.webContents.on("will-navigate", (event, legacyUrl) => {
+    controlNavigate.push(event?.url ?? legacyUrl);
+  });
+  const controlLoaded = waitForEvent(p2.win.webContents, "did-finish-load", 15000);
+  try {
+    await p2.win.webContents.executeJavaScript(`location.href = "NOTICE.md"`);
+  } catch {
+    // The navigation destroys the script context; the load event is the proof.
+  }
+  const controlNavigated = await controlLoaded;
+  let controlUrl = null;
+  try {
+    controlUrl = await p2.win.webContents.executeJavaScript("location.href");
+  } catch {
+    controlUrl = null;
+  }
+  p2.destroy();
+
+  return {
+    ...baseReceipt(),
+    lifecycle: {
+      about: {
+        options: aboutOptions,
+        showAboutPanel: typeof app.showAboutPanel,
+        appVersion: app.getVersion(),
+        manifestVersion,
+        menuAbout: aboutMenu,
+      },
+      notices: {
+        footerHref,
+        playerOriginBefore,
+        playerUrlBefore,
+        playerOriginAfter,
+        playerUrlAfter,
+        willNavigate: playerWillNavigate,
+        windowCount: noticesWindowCount,
+        windowId: secondNoticesId,
+        loaded: noticesLoaded,
+        url: noticesUrl,
+        title: noticesTitle,
+        prefs: noticesPrefs,
+        contentType: noticesPage?.contentType ?? null,
+        bodyLength: noticesPage?.bodyLength ?? null,
+        firstLine: noticesPage?.firstLine ?? null,
+        csp: noticesPage?.csp ?? null,
+        globals: noticesPage?.globals ?? null,
+      },
+      noticesSingle: {
+        clicks: 2,
+        count: noticesWindowCount,
+        firstId: firstNoticesId,
+        secondId: secondNoticesId,
+        sameIdentity: firstNoticesId !== null && firstNoticesId === secondNoticesId,
+      },
+      noticesControl: {
+        navigated: controlNavigated,
+        willNavigate: controlNavigate,
+        url: controlUrl,
+      },
+    },
+  };
+}
+
 async function main() {
   if (LOCK_PROBE) {
     const { probeSingleInstance } = require("../../../electron/main.cjs");
@@ -1027,6 +1231,19 @@ async function main() {
   if (STAGE === "window") {
     try {
       const receipt = await runWindowStage();
+      receipt.profilePaths = paths;
+      writeReceipt(receipt);
+      app.exit(0);
+    } catch (error) {
+      process.stderr.write(`gate failed: ${error?.stack ?? error}\n`);
+      app.exit(1);
+    }
+    return;
+  }
+
+  if (STAGE === "lifecycle") {
+    try {
+      const receipt = await runLifecycleStage();
       receipt.profilePaths = paths;
       writeReceipt(receipt);
       app.exit(0);

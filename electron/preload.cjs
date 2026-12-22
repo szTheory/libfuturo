@@ -10,6 +10,12 @@ const { ipcRenderer } = require("electron");
 const FULLSCREEN_STATE_CHANNEL = "lf:fullscreen-state";
 const FULLSCREEN_TOGGLE_CHANNEL = "lf:fullscreen-toggle";
 const FULLSCREEN_ESCAPE_CHANNEL = "lf:fullscreen-escape";
+const NOTICES_CHANNEL = "lf:notices";
+
+// The footer link is rewritten by boot.mjs to the absolute URL, so the matcher
+// reads the resolved anchor.href, never the literal NOTICE.md attribute.
+const NOTICES_ORIGIN = "app://libfuturo";
+const NOTICES_PATH = "/NOTICE.md";
 
 // The shipped payload's CSP is `style-src 'self'`, which refuses an injected
 // <style> element. A constructed stylesheet appended to document.adoptedStyleSheets
@@ -82,10 +88,38 @@ function installFullscreen() {
   document.addEventListener("keydown", forwardEscape, true);
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", installFullscreen, { once: true });
-} else {
+// The footer's Licence Notices link must open the shell-owned window without
+// navigating the player. Capture the click before the page's own anchor default
+// and before main's deny-all navigation guard, and only for the resolved
+// notices URL. Never send for any other anchor.
+function interceptNoticesClick(event) {
+  const anchor = event.target?.closest?.("a");
+  if (!anchor) return;
+  let url;
+  try {
+    url = new URL(anchor.href);
+  } catch {
+    return;
+  }
+  if (url.origin !== NOTICES_ORIGIN || url.pathname !== NOTICES_PATH) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  ipcRenderer.send(NOTICES_CHANNEL);
+}
+
+function installNoticesInterception() {
+  document.addEventListener("click", interceptNoticesClick, true);
+}
+
+function installShell() {
   installFullscreen();
+  installNoticesInterception();
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", installShell, { once: true });
+} else {
+  installShell();
 }
 
 // One capability report consumed only by the gate (production registers no

@@ -54,6 +54,22 @@ function isExternalHttp(value) {
   }
 }
 
+/**
+ * Shared IPC gate for shell channels: a message is accepted only when it comes
+ * from this window's webContents, from its main frame, at an app://libfuturo/
+ * URL. fullscreen.cjs keeps its own local predicate; the notices, preferences
+ * and game-loaded channels use this one.
+ */
+function isAuthorizedEvent(event, win) {
+  return Boolean(
+    event &&
+    win &&
+    event.sender === win.webContents &&
+    event.senderFrame === win.webContents.mainFrame &&
+    isAppUrl(event.senderFrame?.url),
+  );
+}
+
 function installPermissionGuards(ses) {
   ses.setPermissionRequestHandler((_webContents, permission, callback) => {
     callback(PERMISSION_ALLOWLIST.has(permission));
@@ -224,6 +240,7 @@ module.exports = {
   PERMISSION_ALLOWLIST,
   permissionAllowed,
   isExternalHttp,
+  isAuthorizedEvent,
   installPermissionGuards,
   installGuards,
   installTitleHandler,

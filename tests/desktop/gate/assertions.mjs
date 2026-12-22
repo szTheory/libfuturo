@@ -221,6 +221,13 @@ const EMPTY_COPY = "No game loaded. Choose a .nes, .a78 or .bin file to play.";
 const ROM_EXTENSION = /\.(?:nes|a78|bin)\b/i;
 const PATH_SEPARATOR = /[\\/]/;
 
+// WIN-07 lifecycle constants. The payload is pinned, so the manifest version is
+// asserted literally; a payload bump must update this deliberately.
+const PLAYER_VERSION = "0.6.1";
+const NOTICES_URL = "app://libfuturo/NOTICE.md";
+const NOTICES_TITLE = "Licence Notices";
+const NOTICES_FIRST_LINE = "# LibFuturo browser player licence notices";
+
 function normalizeColor(value) {
   return typeof value === "string" ? value.trim().toLowerCase() : null;
 }
@@ -625,6 +632,141 @@ export function evaluateWindowReceipt({
     sessionData,
     fuseWire: fuseWire ?? null,
     window: observed ?? null,
+    assertions,
+    summary: summarize(assertions),
+  };
+}
+
+/**
+ * Evaluate the hidden lifecycle receipt (WIN-07): the About options and the
+ * built appMenu about item, the one notices window opened from the real footer
+ * click, its sandbox and document facts, and the un-intercepted control.
+ */
+export function evaluateLifecycleReceipt({
+  lifecycle,
+  electron = null,
+  userData = null,
+  sessionData = null,
+} = {}) {
+  const about = lifecycle?.about ?? {};
+  const notices = lifecycle?.notices ?? {};
+  const single = lifecycle?.noticesSingle ?? {};
+  const control = lifecycle?.noticesControl ?? {};
+  const options = about.options ?? {};
+  const prefs = notices.prefs ?? {};
+  const globals = notices.globals ?? {};
+  const manifestVersion = typeof about.manifestVersion === "string" ? about.manifestVersion : null;
+  const credits = typeof options.credits === "string" ? options.credits : null;
+
+  const assertions = [
+    makeAssertion(
+      "about-menu",
+      {
+        aboutItem: { role: "about", accelerator: null },
+        showAboutPanel: "function",
+        applicationVersionMatchesApp: true,
+        manifestVersion: PLAYER_VERSION,
+        versionMatchesManifest: true,
+        creditsHasPlayer: true,
+        applicationName: "LibFuturo Desktop",
+        credits: `Bundled browser player ${PLAYER_VERSION}`,
+        copyright: "Apache-2.0",
+      },
+      {
+        aboutItem: about.menuAbout ?? null,
+        showAboutPanel: about.showAboutPanel ?? null,
+        applicationVersionMatchesApp:
+          typeof options.applicationVersion === "string" &&
+          options.applicationVersion === about.appVersion,
+        manifestVersion,
+        versionMatchesManifest: manifestVersion !== null && options.version === manifestVersion,
+        creditsHasPlayer:
+          manifestVersion !== null && credits !== null && credits.includes(manifestVersion),
+        applicationName: options.applicationName ?? null,
+        credits,
+        copyright: options.copyright ?? null,
+      },
+    ),
+    makeAssertion(
+      "notices",
+      {
+        playerOrigin: "app://libfuturo",
+        playerUrl: "app://libfuturo/index.html",
+        willNavigate: [],
+        windowCount: 1,
+        url: NOTICES_URL,
+        title: NOTICES_TITLE,
+        contentType: "text/markdown",
+        bodyLengthPositive: true,
+        firstLine: NOTICES_FIRST_LINE,
+        csp: CSP,
+        pageGlobals: { require: "undefined", process: "undefined", module: "undefined" },
+      },
+      {
+        playerOrigin: notices.playerOriginAfter ?? null,
+        playerUrl: notices.playerUrlAfter ?? null,
+        willNavigate: notices.willNavigate ?? null,
+        windowCount: notices.windowCount ?? null,
+        url: notices.url ?? null,
+        title: notices.title ?? null,
+        contentType: notices.contentType ?? null,
+        bodyLengthPositive: typeof notices.bodyLength === "number" && notices.bodyLength > 0,
+        firstLine: notices.firstLine ?? null,
+        csp: notices.csp ?? null,
+        pageGlobals: {
+          require: globals.require ?? null,
+          process: globals.process ?? null,
+          module: globals.module ?? null,
+        },
+      },
+    ),
+    makeAssertion(
+      "notices-single",
+      { clicks: 2, count: 1, sameIdentity: true },
+      {
+        clicks: single.clicks ?? null,
+        count: single.count ?? null,
+        sameIdentity: single.sameIdentity ?? null,
+      },
+    ),
+    makeAssertion(
+      "notices-control",
+      { navigated: true, willNavigateHasNotices: true },
+      {
+        navigated: control.navigated ?? null,
+        willNavigateHasNotices: Array.isArray(control.willNavigate)
+          ? control.willNavigate.includes(NOTICES_URL)
+          : null,
+      },
+    ),
+    makeAssertion(
+      "lifecycle-sandbox",
+      {
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        webSecurity: true,
+        webviewTag: false,
+        hasPreload: false,
+      },
+      {
+        sandbox: prefs.sandbox ?? null,
+        contextIsolation: prefs.contextIsolation ?? null,
+        nodeIntegration: prefs.nodeIntegration ?? null,
+        webSecurity: prefs.webSecurity ?? null,
+        webviewTag: prefs.webviewTag ?? null,
+        hasPreload: prefs.hasPreload ?? null,
+      },
+    ),
+  ];
+
+  return {
+    schemaVersion: 1,
+    stage: "lifecycle",
+    electron,
+    userData,
+    sessionData,
+    lifecycle: lifecycle ?? null,
     assertions,
     summary: summarize(assertions),
   };

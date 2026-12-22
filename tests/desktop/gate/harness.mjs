@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { createPackage } from "@electron/asar";
 import { flipFuses, getCurrentFuseWire, FuseV1Options, FuseVersion } from "@electron/fuses";
 import { buildFixtures } from "../../web-module/fixtures.mjs";
-import { evaluateReceipt, evaluateWindowReceipt, validateReceipt } from "./assertions.mjs";
+import { evaluateReceipt, evaluateWindowReceipt, evaluateLifecycleReceipt, validateReceipt } from "./assertions.mjs";
 import { createTracker, installProcessCleanup } from "./cleanup.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -32,6 +32,8 @@ export const PAYLOAD_DIR = path.join(WORK_DIR, "payload/player");
 export const SYMLINK_ROOT = path.join(WORK_DIR, "symlink-root");
 export const PROFILE_WINDOW = path.join(REPO_ROOT, ".local/phase26/profile-window");
 export const WINDOW_RECEIPT = path.join(REPO_ROOT, ".local/phase26/window-receipt.json");
+export const PROFILE_LIFECYCLE = path.join(REPO_ROOT, ".local/phase27/profile-lifecycle");
+export const LIFECYCLE_RECEIPT = path.join(REPO_ROOT, ".local/phase27/lifecycle-receipt.json");
 const ASAR_STAGING = path.join(WORK_DIR, "asar-staging");
 
 // One tracker for the whole module. Every spawnGate child is tracked and killed
@@ -345,17 +347,19 @@ export async function runGateSuite({ payloadDir = PAYLOAD_DIR } = {}) {
 /**
  * Run only the window stage. The gate child writes the raw receipt and exits;
  * we terminate only that child by pid, then evaluate and rewrite the receipt.
+ * `binary` reuses an already-assembled bundle (the `--all` path assembles once).
  */
-export async function runWindowSuite({ payloadDir = PAYLOAD_DIR } = {}) {
-  const { binary } = await assembleBundle({ payloadDir });
-  const fuseWire = await readFuseWire(binary);
+export async function runWindowSuite({ payloadDir = PAYLOAD_DIR, binary = null } = {}) {
+  const assembled = binary === null ? await assembleBundle({ payloadDir }) : null;
+  const target = binary ?? assembled.binary;
+  const fuseWire = await readFuseWire(target);
   const fixtures = buildFixtures();
 
   await fsp.rm(PROFILE_WINDOW, { recursive: true, force: true });
   await fsp.rm(WINDOW_RECEIPT, { force: true });
 
   const run = spawnGate({
-    binary,
+    binary: target,
     stage: "window",
     base: PROFILE_WINDOW,
     receiptPath: WINDOW_RECEIPT,
@@ -387,15 +391,85 @@ export async function runWindowSuite({ payloadDir = PAYLOAD_DIR } = {}) {
   return { receipt, fuseWire };
 }
 
+/**
+ * Run only the hidden lifecycle stage (WIN-07). It opens no visible window: the
+ * notices window is constructed with show:false and every player window is
+ * hidden. Terminate only the stage child, by pid.
+ */
+export async function runLifecycleSuite({ payloadDir = PAYLOAD_DIR, binary = null } = {}) {
+  const assembled = binary === null ? await assembleBundle({ payloadDir }) : null;
+  const target = binary ?? assembled.binary;
+  const fuseWire = await readFuseWire(target);
+
+  await fsp.rm(PROFILE_LIFECYCLE, { recursive: true, force: true });
+  await fsp.rm(LIFECYCLE_RECEIPT, { force: true });
+
+  const run = spawnGate({
+    binary: target,
+    stage: "lifecycle",
+    base: PROFILE_LIFECYCLE,
+    receiptPath: LIFECYCLE_RECEIPT,
+  });
+  const exited = run.done.then(result => {
+    if (!fs.existsSync(LIFECYCLE_RECEIPT)) {
+      throw new Error(
+        `lifecycle launch exited ${result.code} without a receipt: ${result.stderr.trim()}`,
+      );
+    }
+    return result;
+  });
+  await Promise.race([waitForFile(LIFECYCLE_RECEIPT, 120000, "the lifecycle receipt"), exited]);
+  try {
+    process.kill(run.child.pid, "SIGTERM");
+  } catch {
+    // Already exited after writing the receipt.
+  }
+  await run.done;
+  if (tracker.size() !== 0) throw new Error("the gate tracker still owns a child after the lifecycle run");
+
+  const observed = readLaunchReceipt(LIFECYCLE_RECEIPT);
+  const receipt = evaluateLifecycleReceipt({
+    lifecycle: observed.lifecycle,
+    electron: observed.electron,
+    userData: observed.userData,
+    sessionData: observed.sessionData,
+  });
+  const validation = validateReceipt(receipt);
+  if (!validation.ok) throw new Error(`invalid receipt: ${validation.errors.join("; ")}`);
+  fs.writeFileSync(LIFECYCLE_RECEIPT, `${JSON.stringify(receipt, null, 2)}\n`);
+  return { receipt, fuseWire };
+}
+
+function printReceipt(receipt) {
+  for (const assertion of receipt.assertions) {
+    process.stdout.write(`${assertion.status === "pass" ? "ok" : "not ok"} ${assertion.id}\n`);
+  }
+  process.stdout.write(`Gate: ${receipt.summary.pass} passed, ${receipt.summary.fail} failed\n`);
+}
+
 async function main() {
   if (process.argv.includes("--window-only")) {
     const { receipt } = await runWindowSuite();
-    for (const assertion of receipt.assertions) {
-      process.stdout.write(`${assertion.status === "pass" ? "ok" : "not ok"} ${assertion.id}\n`);
-    }
-    process.stdout.write(`Gate: ${receipt.summary.pass} passed, ${receipt.summary.fail} failed\n`);
+    printReceipt(receipt);
     process.exit(receipt.summary.fail > 0 ? 1 : 0);
     return;
+  }
+  if (process.argv.includes("--lifecycle-only")) {
+    const { receipt } = await runLifecycleSuite();
+    printReceipt(receipt);
+    process.exit(receipt.summary.fail > 0 ? 1 : 0);
+    return;
+  }
+  if (process.argv.includes("--all")) {
+    // Assemble once, then run the hidden lifecycle stage before the window
+    // stage, whose one visible fullscreen transition stays last.
+    const { binary } = await assembleBundle();
+    const lifecycle = await runLifecycleSuite({ binary });
+    const window = await runWindowSuite({ binary });
+    printReceipt(lifecycle.receipt);
+    printReceipt(window.receipt);
+    const failed = lifecycle.receipt.summary.fail + window.receipt.summary.fail;
+    process.exit(failed > 0 ? 1 : 0);
   }
   const { receipt, results } = await runGateSuite();
   for (const assertion of receipt.assertions) {

@@ -2,12 +2,14 @@
 "use strict";
 
 const path = require("node:path");
-const { app, BrowserWindow, protocol, session } = require("electron");
+const { app, BrowserWindow, ipcMain, protocol, session } = require("electron");
 const { SCHEME, registerScheme, createHandler } = require("./protocol.cjs");
 const { applyProfilePaths } = require("./identity.cjs");
-const { createMainWindow, installPermissionGuards } = require("./window.cjs");
+const { createMainWindow, installPermissionGuards, isAuthorizedEvent } = require("./window.cjs");
 const { installMenu, createFullscreenItem } = require("./menu.cjs");
 const { attachFullscreen } = require("./fullscreen.cjs");
+const { installAbout } = require("./about.cjs");
+const { createNoticesOpener } = require("./notices.cjs");
 
 const INDEX_URL = "app://libfuturo/index.html";
 
@@ -48,6 +50,9 @@ async function openGateWindow() {
 function run() {
   registerScheme();
   applyProfilePaths(app);
+  // The display name drives the app-menu and About labels. It is set after the
+  // frozen profile paths, so the storage identity never follows it.
+  app.setName("LibFuturo Desktop");
 
   const gate = process.argv.includes("--gate");
   if (!app.requestSingleInstanceLock()) {
@@ -58,6 +63,9 @@ function run() {
   return app.whenReady().then(async () => {
     protocol.handle(SCHEME, createHandler({ root: payloadRoot() }));
     installPermissionGuards(session.defaultSession);
+    // The native About panel reads the shell version at ready and the bundled
+    // player version from the staged payload manifest.
+    installAbout({ app, payloadRoot: payloadRoot() });
     // The Phase 25 --gate observation path is kept intact for the probe; the
     // Phase 26 harness has its own entry and never calls run().
     if (gate) {
@@ -65,6 +73,12 @@ function run() {
       return openGateWindow();
     }
     const { win } = createMainWindow();
+    // One notices window per app lifetime. The preload originates lf:notices
+    // from the footer click; main accepts it only from this window's app frame.
+    const notices = createNoticesOpener({ BrowserWindow });
+    ipcMain.on("lf:notices", event => {
+      if (isAuthorizedEvent(event, win)) notices.open();
+    });
     // The menu is installed after the window exists (its items act on it) and
     // before the first load. installMenu returns the built fullscreen item
     // (resolved by id, never the template object); attachFullscreen observes

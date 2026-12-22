@@ -45,4 +45,8 @@ fi
 # that is the path where a leaked --gate Electron process is most likely.
 run_gate_then_sweep "$BUNDLE_BINARY --gate" node "$ROOT_DIR/tests/desktop/gate/harness.mjs"
 
-printf 'Desktop gate passed: receipt at .local/phase25/receipt.json\n'
+# Phase 27: the hidden lifecycle stage (WIN-07) then the window stage, assembled
+# once; the one visible fullscreen transition stays last.
+run_gate_then_sweep "$BUNDLE_BINARY --gate" node "$ROOT_DIR/tests/desktop/gate/harness.mjs" --all
+
+printf 'Desktop gate passed: receipts at .local/phase25/receipt.json, .local/phase27/lifecycle-receipt.json and .local/phase26/window-receipt.json\n'
