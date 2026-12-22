@@ -90,11 +90,15 @@ if (document.readyState === "loading") {
 
 // One capability report consumed only by the gate (production registers no
 // handler for this channel). It records the sandboxed preload's real globals.
-ipcRenderer.send("lf:preload-caps", {
-  sandboxed: Boolean(process.sandboxed),
-  contextIsolated: Boolean(process.contextIsolated),
-  buffer: typeof Buffer,
-  setImmediate: typeof setImmediate,
-});
+// The gate launches Electron with `--gate`; production never passes it, so the
+// shipped preload sends nothing on a normal page load.
+if (Array.isArray(process.argv) && process.argv.includes("--gate")) {
+  ipcRenderer.send("lf:preload-caps", {
+    sandboxed: Boolean(process.sandboxed),
+    contextIsolated: Boolean(process.contextIsolated),
+    buffer: typeof Buffer,
+    setImmediate: typeof setImmediate,
+  });
+}
 
 observeTitle();
