@@ -145,6 +145,24 @@ test("the first close on a loaded, unflushed window is prevented and flushes", a
   dispose();
 });
 
+test("a send throw still releases the hold and closes the window", async () => {
+  const win = new FakeWindow();
+  win.webContents.send = () => {
+    throw new Error("webContents destroyed");
+  };
+  const dispose = attachLifecycle(win, { isGameLoaded: () => true, holdMs: 5 });
+  const event = closeEvent();
+  assert.doesNotThrow(() => win.emit("close", event));
+  assert.equal(event.prevented, true, "the close is still held");
+  await delay(20);
+  assert.equal(win.closeCalls, 1, "the armed timer releases the hold and closes");
+  // A later close is allowed: holding was cleared by the timer.
+  const after = closeEvent();
+  win.emit("close", after);
+  assert.equal(after.prevented, false);
+  dispose();
+});
+
 test("a second close during the hold is prevented and does not re-enter", async () => {
   const win = new FakeWindow();
   const dispose = attachLifecycle(win, { isGameLoaded: () => true, holdMs: 30 });

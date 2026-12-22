@@ -78,11 +78,19 @@ function attachLifecycle(win, { isGameLoaded, holdMs = HOLD_MS, onHold = null } 
     flushed = true;
     holding = true;
     if (typeof onHold === "function") onHold();
-    win.webContents.send(PAGEHIDE_CHANNEL);
+    // Arm the release timer BEFORE the send. If send throws on a dead
+    // webContents, an exception must not escape this handler with `holding`
+    // still true and no timer to release it, which would leave the window
+    // unclosable.
     timer = setTimeout(() => {
       holding = false;
       if (!win.isDestroyed()) win.close();
     }, holdMs);
+    try {
+      win.webContents.send(PAGEHIDE_CHANNEL);
+    } catch {
+      // A dead renderer cannot flush; the armed timer still releases the hold.
+    }
   };
 
   win.on("close", onClose);
