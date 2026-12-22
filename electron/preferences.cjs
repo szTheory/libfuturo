@@ -18,7 +18,7 @@ const PREFS_STATE_CHANNEL = "lf:prefs";
 const DEFAULT_PREFERENCES = Object.freeze({ muted: false, sharp: false });
 
 function defaults() {
-  return { muted: false, sharp: false };
+  return { ...DEFAULT_PREFERENCES };
 }
 
 /**
