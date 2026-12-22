@@ -287,6 +287,10 @@ test("the package job installs xvfb on Linux and never disables the sandbox", ()
   assert.equal(WORKFLOW.includes("--no-sandbox"), false);
 });
 
+test("the unit job runs the static source guard in CI", () => {
+  assert.ok(WORKFLOW.includes("scripts/check-desktop-sources.sh"));
+});
+
 test("the workflow keeps read-only permissions and no secrets", () => {
   assert.ok(WORKFLOW.includes("contents: read"));
   assert.ok(WORKFLOW.includes("persist-credentials: false"));
