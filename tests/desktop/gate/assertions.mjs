@@ -231,6 +231,19 @@ function rectOf(value) {
     : null;
 }
 
+// A bounds assertion must fail when either side is missing. `makeAssertion`
+// compares with JSON.stringify, so a null-vs-null pair would otherwise pass
+// vacuously; `boundsPresent` is true only when both rects were observed.
+function boundsAssertion(id, expectedValue, observedValue, extraExpected = {}, extraObserved = {}) {
+  const expectedRect = rectOf(expectedValue);
+  const observedRect = rectOf(observedValue);
+  return makeAssertion(
+    id,
+    { boundsPresent: true, bounds: expectedRect, ...extraExpected },
+    { boundsPresent: expectedRect !== null && observedRect !== null, bounds: observedRect, ...extraObserved },
+  );
+}
+
 // Packaged-visible menu hygiene. Roles are compared as exact strings against the
 // built menu; role-expanded defaults (e.g. editMenu's CmdOrCtrl+Z/X) are read
 // from the built menu, never assumed. Electron lowercases role names on built
@@ -537,10 +550,12 @@ function windowAssertions(observed) {
       { handled: ["https://example.org/nav"] },
       { handled: observed?.navigationHandoff ?? null },
     ),
-    makeAssertion(
+    boundsAssertion(
       "window-default-bounds",
-      { bounds: rectOf(observed?.defaultBounds), minSize: [960, 600] },
-      { bounds: rectOf(observed?.normalBounds), minSize: observed?.minSize ?? null },
+      observed?.defaultBounds,
+      observed?.normalBounds,
+      { minSize: [960, 600] },
+      { minSize: observed?.minSize ?? null },
     ),
     makeAssertion(
       "window-background",
@@ -577,20 +592,12 @@ function windowAssertions(observed) {
       { status: observed?.status ?? null, inIndex: observed?.copyInIndex ?? null },
     ),
     makeAssertion("window-recent-documents", [], observed?.recentDocuments ?? null),
-    makeAssertion(
-      "window-bounds-save",
-      rectOf(observed?.boundsSave?.normal),
-      rectOf(observed?.boundsSave?.saved),
-    ),
-    makeAssertion(
-      "window-bounds-restore",
-      rectOf(observed?.boundsRestore?.saved),
-      rectOf(observed?.boundsRestore?.observed),
-    ),
-    makeAssertion(
+    boundsAssertion("window-bounds-save", observed?.boundsSave?.normal, observed?.boundsSave?.saved),
+    boundsAssertion("window-bounds-restore", observed?.boundsRestore?.saved, observed?.boundsRestore?.observed),
+    boundsAssertion(
       "window-bounds-offscreen",
-      rectOf(observed?.boundsOffscreen?.expected),
-      rectOf(observed?.boundsOffscreen?.observed),
+      observed?.boundsOffscreen?.expected,
+      observed?.boundsOffscreen?.observed,
     ),
     ...menuAssertions(observed),
     ...fullscreenAssertions(observed),
