@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { createPackage } from "@electron/asar";
 import { flipFuses, getCurrentFuseWire, FuseV1Options, FuseVersion } from "@electron/fuses";
 import { buildFixtures } from "../../web-module/fixtures.mjs";
-import { evaluateReceipt, evaluateWindowReceipt, evaluateLifecycleReceipt, evaluateOpenReceipt, evaluateLaunchReceipt, validateReceipt } from "./assertions.mjs";
+import { evaluateReceipt, evaluateWindowReceipt, evaluateLifecycleReceipt, evaluateOpenReceipt, evaluateArgvReceipt, evaluateLaunchReceipt, validateReceipt } from "./assertions.mjs";
 import { createTracker, installProcessCleanup } from "./cleanup.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -41,6 +41,11 @@ export const PREFS_APPLY_RECEIPT = path.join(REPO_ROOT, ".local/phase27/prefs-ap
 export const PREFS_MALFORMED_RECEIPT = path.join(REPO_ROOT, ".local/phase27/prefs-malformed-receipt.json");
 export const PROFILE_OPEN = path.join(REPO_ROOT, ".local/phase28/profile-open");
 export const OPEN_RECEIPT = path.join(REPO_ROOT, ".local/phase28/open-receipt.json");
+export const PROFILE_ARGV_FILE = path.join(REPO_ROOT, ".local/phase28/profile-argv-file");
+export const PROFILE_ARGV_SPACE = path.join(REPO_ROOT, ".local/phase28/profile-argv-space");
+export const ARGV_DIR = path.join(REPO_ROOT, ".local/phase28/argv");
+export const ARGV_FILE_RECEIPT = path.join(REPO_ROOT, ".local/phase28/argv-file-receipt.json");
+export const ARGV_SPACE_RECEIPT = path.join(REPO_ROOT, ".local/phase28/argv-space-receipt.json");
 export const PROFILE_LAUNCH = path.join(REPO_ROOT, ".local/phase28/profile-launch");
 export const LAUNCH_READY = path.join(REPO_ROOT, ".local/phase28/launch-ready.json");
 export const LAUNCH_RECEIPT = path.join(REPO_ROOT, ".local/phase28/launch-receipt.json");
@@ -452,6 +457,58 @@ export async function runOpenSuite({ payloadDir = PAYLOAD_DIR, binary = null } =
 }
 
 
+/**
+ * Run only the hidden argv stage (OPEN-04). Two launches: a plain fixture and a
+ * fixture whose name contains a space, each passed as a single argv element.
+ * No window is shown.
+ */
+export async function runArgvSuite({ payloadDir = PAYLOAD_DIR, binary = null } = {}) {
+  const assembled = binary === null ? await assembleBundle({ payloadDir }) : null;
+  const target = binary ?? assembled.binary;
+  const fuseWire = await readFuseWire(target);
+  const fixtures = buildFixtures();
+
+  await fsp.rm(ARGV_DIR, { recursive: true, force: true });
+  await fsp.mkdir(ARGV_DIR, { recursive: true });
+  const plain = path.join(ARGV_DIR, "input.nes");
+  const spaced = path.join(ARGV_DIR, "my game.nes");
+  await fsp.copyFile(fixtures.nesInput, plain);
+  await fsp.copyFile(fixtures.nesInput, spaced);
+
+  const rows = [
+    { kind: "argv-file", base: PROFILE_ARGV_FILE, receipt: ARGV_FILE_RECEIPT, file: plain, expectedBasename: "input.nes" },
+    { kind: "argv-space", base: PROFILE_ARGV_SPACE, receipt: ARGV_SPACE_RECEIPT, file: spaced, expectedBasename: "my game.nes" },
+  ];
+  const receipts = [];
+  for (const row of rows) {
+    await fsp.rm(row.base, { recursive: true, force: true });
+    await fsp.rm(row.receipt, { force: true });
+    await runToCompletion({
+      binary: target,
+      stage: "argv",
+      base: row.base,
+      receiptPath: row.receipt,
+      fixture: row.file,
+      args: ["--gate", row.file],
+    });
+    const observed = readLaunchReceipt(row.receipt);
+    const receipt = evaluateArgvReceipt({
+      argv: observed.argv,
+      kind: row.kind,
+      expectedBasename: row.expectedBasename,
+      electron: observed.electron,
+      userData: observed.userData,
+      sessionData: observed.sessionData,
+    });
+    const validation = validateReceipt(receipt);
+    if (!validation.ok) throw new Error(`invalid ${row.kind} receipt: ${validation.errors.join("; ")}`);
+    fs.writeFileSync(row.receipt, `${JSON.stringify(receipt, null, 2)}\n`);
+    receipts.push(receipt);
+  }
+  if (tracker.size() !== 0) throw new Error("the gate tracker still owns a child after the argv runs");
+  return { receipts, fuseWire };
+}
+
 function parseSecondExit(result) {
   const match = result.stdout.match(/SECOND_INSTANCE_EXIT lock=(\w+) ready=(\w+) file=(\w+)/);
   if (!match) {
@@ -668,6 +725,12 @@ async function main() {
     process.exit(receipt.summary.fail > 0 ? 1 : 0);
     return;
   }
+  if (process.argv.includes("--argv-only")) {
+    const { receipts } = await runArgvSuite();
+    for (const receipt of receipts) printReceipt(receipt);
+    process.exit(receipts.some(receipt => receipt.summary.fail > 0) ? 1 : 0);
+    return;
+  }
   if (process.argv.includes("--launch-only")) {
     const { receipt } = await runLaunchSuite();
     printReceipt(receipt);
@@ -675,19 +738,23 @@ async function main() {
     return;
   }
   if (process.argv.includes("--all")) {
-    // Assemble once, then run the hidden lifecycle, open and launch stages
+    // Assemble once, then run the hidden lifecycle, open, argv and launch stages
     // before the window stage, whose one visible fullscreen transition stays last.
     const { binary } = await assembleBundle();
     const lifecycle = await runLifecycleSuite({ binary });
     const open = await runOpenSuite({ binary });
+    const argv = await runArgvSuite({ binary });
     const launch = await runLaunchSuite({ binary });
     const window = await runWindowSuite({ binary });
     printReceipt(lifecycle.receipt);
     printReceipt(open.receipt);
+    for (const receipt of argv.receipts) printReceipt(receipt);
     printReceipt(launch.receipt);
     printReceipt(window.receipt);
+    const argvFailed = argv.receipts.reduce((sum, receipt) => sum + receipt.summary.fail, 0);
     const failed = lifecycle.receipt.summary.fail +
       open.receipt.summary.fail +
+      argvFailed +
       launch.receipt.summary.fail +
       window.receipt.summary.fail;
     process.exit(failed > 0 ? 1 : 0);

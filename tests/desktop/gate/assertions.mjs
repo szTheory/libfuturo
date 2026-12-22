@@ -976,6 +976,54 @@ export function evaluateLaunchReceipt({
 }
 
 /**
+ * Evaluate the hidden argv receipt (OPEN-04): the production parser opens a
+ * command-line file, the --gate switch is filtered, and a path containing a
+ * space stays one argv element.
+ */
+export function evaluateArgvReceipt({
+  argv,
+  kind = "argv-file",
+  expectedBasename = "input.nes",
+  electron = null,
+  userData = null,
+  sessionData = null,
+} = {}) {
+  const observed = argv ?? {};
+  const assertions = [
+    makeAssertion(
+      kind,
+      {
+        defaultApp: false,
+        gateFiltered: true,
+        basename: expectedBasename,
+        title: "LibFuturo NES Player",
+        windowCount: 1,
+        origin: "app://libfuturo",
+      },
+      {
+        defaultApp: observed.defaultApp ?? null,
+        gateFiltered: observed.gateFiltered ?? null,
+        basename: observed.parsedBasename ?? null,
+        title: observed.title ?? null,
+        windowCount: observed.windowCount ?? null,
+        origin: observed.origin ?? null,
+      },
+    ),
+  ];
+
+  return {
+    schemaVersion: 1,
+    stage: "argv",
+    electron,
+    userData,
+    sessionData,
+    argv: observed,
+    assertions,
+    summary: summarize(assertions),
+  };
+}
+
+/**
  * Evaluate the hidden lifecycle receipt (WIN-07): the About options and the
  * built appMenu about item, the one notices window opened from the real footer
  * click, its sandbox and document facts, and the un-intercepted control.
