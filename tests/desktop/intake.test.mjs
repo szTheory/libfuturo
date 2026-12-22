@@ -492,6 +492,21 @@ test("openGameDialog changes nothing when the dialog is canceled", async () => {
   assert.deepEqual(opened, []);
 });
 
+test("openGameDialog ignores a malformed file path", async () => {
+  const opened = [];
+  for (const filePaths of [[42], [""], [null]]) {
+    const result = await openGameDialog({
+      win: {},
+      showOpenDialog: async () => ({ canceled: false, filePaths }),
+      openPath: async filePath => {
+        opened.push(filePath);
+      },
+    });
+    assert.deepEqual(result, { opened: false }, `filePaths ${JSON.stringify(filePaths)}`);
+  }
+  assert.deepEqual(opened, []);
+});
+
 test("openGameDialog opens a chosen path exactly once", async () => {
   const opened = [];
   const result = await openGameDialog({

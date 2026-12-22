@@ -198,7 +198,11 @@ async function openGameDialog({ win, showOpenDialog, openPath } = {}) {
   if (!result || result.canceled || !Array.isArray(result.filePaths) || result.filePaths.length === 0) {
     return { opened: false };
   }
-  await openPath(result.filePaths[0]);
+  // A malformed dialog result must not reach openPath: readGameFile would call
+  // path.basename on a non-string and throw, rejecting the menu click promise.
+  const chosen = result.filePaths[0];
+  if (typeof chosen !== "string" || chosen.length === 0) return { opened: false };
+  await openPath(chosen);
   return { opened: true };
 }
 
