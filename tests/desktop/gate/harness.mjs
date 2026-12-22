@@ -532,13 +532,18 @@ export async function runArgvSuite({ payloadDir = PAYLOAD_DIR, binary = null } =
 }
 
 function parseSecondExit(result) {
-  const match = result.stdout.match(/SECOND_INSTANCE_EXIT lock=(\w+) ready=(\w+) file=(\w+)/);
+  const match = result.stdout.match(/SECOND_INSTANCE_EXIT lock=(\w+) ready=(\w+) windows=(\d+) file=(\w+)/);
   if (!match) {
     throw new Error(
       `the second launch printed no marker (exit ${result.code}): ${result.stdout.trim()} ${result.stderr.trim()}`,
     );
   }
-  return { lock: match[1] === "true", ready: match[2] === "true", file: match[3] === "true" };
+  return {
+    lock: match[1] === "true",
+    ready: match[2] === "true",
+    windows: Number(match[3]),
+    file: match[4] === "true",
+  };
 }
 
 /**

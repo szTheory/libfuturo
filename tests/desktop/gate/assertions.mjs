@@ -1142,10 +1142,10 @@ export function evaluateLaunchReceipt({
     ),
     makeAssertion(
       "second-instance-no-window",
-      { windowCount: 1, allWindows: 1 },
+      { windows: 0, ready: false },
       {
-        windowCount: secondInstance.windowCount ?? null,
-        allWindows: secondInstance.allWindows ?? null,
+        windows: marker.windows ?? null,
+        ready: marker.ready ?? null,
       },
     ),
     makeAssertion(

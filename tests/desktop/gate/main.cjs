@@ -2651,11 +2651,15 @@ async function runLaunchStage() {
     defaultApp: process.defaultApp,
     cwd: process.cwd(),
   });
-  if (!acquireSingleInstance(app, { filePath: commandLinePath })) {
-    // The second process: no ready, no window, no receipt. The marker is the
-    // harness's proof that the lock failed and the file was parsed.
+  const locked = acquireSingleInstance(app, { filePath: commandLinePath });
+  if (!locked) {
+    // The second process: no ready, no window, no receipt. The marker records
+    // the observed lock result, readiness and window count of *this* process
+    // (not literals), so the harness measures the second process itself.
+    const readyNow = app.isReady();
+    const secondWindows = BrowserWindow.getAllWindows().length;
     process.stdout.write(
-      `SECOND_INSTANCE_EXIT lock=false ready=false file=${commandLinePath !== null}\n`,
+      `SECOND_INSTANCE_EXIT lock=${locked} ready=${readyNow} windows=${secondWindows} file=${commandLinePath !== null}\n`,
     );
     app.quit();
     return;
@@ -2718,7 +2722,6 @@ async function runLaunchStage() {
   const deadline = Date.now() + 30000;
   while (second.events === 0 && Date.now() < deadline) await delay(100);
 
-  const windowCount = BrowserWindow.getAllWindows().length;
   writeReceipt({
     ...baseReceipt(),
     profilePaths: paths,
@@ -2740,8 +2743,6 @@ async function runLaunchStage() {
         forwardedBasename: second.forwardedBasename,
         source: second.source,
         focusCount: second.focusCount,
-        windowCount,
-        allWindows: windowCount,
       },
       finalTitle: win.getTitle(),
       fixture: {
