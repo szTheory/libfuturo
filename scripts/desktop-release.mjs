@@ -11,9 +11,9 @@
 // against each artifact's own receipt.
 
 /** The published version and tag. The namespace must stay desktop-v*. */
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 export const TAG = `desktop-v${VERSION}`;
-export const RELEASE_TITLE = "FuturoPlayer 0.1.0";
+export const RELEASE_TITLE = `FuturoPlayer ${VERSION}`;
 
 /** The browser release that must stay Latest after the desktop pre-release. */
 export const LATEST_BROWSER_TAG = "v0.7.0";

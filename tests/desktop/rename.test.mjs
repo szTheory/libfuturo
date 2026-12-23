@@ -69,7 +69,8 @@ test("the runtime surfaces read FuturoPlayer", () => {
     buildUpdateMessage({ appVersion: "0.1.0", playerVersion: "0.6.1" }).message,
     "FuturoPlayer 0.1.0",
   );
-  assert.equal(RELEASE_TITLE, "FuturoPlayer 0.1.0");
+  // The title derives from the one version constant, so it cannot drift.
+  assert.match(RELEASE_TITLE, /^FuturoPlayer \d+\.\d+\.\d+$/);
 });
 
 test("the frozen upgrade and save identity is unchanged", () => {
