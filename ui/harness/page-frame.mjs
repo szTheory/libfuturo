@@ -126,6 +126,9 @@ export function mountPage({
     "background:#0B0F13",
     "overflow:auto",
     "margin:0 auto",
+    // A fixed-width story must not shrink below the width it asserts. The
+    // section wrapper scrolls instead, so 390 and 1280 are the real layouts.
+    "flex:0 0 auto",
     `width:${width === "100%" ? "100%" : `${width}px`}`,
     `height:${height}`,
   ].join(";");

@@ -27,6 +27,11 @@ export default {
 
 const mountBoth = () => {
   const wrapper = document.createElement("div");
+  wrapper.setAttribute("role", "region");
+  wrapper.setAttribute("aria-label", "Player frames at phone and laptop widths");
+  // The wrapper scrolls when the two frames exceed the story width, so it must
+  // be reachable from the keyboard (axe scrollable-region-focusable).
+  wrapper.tabIndex = 0;
   wrapper.style.cssText = [
     "display:flex",
     "flex-wrap:wrap",
@@ -38,16 +43,22 @@ const mountBoth = () => {
     "overflow:auto",
     "background:#0B0F13",
   ].join(";");
-  wrapper.append(
-    mountPage({ width: 390, height: "844px" }).element,
-    mountPage({ width: 1280, height: "800px" }).element,
-  );
+  const phone = mountPage({ width: 390, height: "844px" });
+  const laptop = mountPage({ width: 1280, height: "800px" });
+  // A single page story centers its frame; the section stories align both
+  // frames to the left so the two widths read as one comparison.
+  for (const page of [phone, laptop]) page.element.style.margin = "0";
+  wrapper.append(phone.element, laptop.element);
   return wrapper;
 };
 
 const pages = async canvasElement => {
   const [phone, laptop] = harnessesFor(canvasElement);
   if (!phone || !laptop) throw new Error("this section story needs two page mounts");
+  // The frames keep the widths the story asserts; a shrunken frame would make
+  // the 1280 media query a lie.
+  expect(phone.iframe.getBoundingClientRect().width).toBe(390);
+  expect(laptop.iframe.getBoundingClientRect().width).toBe(1280);
   await Promise.all([phone.ready, laptop.ready]);
   return { phone, laptop };
 };
