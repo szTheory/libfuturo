@@ -241,7 +241,7 @@ const isShellVersionRealOrPlaceholder = value =>
   typeof value === "string" &&
   (value === SHELL_VERSION_PLACEHOLDER || /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(value));
 const NOTICES_URL = "app://libfuturo/NOTICE.md";
-const NOTICES_TITLE = "Licence Notices";
+const NOTICES_TITLE = "FuturoPlayer Licence Notices";
 const NOTICES_FIRST_LINE = "# LibFuturo browser player licence notices";
 const RELEASES_URL = "https://github.com/szTheory/libfuturo/releases?q=desktop-v&expanded=true";
 // The reject table, mirrored by the gate's own list. A validator change that
@@ -1272,7 +1272,7 @@ export function evaluateLifecycleReceipt({
         manifestVersion: PLAYER_VERSION,
         versionMatchesManifest: true,
         creditsHasPlayer: true,
-        applicationName: "LibFuturo Desktop",
+        applicationName: "FuturoPlayer",
         credits: `Bundled browser player ${PLAYER_VERSION}`,
         copyright: "Apache-2.0",
       },

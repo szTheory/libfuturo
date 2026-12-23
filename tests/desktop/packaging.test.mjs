@@ -90,7 +90,8 @@ test("a receipt built from relative inputs carries no absolute path", () => {
 
 test("the build config carries the frozen identity and layout", () => {
   assert.equal(BUILD.appId, "org.libfuturo.desktop");
-  assert.equal(BUILD.productName, "LibFuturo Desktop");
+  assert.equal(BUILD.productName, "FuturoPlayer");
+  assert.equal(BUILD.artifactName, "FuturoPlayer-${version}-${arch}.${ext}");
   assert.equal(PKG.version, "0.1.0");
   assert.equal(BUILD.directories.output, "desktop-dist");
   assert.equal(BUILD.directories.buildResources, "desktop-resources");
@@ -327,6 +328,8 @@ test("the Windows target is a single per-user NSIS x64 installer", () => {
 test("the Linux target is a single deb x64 with %F and a maintainer", () => {
   assert.deepEqual(BUILD.linux.target, [{ target: "deb", arch: ["x64"] }]);
   assert.equal(BUILD.linux.category, "Utility");
+  assert.equal(BUILD.linux.executableName, "futuroplayer");
+  assert.equal(BUILD.deb.packageName, "futuroplayer");
   assert.deepEqual(BUILD.linux.executableArgs, ["%F"]);
   assert.equal(typeof BUILD.linux.maintainer, "string");
   assert.ok(BUILD.linux.maintainer.length > 0);

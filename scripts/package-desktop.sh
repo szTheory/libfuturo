@@ -92,7 +92,7 @@ else
   OUTPUT_DIR="$ROOT_DIR/desktop-dist"
 fi
 readonly OUTPUT_DIR
-readonly APP_BUNDLE="$OUTPUT_DIR/mac-arm64/LibFuturo Desktop.app"
+readonly APP_BUNDLE="$OUTPUT_DIR/mac-arm64/FuturoPlayer.app"
 readonly RECEIPT="$OUTPUT_DIR/package-receipt.json"
 
 sha256_of() {

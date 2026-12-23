@@ -7,7 +7,7 @@
 // focuses the existing window instead of opening another.
 
 const NOTICES_URL = "app://libfuturo/NOTICE.md";
-const NOTICES_TITLE = "Licence Notices";
+const NOTICES_TITLE = "FuturoPlayer Licence Notices";
 
 /**
  * Build a notices opener. Each opener owns one window: `open()` constructs it

@@ -53,7 +53,7 @@ test("isAllowedReleaseUrl rejects scheme, host, credentials, port, sibling paths
 
 test("buildUpdateMessage names both versions and states the manual path", () => {
   const { message, detail } = buildUpdateMessage({ appVersion: "0.1.0", playerVersion: "0.6.1" });
-  assert.equal(message, "LibFuturo Desktop 0.1.0");
+  assert.equal(message, "FuturoPlayer 0.1.0");
   assert.match(detail, /Bundled browser player 0\.6\.1/);
   assert.match(detail, /Updates are manual/i);
   assert.match(detail, /download the new version and replace the app/i);

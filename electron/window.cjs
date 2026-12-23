@@ -214,7 +214,7 @@ function createMainWindow({
     minHeight: MIN_SIZE.height,
     show: false,
     backgroundColor: BACKGROUND_COLOR,
-    title: "LibFuturo Player",
+    title: "FuturoPlayer",
     webPreferences: {
       sandbox: true,
       contextIsolation: true,

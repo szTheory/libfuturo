@@ -109,7 +109,7 @@ function run() {
     profileBase = applyProfilePaths(app).base;
     // The display name drives the app-menu and About labels. It is set after the
     // frozen profile paths, so the storage identity never follows it.
-    app.setName("LibFuturo Desktop");
+    app.setName("FuturoPlayer");
   } catch (error) {
     return Promise.reject(error);
   }
@@ -362,7 +362,7 @@ function probeSingleInstance() {
 const isAppEntry = require.main === module || (!app.isPackaged && !module.parent);
 if (isAppEntry) {
   run().catch(error => {
-    process.stderr.write(`Unable to start LibFuturo Desktop: ${error?.message ?? error}\n`);
+    process.stderr.write(`Unable to start FuturoPlayer: ${error?.message ?? error}\n`);
     app.exit(1);
   });
 }
