@@ -105,7 +105,7 @@ export const Rail = {
     for (const page of [phone, laptop]) {
       expect(page.box(".rail").height).toBe(44);
       expect(page.text("#game-label")).toBe("Atari 7800");
-      expect(page.text("#rail-meta")).toBe("NTSC · SaveKey off");
+      expect(page.text("#rail-meta")).toBe("NTSC · SaveKey off · No controller");
       expect(page.document.querySelector("#file").accept).toBe(".nes,.a78,.bin");
       expectNoPageScroll(page);
       expectFits(page);

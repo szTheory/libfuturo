@@ -112,6 +112,9 @@ let recentsItems = [];
 let recentsSource = "browser";
 let recordPending = Promise.resolve();
 let pendingRecord = false;
+// Controller state is quiet: one line in the rail and one in the menu. The
+// keyboard and assistive-technology paths stay complete either way.
+let controllerConnected = false;
 
 const isLoaded = () => latest.state === "playing" || latest.state === "paused"
   || latest.state === "suspended";
@@ -195,11 +198,35 @@ function systemLabel() {
   return systemName === "nes" ? "NES" : "Atari 7800";
 }
 
+function controllerLabel() {
+  return controllerConnected ? "Controller" : "No controller";
+}
+
+// The rail meta stays quiet: the region and SaveKey for a 7800 game, then the
+// controller state. The controller state is shown for both systems.
 function railMetaText(update) {
-  const region = regionName === "pal" ? "PAL" : "NTSC";
-  const on = update.saveKey === "declared" || update.saveKey === "attached"
-    || update.saveDevice === "hsc";
-  return `${region} · SaveKey ${on ? "on" : "off"}`;
+  const parts = [];
+  if (systemName === "a78") {
+    parts.push(regionName === "pal" ? "PAL" : "NTSC");
+    const on = update.saveKey === "declared" || update.saveKey === "attached"
+      || update.saveDevice === "hsc";
+    parts.push(`SaveKey ${on ? "on" : "off"}`);
+  }
+  parts.push(controllerLabel());
+  return parts.join(" · ");
+}
+
+function updateRailMeta(update) {
+  const text = isLoaded() ? railMetaText(update) : "";
+  railMeta.hidden = !text;
+  if (railMeta.textContent !== text) railMeta.textContent = text;
+}
+
+function updateMenuController() {
+  const text = controllerConnected
+    ? "Controller connected. Start opens this menu."
+    : "No controller connected.";
+  if (menuController.textContent !== text) menuController.textContent = text;
 }
 
 // --- Recents -------------------------------------------------------------
@@ -595,9 +622,7 @@ function show(update) {
   if (highScoreNote.textContent !== highScoreText) highScoreNote.textContent = highScoreText;
 
   gameLabel.textContent = loaded ? systemLabel() : "";
-  const meta = loaded && a78 ? railMetaText(update) : "";
-  railMeta.hidden = !meta;
-  if (railMeta.textContent !== meta) railMeta.textContent = meta;
+  updateRailMeta(update);
 
   buttons.pause.disabled = !loaded;
   buttons.reset.disabled = !loaded;
@@ -659,6 +684,7 @@ function show(update) {
   document.title = TITLE;
   canvas.setAttribute("aria-label", loaded ? SCREEN_LABELS[systemName] : NEUTRAL_SCREEN_LABEL);
   menuControlsText.textContent = HELP[systemName];
+  updateMenuController();
   syncPrimary();
 }
 
@@ -690,6 +716,7 @@ function openMenu() {
   menuPaused = latest.state === "playing";
   if (menuPaused) player.pause();
   syncPrimary();
+  updateMenuController();
   menuResume.focus();
 }
 
@@ -1024,22 +1051,40 @@ try {
       first.focus();
     }
   });
-  // A controller Start opens the menu. The player owns the game buttons, so the
-  // page watches only the standard pad's Start and edge-triggers it.
+  // A controller is shown quietly and its Start opens the menu; B closes it.
+  // The player owns the game buttons, so the page watches only the standard
+  // pad's Start and B and edge-triggers them. The keyboard path is untouched.
   let startHeld = false;
-  setInterval(() => {
-    let pressed = false;
+  let backHeld = false;
+  const readPads = () => {
     try {
-      const pads = navigator.getGamepads?.() ?? [];
-      const pad = [...pads].find(entry =>
-        entry && entry.connected !== false && entry.mapping === "standard");
-      pressed = Boolean(pad?.buttons?.[9]?.pressed);
+      return navigator.getGamepads?.() ?? [];
     } catch {
-      pressed = false;
+      return [];
     }
-    if (pressed && !startHeld && isLoaded() && !menuOpen) openMenu();
-    startHeld = pressed;
-  }, 120);
+  };
+  const standardPad = pads => Array.from(pads).find(entry =>
+    entry && entry.connected !== false && entry.mapping === "standard") ?? null;
+  const anyPad = pads => Array.from(pads).some(entry =>
+    entry && entry.connected !== false);
+  const syncController = () => {
+    const pads = readPads();
+    const connected = anyPad(pads);
+    if (connected !== controllerConnected) {
+      controllerConnected = connected;
+      updateMenuController();
+      if (isLoaded()) updateRailMeta(latest);
+    }
+    const pad = standardPad(pads);
+    const start = Boolean(pad?.buttons?.[9]?.pressed);
+    const back = Boolean(pad?.buttons?.[1]?.pressed);
+    if (start && !startHeld && isLoaded() && !menuOpen) openMenu();
+    if (back && !backHeld && menuOpen) closeMenu({ resume: true });
+    startHeld = start;
+    backHeld = back;
+  };
+  syncController();
+  setInterval(syncController, 120);
   window.addEventListener("resize", sizeScreen);
   if (globalThis.ResizeObserver) {
     const observer = new ResizeObserver(() => sizeScreen());

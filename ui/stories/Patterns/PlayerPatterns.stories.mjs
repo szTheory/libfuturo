@@ -52,7 +52,7 @@ export const RailCluster = {
     expect(page.visible(".rail-symbol")).toBe(true);
     expect(page.text("#game-label")).toBe("Atari 7800");
     expect(page.visible("#rail-meta")).toBe(true);
-    expect(page.text("#rail-meta")).toBe("NTSC · SaveKey off");
+    expect(page.text("#rail-meta")).toBe("NTSC · SaveKey off · No controller");
     expect(page.text("#open")).toBe("Open…");
 
     const buttons = page.visibleElements(".rail-controls .button");

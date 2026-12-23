@@ -38,6 +38,24 @@ const amberPrimaries = page => page
   .filter(element => page.document.defaultView.getComputedStyle(element).backgroundColor
     === "rgb(255, 207, 92)");
 
+// The page polls navigator.getGamepads; a story overrides it on the iframe's own
+// window so the real poll sees the mocked pad. A standard pad carries Start at
+// index 9 and B at index 1.
+const installGamepad = (page, pads) => {
+  Object.defineProperty(page.document.defaultView.navigator, "getGamepads", {
+    configurable: true,
+    value: () => pads,
+  });
+};
+const makePad = ({ start = false, back = false } = {}) => ({
+  connected: true,
+  mapping: "standard",
+  axes: [0, 0],
+  buttons: Array.from({ length: 17 }, (_, index) => ({
+    pressed: (index === 9 && start) || (index === 1 && back),
+  })),
+});
+
 // The loaded page is locked to the viewport; only the menu may exceed it.
 const expectNoPageScroll = page => {
   const root = page.document.documentElement;
@@ -92,7 +110,9 @@ export const GameLoaded = {
     expect(page.visible(".rail")).toBe(true);
     expect(page.box(".rail").height).toBe(44);
     expect(page.text("#game-label")).toBe("NES");
-    expect(page.document.querySelector("#rail-meta").hidden).toBe(true);
+    // The controller state is the quiet meta line for both systems.
+    expect(page.document.querySelector("#rail-meta").hidden).toBe(false);
+    expect(page.text("#rail-meta")).toBe("No controller");
     // The launcher leaves the layout; its status line stays for announcements.
     expect(page.document.querySelector(".launcher").classList.contains("is-hidden")).toBe(true);
     expect(page.visible(".save-line")).toBe(true);
@@ -347,6 +367,94 @@ export const Fullscreen = {
     await waitFor(() => page.document.fullscreenElement === null, {
       message: "fullscreen to exit",
     });
+  },
+};
+
+// A connected controller is shown quietly in the rail and the menu; the
+// keyboard path stays complete.
+export const ControllerConnected = {
+  tags: ["job:connect-a-controller"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    installGamepad(page, [makePad()]);
+    await page.selectFile("pad.nes", makeCartridge({ system: "nes", salt: 201 }));
+    await page.waitForPlaying();
+    await waitFor(() => page.text("#rail-meta") === "Controller", {
+      message: "the rail to show the controller",
+    });
+
+    page.document.querySelector("#pause").click();
+    await waitMenu(page, true);
+    expect(page.text("#menu-controller"))
+      .toBe("Controller connected. Start opens this menu.");
+
+    // Escape still opens and closes the menu with a controller connected.
+    const win = page.document.defaultView;
+    win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
+    await waitMenu(page, false);
+    expect(page.document.activeElement).toBe(page.document.querySelector("#screen"));
+    win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
+    await waitMenu(page, true);
+    win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
+    await waitMenu(page, false);
+  },
+};
+
+// No controller: the rail and menu say so plainly, and the keyboard still opens
+// the menu.
+export const ControllerDisconnected = {
+  tags: ["job:connect-a-controller"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    installGamepad(page, []);
+    await page.selectFile("nopad.nes", makeCartridge({ system: "nes", salt: 202 }));
+    await page.waitForPlaying();
+    await waitFor(() => page.text("#rail-meta") === "No controller", {
+      message: "the rail to show no controller",
+    });
+
+    page.document.querySelector("#pause").click();
+    await waitMenu(page, true);
+    expect(page.text("#menu-controller")).toBe("No controller connected.");
+
+    const win = page.document.defaultView;
+    win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
+    await waitMenu(page, false);
+    expect(page.document.activeElement).toBe(page.document.querySelector("#screen"));
+  },
+};
+
+// Controller Start opens the menu; B closes it; Escape still works.
+export const ControllerStartOpensMenu = {
+  tags: ["job:connect-a-controller", "job:pause-and-open-the-in-game-menu"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    const pad = makePad();
+    installGamepad(page, [pad]);
+    await page.selectFile("start.nes", makeCartridge({ system: "nes", salt: 203 }));
+    await page.waitForPlaying();
+
+    pad.buttons[9].pressed = true;
+    await waitMenu(page, true);
+    expect(page.document.activeElement).toBe(page.document.querySelector("#menu-resume"));
+    pad.buttons[9].pressed = false;
+
+    pad.buttons[1].pressed = true;
+    await waitMenu(page, false);
+    pad.buttons[1].pressed = false;
+    expect(page.document.activeElement).toBe(page.document.querySelector("#screen"));
+
+    const win = page.document.defaultView;
+    win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
+    await waitMenu(page, true);
+    win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
+    await waitMenu(page, false);
   },
 };
 
