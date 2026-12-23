@@ -71,6 +71,9 @@ function buildSmokeReceipt(observed = {}) {
   const assertions = [
     makeAssertion("packaged", true, observed.packaged === true),
     makeAssertion("origin", EXPECTED_ORIGIN, observed.origin ?? null),
+    // The wordmark is an SVG served through app://; a missing MIME type or a
+    // missing asset shows as a broken image while every other check passes.
+    makeAssertion("logo-loaded", true, observed.wordmarkLoaded === true),
     // Both frozen paths are compared against the literal directory names, not
     // the imported constants, so a rename cannot pass. Only booleans cross.
     makeAssertion(
@@ -393,8 +396,17 @@ async function evaluatePage(win) {
     } catch {}
 
     const saveText = document.querySelector("#save")?.textContent ?? "";
+    const wordmark = document.querySelector("img.rail-symbol") ?? document.querySelector("img.wordmark");
+    await new Promise(resolve => {
+      if (!wordmark || wordmark.complete) return resolve();
+      const done = () => resolve();
+      wordmark.addEventListener("load", done, { once: true });
+      wordmark.addEventListener("error", done, { once: true });
+      setTimeout(done, 1500);
+    });
     return {
       origin: location.origin,
+      wordmarkLoaded: Boolean(wordmark && wordmark.complete && wordmark.naturalWidth > 0),
       secureContext: isSecureContext === true,
       audioWorklet: typeof AudioWorklet,
       locks: typeof navigator.locks,
@@ -414,6 +426,7 @@ async function evaluatePage(win) {
   } catch {
     return {
       origin: null,
+      wordmarkLoaded: false,
       secureContext: false,
       audioWorklet: "undefined",
       locks: "undefined",
@@ -659,6 +672,7 @@ async function runSmoke(options = {}) {
       sessionDataMatches,
       sessionDataBasename,
       secureContext: page.secureContext,
+      wordmarkLoaded: page.wordmarkLoaded === true,
       audioWorklet: page.audioWorklet,
       locks: page.locks,
       workerReady,

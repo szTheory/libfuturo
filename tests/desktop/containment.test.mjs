@@ -146,6 +146,7 @@ test("typeFor maps the shipped extensions and defaults safely", () => {
   assert.equal(typeFor("x.mjs"), "text/javascript; charset=utf-8");
   assert.equal(typeFor("x.wasm"), "application/wasm");
   assert.equal(typeFor("x.json"), "application/json; charset=utf-8");
+  assert.equal(typeFor("x.svg"), "image/svg+xml");
   assert.equal(typeFor("x.html"), "text/html; charset=utf-8");
   assert.equal(typeFor("x.css"), "text/css; charset=utf-8");
   assert.equal(typeFor("x.md"), "text/markdown; charset=utf-8");

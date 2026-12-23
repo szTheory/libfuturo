@@ -27,6 +27,7 @@ const MIME_TYPES = new Map([
   [".css", "text/css; charset=utf-8"],
   [".wasm", "application/wasm"],
   [".json", "application/json; charset=utf-8"],
+  [".svg", "image/svg+xml"],
   [".md", "text/markdown; charset=utf-8"],
   [".txt", "text/plain; charset=utf-8"],
 ]);
