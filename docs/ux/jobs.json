@@ -1,11 +1,16 @@
 [
   {
     "slug": "open-and-play-a-game",
+    "title": "Open and play a game",
     "when": "I open FuturoPlayer and want to play a game from my own collection",
     "want": "pick a game file and be playing in seconds, with no setup wizard",
     "so": "I can start playing before the impulse passes",
     "who": "the player, at their desk, with a controller already in hand",
-    "screens": ["Topbar", "Game frame", "Status line"],
+    "screens": [
+      "Topbar",
+      "Game frame",
+      "Status line"
+    ],
     "edge_cases": [
       "The file is not a game this build supports",
       "The file is a PAL NES cartridge",
@@ -18,11 +23,15 @@
   },
   {
     "slug": "resume-a-recent-game",
+    "title": "Resume a recent game",
     "when": "I come back to FuturoPlayer after playing yesterday",
     "want": "see the game I started last and start it again with one action",
     "so": "I do not have to find the file again",
     "who": "the returning player, who keeps a small collection on this machine",
-    "screens": ["Topbar", "Game frame"],
+    "screens": [
+      "Topbar",
+      "Game frame"
+    ],
     "edge_cases": [
       "The game file moved or was deleted",
       "The recent entry points at a different regional release",
@@ -34,11 +43,16 @@
   },
   {
     "slug": "pause-and-open-the-in-game-menu",
+    "title": "Pause and open the in-game menu",
     "when": "I am mid-game and need to stop for a moment",
     "want": "pause and see the few controls that matter without leaving the game",
     "so": "I can answer the door and come back to the same frame",
     "who": "the player, controller in hand, mid-session",
-    "screens": ["In-game menu", "Game frame", "Status line"],
+    "screens": [
+      "In-game menu",
+      "Game frame",
+      "Status line"
+    ],
     "edge_cases": [
       "A controller button opens the menu",
       "The menu opens while sound is blocked",
@@ -51,11 +65,16 @@
   },
   {
     "slug": "save-and-restore-a-state",
+    "title": "Save and restore a state",
     "when": "I have to stop and I am not at a point the game itself saves",
     "want": "capture this moment and return to it later",
     "so": "I can stop without losing progress",
     "who": "the player, who cannot always reach the game's own save point",
-    "screens": ["In-game menu", "Panel", "Status line"],
+    "screens": [
+      "In-game menu",
+      "Panel",
+      "Status line"
+    ],
     "edge_cases": [
       "No save state exists yet",
       "The save state was captured by an older build",
@@ -68,11 +87,15 @@
   },
   {
     "slug": "connect-a-controller",
+    "title": "Connect a controller",
     "when": "I sit down with a controller",
     "want": "FuturoPlayer to use it without configuration",
     "so": "I play with the controller I already know",
     "who": "the player, who keeps a controller connected to the machine",
-    "screens": ["Topbar", "Status line"],
+    "screens": [
+      "Topbar",
+      "Status line"
+    ],
     "edge_cases": [
       "The controller connects mid-game",
       "Two controllers are connected",
@@ -85,11 +108,16 @@
   },
   {
     "slug": "fix-a-failed-load",
+    "title": "Fix a failed load",
     "when": "I choose a file and it does not start",
     "want": "know what went wrong and what to do next, in plain words",
     "so": "I can fix it without guessing",
     "who": "the player, who may not know why a file will not run",
-    "screens": ["Status line", "Empty state", "Game frame"],
+    "screens": [
+      "Status line",
+      "Empty state",
+      "Game frame"
+    ],
     "edge_cases": [
       "The cartridge type is not supported",
       "The file is not a game",
@@ -102,11 +130,15 @@
   },
   {
     "slug": "choose-region-or-savekey",
+    "title": "Choose region or SaveKey",
     "when": "I load an Atari 7800 game whose header does not say enough",
     "want": "choose the region or turn on SaveKey with the consequence explained first",
     "so": "the game runs at the right speed and its saves work",
     "who": "the player with Atari 7800 games, including headerless files",
-    "screens": ["Toolbar", "Status line"],
+    "screens": [
+      "Toolbar",
+      "Status line"
+    ],
     "edge_cases": [
       "The file has no region header",
       "The region choice would change the game's speed",
@@ -119,11 +151,15 @@
   },
   {
     "slug": "quit-without-losing-progress",
+    "title": "Quit without losing progress",
     "when": "I close the app or the tab",
     "want": "the game's own save to be stored and safe",
     "so": "my progress is there next time",
     "who": "the player, who closes the app without ceremony",
-    "screens": ["Panel", "Status line"],
+    "screens": [
+      "Panel",
+      "Status line"
+    ],
     "edge_cases": [
       "The page closes within a second of the game saving",
       "The browser clears its storage",
@@ -136,11 +172,15 @@
   },
   {
     "slug": "play-full-screen",
+    "title": "Play full screen",
     "when": "I want the picture to fill the display",
     "want": "go full screen and back without losing the game",
     "so": "I can play without the desktop in the way",
     "who": "the player, settled in for a longer session",
-    "screens": ["Toolbar", "Game frame"],
+    "screens": [
+      "Toolbar",
+      "Game frame"
+    ],
     "edge_cases": [
       "The browser refuses full screen",
       "The player presses Escape",
@@ -152,11 +192,15 @@
   },
   {
     "slug": "mute-or-turn-on-sound",
+    "title": "Mute or turn on sound",
     "when": "the game starts without sound or I need quiet",
     "want": "turn sound on with one action, or mute it",
     "so": "the game sounds right or stays silent as I choose",
     "who": "the player, in a room with other people or headphones",
-    "screens": ["Toolbar", "Status line"],
+    "screens": [
+      "Toolbar",
+      "Status line"
+    ],
     "edge_cases": [
       "The browser blocked sound until a click",
       "Sound was blocked and the game is already playing",
@@ -168,11 +212,15 @@
   },
   {
     "slug": "import-or-export-a-game-save",
+    "title": "Import or export a game save",
     "when": "I want to move a game save between machines or keep a copy",
     "want": "export the save file and import it back safely",
     "so": "my progress is not trapped in one browser",
     "who": "the player, moving between machines or keeping a backup",
-    "screens": ["Panel", "Status line"],
+    "screens": [
+      "Panel",
+      "Status line"
+    ],
     "edge_cases": [
       "The imported file is the wrong size",
       "The imported file is already the current save",

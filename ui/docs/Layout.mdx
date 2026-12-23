@@ -1,0 +1,51 @@
+{/* Generated from docs/ux by ui/tools/render-language.mjs. Do not edit; run npm run docs. */}
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Docs/Layout" />
+
+# Layout
+
+The shared pieces. Use the named piece instead of rebuilding it: an agent
+rebuilds whatever it cannot find.
+
+## Topbar
+
+Names the page and holds the one primary action: choose a game file. It is the only place the file picker appears.
+
+**Small screen**: The primary action takes the first row at full width; the secondary controls share the next row.
+
+## Toolbar
+
+Holds the controls for the running game: pause, reset, mute, Sharp pixels, Full screen and the Atari 7800 console switches. A control appears only when the loaded machine can use it.
+
+**Small screen**: Controls wrap in clusters; no cluster is split across rows. Every target is at least 44 px.
+
+## Status line
+
+Says what the player is doing or what went wrong, in one sentence, and is announced politely.
+
+**Small screen**: Text wraps anywhere; the line never truncates a cause or a next action.
+
+## Game frame
+
+The picture, fitted at a whole multiple, with the focus ring drawn on the frame rather than the canvas.
+
+**Small screen**: The frame keeps at least a 242 px height and never forces horizontal scrolling; the picture scales down to fit.
+
+## Panel
+
+The save area below the picture: what the save is doing, export, import, delete and earlier copies.
+
+**Small screen**: The panel stacks; the save sentence comes first and the buttons wrap beneath it.
+
+## In-game menu
+
+The controls available during play, opened from the game frame or a controller button: pause, save state, restore state and return to the launcher.
+
+**Small screen**: A full-width sheet; the game picture stays visible behind it or is restored on close.
+
+## Empty state
+
+What the page says before a game is loaded: what to do, with the file picker as the next action.
+
+**Small screen**: The sentence and the primary action fit without scrolling at 320 px.

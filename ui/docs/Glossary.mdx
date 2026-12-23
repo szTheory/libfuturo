@@ -1,0 +1,61 @@
+{/* Generated from docs/ux by ui/tools/render-language.mjs. Do not edit; run npm run docs. */}
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Docs/Glossary" />
+
+# Glossary
+
+Which word to use, and which word to avoid. Terms borrowed from Playstead say so;
+where FuturoPlayer differs, the divergence is recorded rather than hidden.
+
+| Term | Definition | Avoid | In code | Decided |
+|---|---|---|---|---|
+| **Game** | One release of a title, as a single file FuturoPlayer can load. Two regional releases of the same title are two games. | `ROM`, `software` | `the File or byte array passed to player.load(); system names the machine, not the game` | Yes |
+| **Game file** | The file the player chooses: a .nes, .a78 or headerless .bin. The page never shows its name or path. | `ROM`, `binary` | `File; importSizeMatches checks a save's extent` | Yes |
+| **Game save** | Progress saved by the game itself, including a battery save or SaveKey. FuturoPlayer keeps one game save per game. | `savegame`, `save slot`, `battery file` | `the save store in saves.mjs; saveState is fresh, restored or none` | Yes |
+| **Save state** | A captured moment of a running game that can be restored later. It is not the game's own save. | `snapshot`, `savestate` | `not implemented yet; the Phase 43 spike decides the name` | Open |
+| **Recently played** | Games ordered by when the player last started them. It describes activity, not a separate kind of save. | `last played`, `play history` | `not implemented yet; the shell owns the recent paths (Phase 42)` | Open |
+| **In-game menu** | The controls available during play for pausing, saving a state and returning to the launcher. | `pause menu`, `overlay` | `not implemented yet; the page owns it (Phase 42)` | Open |
+| **Launcher** | The part of FuturoPlayer used before play: choose a game, see recently played games, manage saves and start playing. The whole page is the launcher. | `frontend`, `dashboard` | `the examples/browser-player page; libfuturo-player.mjs owns playback` | Yes |
+| **Player** | The person playing. FuturoPlayer is the product, not the person, so the two are never the same noun in copy. | `client`, `customer` | `player in code is the playback object, not the person; rename copy before code if this collides` | Yes |
+| **Core** | The emulation library inside FuturoPlayer that runs a game. The player ships a core for each system. | `engine`, `plugin` | `libfuturo-nes.wasm and libfuturo-a7800.wasm; the manifest pins each identity` | Yes |
+| **Controller** | A standard game controller connected to the machine. The first one connected works alongside the keyboard. | `gamepad`, `joypad` | `the gamepad API in libfuturo-player.mjs` | Yes |
+| **Region** | The television standard a game was made for: NTSC or PAL. The wrong region runs at the wrong speed and can corrupt a game save. | `territory`, `locale` | `region is ntsc or pal; regionSource is header, selected or prompt` | Yes |
+| **SaveKey** | An Atari 7800 device that stores high scores and some game progress. A cartridge can declare it; the player can attach it for a game that saves without declaring it. | `high-score cartridge` | `saveKey is declared, attached or off; saveDevice is savekey, hsc or null` | Yes |
+| **Progress** | What the player has done in a game and wants to keep: a game save or a save state. Storage is best effort, so only the last moment can be lost. | `save data`, `data loss` | `no single field; the save store and future states carry it` | Yes |
+| **Full screen** | The picture filling the display, with the browser's chrome hidden. The page calls the action Full screen. | `theater mode` | `requestFullscreen() on the game frame` | Yes |
+| **Sharp pixels** | A picture mode with no blending between game pixels. TV shape is the default; Sharp pixels is about 17% wider. | `pixel perfect`, `nearest neighbour` | `setSharpPixels(boolean); aria-pressed on the toolbar button` | Yes |
+
+### Game file
+
+**Divergence**: Playstead calls the same thing a Game because it owns a library. FuturoPlayer has no library, so the file is the player's unit of choice and is named plainly.
+
+### Save state
+
+**Divergence**: Borrowed from Playstead. FuturoPlayer has no Save Manager or numbered places; one state per game is the working assumption until Phase 43.
+
+**Open**: Whether the browser build can capture and restore a state across the worker boundary; Phase 43 proves or drops it.
+
+### Recently played
+
+**Divergence**: Borrowed from Playstead, but FuturoPlayer keeps no account or library, so recency is local to this machine and this browser profile.
+
+**Open**: How many games to show, and what happens when the file has moved.
+
+### In-game menu
+
+**Divergence**: Borrowed from Playstead. Playstead's menu also changes controls and returns to a library; FuturoPlayer's returns to the launcher and has no library.
+
+**Open**: Whether the menu is a panel, a sheet or a full-screen pause surface; the Phase 41 design decides.
+
+### Launcher
+
+**Divergence**: Playstead's launcher is one part of a larger Player experience with a library. FuturoPlayer is only a launcher plus playback, so the word covers the whole surface.
+
+### Player
+
+**Divergence**: Playstead uses Player for the experience and player for the person. FuturoPlayer is the product name, so product copy says FuturoPlayer and the person stays the player.
+
+### Core
+
+**Divergence**: Playstead treats the emulator as an integration choice. FuturoPlayer ships trusted cores in-process and says so.

@@ -7,7 +7,9 @@
   "license": "Apache-2.0",
   "scripts": {
     "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build",
+    "docs": "node tools/render-language.mjs",
+    "docs:check": "node tools/render-language.mjs --check",
+    "build-storybook": "node tools/render-language.mjs && storybook build",
     "test": "node --test tests/*.test.mjs",
     "test:stories": "vitest run"
   },
