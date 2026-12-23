@@ -10,12 +10,12 @@
   },
   {
     "term": "Game file",
-    "definition": "The file the player chooses: a .nes, .a78 or headerless .bin. The page never shows its name or path.",
+    "definition": "The file the player chooses: a .nes, .a78 or headerless .bin. The home lists the file's display name; its path never reaches the page.",
     "avoid": ["ROM", "binary"],
-    "code_name": "File; importSizeMatches checks a save's extent",
+    "code_name": "File; a home entry carries a display name and an opaque id",
     "decided": true,
     "open": null,
-    "divergence": "Playstead calls the same thing a Game because it owns a library. FuturoPlayer has no library, so the file is the player's unit of choice and is named plainly."
+    "divergence": "Playstead calls the same thing a Game because it owns a library. FuturoPlayer has no library, so the home lists file names by folder and never a path."
   },
   {
     "term": "Game save",
@@ -39,10 +39,10 @@
     "term": "Recently played",
     "definition": "Games ordered by when the player last started them. It describes activity, not a separate kind of save.",
     "avoid": ["last played", "play history"],
-    "code_name": "not implemented yet; the shell owns the recent paths (Phase 42)",
-    "decided": false,
-    "open": "How many games to show, and what happens when the file has moved.",
-    "divergence": "Borrowed from Playstead, but FuturoPlayer keeps no account or library, so recency is local to this machine and this browser profile."
+    "code_name": "electron/recents.cjs and recents.mjs; window.lfHome and the lf:recents events",
+    "decided": true,
+    "open": null,
+    "divergence": "Borrowed from Playstead. FuturoPlayer keeps five local entries with no account or library; a browser entry reopens the picker because a page cannot reopen a file it no longer holds."
   },
   {
     "term": "In-game menu",
@@ -133,5 +133,32 @@
     "decided": true,
     "open": null,
     "divergence": null
+  },
+  {
+    "term": "Folder",
+    "definition": "A folder the player added to the home. FuturoPlayer remembers the folder, lists its games and never shows its path.",
+    "avoid": ["directory", "root"],
+    "code_name": "the roots store in electron/home.cjs; window.lfHome.roots",
+    "decided": true,
+    "open": null,
+    "divergence": "Playstead scans a library and calls these library folders. FuturoPlayer remembers only the folders the player adds and keeps no library index."
+  },
+  {
+    "term": "Home",
+    "definition": "The default surface before a game: remembered folders, the games in the selected folder, recently played games and the input status.",
+    "avoid": ["dashboard", "start screen"],
+    "code_name": "examples/browser-player/home.mjs and window.lfHome",
+    "decided": true,
+    "open": null,
+    "divergence": "Playstead's home is a library. FuturoPlayer's home is a folder browser with no library management."
+  },
+  {
+    "term": "Unsupported file",
+    "definition": "A file the home lists but cannot play, because it is not a .nes or .a78 game or it is empty, too large or unreadable. It stays visible with its reason.",
+    "avoid": ["invalid file", "bad file"],
+    "code_name": "entry.supported is false and entry.reason names why",
+    "decided": true,
+    "open": null,
+    "divergence": "Playstead hides files it cannot use. FuturoPlayer shows them so the folder matches what the player sees on disk, but it never opens them."
   }
 ]

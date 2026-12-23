@@ -264,5 +264,6 @@ surface, and it is a frame, not a card.
 - Don't add shadows, gradients, glass or neon.
 - Don't animate for decoration; respect reduced motion and keep transitions
   under 150 ms.
-- Don't call FuturoPlayer an emulator, and don't show a file's name or path.
+- Don't call FuturoPlayer an emulator. The home may show a game's display name;
+  a file's path never reaches the page.
 - Don't add a second primary action to a region.

@@ -50,8 +50,8 @@ service of starting or continuing a game.
   checks for updates and points at the release page.
 - A controller, a keyboard, or both. The first standard controller works
   alongside the keyboard with no setup.
-- Local game files chosen through the system file picker; the page never shows
-  a file's name or path.
+- Local game files chosen through the system file picker or a remembered folder;
+  the home lists a game's display name, and a file's path never reaches the page.
 - Short sessions, often paused and resumed; full screen is the normal way to
   play.
 - Game saves are best effort in the browser's storage; the shell flushes them

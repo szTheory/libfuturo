@@ -14,6 +14,9 @@ stories, and the signal that says the job is done well.
 | Job | Status | Screens |
 |---|---|---|
 | Open and play a game | Not yet storied | Topbar, Game frame, Status line |
+| Browse and open a game | Storied | Home, Folder list, Game list, Status strip |
+| Add a folder | Storied | Home, Folder list |
+| Use a controller in the home | Storied | Home, Folder list, Game list, Status strip |
 | Resume a recent game | Not yet storied | Topbar, Game frame |
 | Pause and open the in-game menu | Not yet storied | In-game menu, Game frame, Status line |
 | Save and restore a state | Storied | In-game menu, Panel, Status line |
@@ -46,6 +49,72 @@ stories, and the signal that says the job is done well.
 **Success signal**: From opening the app to a running game in under ten seconds, with no dialogs..
 
 **Status**: Not yet storied.
+
+## Browse and open a game
+
+**When** I have a few folders of games and want to see what is there,
+**I want to** browse a remembered folder and open a game without a file dialog,
+**so I can** start playing with the controller already in my hand.
+
+**Who**: the player, with a small collection in a few folders.
+
+**Screens**: Home, Folder list, Game list, Status strip.
+
+**Edge cases**
+
+- The folder has no games
+- The folder has files that are not games
+- The folder has more files than the list can show
+- The file moved or changed since the list was built
+- The player uses the keyboard or a controller
+
+**Success signal**: From the home to a running game with no file dialog..
+
+**Status**: Storied.
+
+## Add a folder
+
+**When** my games live in a folder FuturoPlayer does not know about,
+**I want to** add the folder once and see its games on the home,
+**so I can** I do not have to find the file again every time.
+
+**Who**: the player, setting up a small collection.
+
+**Screens**: Home, Folder list.
+
+**Edge cases**
+
+- The folder is already added
+- The folder moved or is missing
+- The folder is not a folder
+- The browser cannot browse folders
+- The player cancels the folder dialog
+
+**Success signal**: One action adds the folder and its games appear on the home..
+
+**Status**: Storied.
+
+## Use a controller in the home
+
+**When** I sit down with a controller and the home is open,
+**I want to** move through folders and games and open one without touching the keyboard,
+**so I can** stay on the couch and start playing.
+
+**Who**: the player, controller in hand, before a game.
+
+**Screens**: Home, Folder list, Game list, Status strip.
+
+**Edge cases**
+
+- The controller connects while the home is open
+- The controller disconnects
+- Two controllers are connected
+- The player uses the d-pad or the left stick
+- The player uses the keyboard and controller together
+
+**Success signal**: The d-pad reaches every folder and game, and A opens the focused one..
+
+**Status**: Storied.
 
 ## Resume a recent game
 
