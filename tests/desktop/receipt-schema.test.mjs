@@ -113,14 +113,14 @@ test("about-menu accepts the placeholder or a real shell version but not a malfo
       options: {
         applicationName: "FuturoPlayer",
         applicationVersion,
-        version: "0.6.1",
-        credits: "Bundled browser player 0.6.1",
+        version: "0.7.0",
+        credits: "Bundled browser player 0.7.0",
         copyright: "Apache-2.0",
       },
       appVersion: applicationVersion,
       menuAbout: { role: "about", accelerator: null },
       showAboutPanel: "function",
-      manifestVersion: "0.6.1",
+      manifestVersion: "0.7.0",
     },
   });
   const statusOf = version => evaluateLifecycleReceipt({ lifecycle: lifecycleFor(version) })

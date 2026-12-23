@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Assemble a fused scratch Electron bundle around the staged v0.6.1 payload,
+// Assemble a fused scratch Electron bundle around the staged v0.7.0 payload,
 // run the gate entry, and turn the observed values into a pass/fail record.
 //
 //   node tests/desktop/gate/harness.mjs

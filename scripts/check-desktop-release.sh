@@ -279,7 +279,7 @@ cmd_version_change() {
 
   # Build 0.1.1 beside the release candidate. --app-version writes the identity
   # with the effective version, so the app cannot report 0.1.0 from a stale file
-  # (Pitfall 6). The payload stays 0.6.1.
+  # (Pitfall 6). The payload stays 0.7.0.
   scripts/package-desktop.sh --mac --dir --app-version 0.1.1 --output desktop-dist/version-change
   [[ -d "$VERSION_CHANGE_APP" ]] || die "the 0.1.1 --dir build is missing"
 

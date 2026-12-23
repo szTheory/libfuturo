@@ -109,7 +109,7 @@ games to show; whether the shell's View menu carries the page's toggles.
   wording.
 - `ui/` — the Storybook catalog and the language ratchet.
 - The browser player README records the real capabilities and limits of module
-  0.6.1.
+  0.7.0.
 
 There are no customer testimonials, usage figures or performance benchmarks on
 hand. Do not invent them.

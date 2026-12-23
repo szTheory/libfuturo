@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 "use strict";
 
-// Fullscreen spike app (macOS only). It loads the staged 0.6.1 payload from
+// Fullscreen spike app (macOS only). It loads the staged 0.7.0 payload from
 // app://libfuturo, installs the shell's constructed fullscreen stylesheet, makes
 // exactly one native fullscreen transition, captures picture-only evidence with
 // `screencapture`, proves Esc exits, and exits fullscreen before quitting.
