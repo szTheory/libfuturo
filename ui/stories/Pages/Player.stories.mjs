@@ -187,6 +187,101 @@ export const ReturnToLauncher = {
   },
 };
 
+// In the browser, a recent entry reopens the picker and the row says so.
+export const RecentsInBrowser = {
+  tags: ["job:resume-a-recent-game"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("recent.nes", makeCartridge({ system: "nes", salt: 211 }));
+    await page.waitForPlaying();
+    page.document.querySelector("#pause").click();
+    await waitMenu(page, true);
+    page.document.querySelector("#menu-launcher").click();
+    await waitFor(() => page.document.body.dataset.mode === "launcher", {
+      message: "the launcher to return",
+    });
+
+    await waitFor(() => page.document.querySelector("#recents").hidden === false, {
+      message: "the recents row",
+    });
+    expect(page.text("#recents-title")).toBe("Recently played");
+    expect(page.text(".recents-item")).toBe("recent");
+    expect(page.text("#recents-note"))
+      .toBe("In the browser, choose the file again to play a recent game.");
+
+    // Clicking a browser entry opens the file picker; spy on the input click so
+    // the assertion does not depend on a native dialog.
+    let opened = 0;
+    const input = page.document.querySelector("#file");
+    const original = input.click;
+    input.click = () => { opened += 1; };
+    try {
+      page.document.querySelector(".recents-item").click();
+    } finally {
+      input.click = original;
+    }
+    expect(opened).toBe(1);
+  },
+};
+
+// Reset reloads the same game from the menu and returns to the picture.
+export const Reset = {
+  tags: ["job:pause-and-open-the-in-game-menu"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("reset.nes", makeCartridge({ system: "nes", salt: 212 }));
+    await page.waitForPlaying();
+    await page.waitForPicture();
+    const before = page.counterRed();
+
+    page.document.querySelector("#pause").click();
+    await waitMenu(page, true);
+    page.document.querySelector("#menu-settings").open = true;
+    expect(page.visible("#reset")).toBe(true);
+    page.document.querySelector("#reset").click();
+
+    await waitMenu(page, false);
+    await waitFor(() => page.counterRed() !== before, {
+      message: "the picture to advance after reset",
+    });
+    expect(page.document.activeElement).toBe(page.document.querySelector("#screen"));
+    expect(page.visible(".rail")).toBe(true);
+    expect(page.document.querySelector("#status").textContent).toMatch(/^Playing/);
+  },
+};
+
+// Game settings and Controls open in the menu; Escape returns to the picture.
+export const SettingsAndControls = {
+  tags: ["job:pause-and-open-the-in-game-menu", "job:choose-region-or-savekey"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("settings.a78", makeCartridge({ system: "a78", salt: 213 }));
+    await page.waitForPlaying();
+    page.document.querySelector("#pause").click();
+    await waitMenu(page, true);
+
+    page.document.querySelector("#menu-settings").open = true;
+    expect(page.visible("#reset")).toBe(true);
+    expect(page.visible("#sharp")).toBe(true);
+    expect(page.visible("#region-group")).toBe(true);
+    expect(page.visible("#savekey-group")).toBe(true);
+
+    page.document.querySelector("#menu-controls").open = true;
+    expect(page.text("#menu-controls-text")).toContain("Arrows move.");
+
+    const win = page.document.defaultView;
+    win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
+    await waitMenu(page, false);
+    expect(page.document.activeElement).toBe(page.document.querySelector("#screen"));
+  },
+};
+
 // A refused cartridge names the reason and the next action in the frame, and
 // leaves the previous game's stored save intact.
 export const RefusedLoad = {

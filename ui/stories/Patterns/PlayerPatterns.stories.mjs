@@ -198,6 +198,85 @@ export const FullscreenChrome = {
   },
 };
 
+export const Recents = {
+  name: "Recently played",
+  tags: ["job:resume-a-recent-game"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("pattern-recent.nes", makeCartridge({ system: "nes", salt: 151 }));
+    await page.waitForPlaying();
+    page.document.querySelector("#pause").click();
+    await waitFor(
+      () => page.document.querySelector("#menu").classList.contains("is-open"),
+      { message: "the menu to open" },
+    );
+    page.document.querySelector("#menu-launcher").click();
+    await waitFor(() => page.document.body.dataset.mode === "launcher", {
+      message: "the launcher to return",
+    });
+    await waitFor(() => page.document.querySelector("#recents").hidden === false, {
+      message: "the recents row",
+    });
+
+    page.isolate("#recents");
+    expect(page.visible("#recents")).toBe(true);
+    expect(page.text("#recents-title")).toBe("Recently played");
+    expect(page.text(".recents-item")).toBe("pattern-recent");
+    expect(page.text("#recents-note"))
+      .toBe("In the browser, choose the file again to play a recent game.");
+    // The row is quiet: a recent entry is not a primary action.
+    expect(page.document.querySelector(".recents-item").classList.contains("primary")).toBe(false);
+    const overflow = page.horizontalOverflow();
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+  },
+};
+
+export const GameSettings = {
+  name: "Game settings",
+  tags: ["job:choose-region-or-savekey", "job:pause-and-open-the-in-game-menu"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("settings-pattern.a78", makeCartridge({ system: "a78", salt: 152 }));
+    await page.waitForPlaying();
+    await openMenu(page);
+    page.document.querySelector("#menu-settings").open = true;
+
+    page.isolate("#menu-settings");
+    expect(page.text("#menu-settings summary")).toBe("Game settings");
+    expect(page.visible("#sharp")).toBe(true);
+    expect(page.visible("#reset")).toBe(true);
+    expect(page.visible("#region-group")).toBe(true);
+    expect(page.visible("#savekey-group")).toBe(true);
+    expect(page.document.querySelector("#reset").getBoundingClientRect().height)
+      .toBeGreaterThanOrEqual(44);
+  },
+};
+
+export const ControlsHelp = {
+  name: "Controls",
+  tags: ["job:pause-and-open-the-in-game-menu", "job:connect-a-controller"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("controls-pattern.nes", makeCartridge({ system: "nes", salt: 153 }));
+    await page.waitForPlaying();
+    await openMenu(page);
+    page.document.querySelector("#menu-controls").open = true;
+
+    page.isolate("#menu-controls");
+    expect(page.text("#menu-controls summary")).toBe("Controls");
+    expect(page.text("#menu-controls-text")).toContain("Arrows move.");
+    expect(page.text("#menu-controls-text")).toContain("A standard game controller also works.");
+    expect(page.document.querySelector("#menu-controls summary").getBoundingClientRect().height)
+      .toBeGreaterThanOrEqual(44);
+  },
+};
+
 export const InGameMenu = {
   name: "In-game menu",
   tags: ["job:pause-and-open-the-in-game-menu", "job:save-and-restore-a-state"],
@@ -218,6 +297,7 @@ export const InGameMenu = {
     expect(page.text("#menu-controls summary")).toBe("Controls");
     expect(page.document.querySelector("#menu-launcher").textContent).toBe("Return to launcher");
     expect(page.text(".menu-note")).toBe("Save states are not available in this build.");
+    expect(page.text("#menu-controller")).toBe("No controller connected.");
 
     // Resume is the sheet's only amber row and it holds focus.
     expect(amberPrimaries(page)).toHaveLength(1);

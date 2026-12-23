@@ -937,10 +937,18 @@ try {
   });
   // Pause opens the in-game menu and freezes the picture behind it.
   buttons.pause.addEventListener("click", () => openMenu());
+  // Reset keeps the loaded layout. A NES reset is a power cycle (a reload), so
+  // it uses the reloading path that holds the rail and frame in place; a 7800
+  // reset is a console switch and the picture keeps running. The menu closes and
+  // focus returns to the picture.
   control(buttons.reset, () => {
     if (!player) return;
-    player.reset().catch(() => {});
     closeMenu({ resume: true });
+    if (systemName === "nes") void reloadWith(() => player.reset(), canvas);
+    else {
+      player.reset().catch(() => {});
+      canvas.focus();
+    }
   });
   control(buttons.mute, () => player.setMuted(!latest.muted));
   control(buttons.sound, () => player.resume());
