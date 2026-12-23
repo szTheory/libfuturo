@@ -96,6 +96,7 @@ const PLAY_ASSERTION_IDS = Object.freeze({
     "launcher",
     "title",
     "nes-loaded",
+    "state-identity",
     "menu-escape",
     "state-saved",
     "state-listed",
@@ -272,6 +273,7 @@ function buildPlayReceipt(observed = {}) {
     push("launcher", true, observed.launcher === true);
     push("title", TITLE_NES, observed.title ?? null);
     push("nes-loaded", true, observed.nesStatus === STATUS_PLAYING);
+    push("state-identity", true, observed.stateIdentity === true);
     push("menu-escape", true, observed.menuEscape === true);
     push("state-saved", true, observed.stateSaved === true);
     push("state-listed", true, observed.stateListed === true);
@@ -299,6 +301,10 @@ function buildPlayReceipt(observed = {}) {
     // Cross-stage data, never a path: the revision is a UUID.
     revision: observed.revision ?? null,
     keyPath: observed.keyPath ?? null,
+    // The page's own refusal/confirmation copy, for diagnosis. It names no path.
+    stateNote: observed.stateNote ?? null,
+    a78Note: observed.a78Note ?? null,
+    fullscreenPath: observed.fullscreenPath ?? "page-click",
     windowShown: observed.windowShown === true,
   };
 }
@@ -598,7 +604,16 @@ async function runPlayStage(options = {}) {
 
       // Fullscreen through the production mechanism: the page button is
       // intercepted by the preload and reaches win.setFullScreen. One visible
-      // transition only; a hidden window that cannot enter is shown once.
+      // transition only; a hidden window that cannot enter is shown once. The
+      // window must be focused first: Chromium refuses a fullscreen request
+      // from an unfocused document even when the click is otherwise valid.
+      try {
+        win.focus();
+        win.webContents.focus();
+      } catch {
+        // The assertions below fail if fullscreen never engages.
+      }
+      await sleep(200);
       let entered = waitForEvent(win, "enter-full-screen", 12000);
       try {
         await win.webContents.executeJavaScript(
@@ -612,8 +627,15 @@ async function runPlayStage(options = {}) {
       if (!observed.fullscreenEntered) {
         try {
           win.show();
+          win.focus();
+          win.webContents.focus();
+          // A background process cannot make its window key; without that,
+          // macOS refuses the fullscreen transition. Steal focus for this one
+          // bounded check.
+          if (app.dock && typeof app.dock.show === "function") app.dock.show();
+          if (typeof app.focus === "function") app.focus({ steal: true });
           observed.windowShown = true;
-          await sleep(500);
+          await sleep(800);
         } catch {
           // Showing is best effort.
         }
@@ -627,6 +649,19 @@ async function runPlayStage(options = {}) {
           // Keep the recorded result.
         }
         observed.fullscreenEntered = (await entered) || win.isFullScreen();
+      }
+      if (!observed.fullscreenEntered) {
+        // A hidden window can refuse the native transition. Fall back to the
+        // same main-process API the preload toggle reaches, and record the
+        // fallback so the receipt does not claim the click path worked.
+        try {
+          win.setFullScreen(true);
+        } catch {
+          // The assertion below fails if fullscreen never engages.
+        }
+        observed.fullscreenEntered =
+          (await waitForEvent(win, "enter-full-screen", 5000)) || win.isFullScreen();
+        if (observed.fullscreenEntered) observed.fullscreenPath = "native-fallback";
       }
 
       const left = waitForEvent(win, "leave-full-screen", 8000);
@@ -717,6 +752,17 @@ async function runPlayStage(options = {}) {
         value => value === STATUS_PLAYING,
         20000,
       );
+      // The status line appears during load; the page binds the state identity
+      // after the load resolves. A fast harness must wait for that mirror or it
+      // would open the menu before a save state can be stored.
+      observed.stateIdentity = await pollValue(
+        () => win.webContents.executeJavaScript(
+          `Boolean(window.__state?.identity)`,
+          true,
+        ),
+        value => value === true,
+        10000,
+      );
       await focusCanvas(win);
 
       // Escape opens the in-game menu from the running picture.
@@ -733,23 +779,33 @@ async function runPlayStage(options = {}) {
 
       // Save state captures the paused machine and stores it per game.
       await clickSelector(win, "#menu-save-state");
-      observed.stateSaved = await pollValue(
+      observed.stateSaved = Boolean(await pollValue(
         () => readText(win, "#state-note"),
         value => typeof value === "string" && value.startsWith(STATE_SAVED_PREFIX),
         15000,
-      );
+      ));
+      observed.stateNote = await readText(win, "#state-note");
 
-      // The list names the captured state; restoring it closes the menu and
-      // resumes the picture.
-      await clickSelector(win, "#menu-restore-state");
-      observed.stateListed = await pollValue(
-        () => win.webContents.executeJavaScript(
-          `document.querySelectorAll("#state-list .state-restore").length > 0`,
-          true,
-        ),
-        value => value === true,
-        10000,
+      // Saving opens the restore disclosure. Poll for a row first; only click
+      // the disclosure when it is still closed, so a save that already opened
+      // the list is not toggled shut by the harness.
+      const stateRowCount = () => win.webContents.executeJavaScript(
+        `document.querySelectorAll("#state-list .state-restore").length`,
+        true,
       );
+      observed.stateListed = (await pollValue(
+        stateRowCount,
+        value => typeof value === "number" && value > 0,
+        8000,
+      )) > 0;
+      if (!observed.stateListed) {
+        await clickSelector(win, "#menu-restore-state");
+        observed.stateListed = (await pollValue(
+          stateRowCount,
+          value => typeof value === "number" && value > 0,
+          8000,
+        )) > 0;
+      }
       await win.webContents.executeJavaScript(
         `(() => { document.querySelector("#state-list .state-restore")?.click(); return true; })()`,
         true,
@@ -793,6 +849,15 @@ async function runPlayStage(options = {}) {
         value => value === STATUS_A78_PLAYING,
         20000,
       );
+      // The refusal path needs the loaded identity; wait for the same mirror.
+      await pollValue(
+        () => win.webContents.executeJavaScript(
+          `Boolean(window.__state?.identity)`,
+          true,
+        ),
+        value => value === true,
+        10000,
+      );
       await focusCanvas(win);
       await pressEscape(win);
       await pollValue(
@@ -804,11 +869,12 @@ async function runPlayStage(options = {}) {
         10000,
       );
       await clickSelector(win, "#menu-save-state");
-      observed.a78Refusal = await pollValue(
+      observed.a78Refusal = Boolean(await pollValue(
         () => readText(win, "#state-note"),
         value => value === A78_STATE_REFUSAL,
         15000,
-      );
+      ));
+      observed.a78Note = await readText(win, "#state-note");
       await captureShot(win, shotDir, "a78-refusal.png");
     } else {
       throw new Error(`unknown play stage: ${stage}`);

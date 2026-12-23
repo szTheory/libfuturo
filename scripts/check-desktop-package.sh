@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Cheap local packaged check: verify and stage the pinned payload, build the
-# macOS app with --dir (no DMG, so the loop stays short), install it beside the
-# native player, smoke the installed copy, record the app-only artifact facts,
-# and prove the smoke's failure modes. Every launch is bounded and only this
+# Cheap local packaged check: verify and stage the payload, build the macOS app
+# with --dir (no DMG, so the loop stays short), install it beside the native
+# player, smoke the installed copy, record the app-only artifact facts, and
+# prove the smoke's failure modes. Every launch is bounded and only this
 # script's processes are ever killed.
+#
+#   scripts/check-desktop-package.sh [--payload <dir>]
+#
+# The default path packages the pinned archive. --payload packages a verified
+# local source build instead, for the dogfood app; it is refused in CI by
+# package-desktop.sh.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -19,6 +25,20 @@ readonly DEV_ELECTRON="$ROOT_DIR/node_modules/electron/dist/Electron.app/Content
 
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
 note() { printf '%s\n' "$1"; }
+
+PAYLOAD=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --payload)
+      [[ $# -ge 2 ]] || die "--payload needs a value"
+      PAYLOAD="$2"
+      shift 2
+      ;;
+    *)
+      die "unknown argument: $1"
+      ;;
+  esac
+done
 
 TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/lf-preflight.XXXXXX")"
 readonly TMP_ROOT
@@ -59,9 +79,13 @@ profile_mtime() {
 }
 
 # --- Positive path -----------------------------------------------------------
-scripts/verify-desktop-payload.sh
-scripts/stage-desktop-payload.sh --dest .local/desktop-stage/player
-node node_modules/electron-builder/cli.js --mac --dir
+# Use the one packaging entry point so the identity file is always written and
+# the pinned path stays the same. --payload swaps only the payload source.
+if [[ -n "$PAYLOAD" ]]; then
+  scripts/package-desktop.sh --mac --dir --payload "$PAYLOAD"
+else
+  scripts/package-desktop.sh --mac --dir
+fi
 [[ -d "$APP_BUNDLE" ]] || die "the --dir build did not produce the app bundle"
 
 scripts/install-desktop-app.sh --app "$APP_BUNDLE"

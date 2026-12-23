@@ -81,6 +81,7 @@ function playQolObservation(overrides = {}) {
     launcher: true,
     title: TITLE_NES,
     nesStatus: "Playing your NES game.",
+    stateIdentity: true,
     menuEscape: true,
     stateSaved: true,
     stateListed: true,
@@ -109,6 +110,7 @@ test("a passing play-qol observation yields the exact assertion set and validate
 test("a missing launcher, menu, save state or a78 refusal fails its assertion", () => {
   const rows = [
     ["launcher", { launcher: false }],
+    ["state-identity", { stateIdentity: false }],
     ["menu-escape", { menuEscape: false }],
     ["state-saved", { stateSaved: false }],
     ["state-restored", { stateRestored: false }],

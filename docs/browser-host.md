@@ -131,9 +131,11 @@ browser profile may be able to read site data. This route is qualified for
 orderly reload only. No promise is made about browser-crash or power-loss
 behavior, eviction, private-mode retention, backup, sync, migration,
 portability, another browser, or machine snapshots.
-Although the NTSC core descriptor advertises snapshot capability, this browser
-host exposes no machine-snapshot workflow; the PAL descriptor does not advertise
-that core capability.
+Although the NTSC core descriptor advertises snapshot capability, this
+qualification consumer exposes no machine-snapshot workflow; the shipped
+player's in-game menu does (see [The player page, recents and save
+states](#the-player-page-recents-and-save-states)). The PAL descriptor does not
+advertise that core capability.
 
 Chrome's [Headless mode](https://developer.chrome.com/docs/automation-and-testing/headless)
 runs without a visible browser window. The route uses the separately distributed
@@ -233,6 +235,51 @@ The frozen API 8 `host-saves` qualification route above is unchanged. It still
 runs the pinned Muhtari battery diagnostic with `muhtari-battery-v1` at 34,816
 bytes; the shipped player's store and rules do not alter that route.
 
+## The player page, recents and save states
+
+The shipped page opens on a launcher with the FuturoPlayer wordmark, a status
+line, one **Choose game file** action and a **Recently played** row. A file can
+also arrive by drag and drop, File > Open Game…, a `.nes` or `.a78` double-click
+in the desktop shell, or the command line. The page never displays the chosen
+file's path or bytes; it names the detected system.
+
+The desktop shell stores the last five games as a display name, a system and an
+opaque id under the frozen profile, and sends the page names and ids only.
+Opening a recent re-reads the file through the same intake; a missing or
+size-changed file is refused without naming its path. In the browser the
+fallback store is IndexedDB under the app origin and holds display names and
+systems only. A page cannot reopen a file it no longer has, so there the row is
+a reminder rather than a launcher.
+
+A standard game controller is detected quietly in the rail and the menu. Start
+opens the in-game menu and B closes it; the keyboard path is unchanged.
+
+The in-game menu opens from the rail Pause button, `Escape`, or a controller's
+Start. **Resume** returns to the picture. **Game settings** holds Sharp pixels,
+Reset, Select, difficulty, Region and SaveKey where they apply. **Controls**
+repeats the system's key map. **Return to launcher** tears the running game down
+(its final battery save is flushed) and restores the launcher.
+
+**Save state** captures the paused machine, stores it per game and confirms with
+the capture time. **Restore state** lists this game's states; a compatible row
+restores and closes the menu into the captured frame, while an incompatible row
+names the first mismatch (game, build, profile, extent, payload or digest) and
+leaves the menu open and the machine untouched. A game keeps at most five
+states; the oldest is dropped. A state is keyed by namespace, content hash,
+build, profile and configuration, so a state from another game or build is
+refused before the core is called. No state loads on its own, and a state never
+replaces the game's own battery save or its history.
+
+NES (Nesturbator 0.1.38) captures and restores a real state. Atari 7800
+(Muhtari 0.18.2) returns unsupported for snapshot size in the shipped play
+configurations, so the menu says "Save states aren't available for this game."
+and the game keeps running. State storage is IndexedDB under the app origin and
+is best effort: the browser can clear it, and the page does not request
+persistent storage.
+
+The frozen API 8 qualification consumer above is unchanged and still exposes no
+machine-snapshot workflow; this section describes the shipped player only.
+
 ## Shipped player and release folder
 
 The shipped player is one JavaScript interface for NES and Atari 7800. The page
@@ -243,9 +290,10 @@ system and keeps the export filename local to the download.
 to `build/browser-player/dist`. The folder is fixed `index.html`, fixed
 `boot.mjs` and a `manifest.json` that names every other asset with its SHA-256
 and the pinned core identities. `boot.mjs` fetches the manifest and dynamically
-imports the page, player, save rules and core modules it names, so a clean copy
-with digest-renamed files and a rewritten manifest runs unchanged. The page
-carries its own strict meta content security policy; it needs no npm, no
+imports the page, player, recents, save rules, save-state rules and core modules
+it names, so a clean copy with digest-renamed files and a rewritten manifest
+runs unchanged. The two FuturoPlayer ink-only SVGs ship as entry assets. The
+page carries its own strict meta content security policy; it needs no npm, no
 Emscripten and no special server headers. `NOTICE.md` and the Apache-2.0
 `LICENSE` ship in the folder, and the footer's Licence notices link resolves to
 `NOTICE.md`.
