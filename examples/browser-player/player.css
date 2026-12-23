@@ -415,6 +415,8 @@ canvas { display: block; flex: none; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* No native control chrome: a disabled button must keep the flat surface. */
+  appearance: none;
   height: var(--control);
   min-height: var(--control);
   padding: 0 12px;
@@ -440,7 +442,7 @@ canvas { display: block; flex: none; }
 .button.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .button.primary:hover:not(:disabled) { background: var(--accent-hover); }
 .button.danger { background: var(--danger); color: var(--accent-ink); font-weight: 600; }
-.button:disabled { color: var(--faint); cursor: default; }
+.button:disabled { background: transparent; color: var(--faint); cursor: default; }
 .button[hidden] { display: none; }
 
 .button.compact { padding: 0 10px; }
