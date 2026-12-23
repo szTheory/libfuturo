@@ -16,10 +16,10 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT_DIR
 cd "$ROOT_DIR"
 
-readonly VERSION="0.1.0"
+readonly VERSION="0.2.0"
 readonly TAG="desktop-v${VERSION}"
 readonly REPOSITORY="szTheory/libfuturo"
-readonly LATEST_BROWSER_TAG="v0.6.1"
+readonly LATEST_BROWSER_TAG="v0.7.0"
 readonly WORKFLOW="desktop.yml"
 readonly RELEASE_ROOT="$ROOT_DIR/.local/desktop-release"
 readonly NOTES="$RELEASE_ROOT/notes.md"

@@ -42,7 +42,7 @@ test("the tag namespace is desktop-v*", () => {
   assert.equal(TAG, "desktop-v0.1.0");
   assert.equal(VERSION, "0.1.0");
   assert.equal(RELEASE_TITLE, "FuturoPlayer 0.1.0");
-  assert.equal(LATEST_BROWSER_TAG, "v0.6.1");
+  assert.equal(LATEST_BROWSER_TAG, "v0.7.0");
 });
 
 test("the notes title and install step name FuturoPlayer", () => {

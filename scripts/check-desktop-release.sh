@@ -299,8 +299,8 @@ process.stdout.write(String(body.version));
     "$VERSION_CHANGE_APP/Contents/Resources/player-identity.json")"
   [[ "$identity_app" == "0.1.1" ]] \
     || die "player-identity.json appVersion says $identity_app, expected 0.1.1"
-  [[ "$module_version" == "0.6.1" ]] \
-    || die "player-identity.json moduleVersion says $module_version, expected 0.6.1"
+  [[ "$module_version" == "0.7.0" ]] \
+    || die "player-identity.json moduleVersion says $module_version, expected 0.7.0"
 
   # Install 0.1.1 over 0.1.0 and prove the save written by 0.1.0 is restored on
   # the same profile. The runner reads play-a.json from the receipt directory to
