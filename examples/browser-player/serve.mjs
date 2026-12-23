@@ -11,9 +11,14 @@ const ASSETS = new Map([
   ["/index.html", ["index.html", "text/html; charset=utf-8"]],
   ["/boot.mjs", ["boot.mjs", "text/javascript; charset=utf-8"]],
   ["/page.mjs", ["page.mjs", "text/javascript; charset=utf-8"]],
+  ["/recents.mjs", ["recents.mjs", "text/javascript; charset=utf-8"]],
+  ["/home.mjs", ["home.mjs", "text/javascript; charset=utf-8"]],
   ["/player.css", ["player.css", "text/css; charset=utf-8"]],
   ["/libfuturo-player.mjs", ["libfuturo-player.mjs", "text/javascript; charset=utf-8"]],
   ["/saves.mjs", ["saves.mjs", "text/javascript; charset=utf-8"]],
+  ["/states.mjs", ["states.mjs", "text/javascript; charset=utf-8"]],
+  ["/futuroplayer-logo-one-color-white.svg", ["futuroplayer-logo-one-color-white.svg", "image/svg+xml"]],
+  ["/futuroplayer-symbol-one-color-white.svg", ["futuroplayer-symbol-one-color-white.svg", "image/svg+xml"]],
   ["/audio-worklet.mjs", ["audio-worklet.mjs", "text/javascript; charset=utf-8"]],
   ["/core-protocol.mjs", ["core-protocol.mjs", "text/javascript; charset=utf-8"]],
   ["/pacing.mjs", ["pacing.mjs", "text/javascript; charset=utf-8"]],
@@ -38,6 +43,7 @@ const TYPES = new Map([
   [".json", "application/json; charset=utf-8"],
   [".md", "text/markdown; charset=utf-8"],
   [".txt", "text/plain; charset=utf-8"],
+  [".svg", "image/svg+xml"],
 ]);
 
 const SECURITY_HEADERS = {

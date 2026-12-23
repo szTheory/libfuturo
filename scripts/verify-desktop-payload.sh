@@ -172,7 +172,7 @@ NODE
 # browser-host edit must not turn the desktop pipeline red before the pin moves.
 if [[ "$ARCHIVE_ONLY" -eq 0 ]]; then
   readonly SHIPPED=(
-    libfuturo-player.mjs audio-worklet.mjs page.mjs index.html
+    libfuturo-player.mjs audio-worklet.mjs page.mjs index.html home.mjs
     core-worker.mjs core-protocol.mjs worker-host.mjs in-process-host.mjs
     pacing.mjs saves.mjs boot.mjs player.css
   )

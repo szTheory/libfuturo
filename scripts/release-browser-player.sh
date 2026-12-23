@@ -54,7 +54,7 @@ check_dist() {
   local name
   for name in \
     libfuturo-player.mjs audio-worklet.mjs page.mjs index.html \
-    core-worker.mjs core-protocol.mjs worker-host.mjs in-process-host.mjs \
+    home.mjs core-worker.mjs core-protocol.mjs worker-host.mjs in-process-host.mjs \
     pacing.mjs saves.mjs boot.mjs player.css; do
     if ! cmp -s "$ROOT_DIR/examples/browser-player/$name" "$DIST/$name"; then
       die "build/browser-player/dist is stale or missing ($name); run scripts/play-web.sh --build-only first"

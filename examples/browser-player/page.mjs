@@ -4,7 +4,7 @@
 // file's name or path. boot.mjs imports this module and calls start() with the
 // player module, the save-size check and the manifest names, so nothing is
 // imported statically.
-export function start({ createPlayer, createRecents, createStateStore, stateRules, importSizeMatches, files }) {
+export function start({ createPlayer, createRecents, createStateStore, createHome, stateRules, importSizeMatches, files }) {
 const find = selector => document.querySelector(selector);
 const input = find("#file");
 const status = find("#status");
@@ -21,6 +21,7 @@ const railMeta = find("#rail-meta");
 const recentsBox = find("#recents");
 const recentsList = find("#recents-list");
 const recentsNote = find("#recents-note");
+const homeRecentsEmpty = find("#home-recents-empty");
 const saveLine = find("#save");
 const saveOptionsButton = find("#save-options");
 const savePanel = find("#save-panel");
@@ -136,6 +137,13 @@ let stateStore = null;
 let stateIdentity = null;
 let stateItems = [];
 let stateListOpen = false;
+
+// The home surface is optional: a page built without the module keeps the
+// single file picker. It owns only names, opaque ids and enums; the page never
+// receives a path.
+const home = typeof createHome === "function"
+  ? createHome({ onOpenFile: file => { void openChosenFile(file); } })
+  : null;
 
 const isLoaded = () => latest.state === "playing" || latest.state === "paused"
   || latest.state === "suspended";
@@ -264,6 +272,10 @@ const recentName = item =>
 function renderRecents() {
   const visible = document.body.dataset.mode === "launcher" && recentsItems.length > 0;
   recentsBox.hidden = !visible;
+  // The home rail names the empty case once; a loaded page hides the rail.
+  if (homeRecentsEmpty) {
+    homeRecentsEmpty.hidden = visible || document.body.dataset.mode !== "launcher";
+  }
   if (!visible) {
     recentsList.replaceChildren();
     recentsNote.hidden = true;
@@ -752,7 +764,11 @@ function show(update) {
   deck.hidden = !loaded;
   launcher.classList.toggle("is-hidden", mode !== "launcher");
   if (modeChanged && loaded) sizeScreen();
-  if (modeChanged) renderRecents();
+  if (modeChanged) {
+    renderRecents();
+    // Returning to the home re-reads the remembered folders and listing.
+    if (mode === "launcher") void home?.refresh();
+  }
   // A successful first frame is the moment the game is really playable; the
   // system is known by then, so the browser store records the right machine.
   if (state === "playing" && pendingRecord) {
@@ -966,8 +982,9 @@ function returnToLauncher() {
   input.focus();
   pendingRecord = false;
   // The launcher is visible again: show the recents row once the last browser
-  // write has settled (a shell list is requested fresh).
+  // write has settled (a shell list is requested fresh), and refresh the home.
   void recordPending.then(() => loadRecents());
+  void home?.refresh();
 }
 
 function ensurePlayer() {
@@ -1020,6 +1037,23 @@ async function startLoad(file, options) {
     pendingRecord = false;
     // onState already shows the reason.
   }
+}
+
+// One load path for the file picker and the home's browser fallback. The
+// chosen file's name is kept only for the export download; it is never shown.
+async function openChosenFile(file) {
+  if (!file) return;
+  fileName = file.name;
+  historyKey = null;
+  closeMenu({ resume: false });
+  pending.hidden = true;
+  pending.replaceChildren();
+  // A headerless .bin asks for its region before any load.
+  if (file.name.split(".").pop().toLowerCase() === "bin") {
+    showRegionPrompt(file);
+    return;
+  }
+  await startLoad(file, {});
 }
 
 // A 7800 Select is momentary: the bit is held while the pointer or Space/Enter
@@ -1116,18 +1150,7 @@ try {
   input.addEventListener("change", async () => {
     const [file] = input.files;
     input.value = ""; // Choosing the same file again reloads it.
-    if (!file) return;
-    fileName = file.name;
-    historyKey = null;
-    closeMenu({ resume: false });
-    pending.hidden = true;
-    pending.replaceChildren();
-    // A headerless .bin asks for its region before any load.
-    if (file.name.split(".").pop().toLowerCase() === "bin") {
-      showRegionPrompt(file);
-      return;
-    }
-    await startLoad(file, {});
+    await openChosenFile(file);
   });
   importFile.addEventListener("change", async () => {
     const [file] = importFile.files;
@@ -1330,8 +1353,11 @@ try {
       controllerConnected = connected;
       updateMenuController();
       if (isLoaded()) updateRailMeta(latest);
+      home?.setControllerConnected(connected);
     }
     const pad = standardPad(pads);
+    // The home shares this one poll: d-pad moves, A opens, B goes up.
+    if (document.body.dataset.mode === "launcher") home?.handlePad(pad);
     const start = Boolean(pad?.buttons?.[9]?.pressed);
     const back = Boolean(pad?.buttons?.[1]?.pressed);
     if (start && !startHeld && isLoaded() && !menuOpen) openMenu();
@@ -1339,6 +1365,7 @@ try {
     startHeld = start;
     backHeld = back;
   };
+  home?.start();
   syncController();
   setInterval(syncController, 120);
   window.addEventListener("resize", sizeScreen);

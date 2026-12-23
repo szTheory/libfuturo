@@ -17,8 +17,8 @@ const SAVE_DATABASE = "libfuturo-saves";
 const RECENTS_DATABASE = "libfuturo-recents";
 const STATE_DATABASE = "libfuturo-states";
 const REQUIRED_ROLES = [
-  "entry", "page", "recents", "player", "saves", "states", "css", "audioWorklet", "core-protocol",
-  "pacing", "host", "worker", "worker-host", "a78-module", "a78-wasm",
+  "entry", "page", "recents", "home", "player", "saves", "states", "css", "audioWorklet",
+  "core-protocol", "pacing", "host", "worker", "worker-host", "a78-module", "a78-wasm",
   "nes-module", "nes-wasm", "notice",
 ];
 
@@ -252,6 +252,17 @@ export function mountPage({
         { selector: target, locator: selector },
         {},
       ]);
+      return true;
+    },
+    // A real Playwright Tab through the Vitest browser runner. The catalog has
+    // no runner, so a story can fall back to asserting the tab order itself.
+    // Focus the iframe only when the page has no focused control, so a story
+    // can start from a known control and prove the next stop.
+    async pressTab() {
+      const runner = globalThis.__vitest_browser_runner__;
+      if (!runner?.commands?.triggerCommand) return false;
+      if (!frameDocument || frameDocument.activeElement === frameDocument.body) iframe.focus();
+      await runner.commands.triggerCommand("__vitest_tab", [{}]);
       return true;
     },
     horizontalOverflow() {
