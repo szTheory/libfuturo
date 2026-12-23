@@ -89,6 +89,7 @@
           ]
         }
       ],
+      "icon": "desktop-resources/icons",
       "category": "Utility",
       "executableArgs": [
         "%F"

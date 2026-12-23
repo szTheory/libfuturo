@@ -182,6 +182,33 @@ test("the committed ICO carries a 256 px image, electron-builder's minimum", () 
   assert.equal(largest, 256);
 });
 
+// The Linux hicolor set: eight brand drawings, each a distinct file. The 16 and
+// 32 px entries are separate pixel-grid drawings from the brand book, so this
+// pins every digest rather than trusting a resampler.
+const LINUX_ICON_SET_SHA256 =
+  "fa9cb59fe9cb3a4f8ef512397dd02cbeb13afcbfa7adfcc9b5dfbaef9f342c34";
+const LINUX_ICON_SIZES = [16, 24, 32, 48, 64, 128, 256, 512];
+
+test("the Linux icon set carries every hicolor size at its own dimensions", () => {
+  const manifest = [];
+  for (const size of LINUX_ICON_SIZES) {
+    const file = path.join(REPO_ROOT, `desktop-resources/icons/${size}x${size}.png`);
+    const buffer = fs.readFileSync(file);
+    assert.deepEqual(readPngSize(buffer), { width: size, height: size }, `${size}x${size} is not ${size} px`);
+    manifest.push(createHash("sha256").update(buffer).digest("hex"));
+  }
+  manifest.sort();
+  assert.equal(
+    createHash("sha256").update(manifest.map(digest => `${digest}\n`).join("")).digest("hex"),
+    LINUX_ICON_SET_SHA256,
+  );
+});
+
+test("the build points Linux at the icon set", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
+  assert.equal(pkg.build.linux.icon, "desktop-resources/icons");
+});
+
 test("sha256File equals a direct createHash over the same bytes", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lf-archive-"));
   try {
