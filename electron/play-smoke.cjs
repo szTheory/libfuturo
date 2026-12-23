@@ -591,15 +591,6 @@ async function runPlayStage(options = {}) {
         value => value === SAVE_SAVED,
         25000,
       );
-      observed.revision = await pollValue(
-        () =>
-          win.webContents.executeJavaScript(
-            `document.querySelector("#history button[data-revision]")?.dataset.revision ?? null`,
-            true,
-          ),
-        value => typeof value === "string" && value.length > 0,
-        20000,
-      );
       observed.secondWriterText = String(observed.saveText ?? "").startsWith(SAVE_BUSY_PREFIX);
 
       // Fullscreen through the production mechanism: the page button is
@@ -689,6 +680,26 @@ async function runPlayStage(options = {}) {
         observed.fullscreenExited =
           (await waitForEvent(win, "leave-full-screen", 5000)) || !win.isFullScreen();
       }
+      // Freeze the game before recording the revision the later stages must
+      // still find. The fixture changes battery RAM every frame, so a running
+      // game writes a fresh revision every autosave interval and evicts a
+      // recorded history entry after HISTORY_DEPTH writes; the fullscreen
+      // transition is unbounded, so a revision recorded before it is a race.
+      await clickSelector(win, "#pause");
+      await pollValue(
+        () => readText(win, "#save"),
+        value => value === SAVE_SAVED,
+        10000,
+      );
+      observed.revision = await pollValue(
+        () =>
+          win.webContents.executeJavaScript(
+            `document.querySelector("#history button[data-revision]")?.dataset.revision ?? null`,
+            true,
+          ),
+        value => typeof value === "string" && value.length > 0,
+        10000,
+      );
     } else if (stage === "play-b" || stage === "play-version") {
       observed.fixturePresent = fs.existsSync(batteryPath);
       await intake.openPath(batteryPath);
@@ -696,6 +707,17 @@ async function runPlayStage(options = {}) {
         () => readText(win, "#save"),
         value => value === SAVE_RESTORED,
         25000,
+      );
+      // Freeze autosave before reading history: the running fixture rewrites
+      // the save every interval and would evict the recorded revision from the
+      // five-deep history between the restore and the assertion. The restored
+      // copy above is already captured; the pause flush may replace #save with
+      // "Saved", which is expected.
+      await clickSelector(win, "#pause");
+      await pollValue(
+        () => readText(win, "#save"),
+        value => value === SAVE_SAVED,
+        10000,
       );
       observed.historyPresent = await pollValue(
         () =>

@@ -2,12 +2,13 @@ include(FetchContent)
 
 # Two pins: the native package and the browser core. The browser pin moves with
 # the player; the native pin stays where the native package contract left it.
+# Keep the native pin as the column-0 default: tests/installed-consumer/
+# relocate-consumer.sh parses `^set(_nesturbator_commit "...")` for identity.
+set(_nesturbator_commit "2338608ab184f040620a30d17756f5e06a42d4e3")
+set(_nesturbator_expected_version "0.1.12")
 if(LIBFUTURO_BUILD_WEB AND LIBFUTURO_WEB_CORE STREQUAL "nesturbator")
   set(_nesturbator_commit "19556cf174d65aee0793b61d188b3ae3e6a25ba3")
   set(_nesturbator_expected_version "0.1.38")
-else()
-  set(_nesturbator_commit "2338608ab184f040620a30d17756f5e06a42d4e3")
-  set(_nesturbator_expected_version "0.1.12")
 endif()
 set(_nesturbator_repository "https://github.com/szTheory/nesturbator.git")
 
