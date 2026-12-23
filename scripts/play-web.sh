@@ -130,7 +130,7 @@ docker run --rm --init --name "$CONTAINER" \
       /work/player/index.html /work/player/boot.mjs /work/player/page.mjs \
       /work/player/recents.mjs \
       /work/player/player.css /work/player/libfuturo-player.mjs \
-      /work/player/saves.mjs /work/player/audio-worklet.mjs \
+      /work/player/saves.mjs /work/player/states.mjs /work/player/audio-worklet.mjs \
       /work/player/core-protocol.mjs /work/player/pacing.mjs \
       /work/player/in-process-host.mjs /work/player/core-worker.mjs \
       /work/player/worker-host.mjs \
@@ -142,7 +142,7 @@ docker run --rm --init --name "$CONTAINER" \
     for artifact in libfuturo-a7800.mjs libfuturo-a7800.wasm \
         libfuturo-nes.mjs libfuturo-nes.wasm index.html boot.mjs page.mjs \
         recents.mjs \
-        player.css libfuturo-player.mjs saves.mjs audio-worklet.mjs \
+        player.css libfuturo-player.mjs saves.mjs states.mjs audio-worklet.mjs \
         core-protocol.mjs pacing.mjs in-process-host.mjs \
         core-worker.mjs worker-host.mjs \
         futuroplayer-logo-one-color-white.svg futuroplayer-symbol-one-color-white.svg \

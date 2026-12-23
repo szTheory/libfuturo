@@ -9,6 +9,7 @@
     { "name": "recents.mjs", "role": "recents" },
     { "name": "libfuturo-player.mjs", "role": "player" },
     { "name": "saves.mjs", "role": "saves" },
+    { "name": "states.mjs", "role": "states" },
     { "name": "player.css", "role": "css" },
     { "name": "audio-worklet.mjs", "role": "audioWorklet" },
     { "name": "core-protocol.mjs", "role": "core-protocol" },

@@ -399,6 +399,16 @@ details[open] > summary.menu-row::after { content: "–"; }
 }
 .menu-about { font-size: 12px; line-height: 18px; color: var(--faint); }
 
+/* Save-state rows: the restore action fills the row, the delete stays small. */
+.state-list { display: flex; flex-direction: column; gap: 8px; }
+.state-items { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.state-item { display: flex; align-items: stretch; gap: 8px; }
+.state-restore { flex: 1 1 auto; min-width: 0; justify-content: flex-start; text-align: left; }
+.state-restore[aria-disabled="true"] { color: var(--faint); border-color: var(--line); }
+.state-delete { flex: 0 0 auto; }
+.state-empty { overflow-wrap: anywhere; font-size: 13px; line-height: 20px; color: var(--muted); }
+#state-note.error { color: var(--danger); }
+
 ::selection { background: var(--accent); color: var(--accent-ink); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--line-strong); border: 2px solid var(--bg); border-radius: 10px; }

@@ -15,8 +15,9 @@ const PLAYER_URL = "/player/index.html";
 const MANIFEST_URL = "/player/manifest.json";
 const SAVE_DATABASE = "libfuturo-saves";
 const RECENTS_DATABASE = "libfuturo-recents";
+const STATE_DATABASE = "libfuturo-states";
 const REQUIRED_ROLES = [
-  "entry", "page", "recents", "player", "saves", "css", "audioWorklet", "core-protocol",
+  "entry", "page", "recents", "player", "saves", "states", "css", "audioWorklet", "core-protocol",
   "pacing", "host", "worker", "worker-host", "a78-module", "a78-wasm",
   "nes-module", "nes-wasm", "notice",
 ];
@@ -81,12 +82,12 @@ export async function verifyManifest() {
 
 function clearSaveDatabase() {
   return new Promise(resolve => {
-    let remaining = 2;
+    let remaining = 3;
     const done = () => {
       remaining -= 1;
       if (remaining === 0) resolve();
     };
-    for (const name of [SAVE_DATABASE, RECENTS_DATABASE]) {
+    for (const name of [SAVE_DATABASE, RECENTS_DATABASE, STATE_DATABASE]) {
       let request;
       try {
         request = indexedDB.deleteDatabase(name);

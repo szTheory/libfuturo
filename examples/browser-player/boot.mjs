@@ -55,10 +55,13 @@ async function boot() {
     const { createRecents } = await load(name("recents"));
     const { createPlayer } = await load(name("player"));
     const { importSizeMatches } = await load(name("saves"));
+    const states = await load(name("states"));
     await stylesReady;
     page.start({
       createPlayer,
       createRecents,
+      createStateStore: states.createIndexedDbStateStore,
+      stateRules: states,
       importSizeMatches,
       files: {
         a78: { module: name("a78-module"), wasm: name("a78-wasm") },

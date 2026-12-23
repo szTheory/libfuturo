@@ -296,7 +296,9 @@ export const InGameMenu = {
     expect(page.text("#menu-settings summary")).toBe("Game settings");
     expect(page.text("#menu-controls summary")).toBe("Controls");
     expect(page.document.querySelector("#menu-launcher").textContent).toBe("Return to launcher");
-    expect(page.text(".menu-note")).toBe("Save states are not available in this build.");
+    expect(page.document.querySelector("#menu-save-state").getAttribute("aria-disabled")).toBe(null);
+    expect(page.document.querySelector("#menu-restore-state").getAttribute("aria-disabled")).toBe(null);
+    expect(page.text("#state-note")).toBe("");
     expect(page.text("#menu-controller")).toBe("No controller connected.");
 
     // Resume is the sheet's only amber row and it holds focus.
@@ -307,5 +309,215 @@ export const InGameMenu = {
     for (const row of page.visibleElements(".menu-row")) {
       expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     }
+  },
+};
+
+// --- Save states ---------------------------------------------------------
+
+const openStateList = async page => {
+  page.document.querySelector("#menu-restore-state").click();
+  await waitFor(
+    () => page.document.querySelector("#state-list").hidden === false,
+    { message: "the save-state list to open" },
+  );
+};
+
+const hexOf = async (win, bytes) => {
+  const digest = await win.crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)]
+    .map(value => value.toString(16).padStart(2, "0")).join("");
+};
+
+// Seed one state for the live game content but an older build. The page's own
+// list reads it, so the refusal is decided by the shipped rules, not a mock.
+const seedForeignState = async (page, cartridge) => {
+  const win = page.document.defaultView;
+  const stateBytes = Uint8Array.from([0x4c, 0x46, 0x53, 0x54, 1, 0, 0, 0]);
+  const record = {
+    namespace: "libfuturo",
+    contentSha256: await hexOf(win, cartridge),
+    system: "nes",
+    buildId: "storybook-fake-old",
+    profileId: "",
+    configurationId: "",
+    slot: "foreign-state",
+    capturedAt: "2026-01-02T03:04:05.000Z",
+    extentBytes: stateBytes.length,
+    bytes: stateBytes,
+    digest: await hexOf(win, stateBytes),
+  };
+  await new Promise((resolve, reject) => {
+    const request = win.indexedDB.open("libfuturo-states", 1);
+    request.onupgradeneeded = () => {
+      const database = request.result;
+      if (!database.objectStoreNames.contains("states")) {
+        database.createObjectStore("states", {
+          keyPath: ["namespace", "contentSha256", "buildId", "profileId", "configurationId", "slot"],
+        });
+      }
+    };
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const database = request.result;
+      const transaction = database.transaction("states", "readwrite");
+      transaction.objectStore("states").put(record);
+      transaction.oncomplete = () => { database.close(); resolve(); };
+      transaction.onerror = () => reject(transaction.error);
+    };
+  });
+};
+
+const waitStateNote = (page, expected) => waitFor(
+  () => {
+    const text = page.document.querySelector("#state-note")?.textContent ?? "";
+    return text === expected ? text : false;
+  },
+  { message: `the state note to read ${expected}` },
+);
+
+// Save state captures the live machine, names the row by time, and keeps the
+// menu open so the player can see what happened.
+export const SaveState = {
+  name: "Save state",
+  tags: ["job:save-and-restore-a-state"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("state.nes", makeCartridge({ system: "nes", salt: 161 }));
+    await page.waitForPlaying();
+    await openMenu(page);
+
+    page.document.querySelector("#menu-save-state").click();
+    await waitFor(
+      () => {
+        const text = page.document.querySelector("#state-note")?.textContent ?? "";
+        if (!text) return false;
+        if (!/^State saved at /.test(text)) {
+          throw new Error(`state note: ${text}; mirror: ${JSON.stringify(page.document.defaultView.__state)}`);
+        }
+        return text;
+      },
+      { message: "the saved-state confirmation" },
+    );
+    await waitFor(() => page.visibleElements(".state-restore").length === 1, {
+      message: "the saved state row",
+    });
+    expect(page.document.querySelector("#state-list").hidden).toBe(false);
+    expect(page.visibleElements(".state-restore")).toHaveLength(1);
+    expect(page.text(".state-restore")).toMatch(/^Restore state from /);
+    expect(page.document.querySelector("#menu").hidden).toBe(false);
+
+    page.isolate("#state-list");
+    expect(page.visible(".state-restore")).toBe(true);
+    expect(page.visible(".state-delete")).toBe(true);
+  },
+};
+
+// Restore state lists the saved moment and returns to the picture when chosen.
+export const RestoreState = {
+  name: "Restore state",
+  tags: ["job:save-and-restore-a-state"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("restore.nes", makeCartridge({ system: "nes", salt: 162 }));
+    await page.waitForPlaying();
+    await openMenu(page);
+    page.document.querySelector("#menu-save-state").click();
+    await waitFor(
+      () => {
+        const text = page.document.querySelector("#state-note")?.textContent ?? "";
+        if (!text) return false;
+        if (!/^State saved at /.test(text)) throw new Error(`state note: ${text}`);
+        return text;
+      },
+      { message: "the saved-state confirmation" },
+    );
+
+    page.document.querySelector("#menu-resume").click();
+    await waitFor(() => page.document.querySelector("#menu").hidden === true, {
+      message: "the menu to close",
+    });
+    await openMenu(page);
+    await openStateList(page);
+    await waitFor(() => page.document.querySelector(".state-restore") !== null, {
+      message: "the saved state row",
+    });
+    page.document.querySelector(".state-restore").click();
+    await waitFor(() => page.document.querySelector("#menu").hidden === true, {
+      message: "the menu to close after a restore",
+    });
+    await page.waitForPlaying();
+    expect(page.document.activeElement).toBe(page.document.querySelector("#screen"));
+  },
+};
+
+// A state saved by an older build is listed with its reason. Choosing it keeps
+// the menu open and changes nothing.
+export const IncompatibleState = {
+  name: "Incompatible state",
+  tags: ["job:save-and-restore-a-state"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    const cartridge = makeCartridge({ system: "nes", salt: 163 });
+    await page.selectFile("foreign.nes", cartridge);
+    await page.waitForPlaying();
+    await seedForeignState(page, cartridge);
+
+    await openMenu(page);
+    await openStateList(page);
+    await waitFor(() => page.document.querySelector(".state-restore") !== null, {
+      message: "the incompatible state row",
+    });
+    const row = page.document.querySelector(".state-restore");
+    expect(row.getAttribute("aria-disabled")).toBe("true");
+    row.click();
+    await waitStateNote(page, "Saved by a different build.");
+    expect(page.document.querySelector("#menu").hidden).toBe(false);
+    expect(page.document.querySelector("#state-list").hidden).toBe(false);
+  },
+};
+
+// With nothing captured yet, the list says how to add the first one.
+export const EmptyStateList = {
+  name: "No save states yet",
+  tags: ["job:save-and-restore-a-state"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("empty.nes", makeCartridge({ system: "nes", salt: 164 }));
+    await page.waitForPlaying();
+    await openMenu(page);
+    await openStateList(page);
+    await waitFor(() => page.text(".state-empty") === "No save states yet. Save state captures this moment.", {
+      message: "the empty state list",
+    });
+    expect(page.text(".state-empty")).toBe("No save states yet. Save state captures this moment.");
+    expect(page.visibleElements(".state-restore")).toHaveLength(0);
+  },
+};
+
+// The shipped Muhtari build reports unsupported for a state capture. The menu
+// says so plainly and the game keeps running; nothing is faked.
+export const UnsupportedState = {
+  name: "Save states unavailable",
+  tags: ["job:save-and-restore-a-state"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("unsupported.a78", makeCartridge({ system: "a78", salt: 165 }));
+    await page.waitForPlaying();
+    await openMenu(page);
+    page.document.querySelector("#menu-save-state").click();
+    await waitStateNote(page, "Save states aren't available for this game.");
+    expect(page.document.querySelector("#menu").hidden).toBe(false);
+    // The game is still loaded, paused behind the menu; nothing failed.
+    expect(page.text("#status")).toBe("Paused. Select Resume to continue.");
   },
 };

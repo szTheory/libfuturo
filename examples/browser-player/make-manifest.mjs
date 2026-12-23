@@ -25,6 +25,7 @@ const ASSETS = [
   ["recents.mjs", "recents"],
   ["libfuturo-player.mjs", "player"],
   ["saves.mjs", "saves"],
+  ["states.mjs", "states"],
   ["player.css", "css"],
   ["audio-worklet.mjs", "audioWorklet"],
   ["core-protocol.mjs", "core-protocol"],

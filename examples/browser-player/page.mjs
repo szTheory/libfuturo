@@ -4,7 +4,7 @@
 // file's name or path. boot.mjs imports this module and calls start() with the
 // player module, the save-size check and the manifest names, so nothing is
 // imported statically.
-export function start({ createPlayer, createRecents, importSizeMatches, files }) {
+export function start({ createPlayer, createRecents, createStateStore, stateRules, importSizeMatches, files }) {
 const find = selector => document.querySelector(selector);
 const input = find("#file");
 const status = find("#status");
@@ -39,6 +39,8 @@ const menuSheet = find(".menu-sheet");
 const menuResume = find("#menu-resume");
 const menuSaveState = find("#menu-save-state");
 const menuRestoreState = find("#menu-restore-state");
+const stateList = find("#state-list");
+const stateNote = find("#state-note");
 const menuLauncher = find("#menu-launcher");
 const menuControlsText = find("#menu-controls-text");
 const menuController = find("#menu-controller");
@@ -91,6 +93,18 @@ const SAVE_STATE_COPY = {
   deleted: "Stored save deleted. Saving is off for this game.",
 };
 const STORED_SAVE_STATES = new Set(["restored", "refused", "conflict"]);
+// A save state is explicit and per game. A restore that cannot match the live
+// game, build or profile is refused with its own reason; the menu stays open and
+// the machine is untouched.
+const STATE_REFUSAL_COPY = {
+  game: "Saved for a different game.",
+  build: "Saved by a different build.",
+  profile: "Saved with a different game setting.",
+  extent: "Saved by a different build.",
+  payload: "This state is damaged.",
+  digest: "This state is damaged.",
+  unavailable: "Save states aren't available in this browser.",
+};
 const PULSE_MS = 120; // an assistive-technology activation has no hold
 const BEZEL = 14; // 6 px padding plus a 1 px border on each side of the frame
 let fileName = ""; // the export download name only; never displayed
@@ -115,6 +129,13 @@ let pendingRecord = false;
 // Controller state is quiet: one line in the rail and one in the menu. The
 // keyboard and assistive-technology paths stay complete either way.
 let controllerConnected = false;
+// Save states: the store is optional (a browser without IndexedDB keeps the
+// menu honest), the identity comes from the last successful load, and the list
+// is rebuilt only when it changes so a status line never steals focus.
+let stateStore = null;
+let stateIdentity = null;
+let stateItems = [];
+let stateListOpen = false;
 
 const isLoaded = () => latest.state === "playing" || latest.state === "paused"
   || latest.state === "suspended";
@@ -353,8 +374,169 @@ function renderHistory() {
   history.append(list);
 }
 
-// The pending prompt is inline, role="alert", and always returns focus to the
-// control that opened it. Cancel and confirm may name different controls.
+// --- Save states ---------------------------------------------------------
+
+function stateTime(record) {
+  const when = record?.capturedAt ? new Date(record.capturedAt) : null;
+  return when && !Number.isNaN(when.getTime()) ? when.toLocaleString() : "an earlier time";
+}
+
+function showStateNote(text, error = false) {
+  stateNote.textContent = text;
+  stateNote.hidden = !text;
+  stateNote.classList.toggle("error", Boolean(text) && error);
+  stateNote.setAttribute("role", error ? "alert" : "status");
+}
+
+function updateRestoreDisclosure() {
+  const open = stateListOpen && isLoaded();
+  menuRestoreState.setAttribute("aria-expanded", String(open));
+  stateList.hidden = !open;
+}
+
+// The list is rebuilt only when its rows change, so a status update never
+// steals focus from the button the player is about to press. An incompatible
+// state is listed with its reason instead of being hidden: the player learns
+// why it cannot be restored.
+function renderStateList() {
+  updateRestoreDisclosure();
+  if (!stateListOpen || !isLoaded()) {
+    stateList.replaceChildren();
+    return;
+  }
+  stateList.replaceChildren();
+  if (!stateItems.length) {
+    const empty = document.createElement("p");
+    empty.className = "state-empty";
+    empty.textContent = "No save states yet. Save state captures this moment.";
+    stateList.append(empty);
+    return;
+  }
+  const rules = stateRules;
+  const list = document.createElement("ul");
+  list.className = "state-items";
+  for (const record of stateItems) {
+    const item = document.createElement("li");
+    item.className = "state-item";
+    const compatibility = stateIdentity && rules
+      ? rules.stateCompatibility(record, stateIdentity)
+      : { ok: false, reason: "unavailable" };
+    const restore = document.createElement("button");
+    restore.type = "button";
+    restore.className = "button state-restore";
+    restore.dataset.slot = record.slot;
+    restore.textContent = `Restore state from ${stateTime(record)}`;
+    if (compatibility.ok) {
+      restore.addEventListener("click", () => { void restoreStateNow(record, restore); });
+    } else {
+      restore.setAttribute("aria-disabled", "true");
+      restore.addEventListener("click", () => {
+        showStateNote(STATE_REFUSAL_COPY[compatibility.reason] ?? STATE_REFUSAL_COPY.payload, true);
+      });
+    }
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "button compact state-delete";
+    remove.textContent = "Delete";
+    remove.setAttribute("aria-label", `Delete state from ${stateTime(record)}`);
+    remove.addEventListener("click", () => { void deleteStateNow(record); });
+    item.append(restore, remove);
+    list.append(item);
+  }
+  stateList.append(list);
+}
+
+async function loadStateItems() {
+  stateItems = [];
+  if (!stateStore || !stateIdentity) {
+    renderStateList();
+    return;
+  }
+  try {
+    stateItems = await stateStore.list(stateIdentity);
+  } catch {
+    stateItems = [];
+  }
+  renderStateList();
+}
+
+async function saveStateNow() {
+  if (!player || !stateStore || !stateIdentity) {
+    showStateNote(STATE_REFUSAL_COPY.unavailable, true);
+    return;
+  }
+  let captured;
+  try {
+    captured = await player.captureState();
+  } catch {
+    captured = { ok: false, code: "failed" };
+  }
+  if (!captured?.ok || !(captured.bytes instanceof Uint8Array)) {
+    showStateNote(captured?.code === "unsupported"
+      ? "Save states aren't available for this game."
+      : "The state could not be captured. You can keep playing.", true);
+    return;
+  }
+  const rules = stateRules;
+  if (!rules) {
+    showStateNote(STATE_REFUSAL_COPY.unavailable, true);
+    return;
+  }
+  try {
+    const record = await rules.createStateRecord({ identity: stateIdentity, bytes: captured.bytes });
+    await stateStore.write(record);
+    stateListOpen = true;
+    showStateNote(`State saved at ${stateTime(record)}.`);
+    await loadStateItems();
+  } catch (error) {
+    showStateNote(error?.code === "limit"
+      ? "This state is too large to store."
+      : "The state could not be saved in this browser.", true);
+  }
+}
+
+async function restoreStateNow(record, opener) {
+  const rules = stateRules;
+  if (!player || !rules || !stateIdentity) {
+    showStateNote(STATE_REFUSAL_COPY.unavailable, true);
+    return;
+  }
+  const verdict = await rules.validateStateRecord(record, stateIdentity);
+  if (!verdict.ok) {
+    // The machine is untouched: the refusal is decided before any restore call.
+    showStateNote(STATE_REFUSAL_COPY[verdict.reason] ?? STATE_REFUSAL_COPY.payload, true);
+    opener?.focus();
+    return;
+  }
+  let restored;
+  try {
+    restored = await player.restoreState(record.bytes);
+  } catch {
+    restored = { ok: false, code: "failed" };
+  }
+  if (!restored?.ok) {
+    showStateNote("The state could not be restored. You can keep playing.", true);
+    opener?.focus();
+    return;
+  }
+  // A successful restore is the point: close the menu and continue from the
+  // captured frame. The game's own save is untouched.
+  closeMenu({ resume: true });
+}
+
+async function deleteStateNow(record) {
+  if (!stateStore || !stateIdentity) return;
+  try {
+    await stateStore.delete(stateRules.stateKey(stateIdentity, record.slot));
+  } catch {
+    showStateNote("The state could not be deleted.", true);
+    return;
+  }
+  showStateNote("State deleted.");
+  await loadStateItems();
+}
+
+
 function showPending(text, label, run, {
   confirmFocus = canvas, cancelFocus = canvas, confirmClass = "button primary", onCancel = null,
 } = {}) {
@@ -685,6 +867,7 @@ function show(update) {
   canvas.setAttribute("aria-label", loaded ? SCREEN_LABELS[systemName] : NEUTRAL_SCREEN_LABEL);
   menuControlsText.textContent = HELP[systemName];
   updateMenuController();
+  updateRestoreDisclosure();
   syncPrimary();
 }
 
@@ -717,6 +900,11 @@ function openMenu() {
   if (menuPaused) player.pause();
   syncPrimary();
   updateMenuController();
+  showStateNote("");
+  stateListOpen = false;
+  updateRestoreDisclosure();
+  renderStateList();
+  void loadStateItems();
   menuResume.focus();
 }
 
@@ -729,6 +917,8 @@ function closeMenu({ resume = true } = {}) {
   else setTimeout(() => { if (!menuOpen) menu.hidden = true; }, 100);
   const shouldResume = resume && menuPaused;
   menuPaused = false;
+  stateListOpen = false;
+  updateRestoreDisclosure();
   if (shouldResume && player) player.resume();
   syncPrimary();
   canvas.focus();
@@ -762,6 +952,12 @@ function returnToLauncher() {
   audioNotice.hidden = true;
   menu.hidden = true;
   menuOpen = false;
+  stateIdentity = null;
+  stateItems = [];
+  stateListOpen = false;
+  showStateNote("");
+  updateRestoreDisclosure();
+  window.__state = { identity: null, store: Boolean(stateStore) };
   status.textContent = message(latest);
   status.setAttribute("role", "status");
   status.classList.remove("error");
@@ -784,11 +980,40 @@ function ensurePlayer() {
   return player;
 }
 
+// Every load, including a region or SaveKey reload, refreshes the identity a
+// state must match. A stale identity would let a state from another
+// configuration be listed as compatible.
+function applyLoadedIdentity(loaded) {
+  if (loaded?.contentSha256 && loaded?.provenance) {
+    stateIdentity = {
+      namespace: stateStore?.namespace ?? "libfuturo",
+      contentSha256: loaded.contentSha256,
+      system: loaded.system,
+      buildId: loaded.provenance.buildId,
+      profileId: loaded.provenance.profileId,
+      configurationId: loaded.provenance.configurationId,
+    };
+  } else {
+    stateIdentity = null;
+  }
+  stateItems = [];
+  stateListOpen = false;
+  showStateNote("");
+  updateRestoreDisclosure();
+  // A read-only mirror for stories and the smoke: the identity a state must
+  // match, and whether a store exists. It never contains bytes.
+  window.__state = {
+    identity: stateIdentity ? { ...stateIdentity } : null,
+    store: Boolean(stateStore),
+  };
+}
+
 async function startLoad(file, options) {
   pendingRecord = true;
   try {
     ensurePlayer();
-    await player.load(file, options);
+    const loaded = await player.load(file, options);
+    applyLoadedIdentity(loaded);
     renderHistory();
     canvas.focus();
   } catch {
@@ -858,7 +1083,10 @@ async function reloadWith(run, focusTarget) {
   showReloading();
   await nextFrame();
   try {
-    await run();
+    const loaded = await run();
+    // A reload can change the profile or configuration; the state identity
+    // follows the live machine, not the game file alone.
+    if (loaded) applyLoadedIdentity(loaded);
   } catch {
     // onState already shows the reason.
   }
@@ -871,6 +1099,11 @@ try {
     recentsStore = typeof createRecents === "function" ? createRecents() : null;
   } catch {
     recentsStore = null;
+  }
+  try {
+    stateStore = typeof createStateStore === "function" ? createStateStore() : null;
+  } catch {
+    stateStore = null;
   }
   // The desktop shell answers with a names-only list; a rejection names no path.
   window.addEventListener("lf:recents", event => receiveRecents(event.detail));
@@ -997,11 +1230,26 @@ try {
     savePanel.hidden = !(saveOptionsOpen && isLoaded());
   });
   // Menu rows: Resume closes and resumes, Return to launcher tears the game
-  // down, and the save-state rows are honest about not existing yet.
+  // down, and the save-state rows act on the live machine.
   menuResume.addEventListener("click", () => closeMenu({ resume: true }));
   menuLauncher.addEventListener("click", returnToLauncher);
-  menuSaveState.addEventListener("click", () => menuSaveState.focus());
-  menuRestoreState.addEventListener("click", () => menuRestoreState.focus());
+  menuSaveState.addEventListener("click", () => {
+    void saveStateNow();
+    menuSaveState.focus();
+  });
+  menuRestoreState.addEventListener("click", () => {
+    stateListOpen = !stateListOpen;
+    updateRestoreDisclosure();
+    renderStateList();
+    if (stateListOpen) {
+      void loadStateItems().then(() => {
+        const first = stateList.querySelector(".state-restore");
+        (first ?? menuRestoreState).focus();
+      });
+    } else {
+      menuRestoreState.focus();
+    }
+  });
   menu.querySelector("[data-menu-dismiss]").addEventListener("click", () => closeMenu({ resume: true }));
   // P is a page-level Pause: a host toggle for NES, a console pulse for 7800.
   window.addEventListener("keydown", event => {

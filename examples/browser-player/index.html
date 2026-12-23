@@ -83,9 +83,10 @@
     <div class="menu-sheet" role="dialog" aria-modal="true" aria-labelledby="menu-title">
       <h2 id="menu-title" class="sr-only">Game menu</h2>
       <button id="menu-resume" type="button" class="button menu-row primary">Resume</button>
-      <button id="menu-save-state" type="button" class="button menu-row" aria-disabled="true">Save state</button>
-      <button id="menu-restore-state" type="button" class="button menu-row" aria-disabled="true">Restore state</button>
-      <p class="menu-note">Save states are not available in this build.</p>
+      <button id="menu-save-state" type="button" class="button menu-row">Save state</button>
+      <button id="menu-restore-state" type="button" class="button menu-row" aria-expanded="false" aria-controls="state-list">Restore state</button>
+      <div id="state-list" class="state-list" hidden></div>
+      <p id="state-note" class="menu-note" role="status" aria-live="polite"></p>
       <p id="menu-controller" class="menu-note"></p>
       <details id="menu-settings" class="menu-section">
         <summary class="menu-row">Game settings</summary>
@@ -128,7 +129,7 @@
         <p id="menu-controls-text" class="menu-help"></p>
       </details>
       <button id="menu-launcher" type="button" class="button menu-row">Return to launcher</button>
-      <p class="menu-about">Progress is saved for games with a battery save or SaveKey. Storage is best effort and the browser can clear it; only the last moment can be lost if the page closes suddenly. <a href="NOTICE.md">Licence notices</a></p>
+      <p class="menu-about">Progress is saved for games with a battery save or SaveKey. Save states are separate from the game's own save and are restored only when you choose one. Storage is best effort and the browser can clear it; only the last moment can be lost if the page closes suddenly. <a href="NOTICE.md">Licence notices</a></p>
     </div>
   </div>
 </body>
