@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 "use strict";
 
-// Sandboxed preload. It exposes nothing to the page (no contextBridge) and
-// originates every IPC message itself. A sandboxed preload may require only
-// "electron"; process here is the limited sandboxed process object.
+// Sandboxed preload. It exposes one narrow bridge to the page (window.lfHome:
+// five methods that return names, opaque ids and enums only) and originates
+// every other IPC message itself. No path and no general IPC handle reaches the
+// page. A sandboxed preload may require only "electron"; process here is the
+// limited sandboxed process object.
 
-const { ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer } = require("electron");
 
 const FULLSCREEN_STATE_CHANNEL = "lf:fullscreen-state";
 const FULLSCREEN_TOGGLE_CHANNEL = "lf:fullscreen-toggle";
@@ -22,6 +24,11 @@ const RECENTS_REQUEST_CHANNEL = "lf:recents-request";
 const RECENTS_STATE_CHANNEL = "lf:recents-state";
 const OPEN_RECENT_CHANNEL = "lf:open-recent";
 const RECENTS_STATUS_CHANNEL = "lf:recents-status";
+const HOME_REQUEST_CHANNEL = "lf:home-request";
+const HOME_LIST_CHANNEL = "lf:home-list";
+const HOME_ADD_FOLDER_CHANNEL = "lf:home-add-folder";
+const HOME_REMOVE_ROOT_CHANNEL = "lf:home-remove-root";
+const HOME_OPEN_CHANNEL = "lf:home-open";
 
 // Quit durability: main holds a close and asks for a real pagehide so the
 // page's own window listener runs flushSave(). Register at preload evaluation,
@@ -540,6 +547,185 @@ function installRecents() {
   });
 }
 
+// Home bridge (Phase 44). The shell owns every path. The page gets roots,
+// listings and open statuses built from display names, opaque ids and enums
+// only, and this is the one object the preload exposes. It has exactly five
+// operations: roots, list, addFolder, removeRoot and open. Every result is
+// rebuilt field by field, so a path field can never be forwarded.
+const HOME_KINDS = Object.freeze(["folder", "file"]);
+const HOME_SYSTEMS = Object.freeze(["nes", "a78"]);
+const HOME_REASONS = Object.freeze([
+  "missing",
+  "changed",
+  "unsupported",
+  "unreadable",
+  "not-folder",
+  "duplicate",
+  "empty",
+  "too-large",
+  "limit",
+]);
+const HOME_MAX_ROOTS = 50;
+const HOME_MAX_ENTRIES = 500;
+const HOME_MAX_BREADCRUMB = 64;
+const HOME_NAME_MAX = 80;
+const HOME_ID_PATTERN = /^[a-f0-9]{16}$/;
+
+function homeId(value) {
+  return typeof value === "string" && HOME_ID_PATTERN.test(value) ? value : null;
+}
+
+function homeName(value) {
+  if (typeof value !== "string") return null;
+  const name = value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, HOME_NAME_MAX);
+  return name.length > 0 ? name : null;
+}
+
+function sanitizeHomeRoot(value) {
+  const id = homeId(value?.id);
+  const name = homeName(value?.name);
+  return id && name ? { id, name } : null;
+}
+
+function sanitizeHomeRoots(payload) {
+  const list = Array.isArray(payload) ? payload : Array.isArray(payload?.roots) ? payload.roots : [];
+  const roots = [];
+  const seen = new Set();
+  for (const item of list) {
+    const root = sanitizeHomeRoot(item);
+    if (!root || seen.has(root.id)) continue;
+    seen.add(root.id);
+    roots.push(root);
+    if (roots.length >= HOME_MAX_ROOTS) break;
+  }
+  return { roots };
+}
+
+// The roots-returning mutations keep their outcome, but only an enum reason and
+// a rebuilt roots list; no other field from main survives.
+function sanitizeHomeRootsResult(payload) {
+  const { roots } = sanitizeHomeRoots(payload);
+  return {
+    ok: payload?.ok !== false,
+    reason: HOME_REASONS.includes(payload?.reason) ? payload.reason : null,
+    added: payload?.added === true,
+    roots,
+  };
+}
+
+function sanitizeHomeEntry(value) {
+  if (!value || typeof value !== "object") return null;
+  const id = homeId(value.id);
+  const name = homeName(value.name);
+  const kind = HOME_KINDS.includes(value.kind) ? value.kind : null;
+  if (!id || !name || !kind) return null;
+  return {
+    id,
+    name,
+    kind,
+    system: HOME_SYSTEMS.includes(value.system) ? value.system : null,
+    supported: value.supported === true,
+    reason: HOME_REASONS.includes(value.reason) ? value.reason : null,
+  };
+}
+
+function sanitizeHomeBreadcrumb(value) {
+  if (!Array.isArray(value)) return [];
+  const trail = [];
+  for (const item of value) {
+    const crumb = sanitizeHomeRoot(item);
+    if (!crumb) continue;
+    trail.push(crumb);
+    if (trail.length >= HOME_MAX_BREADCRUMB) break;
+  }
+  return trail;
+}
+
+function sanitizeHomeListing(payload) {
+  if (!payload || typeof payload !== "object" || payload.ok !== true) {
+    return {
+      ok: false,
+      reason: HOME_REASONS.includes(payload?.reason) ? payload.reason : "missing",
+    };
+  }
+  const root = sanitizeHomeRoot(payload.root);
+  if (!root) return { ok: false, reason: "missing" };
+  const entries = [];
+  if (Array.isArray(payload.entries)) {
+    for (const item of payload.entries) {
+      const entry = sanitizeHomeEntry(item);
+      if (!entry) continue;
+      entries.push(entry);
+      if (entries.length >= HOME_MAX_ENTRIES) break;
+    }
+  }
+  return {
+    ok: true,
+    root,
+    breadcrumb: sanitizeHomeBreadcrumb(payload.breadcrumb),
+    entries,
+    truncated: payload.truncated === true,
+  };
+}
+
+function sanitizeHomeStatus(payload) {
+  if (payload?.ok === true) return { ok: true, reason: null };
+  return {
+    ok: false,
+    reason: HOME_REASONS.includes(payload?.reason) ? payload.reason : "missing",
+  };
+}
+
+// ipcRenderer.invoke rejects when main has no handler (the smoke and gate
+// windows do not install one). Every operation degrades to its empty answer
+// instead of leaving an unhandled rejection in the page.
+function invokeHome(channel, payload) {
+  try {
+    return Promise.resolve(ipcRenderer.invoke(channel, payload));
+  } catch {
+    return Promise.reject(new Error("home is unavailable"));
+  }
+}
+
+function installHome() {
+  if (!contextBridge || typeof contextBridge.exposeInMainWorld !== "function") return;
+  const emptyRoots = () => ({ roots: [] });
+  const emptyListing = () => ({ ok: false, reason: "missing" });
+  const emptyStatus = () => ({ ok: false, reason: "missing" });
+  const emptyRootsResult = () => ({ ok: false, reason: "missing", added: false, roots: [] });
+
+  const roots = () => invokeHome(HOME_REQUEST_CHANNEL).then(sanitizeHomeRoots, emptyRoots);
+
+  const list = (rootId, folderId = null) => {
+    const id = homeId(rootId);
+    const hasFolder = folderId !== null && folderId !== undefined;
+    const folder = hasFolder ? homeId(folderId) : null;
+    if (!id || (hasFolder && !folder)) return Promise.resolve(emptyListing());
+    return invokeHome(HOME_LIST_CHANNEL, { rootId: id, folderId: folder })
+      .then(sanitizeHomeListing, emptyListing);
+  };
+
+  const addFolder = () => invokeHome(HOME_ADD_FOLDER_CHANNEL)
+    .then(sanitizeHomeRootsResult, emptyRootsResult);
+
+  const removeRoot = id => {
+    const target = homeId(id);
+    if (!target) return Promise.resolve(emptyRootsResult());
+    return invokeHome(HOME_REMOVE_ROOT_CHANNEL, { id: target })
+      .then(sanitizeHomeRootsResult, emptyRootsResult);
+  };
+
+  const open = id => {
+    const target = homeId(id);
+    if (!target) return Promise.resolve(emptyStatus());
+    return invokeHome(HOME_OPEN_CHANNEL, { id: target }).then(sanitizeHomeStatus, emptyStatus);
+  };
+
+  contextBridge.exposeInMainWorld("lfHome", Object.freeze({
+    roots, list, addFolder, removeRoot, open,
+  }));
+}
+
 function installOpenIntake() {
   ipcRenderer.on(OPEN_GAME_CHANNEL, (_event, payload) => {
     if (!payload || typeof payload.name !== "string" || !payload.bytes) return;
@@ -659,5 +845,9 @@ if (Array.isArray(process.argv) && process.argv.includes(GATE_CAPS_ARG)) {
     setImmediate: typeof setImmediate,
   });
 }
+
+// The bridge is exposed at preload evaluation, before any page script runs, so
+// a home surface can call it on its first line.
+installHome();
 
 observeTitle();

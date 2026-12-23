@@ -16,6 +16,12 @@ const {
   RECENTS_FILE_NAME,
 } = require("./recents.cjs");
 const {
+  createHome,
+  createHomeIpc,
+  openDirectoryDialog,
+  HOME_FILE_NAME,
+} = require("./home.cjs");
+const {
   installOpenFile,
   installSingleInstance,
   acquireSingleInstance,
@@ -90,6 +96,10 @@ function run() {
   // Every OS entry point opens through this wrapper, so a successful read is
   // recorded exactly once and the path stays in main-process memory.
   let recents = null;
+  // The home store remembers folders and lists them by opaque id. It is created
+  // after the smoke and gate branches, next to recents, so neither touches a
+  // real home file.
+  let home = null;
   const openGame = async filePath => {
     const result = await intake.openPath(filePath);
     if (result?.ok && recents) {
@@ -291,6 +301,9 @@ function run() {
     recents = createRecents({
       file: path.join(app.getPath("userData"), RECENTS_FILE_NAME),
     });
+    home = createHome({
+      file: path.join(app.getPath("userData"), HOME_FILE_NAME),
+    });
     // Assign the ref before the first load so the preload's lf:open-ready and
     // the queued command-line/open-file path can find the window.
     winRef = win;
@@ -363,6 +376,23 @@ function run() {
       recents,
       getWindow: () => winRef,
       isAuthorizedEvent,
+      openPath: openGame,
+    });
+    // Home: remembered folders, a bounded listing and open-by-id. The directory
+    // dialog lives in main; a cancelled dialog returns the roots unchanged.
+    // Opening goes through the same intake wrapper, so a game opened from the
+    // list is recorded in recents exactly once.
+    createHomeIpc({
+      ipc: ipcMain,
+      home,
+      getWindow: () => winRef,
+      isAuthorizedEvent,
+      showDirectoryDialog: target => openDirectoryDialog({
+        win: target,
+        showOpenDialog: (window, options) => (window
+          ? dialog.showOpenDialog(window, options)
+          : dialog.showOpenDialog(options)),
+      }),
       openPath: openGame,
     });
     await win.loadURL(INDEX_URL);
