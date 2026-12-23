@@ -41,13 +41,20 @@ async function boot() {
     const stylesheet = document.createElement("link");
     stylesheet.rel = "stylesheet";
     stylesheet.href = new URL(name("css"), base).href;
+    // The page sizes the frame against its own CSS, so start only after the
+    // stylesheet has applied (or failed, in which case the page still runs).
+    const stylesReady = new Promise(resolve => {
+      stylesheet.addEventListener("load", resolve, { once: true });
+      stylesheet.addEventListener("error", resolve, { once: true });
+    });
     document.head.append(stylesheet);
-    const notice = document.querySelector('footer a[href="NOTICE.md"]');
+    const notice = document.querySelector('a[href="NOTICE.md"]');
     if (notice) notice.href = new URL(name("notice"), base).href;
 
     const page = await load(name("page"));
     const { createPlayer } = await load(name("player"));
     const { importSizeMatches } = await load(name("saves"));
+    await stylesReady;
     page.start({
       createPlayer,
       importSizeMatches,
