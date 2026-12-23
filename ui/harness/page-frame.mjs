@@ -118,6 +118,7 @@ export function mountPage({
 } = {}) {
   const host = document.createElement("div");
   host.dataset.playerHarness = "true";
+  host.dataset.width = width === "100%" ? "fluid" : String(width);
   host.style.cssText = [
     "display:flex",
     "justify-content:center",
@@ -247,6 +248,52 @@ export function mountPage({
       if (!root) return null;
       return { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth };
     },
+    // The element's layout box in the frame's viewport, for the section stories'
+    // reachability and stacking assertions.
+    box(selector) {
+      const element = frameDocument?.querySelector(selector);
+      if (!element) return null;
+      const rect = element.getBoundingClientRect();
+      return {
+        left: rect.left,
+        right: rect.right,
+        top: rect.top,
+        bottom: rect.bottom,
+        width: rect.width,
+        height: rect.height,
+      };
+    },
+    visibleElements(selector) {
+      return [...(frameDocument?.querySelectorAll(selector) ?? [])].filter(element => {
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
+      });
+    },
+    // Isolate a real element for a pattern view: hide every sibling on the path
+    // from the element up to <body>. No markup is copied and nothing is
+    // re-parented; the page's own nodes are hidden and revealed.
+    isolate(selector) {
+      const target = frameDocument?.querySelector(selector);
+      if (!target) throw new Error(`the player page has no ${selector}`);
+      const hidden = [];
+      let node = target;
+      while (node && node !== frameDocument.body) {
+        const parent = node.parentElement;
+        if (!parent) break;
+        for (const sibling of parent.children) {
+          if (sibling === node) continue;
+          hidden.push([sibling, sibling.style.display]);
+          sibling.style.display = "none";
+        }
+        node = parent;
+      }
+      return {
+        target,
+        restore() {
+          for (const [element, display] of hidden) element.style.display = display;
+        },
+      };
+    },
     dispose() {
       harnesses.delete(host);
       host.remove();
@@ -265,4 +312,17 @@ export function harnessFor(element) {
   const harness = harnesses.get(host);
   if (!harness) throw new Error("this story's player harness is not mounted");
   return harness;
+}
+
+// Every page mounted in this story, in DOM order. The section stories mount one
+// page per width so a single story can assert the same section at 390 and 1280.
+export function harnessesFor(element) {
+  const hosts = element?.matches?.("[data-player-harness]")
+    ? [element]
+    : [...(element?.querySelectorAll?.("[data-player-harness]") ?? [])];
+  return hosts.map(host => {
+    const harness = harnesses.get(host);
+    if (!harness) throw new Error("this story's player harness is not mounted");
+    return harness;
+  });
 }
