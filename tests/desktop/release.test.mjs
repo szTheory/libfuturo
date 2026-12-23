@@ -39,14 +39,14 @@ const RELEASE_SH = path.join(
 
 test("the tag namespace is desktop-v*", () => {
   assert.match(TAG, /^desktop-v\d+\.\d+\.\d+$/);
-  assert.equal(TAG, "desktop-v0.1.0");
-  assert.equal(VERSION, "0.1.0");
-  assert.equal(RELEASE_TITLE, "FuturoPlayer 0.1.0");
+  assert.equal(TAG, `desktop-v${VERSION}`);
+  assert.equal(RELEASE_TITLE, `FuturoPlayer ${VERSION}`);
+  assert.equal(VERSION, "0.2.0");
   assert.equal(LATEST_BROWSER_TAG, "v0.7.0");
 });
 
 test("the notes title and install step name FuturoPlayer", () => {
-  assert.match(NOTES, /^# FuturoPlayer 0\.1\.0 \(pre-release\)/);
+  assert.match(NOTES, /^# FuturoPlayer \d+\.\d+\.\d+ \(pre-release\)/);
   assert.match(NOTES, /Drag \*\*FuturoPlayer\*\* to Applications/);
   assert.doesNotMatch(NOTES, /LibFuturo Desktop/);
 });

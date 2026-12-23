@@ -16,7 +16,9 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT_DIR
 cd "$ROOT_DIR"
 
-readonly VERSION="0.2.0"
+# One version source: the release module the notes, title and tag all read.
+VERSION="$(node -e 'process.stdout.write(require("./scripts/desktop-release.mjs").VERSION)')"
+readonly VERSION
 readonly TAG="desktop-v${VERSION}"
 readonly REPOSITORY="szTheory/libfuturo"
 readonly LATEST_BROWSER_TAG="v0.7.0"

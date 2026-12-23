@@ -58,6 +58,16 @@ window.addEventListener("pointerdown", () => {
 }, true);
 canvas.addEventListener("focus", () => setCanvasRing(keyboardNavigation));
 canvas.addEventListener("blur", () => setCanvasRing(false));
+
+// The chrome returns the moment the player reaches for it.
+document.body.dataset.chrome = "shown";
+window.addEventListener("pointermove", () => {
+  if (isLoaded()) showChrome();
+}, { passive: true });
+rail.addEventListener("focusin", () => holdChrome());
+deck.addEventListener("focusin", () => holdChrome());
+rail.addEventListener("focusout", () => showChrome());
+deck.addEventListener("focusout", () => showChrome());
 const highScoreNote = find("#high-score");
 const audioNotice = find("#audio-notice");
 const helpLine = find("#help-line");
@@ -107,8 +117,8 @@ const SCREEN_MINIMUM = {
   nes: { width: 293, height: 240 }, // 293 TV shape; sharp is 256 wide
 };
 const HELP = {
-  a78: "Arrows move. Z or Space: button 1. X: button 2. Enter: Reset. Right Shift: Select. P: Pause. A standard game controller also works.",
-  nes: "Arrows move. Z or Space: A. X: B. Enter: Start. Right Shift: Select. P: Pause. A standard game controller also works.",
+  a78: "Arrows move. Z or Space: button 1. X: button 2. Enter: Reset. Right Shift: Select. P: Pause. M: Mute. Esc: Menu. A standard game controller also works.",
+  nes: "Arrows move. Z or Space: A. X: B. Enter: Start. Right Shift: Select. P: Pause. M: Mute. Esc: Menu. A standard game controller also works.",
 };
 // The module reports a save state and notice; the page owns the wording.
 const SAVE_STATE_COPY = {
@@ -133,7 +143,7 @@ const STATE_REFUSAL_COPY = {
   unavailable: "Save states aren't available in this browser.",
 };
 const PULSE_MS = 120; // an assistive-technology activation has no hold
-const BEZEL = 14; // 6 px padding plus a 1 px border on each side of the frame
+const BEZEL = 12; // the frame's 6 px padding on each side; no border when loaded
 let fileName = ""; // the export download name only; never displayed
 let systemName = "a78"; // until a loaded game says otherwise
 let regionName = "ntsc"; // the loaded game's region, for the screen minimum
@@ -173,6 +183,27 @@ const home = typeof createHome === "function"
 
 const isLoaded = () => latest.state === "playing" || latest.state === "paused"
   || latest.state === "suspended";
+
+// Once a game runs, the picture is the page: the rail and the deck float over
+// it and step out of the way. They come back on pointer movement, on focus, and
+// whenever the game is not simply playing (paused, refused, menu open).
+const CHROME_IDLE_MS = 2500;
+let chromeTimer = 0;
+function setChrome(shown) {
+  const value = shown ? "shown" : "hidden";
+  if (document.body.dataset.chrome !== value) document.body.dataset.chrome = value;
+}
+function hideChromeIfIdle() {
+  if (!isLoaded() || menuOpen || latest.state !== "playing") return;
+  if (rail.contains(document.activeElement) || deck.contains(document.activeElement)) return;
+  setChrome(false);
+}
+function showChrome({ hold = false } = {}) {
+  setChrome(true);
+  clearTimeout(chromeTimer);
+  if (!hold) chromeTimer = setTimeout(hideChromeIfIdle, CHROME_IDLE_MS);
+}
+const holdChrome = () => showChrome({ hold: true });
 
 function message({ state, code, detail, audioBlocked, system }) {
   if (state === "loading") return "Loading game...";
@@ -784,6 +815,9 @@ function show(update) {
   const mode = state === "error" ? "refused" : loaded ? "loaded" : "launcher";
   const modeChanged = document.body.dataset.mode !== mode;
   if (modeChanged) document.body.dataset.mode = mode;
+  // The chrome follows the game: it greets a fresh load, then steps back.
+  if (modeChanged && mode === "loaded") showChrome();
+  if (state !== "playing") holdChrome();
   rail.hidden = !loaded;
   screenBox.hidden = !loaded;
   refusal.hidden = state !== "error";
@@ -947,6 +981,7 @@ function openMenu() {
   updateRestoreDisclosure();
   renderStateList();
   void loadStateItems();
+  holdChrome();
   menuResume.focus();
 }
 
@@ -963,6 +998,7 @@ function closeMenu({ resume = true } = {}) {
   updateRestoreDisclosure();
   if (shouldResume && player) player.resume();
   syncPrimary();
+  showChrome();
   canvas.focus();
 }
 
@@ -1317,6 +1353,18 @@ try {
       player.setSwitch("pause", true);
       setTimeout(() => player.setSwitch("pause", false), PULSE_MS);
     }
+  });
+  // M is mute, for the same reason P is pause: the rail must not be the only
+  // way to reach a control that a player needs mid-game.
+  window.addEventListener("keydown", event => {
+    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.key.toLowerCase() !== "m") return;
+    if (menuOpen || !isLoaded() || !player) return;
+    const active = document.activeElement;
+    if (active && (active.tagName === "SELECT" || active.tagName === "INPUT" ||
+        active.tagName === "TEXTAREA" || active.isContentEditable)) return;
+    event.preventDefault();
+    player.setMuted(!latest.muted);
   });
   // Escape cancels an open prompt, closes an open menu, or opens the menu from
   // a running game. Bound on the window because focus can be anywhere.

@@ -123,16 +123,58 @@ export const GameLoaded = {
     expect(page.visible("#region-group")).toBe(false);
     expect(page.visible("#savekey-group")).toBe(false);
     expect(amberPrimaries(page)).toHaveLength(1);
-    // One hairline on the whole page: the picture's frame. Everything else is
-    // separated by tone and space.
+    // No hairline at all once a game runs: the picture is the window, and the
+    // rail and deck float over it.
     const rules = [...page.document.querySelectorAll("*")].filter(element => {
       const style = page.document.defaultView.getComputedStyle(element);
       return ["Top", "Right", "Bottom", "Left"].some(side => parseFloat(style[`border${side}Width`]) > 0
         && style[`border${side}Style`] !== "none"
         && style[`border${side}Color`] !== "rgba(0, 0, 0, 0)");
     });
-    expect(rules.map(element => element.id || element.className)).toEqual(["screen"]);
+    expect(rules.map(element => element.id || element.className)).toEqual([]);
     expectNoPageScroll(page);
+  },
+};
+
+// The picture owns the window once a game runs. The rail and deck float over it
+// and step back after a couple of seconds of quiet; the pointer, keyboard focus
+// and the menu bring them back. Nothing is ever removed from the tab order.
+export const ChromeStepsBack = {
+  name: "Chrome steps back",
+  tags: ["job:open-and-play-a-game", "job:pause-and-open-the-in-game-menu"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("game.nes", makeCartridge({ system: "nes", salt: 71 }));
+    await page.waitForPlaying();
+
+    // The chrome greets the load, then steps back while the game runs.
+    expect(page.document.body.dataset.chrome).toBe("shown");
+    await waitFor(() => page.document.body.dataset.chrome === "hidden", {
+      message: "the chrome to step back",
+      timeout: 6000,
+    });
+
+    // The pointer brings it back.
+    page.document.body.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }));
+    expect(page.document.body.dataset.chrome).toBe("shown");
+
+    // A keyboard player reaching for a control brings it back too, and the
+    // control is still in the tab order while the chrome is hidden.
+    page.document.body.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }));
+    await waitFor(() => page.document.body.dataset.chrome === "hidden", {
+      message: "the chrome to step back again",
+      timeout: 6000,
+    });
+    page.document.querySelector("#pause").focus();
+    expect(page.document.body.dataset.chrome).toBe("shown");
+    expect(page.document.activeElement).toBe(page.document.querySelector("#pause"));
+
+    // A paused game holds the chrome: there is nothing to get out of the way of.
+    page.document.querySelector("#pause").click();
+    expect(page.document.body.dataset.chrome).toBe("shown");
+    expect(page.visible("#menu")).toBe(true);
   },
 };
 
