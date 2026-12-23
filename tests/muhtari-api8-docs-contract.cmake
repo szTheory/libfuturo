@@ -457,8 +457,8 @@ assert_pal_mutation_rejected(pal-missing-pending-limits "docs/muhtari-profile.md
   "Native Linux/x86_64 and hosted API 8 qualification are not yet available"
   "PAL doc missing claim [pending-platforms]")
 assert_pal_mutation_rejected(pal-missing-snapshot-media-limits "docs/muhtari-profile.md"
-  "PAL snapshots and media copy/import are\nunsupported."
-  "PAL snapshots and media copy/import are not implemented."
+  "PAL snapshots are unsupported; the PAL play\nconfigurations expose SaveKey media as described above."
+  "PAL snapshot support is out of scope for this profile."
   "PAL doc missing claim [unsupported-snapshot-media]")
 assert_pal_mutation_rejected(pal-missing-hardware-game-limits "docs/muhtari-profile.md"
   "Physical PAL hardware calibration/accuracy and retail-game or\nbroader platform compatibility are unqualified."
@@ -473,7 +473,7 @@ assert_pal_mutation_rejected(pal-overclaims-linux-hosted "docs/muhtari-profile.m
   "Native Linux/x86_64 and hosted API 8 qualification are verified"
   "PAL doc overclaim [linux-hosted-verified]")
 assert_pal_mutation_rejected(pal-overclaims-snapshots-media "docs/muhtari-profile.md"
-  "PAL snapshots and media copy/import are\nunsupported."
+  "PAL snapshots are unsupported; the PAL play\nconfigurations expose SaveKey media as described above."
   "PAL snapshots and media copy/import are supported."
   "PAL doc overclaim [snapshot-media-supported]")
 assert_pal_mutation_rejected(pal-overclaims-hardware "docs/muhtari-profile.md"
