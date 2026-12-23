@@ -151,9 +151,35 @@ test("the app entry guard prefers require.main and gates the fallback", () => {
   assert.match(source, /require\.main === module \|\| \(!app\.isPackaged && !module\.parent\)/);
 });
 
-test("the committed icon is a 1024x1024 PNG", () => {
+// The FuturoPlayer brand PNG. Pinned so a regenerated or swapped icon fails here
+// instead of shipping silently; the pre-brand generated icon hashed 927bee53…
+const BRAND_ICON_PNG_SHA256 =
+  "b56e6aa8c1ed3dfdc07fa8daa543cc27240bb6102872d5e0ac1b52b3985c4aac";
+
+test("the committed icon is the brand 1024x1024 PNG", () => {
   const buffer = fs.readFileSync(path.join(REPO_ROOT, "desktop-resources/icon.png"));
   assert.deepEqual(readPngSize(buffer), { width: 1024, height: 1024 });
+  assert.equal(createHash("sha256").update(buffer).digest("hex"), BRAND_ICON_PNG_SHA256);
+});
+
+test("the committed ICNS is an icns container whose header length matches", () => {
+  const buffer = fs.readFileSync(path.join(REPO_ROOT, "desktop-resources/icon.icns"));
+  assert.equal(buffer.toString("ascii", 0, 4), "icns");
+  assert.equal(buffer.readUInt32BE(4), buffer.length);
+});
+
+test("the committed ICO carries a 256 px image, electron-builder's minimum", () => {
+  const buffer = fs.readFileSync(path.join(REPO_ROOT, "desktop-resources/icon.ico"));
+  assert.deepEqual([...buffer.subarray(0, 4)], [0x00, 0x00, 0x01, 0x00]);
+  const count = buffer.readUInt16LE(4);
+  assert.ok(count > 0, "the ICO has at least one image");
+  let largest = 0;
+  for (let index = 0; index < count; index += 1) {
+    const entry = 6 + index * 16;
+    // A 0 width/height byte means 256 px in the ICO format.
+    largest = Math.max(largest, buffer[entry] || 256, buffer[entry + 1] || 256);
+  }
+  assert.equal(largest, 256);
 });
 
 test("sha256File equals a direct createHash over the same bytes", () => {
