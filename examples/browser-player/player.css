@@ -109,6 +109,12 @@ a:hover { text-decoration-color: var(--accent); }
   padding: 8px 0;
 }
 
+/* The home is a page, not a dialog: it starts near the top and grows down. */
+body[data-mode="launcher"] .stage {
+  align-items: flex-start;
+  padding: 48px 0 24px;
+}
+
 /* The launcher is a home: a brand head, then remembered folders and recents
    beside the games in the selected folder, then the input status. */
 .launcher {
@@ -142,6 +148,15 @@ a:hover { text-decoration-color: var(--accent); }
   letter-spacing: 0;
 }
 #status.error { color: var(--danger); }
+/* With nothing loaded the sentence explains the action rather than announcing
+   state, so it reads as a subtitle under the wordmark. */
+body[data-mode="launcher"] #status {
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--muted);
+}
+body[data-mode="launcher"] #status.error { color: var(--danger); }
 .launcher-open { grid-column: 2; grid-row: 1; justify-self: end; }
 
 /* --- Home ------------------------------------------------------------- */
@@ -213,9 +228,16 @@ a:hover { text-decoration-color: var(--accent); }
 .home-row-meta { flex: none; font-size: 11px; line-height: 16px; color: var(--muted); }
 .home-row.unsupported .home-row-meta { color: var(--faint); }
 .home-rail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#home-add-folder,
+#home-add-folder-empty { background: var(--hover); }
+#home-add-folder:hover,
+#home-add-folder-empty:hover { background: var(--surface-hover); }
 #home-remove-folder { color: var(--muted); font-weight: 500; }
 #home-remove-folder:hover { color: var(--ink); background: var(--surface-hover); }
 .home-empty { font-size: 13px; line-height: 18px; color: var(--faint); }
+.home-empty-block { display: flex; flex-direction: column; gap: 2px; }
+.home-empty-title { font-size: 13px; line-height: 18px; font-weight: 500; color: var(--ink); }
+.home-empty-note { max-width: 34ch; font-size: 12px; line-height: 18px; color: var(--faint); }
 .home-note {
   overflow-wrap: anywhere;
   font-size: 12px;
@@ -263,7 +285,7 @@ a:hover { text-decoration-color: var(--accent); }
   gap: 6px;
   padding: 12px 0;
 }
-#home-empty-title { font-size: 16px; line-height: 22px; font-weight: 600; }
+#home-empty-title { font-size: 15px; line-height: 22px; font-weight: 600; }
 #home-empty-note { max-width: 60ch; font-size: 13px; line-height: 19px; color: var(--muted); }
 .home-main-actions { display: flex; justify-content: flex-end; }
 /* The input status is a quiet line of text, separated by space only. */
@@ -338,6 +360,15 @@ a:hover { text-decoration-color: var(--accent); }
   border-radius: 4px;
 }
 canvas { display: block; flex: none; }
+
+/* Fullscreen is the picture and nothing else: no bezel, no border, no radius. */
+.screen:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
 
 .refusal {
   display: flex;
