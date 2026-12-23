@@ -594,3 +594,42 @@ export const ExtremeName = {
     expect(page.document.body.textContent).not.toContain(name.slice(0, 40));
   },
 };
+
+// Save state captures this moment; Restore state lists it and returns to the
+// picture. The game's own save line is separate and untouched.
+export const SaveAndRestoreState = {
+  tags: ["job:save-and-restore-a-state"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("state.nes", makeCartridge({ system: "nes", salt: 171 }));
+    await page.waitForPlaying();
+    const saveLine = page.text("#save");
+
+    page.document.querySelector("#pause").click();
+    await waitMenu(page, true);
+    page.document.querySelector("#menu-save-state").click();
+    await waitFor(
+      () => /^State saved at /.test(page.document.querySelector("#state-note")?.textContent ?? ""),
+      { message: "the saved-state confirmation" },
+    );
+    expect(page.visibleElements(".state-restore")).toHaveLength(1);
+    // A state never replaces the game's own save.
+    expect(page.text("#save")).toBe(saveLine);
+
+    page.document.querySelector("#menu-resume").click();
+    await waitMenu(page, false);
+    page.document.querySelector("#pause").click();
+    await waitMenu(page, true);
+    page.document.querySelector("#menu-restore-state").click();
+    await waitFor(
+      () => page.visibleElements(".state-restore").length === 1,
+      { message: "the saved state row" },
+    );
+    page.document.querySelector(".state-restore").click();
+    await waitMenu(page, false);
+    await page.waitForPlaying();
+    expect(page.document.activeElement).toBe(page.document.querySelector("#screen"));
+  },
+};

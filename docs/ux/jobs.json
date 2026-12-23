@@ -83,7 +83,7 @@
       "The player restores an earlier game save instead"
     ],
     "success_signal": "Capture and restore round-trip to the same frame and sound state.",
-    "status": "not-yet-storied"
+    "status": "storied"
   },
   {
     "slug": "connect-a-controller",

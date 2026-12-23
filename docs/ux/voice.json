@@ -19,6 +19,8 @@
         "Export save",
         "Restore earlier save",
         "Delete stored save",
+        "Save state",
+        "Restore state",
         "Full screen"
       ],
       "avoid": ["Submit", "OK", "Click here"]
@@ -29,6 +31,8 @@
       "examples": [
         "This file is not a game that can be loaded. Choose another .nes, .a78 or .bin file.",
         "This cartridge is not supported: PAL cartridges are not supported. Choose another .nes, .a78 or .bin file.",
+        "Saved by a different build.",
+        "Save states aren't available for this game.",
         "The player could not start. Reload the page."
       ],
       "avoid": ["Something went wrong", "Oops", "Invalid input"]
@@ -39,6 +43,8 @@
       "examples": [
         "Saved",
         "Restored your saved game.",
+        "State saved at 2:31 PM.",
+        "State deleted.",
         "Stored save deleted. Saving is off for this game."
       ],
       "avoid": ["Success!", "Done!", "Great job"]
@@ -48,6 +54,7 @@
       "pattern": "No + thing + yet, and how to add the first one",
       "examples": [
         "No earlier saves yet.",
+        "No save states yet. Save state captures this moment.",
         "No game loaded. Choose a .nes, .a78 or .bin file to play."
       ],
       "avoid": ["Nothing here", "No data"]

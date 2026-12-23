@@ -13,7 +13,7 @@ where FuturoPlayer differs, the divergence is recorded rather than hidden.
 | **Game** | One release of a title, as a single file FuturoPlayer can load. Two regional releases of the same title are two games. | `ROM`, `software` | `the File or byte array passed to player.load(); system names the machine, not the game` | Yes |
 | **Game file** | The file the player chooses: a .nes, .a78 or headerless .bin. The page never shows its name or path. | `ROM`, `binary` | `File; importSizeMatches checks a save's extent` | Yes |
 | **Game save** | Progress saved by the game itself, including a battery save or SaveKey. FuturoPlayer keeps one game save per game. | `savegame`, `save slot`, `battery file` | `the save store in saves.mjs; saveState is fresh, restored or none` | Yes |
-| **Save state** | A captured moment of a running game that can be restored later. It is not the game's own save. | `snapshot`, `savestate` | `not implemented yet; the Phase 43 spike decides the name` | Open |
+| **Save state** | A captured moment of a running game that can be restored later. It is explicit, belongs to one game and one build, and is never loaded on its own. It is not the game's own save. | `snapshot`, `savestate` | `states.mjs; createStateRecord, stateCompatibility and createIndexedDbStateStore; the host's captureSnapshot and restoreSnapshot` | Yes |
 | **Recently played** | Games ordered by when the player last started them. It describes activity, not a separate kind of save. | `last played`, `play history` | `not implemented yet; the shell owns the recent paths (Phase 42)` | Open |
 | **In-game menu** | The controls available during play for pausing, saving a state and returning to the launcher. | `pause menu`, `overlay` | `not implemented yet; the page owns it (Phase 42)` | Open |
 | **Launcher** | The part of FuturoPlayer used before play: choose a game, see recently played games, manage saves and start playing. The whole page is the launcher. | `frontend`, `dashboard` | `the examples/browser-player page; libfuturo-player.mjs owns playback` | Yes |
@@ -32,9 +32,7 @@ where FuturoPlayer differs, the divergence is recorded rather than hidden.
 
 ### Save state
 
-**Divergence**: Borrowed from Playstead. FuturoPlayer has no Save Manager or numbered places; one state per game is the working assumption until Phase 43.
-
-**Open**: Whether the browser build can capture and restore a state across the worker boundary; Phase 43 proves or drops it.
+**Divergence**: Borrowed from Playstead. FuturoPlayer has no Save Manager or numbered places: a short time-named list per game, capped at five. Nesturbator round-trips a state; Muhtari 0.18.2 reports unsupported in the shipped play configurations, so the menu says so rather than faking it.
 
 ### Recently played
 

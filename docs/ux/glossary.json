@@ -28,12 +28,12 @@
   },
   {
     "term": "Save state",
-    "definition": "A captured moment of a running game that can be restored later. It is not the game's own save.",
+    "definition": "A captured moment of a running game that can be restored later. It is explicit, belongs to one game and one build, and is never loaded on its own. It is not the game's own save.",
     "avoid": ["snapshot", "savestate"],
-    "code_name": "not implemented yet; the Phase 43 spike decides the name",
-    "decided": false,
-    "open": "Whether the browser build can capture and restore a state across the worker boundary; Phase 43 proves or drops it.",
-    "divergence": "Borrowed from Playstead. FuturoPlayer has no Save Manager or numbered places; one state per game is the working assumption until Phase 43."
+    "code_name": "states.mjs; createStateRecord, stateCompatibility and createIndexedDbStateStore; the host's captureSnapshot and restoreSnapshot",
+    "decided": true,
+    "open": null,
+    "divergence": "Borrowed from Playstead. FuturoPlayer has no Save Manager or numbered places: a short time-named list per game, capped at five. Nesturbator round-trips a state; Muhtari 0.18.2 reports unsupported in the shipped play configurations, so the menu says so rather than faking it."
   },
   {
     "term": "Recently played",
