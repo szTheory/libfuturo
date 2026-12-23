@@ -724,6 +724,16 @@ async function runPlayStage(options = {}) {
       }
     } else if (stage === "play-qol") {
       observed.fixturePresent = fs.existsSync(inputPath) && fs.existsSync(a78Path);
+      // Wait for boot.mjs to finish wiring the page; the launcher DOM exists
+      // earlier, but the stylesheet and module imports are what a player sees.
+      await pollValue(
+        () => win.webContents.executeJavaScript(
+          `document.documentElement.dataset.player === "ready"`,
+          true,
+        ),
+        value => value === true,
+        20000,
+      );
       // The launcher is the first thing the player sees: the wordmark, the
       // status line and the one file choice. Recents stay empty on a fresh
       // profile, so the row is legitimately hidden here.
