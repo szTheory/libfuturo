@@ -26,6 +26,14 @@ const config = {
     name: "@storybook/html-vite",
     options: {},
   },
+  // The page stories mount the real shipped page, not a copy. Both directories
+  // are served at /player: the harness contributes manifest.json, the fake core
+  // and the stub wasm, and the real page contributes everything else. The
+  // harness is first so its manifest wins if the page directory ever grows one.
+  staticDirs: [
+    { from: "../harness", to: "/player" },
+    { from: "../../examples/browser-player", to: "/player" },
+  ],
   docs: {
     // Docs pages are generated from docs/ux, so they are never hand-written.
     defaultName: "Docs",
