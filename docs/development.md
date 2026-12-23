@@ -27,6 +27,9 @@ From the checkout root, run:
 ./scripts/check.sh
 ```
 
+Build from a git clone: a source archive reports its revision as `unversioned`.
+Do not recurse submodules, because the `.planning` pointer is private.
+
 The command configures a Debug arm64 build with the compiler and SDK selected
 by `xcrun`, explicitly opts the canonical proof into the pinned public
 Muhtari source, builds the required CMake targets, runs the required CTests,
