@@ -273,8 +273,8 @@ export function createHome({ onOpenFile = null } = {}) {
     els.empty.hidden = entries.length > 0;
     if (!entries.length) {
       if (!rootId) {
-        els.emptyTitle.textContent = "Choose a game";
-        els.emptyNote.textContent = "Add a folder to browse your games, or choose a game file.";
+        els.emptyTitle.textContent = "No games yet";
+        els.emptyNote.textContent = "Add a folder to see its games here.";
         els.addFolderEmpty.hidden = false;
       } else {
         els.emptyTitle.textContent = "No games in this folder";

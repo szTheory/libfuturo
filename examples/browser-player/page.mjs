@@ -1370,6 +1370,10 @@ try {
   // a running game. Bound on the window because focus can be anywhere.
   window.addEventListener("keydown", event => {
     if (event.key !== "Escape") return;
+    // Fullscreen owns Escape: the browser is already leaving it, and opening the
+    // menu here would drop a sheet over the game the player just left. P is the
+    // menu key while the picture fills the screen.
+    if (document.fullscreenElement) return;
     if (!pending.hidden) {
       const cancel = pending.querySelector('[data-action="cancel"]');
       if (!cancel) return;
@@ -1443,6 +1447,11 @@ try {
   syncController();
   setInterval(syncController, 120);
   window.addEventListener("resize", sizeScreen);
+  // The frame's own size changes when it enters fullscreen, not the window's.
+  document.addEventListener("fullscreenchange", () => {
+    sizeScreen();
+    showChrome();
+  });
   if (globalThis.ResizeObserver) {
     const observer = new ResizeObserver(() => sizeScreen());
     observer.observe(stage);

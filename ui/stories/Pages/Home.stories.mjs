@@ -107,11 +107,13 @@ export const NoFolders = {
     const page = await openHome(canvasElement, fixture);
 
     expect(rowCount(page, "#home-roots .home-row")).toBe(0);
-    expect(page.text("#home-roots-empty")).toBe("No folders yet.");
+    // The empty state is a block: a title and one sentence, not a dead line.
+    expect(page.text("#home-roots-empty .home-empty-title")).toBe("No folders yet");
+    expect(page.text("#home-roots-empty .home-empty-note"))
+      .toBe("Add a folder to browse your games.");
     expect(page.visible("#home-roots-empty")).toBe(true);
-    expect(page.text("#home-empty-title")).toBe("Choose a game");
-    expect(page.text("#home-empty-note"))
-      .toBe("Add a folder to browse your games, or choose a game file.");
+    expect(page.text("#home-empty-title")).toBe("No games yet");
+    expect(page.text("#home-empty-note")).toBe("Add a folder to see its games here.");
     expect(page.visible("#home-add-folder-empty")).toBe(true);
     expect(page.visible("#home-add-folder")).toBe(false);
     expect(page.visible("#home-remove-folder")).toBe(false);
@@ -451,7 +453,7 @@ export const BrowserFallback = {
     });
     expect(page.text("#home-roots-note"))
       .toBe("This browser can't browse folders. Choose a game file, or play a recent game.");
-    expect(page.text("#home-empty-title")).toBe("Choose a game");
+    expect(page.text("#home-empty-title")).toBe("No games yet");
 
     let dialogs = 0;
     const input = page.document.querySelector("#file");
