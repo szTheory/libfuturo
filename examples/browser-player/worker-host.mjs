@@ -137,6 +137,12 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
               && Number.isInteger(message.generation)));
       case "importMedia":
         return Number.isInteger(message.status) && Number.isInteger(message.generation);
+      case "snapshot-capture":
+        return message.bytes instanceof Uint8Array
+          && Number.isInteger(message.extent)
+          && message.extent === message.bytes.length;
+      case "snapshot-restore":
+        return Number.isInteger(message.status);
       default:
         return false;
     }
@@ -319,6 +325,23 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
     });
   }
 
+  // Request/response: the worker transfers the bridge's own snapshot copy.
+  function captureSnapshot() {
+    return request("snapshot-capture", {
+      type: "snapshot-capture",
+      epoch: liveEpoch,
+    });
+  }
+
+  // Request/response: the player still owns the bytes, so no transfer list.
+  function restoreSnapshot(bytes) {
+    return request("snapshot-restore", {
+      type: "snapshot-restore",
+      epoch: liveEpoch,
+      bytes,
+    });
+  }
+
   function stop() {
     post({ type: "stop", epoch: liveEpoch }, []);
   }
@@ -367,6 +390,7 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
 
   return {
     ready, load, input, flush, audioFailed, attachAudio,
-    copyMedia, importMedia, stop, release, shutdown, terminate, close,
+    copyMedia, importMedia, captureSnapshot, restoreSnapshot,
+    stop, release, shutdown, terminate, close,
   };
 }

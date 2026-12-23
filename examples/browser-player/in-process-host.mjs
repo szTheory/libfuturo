@@ -348,6 +348,85 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     pacer?.reset();
   }
 
+  // The snapshot surface. A core without the bridge routes is unsupported, not
+  // a failure of the game: the caller reports "not available" and keeps playing.
+  // No path here changes the machine except a successful restore.
+  function snapshotStatus(status) {
+    return status === 2 ? "unsupported" : status === 3 || status === 4 ? "limit" : "failed";
+  }
+
+  function snapshotSize() {
+    if (!core) return { ok: false, status: 1, code: "failed", epoch };
+    if (typeof core._lfweb_snapshot_size !== "function") {
+      return { ok: false, status: 2, code: "unsupported", epoch };
+    }
+    let required;
+    try {
+      required = core._lfweb_snapshot_size();
+    } catch {
+      return { ok: false, status: 1, code: "failed", epoch };
+    }
+    // The bridge returns the required byte count, or a negative lf_status.
+    if (!Number.isInteger(required) || required <= 0) {
+      const status = Number.isInteger(required) && required < 0 ? -required : 1;
+      return { ok: false, status, code: snapshotStatus(status), epoch };
+    }
+    if (required > protocol.SNAPSHOT_MAX_BYTES) {
+      return { ok: false, status: 3, code: "limit", epoch };
+    }
+    return { ok: true, size: required, epoch };
+  }
+
+  function captureSnapshot() {
+    const sized = snapshotSize();
+    if (!sized.ok) return sized;
+    if (typeof core._lfweb_snapshot_capture !== "function"
+        || typeof core._lfweb_snapshot !== "function"
+        || typeof core._lfweb_snapshot_extent !== "function") {
+      return { ok: false, status: 2, code: "unsupported", epoch };
+    }
+    const status = core._lfweb_snapshot_capture();
+    if (status !== 0) {
+      return { ok: false, status, code: snapshotStatus(status), epoch };
+    }
+    const extent = core._lfweb_snapshot_extent();
+    if (!Number.isInteger(extent) || extent <= 0 || extent > protocol.SNAPSHOT_MAX_BYTES) {
+      return { ok: false, status: 1, code: "failed", epoch };
+    }
+    const pointer = core._lfweb_snapshot();
+    // The slice owns its bytes before any later allocation can move the heap.
+    const bytes = core.HEAPU8.slice(pointer, pointer + extent);
+    return { ok: true, status, bytes, extent, epoch };
+  }
+
+  function restoreSnapshot(bytes) {
+    if (!core || !(bytes instanceof Uint8Array) || bytes.length === 0) {
+      return { ok: false, status: 1, code: "failed", epoch };
+    }
+    if (bytes.length > protocol.SNAPSHOT_MAX_BYTES) {
+      return { ok: false, status: 3, code: "limit", epoch };
+    }
+    if (typeof core._lfweb_snapshot_restore !== "function") {
+      return { ok: false, status: 2, code: "unsupported", epoch };
+    }
+    const pointer = core._malloc(bytes.length || 1);
+    if (!pointer) return { ok: false, status: 1, code: "failed", epoch };
+    try {
+      core.HEAPU8.set(bytes, pointer); // re-read after _malloc: memory can grow
+      const status = core._lfweb_snapshot_restore(pointer, bytes.length);
+      const reply = { ok: status === 0, status, epoch };
+      if (status !== 0) {
+        // A malformed or incompatible snapshot is refused, not a host failure:
+        // the active machine is untouched and the caller may keep playing.
+        reply.code = status === 1 ? "refused" : snapshotStatus(status);
+        reply.detail = "the save state was refused";
+      }
+      return reply;
+    } finally {
+      core._free(pointer);
+    }
+  }
+
   // The pacer's next frame boundary without running a tick. `startProducing`
   // calls this before any tick has run so the first wake is already on the grid.
   function nextDeadline(nowMs) {
@@ -373,5 +452,8 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     mediaMaxBytes = null;
   }
 
-  return { load, tick, nextDeadline, copyMedia, importMedia, stop, close };
+  return {
+    load, tick, nextDeadline, copyMedia, importMedia, snapshotSize,
+    captureSnapshot, restoreSnapshot, stop, close,
+  };
 }

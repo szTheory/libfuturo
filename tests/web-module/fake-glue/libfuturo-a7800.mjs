@@ -13,6 +13,9 @@ export default async function create() {
   const HEAPU8 = new Uint8Array(1 << 17);
   const MEDIA_POINTER = 40000;
   const IDENTITY_POINTER = 75000;
+  const SNAPSHOT_POINTER = 100000;
+  const SNAPSHOT_BYTES = 8;
+  const SNAPSHOT_MAGIC = [0x4c, 0x46, 0x53, 0x54]; // "LFST"
   let nextString = 76000;
   const encoder = new TextEncoder();
   const writeString = text => {
@@ -79,6 +82,7 @@ export default async function create() {
     _lfweb_load: (pointer, size) => {
       trap("load");
       fake.loads.push(HEAPU8[pointer + size - 1]);
+      fake.frameCount = 0;
       return 0;
     },
     _lfweb_advance: buttons => {
@@ -86,6 +90,7 @@ export default async function create() {
       if (fake.halt) return -2;
       fake.events.push("advance");
       fake.frames.push(buttons);
+      fake.frameCount = (fake.frameCount ?? 0) + 1;
       return 800;
     },
     _lfweb_video: () => 0,
@@ -128,5 +133,27 @@ export default async function create() {
     _lfweb_configuration_id: () => configurationPointer,
     _lfweb_api_revision: () => 8,
     _lfweb_behavior_revision: () => 9,
+    // The fake snapshot is the frame counter; restore never touches media.
+    _lfweb_snapshot_size: () => SNAPSHOT_BYTES,
+    _lfweb_snapshot_capture: () => {
+      const count = fake.frameCount ?? 0;
+      HEAPU8.set(SNAPSHOT_MAGIC, SNAPSHOT_POINTER);
+      HEAPU8[SNAPSHOT_POINTER + 4] = count & 0xff;
+      HEAPU8[SNAPSHOT_POINTER + 5] = (count >>> 8) & 0xff;
+      HEAPU8[SNAPSHOT_POINTER + 6] = (count >>> 16) & 0xff;
+      HEAPU8[SNAPSHOT_POINTER + 7] = (count >>> 24) & 0xff;
+      return 0;
+    },
+    _lfweb_snapshot: () => SNAPSHOT_POINTER,
+    _lfweb_snapshot_extent: () => SNAPSHOT_BYTES,
+    _lfweb_snapshot_restore: (pointer, length) => {
+      if (length !== SNAPSHOT_BYTES) return 1;
+      if (SNAPSHOT_MAGIC.some((byte, index) => HEAPU8[pointer + index] !== byte)) {
+        return 1;
+      }
+      fake.frameCount = HEAPU8[pointer + 4] | (HEAPU8[pointer + 5] << 8)
+        | (HEAPU8[pointer + 6] << 16) | (HEAPU8[pointer + 7] << 24);
+      return 0;
+    },
   };
 }

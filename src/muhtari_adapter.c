@@ -1077,11 +1077,14 @@ lf_status lf_muhtari_import_media(lf_muhtari_state *state,
       source == NULL || extent_bytes == 0U) {
     return LF_INVALID_ARGUMENT;
   }
-  if (!state->loaded || state->positive_advance_started) {
+  if (!state->loaded) {
     return LF_INVALID_ARGUMENT;
   }
   if (!configuration_saves(state->configuration)) {
     return LF_UNSUPPORTED;
+  }
+  if (state->positive_advance_started) {
+    return LF_INVALID_ARGUMENT;
   }
   if (strcmp(identity, k_battery_identity) != 0) {
     return LF_UNSUPPORTED;

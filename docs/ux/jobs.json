@@ -1,0 +1,301 @@
+[
+  {
+    "slug": "open-and-play-a-game",
+    "title": "Open and play a game",
+    "when": "I open FuturoPlayer and want to play a game from my own collection",
+    "want": "pick a game file and be playing in seconds, with no setup wizard",
+    "so": "I can start playing before the impulse passes",
+    "who": "the player, at their desk, with a controller already in hand",
+    "screens": [
+      "Topbar",
+      "Game frame",
+      "Status line"
+    ],
+    "edge_cases": [
+      "The file is not a game this build supports",
+      "The file is a PAL NES cartridge",
+      "The file is larger than the size limit",
+      "The window is narrow or the browser is zoomed",
+      "The player picks the same file again to restart"
+    ],
+    "success_signal": "From opening the app to a running game in under ten seconds, with no dialogs.",
+    "status": "not-yet-storied"
+  },
+  {
+    "slug": "browse-and-open-a-game",
+    "title": "Browse and open a game",
+    "when": "I have a few folders of games and want to see what is there",
+    "want": "browse a remembered folder and open a game without a file dialog",
+    "so": "I can start playing with the controller already in my hand",
+    "who": "the player, with a small collection in a few folders",
+    "screens": [
+      "Home",
+      "Folder list",
+      "Game list",
+      "Status strip"
+    ],
+    "edge_cases": [
+      "The folder has no games",
+      "The folder has files that are not games",
+      "The folder has more files than the list can show",
+      "The file moved or changed since the list was built",
+      "The player uses the keyboard or a controller"
+    ],
+    "success_signal": "From the home to a running game with no file dialog.",
+    "status": "storied"
+  },
+  {
+    "slug": "add-a-folder",
+    "title": "Add a folder",
+    "when": "my games live in a folder FuturoPlayer does not know about",
+    "want": "add the folder once and see its games on the home",
+    "so": "I do not have to find the file again every time",
+    "who": "the player, setting up a small collection",
+    "screens": [
+      "Home",
+      "Folder list"
+    ],
+    "edge_cases": [
+      "The folder is already added",
+      "The folder moved or is missing",
+      "The folder is not a folder",
+      "The browser cannot browse folders",
+      "The player cancels the folder dialog"
+    ],
+    "success_signal": "One action adds the folder and its games appear on the home.",
+    "status": "storied"
+  },
+  {
+    "slug": "use-a-controller-in-the-home",
+    "title": "Use a controller in the home",
+    "when": "I sit down with a controller and the home is open",
+    "want": "move through folders and games and open one without touching the keyboard",
+    "so": "I can stay on the couch and start playing",
+    "who": "the player, controller in hand, before a game",
+    "screens": [
+      "Home",
+      "Folder list",
+      "Game list",
+      "Status strip"
+    ],
+    "edge_cases": [
+      "The controller connects while the home is open",
+      "The controller disconnects",
+      "Two controllers are connected",
+      "The player uses the d-pad or the left stick",
+      "The player uses the keyboard and controller together"
+    ],
+    "success_signal": "The d-pad reaches every folder and game, and A opens the focused one.",
+    "status": "storied"
+  },
+  {
+    "slug": "resume-a-recent-game",
+    "title": "Resume a recent game",
+    "when": "I come back to FuturoPlayer after playing yesterday",
+    "want": "see the game I started last and start it again with one action",
+    "so": "I do not have to find the file again",
+    "who": "the returning player, who keeps a small collection on this machine",
+    "screens": [
+      "Topbar",
+      "Game frame"
+    ],
+    "edge_cases": [
+      "The game file moved or was deleted",
+      "The recent entry points at a different regional release",
+      "The browser cleared its storage",
+      "More than one game was played today"
+    ],
+    "success_signal": "One action from launch to the same game running.",
+    "status": "not-yet-storied"
+  },
+  {
+    "slug": "pause-and-open-the-in-game-menu",
+    "title": "Pause and open the in-game menu",
+    "when": "I am mid-game and need to stop for a moment",
+    "want": "pause and see the few controls that matter without leaving the game",
+    "so": "I can answer the door and come back to the same frame",
+    "who": "the player, controller in hand, mid-session",
+    "screens": [
+      "In-game menu",
+      "Game frame",
+      "Status line"
+    ],
+    "edge_cases": [
+      "A controller button opens the menu",
+      "The menu opens while sound is blocked",
+      "The menu opens in full screen",
+      "The game is an Atari 7800 game with console switches",
+      "The player presses Escape to close it"
+    ],
+    "success_signal": "Pause and menu in one action; closing the menu returns to the exact frame.",
+    "status": "not-yet-storied"
+  },
+  {
+    "slug": "save-and-restore-a-state",
+    "title": "Save and restore a state",
+    "when": "I have to stop and I am not at a point the game itself saves",
+    "want": "capture this moment and return to it later",
+    "so": "I can stop without losing progress",
+    "who": "the player, who cannot always reach the game's own save point",
+    "screens": [
+      "In-game menu",
+      "Panel",
+      "Status line"
+    ],
+    "edge_cases": [
+      "No save state exists yet",
+      "The save state was captured by an older build",
+      "Storage is full",
+      "Another tab is playing the same game",
+      "The player restores an earlier game save instead"
+    ],
+    "success_signal": "Capture and restore round-trip to the same frame and sound state.",
+    "status": "storied"
+  },
+  {
+    "slug": "connect-a-controller",
+    "title": "Connect a controller",
+    "when": "I sit down with a controller",
+    "want": "FuturoPlayer to use it without configuration",
+    "so": "I play with the controller I already know",
+    "who": "the player, who keeps a controller connected to the machine",
+    "screens": [
+      "Topbar",
+      "Status line"
+    ],
+    "edge_cases": [
+      "The controller connects mid-game",
+      "Two controllers are connected",
+      "The controller disconnects",
+      "The controller has a non-standard layout",
+      "Keyboard and controller are used together"
+    ],
+    "success_signal": "The controller works within a second of connecting, with no setup screen.",
+    "status": "not-yet-storied"
+  },
+  {
+    "slug": "fix-a-failed-load",
+    "title": "Fix a failed load",
+    "when": "I choose a file and it does not start",
+    "want": "know what went wrong and what to do next, in plain words",
+    "so": "I can fix it without guessing",
+    "who": "the player, who may not know why a file will not run",
+    "screens": [
+      "Status line",
+      "Empty state",
+      "Game frame"
+    ],
+    "edge_cases": [
+      "The cartridge type is not supported",
+      "The file is not a game",
+      "The player itself failed to start",
+      "The game stopped unexpectedly mid-play",
+      "The page is not served over HTTPS or localhost"
+    ],
+    "success_signal": "Every failure names the cause and the next action; no status code or stack trace is shown.",
+    "status": "not-yet-storied"
+  },
+  {
+    "slug": "choose-region-or-savekey",
+    "title": "Choose region or SaveKey",
+    "when": "I load an Atari 7800 game whose header does not say enough",
+    "want": "choose the region or turn on SaveKey with the consequence explained first",
+    "so": "the game runs at the right speed and its saves work",
+    "who": "the player with Atari 7800 games, including headerless files",
+    "screens": [
+      "Toolbar",
+      "Status line"
+    ],
+    "edge_cases": [
+      "The file has no region header",
+      "The region choice would change the game's speed",
+      "The cartridge declares SaveKey",
+      "The cartridge uses a high-score device",
+      "The player turns SaveKey off for a game that saves"
+    ],
+    "success_signal": "The choice is explained before it is made, and the running game shows which choice is active.",
+    "status": "not-yet-storied"
+  },
+  {
+    "slug": "quit-without-losing-progress",
+    "title": "Quit without losing progress",
+    "when": "I close the app or the tab",
+    "want": "the game's own save to be stored and safe",
+    "so": "my progress is there next time",
+    "who": "the player, who closes the app without ceremony",
+    "screens": [
+      "Panel",
+      "Status line"
+    ],
+    "edge_cases": [
+      "The page closes within a second of the game saving",
+      "The browser clears its storage",
+      "A second tab holds the save",
+      "The game has no battery save",
+      "A save state was captured but the game save was not"
+    ],
+    "success_signal": "A battery save written in the last second is present on the next launch.",
+    "status": "not-yet-storied"
+  },
+  {
+    "slug": "play-full-screen",
+    "title": "Play full screen",
+    "when": "I want the picture to fill the display",
+    "want": "go full screen and back without losing the game",
+    "so": "I can play without the desktop in the way",
+    "who": "the player, settled in for a longer session",
+    "screens": [
+      "Toolbar",
+      "Game frame"
+    ],
+    "edge_cases": [
+      "The browser refuses full screen",
+      "The player presses Escape",
+      "The window is resized while full screen",
+      "A menu or prompt opens in full screen"
+    ],
+    "success_signal": "One action each way; the game keeps running and the picture stays sharp.",
+    "status": "not-yet-storied"
+  },
+  {
+    "slug": "mute-or-turn-on-sound",
+    "title": "Mute or turn on sound",
+    "when": "the game starts without sound or I need quiet",
+    "want": "turn sound on with one action, or mute it",
+    "so": "the game sounds right or stays silent as I choose",
+    "who": "the player, in a room with other people or headphones",
+    "screens": [
+      "Toolbar",
+      "Status line"
+    ],
+    "edge_cases": [
+      "The browser blocked sound until a click",
+      "Sound was blocked and the game is already playing",
+      "The player reloads a game while muted",
+      "The system volume is off"
+    ],
+    "success_signal": "Sound starts on the first click after a block, and mute survives a game load.",
+    "status": "not-yet-storied"
+  },
+  {
+    "slug": "import-or-export-a-game-save",
+    "title": "Import or export a game save",
+    "when": "I want to move a game save between machines or keep a copy",
+    "want": "export the save file and import it back safely",
+    "so": "my progress is not trapped in one browser",
+    "who": "the player, moving between machines or keeping a backup",
+    "screens": [
+      "Panel",
+      "Status line"
+    ],
+    "edge_cases": [
+      "The imported file is the wrong size",
+      "The imported file is already the current save",
+      "The game has no battery save",
+      "The current save is backed up before import",
+      "The import is cancelled"
+    ],
+    "success_signal": "Export produces a file that imports unchanged, with the previous save retained.",
+    "status": "not-yet-storied"
+  }
+]

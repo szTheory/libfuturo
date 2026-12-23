@@ -500,11 +500,8 @@ static lf_status nesturbator_capability(const char *profile_id,
                                         lf_capability capability,
                                         uint32_t *supported) {
   (void)profile_id;
-  if (configuration_id != NULL &&
-      strcmp(configuration_id, k_nesturbator_configuration_id) != 0) {
-    return LF_UNSUPPORTED;
-  }
-  return capability_without_configuration(NULL, capability, supported, 1);
+  return capability_without_configuration(configuration_id, capability,
+                                          supported, 1);
 }
 
 static lf_status nesturbator_create(const char *profile_id,

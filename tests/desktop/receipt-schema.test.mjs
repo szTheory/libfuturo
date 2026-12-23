@@ -111,7 +111,7 @@ test("about-menu accepts the placeholder or a real shell version but not a malfo
   const lifecycleFor = applicationVersion => ({
     about: {
       options: {
-        applicationName: "LibFuturo Desktop",
+        applicationName: "FuturoPlayer",
         applicationVersion,
         version: "0.6.1",
         credits: "Bundled browser player 0.6.1",

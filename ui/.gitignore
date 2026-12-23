@@ -1,0 +1,10 @@
+node_modules/
+storybook-static/
+coverage/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+.claude/
+.agents/
+skills-lock.json

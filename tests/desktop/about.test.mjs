@@ -45,13 +45,13 @@ test("readPlayerVersion returns null for a non-string or empty moduleVersion", t
 
 test("buildAboutOptions maps the five measured fields", () => {
   assert.deepEqual(buildAboutOptions({ appVersion: "0.1.0", playerVersion: "0.6.1" }), {
-    applicationName: "LibFuturo Desktop",
+    applicationName: "FuturoPlayer",
     applicationVersion: "0.1.0",
     version: "0.6.1",
     credits: "Bundled browser player 0.6.1",
     copyright: "Apache-2.0",
   });
-  assert.equal(ABOUT_NAME, "LibFuturo Desktop");
+  assert.equal(ABOUT_NAME, "FuturoPlayer");
   assert.equal(COPYRIGHT, "Apache-2.0");
 });
 

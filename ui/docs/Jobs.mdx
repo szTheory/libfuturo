@@ -1,0 +1,334 @@
+{/* Generated from docs/ux by ui/tools/render-language.mjs. Do not edit; run npm run docs. */}
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Docs/Jobs" />
+
+# Jobs to be done
+
+The player's jobs are the working theory behind this interface until real use
+confirms them. Every job names the situation, the edge cases that become
+stories, and the signal that says the job is done well.
+
+## Summary
+
+| Job | Status | Screens |
+|---|---|---|
+| Open and play a game | Not yet storied | Topbar, Game frame, Status line |
+| Browse and open a game | Storied | Home, Folder list, Game list, Status strip |
+| Add a folder | Storied | Home, Folder list |
+| Use a controller in the home | Storied | Home, Folder list, Game list, Status strip |
+| Resume a recent game | Not yet storied | Topbar, Game frame |
+| Pause and open the in-game menu | Not yet storied | In-game menu, Game frame, Status line |
+| Save and restore a state | Storied | In-game menu, Panel, Status line |
+| Connect a controller | Not yet storied | Topbar, Status line |
+| Fix a failed load | Not yet storied | Status line, Empty state, Game frame |
+| Choose region or SaveKey | Not yet storied | Toolbar, Status line |
+| Quit without losing progress | Not yet storied | Panel, Status line |
+| Play full screen | Not yet storied | Toolbar, Game frame |
+| Mute or turn on sound | Not yet storied | Toolbar, Status line |
+| Import or export a game save | Not yet storied | Panel, Status line |
+
+## Open and play a game
+
+**When** I open FuturoPlayer and want to play a game from my own collection,
+**I want to** pick a game file and be playing in seconds, with no setup wizard,
+**so I can** start playing before the impulse passes.
+
+**Who**: the player, at their desk, with a controller already in hand.
+
+**Screens**: Topbar, Game frame, Status line.
+
+**Edge cases**
+
+- The file is not a game this build supports
+- The file is a PAL NES cartridge
+- The file is larger than the size limit
+- The window is narrow or the browser is zoomed
+- The player picks the same file again to restart
+
+**Success signal**: From opening the app to a running game in under ten seconds, with no dialogs..
+
+**Status**: Not yet storied.
+
+## Browse and open a game
+
+**When** I have a few folders of games and want to see what is there,
+**I want to** browse a remembered folder and open a game without a file dialog,
+**so I can** start playing with the controller already in my hand.
+
+**Who**: the player, with a small collection in a few folders.
+
+**Screens**: Home, Folder list, Game list, Status strip.
+
+**Edge cases**
+
+- The folder has no games
+- The folder has files that are not games
+- The folder has more files than the list can show
+- The file moved or changed since the list was built
+- The player uses the keyboard or a controller
+
+**Success signal**: From the home to a running game with no file dialog..
+
+**Status**: Storied.
+
+## Add a folder
+
+**When** my games live in a folder FuturoPlayer does not know about,
+**I want to** add the folder once and see its games on the home,
+**so I can** I do not have to find the file again every time.
+
+**Who**: the player, setting up a small collection.
+
+**Screens**: Home, Folder list.
+
+**Edge cases**
+
+- The folder is already added
+- The folder moved or is missing
+- The folder is not a folder
+- The browser cannot browse folders
+- The player cancels the folder dialog
+
+**Success signal**: One action adds the folder and its games appear on the home..
+
+**Status**: Storied.
+
+## Use a controller in the home
+
+**When** I sit down with a controller and the home is open,
+**I want to** move through folders and games and open one without touching the keyboard,
+**so I can** stay on the couch and start playing.
+
+**Who**: the player, controller in hand, before a game.
+
+**Screens**: Home, Folder list, Game list, Status strip.
+
+**Edge cases**
+
+- The controller connects while the home is open
+- The controller disconnects
+- Two controllers are connected
+- The player uses the d-pad or the left stick
+- The player uses the keyboard and controller together
+
+**Success signal**: The d-pad reaches every folder and game, and A opens the focused one..
+
+**Status**: Storied.
+
+## Resume a recent game
+
+**When** I come back to FuturoPlayer after playing yesterday,
+**I want to** see the game I started last and start it again with one action,
+**so I can** I do not have to find the file again.
+
+**Who**: the returning player, who keeps a small collection on this machine.
+
+**Screens**: Topbar, Game frame.
+
+**Edge cases**
+
+- The game file moved or was deleted
+- The recent entry points at a different regional release
+- The browser cleared its storage
+- More than one game was played today
+
+**Success signal**: One action from launch to the same game running..
+
+**Status**: Not yet storied.
+
+## Pause and open the in-game menu
+
+**When** I am mid-game and need to stop for a moment,
+**I want to** pause and see the few controls that matter without leaving the game,
+**so I can** answer the door and come back to the same frame.
+
+**Who**: the player, controller in hand, mid-session.
+
+**Screens**: In-game menu, Game frame, Status line.
+
+**Edge cases**
+
+- A controller button opens the menu
+- The menu opens while sound is blocked
+- The menu opens in full screen
+- The game is an Atari 7800 game with console switches
+- The player presses Escape to close it
+
+**Success signal**: Pause and menu in one action; closing the menu returns to the exact frame..
+
+**Status**: Not yet storied.
+
+## Save and restore a state
+
+**When** I have to stop and I am not at a point the game itself saves,
+**I want to** capture this moment and return to it later,
+**so I can** stop without losing progress.
+
+**Who**: the player, who cannot always reach the game's own save point.
+
+**Screens**: In-game menu, Panel, Status line.
+
+**Edge cases**
+
+- No save state exists yet
+- The save state was captured by an older build
+- Storage is full
+- Another tab is playing the same game
+- The player restores an earlier game save instead
+
+**Success signal**: Capture and restore round-trip to the same frame and sound state..
+
+**Status**: Storied.
+
+## Connect a controller
+
+**When** I sit down with a controller,
+**I want to** FuturoPlayer to use it without configuration,
+**so I can** I play with the controller I already know.
+
+**Who**: the player, who keeps a controller connected to the machine.
+
+**Screens**: Topbar, Status line.
+
+**Edge cases**
+
+- The controller connects mid-game
+- Two controllers are connected
+- The controller disconnects
+- The controller has a non-standard layout
+- Keyboard and controller are used together
+
+**Success signal**: The controller works within a second of connecting, with no setup screen..
+
+**Status**: Not yet storied.
+
+## Fix a failed load
+
+**When** I choose a file and it does not start,
+**I want to** know what went wrong and what to do next, in plain words,
+**so I can** fix it without guessing.
+
+**Who**: the player, who may not know why a file will not run.
+
+**Screens**: Status line, Empty state, Game frame.
+
+**Edge cases**
+
+- The cartridge type is not supported
+- The file is not a game
+- The player itself failed to start
+- The game stopped unexpectedly mid-play
+- The page is not served over HTTPS or localhost
+
+**Success signal**: Every failure names the cause and the next action; no status code or stack trace is shown..
+
+**Status**: Not yet storied.
+
+## Choose region or SaveKey
+
+**When** I load an Atari 7800 game whose header does not say enough,
+**I want to** choose the region or turn on SaveKey with the consequence explained first,
+**so I can** the game runs at the right speed and its saves work.
+
+**Who**: the player with Atari 7800 games, including headerless files.
+
+**Screens**: Toolbar, Status line.
+
+**Edge cases**
+
+- The file has no region header
+- The region choice would change the game's speed
+- The cartridge declares SaveKey
+- The cartridge uses a high-score device
+- The player turns SaveKey off for a game that saves
+
+**Success signal**: The choice is explained before it is made, and the running game shows which choice is active..
+
+**Status**: Not yet storied.
+
+## Quit without losing progress
+
+**When** I close the app or the tab,
+**I want to** the game's own save to be stored and safe,
+**so I can** my progress is there next time.
+
+**Who**: the player, who closes the app without ceremony.
+
+**Screens**: Panel, Status line.
+
+**Edge cases**
+
+- The page closes within a second of the game saving
+- The browser clears its storage
+- A second tab holds the save
+- The game has no battery save
+- A save state was captured but the game save was not
+
+**Success signal**: A battery save written in the last second is present on the next launch..
+
+**Status**: Not yet storied.
+
+## Play full screen
+
+**When** I want the picture to fill the display,
+**I want to** go full screen and back without losing the game,
+**so I can** play without the desktop in the way.
+
+**Who**: the player, settled in for a longer session.
+
+**Screens**: Toolbar, Game frame.
+
+**Edge cases**
+
+- The browser refuses full screen
+- The player presses Escape
+- The window is resized while full screen
+- A menu or prompt opens in full screen
+
+**Success signal**: One action each way; the game keeps running and the picture stays sharp..
+
+**Status**: Not yet storied.
+
+## Mute or turn on sound
+
+**When** the game starts without sound or I need quiet,
+**I want to** turn sound on with one action, or mute it,
+**so I can** the game sounds right or stays silent as I choose.
+
+**Who**: the player, in a room with other people or headphones.
+
+**Screens**: Toolbar, Status line.
+
+**Edge cases**
+
+- The browser blocked sound until a click
+- Sound was blocked and the game is already playing
+- The player reloads a game while muted
+- The system volume is off
+
+**Success signal**: Sound starts on the first click after a block, and mute survives a game load..
+
+**Status**: Not yet storied.
+
+## Import or export a game save
+
+**When** I want to move a game save between machines or keep a copy,
+**I want to** export the save file and import it back safely,
+**so I can** my progress is not trapped in one browser.
+
+**Who**: the player, moving between machines or keeping a backup.
+
+**Screens**: Panel, Status line.
+
+**Edge cases**
+
+- The imported file is the wrong size
+- The imported file is already the current save
+- The game has no battery save
+- The current save is backed up before import
+- The import is cancelled
+
+**Success signal**: Export produces a file that imports unchanged, with the previous save retained..
+
+**Status**: Not yet storied.

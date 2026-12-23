@@ -149,8 +149,8 @@ function controlField(control, name) {
  * layouts may place it directly in /etc/apparmor.d. Search both.
  */
 function findAppArmorProfile(dataDir) {
-  const direct = path.join(dataDir, "opt/LibFuturo Desktop/resources/apparmor-profile");
-  if (fs.existsSync(direct)) return "opt/LibFuturo Desktop/resources/apparmor-profile";
+  const direct = path.join(dataDir, "opt/FuturoPlayer/resources/apparmor-profile");
+  if (fs.existsSync(direct)) return "opt/FuturoPlayer/resources/apparmor-profile";
 
   const stack = [path.join(dataDir, "opt")];
   while (stack.length > 0) {
@@ -243,11 +243,11 @@ export function inspectDeb(debPath) {
     if (!apparmorProfile) throw new Error("the deb ships no AppArmor profile");
     process.stdout.write(`ok deb-apparmor ${apparmorProfile}\n`);
 
-    const optBinary = path.join(dataDir, "opt/LibFuturo Desktop/libfuturo-desktop");
+    const optBinary = path.join(dataDir, "opt/FuturoPlayer/futuroplayer");
     if (!fs.existsSync(optBinary)) {
-      throw new Error("the deb ships no opt/LibFuturo Desktop/libfuturo-desktop");
+      throw new Error("the deb ships no opt/FuturoPlayer/futuroplayer");
     }
-    process.stdout.write("ok deb-binary opt/LibFuturo Desktop/libfuturo-desktop\n");
+    process.stdout.write("ok deb-binary opt/FuturoPlayer/futuroplayer\n");
 
     return {
       name: path.basename(debPath),
@@ -257,7 +257,7 @@ export function inspectDeb(debPath) {
       exec: execLine.trim(),
       mimeGlobs: ["*.nes", "*.a78"],
       apparmorProfile,
-      optBinary: "opt/LibFuturo Desktop/libfuturo-desktop",
+      optBinary: "opt/FuturoPlayer/futuroplayer",
     };
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
@@ -285,7 +285,7 @@ function parseArgs(argv) {
 }
 
 function findExecutable(appDir) {
-  const literal = path.join(appDir, "Contents/MacOS/LibFuturo Desktop");
+  const literal = path.join(appDir, "Contents/MacOS/FuturoPlayer");
   if (fs.existsSync(literal)) return literal;
   const macosDir = path.join(appDir, "Contents/MacOS");
   const executables = fs

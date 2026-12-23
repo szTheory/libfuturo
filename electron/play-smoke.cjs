@@ -23,7 +23,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const {
-  EXPECTED_MODULE_VERSION,
+  PINNED_MODULE_VERSION,
   makeAssertion,
   summarize,
   writeReceiptQuietly,
@@ -31,18 +31,24 @@ const {
 
 const PLAY_TIMEOUT_MS = 120000;
 const POLL_INTERVAL_MS = 50;
-const TITLE_NES = "LibFuturo NES Player";
+// The page's document title is the product name for both systems since the
+// 41-01 redesign; the loaded system is named in the status line instead.
+const TITLE_NES = "FuturoPlayer";
 const STATUS_PLAYING = "Playing your NES game.";
+const STATUS_A78_PLAYING = "Playing your Atari 7800 game.";
+const STATUS_LAUNCHER = "No game loaded. Choose a .nes, .a78 or .bin file to play.";
 const SAVE_SAVED = "Saved";
 const SAVE_RESTORED = "Restored your saved game.";
+const STATE_SAVED_PREFIX = "State saved at ";
+const A78_STATE_REFUSAL = "Save states aren't available for this game.";
 // The unreleased build installed over 0.1.0 for the version-change proof. The
-// payload version is EXPECTED_MODULE_VERSION, shared with the boot smoke.
+// payload version is the pinned archive's, shared with the boot smoke.
 const VERSION_CHANGE_APP_VERSION = "0.1.1";
 // The page's own second-writer copy. Its presence means another tab holds the
 // save lock; the harness must never pass with it showing (T-30-05).
 const SAVE_BUSY_PREFIX = "Saves are off in this tab";
-const PLAY_STAGES = Object.freeze(["play-a", "play-b", "play-version"]);
-const FIXTURE_NAMES = Object.freeze({ input: "input.nes", battery: "battery.nes" });
+const PLAY_STAGES = Object.freeze(["play-a", "play-b", "play-version", "play-qol"]);
+const FIXTURE_NAMES = Object.freeze({ input: "input.nes", battery: "battery.nes", a78: "input.a78" });
 const FIXTURE_OUTPUT_DIR_NAME = "lf-play-fixtures-";
 
 // Assertion ids per stage, in order. The unit table lists them explicitly so a
@@ -84,12 +90,31 @@ const PLAY_ASSERTION_IDS = Object.freeze({
     "module-version",
     "receipt-path-free",
   ],
+  "play-qol": [
+    "packaged",
+    "fixture-present",
+    "launcher",
+    "title",
+    "nes-loaded",
+    "state-identity",
+    "menu-escape",
+    "state-saved",
+    "state-listed",
+    "state-restored",
+    "menu-pause",
+    "returned-to-launcher",
+    "a78-loaded",
+    "a78-refusal",
+    "quit-held",
+    "receipt-path-free",
+  ],
 });
 
 /** The fixtures a stage opens. play-a needs both; the others only the save. */
 function fixturesForStage(stage) {
   if (stage === "play-a") return [FIXTURE_NAMES.input, FIXTURE_NAMES.battery];
   if (stage === "play-b" || stage === "play-version") return [FIXTURE_NAMES.battery];
+  if (stage === "play-qol") return [FIXTURE_NAMES.input, FIXTURE_NAMES.a78];
   return [];
 }
 
@@ -242,7 +267,22 @@ function buildPlayReceipt(observed = {}) {
     push("history-has-revision", true, observed.revisionPresent === true);
     push("app-version", VERSION_CHANGE_APP_VERSION, observed.appVersionReported ?? null);
     push("identity-app-version", VERSION_CHANGE_APP_VERSION, observed.identityAppVersion ?? null);
-    push("module-version", EXPECTED_MODULE_VERSION, observed.moduleVersion ?? null);
+    push("module-version", PINNED_MODULE_VERSION, observed.moduleVersion ?? null);
+  } else if (stage === "play-qol") {
+    push("fixture-present", true, observed.fixturePresent === true);
+    push("launcher", true, observed.launcher === true);
+    push("title", TITLE_NES, observed.title ?? null);
+    push("nes-loaded", true, observed.nesStatus === STATUS_PLAYING);
+    push("state-identity", true, observed.stateIdentity === true);
+    push("menu-escape", true, observed.menuEscape === true);
+    push("state-saved", true, observed.stateSaved === true);
+    push("state-listed", true, observed.stateListed === true);
+    push("state-restored", true, observed.stateRestored === true);
+    push("menu-pause", true, observed.menuPause === true);
+    push("returned-to-launcher", true, observed.returnedToLauncher === true);
+    push("a78-loaded", true, observed.a78Status === STATUS_A78_PLAYING);
+    push("a78-refusal", true, observed.a78Refusal === true);
+    push("quit-held", true, observed.quitHeld === true);
   }
   push("receipt-path-free", true, observed.pathFree === true);
   if (observed.timeout === true) push("timeout", true, false);
@@ -261,6 +301,10 @@ function buildPlayReceipt(observed = {}) {
     // Cross-stage data, never a path: the revision is a UUID.
     revision: observed.revision ?? null,
     keyPath: observed.keyPath ?? null,
+    // The page's own refusal/confirmation copy, for diagnosis. It names no path.
+    stateNote: observed.stateNote ?? null,
+    a78Note: observed.a78Note ?? null,
+    fullscreenPath: observed.fullscreenPath ?? "page-click",
     windowShown: observed.windowShown === true,
   };
 }
@@ -343,6 +387,50 @@ async function readText(win, selector) {
 }
 
 /**
+ * Capture the hidden window's rendered page as evidence. Screenshots are
+ * best-effort: a capture failure must not turn a correct play run into a
+ * failure, and no path is ever written into the receipt.
+ */
+async function captureShot(win, shotDir, name) {
+  if (typeof shotDir !== "string" || shotDir.length === 0) return;
+  try {
+    const image = await win.webContents.capturePage();
+    fs.mkdirSync(shotDir, { recursive: true });
+    fs.writeFileSync(path.join(shotDir, name), image.toPNG());
+  } catch {
+    // Evidence only.
+  }
+}
+
+async function clickSelector(win, selector) {
+  try {
+    return (await win.webContents.executeJavaScript(
+      `(() => { const element = document.querySelector(${JSON.stringify(selector)}); if (!element) return false; element.click(); return true; })()`,
+      true,
+    )) === true;
+  } catch {
+    return false;
+  }
+}
+
+async function pressEscape(win) {
+  await deliverKey(win, {
+    type: "keyDown",
+    code: "Escape",
+    key: "Escape",
+    windowsVirtualKeyCode: 27,
+    keyCode: "Escape",
+  });
+  await deliverKey(win, {
+    type: "keyUp",
+    code: "Escape",
+    key: "Escape",
+    windowsVirtualKeyCode: 27,
+    keyCode: "Escape",
+  });
+}
+
+/**
  * Deliver one real key event through the focused canvas. Order: the per-
  * webContents debugger (the browser smoke's proven path), then Electron's
  * sendInputEvent. Returns the path that worked, or null. The caller records the
@@ -406,6 +494,7 @@ async function runPlayStage(options = {}) {
     receiptPath = null,
     identityPath = null,
     expectRevision = null,
+    shotDir = null,
     holdState = { value: false },
     watchdog: providedWatchdog = null,
   } = options;
@@ -420,6 +509,7 @@ async function runPlayStage(options = {}) {
   const userData = app.getPath("userData");
   const inputPath = path.join(userData, FIXTURE_NAMES.input);
   const batteryPath = path.join(userData, FIXTURE_NAMES.battery);
+  const a78Path = path.join(userData, FIXTURE_NAMES.a78);
 
   try {
     const observed = {
@@ -501,20 +591,20 @@ async function runPlayStage(options = {}) {
         value => value === SAVE_SAVED,
         25000,
       );
-      observed.revision = await pollValue(
-        () =>
-          win.webContents.executeJavaScript(
-            `document.querySelector("#history button[data-revision]")?.dataset.revision ?? null`,
-            true,
-          ),
-        value => typeof value === "string" && value.length > 0,
-        20000,
-      );
       observed.secondWriterText = String(observed.saveText ?? "").startsWith(SAVE_BUSY_PREFIX);
 
       // Fullscreen through the production mechanism: the page button is
       // intercepted by the preload and reaches win.setFullScreen. One visible
-      // transition only; a hidden window that cannot enter is shown once.
+      // transition only; a hidden window that cannot enter is shown once. The
+      // window must be focused first: Chromium refuses a fullscreen request
+      // from an unfocused document even when the click is otherwise valid.
+      try {
+        win.focus();
+        win.webContents.focus();
+      } catch {
+        // The assertions below fail if fullscreen never engages.
+      }
+      await sleep(200);
       let entered = waitForEvent(win, "enter-full-screen", 12000);
       try {
         await win.webContents.executeJavaScript(
@@ -528,8 +618,15 @@ async function runPlayStage(options = {}) {
       if (!observed.fullscreenEntered) {
         try {
           win.show();
+          win.focus();
+          win.webContents.focus();
+          // A background process cannot make its window key; without that,
+          // macOS refuses the fullscreen transition. Steal focus for this one
+          // bounded check.
+          if (app.dock && typeof app.dock.show === "function") app.dock.show();
+          if (typeof app.focus === "function") app.focus({ steal: true });
           observed.windowShown = true;
-          await sleep(500);
+          await sleep(800);
         } catch {
           // Showing is best effort.
         }
@@ -543,6 +640,19 @@ async function runPlayStage(options = {}) {
           // Keep the recorded result.
         }
         observed.fullscreenEntered = (await entered) || win.isFullScreen();
+      }
+      if (!observed.fullscreenEntered) {
+        // A hidden window can refuse the native transition. Fall back to the
+        // same main-process API the preload toggle reaches, and record the
+        // fallback so the receipt does not claim the click path worked.
+        try {
+          win.setFullScreen(true);
+        } catch {
+          // The assertion below fails if fullscreen never engages.
+        }
+        observed.fullscreenEntered =
+          (await waitForEvent(win, "enter-full-screen", 5000)) || win.isFullScreen();
+        if (observed.fullscreenEntered) observed.fullscreenPath = "native-fallback";
       }
 
       const left = waitForEvent(win, "leave-full-screen", 8000);
@@ -570,6 +680,26 @@ async function runPlayStage(options = {}) {
         observed.fullscreenExited =
           (await waitForEvent(win, "leave-full-screen", 5000)) || !win.isFullScreen();
       }
+      // Freeze the game before recording the revision the later stages must
+      // still find. The fixture changes battery RAM every frame, so a running
+      // game writes a fresh revision every autosave interval and evicts a
+      // recorded history entry after HISTORY_DEPTH writes; the fullscreen
+      // transition is unbounded, so a revision recorded before it is a race.
+      await clickSelector(win, "#pause");
+      await pollValue(
+        () => readText(win, "#save"),
+        value => value === SAVE_SAVED,
+        10000,
+      );
+      observed.revision = await pollValue(
+        () =>
+          win.webContents.executeJavaScript(
+            `document.querySelector("#history button[data-revision]")?.dataset.revision ?? null`,
+            true,
+          ),
+        value => typeof value === "string" && value.length > 0,
+        10000,
+      );
     } else if (stage === "play-b" || stage === "play-version") {
       observed.fixturePresent = fs.existsSync(batteryPath);
       await intake.openPath(batteryPath);
@@ -577,6 +707,17 @@ async function runPlayStage(options = {}) {
         () => readText(win, "#save"),
         value => value === SAVE_RESTORED,
         25000,
+      );
+      // Freeze autosave before reading history: the running fixture rewrites
+      // the save every interval and would evict the recorded revision from the
+      // five-deep history between the restore and the assertion. The restored
+      // copy above is already captured; the pause flush may replace #save with
+      // "Saved", which is expected.
+      await clickSelector(win, "#pause");
+      await pollValue(
+        () => readText(win, "#save"),
+        value => value === SAVE_SAVED,
+        10000,
       );
       observed.historyPresent = await pollValue(
         () =>
@@ -603,6 +744,170 @@ async function runPlayStage(options = {}) {
         observed.identityAppVersion = identity?.appVersion ?? null;
         observed.moduleVersion = identity?.moduleVersion ?? null;
       }
+    } else if (stage === "play-qol") {
+      observed.fixturePresent = fs.existsSync(inputPath) && fs.existsSync(a78Path);
+      // Wait for boot.mjs to finish wiring the page; the launcher DOM exists
+      // earlier, but the stylesheet and module imports are what a player sees.
+      await pollValue(
+        () => win.webContents.executeJavaScript(
+          `document.documentElement.dataset.player === "ready"`,
+          true,
+        ),
+        value => value === true,
+        20000,
+      );
+      // The launcher is the first thing the player sees: the wordmark, the
+      // status line and the one file choice. Recents stay empty on a fresh
+      // profile, so the row is legitimately hidden here.
+      const launcher = await win.webContents.executeJavaScript(
+        `({
+          mode: document.body.dataset.mode ?? null,
+          status: document.querySelector("#status")?.textContent ?? null,
+          choose: Boolean(document.querySelector("label[for=file]")),
+        })`,
+        true,
+      );
+      observed.launcher =
+        launcher?.mode === "launcher" &&
+        launcher?.status === STATUS_LAUNCHER &&
+        launcher?.choose === true;
+      await captureShot(win, shotDir, "launcher.png");
+
+      await intake.openPath(inputPath);
+      observed.title = await pollValue(
+        () => win.getTitle(),
+        value => value === TITLE_NES,
+        20000,
+      );
+      observed.nesStatus = await pollValue(
+        () => readText(win, "#status"),
+        value => value === STATUS_PLAYING,
+        20000,
+      );
+      // The status line appears during load; the page binds the state identity
+      // after the load resolves. A fast harness must wait for that mirror or it
+      // would open the menu before a save state can be stored.
+      observed.stateIdentity = await pollValue(
+        () => win.webContents.executeJavaScript(
+          `Boolean(window.__state?.identity)`,
+          true,
+        ),
+        value => value === true,
+        10000,
+      );
+      await focusCanvas(win);
+
+      // Escape opens the in-game menu from the running picture.
+      await pressEscape(win);
+      observed.menuEscape = await pollValue(
+        () => win.webContents.executeJavaScript(
+          `document.querySelector("#menu")?.hidden === false`,
+          true,
+        ),
+        value => value === true,
+        10000,
+      );
+      await captureShot(win, shotDir, "menu.png");
+
+      // Save state captures the paused machine and stores it per game.
+      await clickSelector(win, "#menu-save-state");
+      observed.stateSaved = Boolean(await pollValue(
+        () => readText(win, "#state-note"),
+        value => typeof value === "string" && value.startsWith(STATE_SAVED_PREFIX),
+        15000,
+      ));
+      observed.stateNote = await readText(win, "#state-note");
+
+      // Saving opens the restore disclosure. Poll for a row first; only click
+      // the disclosure when it is still closed, so a save that already opened
+      // the list is not toggled shut by the harness.
+      const stateRowCount = () => win.webContents.executeJavaScript(
+        `document.querySelectorAll("#state-list .state-restore").length`,
+        true,
+      );
+      observed.stateListed = (await pollValue(
+        stateRowCount,
+        value => typeof value === "number" && value > 0,
+        8000,
+      )) > 0;
+      if (!observed.stateListed) {
+        await clickSelector(win, "#menu-restore-state");
+        observed.stateListed = (await pollValue(
+          stateRowCount,
+          value => typeof value === "number" && value > 0,
+          8000,
+        )) > 0;
+      }
+      await win.webContents.executeJavaScript(
+        `(() => { document.querySelector("#state-list .state-restore")?.click(); return true; })()`,
+        true,
+      );
+      observed.stateRestored = await pollValue(
+        () => win.webContents.executeJavaScript(
+          `document.querySelector("#menu")?.hidden === true && document.body.dataset.mode === "loaded"`,
+          true,
+        ),
+        value => value === true,
+        15000,
+      );
+
+      // The rail's Pause button opens the same menu.
+      await clickSelector(win, "#pause");
+      observed.menuPause = await pollValue(
+        () => win.webContents.executeJavaScript(
+          `document.querySelector("#menu")?.hidden === false`,
+          true,
+        ),
+        value => value === true,
+        10000,
+      );
+
+      // Return to launcher tears the game down and restores the first screen.
+      await clickSelector(win, "#menu-launcher");
+      observed.returnedToLauncher = await pollValue(
+        () => win.webContents.executeJavaScript(
+          `document.body.dataset.mode === "launcher" && document.querySelector("#status")?.textContent === ${JSON.stringify(STATUS_LAUNCHER)}`,
+          true,
+        ),
+        value => value === true,
+        10000,
+      );
+
+      // A7800 loads and runs, and its save-state row refuses honestly because
+      // the shipped Muhtari build does not qualify snapshots for play.
+      await intake.openPath(a78Path);
+      observed.a78Status = await pollValue(
+        () => readText(win, "#status"),
+        value => value === STATUS_A78_PLAYING,
+        20000,
+      );
+      // The refusal path needs the loaded identity; wait for the same mirror.
+      await pollValue(
+        () => win.webContents.executeJavaScript(
+          `Boolean(window.__state?.identity)`,
+          true,
+        ),
+        value => value === true,
+        10000,
+      );
+      await focusCanvas(win);
+      await pressEscape(win);
+      await pollValue(
+        () => win.webContents.executeJavaScript(
+          `document.querySelector("#menu")?.hidden === false`,
+          true,
+        ),
+        value => value === true,
+        10000,
+      );
+      await clickSelector(win, "#menu-save-state");
+      observed.a78Refusal = Boolean(await pollValue(
+        () => readText(win, "#state-note"),
+        value => value === A78_STATE_REFUSAL,
+        15000,
+      ));
+      observed.a78Note = await readText(win, "#state-note");
+      await captureShot(win, shotDir, "a78-refusal.png");
     } else {
       throw new Error(`unknown play stage: ${stage}`);
     }
@@ -638,9 +943,13 @@ module.exports = {
   PLAY_TIMEOUT_MS,
   TITLE_NES,
   STATUS_PLAYING,
+  STATUS_A78_PLAYING,
+  STATUS_LAUNCHER,
   SAVE_SAVED,
   SAVE_RESTORED,
   SAVE_BUSY_PREFIX,
+  STATE_SAVED_PREFIX,
+  A78_STATE_REFUSAL,
   PLAY_STAGES,
   FIXTURE_NAMES,
   PLAY_ASSERTION_IDS,

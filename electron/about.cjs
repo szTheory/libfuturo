@@ -9,7 +9,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const ABOUT_NAME = "LibFuturo Desktop";
+const ABOUT_NAME = "FuturoPlayer";
 const COPYRIGHT = "Apache-2.0";
 const UNKNOWN_VERSION = "unknown";
 

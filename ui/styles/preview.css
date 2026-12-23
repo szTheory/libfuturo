@@ -1,0 +1,49 @@
+/*
+ * FuturoPlayer catalog surface.
+ *
+ * The catalog does not load the brand fonts: Saira lives in the private brand
+ * book, not in this public checkout. The family stack falls back to the system
+ * face, and the measured token values stay authoritative.
+ */
+:root {
+  color-scheme: dark;
+  --fp-night: #0b0f13;
+  --fp-panel: #121a21;
+  --fp-ink: #e9eef3;
+  --fp-mint: #52f0b0;
+  --fp-mist: #edf2ee;
+  --fp-deep-mint: #0a9a6c;
+  --fp-amber: #ffcf5c;
+  --fp-line: #1f2a33;
+  --fp-muted: #9aa9b5;
+  --fp-radius: 6px;
+  --fp-font-display: "Saira", system-ui, sans-serif;
+  --fp-font-text: "Saira", system-ui, sans-serif;
+}
+
+html[data-theme="mist"] {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  background: transparent;
+  color: var(--fp-ink);
+  font-family: var(--fp-font-text);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Tests set data-animations="off" on the document element; people browsing
+   keep the transitions. Durations rather than the animation property alone so
+   a story cannot sneak a transition past the check. */
+html[data-animations="off"] *,
+html[data-animations="off"] *::before,
+html[data-animations="off"] *::after {
+  animation-duration: 0s !important;
+  animation-delay: 0s !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}

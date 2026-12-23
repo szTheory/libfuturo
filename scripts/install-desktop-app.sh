@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Install the LibFuturo Desktop artifact beside the native player. The desktop
-# app is a distinct product: it installs as ~/Applications/LibFuturo Desktop.app
-# with bundle id org.libfuturo.desktop and its own storage. The native player at
+# Install the FuturoPlayer artifact beside the native player. FuturoPlayer is a
+# distinct product: it installs as ~/Applications/FuturoPlayer.app with bundle id
+# org.libfuturo.desktop and its own storage. The native player at
 # ~/Applications/LibFuturo.app is never a target and is verified untouched.
 #
 #   scripts/install-desktop-app.sh (--dmg <path> | --app <built.app>) [--dest <dir|app>]
 #
 # --dest is an Applications directory or the full .app path; it defaults to
-# $HOME/Applications, so the installed app is $HOME/Applications/LibFuturo Desktop.app.
+# $HOME/Applications, so the installed app is $HOME/Applications/FuturoPlayer.app.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -56,7 +56,7 @@ done
 if [[ "$DEST_INPUT" == *.app ]]; then
   DEST_APP="$DEST_INPUT"
 else
-  DEST_APP="$DEST_INPUT/LibFuturo Desktop.app"
+  DEST_APP="$DEST_INPUT/FuturoPlayer.app"
 fi
 mkdir -p "$(dirname "$DEST_APP")"
 DEST_DIR="$(cd "$(dirname "$DEST_APP")" && pwd -P)"
@@ -66,11 +66,21 @@ readonly DEST_APP DEST_DIR
 readonly NATIVE_APP="$HOME/Applications/LibFuturo.app"
 readonly NATIVE_STORAGE="$HOME/Library/Application Support/org.libfuturo.player"
 readonly DESKTOP_STORAGE="$HOME/Library/Application Support/LibFuturo Desktop"
+# The retired desktop bundle. It is removed only by this exact path after the
+# new app is installed and verified; the native LibFuturo.app is never a target.
+readonly OLD_DESKTOP_APP="$HOME/Applications/LibFuturo Desktop.app"
 
 # The native player is never a target: refuse its path before anything is
 # mounted or written.
 if [[ "$(basename "$DEST_APP")" == "LibFuturo.app" ]] || [[ "$DEST_APP" == "$NATIVE_APP" ]]; then
   die "refusing to install over the native player at $NATIVE_APP"
+fi
+
+# The old and new bundles share the single-instance lock and the frozen profile.
+# Installing while the old bundle runs would leave a stale lock and a second
+# writer on the same saves, so refuse before touching the filesystem.
+if /usr/bin/lsappinfo list 2>/dev/null | grep -q 'bundleID="org.libfuturo.desktop"'; then
+  die "org.libfuturo.desktop is running; quit the old app before installing FuturoPlayer"
 fi
 
 cleanup() {
@@ -87,8 +97,8 @@ if [[ "$SOURCE_KIND" == dmg ]]; then
   [[ -f "$SOURCE_PATH" ]] || die "the DMG is missing: $SOURCE_PATH"
   MOUNT_DIR="$(mktemp -d "${TMPDIR:-/tmp}/lf-install.XXXXXX")"
   hdiutil attach -nobrowse -readonly -mountpoint "$MOUNT_DIR" "$SOURCE_PATH" >/dev/null
-  SOURCE_APP="$MOUNT_DIR/LibFuturo Desktop.app"
-  [[ -d "$SOURCE_APP" ]] || die "the DMG does not contain LibFuturo Desktop.app"
+  SOURCE_APP="$MOUNT_DIR/FuturoPlayer.app"
+  [[ -d "$SOURCE_APP" ]] || die "the DMG does not contain FuturoPlayer.app"
 else
   SOURCE_APP="$SOURCE_PATH"
   [[ -d "$SOURCE_APP" ]] || die "the built app is missing: $SOURCE_PATH"
@@ -125,10 +135,10 @@ printf 'ok bundle-id %s\n' "$BUNDLE_ID"
 
 BUNDLE_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleName' "$PLIST" 2>/dev/null || true)"
 DISPLAY_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$PLIST" 2>/dev/null || true)"
-if [[ "$BUNDLE_NAME" != "LibFuturo Desktop" && "$DISPLAY_NAME" != "LibFuturo Desktop" ]]; then
-  die "product name is neither CFBundleName nor CFBundleDisplayName 'LibFuturo Desktop'"
+if [[ "$BUNDLE_NAME" != "FuturoPlayer" && "$DISPLAY_NAME" != "FuturoPlayer" ]]; then
+  die "product name is neither CFBundleName nor CFBundleDisplayName 'FuturoPlayer'"
 fi
-printf 'ok product-name %s\n' "LibFuturo Desktop"
+printf 'ok product-name %s\n' "FuturoPlayer"
 
 ICON_FILE="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconFile' "$PLIST" 2>/dev/null || true)"
 [[ -n "$ICON_FILE" ]] || die "CFBundleIconFile is missing"
@@ -190,7 +200,7 @@ else
 fi
 
 [[ "$DESKTOP_STORAGE" != "$NATIVE_STORAGE" ]] || die "the desktop app shares the native player's storage path"
-printf 'ok storage-separate %s\n' "LibFuturo Desktop"
+printf 'ok storage-separate desktop-profile\n'
 
 # Ad-hoc signature: integrity, not identity. codesign must verify; spctl must
 # class the app rejected (not invalid or damaged). No notarization is claimed.
@@ -207,6 +217,15 @@ elif [[ $SPCTL_CODE -eq 3 && "$SPCTL_OUT" == *rejected* ]]; then
   printf 'ok spctl rejected (ad-hoc; not invalid or damaged)\n'
 else
   die "spctl exited $SPCTL_CODE with '$SPCTL_OUT'; the app is not merely rejected"
+fi
+
+# The rename leaves exactly one desktop bundle. Remove the retired bundle by its
+# exact path only after the new app is installed and verified; never touch the
+# native LibFuturo.app. Skip when the caller deliberately installed to that path.
+if [[ "$OLD_DESKTOP_APP" != "$DEST_APP" && -e "$OLD_DESKTOP_APP" ]]; then
+  rm -rf "$OLD_DESKTOP_APP"
+  [[ ! -e "$OLD_DESKTOP_APP" ]] || die "the old desktop bundle survived removal at $OLD_DESKTOP_APP"
+  printf 'ok old-desktop-bundle-removed\n'
 fi
 
 printf 'installed %s\n' "$(basename "$DEST_APP")"

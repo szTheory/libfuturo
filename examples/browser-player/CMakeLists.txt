@@ -74,7 +74,7 @@ target_link_options(${_lfweb_target} PRIVATE
   "-sMODULARIZE=1"
   "-sEXPORT_ES6=1"
   "-sEXPORT_NAME=${_lfweb_export_name}"
-  "-sEXPORTED_FUNCTIONS=_main,_malloc,_free,_lfweb_media_copy,_lfweb_media,_lfweb_media_extent,_lfweb_media_generation,_lfweb_media_identity,_lfweb_media_import,_lfweb_core_id,_lfweb_core_version,_lfweb_build_id,_lfweb_profile_id,_lfweb_configuration_id,_lfweb_api_revision,_lfweb_behavior_revision"
+  "-sEXPORTED_FUNCTIONS=_main,_malloc,_free,_lfweb_media_copy,_lfweb_media,_lfweb_media_extent,_lfweb_media_generation,_lfweb_media_identity,_lfweb_media_import,_lfweb_snapshot_size,_lfweb_snapshot_capture,_lfweb_snapshot,_lfweb_snapshot_extent,_lfweb_snapshot_restore,_lfweb_core_id,_lfweb_core_version,_lfweb_build_id,_lfweb_profile_id,_lfweb_configuration_id,_lfweb_api_revision,_lfweb_behavior_revision"
   "-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP16,UTF8ToString,stringToUTF8,lengthBytesUTF8"
   "-sALLOW_MEMORY_GROWTH=1"
   "-sEXIT_RUNTIME=0"
@@ -86,8 +86,9 @@ set_target_properties(${_lfweb_target} PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 
 foreach(_asset index.html boot.mjs page.mjs player.css libfuturo-player.mjs
-    saves.mjs audio-worklet.mjs core-protocol.mjs pacing.mjs
-    in-process-host.mjs core-worker.mjs worker-host.mjs NOTICE.md)
+    recents.mjs home.mjs saves.mjs states.mjs audio-worklet.mjs core-protocol.mjs pacing.mjs
+    in-process-host.mjs core-worker.mjs worker-host.mjs NOTICE.md
+    futuroplayer-logo-one-color-white.svg futuroplayer-symbol-one-color-white.svg)
   configure_file("${CMAKE_CURRENT_SOURCE_DIR}/${_asset}"
     "${CMAKE_BINARY_DIR}/${_asset}" COPYONLY)
 endforeach()

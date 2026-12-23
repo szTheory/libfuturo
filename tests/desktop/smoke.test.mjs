@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   SMOKE_TIMEOUT_MS,
+  PINNED_MODULE_VERSION,
   buildSmokeReceipt,
   receiptTextIsPathFree,
   syntheticNesImage,
@@ -31,6 +32,7 @@ const SANDBOX_DISABLE = "--no-sandbox";
 const EXPECTED_ASSERTION_IDS = [
   "packaged",
   "origin",
+  "logo-loaded",
   "user-data",
   "session-data",
   "secure-context",
@@ -58,6 +60,8 @@ function passingObservation(overrides = {}) {
     appVersion: "0.1.0",
     packaged: true,
     origin: "app://libfuturo",
+    wordmarkPresent: true,
+    wordmarkLoaded: true,
     userDataMatches: true,
     userDataBasename: true,
     sessionDataMatches: true,
@@ -73,8 +77,9 @@ function passingObservation(overrides = {}) {
     saveTextBusy: false,
     saveTextUnavailable: false,
     manifestStatus: 200,
-    moduleVersion: "0.6.1",
-    identityModuleVersion: "0.6.1",
+    expectedModuleVersion: PINNED_MODULE_VERSION,
+    moduleVersion: PINNED_MODULE_VERSION,
+    identityModuleVersion: PINNED_MODULE_VERSION,
     digestMatches: true,
     manifestFileCount: 18,
     manifestFilesChecked: 18,
@@ -111,8 +116,21 @@ test("a passing observation yields one passing assertion per fact", () => {
   assert.equal(receipt.profileMode, "override");
 });
 
-test("the receipt profileMode reflects the resolved mode", () => {
-  assert.equal(buildSmokeReceipt(passingObservation()).profileMode, "override");
+test("a payload without a brand image skips the logo assertion", () => {
+  // The pinned payload predates the logo. The boot must still pass, and the
+  // receipt must not claim a logo check it could not run.
+  const receipt = buildSmokeReceipt(passingObservation({ wordmarkPresent: false, wordmarkLoaded: false }));
+  assert.equal(receipt.summary.fail, 0);
+  assert.equal(receipt.assertions.some(assertion => assertion.id === "logo-loaded"), false);
+});
+
+test("a page that ships a logo must load it", () => {
+  const receipt = buildSmokeReceipt(passingObservation({ wordmarkLoaded: false }));
+  const logo = receipt.assertions.find(assertion => assertion.id === "logo-loaded");
+  assert.equal(logo.status, "fail");
+});
+
+test("the receipt profileMode reflects the resolved mode", () => {  assert.equal(buildSmokeReceipt(passingObservation()).profileMode, "override");
   assert.equal(
     buildSmokeReceipt(passingObservation({ profileMode: "default" })).profileMode,
     "default",
@@ -271,11 +289,11 @@ test("the runner owns its temp profile and sweeps the process group on timeout",
 test("installCommand defaults the darwin destination beside the native app", () => {
   const argv = installCommand({
     platform: "darwin",
-    artifact: "/home/example/Desktop/LibFuturo Desktop.app",
+    artifact: "/home/example/Desktop/FuturoPlayer.app",
     home: "/home/example",
   });
   const destination = argv[argv.length - 1];
-  assert.ok(destination.endsWith("Applications/LibFuturo Desktop.app"));
+  assert.ok(destination.endsWith("Applications/FuturoPlayer.app"));
   assert.equal(argv[1], "--app");
 });
 
@@ -295,7 +313,7 @@ test("installCommand refuses to install the app over itself", () => {
     () =>
       installCommand({
         platform: "darwin",
-        artifact: "/home/example/Applications/LibFuturo Desktop.app",
+        artifact: "/home/example/Applications/FuturoPlayer.app",
         home: "/home/example",
       }),
     /over itself/,
@@ -304,16 +322,16 @@ test("installCommand refuses to install the app over itself", () => {
     () =>
       installCommand({
         platform: "darwin",
-        artifact: "/home/example/Applications/LibFuturo Desktop.app",
+        artifact: "/home/example/Applications/FuturoPlayer.app",
         home: "/home/example",
-        destination: "/home/example/Applications/LibFuturo Desktop.app",
+        destination: "/home/example/Applications/FuturoPlayer.app",
       }),
     /over itself/,
   );
 });
 
 test("installCommand returns an explicit destination as given", () => {
-  const destination = "/home/example/Applications/LibFuturo Desktop (beta).app";
+  const destination = "/home/example/Applications/FuturoPlayer (beta).app";
   const argv = installCommand({
     platform: "darwin",
     artifact: "/home/example/Desktop/x.dmg",
@@ -369,13 +387,13 @@ test("a relative Linux deb is prefixed with ./ so apt reads a local file", () =>
 test("the Linux launch begins with xvfb-run -a", () => {
   const argv = launchCommand({
     platform: "linux",
-    binary: "/opt/LibFuturo Desktop/libfuturo-desktop",
+    binary: "/opt/FuturoPlayer/futuroplayer",
     receipt: "/tmp/receipt.json",
     profile: "/tmp/profile",
   });
   assert.equal(argv[0], "xvfb-run");
   assert.equal(argv[1], "-a");
-  assert.equal(argv[2], "/opt/LibFuturo Desktop/libfuturo-desktop");
+  assert.equal(argv[2], "/opt/FuturoPlayer/futuroplayer");
   assert.deepEqual(argv.slice(3), smokeArgs({ receipt: "/tmp/receipt.json", profile: "/tmp/profile" }));
 });
 
@@ -397,7 +415,7 @@ test("locateWindowsExecutable finds the exe under Programs", () => {
   const installDir = path.join(root, "libfuturo-desktop");
   const layout = new Map([
     [root, ["libfuturo-desktop"]],
-    [installDir, ["LibFuturo Desktop.exe"]],
+    [installDir, ["FuturoPlayer.exe"]],
   ]);
   const readdir = dir => {
     if (layout.has(dir)) return layout.get(dir);
@@ -405,7 +423,7 @@ test("locateWindowsExecutable finds the exe under Programs", () => {
   };
   const exists = candidate => layout.has(candidate);
   const found = locateWindowsExecutable({ localAppData, exists, readdir });
-  assert.equal(found, path.join(installDir, "LibFuturo Desktop.exe"));
+  assert.equal(found, path.join(installDir, "FuturoPlayer.exe"));
 });
 
 test("locateWindowsExecutable throws when Programs holds no exe", () => {
@@ -483,7 +501,7 @@ test("the runner rejects a flag as the value of a value-taking flag", () => {
 test("--print-plan emits JSON with install and launch arrays", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lf-plan-"));
   try {
-    fs.writeFileSync(path.join(dir, "LibFuturo-Desktop-0.1.0-amd64.deb"), "");
+    fs.writeFileSync(path.join(dir, "FuturoPlayer-0.1.0-amd64.deb"), "");
     const result = spawnSync(
       process.execPath,
       [

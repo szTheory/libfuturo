@@ -32,6 +32,9 @@
 #define LFWEB_MEDIA_IDENTITY_BYTES 40U
 /* Every profile and configuration id is far shorter than this. */
 #define LFWEB_ID_BYTES 48U
+/* A save-state snapshot is bounded here before any allocation. The protocol
+   carries the same bound; this one is the bridge's own last line of defence. */
+#define LFWEB_SNAPSHOT_CAPACITY (8U * 1024U * 1024U)
 
 static lf_instance *lfweb_instance;
 static lf_profile lfweb_profile;
@@ -46,6 +49,12 @@ static char lfweb_media_identity_cache[LFWEB_MEDIA_IDENTITY_BYTES];
 static size_t lfweb_media_extent_cache;
 static double lfweb_media_generation_cache;
 static int lfweb_media_identity_cached;
+/* The captured snapshot lives in bridge-owned memory, disjoint from the
+   instance, so the core may read or write it without aliasing its own state.
+   `capacity` is the allocation; `extent` is the last successful capture. */
+static uint8_t *lfweb_snapshot_buffer;
+static size_t lfweb_snapshot_capacity;
+static size_t lfweb_snapshot_extent_cache;
 
 static void lfweb_clear_media(void) {
   lfweb_media_extent_cache = 0U;
@@ -67,9 +76,13 @@ EMSCRIPTEN_KEEPALIVE int lfweb_destroy(void) {
   free(lfweb_indexed);
   free(lfweb_rgba);
   free(lfweb_samples);
+  free(lfweb_snapshot_buffer);
   lfweb_indexed = NULL;
   lfweb_rgba = NULL;
   lfweb_samples = NULL;
+  lfweb_snapshot_buffer = NULL;
+  lfweb_snapshot_capacity = 0U;
+  lfweb_snapshot_extent_cache = 0U;
   memset(&lfweb_profile, 0, sizeof(lfweb_profile));
   memset(lfweb_profile_id_cache, 0, sizeof(lfweb_profile_id_cache));
   memset(lfweb_configuration_id_cache, 0,
@@ -145,6 +158,9 @@ EMSCRIPTEN_KEEPALIVE int lfweb_load(const uint8_t *content,
   lf_load_result result;
   lf_status status;
   lfweb_clear_media();
+  /* A snapshot belongs to the instance that captured it; a new game starts with
+     no readable snapshot even though the allocation is reused. */
+  lfweb_snapshot_extent_cache = 0U;
   if (lfweb_rgba == NULL || lfweb_unload() != 0 || content == NULL ||
       content_bytes == 0U) {
     return LF_INVALID_ARGUMENT;
@@ -321,6 +337,78 @@ EMSCRIPTEN_KEEPALIVE int lfweb_media_import(const uint8_t *source, size_t size) 
   }
   return (int)lf_import_media(lfweb_instance, lfweb_media_identity_cache, source,
                               size);
+}
+
+/* The snapshot API. `lfweb_snapshot_size` returns the required byte count, or a
+   negative lf_status on failure (sizes are always positive, so the sign is the
+   error marker). The caller then captures into the bridge-owned buffer and reads
+   `lfweb_snapshot`/`lfweb_snapshot_extent`. Nothing here changes the machine. */
+EMSCRIPTEN_KEEPALIVE int lfweb_snapshot_size(void) {
+  size_t required = 0U;
+  lf_status status;
+  if (lfweb_instance == NULL) {
+    return -(int)LF_INVALID_ARGUMENT;
+  }
+  status = lf_get_snapshot_size(lfweb_instance, &required);
+  if (status != LF_OK) {
+    return -(int)status;
+  }
+  if (required == 0U || required > (size_t)LFWEB_SNAPSHOT_CAPACITY) {
+    return -(int)LF_LIMIT_EXCEEDED;
+  }
+  return (int)required;
+}
+
+/* Captures into the bridge buffer. A capture that fails leaves the previous
+   extent readable rather than exposing a partial snapshot. */
+EMSCRIPTEN_KEEPALIVE int lfweb_snapshot_capture(void) {
+  size_t required = 0U;
+  lf_status status;
+  if (lfweb_instance == NULL) {
+    return LF_INVALID_ARGUMENT;
+  }
+  status = lf_get_snapshot_size(lfweb_instance, &required);
+  if (status != LF_OK) {
+    return (int)status;
+  }
+  if (required == 0U || required > (size_t)LFWEB_SNAPSHOT_CAPACITY) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  if (lfweb_snapshot_capacity < required) {
+    uint8_t *grown = realloc(lfweb_snapshot_buffer, required);
+    if (grown == NULL) {
+      return LF_RESOURCE_EXHAUSTED;
+    }
+    lfweb_snapshot_buffer = grown;
+    lfweb_snapshot_capacity = required;
+  }
+  status = lf_capture_snapshot(lfweb_instance, lfweb_snapshot_buffer, required);
+  if (status != LF_OK) {
+    return (int)status;
+  }
+  lfweb_snapshot_extent_cache = required;
+  return LF_OK;
+}
+
+EMSCRIPTEN_KEEPALIVE const uint8_t *lfweb_snapshot(void) {
+  return lfweb_snapshot_buffer;
+}
+
+EMSCRIPTEN_KEEPALIVE uint32_t lfweb_snapshot_extent(void) {
+  return (uint32_t)lfweb_snapshot_extent_cache;
+}
+
+/* Restores from caller-owned memory. A refused restore leaves the machine and
+   the media state untouched, per the SDK contract. */
+EMSCRIPTEN_KEEPALIVE int lfweb_snapshot_restore(const uint8_t *source,
+                                                size_t size) {
+  if (lfweb_instance == NULL || source == NULL || size == 0U) {
+    return LF_INVALID_ARGUMENT;
+  }
+  if (size > (size_t)LFWEB_SNAPSHOT_CAPACITY) {
+    return LF_LIMIT_EXCEEDED;
+  }
+  return (int)lf_restore_snapshot(lfweb_instance, source, size);
 }
 
 /* Provenance recorded with every save; never part of a compatibility check. */

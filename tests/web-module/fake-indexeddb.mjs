@@ -118,6 +118,24 @@ export function makeIndexedDb({ seed = [] } = {}) {
         });
         return request;
       },
+      getAll() {
+        transactionEvents.push({ type: "getAll", id: tx.id });
+        const request = {};
+        tx.pending += 1;
+        queueMicrotask(() => {
+          const rows = new Map(store.rows);
+          for (const write of tx.staged) {
+            if (write.kind === "put") rows.set(write.key, write.value);
+            else rows.delete(write.key);
+          }
+          const values = [...rows.values()];
+          request.result = controls.cloneReads ? values.map(clone) : values;
+          request.onsuccess?.({ target: request });
+          tx.pending -= 1;
+          setImmediate(finish);
+        });
+        return request;
+      },
       put(row) {
         transactionEvents.push({ type: "put", id: tx.id, key: keyOf(store.keyPath, row) });
         const request = {};

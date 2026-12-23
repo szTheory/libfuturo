@@ -3,6 +3,7 @@
   --bg: #0b0f13;
   --surface: #121a21;
   --surface-hover: #1a252e;
+  --hover: #16202a;
   --ink: #e9eef3;
   --muted: #9aa9b5;
   --faint: #7d8d99;
@@ -14,6 +15,12 @@
   --danger: #ff8f85;
   --screen: #000;
   --radius: 6px;
+  /* The instrument rail and the one row height. Controls are 32 px with a
+     44 px hit area drawn by a transparent ::before. */
+  --rail: 40px;
+  --control: 32px;
+  --row: 40px;
+  --hit: -6px;
   font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   background: var(--bg);
   color: var(--ink);
@@ -23,229 +30,607 @@
 
 html { scrollbar-color: var(--line-strong) var(--bg); }
 
-/* The shell is a column: a compact instrument rail on top, the picture in the
-   middle, and the reading matter below. The picture takes every pixel the rail
-   and the notes do not need. */
+[hidden] { display: none !important; }
+
+/* The page is a column: a 40 px instrument rail, the picture, then a quiet
+   deck. Before a game the column collapses to a centred launcher. */
 body {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
   margin: 0;
-  /* The gutters live here, not on the children: sizeScreen() measures its
-     100% against this content box, so the screen can never overflow. */
+  /* The gutters live here, not on the children: the frame is sized against the
+     stage's content box, so the picture can never overflow. */
   padding: 0 16px;
 }
 
-h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: 0.01em; }
-p { margin: 0; }
+/* A loaded or refused page never scrolls; only the menu may extend past it. */
+body[data-mode="loaded"],
+body[data-mode="refused"] {
+  height: 100dvh;
+  overflow: hidden;
+}
 
-.topbar {
+h1, p { margin: 0; }
+a { color: var(--ink); text-underline-offset: 2px; text-decoration-color: var(--line-strong); }
+a:hover { text-decoration-color: var(--accent); }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --- Rail ------------------------------------------------------------- */
+
+/* No rule under the rail: the picture is a black plane on a near-black page,
+   and the title above it does not need an edge. */
+.rail {
   display: flex;
-  flex-wrap: wrap;
+  flex: 0 0 var(--rail);
   align-items: center;
-  gap: 8px 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+  gap: 10px;
+  height: var(--rail);
 }
-.topbar .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
-
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.console {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+.rail-symbol { flex: none; width: 18px; height: 18px; }
+.rail-id { display: flex; flex-direction: column; min-width: 0; }
+.rail-title {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 17px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-/* A cluster wraps as a unit, so no control is orphaned on its own row. */
-.cluster { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.cluster[hidden] { display: none; }
-.label { font-weight: 500; color: var(--muted); }
-
-.readout {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 0 0;
+.rail-meta {
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-#status { overflow-wrap: anywhere; font-size: 14px; }
-#status.error { color: var(--danger); }
-#high-score { color: var(--muted); }
-#high-score[hidden] { display: none; }
+.rail-controls { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
-}
-.button:hover:not(:disabled) { background: var(--surface-hover); border-color: #465865; }
-.button[aria-pressed="true"] {
-  background: var(--surface-hover);
-  border-color: var(--accent);
-  color: var(--accent);
-}
-.button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-.button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
-.button.danger { background: var(--danger); border-color: var(--danger); color: var(--accent-ink); font-weight: 600; }
-.button:disabled { color: var(--faint); border-color: var(--line); cursor: default; }
-.button[hidden] { display: none; }
+/* --- Stage, launcher and frame ---------------------------------------- */
 
-select.button { padding: 0 10px; }
-#savekey { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
-#savekey-group label { display: inline-flex; align-items: center; min-height: 44px; }
-/* The Region and SaveKey hints sit under their controls, and the pair wraps as
-   one unit, so SaveKey is never orphaned on a row of its own. */
-#region-group, #savekey-group { flex-direction: column; align-items: flex-start; gap: 2px; }
-
-:focus-visible, #file:focus-visible + label {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-/* The canvas fills its box exactly, so its own ring would be clipped. Draw the
-   ring on the screen box instead; :has keeps it to keyboard focus. */
-canvas:focus-visible { outline: none; }
-.screen:has(canvas:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-.screen {
-  position: relative;
+.stage {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
   justify-content: center;
-  /* 6px padding leaves room for the focus ring and its offset. */
-  margin: 12px 0 0;
-  padding: 6px;
-  /* sizeScreen() sets a per-system minimum that never exceeds the viewport */
+  min-height: 0;
+  padding: 8px 0;
+}
+
+/* The launcher is a home: a brand head, then remembered folders and recents
+   beside the games in the selected folder, then the input status. */
+.launcher {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 24px;
+  width: 100%;
+  max-width: 880px;
+  text-align: left;
+}
+/* The masthead: the mark and the one primary on the first row, the status
+   across the full width below it, so the sentence reads on one line. */
+.launcher-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 24px;
+}
+.wordmark { grid-column: 1; grid-row: 1; flex: none; height: 28px; width: auto; }
+/* The lead becomes a pair of grid items so the status can span the row. */
+.launcher-lead { display: contents; }
+#status {
+  grid-column: 1 / -1;
+  grid-row: 2;
   min-width: 0;
-  min-height: 242px;
+  overflow-wrap: anywhere;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+#status.error { color: var(--danger); }
+.launcher-open { grid-column: 2; grid-row: 1; justify-self: end; }
+
+/* --- Home ------------------------------------------------------------- */
+
+.home {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  gap: 24px;
+  width: 100%;
+  min-width: 0;
+}
+.home-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.home-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.home-heading {
+  margin: 0;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.home-list, .home-files {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* A row is a 40 px target. Selection is a filled row, hover a lighter one:
+   no outline, no divider between rows. */
+.home-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--row);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.home-row:hover:not([aria-disabled="true"]) { background: var(--hover); }
+.home-row[aria-current="true"],
+.home-row.is-selected { background: var(--surface-hover); }
+.home-row.unsupported { color: var(--faint); cursor: default; }
+.home-row.unsupported:hover { background: transparent; }
+.home-row-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-row-meta { flex: none; font-size: 11px; line-height: 16px; color: var(--muted); }
+.home-row.unsupported .home-row-meta { color: var(--faint); }
+.home-rail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#home-remove-folder { color: var(--muted); font-weight: 500; }
+#home-remove-folder:hover { color: var(--ink); background: var(--surface-hover); }
+.home-empty { font-size: 13px; line-height: 18px; color: var(--faint); }
+.home-note {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--faint);
+}
+/* The games panel is a tone, not a box: no border. */
+.home-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 16px 16px;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.home-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--control);
+}
+.home-crumb {
+  min-height: var(--control);
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.home-crumb:hover { background: var(--hover); color: var(--ink); }
+.home-crumb[aria-current="page"] { color: var(--ink); font-weight: 600; cursor: default; }
+.home-crumb-sep { color: var(--faint); }
+.home-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 0;
+}
+#home-empty-title { font-size: 16px; line-height: 22px; font-weight: 600; }
+#home-empty-note { max-width: 60ch; font-size: 13px; line-height: 19px; color: var(--muted); }
+.home-main-actions { display: flex; justify-content: flex-end; }
+/* The input status is a quiet line of text, separated by space only. */
+.home-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+}
+.home-status > span { min-width: 0; overflow-wrap: anywhere; }
+
+/* --- Recents ---------------------------------------------------------- */
+
+.recents {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.recents-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recents-item { width: 100%; height: var(--row); justify-content: flex-start; text-align: left; }
+.recents-note {
+  max-width: 42ch;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--faint);
+}
+
+/* In a loaded or refused page the launcher leaves the layout, but its status
+   line stays in the accessibility tree so a change is still announced. The
+   status keeps its ancestors visible inside the clipped box. */
+.launcher.is-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.launcher.is-hidden .launcher-head > :not(.launcher-lead) { display: none; }
+.launcher.is-hidden .launcher-lead > :not(#status) { display: none; }
+.launcher.is-hidden .home,
+.launcher.is-hidden .home-status { display: none; }
+
+/* The frame is the one hairline on the loaded page. */
+.screen {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  /* 6px padding leaves room for the focus ring and its offset. */
+  padding: 6px;
   overflow: hidden;
   contain: size; /* the canvas must not size the box it is fitted to */
   background: var(--screen);
   border: 1px solid var(--line);
   border-radius: 4px;
 }
-.hint {
-  position: absolute;
-  inset: 0;
+canvas { display: block; flex: none; }
+
+.refusal {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 16px;
-  color: var(--faint);
+  gap: 20px;
+  width: 100%;
+  max-width: 420px;
   text-align: center;
 }
-.hint[hidden] { display: none; }
-canvas { display: block; flex: none; }
-canvas.empty { visibility: hidden; } /* the dark box, until a game is loaded */
+.refusal-text {
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--danger);
+}
 
-.help {
-  margin: 10px 0 0;
-  max-width: 80ch;
-  font-size: 12.5px;
-  line-height: 1.55;
+/* --- Deck ------------------------------------------------------------- */
+
+.deck {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 0 12px;
+}
+.save-line { display: flex; align-items: center; gap: 12px; min-height: var(--control); }
+#save {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 18px;
   color: var(--muted);
 }
-.meta { font-size: 12.5px; color: var(--muted); }
+#save.error { color: var(--danger); }
+.save-line #save-options { margin-left: auto; flex: none; }
+#high-score { font-size: 12px; line-height: 16px; color: var(--muted); }
 
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.notice-text { font-size: 13px; line-height: 18px; color: var(--muted); }
+
+.help-line { max-width: 65ch; font-size: 12px; line-height: 17px; color: var(--muted); }
+
+/* The save disclosure is a panel by tone, not by a rule. */
 .panel {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin: 12px 0 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
+  max-height: 40dvh;
+  padding: 12px;
+  overflow-y: auto;
+  background: var(--surface);
+  border-radius: var(--radius);
 }
-.panel[hidden] { display: none; }
-#save { overflow-wrap: anywhere; font-size: 13px; color: var(--muted); }
-#save:empty { display: none; }
+.savebar { display: flex; flex-wrap: wrap; gap: 8px; }
 
-#history h2 { margin: 0 0 8px; font-size: 14px; line-height: 1.3; font-weight: 600; }
+#history h2 { margin: 0 0 8px; font-size: 13px; line-height: 1.3; font-weight: 600; }
 #history ul {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-#history li .button { width: 100%; justify-content: flex-start; }
-#pending {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+#history li .button { width: 100%; height: var(--row); justify-content: flex-start; }
+
+/* --- Controls --------------------------------------------------------- */
+
+/* A control is 32 px tall and has no outline. Its 44 px hit area is a
+   transparent ::before, so the visual stays light without shrinking the
+   target. Secondary controls are text until hover; the primary is amber. */
+.button {
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  margin: 12px 0 0;
-  padding: 12px;
-  border: 1px solid var(--line-strong);
+  justify-content: center;
+  /* No native control chrome: a disabled button must keep the flat surface. */
+  appearance: none;
+  height: var(--control);
+  min-height: var(--control);
+  padding: 0 12px;
+  border: 0;
   border-radius: var(--radius);
-  background: var(--surface);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
 }
-#pending p { flex: 1 1 100%; }
-#history[hidden], #pending[hidden] { display: none; }
+.button::before {
+  position: absolute;
+  inset: var(--hit) -4px;
+  border-radius: 8px;
+  content: "";
+}
+.button:hover:not(:disabled) { background: var(--surface-hover); }
+.button[aria-pressed="true"] { background: var(--surface-hover); color: var(--accent); }
+.button.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+.button.danger { background: var(--danger); color: var(--accent-ink); font-weight: 600; }
+.button:disabled { background: transparent; color: var(--faint); cursor: default; }
+.button[hidden] { display: none; }
+
+.button.compact { padding: 0 10px; }
+.button.icon { width: var(--control); height: var(--control); padding: 0; }
+.button.icon::before { inset: var(--hit); }
+.button.icon svg { display: block; width: 16px; height: 16px; }
+.button.icon .mute-slash { display: none; }
+.button.icon[aria-pressed="true"] .sound-waves { display: none; }
+.button.icon[aria-pressed="true"] .mute-slash { display: block; }
+
+.cluster { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cluster[hidden] { display: none; }
+.label { font-weight: 500; color: var(--muted); }
+.meta { font-size: 12px; line-height: 16px; color: var(--muted); }
+
+select.button { height: var(--control); padding: 0 10px; }
+#savekey { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+#savekey-group label { display: inline-flex; align-items: center; min-height: var(--control); }
+
+:focus-visible, #file:focus-visible + label {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* The canvas fills its box exactly, so its own ring would be clipped. Draw the
+   ring on the screen box instead, and only when focus arrived by keyboard
+   navigation: the page focuses the canvas after most actions, so :focus-visible
+   alone would leave a frame around the picture while playing. */
+canvas:focus-visible { outline: none; }
+body[data-canvas-focus="keyboard"] .screen:has(canvas:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 #file { position: absolute; width: 1px; height: 1px; opacity: 0; }
 
-footer {
-  margin: 16px 0 0;
-  padding: 12px 0 16px;
-  max-width: 95ch;
-  border-top: 1px solid var(--line);
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--faint);
+/* --- Pending prompt --------------------------------------------------- */
+
+#pending {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: min(560px, calc(100vw - 32px));
+  padding: 12px 14px;
+  background: var(--surface-hover);
+  border-radius: var(--radius);
+  transform: translateX(-50%);
 }
-a { color: var(--ink); text-underline-offset: 2px; text-decoration-color: var(--line-strong); }
-a:hover { text-decoration-color: var(--accent); }
+#pending p { flex: 1 1 100%; font-size: 13px; line-height: 19px; }
+
+/* --- In-game menu ----------------------------------------------------- */
+
+.menu {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 100ms ease-out;
+}
+.menu.is-open { opacity: 1; }
+.menu-scrim { position: absolute; inset: 0; background: rgba(11, 15, 19, 0.72); }
+/* The scrim separates the sheet, so it needs no top rule. */
+.menu-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(100%, 520px);
+  max-height: calc(100dvh - var(--rail));
+  padding: 12px;
+  overflow-y: auto;
+  background: var(--surface);
+  border-radius: var(--radius) var(--radius) 0 0;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 140ms ease-out, transform 140ms ease-out;
+}
+.menu.is-open .menu-sheet { opacity: 1; transform: translateY(0); }
+
+/* Menu rows are text rows, not buttons in boxes. Resume is the one amber row. */
+.menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: var(--row);
+  min-height: var(--row);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.menu-row::before { inset: 0; }
+.menu-row:hover { background: var(--hover); }
+.menu-row.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.menu-row.primary:hover { background: var(--accent-hover); }
+.menu-row[aria-disabled="true"] { color: var(--faint); cursor: default; }
+.menu-row[aria-disabled="true"]:hover { background: transparent; }
+.menu-row:disabled { color: var(--faint); cursor: default; }
+
+summary.menu-row { list-style: none; }
+summary.menu-row::-webkit-details-marker { display: none; }
+summary.menu-row::after { content: "+"; color: var(--muted); }
+details[open] > summary.menu-row::after { content: "–"; }
+
+.menu-section { display: flex; flex-direction: column; gap: 4px; }
+.menu-section-body { display: flex; flex-direction: column; gap: 8px; padding: 4px 10px 8px; }
+.settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.menu-note, .menu-help, .menu-about {
+  overflow-wrap: anywhere;
+  padding: 0 10px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.menu-about { font-size: 11px; line-height: 17px; color: var(--faint); }
+
+/* Save-state rows: the restore action fills the row, the delete stays small. */
+.state-list { display: flex; flex-direction: column; gap: 4px; }
+.state-items { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.state-item { display: flex; align-items: stretch; gap: 4px; }
+.state-restore {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--row);
+  justify-content: flex-start;
+  text-align: left;
+}
+.state-restore[aria-disabled="true"] { color: var(--faint); }
+.state-delete { flex: 0 0 auto; height: var(--row); }
+.state-empty { overflow-wrap: anywhere; padding: 0 10px; font-size: 12px; line-height: 18px; color: var(--muted); }
+#state-note.error { color: var(--danger); }
 
 ::selection { background: var(--accent); color: var(--accent-ink); }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--line-strong); border: 2px solid var(--bg); border-radius: 10px; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: var(--line-strong); border: 2px solid var(--bg); border-radius: 8px; }
 ::-webkit-scrollbar-track { background: var(--bg); }
 
-/* A wide screen has room for the save copy beside its controls, so the panel
-   stays one line instead of a block that starves the picture. */
 @media (min-width: 900px) {
-  .panel {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: 16px;
+  .save-line { gap: 16px; }
+}
+
+@media (max-width: 720px) {
+  .home { grid-template-columns: 1fr; gap: 16px; }
+  .home-main { padding: 12px; }
+  .launcher-head { grid-template-columns: minmax(0, 1fr); }
+  .wordmark { grid-row: 1; }
+  #status { grid-row: 2; font-size: 18px; line-height: 24px; }
+  .launcher-open { grid-column: 1; grid-row: 3; justify-self: start; }
+  .home-status {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 4px 2px;
   }
-  #save { grid-column: 1; }
-  .savebar { grid-column: 2; justify-content: flex-end; }
-  #history { grid-column: 1 / -1; }
 }
 
 @media (max-width: 560px) {
   body { padding: 0 12px; }
-  .topbar .toolbar { margin-left: 0; width: 100%; }
-  /* The primary action owns the first row; the secondary buttons share the next. */
-  .topbar label[for="file"] { flex: 1 1 100%; }
-}
-
-@media (max-width: 420px) {
-  /* The SaveKey hint otherwise stretches the group to the full row and pushes
-     it below Region; a capped width wraps the hint under its own control. */
-  #savekey-group { max-width: 44%; }
+  .rail { gap: 8px; }
+  .rail-controls { gap: 8px; }
+  .home-row { padding: 0 8px; }
 }
 
 /* 8px gutters below 360px keep the focus ring visible at 320px. */
 @media (max-width: 359px) {
   body { padding: 0 8px; }
-  .hint { padding: 8px; }
-  /* Tighter horizontal padding keeps each console cluster on one row. */
   .button { padding: 0 10px; }
   select.button { padding: 0 8px; }
+  .wordmark { height: 24px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0ms !important; animation-duration: 0ms !important; }
 }

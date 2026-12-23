@@ -1,0 +1,27 @@
+{
+  "format": "libfuturo-web-release-v1",
+  "moduleVersion": "0.0.0-storybook",
+  "entry": "index.html",
+  "files": [
+    { "name": "index.html", "role": "entry" },
+    { "name": "boot.mjs", "role": "entry" },
+    { "name": "page.mjs", "role": "page" },
+    { "name": "recents.mjs", "role": "recents" },
+    { "name": "home.mjs", "role": "home" },
+    { "name": "libfuturo-player.mjs", "role": "player" },
+    { "name": "saves.mjs", "role": "saves" },
+    { "name": "states.mjs", "role": "states" },
+    { "name": "player.css", "role": "css" },
+    { "name": "audio-worklet.mjs", "role": "audioWorklet" },
+    { "name": "core-protocol.mjs", "role": "core-protocol" },
+    { "name": "pacing.mjs", "role": "pacing" },
+    { "name": "in-process-host.mjs", "role": "host" },
+    { "name": "core-worker.mjs", "role": "worker" },
+    { "name": "worker-host.mjs", "role": "worker-host" },
+    { "name": "fake-core.mjs", "role": "a78-module" },
+    { "name": "fake-core.wasm", "role": "a78-wasm" },
+    { "name": "fake-core.mjs", "role": "nes-module" },
+    { "name": "fake-core.wasm", "role": "nes-wasm" },
+    { "name": "NOTICE.md", "role": "notice" }
+  ]
+}

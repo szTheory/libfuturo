@@ -1,14 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 // The page owns all visible text, the file pickers, console controls, save
-// controls and fullscreen. It never renders the chosen file's name or path.
-// boot.mjs imports this module and calls start() with the player module, the
-// save-size check and the manifest names, so nothing is imported statically.
-export function start({ createPlayer, importSizeMatches, files }) {
+// controls, the in-game menu and fullscreen. It never renders the chosen
+// file's name or path. boot.mjs imports this module and calls start() with the
+// player module, the save-size check and the manifest names, so nothing is
+// imported statically.
+export function start({ createPlayer, createRecents, createStateStore, createHome, stateRules, importSizeMatches, files }) {
 const find = selector => document.querySelector(selector);
 const input = find("#file");
-const choose = find("label[for=file]");
 const status = find("#status");
+const launcher = find(".launcher");
+const stage = find(".stage");
+const rail = find(".rail");
+const screenBox = find(".screen");
+const refusal = find("#refusal");
+const refusalText = find("#refusal-text");
+const refusalChoose = find("#refusal-choose");
+const deck = find(".deck");
+const gameLabel = find("#game-label");
+const railMeta = find("#rail-meta");
+const recentsBox = find("#recents");
+const recentsList = find("#recents-list");
+const recentsNote = find("#recents-note");
+const homeRecentsEmpty = find("#home-recents-empty");
 const saveLine = find("#save");
+const saveOptionsButton = find("#save-options");
 const savePanel = find("#save-panel");
 const history = find("#history");
 const pending = find("#pending");
@@ -16,12 +31,46 @@ const importFile = find("#import-file");
 const exportButton = find("#export");
 const importButton = find("#import");
 const deleteButton = find("#delete-save");
-const screen = find(".screen");
 const canvas = find("#screen");
-const hint = find("#hint");
-const heading = find("h1");
-const help = find(".help");
+
+// The page moves focus to the picture after most actions, so :focus-visible
+// would leave a ring around the game while it plays. The ring is drawn only
+// when focus arrives from keyboard navigation, and it clears on the first game
+// key so a keyboard player does not stare at a frame.
+let keyboardNavigation = false;
+const setCanvasRing = on => {
+  document.body.dataset.canvasFocus = on ? "keyboard" : "pointer";
+};
+setCanvasRing(false);
+window.addEventListener("keydown", event => {
+  if (event.key === "Tab") {
+    keyboardNavigation = true;
+    return;
+  }
+  if (keyboardNavigation && document.activeElement === canvas) {
+    keyboardNavigation = false;
+    setCanvasRing(false);
+  }
+}, true);
+window.addEventListener("pointerdown", () => {
+  keyboardNavigation = false;
+  setCanvasRing(false);
+}, true);
+canvas.addEventListener("focus", () => setCanvasRing(keyboardNavigation));
+canvas.addEventListener("blur", () => setCanvasRing(false));
 const highScoreNote = find("#high-score");
+const audioNotice = find("#audio-notice");
+const helpLine = find("#help-line");
+const menu = find("#menu");
+const menuSheet = find(".menu-sheet");
+const menuResume = find("#menu-resume");
+const menuSaveState = find("#menu-save-state");
+const menuRestoreState = find("#menu-restore-state");
+const stateList = find("#state-list");
+const stateNote = find("#state-note");
+const menuLauncher = find("#menu-launcher");
+const menuControlsText = find("#menu-controls-text");
+const menuController = find("#menu-controller");
 const regionSelect = find("#region");
 const regionHint = find("#region-hint");
 const saveKey = find("#savekey");
@@ -35,19 +84,15 @@ const groups = {
 const buttons = {
   pause: find("#pause"), reset: find("#reset"), mute: find("#mute"),
   sharp: find("#sharp"), fullscreen: find("#fullscreen"), sound: find("#sound"),
+  open: find("#open"),
   select: find("#select"),
   leftDifficulty: find("#left-difficulty"),
   rightDifficulty: find("#right-difficulty"),
 };
-const TITLES = {
-  a78: "LibFuturo Atari 7800 Player",
-  nes: "LibFuturo NES Player",
-};
-// Before a game loads, and after a refused cartridge, the page names neither
-// system (WR-06).
-const NEUTRAL_TITLE = "LibFuturo Player";
+// The page names the system in the rail, not the title. The title is the
+// product (WR-06): a refused cartridge names neither system.
+const TITLE = "FuturoPlayer";
 const NEUTRAL_SCREEN_LABEL = "Game screen";
-const NEUTRAL_HELP = "Choose a game file. Arrows move. Z or Space: the first button. X: the second button. Enter: Start (NES) or Reset (Atari 7800). Right Shift: Select. P: Pause. A standard game controller also works.";
 const SCREEN_LABELS = {
   a78: "Atari 7800 game screen",
   nes: "NES game screen",
@@ -75,7 +120,20 @@ const SAVE_STATE_COPY = {
   deleted: "Stored save deleted. Saving is off for this game.",
 };
 const STORED_SAVE_STATES = new Set(["restored", "refused", "conflict"]);
+// A save state is explicit and per game. A restore that cannot match the live
+// game, build or profile is refused with its own reason; the menu stays open and
+// the machine is untouched.
+const STATE_REFUSAL_COPY = {
+  game: "Saved for a different game.",
+  build: "Saved by a different build.",
+  profile: "Saved with a different game setting.",
+  extent: "Saved by a different build.",
+  payload: "This state is damaged.",
+  digest: "This state is damaged.",
+  unavailable: "Save states aren't available in this browser.",
+};
 const PULSE_MS = 120; // an assistive-technology activation has no hold
+const BEZEL = 14; // 6 px padding plus a 1 px border on each side of the frame
 let fileName = ""; // the export download name only; never displayed
 let systemName = "a78"; // until a loaded game says otherwise
 let regionName = "ntsc"; // the loaded game's region, for the screen minimum
@@ -83,6 +141,38 @@ let latest = { state: "idle", muted: false };
 let reloading = false; // keeps the Reloading copy visible until the load settles
 let player = null;
 let historyKey = null;
+let menuOpen = false; // the explicit state, so the fade never lies to the rail
+let menuPaused = false; // the menu paused a running game and should resume it
+let saveOptionsOpen = false;
+let previousState = "idle";
+// Recents: the browser store is the fallback; the desktop shell answers with a
+// names-only list and ids, which replaces it. A shell entry has an id; a
+// browser entry does not, so the click behaviour follows the entry shape.
+let recentsStore = null;
+let recentsItems = [];
+let recentsSource = "browser";
+let recordPending = Promise.resolve();
+let pendingRecord = false;
+// Controller state is quiet: one line in the rail and one in the menu. The
+// keyboard and assistive-technology paths stay complete either way.
+let controllerConnected = false;
+// Save states: the store is optional (a browser without IndexedDB keeps the
+// menu honest), the identity comes from the last successful load, and the list
+// is rebuilt only when it changes so a status line never steals focus.
+let stateStore = null;
+let stateIdentity = null;
+let stateItems = [];
+let stateListOpen = false;
+
+// The home surface is optional: a page built without the module keeps the
+// single file picker. It owns only names, opaque ids and enums; the page never
+// receives a path.
+const home = typeof createHome === "function"
+  ? createHome({ onOpenFile: file => { void openChosenFile(file); } })
+  : null;
+
+const isLoaded = () => latest.state === "playing" || latest.state === "paused"
+  || latest.state === "suspended";
 
 function message({ state, code, detail, audioBlocked, system }) {
   if (state === "loading") return "Loading game...";
@@ -105,10 +195,20 @@ function message({ state, code, detail, audioBlocked, system }) {
   return "This file is not a game that can be loaded. Choose another .nes, .a78 or .bin file.";
 }
 
+// A game-load failure is announced on the status line and shown where the
+// picture would be, with the next action beneath it.
 function showError(text) {
   status.textContent = text;
   status.setAttribute("role", "alert");
   status.classList.add("error");
+  refusalText.textContent = text;
+}
+
+// A save-file problem keeps the game loaded, so it belongs in the save line.
+function showSaveError(text) {
+  saveLine.textContent = text;
+  saveLine.classList.add("error");
+  saveLine.setAttribute("role", "alert");
 }
 
 function showReloading() {
@@ -153,13 +253,138 @@ function systemLabel() {
   return systemName === "nes" ? "NES" : "Atari 7800";
 }
 
+function controllerLabel() {
+  return controllerConnected ? "Controller" : "No controller";
+}
+
+// The rail meta stays quiet: the region and SaveKey for a 7800 game, then the
+// controller state. The controller state is shown for both systems.
+function railMetaText(update) {
+  const parts = [];
+  if (systemName === "a78") {
+    parts.push(regionName === "pal" ? "PAL" : "NTSC");
+    const on = update.saveKey === "declared" || update.saveKey === "attached"
+      || update.saveDevice === "hsc";
+    parts.push(`SaveKey ${on ? "on" : "off"}`);
+  }
+  parts.push(controllerLabel());
+  return parts.join(" · ");
+}
+
+function updateRailMeta(update) {
+  const text = isLoaded() ? railMetaText(update) : "";
+  railMeta.hidden = !text;
+  if (railMeta.textContent !== text) railMeta.textContent = text;
+}
+
+function updateMenuController() {
+  const text = controllerConnected
+    ? "Controller connected. Start opens this menu."
+    : "No controller connected.";
+  if (menuController.textContent !== text) menuController.textContent = text;
+}
+
+// --- Recents -------------------------------------------------------------
+
+const isShellRecents = () => recentsSource === "shell";
+const shellPresent = () => document.documentElement.dataset.shell === "desktop";
+const recentName = item =>
+  (typeof item?.name === "string" && item.name ? item.name : "Untitled game");
+
+// The launcher shows the names; a loaded page clears the row so a long display
+// name never sits in the loaded document. A browser entry reopens the picker
+// because a page cannot reopen a file it no longer holds; a shell entry opens
+// by id and the path stays in the shell.
+function renderRecents() {
+  const visible = document.body.dataset.mode === "launcher" && recentsItems.length > 0;
+  recentsBox.hidden = !visible;
+  // The home rail names the empty case once; a loaded page hides the rail.
+  if (homeRecentsEmpty) {
+    homeRecentsEmpty.hidden = visible || document.body.dataset.mode !== "launcher";
+  }
+  if (!visible) {
+    recentsList.replaceChildren();
+    recentsNote.hidden = true;
+    recentsNote.textContent = "";
+    return;
+  }
+  recentsList.replaceChildren();
+  for (const item of recentsItems) {
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button compact recents-item";
+    button.textContent = recentName(item);
+    if (item.id) {
+      button.setAttribute("aria-label", `Play ${recentName(item)}`);
+      button.addEventListener("click", () => {
+        window.dispatchEvent(new CustomEvent("lf:open-recent", { detail: { id: item.id } }));
+      });
+    } else {
+      button.setAttribute("aria-label", `Choose ${recentName(item)} again`);
+      button.addEventListener("click", () => input.click());
+    }
+    row.append(button);
+    recentsList.append(row);
+  }
+  const note = isShellRecents()
+    ? ""
+    : "In the browser, choose the file again to play a recent game.";
+  recentsNote.hidden = !note;
+  recentsNote.textContent = note;
+}
+
+async function loadRecents() {
+  if (isShellRecents() || shellPresent()) {
+    window.dispatchEvent(new CustomEvent("lf:recents-request"));
+    return;
+  }
+  if (!recentsStore) {
+    recentsItems = [];
+    renderRecents();
+    return;
+  }
+  try {
+    recentsItems = await recentsStore.list();
+  } catch {
+    recentsItems = [];
+  }
+  renderRecents();
+}
+
+function receiveRecents(list) {
+  recentsSource = "shell";
+  recentsItems = Array.isArray(list) ? list : [];
+  renderRecents();
+}
+
+function showRecentsStatus(reason) {
+  status.textContent = reason === "changed"
+    ? "That game file has changed. Choose it again."
+    : "That game file has moved or is missing. Choose it again.";
+  status.setAttribute("role", "alert");
+  status.classList.add("error");
+}
+
+// The browser store is a convenience; the desktop shell records its own list.
+function recordRecent() {
+  if (isShellRecents() || shellPresent() || !recentsStore) return;
+  recordPending = recentsStore.record({ fileName, system: systemName }).catch(() => null);
+}
+
 // History is rebuilt only when its revisions change, so a status update does
-// not steal focus from a button the player is about to press.
+// not steal focus from a button the player is about to press. The empty
+// history is hidden entirely.
 function renderHistory() {
-  if (!player) return;
+  if (!player) {
+    history.hidden = true;
+    history.replaceChildren();
+    historyKey = null;
+    return;
+  }
   const entries = player.listHistory();
   const key = entries.map(entry => entry.revision).join(",");
-  const show = saveReady(latest);
+  const show = saveReady(latest) && entries.length > 0;
   history.hidden = !show;
   if (!show) {
     history.replaceChildren();
@@ -172,12 +397,6 @@ function renderHistory() {
   const title = document.createElement("h2");
   title.textContent = "Restore earlier save";
   history.append(title);
-  if (entries.length === 0) {
-    const empty = document.createElement("p");
-    empty.textContent = "No earlier saves yet.";
-    history.append(empty);
-    return;
-  }
   const list = document.createElement("ul");
   for (const entry of entries) {
     const item = document.createElement("li");
@@ -193,8 +412,169 @@ function renderHistory() {
   history.append(list);
 }
 
-// The pending prompt is inline, role="alert", and always returns focus to the
-// control that opened it. Cancel and confirm may name different controls.
+// --- Save states ---------------------------------------------------------
+
+function stateTime(record) {
+  const when = record?.capturedAt ? new Date(record.capturedAt) : null;
+  return when && !Number.isNaN(when.getTime()) ? when.toLocaleString() : "an earlier time";
+}
+
+function showStateNote(text, error = false) {
+  stateNote.textContent = text;
+  stateNote.hidden = !text;
+  stateNote.classList.toggle("error", Boolean(text) && error);
+  stateNote.setAttribute("role", error ? "alert" : "status");
+}
+
+function updateRestoreDisclosure() {
+  const open = stateListOpen && isLoaded();
+  menuRestoreState.setAttribute("aria-expanded", String(open));
+  stateList.hidden = !open;
+}
+
+// The list is rebuilt only when its rows change, so a status update never
+// steals focus from the button the player is about to press. An incompatible
+// state is listed with its reason instead of being hidden: the player learns
+// why it cannot be restored.
+function renderStateList() {
+  updateRestoreDisclosure();
+  if (!stateListOpen || !isLoaded()) {
+    stateList.replaceChildren();
+    return;
+  }
+  stateList.replaceChildren();
+  if (!stateItems.length) {
+    const empty = document.createElement("p");
+    empty.className = "state-empty";
+    empty.textContent = "No save states yet. Save state captures this moment.";
+    stateList.append(empty);
+    return;
+  }
+  const rules = stateRules;
+  const list = document.createElement("ul");
+  list.className = "state-items";
+  for (const record of stateItems) {
+    const item = document.createElement("li");
+    item.className = "state-item";
+    const compatibility = stateIdentity && rules
+      ? rules.stateCompatibility(record, stateIdentity)
+      : { ok: false, reason: "unavailable" };
+    const restore = document.createElement("button");
+    restore.type = "button";
+    restore.className = "button state-restore";
+    restore.dataset.slot = record.slot;
+    restore.textContent = `Restore state from ${stateTime(record)}`;
+    if (compatibility.ok) {
+      restore.addEventListener("click", () => { void restoreStateNow(record, restore); });
+    } else {
+      restore.setAttribute("aria-disabled", "true");
+      restore.addEventListener("click", () => {
+        showStateNote(STATE_REFUSAL_COPY[compatibility.reason] ?? STATE_REFUSAL_COPY.payload, true);
+      });
+    }
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "button compact state-delete";
+    remove.textContent = "Delete";
+    remove.setAttribute("aria-label", `Delete state from ${stateTime(record)}`);
+    remove.addEventListener("click", () => { void deleteStateNow(record); });
+    item.append(restore, remove);
+    list.append(item);
+  }
+  stateList.append(list);
+}
+
+async function loadStateItems() {
+  stateItems = [];
+  if (!stateStore || !stateIdentity) {
+    renderStateList();
+    return;
+  }
+  try {
+    stateItems = await stateStore.list(stateIdentity);
+  } catch {
+    stateItems = [];
+  }
+  renderStateList();
+}
+
+async function saveStateNow() {
+  if (!player || !stateStore || !stateIdentity) {
+    showStateNote(STATE_REFUSAL_COPY.unavailable, true);
+    return;
+  }
+  let captured;
+  try {
+    captured = await player.captureState();
+  } catch {
+    captured = { ok: false, code: "failed" };
+  }
+  if (!captured?.ok || !(captured.bytes instanceof Uint8Array)) {
+    showStateNote(captured?.code === "unsupported"
+      ? "Save states aren't available for this game."
+      : "The state could not be captured. You can keep playing.", true);
+    return;
+  }
+  const rules = stateRules;
+  if (!rules) {
+    showStateNote(STATE_REFUSAL_COPY.unavailable, true);
+    return;
+  }
+  try {
+    const record = await rules.createStateRecord({ identity: stateIdentity, bytes: captured.bytes });
+    await stateStore.write(record);
+    stateListOpen = true;
+    showStateNote(`State saved at ${stateTime(record)}.`);
+    await loadStateItems();
+  } catch (error) {
+    showStateNote(error?.code === "limit"
+      ? "This state is too large to store."
+      : "The state could not be saved in this browser.", true);
+  }
+}
+
+async function restoreStateNow(record, opener) {
+  const rules = stateRules;
+  if (!player || !rules || !stateIdentity) {
+    showStateNote(STATE_REFUSAL_COPY.unavailable, true);
+    return;
+  }
+  const verdict = await rules.validateStateRecord(record, stateIdentity);
+  if (!verdict.ok) {
+    // The machine is untouched: the refusal is decided before any restore call.
+    showStateNote(STATE_REFUSAL_COPY[verdict.reason] ?? STATE_REFUSAL_COPY.payload, true);
+    opener?.focus();
+    return;
+  }
+  let restored;
+  try {
+    restored = await player.restoreState(record.bytes);
+  } catch {
+    restored = { ok: false, code: "failed" };
+  }
+  if (!restored?.ok) {
+    showStateNote("The state could not be restored. You can keep playing.", true);
+    opener?.focus();
+    return;
+  }
+  // A successful restore is the point: close the menu and continue from the
+  // captured frame. The game's own save is untouched.
+  closeMenu({ resume: true });
+}
+
+async function deleteStateNow(record) {
+  if (!stateStore || !stateIdentity) return;
+  try {
+    await stateStore.delete(stateRules.stateKey(stateIdentity, record.slot));
+  } catch {
+    showStateNote("The state could not be deleted.", true);
+    return;
+  }
+  showStateNote("State deleted.");
+  await loadStateItems();
+}
+
+
 function showPending(text, label, run, {
   confirmFocus = canvas, cancelFocus = canvas, confirmClass = "button primary", onCancel = null,
 } = {}) {
@@ -231,11 +611,9 @@ function showPending(text, label, run, {
   });
   pending.append(copy, confirm, cancel);
   pending.hidden = false;
-  // The prompt sits after the screen and history, so bring it into view and
-  // put focus on the first action; the announcement comes from role="alert"
-  // on #pending (WR-04).
+  // The prompt is a fixed overlay; focus goes to the first action and the
+  // announcement comes from role="alert" on #pending (WR-04).
   confirm.focus();
-  pending.scrollIntoView?.({ block: "nearest" });
 }
 
 // A headerless .bin has no region to read, so the choice is required and has
@@ -272,7 +650,6 @@ function showRegionPrompt(file) {
   pending.append(copy, ntsc, pal, cancel);
   pending.hidden = false;
   ntsc.focus();
-  pending.scrollIntoView?.({ block: "nearest" });
 }
 
 function askRestore(entry, opener) {
@@ -286,7 +663,7 @@ function askRestore(entry, opener) {
         historyKey = null;
         renderHistory();
       } catch {
-        saveLine.textContent = "The save could not be restored.";
+        showSaveError("The save could not be restored.");
       }
     },
     { confirmFocus: canvas, cancelFocus: opener },
@@ -300,13 +677,13 @@ function askImport(bytes) {
     async () => {
       try {
         const result = await player.applyImport(bytes);
-        if (result?.unchanged) saveLine.textContent = "That is already your saved game.";
+        if (result?.unchanged) showSaveError("That is already your saved game.");
         else {
           historyKey = null;
           renderHistory();
         }
       } catch {
-        saveLine.textContent = "The save could not be imported.";
+        showSaveError("The save could not be imported.");
       }
     },
     { confirmFocus: canvas, cancelFocus: importButton },
@@ -324,10 +701,10 @@ function askDelete() {
         renderHistory();
         // deleteSave() emits the deleted state; only the no-row case needs
         // its own line here.
-        if (!result.deleted) saveLine.textContent = "There was no stored save.";
+        if (!result.deleted) showSaveError("There was no stored save.");
         deleteButton.disabled = true;
       } catch {
-        saveLine.textContent = "The stored save could not be deleted.";
+        showSaveError("The stored save could not be deleted.");
       }
     },
     { confirmFocus: deleteButton, cancelFocus: deleteButton, confirmClass: "button danger" },
@@ -347,9 +724,9 @@ function exportName() {
 function exportSave() {
   const exported = player?.exportSave();
   if (!exported?.ok) {
-    saveLine.textContent = exported?.reason === "media"
+    showSaveError(exported?.reason === "media"
       ? "The save could not be read from the game."
-      : "There is no save to export.";
+      : "There is no save to export.");
     return;
   }
   const blob = new Blob([exported.bytes], { type: "application/octet-stream" });
@@ -361,6 +738,13 @@ function exportSave() {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// The rail's Pause is the current primary while the menu is closed and no
+// louder action (Turn on sound) is asking.
+function syncPrimary() {
+  const primary = isLoaded() && !menuOpen && buttons.sound.hidden;
+  buttons.pause.classList.toggle("primary", primary);
 }
 
 function show(update) {
@@ -388,44 +772,93 @@ function show(update) {
   if (update.system) systemName = update.system;
   if (update.region) regionName = update.region;
   if (systemName !== previousSystem || regionName !== previousRegion) sizeScreen();
-  const loaded = state === "playing" || state === "paused" || state === "suspended";
   const loading = state === "loading";
+  // A region or SaveKey change reloads without dropping back to the launcher.
+  const reloadingNow = loading && reloading;
+  const loaded = state === "playing" || state === "paused"
+    || state === "suspended" || reloadingNow;
   const a78 = systemName === "a78";
+
+  // The page has two layouts: the launcher before a game, and the rail around
+  // the picture once one loads. A refusal takes the picture's place.
+  const mode = state === "error" ? "refused" : loaded ? "loaded" : "launcher";
+  const modeChanged = document.body.dataset.mode !== mode;
+  if (modeChanged) document.body.dataset.mode = mode;
+  rail.hidden = !loaded;
+  screenBox.hidden = !loaded;
+  refusal.hidden = state !== "error";
+  deck.hidden = !loaded;
+  launcher.classList.toggle("is-hidden", mode !== "launcher");
+  if (modeChanged && loaded) sizeScreen();
+  if (modeChanged) {
+    renderRecents();
+    // Returning to the home re-reads the remembered folders and listing.
+    if (mode === "launcher") void home?.refresh();
+  }
+  // A successful first frame is the moment the game is really playable; the
+  // system is known by then, so the browser store records the right machine.
+  if (state === "playing" && pendingRecord) {
+    pendingRecord = false;
+    recordRecent();
+  }
 
   if (state === "error") {
     reloading = false;
     showError(message(update));
+    // A refusal puts the next action under the sentence, in place of the
+    // picture; focus lands on it once, not on every repeated report.
+    if (previousState !== "error") refusalChoose.focus();
   } else {
     // A ring report arrives several times a second, so write only when the text
     // changes: a needless textContent write churns the DOM and would look like a
     // status change to an observer.
-    const text = loading && reloading ? "Reloading game..." : message(update);
+    const text = reloadingNow ? "Reloading game..." : message(update);
     if (status.textContent !== text) status.textContent = text;
     if (!loading) reloading = false;
     status.setAttribute("role", "status");
     status.classList.remove("error");
+    if (refusalText.textContent) refusalText.textContent = "";
   }
+  previousState = state;
 
-  // The save panel is grouped below the screen and help, and is hidden until a
-  // game is loaded (and on an error).
-  savePanel.hidden = !loaded;
+  // The save line is always visible while a game is loaded; the export, import
+  // and delete row and the earlier saves sit behind the Save options disclosure.
   const saveLineText = loaded ? saveText(update) : "";
   if (saveLine.textContent !== saveLineText) saveLine.textContent = saveLineText;
+  if (saveLineText) {
+    saveLine.classList.remove("error");
+    saveLine.setAttribute("role", "status");
+  }
   const ready = saveReady(update);
   exportButton.disabled = !ready;
   importButton.disabled = !ready;
   deleteButton.disabled = !(ready || update.saveState === "refused");
+  const optionsOpen = loaded && saveOptionsOpen;
+  saveOptionsButton.hidden = !loaded;
+  saveOptionsButton.setAttribute("aria-expanded", String(optionsOpen));
+  savePanel.hidden = !optionsOpen;
   renderHistory();
 
-  hint.hidden = loaded;
-  if (!loaded) hint.textContent = loading ? "Loading..." : "Choose a game file to start.";
-  canvas.classList.toggle("empty", !loaded);
+  const highScoreText = !loaded ? ""
+    : update.highScore === "unsupported" ? "High scores are not saved for this game."
+      : update.highScore === "saved" ? "High scores are saved." : "";
+  highScoreNote.hidden = !highScoreText;
+  if (highScoreNote.textContent !== highScoreText) highScoreNote.textContent = highScoreText;
 
-  buttons.pause.disabled = buttons.reset.disabled = buttons.mute.disabled = !loaded;
-  buttons.sharp.disabled = buttons.fullscreen.disabled = !loaded;
-  buttons.pause.textContent = systemName === "nes" && state === "paused" ? "Resume" : "Pause";
-  buttons.mute.textContent = muted ? "Unmute" : "Mute";
+  gameLabel.textContent = loaded ? systemLabel() : "";
+  updateRailMeta(update);
+
+  buttons.pause.disabled = !loaded;
+  buttons.reset.disabled = !loaded;
+  buttons.mute.disabled = !loaded;
+  buttons.fullscreen.disabled = !loaded;
+  buttons.open.disabled = !loaded;
+  buttons.mute.setAttribute("aria-pressed", String(Boolean(muted)));
+  buttons.mute.setAttribute("aria-label", muted ? "Unmute" : "Mute");
+  buttons.sharp.disabled = !loaded;
   buttons.sound.hidden = !(state === "playing" && audioBlocked);
+  audioNotice.hidden = !(loaded && audioBlocked);
+  helpLine.hidden = !loaded;
 
   // The 7800 console controls are hidden for a NES game and while nothing is
   // loaded, so no control is offered that the machine cannot use.
@@ -454,11 +887,6 @@ function show(update) {
     }
   }
 
-  highScoreNote.hidden = !update.highScore;
-  highScoreNote.textContent = update.highScore === "unsupported"
-    ? "High scores are not saved for this game."
-    : update.highScore === "saved" ? "High scores are saved." : "";
-
   if (update.region) {
     // The selector starts on Auto; a header choice shows Auto with its hint.
     regionSelect.value = !update.regionSource || update.regionSource === "header"
@@ -477,38 +905,185 @@ function show(update) {
     }
   }
 
-  const title = loaded ? TITLES[systemName] : NEUTRAL_TITLE;
-  document.title = title;
-  heading.textContent = title;
+  document.title = TITLE;
   canvas.setAttribute("aria-label", loaded ? SCREEN_LABELS[systemName] : NEUTRAL_SCREEN_LABEL);
-  help.textContent = loaded ? HELP[systemName] : NEUTRAL_HELP;
-  if (state !== "loading") choose.classList.toggle("primary", !loaded);
+  menuControlsText.textContent = HELP[systemName];
+  updateMenuController();
+  updateRestoreDisclosure();
+  syncPrimary();
 }
 
-// The box must hold the picture at 1x, which needs more CSS pixels when the
-// browser is zoomed out. The per-system, per-region minimum never exceeds the
-// viewport, so a narrow window cannot force a horizontal scroll (WR-05).
+// The frame hugs the picture's fitted aspect plus the 6 px bezel, so the black
+// is a bezel around the picture and not a band across the page. The player fits
+// the canvas into the frame's content box at a whole-number scale.
 function sizeScreen() {
-  const scale = Math.min(1, window.devicePixelRatio || 1);
   const minimum = systemName === "a78"
     ? (SCREEN_MINIMUM.a78[regionName] ?? SCREEN_MINIMUM.a78.ntsc)
     : SCREEN_MINIMUM.nes;
-  screen.style.minWidth = `min(${minimum.width / scale}px, 100%)`;
-  screen.style.minHeight = `${minimum.height / scale}px`;
+  const aspect = minimum.width / minimum.height;
+  const availW = stage.clientWidth;
+  const availH = Math.max(0, stage.clientHeight - 16); // stage's 8 px top and bottom
+  let width = availW;
+  let height = BEZEL + (width - BEZEL) / aspect;
+  if (height > availH) {
+    height = availH;
+    width = BEZEL + Math.max(0, height - BEZEL) * aspect;
+  }
+  screenBox.style.width = `${Math.max(0, Math.floor(width))}px`;
+  screenBox.style.height = `${Math.max(0, Math.floor(height))}px`;
+}
+
+function openMenu() {
+  if (!player || !isLoaded() || menuOpen) return;
+  menuOpen = true;
+  menu.hidden = false;
+  requestAnimationFrame(() => { if (menuOpen) menu.classList.add("is-open"); });
+  menuPaused = latest.state === "playing";
+  if (menuPaused) player.pause();
+  syncPrimary();
+  updateMenuController();
+  showStateNote("");
+  stateListOpen = false;
+  updateRestoreDisclosure();
+  renderStateList();
+  void loadStateItems();
+  menuResume.focus();
+}
+
+function closeMenu({ resume = true } = {}) {
+  if (!menuOpen) return;
+  menuOpen = false;
+  menu.classList.remove("is-open");
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) menu.hidden = true;
+  else setTimeout(() => { if (!menuOpen) menu.hidden = true; }, 100);
+  const shouldResume = resume && menuPaused;
+  menuPaused = false;
+  stateListOpen = false;
+  updateRestoreDisclosure();
+  if (shouldResume && player) player.resume();
+  syncPrimary();
+  canvas.focus();
+}
+
+// Return to the launcher: the running game is torn down (its final save is
+// flushed by destroy), and the next file choice builds a fresh player.
+function returnToLauncher() {
+  closeMenu({ resume: false });
+  try { player?.destroy(); } catch { /* already gone */ }
+  player = null;
+  latest = { state: "idle", muted: false };
+  previousState = "idle";
+  systemName = "a78";
+  regionName = "ntsc";
+  fileName = "";
+  historyKey = null;
+  saveOptionsOpen = false;
+  reloading = false;
+  document.body.dataset.mode = "launcher";
+  rail.hidden = true;
+  screenBox.hidden = true;
+  refusal.hidden = true;
+  deck.hidden = true;
+  launcher.classList.remove("is-hidden");
+  savePanel.hidden = true;
+  saveOptionsButton.setAttribute("aria-expanded", "false");
+  saveLine.textContent = "";
+  saveLine.classList.remove("error");
+  highScoreNote.hidden = true;
+  audioNotice.hidden = true;
+  menu.hidden = true;
+  menuOpen = false;
+  stateIdentity = null;
+  stateItems = [];
+  stateListOpen = false;
+  showStateNote("");
+  updateRestoreDisclosure();
+  window.__state = { identity: null, store: Boolean(stateStore) };
+  status.textContent = message(latest);
+  status.setAttribute("role", "status");
+  status.classList.remove("error");
+  document.title = TITLE;
+  input.disabled = false;
+  input.focus();
+  pendingRecord = false;
+  // The launcher is visible again: show the recents row once the last browser
+  // write has settled (a shell list is requested fresh), and refresh the home.
+  void recordPending.then(() => loadRecents());
+  void home?.refresh();
+}
+
+function ensurePlayer() {
+  if (player) return player;
+  player = createPlayer(canvas, {
+    assetBase: new URL("./", document.baseURI).href,
+    files,
+    onState: show,
+  });
+  return player;
+}
+
+// Every load, including a region or SaveKey reload, refreshes the identity a
+// state must match. A stale identity would let a state from another
+// configuration be listed as compatible.
+function applyLoadedIdentity(loaded) {
+  if (loaded?.contentSha256 && loaded?.provenance) {
+    stateIdentity = {
+      namespace: stateStore?.namespace ?? "libfuturo",
+      contentSha256: loaded.contentSha256,
+      system: loaded.system,
+      buildId: loaded.provenance.buildId,
+      profileId: loaded.provenance.profileId,
+      configurationId: loaded.provenance.configurationId,
+    };
+  } else {
+    stateIdentity = null;
+  }
+  stateItems = [];
+  stateListOpen = false;
+  showStateNote("");
+  updateRestoreDisclosure();
+  // A read-only mirror for stories and the smoke: the identity a state must
+  // match, and whether a store exists. It never contains bytes.
+  window.__state = {
+    identity: stateIdentity ? { ...stateIdentity } : null,
+    store: Boolean(stateStore),
+  };
 }
 
 async function startLoad(file, options) {
+  pendingRecord = true;
   try {
-    await player.load(file, options);
+    ensurePlayer();
+    const loaded = await player.load(file, options);
+    applyLoadedIdentity(loaded);
     renderHistory();
     canvas.focus();
   } catch {
+    pendingRecord = false;
     // onState already shows the reason.
   }
 }
 
-// A 7800 Pause or Select is momentary: the bit is held while the pointer or
-// Space/Enter is held, and an assistive-technology click pulses it briefly.
+// One load path for the file picker and the home's browser fallback. The
+// chosen file's name is kept only for the export download; it is never shown.
+async function openChosenFile(file) {
+  if (!file) return;
+  fileName = file.name;
+  historyKey = null;
+  closeMenu({ resume: false });
+  pending.hidden = true;
+  pending.replaceChildren();
+  // A headerless .bin asks for its region before any load.
+  if (file.name.split(".").pop().toLowerCase() === "bin") {
+    showRegionPrompt(file);
+    return;
+  }
+  await startLoad(file, {});
+}
+
+// A 7800 Select is momentary: the bit is held while the pointer or Space/Enter
+// is held, and an assistive-technology click pulses it briefly.
 function holdSwitch(button, name) {
   let held = false;
   let suppressClick = false;
@@ -546,7 +1121,6 @@ function holdSwitch(button, name) {
       player.setSwitch(name, true);
       pulse = setTimeout(() => player.setSwitch(name, false), PULSE_MS);
     }
-    canvas.focus();
   });
 }
 
@@ -563,39 +1137,46 @@ function toggleDifficulty(button, side, label) {
 // Lets the reloading line render before the load replaces the status.
 const nextFrame = () => new Promise(done => requestAnimationFrame(done));
 
-async function reloadSaveKey(on) {
-  saveKey.disabled = true;
-  regionSelect.disabled = true;
+// A region or SaveKey change reloads the game; the menu stays open and the
+// picture freezes again once the reload settles.
+async function reloadWith(run, focusTarget) {
   showReloading();
   await nextFrame();
   try {
-    await player.setSaveKey(on);
+    const loaded = await run();
+    // A reload can change the profile or configuration; the state identity
+    // follows the live machine, not the game file alone.
+    if (loaded) applyLoadedIdentity(loaded);
   } catch {
     // onState already shows the reason.
   }
-  saveKey.focus();
+  if (menuOpen && player && latest.state === "playing") player.pause();
+  focusTarget?.focus();
 }
 
 try {
-  player = createPlayer(canvas, {
-    assetBase: new URL("./", document.baseURI).href,
-    files,
-    onState: show,
+  try {
+    recentsStore = typeof createRecents === "function" ? createRecents() : null;
+  } catch {
+    recentsStore = null;
+  }
+  try {
+    stateStore = typeof createStateStore === "function" ? createStateStore() : null;
+  } catch {
+    stateStore = null;
+  }
+  // The desktop shell answers with a names-only list; a rejection names no path.
+  window.addEventListener("lf:recents", event => receiveRecents(event.detail));
+  window.addEventListener("lf:recents-status", event => {
+    const reason = event.detail?.reason;
+    if (reason === "missing" || reason === "changed") showRecentsStatus(reason);
   });
+  void loadRecents();
+  ensurePlayer();
   input.addEventListener("change", async () => {
     const [file] = input.files;
     input.value = ""; // Choosing the same file again reloads it.
-    if (!file) return;
-    fileName = file.name;
-    historyKey = null;
-    pending.hidden = true;
-    pending.replaceChildren();
-    // A headerless .bin asks for its region before any load.
-    if (file.name.split(".").pop().toLowerCase() === "bin") {
-      showRegionPrompt(file);
-      return;
-    }
-    await startLoad(file, {});
+    await openChosenFile(file);
   });
   importFile.addEventListener("change", async () => {
     const [file] = importFile.files;
@@ -603,54 +1184,62 @@ try {
     if (!file || !player) return;
     // The declared size is checked before the bytes are read, so a huge file
     // selected by accident is refused without buffering it (WR-03). A size or
-    // read error is an error, not save progress, so it uses #status.
+    // read error is not save progress, so it goes to the save line.
     if (!importSizeMatches(file.size, player.importExtent())) {
-      showError(`That save file is ${file.size} bytes; it is not the right size for this game.`);
+      showSaveError(`That save file is ${file.size} bytes; it is not the right size for this game.`);
       return;
     }
     let bytes;
     try {
       bytes = new Uint8Array(await file.arrayBuffer());
     } catch {
-      showError("That save file could not be read.");
+      showSaveError("That save file could not be read.");
       return;
     }
     const check = player.inspectImport(bytes);
     if (!check.ok) {
-      showError(
+      showSaveError(
         `That save file is ${bytes.length} bytes; it is not the right size for this game.`);
       return;
     }
     if (check.unchanged) {
-      saveLine.textContent = "That is already your saved game.";
+      showSaveError("That is already your saved game.");
       return;
     }
     askImport(bytes);
   });
+  // The rail's Open… and the refusal's action both open the one file picker.
+  buttons.open.addEventListener("click", () => input.click());
+  refusalChoose.addEventListener("click", () => input.click());
   // Every control but Sharp pixels and the prompt openers hands the keys back
   // to the game. A prompt keeps focus on its own first action.
   const control = (button, act, { focus = true } = {}) => button.addEventListener("click", () => {
     act();
     if (focus) canvas.focus();
   });
-  control(buttons.pause, () => {
-    // A 7800 Pause is the momentary console switch below, not a host pause.
-    if (systemName === "a78") return;
-    if (latest.state === "paused") player.resume();
-    else player.pause();
-  });
+  // Pause opens the in-game menu and freezes the picture behind it.
+  buttons.pause.addEventListener("click", () => openMenu());
+  // Reset keeps the loaded layout. A NES reset is a power cycle (a reload), so
+  // it uses the reloading path that holds the rail and frame in place; a 7800
+  // reset is a console switch and the picture keeps running. The menu closes and
+  // focus returns to the picture.
   control(buttons.reset, () => {
-    player.reset().catch(() => {});
+    if (!player) return;
+    closeMenu({ resume: true });
+    if (systemName === "nes") void reloadWith(() => player.reset(), canvas);
+    else {
+      player.reset().catch(() => {});
+      canvas.focus();
+    }
   });
   control(buttons.mute, () => player.setMuted(!latest.muted));
   control(buttons.sound, () => player.resume());
   control(buttons.fullscreen, () => {
-    screen.requestFullscreen().catch(() => {});
+    screenBox.requestFullscreen().catch(() => {});
   });
   control(exportButton, exportSave);
   control(importButton, () => importFile.click());
   control(deleteButton, askDelete, { focus: false });
-  holdSwitch(buttons.pause, "pause");
   holdSwitch(buttons.select, "select");
   toggleDifficulty(buttons.leftDifficulty, "left", "Left");
   toggleDifficulty(buttons.rightDifficulty, "right", "Right");
@@ -659,19 +1248,12 @@ try {
     buttons.sharp.setAttribute("aria-pressed", String(sharp));
     player.setSharpPixels(sharp);
   });
-  regionSelect.addEventListener("change", async () => {
+  regionSelect.addEventListener("change", () => {
     if (!player) return;
     const value = regionSelect.value;
     regionSelect.disabled = true;
     saveKey.disabled = true;
-    showReloading();
-    await nextFrame();
-    try {
-      await player.setRegion(value);
-    } catch {
-      // onState already shows the reason.
-    }
-    regionSelect.focus();
+    void reloadWith(() => player.setRegion(value), regionSelect);
   });
   saveKey.addEventListener("change", () => {
     if (!player) return;
@@ -682,17 +1264,47 @@ try {
       showPending(
         "Turn off SaveKey? This game's saved progress stays stored but will not load until you turn SaveKey back on.",
         "Turn off",
-        () => reloadSaveKey(false),
+        () => reloadWith(() => player.setSaveKey(false), saveKey),
         { confirmFocus: saveKey, cancelFocus: saveKey, confirmClass: "button", onCancel: () => { saveKey.checked = true; } },
       );
       return;
     }
-    void reloadSaveKey(on);
+    void reloadWith(() => player.setSaveKey(on), saveKey);
   });
+  // The save line's disclosure reveals the export, import and delete row and
+  // the earlier saves; the empty history is hidden.
+  saveOptionsButton.addEventListener("click", () => {
+    saveOptionsOpen = !saveOptionsOpen;
+    saveOptionsButton.setAttribute("aria-expanded", String(saveOptionsOpen && isLoaded()));
+    savePanel.hidden = !(saveOptionsOpen && isLoaded());
+  });
+  // Menu rows: Resume closes and resumes, Return to launcher tears the game
+  // down, and the save-state rows act on the live machine.
+  menuResume.addEventListener("click", () => closeMenu({ resume: true }));
+  menuLauncher.addEventListener("click", returnToLauncher);
+  menuSaveState.addEventListener("click", () => {
+    void saveStateNow();
+    menuSaveState.focus();
+  });
+  menuRestoreState.addEventListener("click", () => {
+    stateListOpen = !stateListOpen;
+    updateRestoreDisclosure();
+    renderStateList();
+    if (stateListOpen) {
+      void loadStateItems().then(() => {
+        const first = stateList.querySelector(".state-restore");
+        (first ?? menuRestoreState).focus();
+      });
+    } else {
+      menuRestoreState.focus();
+    }
+  });
+  menu.querySelector("[data-menu-dismiss]").addEventListener("click", () => closeMenu({ resume: true }));
   // P is a page-level Pause: a host toggle for NES, a console pulse for 7800.
   window.addEventListener("keydown", event => {
     if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.key.toLowerCase() !== "p") return;
+    if (menuOpen) return;
     const active = document.activeElement;
     if (active && (active.tagName === "SELECT" || active.tagName === "INPUT" ||
         active.tagName === "TEXTAREA" || active.isContentEditable)) return;
@@ -706,16 +1318,87 @@ try {
       setTimeout(() => player.setSwitch("pause", false), PULSE_MS);
     }
   });
-  // Escape cancels an open pending prompt. Bound on the window because focus
-  // moves to the prompt's first action, not to the prompt container.
+  // Escape cancels an open prompt, closes an open menu, or opens the menu from
+  // a running game. Bound on the window because focus can be anywhere.
   window.addEventListener("keydown", event => {
-    if (event.key !== "Escape" || pending.hidden) return;
-    const cancel = pending.querySelector('[data-action="cancel"]');
-    if (!cancel) return;
-    event.preventDefault();
-    cancel.click();
+    if (event.key !== "Escape") return;
+    if (!pending.hidden) {
+      const cancel = pending.querySelector('[data-action="cancel"]');
+      if (!cancel) return;
+      event.preventDefault();
+      cancel.click();
+      return;
+    }
+    if (menuOpen) {
+      event.preventDefault();
+      closeMenu({ resume: true });
+      return;
+    }
+    if (isLoaded()) {
+      event.preventDefault();
+      openMenu();
+    }
   });
+  // The menu traps Tab inside the sheet while it is open.
+  menuSheet.addEventListener("keydown", event => {
+    if (event.key !== "Tab") return;
+    const focusable = [...menuSheet.querySelectorAll(
+      "button, select, input, summary, a[href], [tabindex]:not([tabindex='-1'])",
+    )].filter(element => !element.hidden && element.getClientRects().length > 0);
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+  // A controller is shown quietly and its Start opens the menu; B closes it.
+  // The player owns the game buttons, so the page watches only the standard
+  // pad's Start and B and edge-triggers them. The keyboard path is untouched.
+  let startHeld = false;
+  let backHeld = false;
+  const readPads = () => {
+    try {
+      return navigator.getGamepads?.() ?? [];
+    } catch {
+      return [];
+    }
+  };
+  const standardPad = pads => Array.from(pads).find(entry =>
+    entry && entry.connected !== false && entry.mapping === "standard") ?? null;
+  const anyPad = pads => Array.from(pads).some(entry =>
+    entry && entry.connected !== false);
+  const syncController = () => {
+    const pads = readPads();
+    const connected = anyPad(pads);
+    if (connected !== controllerConnected) {
+      controllerConnected = connected;
+      updateMenuController();
+      if (isLoaded()) updateRailMeta(latest);
+      home?.setControllerConnected(connected);
+    }
+    const pad = standardPad(pads);
+    // The home shares this one poll: d-pad moves, A opens, B goes up.
+    if (document.body.dataset.mode === "launcher") home?.handlePad(pad);
+    const start = Boolean(pad?.buttons?.[9]?.pressed);
+    const back = Boolean(pad?.buttons?.[1]?.pressed);
+    if (start && !startHeld && isLoaded() && !menuOpen) openMenu();
+    if (back && !backHeld && menuOpen) closeMenu({ resume: true });
+    startHeld = start;
+    backHeld = back;
+  };
+  home?.start();
+  syncController();
+  setInterval(syncController, 120);
   window.addEventListener("resize", sizeScreen);
+  if (globalThis.ResizeObserver) {
+    const observer = new ResizeObserver(() => sizeScreen());
+    observer.observe(stage);
+  }
   sizeScreen();
 } catch (error) {
   input.disabled = true;

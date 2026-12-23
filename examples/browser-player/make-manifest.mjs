@@ -13,14 +13,20 @@ export const FORMAT = "libfuturo-web-release-v1";
 export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 // Every shipped file and its role. boot.mjs reads the manifest to learn each
-// name, so a clean copy may rename everything except the two fixed entry files
-// (index.html and boot.mjs); manifest.json itself is never listed.
+// name, so a clean copy may rename everything except the files whose names the
+// entry HTML references directly: index.html, boot.mjs and the two ink-only
+// logos. manifest.json itself is never listed.
 const ASSETS = [
   ["index.html", "entry"],
   ["boot.mjs", "entry"],
+  ["futuroplayer-logo-one-color-white.svg", "entry"],
+  ["futuroplayer-symbol-one-color-white.svg", "entry"],
   ["page.mjs", "page"],
+  ["recents.mjs", "recents"],
+  ["home.mjs", "home"],
   ["libfuturo-player.mjs", "player"],
   ["saves.mjs", "saves"],
+  ["states.mjs", "states"],
   ["player.css", "css"],
   ["audio-worklet.mjs", "audioWorklet"],
   ["core-protocol.mjs", "core-protocol"],

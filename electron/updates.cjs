@@ -46,7 +46,7 @@ function buildUpdateMessage({ appVersion, playerVersion }) {
   // never the string "null".
   const player = playerVersion ?? "unknown";
   return {
-    message: `LibFuturo Desktop ${appVersion}`,
+    message: `FuturoPlayer ${appVersion}`,
     detail: `Bundled browser player ${player}\n\n` +
       "Updates are manual: download the new version and replace the app. " +
       "There is no automatic update check.",

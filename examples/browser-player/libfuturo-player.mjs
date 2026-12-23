@@ -5,7 +5,7 @@
 // and lets this module import the save rules at load time.
 
 const AUDIO_RATE = 48000; // both supported cores produce 48 kHz mono
-const MODULE_VERSION = "0.6.1"; // the LibFuturo browser module, recorded as provenance
+const MODULE_VERSION = "0.7.0"; // the LibFuturo browser module, recorded as provenance
 const AUDIO_WAKE_MS = 250; // a resume() still pending after this has failed
 // The teardown bound for the final exact copy and shutdown: a wedged worker
 // cannot hang destroy() past this window (D-05).
@@ -1559,6 +1559,28 @@ export function createPlayer(canvas, {
     return save?.extent ?? 0;
   }
 
+  // Save states are explicit and stateless in the player: it captures the live
+  // machine and restores a caller-supplied snapshot. The page owns storage and
+  // identity. A refused restore leaves the active machine untouched (the host
+  // enforces that), so this never tears the game down on a bad state.
+  async function captureState() {
+    if (destroyed || !host || !game) return { ok: false, code: "refused" };
+    try {
+      return await host.captureSnapshot();
+    } catch {
+      return { ok: false, code: "failed" };
+    }
+  }
+
+  async function restoreState(bytes) {
+    if (destroyed || !host || !game) return { ok: false, code: "refused" };
+    try {
+      return await host.restoreSnapshot(bytes);
+    } catch {
+      return { ok: false, code: "failed" };
+    }
+  }
+
   async function applyImport(bytes) {
     if (destroyed || !save || !save.key) throw playerError("refused");
     if (save.disabled) throw playerError("refused", saveState);
@@ -2104,6 +2126,6 @@ export function createPlayer(canvas, {
     load, pause, resume, reset, destroy, setMuted, setSharpPixels,
     setSwitch, setDifficulty, setRegion, setSaveKey,
     flushSave, exportSave, inspectImport, importExtent, applyImport,
-    listHistory, restore, deleteSave,
+    listHistory, restore, deleteSave, captureState, restoreState,
   };
 }

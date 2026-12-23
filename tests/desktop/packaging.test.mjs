@@ -90,8 +90,9 @@ test("a receipt built from relative inputs carries no absolute path", () => {
 
 test("the build config carries the frozen identity and layout", () => {
   assert.equal(BUILD.appId, "org.libfuturo.desktop");
-  assert.equal(BUILD.productName, "LibFuturo Desktop");
-  assert.equal(PKG.version, "0.1.0");
+  assert.equal(BUILD.productName, "FuturoPlayer");
+  assert.equal(BUILD.artifactName, "FuturoPlayer-${version}-${arch}.${ext}");
+  assert.equal(PKG.version, "0.2.0");
   assert.equal(BUILD.directories.output, "desktop-dist");
   assert.equal(BUILD.directories.buildResources, "desktop-resources");
   for (const value of [BUILD.directories.output, BUILD.directories.buildResources]) {
@@ -327,6 +328,8 @@ test("the Windows target is a single per-user NSIS x64 installer", () => {
 test("the Linux target is a single deb x64 with %F and a maintainer", () => {
   assert.deepEqual(BUILD.linux.target, [{ target: "deb", arch: ["x64"] }]);
   assert.equal(BUILD.linux.category, "Utility");
+  assert.equal(BUILD.linux.executableName, "futuroplayer");
+  assert.equal(BUILD.deb.packageName, "futuroplayer");
   assert.deepEqual(BUILD.linux.executableArgs, ["%F"]);
   assert.equal(typeof BUILD.linux.maintainer, "string");
   assert.ok(BUILD.linux.maintainer.length > 0);
@@ -424,6 +427,23 @@ test("the packaging script never publishes", () => {
   const script = fs.readFileSync(path.join(REPO_ROOT, "scripts/package-desktop.sh"), "utf8");
   assert.equal(script.includes("--publish never"), true);
   assert.equal(/--publish\s+(always|onTag)/i.test(script), false);
+});
+
+test("the local payload mode verifies digests and is refused in CI", () => {
+  const packageScript = fs.readFileSync(path.join(REPO_ROOT, "scripts/package-desktop.sh"), "utf8");
+  assert.match(packageScript, /--payload\)/);
+  assert.match(packageScript, /--payload is a local dogfood mode and is refused in CI/);
+  assert.match(packageScript, /verify-desktop-payload\.sh" --payload/);
+  // The default pinned path is untouched: packaging still verifies the archive.
+  assert.ok(packageScript.includes("verify-desktop-payload.sh\" --archive-only"));
+
+  const verifyScript = fs.readFileSync(path.join(REPO_ROOT, "scripts/verify-desktop-payload.sh"), "utf8");
+  assert.match(verifyScript, /--payload\)/);
+  assert.match(verifyScript, /--payload is a local dogfood mode and is refused in CI/);
+  assert.match(verifyScript, /payload digest mismatch/);
+  assert.match(verifyScript, /payload size mismatch/);
+  assert.match(verifyScript, /the payload entries do not match the manifest/);
+  assert.match(verifyScript, /manifest moduleVersion/);
 });
 
 test("the packaging script resolves exactly one artifact without a pipe", () => {
