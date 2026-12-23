@@ -1,7 +1,7 @@
 {/* Generated from docs/ux by ui/tools/render-language.mjs. Do not edit; run npm run docs. */}
 import { Meta } from "@storybook/addon-docs/blocks";
 
-<Meta title="Docs/Layout" />
+<Meta title="Foundations/Layout" />
 
 # Layout
 
@@ -18,7 +18,7 @@ Names the page and holds the one primary action: choose a game file. It is the o
 
 Holds the controls for the running game: pause, reset, mute, Sharp pixels, Full screen and the Atari 7800 console switches. A control appears only when the loaded machine can use it.
 
-**Small screen**: Controls wrap in clusters; no cluster is split across rows. Every target is at least 44 px.
+**Small screen**: Controls wrap in clusters; no cluster is split across rows. Every control is 32 px with a 44 px target.
 
 ## Status line
 
@@ -48,7 +48,7 @@ The controls available during play, opened from the game frame or a controller b
 
 The default surface before a game: remembered folders, the games in the selected folder, recently played games and the input status. The file picker stays as a secondary path.
 
-**Small screen**: The folders and recents stack above the game list. Rows stay 44 px and the page never scrolls horizontally.
+**Small screen**: The folders and recents stack above the game list. Rows stay 40 px and the page never scrolls horizontally.
 
 ## Empty state
 
