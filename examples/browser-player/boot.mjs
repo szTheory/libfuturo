@@ -52,11 +52,13 @@ async function boot() {
     if (notice) notice.href = new URL(name("notice"), base).href;
 
     const page = await load(name("page"));
+    const { createRecents } = await load(name("recents"));
     const { createPlayer } = await load(name("player"));
     const { importSizeMatches } = await load(name("saves"));
     await stylesReady;
     page.start({
       createPlayer,
+      createRecents,
       importSizeMatches,
       files: {
         a78: { module: name("a78-module"), wasm: name("a78-wasm") },

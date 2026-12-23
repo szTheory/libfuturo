@@ -128,6 +128,7 @@ docker run --rm --init --name "$CONTAINER" \
     mkdir -p /work/dist
     cp /work/player/libfuturo-a7800.mjs /work/player/libfuturo-a7800.wasm \
       /work/player/index.html /work/player/boot.mjs /work/player/page.mjs \
+      /work/player/recents.mjs \
       /work/player/player.css /work/player/libfuturo-player.mjs \
       /work/player/saves.mjs /work/player/audio-worklet.mjs \
       /work/player/core-protocol.mjs /work/player/pacing.mjs \
@@ -140,6 +141,7 @@ docker run --rm --init --name "$CONTAINER" \
       /work/dist/
     for artifact in libfuturo-a7800.mjs libfuturo-a7800.wasm \
         libfuturo-nes.mjs libfuturo-nes.wasm index.html boot.mjs page.mjs \
+        recents.mjs \
         player.css libfuturo-player.mjs saves.mjs audio-worklet.mjs \
         core-protocol.mjs pacing.mjs in-process-host.mjs \
         core-worker.mjs worker-host.mjs \

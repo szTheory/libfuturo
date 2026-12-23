@@ -11,6 +11,11 @@ const { createMainWindow, installPermissionGuards, isAuthorizedEvent } = require
 const { installMenu, createFullscreenItem, buildHelpItems } = require("./menu.cjs");
 const { createIntake, openGameDialog } = require("./intake.cjs");
 const {
+  createRecents,
+  createRecentsIpc,
+  RECENTS_FILE_NAME,
+} = require("./recents.cjs");
+const {
   installOpenFile,
   installSingleInstance,
   acquireSingleInstance,
@@ -81,19 +86,34 @@ function run() {
     getWindow: () => winRef,
     isAuthorizedEvent,
   });
+  // The recents store is created once the frozen profile paths exist (below).
+  // Every OS entry point opens through this wrapper, so a successful read is
+  // recorded exactly once and the path stays in main-process memory.
+  let recents = null;
+  const openGame = async filePath => {
+    const result = await intake.openPath(filePath);
+    if (result?.ok && recents) {
+      try {
+        recents.record({ path: filePath, name: result.name, size: result.size });
+      } catch {
+        // Recents are best effort; a failed write must not block the game.
+      }
+    }
+    return result;
+  };
   // macOS open-file is registered synchronously before applyProfilePaths (a
   // blocking mkdirSync) and before ready. The intake holds only the last
   // pre-ready path until the player reports ready.
   installOpenFile(app, {
     onPath: filePath => {
       focusWindow(winRef, { app });
-      intake.openPath(filePath);
+      openGame(filePath);
     },
   });
   // A second launch fails the lock before ready, forwards its file and focuses
   // the running window; this process never creates a second one.
   installSingleInstance(app, {
-    onFile: filePath => intake.openPath(filePath),
+    onFile: filePath => openGame(filePath),
     focusWindow: () => focusWindow(winRef, { app }),
   });
 
@@ -265,6 +285,11 @@ function run() {
       return openGateWindow();
     }
     const { win } = createMainWindow();
+    // The recents store lives under the frozen profile. It is created after the
+    // smoke and gate branches so neither touches a real recents file.
+    recents = createRecents({
+      file: path.join(app.getPath("userData"), RECENTS_FILE_NAME),
+    });
     // Assign the ref before the first load so the preload's lf:open-ready and
     // the queued command-line/open-file path can find the window.
     winRef = win;
@@ -276,10 +301,10 @@ function run() {
     // The initial load's did-start-loading resets an already-false flag.
     win.webContents.on("did-start-loading", () => intake.reset());
     win.webContents.on("render-process-gone", () => intake.reset());
-    const openGame = () => openGameDialog({
+    const openGameDialogAction = () => openGameDialog({
       win,
       showOpenDialog: (target, options) => dialog.showOpenDialog(target, options),
-      openPath: target => intake.openPath(target),
+      openPath: target => openGame(target),
     });
     // Export durability: the page's blob download is routed through a native
     // save dialog. The handler must exist before the page can export, so it is
@@ -326,13 +351,23 @@ function run() {
       win,
       fullscreenItem: fullscreenTemplate,
       help,
-      openGame,
+      openGame: openGameDialogAction,
     });
     attachFullscreen(win, { menuItem: fullscreenItem });
+    // Recents: the page requests the list and opens by id through this
+    // validated surface. The store is already built; the handlers need the
+    // window ref, so they are installed before the first load.
+    createRecentsIpc({
+      ipc: ipcMain,
+      recents,
+      getWindow: () => winRef,
+      isAuthorizedEvent,
+      openPath: openGame,
+    });
     await win.loadURL(INDEX_URL);
     // The intake queue holds this until the preload reports ready; a null path
     // (no file argument) is a plain launch.
-    if (commandLinePath) intake.openPath(commandLinePath);
+    if (commandLinePath) openGame(commandLinePath);
     return null;
   });
 }

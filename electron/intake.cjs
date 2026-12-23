@@ -163,7 +163,9 @@ function createIntake({ ipc, getWindow, isAuthorizedEvent, maxBytes = MAX_BYTES,
     const payload = { name: result.name, bytes: result.bytes };
     if (ready) sendGame(payload);
     else pending = { kind: "file", payload };
-    return { ok: true, name: result.name };
+    // The size lets the recents store refuse a file that changed since it was
+    // recorded without keeping a path in the page.
+    return { ok: true, name: result.name, size: result.bytes.length };
   }
 
   return {

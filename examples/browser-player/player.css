@@ -121,6 +121,40 @@ a:hover { text-decoration-color: var(--accent); }
 }
 #status.error { color: var(--danger); }
 
+/* --- Recents ---------------------------------------------------------- */
+
+.recents {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.recents-title {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.recents-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.recents-item { max-width: 100%; overflow-wrap: anywhere; }
+.recents-note {
+  max-width: 42ch;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--faint);
+}
+
 /* In a loaded or refused page the launcher leaves the layout, but its status
    line stays in the accessibility tree so a change is still announced. */
 .launcher.is-hidden {

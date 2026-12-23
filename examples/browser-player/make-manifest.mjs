@@ -22,6 +22,7 @@ const ASSETS = [
   ["futuroplayer-logo-one-color-white.svg", "entry"],
   ["futuroplayer-symbol-one-color-white.svg", "entry"],
   ["page.mjs", "page"],
+  ["recents.mjs", "recents"],
   ["libfuturo-player.mjs", "player"],
   ["saves.mjs", "saves"],
   ["player.css", "css"],

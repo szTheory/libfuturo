@@ -14,8 +14,9 @@ import { BASE_RGBA } from "./fixtures.mjs";
 const PLAYER_URL = "/player/index.html";
 const MANIFEST_URL = "/player/manifest.json";
 const SAVE_DATABASE = "libfuturo-saves";
+const RECENTS_DATABASE = "libfuturo-recents";
 const REQUIRED_ROLES = [
-  "entry", "page", "player", "saves", "css", "audioWorklet", "core-protocol",
+  "entry", "page", "recents", "player", "saves", "css", "audioWorklet", "core-protocol",
   "pacing", "host", "worker", "worker-host", "a78-module", "a78-wasm",
   "nes-module", "nes-wasm", "notice",
 ];
@@ -80,19 +81,25 @@ export async function verifyManifest() {
 
 function clearSaveDatabase() {
   return new Promise(resolve => {
-    let request;
-    try {
-      request = indexedDB.deleteDatabase(SAVE_DATABASE);
-    } catch {
-      resolve();
-      return;
+    let remaining = 2;
+    const done = () => {
+      remaining -= 1;
+      if (remaining === 0) resolve();
+    };
+    for (const name of [SAVE_DATABASE, RECENTS_DATABASE]) {
+      let request;
+      try {
+        request = indexedDB.deleteDatabase(name);
+      } catch {
+        done();
+        continue;
+      }
+      request.onsuccess = done;
+      request.onerror = done;
+      // A previous story's iframe may still hold the database; unique fixture
+      // salts keep the new story's save key separate either way.
+      request.onblocked = done;
     }
-    const done = () => resolve();
-    request.onsuccess = done;
-    request.onerror = done;
-    // A previous story's iframe may still hold the database; unique fixture
-    // salts keep the new story's save key separate either way.
-    request.onblocked = done;
   });
 }
 

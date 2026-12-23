@@ -4,7 +4,7 @@
 // file's name or path. boot.mjs imports this module and calls start() with the
 // player module, the save-size check and the manifest names, so nothing is
 // imported statically.
-export function start({ createPlayer, importSizeMatches, files }) {
+export function start({ createPlayer, createRecents, importSizeMatches, files }) {
 const find = selector => document.querySelector(selector);
 const input = find("#file");
 const status = find("#status");
@@ -18,6 +18,9 @@ const refusalChoose = find("#refusal-choose");
 const deck = find(".deck");
 const gameLabel = find("#game-label");
 const railMeta = find("#rail-meta");
+const recentsBox = find("#recents");
+const recentsList = find("#recents-list");
+const recentsNote = find("#recents-note");
 const saveLine = find("#save");
 const saveOptionsButton = find("#save-options");
 const savePanel = find("#save-panel");
@@ -38,6 +41,7 @@ const menuSaveState = find("#menu-save-state");
 const menuRestoreState = find("#menu-restore-state");
 const menuLauncher = find("#menu-launcher");
 const menuControlsText = find("#menu-controls-text");
+const menuController = find("#menu-controller");
 const regionSelect = find("#region");
 const regionHint = find("#region-hint");
 const saveKey = find("#savekey");
@@ -100,6 +104,14 @@ let menuOpen = false; // the explicit state, so the fade never lies to the rail
 let menuPaused = false; // the menu paused a running game and should resume it
 let saveOptionsOpen = false;
 let previousState = "idle";
+// Recents: the browser store is the fallback; the desktop shell answers with a
+// names-only list and ids, which replaces it. A shell entry has an id; a
+// browser entry does not, so the click behaviour follows the entry shape.
+let recentsStore = null;
+let recentsItems = [];
+let recentsSource = "browser";
+let recordPending = Promise.resolve();
+let pendingRecord = false;
 
 const isLoaded = () => latest.state === "playing" || latest.state === "paused"
   || latest.state === "suspended";
@@ -188,6 +200,90 @@ function railMetaText(update) {
   const on = update.saveKey === "declared" || update.saveKey === "attached"
     || update.saveDevice === "hsc";
   return `${region} · SaveKey ${on ? "on" : "off"}`;
+}
+
+// --- Recents -------------------------------------------------------------
+
+const isShellRecents = () => recentsSource === "shell";
+const shellPresent = () => document.documentElement.dataset.shell === "desktop";
+const recentName = item =>
+  (typeof item?.name === "string" && item.name ? item.name : "Untitled game");
+
+// The launcher shows the names; a loaded page clears the row so a long display
+// name never sits in the loaded document. A browser entry reopens the picker
+// because a page cannot reopen a file it no longer holds; a shell entry opens
+// by id and the path stays in the shell.
+function renderRecents() {
+  const visible = document.body.dataset.mode === "launcher" && recentsItems.length > 0;
+  recentsBox.hidden = !visible;
+  if (!visible) {
+    recentsList.replaceChildren();
+    recentsNote.hidden = true;
+    recentsNote.textContent = "";
+    return;
+  }
+  recentsList.replaceChildren();
+  for (const item of recentsItems) {
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button compact recents-item";
+    button.textContent = recentName(item);
+    if (item.id) {
+      button.setAttribute("aria-label", `Play ${recentName(item)}`);
+      button.addEventListener("click", () => {
+        window.dispatchEvent(new CustomEvent("lf:open-recent", { detail: { id: item.id } }));
+      });
+    } else {
+      button.setAttribute("aria-label", `Choose ${recentName(item)} again`);
+      button.addEventListener("click", () => input.click());
+    }
+    row.append(button);
+    recentsList.append(row);
+  }
+  const note = isShellRecents()
+    ? ""
+    : "In the browser, choose the file again to play a recent game.";
+  recentsNote.hidden = !note;
+  recentsNote.textContent = note;
+}
+
+async function loadRecents() {
+  if (isShellRecents() || shellPresent()) {
+    window.dispatchEvent(new CustomEvent("lf:recents-request"));
+    return;
+  }
+  if (!recentsStore) {
+    recentsItems = [];
+    renderRecents();
+    return;
+  }
+  try {
+    recentsItems = await recentsStore.list();
+  } catch {
+    recentsItems = [];
+  }
+  renderRecents();
+}
+
+function receiveRecents(list) {
+  recentsSource = "shell";
+  recentsItems = Array.isArray(list) ? list : [];
+  renderRecents();
+}
+
+function showRecentsStatus(reason) {
+  status.textContent = reason === "changed"
+    ? "That game file has changed. Choose it again."
+    : "That game file has moved or is missing. Choose it again.";
+  status.setAttribute("role", "alert");
+  status.classList.add("error");
+}
+
+// The browser store is a convenience; the desktop shell records its own list.
+function recordRecent() {
+  if (isShellRecents() || shellPresent() || !recentsStore) return;
+  recordPending = recentsStore.record({ fileName, system: systemName }).catch(() => null);
 }
 
 // History is rebuilt only when its revisions change, so a status update does
@@ -447,6 +543,13 @@ function show(update) {
   deck.hidden = !loaded;
   launcher.classList.toggle("is-hidden", mode !== "launcher");
   if (modeChanged && loaded) sizeScreen();
+  if (modeChanged) renderRecents();
+  // A successful first frame is the moment the game is really playable; the
+  // system is known by then, so the browser store records the right machine.
+  if (state === "playing" && pendingRecord) {
+    pendingRecord = false;
+    recordRecent();
+  }
 
   if (state === "error") {
     reloading = false;
@@ -638,6 +741,10 @@ function returnToLauncher() {
   document.title = TITLE;
   input.disabled = false;
   input.focus();
+  pendingRecord = false;
+  // The launcher is visible again: show the recents row once the last browser
+  // write has settled (a shell list is requested fresh).
+  void recordPending.then(() => loadRecents());
 }
 
 function ensurePlayer() {
@@ -651,12 +758,14 @@ function ensurePlayer() {
 }
 
 async function startLoad(file, options) {
+  pendingRecord = true;
   try {
     ensurePlayer();
     await player.load(file, options);
     renderHistory();
     canvas.focus();
   } catch {
+    pendingRecord = false;
     // onState already shows the reason.
   }
 }
@@ -731,6 +840,18 @@ async function reloadWith(run, focusTarget) {
 }
 
 try {
+  try {
+    recentsStore = typeof createRecents === "function" ? createRecents() : null;
+  } catch {
+    recentsStore = null;
+  }
+  // The desktop shell answers with a names-only list; a rejection names no path.
+  window.addEventListener("lf:recents", event => receiveRecents(event.detail));
+  window.addEventListener("lf:recents-status", event => {
+    const reason = event.detail?.reason;
+    if (reason === "missing" || reason === "changed") showRecentsStatus(reason);
+  });
+  void loadRecents();
   ensurePlayer();
   input.addEventListener("change", async () => {
     const [file] = input.files;

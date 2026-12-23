@@ -18,6 +18,10 @@ const PREFS_STATE_CHANNEL = "lf:prefs";
 const OPEN_READY_CHANNEL = "lf:open-ready";
 const OPEN_GAME_CHANNEL = "lf:open-game";
 const OPEN_STATUS_CHANNEL = "lf:open-status";
+const RECENTS_REQUEST_CHANNEL = "lf:recents-request";
+const RECENTS_STATE_CHANNEL = "lf:recents-state";
+const OPEN_RECENT_CHANNEL = "lf:open-recent";
+const RECENTS_STATUS_CHANNEL = "lf:recents-status";
 
 // Quit durability: main holds a close and asks for a real pagehide so the
 // page's own window listener runs flushSave(). Register at preload evaluation,
@@ -215,6 +219,9 @@ function announceReady() {
     if (openReadySent) return;
     openReadySent = true;
     ipcRenderer.send(OPEN_READY_CHANNEL);
+    // The page's recents listener is installed by the time it reports ready, so
+    // this first request cannot arrive before the page can render the answer.
+    ipcRenderer.send(RECENTS_REQUEST_CHANNEL);
   };
   const root = document.documentElement;
   if (root) {
@@ -479,6 +486,60 @@ function installDragDrop() {
   document.addEventListener("dragend", handleDragEnd, true);
 }
 
+// Recents cross as names only: the shell keeps the path. An entry is kept only
+// when its id and name are strings and its system is one of the two; any path
+// field is dropped, never forwarded. The page requests the list and opens by
+// id, so a path never enters the renderer.
+const RECENTS_SYSTEMS = Object.freeze(["a78", "nes"]);
+const RECENTS_MAX = 5;
+const RECENTS_STATUS_REASONS = new Set(["missing", "changed"]);
+
+function sanitizeRecents(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const entry of list) {
+    if (!entry || typeof entry !== "object") continue;
+    if (typeof entry.id !== "string" || entry.id.length === 0) continue;
+    if (typeof entry.name !== "string" || entry.name.length === 0) continue;
+    if (!RECENTS_SYSTEMS.includes(entry.system)) continue;
+    out.push({ id: entry.id, name: entry.name, system: entry.system });
+    if (out.length >= RECENTS_MAX) break;
+  }
+  return out;
+}
+
+function recentId(payload) {
+  const id = payload && typeof payload === "object" ? payload.id : null;
+  return typeof id === "string" && id.length > 0 && id.length <= 64 ? id : null;
+}
+
+function dispatchRecents(list) {
+  window.dispatchEvent(new CustomEvent("lf:recents", { detail: sanitizeRecents(list) }));
+}
+
+function installRecents() {
+  // The page learns a path owner exists from this marker; it still works
+  // without it because a shell entry carries an id and a browser entry does not.
+  try {
+    if (document.documentElement) document.documentElement.dataset.shell = "desktop";
+  } catch {
+    // The marker is a convenience.
+  }
+  ipcRenderer.on(RECENTS_STATE_CHANNEL, (_event, list) => dispatchRecents(list));
+  ipcRenderer.on(RECENTS_STATUS_CHANNEL, (_event, payload) => {
+    const reason = payload && RECENTS_STATUS_REASONS.has(payload.reason) ? payload.reason : null;
+    if (!reason) return;
+    window.dispatchEvent(new CustomEvent("lf:recents-status", { detail: { reason } }));
+  });
+  window.addEventListener("lf:recents-request", () => {
+    ipcRenderer.send(RECENTS_REQUEST_CHANNEL);
+  });
+  window.addEventListener("lf:open-recent", event => {
+    const id = recentId(event.detail);
+    if (id) ipcRenderer.send(OPEN_RECENT_CHANNEL, { id });
+  });
+}
+
 function installOpenIntake() {
   ipcRenderer.on(OPEN_GAME_CHANNEL, (_event, payload) => {
     if (!payload || typeof payload.name !== "string" || !payload.bytes) return;
@@ -573,6 +634,7 @@ function installShell() {
   installNoticesInterception();
   observeGameLoaded();
   installPreferences();
+  installRecents();
   installOpenIntake();
   installDragDrop();
 }
