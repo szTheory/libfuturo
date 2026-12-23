@@ -30,6 +30,16 @@ const mount = (primitive, prepare = null) => mountSpecimen({ primitive, prepare 
 
 const height = element => element.getBoundingClientRect().height;
 
+// The visual control is 32 px; the target is 44 px, drawn by a transparent
+// ::before. A point 5 px outside the box must still hit the control.
+const hitOutside = (element, edge) => {
+  const rect = element.getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const y = edge === "above" ? rect.top - 5 : rect.bottom + 5;
+  const target = element.ownerDocument.elementFromPoint(x, y);
+  return target === element || element.contains(target);
+};
+
 const styleOf = (doc, element) => doc.defaultView.getComputedStyle(element);
 
 export const PrimaryAction = {
@@ -51,7 +61,10 @@ export const PrimaryAction = {
     expect(label.classList.contains("button")).toBe(true);
     expect(label.classList.contains("primary")).toBe(true);
 
-    expect(height(label)).toBeGreaterThanOrEqual(44);
+    expect(height(label)).toBeGreaterThanOrEqual(32);
+    // The 32 px visual keeps a 44 px target.
+    expect(hitOutside(label, "above")).toBe(true);
+    expect(hitOutside(label, "below")).toBe(true);
     const style = styleOf(doc, label);
     expect(style.backgroundColor).toBe("rgb(255, 207, 92)");
     expect(style.color).toBe("rgb(16, 22, 27)");
@@ -70,9 +83,11 @@ export const IconControl = {
     expect(button.disabled).toBe(false);
     expect(button.getAttribute("aria-label")).toBe("Pause and open the menu");
     expect(button.querySelector("svg")).not.toBeNull();
-    expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-    expect(height(button)).toBeGreaterThanOrEqual(44);
-    expect(styleOf(page.document, button.querySelector("svg")).width).toBe("20px");
+    expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(32);
+    expect(height(button)).toBeGreaterThanOrEqual(32);
+    expect(hitOutside(button, "above")).toBe(true);
+    expect(hitOutside(button, "below")).toBe(true);
+    expect(styleOf(page.document, button.querySelector("svg")).width).toBe("16px");
   },
 };
 
@@ -92,7 +107,7 @@ export const StatusLine = {
       "No game loaded. Choose a .nes, .a78 or .bin file to play.");
     const style = styleOf(page.document, status);
     expect(style.color).toBe("rgb(233, 238, 243)");
-    expect(style.fontSize).toBe("26px");
+    expect(style.fontSize).toBe("22px");
   },
 };
 
@@ -136,7 +151,7 @@ export const SaveLine = {
     expect(options.textContent).toBe("Save options");
     expect(options.getAttribute("aria-expanded")).toBe("false");
     expect(options.getAttribute("aria-controls")).toBe("save-panel");
-    expect(height(options)).toBeGreaterThanOrEqual(44);
+    expect(height(options)).toBeGreaterThanOrEqual(32);
   },
 };
 
@@ -169,7 +184,7 @@ export const Panel = {
     ]);
     for (const button of buttons) {
       expect(button.disabled).toBe(false);
-      expect(height(button)).toBeGreaterThanOrEqual(44);
+      expect(height(button)).toBeGreaterThanOrEqual(32);
     }
     expect(doc.querySelector("#import-file").accept).toBe(".sav");
     expect(doc.querySelector("#history").hidden).toBe(true);
@@ -209,7 +224,7 @@ export const MenuRow = {
     expect(row.textContent).toBe("Resume");
     expect(row.classList.contains("menu-row")).toBe(true);
     expect(row.classList.contains("primary")).toBe(true);
-    expect(height(row)).toBeGreaterThanOrEqual(44);
+    expect(height(row)).toBeGreaterThanOrEqual(40);
     const style = styleOf(page.document, row);
     expect(style.backgroundColor).toBe("rgb(255, 207, 92)");
     expect(style.color).toBe("rgb(16, 22, 27)");
@@ -243,7 +258,7 @@ export const SelectWithHint = {
     expect(select.getAttribute("aria-describedby")).toBe("region-hint");
     expect(hint.textContent).toBe("From cartridge: PAL");
     expect(hint.classList.contains("meta")).toBe(true);
-    expect(height(select)).toBeGreaterThanOrEqual(44);
+    expect(height(select)).toBeGreaterThanOrEqual(32);
   },
 };
 
@@ -275,7 +290,7 @@ export const CheckboxWithHint = {
     expect(hint.textContent).toBe(
       "Off by default. Turn on for games that save but do not declare it.");
     expect(hint.classList.contains("meta")).toBe(true);
-    expect(height(label)).toBeGreaterThanOrEqual(44);
+    expect(height(label)).toBeGreaterThanOrEqual(32);
     expect(styleOf(doc, checkbox).accentColor).toBe("rgb(255, 207, 92)");
   },
 };

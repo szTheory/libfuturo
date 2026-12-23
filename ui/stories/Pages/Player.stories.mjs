@@ -108,7 +108,7 @@ export const GameLoaded = {
     expect(page.document.querySelector("#screen").getAttribute("aria-label"))
       .toBe("NES game screen");
     expect(page.visible(".rail")).toBe(true);
-    expect(page.box(".rail").height).toBe(44);
+    expect(page.box(".rail").height).toBe(40);
     expect(page.text("#game-label")).toBe("NES");
     // The controller state is the quiet meta line for both systems.
     expect(page.document.querySelector("#rail-meta").hidden).toBe(false);
@@ -123,6 +123,15 @@ export const GameLoaded = {
     expect(page.visible("#region-group")).toBe(false);
     expect(page.visible("#savekey-group")).toBe(false);
     expect(amberPrimaries(page)).toHaveLength(1);
+    // One hairline on the whole page: the picture's frame. Everything else is
+    // separated by tone and space.
+    const rules = [...page.document.querySelectorAll("*")].filter(element => {
+      const style = page.document.defaultView.getComputedStyle(element);
+      return ["Top", "Right", "Bottom", "Left"].some(side => parseFloat(style[`border${side}Width`]) > 0
+        && style[`border${side}Style`] !== "none"
+        && style[`border${side}Color`] !== "rgba(0, 0, 0, 0)");
+    });
+    expect(rules.map(element => element.id || element.className)).toEqual(["screen"]);
     expectNoPageScroll(page);
   },
 };
@@ -553,7 +562,7 @@ export const ControllerStartOpensMenu = {
   },
 };
 
-// Phone width: the loaded page never scrolls at 390, the rail is 44 px, and
+// Phone width: the loaded page never scrolls at 390, the rail is 40 px, and
 // every visible control stays inside the frame.
 export const Phone = {
   tags: ["job:open-and-play-a-game"],
@@ -564,7 +573,7 @@ export const Phone = {
     await page.selectFile("phone.nes", makeCartridge({ system: "nes", salt: 81 }));
     await page.waitForPlaying();
     expectNoPageScroll(page);
-    expect(page.box(".rail").height).toBe(44);
+    expect(page.box(".rail").height).toBe(40);
     const viewport = page.document.documentElement.clientWidth;
     for (const button of page.visibleElements("button")) {
       const box = button.getBoundingClientRect();

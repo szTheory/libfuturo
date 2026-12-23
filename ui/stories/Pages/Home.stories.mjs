@@ -124,7 +124,7 @@ export const NoFolders = {
 };
 
 // One remembered folder: folders first, then playable games, then unsupported
-// files with their reason. Every row is 44 px.
+// files with their reason. Every row is 40 px.
 export const OneRoot = {
   tags: ["job:browse-and-open-a-game"],
   render: () => mountPage().element,
@@ -150,9 +150,19 @@ export const OneRoot = {
     ]);
     expect(rows[3].getAttribute("aria-disabled")).toBe("true");
     for (const row of rows) {
-      expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
     }
     expect(page.document.body.textContent).not.toContain(HOME_PATH);
+    // The home carries no decorative rules: folders, files and the games panel
+    // are separated by tone and space. The only bordered element is the game
+    // frame, which is not shown until a game loads.
+    const rules = [...page.document.querySelectorAll("*")].filter(element => {
+      const style = page.document.defaultView.getComputedStyle(element);
+      return ["Top", "Right", "Bottom", "Left"].some(side => parseFloat(style[`border${side}Width`]) > 0
+        && style[`border${side}Style`] !== "none"
+        && style[`border${side}Color`] !== "rgba(0, 0, 0, 0)");
+    });
+    expect(rules.map(element => element.id || element.className)).toEqual(["screen"]);
   },
 };
 
@@ -320,7 +330,7 @@ export const ControllerConnected = {
   },
 };
 
-// At 390 the columns stack, every row stays 44 px and nothing scrolls sideways.
+// At 390 the columns stack, every row stays 40 px and nothing scrolls sideways.
 export const Phone = {
   tags: ["job:browse-and-open-a-game"],
   render: () => mountPage({ width: 390, height: "844px" }).element,
@@ -332,7 +342,7 @@ export const Phone = {
     const overflow = page.horizontalOverflow();
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
     for (const row of page.visibleElements(".home-row")) {
-      expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
     }
     // The rail sits above the game list at phone width.
     expect(page.box("#home-roots").bottom).toBeLessThanOrEqual(page.box(".home-main").top + 1);

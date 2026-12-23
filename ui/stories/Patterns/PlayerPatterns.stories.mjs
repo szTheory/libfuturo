@@ -60,7 +60,7 @@ export const RailCluster = {
       .toEqual(["Pause and open the menu", "Full screen", "Mute", "Open…"]);
     for (const button of buttons) {
       expect(button.disabled).toBe(false);
-      expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(32);
     }
     // The rail is quiet: exactly one amber primary (Pause).
     expect(amberPrimaries(page)).toHaveLength(1);
@@ -252,7 +252,7 @@ export const GameSettings = {
     expect(page.visible("#region-group")).toBe(true);
     expect(page.visible("#savekey-group")).toBe(true);
     expect(page.document.querySelector("#reset").getBoundingClientRect().height)
-      .toBeGreaterThanOrEqual(44);
+      .toBeGreaterThanOrEqual(32);
   },
 };
 
@@ -273,7 +273,7 @@ export const ControlsHelp = {
     expect(page.text("#menu-controls-text")).toContain("Arrows move.");
     expect(page.text("#menu-controls-text")).toContain("A standard game controller also works.");
     expect(page.document.querySelector("#menu-controls summary").getBoundingClientRect().height)
-      .toBeGreaterThanOrEqual(44);
+      .toBeGreaterThanOrEqual(40);
   },
 };
 
@@ -307,7 +307,7 @@ export const InGameMenu = {
     expect(page.document.activeElement).toBe(page.document.querySelector("#menu-resume"));
 
     for (const row of page.visibleElements(".menu-row")) {
-      expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
     }
   },
 };

@@ -79,9 +79,9 @@ export const FolderRow = {
     expect(row.querySelector(".home-row-name").textContent).toBe("Games");
     expect(row.querySelector(".home-row-meta").textContent).toBe("Folder");
     expect(row.getAttribute("aria-current")).toBe("true");
-    expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
     expect(row.classList.contains("primary")).toBe(false);
-    expect(page.document.defaultView.getComputedStyle(row).fontSize).toBe("14px");
+    expect(page.document.defaultView.getComputedStyle(row).fontSize).toBe("13px");
     expect(page.document.defaultView.getComputedStyle(row).borderRadius).toBe("6px");
   },
 };
@@ -97,7 +97,7 @@ export const FileRow = {
     expect(row.querySelector(".home-row-name").textContent).toBe("Adventure Island");
     expect(row.querySelector(".home-row-meta").textContent).toBe("NES");
     expect(row.getAttribute("aria-disabled")).toBe(null);
-    expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
     expect(row.classList.contains("primary")).toBe(false);
   },
 };
@@ -113,7 +113,7 @@ export const UnsupportedRow = {
     expect(row.querySelector(".home-row-name").textContent).toBe("notes.txt");
     expect(row.querySelector(".home-row-meta").textContent).toBe("Not a game");
     expect(row.getAttribute("aria-disabled")).toBe("true");
-    expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
     expect(page.document.defaultView.getComputedStyle(row).color).toBe("rgb(125, 141, 153)");
   },
 };
@@ -138,7 +138,7 @@ export const Breadcrumb = {
     expect(crumbs.map(crumb => crumb.textContent)).toEqual(["Games", "NES"]);
     expect(crumbs[1].getAttribute("aria-current")).toBe("page");
     for (const crumb of crumbs) {
-      expect(crumb.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(crumb.getBoundingClientRect().height).toBeGreaterThanOrEqual(32);
     }
   },
 };
@@ -162,6 +162,6 @@ export const StatusStrip = {
     expect(page.text("#home-controller")).toBe("No controller");
     expect(page.text("#home-keyboard")).toContain("Backspace up");
     expect(page.text("#home-system")).toBe("NES");
-    expect(page.box(".home-status").height).toBeGreaterThanOrEqual(44);
+    expect(page.box(".home-status").height).toBeGreaterThanOrEqual(16);
   },
 };

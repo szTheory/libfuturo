@@ -37,9 +37,9 @@ export function mountSpecimen({ primitive, prepare = null } = {}) {
       const section = doc.querySelector(`[data-primitive="${primitive}"]`);
       if (!section) return null;
       // Prove the stylesheet is applied before a story measures anything: the
-      // real .button rule sets a 44 px minimum height.
+      // real .button rule sets a 32 px height with a 44 px hit area.
       const probe = doc.querySelector(".button");
-      if (!probe || doc.defaultView.getComputedStyle(probe).minHeight !== "44px") return null;
+      if (!probe || doc.defaultView.getComputedStyle(probe).height !== "32px") return null;
       return doc;
     }, { message: `the specimen to load ${primitive} with player.css` });
 

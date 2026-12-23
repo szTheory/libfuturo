@@ -16,7 +16,8 @@ export const PRIMITIVES = [
     title: "Primary action",
     note:
       "The one primary control in the launcher: the file input and its label. "
-      + "The input is visually hidden; the label carries the 44 px target and the amber fill.",
+      + "The input is visually hidden; the label is a 32 px control with a 44 px "
+      + "target and the amber fill.",
     parts: [{ id: "file" }, { tag: "label", attrs: { for: "file" } }],
     tags: ["job:open-and-play-a-game"],
   },
@@ -24,8 +25,8 @@ export const PRIMITIVES = [
     name: "icon-control",
     title: "Icon control",
     note:
-      "A 44 by 44 icon button in the loaded rail. The icon is decorative; the "
-      + "button carries the accessible name.",
+      "A 32 px icon button in the loaded rail with a 44 px target. The icon is "
+      + "decorative; the button carries the accessible name.",
     parts: [{ id: "pause" }],
     tags: ["job:pause-and-open-the-in-game-menu"],
   },
@@ -88,7 +89,7 @@ export const PRIMITIVES = [
     title: "Checkbox with label and hint",
     note:
       "The SaveKey toggle inside Game settings: the checkbox and its label share "
-      + "a 44 px row, and the hint explains the default.",
+      + "a 32 px row, and the hint explains the default.",
     parts: [{ id: "savekey-group" }],
     tags: ["job:choose-region-or-savekey"],
   },

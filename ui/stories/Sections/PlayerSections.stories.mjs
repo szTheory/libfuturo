@@ -103,7 +103,7 @@ export const Rail = {
     }
 
     for (const page of [phone, laptop]) {
-      expect(page.box(".rail").height).toBe(44);
+      expect(page.box(".rail").height).toBe(40);
       expect(page.text("#game-label")).toBe("Atari 7800");
       expect(page.text("#rail-meta")).toBe("NTSC · SaveKey off · No controller");
       expect(page.document.querySelector("#file").accept).toBe(".nes,.a78,.bin");
@@ -139,8 +139,13 @@ export const GameSettings = {
       expect(page.document.querySelector("#region").value).toBe("auto");
       expect(page.text("#region-hint")).toBe("From cartridge: NTSC");
 
+      // Menu rows are 40 px; the inline controls in a settings row are 32 px
+      // with a 44 px target.
+      for (const control of page.visibleElements(".menu-sheet .menu-row")) {
+        expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
+      }
       for (const control of page.visibleElements(".menu-sheet button, .menu-sheet select")) {
-        expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(32);
       }
       expectFits(page);
     }
