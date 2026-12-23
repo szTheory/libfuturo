@@ -279,7 +279,7 @@ cmd_version_change() {
 
   # Build 0.1.1 beside the release candidate. --app-version writes the identity
   # with the effective version, so the app cannot report 0.1.0 from a stale file
-  # (Pitfall 6). The payload stays 0.7.0.
+  # (Pitfall 6). The payload stays 0.7.1.
   scripts/package-desktop.sh --mac --dir --app-version 0.1.1 --output desktop-dist/version-change
   [[ -d "$VERSION_CHANGE_APP" ]] || die "the 0.1.1 --dir build is missing"
 
@@ -299,8 +299,8 @@ process.stdout.write(String(body.version));
     "$VERSION_CHANGE_APP/Contents/Resources/player-identity.json")"
   [[ "$identity_app" == "0.1.1" ]] \
     || die "player-identity.json appVersion says $identity_app, expected 0.1.1"
-  [[ "$module_version" == "0.7.0" ]] \
-    || die "player-identity.json moduleVersion says $module_version, expected 0.7.0"
+  [[ "$module_version" == "0.7.1" ]] \
+    || die "player-identity.json moduleVersion says $module_version, expected 0.7.1"
 
   # Install 0.1.1 over 0.1.0 and prove the save written by 0.1.0 is restored on
   # the same profile. The runner reads play-a.json from the receipt directory to

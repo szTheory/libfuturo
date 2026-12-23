@@ -312,7 +312,7 @@ function playVersionObservation(overrides = {}) {
     revision: "3f2b1c4a-0000-4000-8000-000000000000",
     appVersionReported: "0.1.1",
     identityAppVersion: "0.1.1",
-    moduleVersion: "0.7.0",
+    moduleVersion: "0.7.1",
     pathFree: true,
     ...overrides,
   };
@@ -333,8 +333,8 @@ test("a 0.1.0 app version fails app-version and identity-app-version", () => {
   assert.equal(statusOf(receipt, "identity-app-version"), "fail");
 });
 
-test("a payload version other than 0.7.0 fails module-version", () => {
-  const receipt = buildPlayReceipt(playVersionObservation({ moduleVersion: "0.7.1" }));
+test("a payload version other than 0.7.1 fails module-version", () => {
+  const receipt = buildPlayReceipt(playVersionObservation({ moduleVersion: "0.7.2" }));
   assert.equal(statusOf(receipt, "module-version"), "fail");
 });
 
