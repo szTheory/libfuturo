@@ -58,51 +58,161 @@ export const PrimaryAction = {
   },
 };
 
-export const SecondaryAction = {
-  name: "Secondary action",
-  tags: ["job:mute-or-turn-on-sound"],
-  render: () => mount("secondary-action", doc => {
-    doc.querySelector("#mute").disabled = false;
-  }),
-  async play({ canvasElement }) {
-    const page = specimenFor(canvasElement);
-    await page.ready;
-    const button = page.document.querySelector("#mute");
-
-    expect(button.disabled).toBe(false);
-    expect(button.textContent).toBe("Mute");
-    expect(button.classList.contains("button")).toBe(true);
-    expect(button.classList.contains("primary")).toBe(false);
-    expect(height(button)).toBeGreaterThanOrEqual(44);
-
-    // Enabling the button transitions its border from the disabled line to the
-    // strong line over 120 ms; assert the settled value, not a frame of it.
-    await waitFor(() => styleOf(page.document, button).borderColor === "rgb(90, 108, 126)", {
-      message: "the secondary button's border to settle",
-    });
-    const style = styleOf(page.document, button);
-    expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
-    expect(style.color).toBe("rgb(233, 238, 243)");
-  },
-};
-
-export const DisabledAction = {
-  name: "Disabled action",
+export const IconControl = {
+  name: "Icon control",
   tags: ["job:pause-and-open-the-in-game-menu"],
-  render: () => mount("disabled-action"),
+  render: () => mount("icon-control"),
   async play({ canvasElement }) {
     const page = specimenFor(canvasElement);
     await page.ready;
     const button = page.document.querySelector("#pause");
 
-    expect(button.disabled).toBe(true);
-    expect(button.textContent).toBe("Pause");
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute("aria-label")).toBe("Pause and open the menu");
+    expect(button.querySelector("svg")).not.toBeNull();
+    expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
     expect(height(button)).toBeGreaterThanOrEqual(44);
+    expect(styleOf(page.document, button.querySelector("svg")).width).toBe("20px");
+  },
+};
 
-    const style = styleOf(page.document, button);
-    expect(style.color).toBe("rgb(125, 141, 153)");
-    expect(style.borderColor).toBe("rgb(31, 42, 51)");
-    expect(style.cursor).toBe("default");
+export const StatusLine = {
+  name: "Status line",
+  tags: ["job:open-and-play-a-game", "job:fix-a-failed-load"],
+  render: () => mount("status-line"),
+  async play({ canvasElement }) {
+    const page = specimenFor(canvasElement);
+    await page.ready;
+    const status = page.document.querySelector("#status");
+
+    expect(status.getAttribute("role")).toBe("status");
+    expect(status.getAttribute("aria-live")).toBe("polite");
+    expect(status.classList.contains("error")).toBe(false);
+    expect(status.textContent).toBe(
+      "No game loaded. Choose a .nes, .a78 or .bin file to play.");
+    const style = styleOf(page.document, status);
+    expect(style.color).toBe("rgb(233, 238, 243)");
+    expect(style.fontSize).toBe("26px");
+  },
+};
+
+export const StatusError = {
+  name: "Status line, error",
+  tags: ["job:fix-a-failed-load"],
+  render: () => mount("status-line", doc => {
+    const status = doc.querySelector("#status");
+    status.textContent = "The game stopped unexpectedly. Choose a file to start again.";
+    status.setAttribute("role", "alert");
+    status.classList.add("error");
+  }),
+  async play({ canvasElement }) {
+    const page = specimenFor(canvasElement);
+    await page.ready;
+    const status = page.document.querySelector("#status");
+
+    expect(status.getAttribute("role")).toBe("alert");
+    expect(status.getAttribute("aria-live")).toBe("polite");
+    expect(status.classList.contains("error")).toBe(true);
+    expect(status.textContent).toContain("Choose a file to start again.");
+    expect(styleOf(page.document, status).color).toBe("rgb(255, 143, 133)");
+  },
+};
+
+export const SaveLine = {
+  name: "Save line",
+  tags: ["job:save-and-restore-a-state", "job:quit-without-losing-progress"],
+  render: () => mount("save-line", doc => {
+    doc.querySelector("#save").textContent = "Saved";
+  }),
+  async play({ canvasElement }) {
+    const page = specimenFor(canvasElement);
+    await page.ready;
+    const doc = page.document;
+    const save = doc.querySelector("#save");
+    const options = doc.querySelector("#save-options");
+
+    expect(save.textContent).toBe("Saved");
+    expect(save.getAttribute("role")).toBe("status");
+    expect(options.textContent).toBe("Save options");
+    expect(options.getAttribute("aria-expanded")).toBe("false");
+    expect(options.getAttribute("aria-controls")).toBe("save-panel");
+    expect(height(options)).toBeGreaterThanOrEqual(44);
+  },
+};
+
+export const Panel = {
+  name: "Save options",
+  tags: [
+    "job:save-and-restore-a-state",
+    "job:import-or-export-a-game-save",
+    "job:quit-without-losing-progress",
+  ],
+  render: () => mount("panel", doc => {
+    doc.querySelector("#save-panel").hidden = false;
+    for (const id of ["export", "import", "delete-save"]) {
+      doc.querySelector(`#${id}`).disabled = false;
+    }
+  }),
+  async play({ canvasElement }) {
+    const page = specimenFor(canvasElement);
+    await page.ready;
+    const doc = page.document;
+    const panel = doc.querySelector("#save-panel");
+
+    expect(panel.hidden).toBe(false);
+    expect(panel.getBoundingClientRect().height).toBeGreaterThan(0);
+
+    const savebar = panel.querySelector(".savebar");
+    const buttons = [...savebar.querySelectorAll("button")];
+    expect(buttons.map(button => button.textContent)).toEqual([
+      "Export save", "Import .sav", "Delete stored save",
+    ]);
+    for (const button of buttons) {
+      expect(button.disabled).toBe(false);
+      expect(height(button)).toBeGreaterThanOrEqual(44);
+    }
+    expect(doc.querySelector("#import-file").accept).toBe(".sav");
+    expect(doc.querySelector("#history").hidden).toBe(true);
+  },
+};
+
+export const MetaLine = {
+  name: "Meta line",
+  tags: ["job:quit-without-losing-progress"],
+  render: () => mount("meta-line", doc => {
+    doc.querySelector("#high-score").hidden = false;
+    doc.querySelector("#high-score").textContent = "High scores are saved.";
+  }),
+  async play({ canvasElement }) {
+    const page = specimenFor(canvasElement);
+    await page.ready;
+    const meta = page.document.querySelector("#high-score");
+
+    expect(meta.hidden).toBe(false);
+    expect(meta.classList.contains("meta")).toBe(true);
+    expect(meta.textContent).toBe("High scores are saved.");
+    const style = styleOf(page.document, meta);
+    expect(style.fontSize).toBe("12px");
+    expect(style.color).toBe("rgb(154, 169, 181)");
+  },
+};
+
+export const MenuRow = {
+  name: "Menu row",
+  tags: ["job:pause-and-open-the-in-game-menu"],
+  render: () => mount("menu-row"),
+  async play({ canvasElement }) {
+    const page = specimenFor(canvasElement);
+    await page.ready;
+    const row = page.document.querySelector("#menu-resume");
+
+    expect(row.textContent).toBe("Resume");
+    expect(row.classList.contains("menu-row")).toBe(true);
+    expect(row.classList.contains("primary")).toBe(true);
+    expect(height(row)).toBeGreaterThanOrEqual(44);
+    const style = styleOf(page.document, row);
+    expect(style.backgroundColor).toBe("rgb(255, 207, 92)");
+    expect(style.color).toBe("rgb(16, 22, 27)");
   },
 };
 
@@ -167,106 +277,6 @@ export const CheckboxWithHint = {
     expect(hint.classList.contains("meta")).toBe(true);
     expect(height(label)).toBeGreaterThanOrEqual(44);
     expect(styleOf(doc, checkbox).accentColor).toBe("rgb(255, 207, 92)");
-  },
-};
-
-export const StatusLine = {
-  name: "Status line",
-  tags: ["job:open-and-play-a-game", "job:fix-a-failed-load"],
-  render: () => mount("status-line"),
-  async play({ canvasElement }) {
-    const page = specimenFor(canvasElement);
-    await page.ready;
-    const status = page.document.querySelector("#status");
-
-    expect(status.getAttribute("role")).toBe("status");
-    expect(status.getAttribute("aria-live")).toBe("polite");
-    expect(status.classList.contains("error")).toBe(false);
-    expect(status.textContent).toBe(
-      "No game loaded. Choose a .nes, .a78 or .bin file to play.");
-    expect(styleOf(page.document, status).color).toBe("rgb(233, 238, 243)");
-  },
-};
-
-export const StatusError = {
-  name: "Status line, error",
-  tags: ["job:fix-a-failed-load"],
-  render: () => mount("status-line", doc => {
-    const status = doc.querySelector("#status");
-    status.textContent = "The game stopped unexpectedly. Choose a file to start again.";
-    status.setAttribute("role", "alert");
-    status.classList.add("error");
-  }),
-  async play({ canvasElement }) {
-    const page = specimenFor(canvasElement);
-    await page.ready;
-    const status = page.document.querySelector("#status");
-
-    expect(status.getAttribute("role")).toBe("alert");
-    expect(status.getAttribute("aria-live")).toBe("polite");
-    expect(status.classList.contains("error")).toBe(true);
-    expect(status.textContent).toContain("Choose a file to start again.");
-    expect(styleOf(page.document, status).color).toBe("rgb(255, 143, 133)");
-  },
-};
-
-export const Panel = {
-  name: "Panel",
-  tags: [
-    "job:save-and-restore-a-state",
-    "job:import-or-export-a-game-save",
-    "job:quit-without-losing-progress",
-  ],
-  render: () => mount("panel", doc => {
-    doc.querySelector("#save-panel").hidden = false;
-    doc.querySelector("#save").textContent = "Saved";
-    for (const id of ["export", "import", "delete-save"]) {
-      doc.querySelector(`#${id}`).disabled = false;
-    }
-  }),
-  async play({ canvasElement }) {
-    const page = specimenFor(canvasElement);
-    await page.ready;
-    const doc = page.document;
-    const panel = doc.querySelector("#save-panel");
-
-    expect(panel.hidden).toBe(false);
-    expect(panel.getBoundingClientRect().height).toBeGreaterThan(0);
-    expect(page.text("#save")).toBe("Saved");
-    expect(doc.querySelector("#save").getAttribute("role")).toBe("status");
-
-    const savebar = panel.querySelector(".savebar");
-    const buttons = [...savebar.querySelectorAll("button")];
-    expect(buttons.map(button => button.textContent)).toEqual([
-      "Export save", "Import .sav", "Delete stored save",
-    ]);
-    for (const button of buttons) {
-      expect(button.disabled).toBe(false);
-      expect(height(button)).toBeGreaterThanOrEqual(44);
-    }
-    expect(doc.querySelector("#import-file").accept).toBe(".sav");
-    expect(doc.querySelector("#history").hidden).toBe(true);
-  },
-};
-
-export const MetaLine = {
-  name: "Meta line",
-  tags: ["job:quit-without-losing-progress"],
-  render: () => mount("meta-line", doc => {
-    doc.querySelector("#high-score").hidden = false;
-    doc.querySelector("#high-score").textContent = "High scores are saved.";
-  }),
-  async play({ canvasElement }) {
-    const page = specimenFor(canvasElement);
-    await page.ready;
-    const meta = page.document.querySelector("#high-score");
-
-    expect(meta.hidden).toBe(false);
-    expect(meta.classList.contains("meta")).toBe(true);
-    expect(meta.textContent).toBe("High scores are saved.");
-    const style = styleOf(page.document, meta);
-    expect(style.fontSize).toBe("12.5px");
-    expect(style.color).toBe("rgb(154, 169, 181)");
   },
 };
 

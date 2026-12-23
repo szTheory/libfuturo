@@ -6,7 +6,7 @@
 import { expect } from "storybook/test";
 
 import { makeCartridge } from "../../harness/fixtures.mjs";
-import { harnessesFor, mountPage } from "../../harness/page-frame.mjs";
+import { harnessesFor, mountPage, waitFor } from "../../harness/page-frame.mjs";
 
 export default {
   title: "Sections/Player",
@@ -75,49 +75,61 @@ const expectFits = page => {
   }
 };
 
-export const Topbar = {
-  name: "Topbar",
+// The loaded page is locked to the viewport.
+const expectNoPageScroll = page => {
+  const root = page.document.documentElement;
+  expect(Math.abs(root.scrollHeight - root.clientHeight)).toBeLessThanOrEqual(1);
+};
+
+const openMenu = async page => {
+  page.document.querySelector("#pause").click();
+  await waitFor(
+    () => page.document.querySelector("#menu").classList.contains("is-open"),
+    { message: "the menu to open" },
+  );
+};
+
+export const Rail = {
+  name: "Rail",
   tags: ["job:open-and-play-a-game"],
   render: mountBoth,
   async play({ canvasElement }) {
     const { phone, laptop } = await pages(canvasElement);
 
-    for (const page of [phone, laptop]) {
-      expect(page.text("h1")).toBe("LibFuturo Player");
-      expect(page.text('label[for="file"]')).toBe("Choose game file");
-      expect(page.document.querySelector("#file").accept).toBe(".nes,.a78,.bin");
-      expectFits(page);
-    }
-
-    // The primary action owns the first row on a phone.
-    const phoneViewport = phone.document.documentElement.clientWidth;
-    expect(phone.box('label[for="file"]').width).toBeGreaterThan(phoneViewport * 0.6);
-
-    // On a laptop the toolbar sits to the right of the title.
-    const laptopViewport = laptop.document.documentElement.clientWidth;
-    expect(laptop.box('label[for="file"]').left).toBeGreaterThan(laptopViewport / 2);
-  },
-};
-
-export const ConsoleControlStrip = {
-  name: "Console control strip",
-  tags: ["job:choose-region-or-savekey"],
-  render: mountBoth,
-  async play({ canvasElement }) {
-    const { phone, laptop } = await pages(canvasElement);
     let salt = 201;
     for (const page of [phone, laptop]) {
-      await page.selectFile("strip.a78", makeCartridge({ system: "a78", salt: salt++ }));
+      await page.selectFile("rail.a78", makeCartridge({ system: "a78", salt: salt++ }));
       await page.waitForPlaying();
     }
 
     for (const page of [phone, laptop]) {
-      const strip = page.document.querySelector(".toolbar.console");
-      expect(strip.getAttribute("role")).toBe("group");
-      expect(strip.getAttribute("aria-label")).toBe("Console controls");
+      expect(page.box(".rail").height).toBe(44);
+      expect(page.text("#game-label")).toBe("Atari 7800");
+      expect(page.text("#rail-meta")).toBe("NTSC · SaveKey off");
+      expect(page.document.querySelector("#file").accept).toBe(".nes,.a78,.bin");
+      expectNoPageScroll(page);
+      expectFits(page);
+    }
+  },
+};
 
+export const GameSettings = {
+  name: "Game settings",
+  tags: ["job:choose-region-or-savekey"],
+  render: mountBoth,
+  async play({ canvasElement }) {
+    const { phone, laptop } = await pages(canvasElement);
+    let salt = 301;
+    for (const page of [phone, laptop]) {
+      await page.selectFile("settings.a78", makeCartridge({ system: "a78", salt: salt++ }));
+      await page.waitForPlaying();
+      await openMenu(page);
+      page.document.querySelector("#menu-settings").open = true;
+    }
+
+    for (const page of [phone, laptop]) {
       for (const selector of [
-        "#pause", "#reset", "#select", "#left-difficulty", "#right-difficulty",
+        "#sharp", "#reset", "#select", "#left-difficulty", "#right-difficulty",
         "#region", "#savekey",
       ]) {
         expect(page.visible(selector)).toBe(true);
@@ -127,7 +139,7 @@ export const ConsoleControlStrip = {
       expect(page.document.querySelector("#region").value).toBe("auto");
       expect(page.text("#region-hint")).toBe("From cartridge: NTSC");
 
-      for (const control of page.visibleElements(".toolbar.console button, .toolbar.console select")) {
+      for (const control of page.visibleElements(".menu-sheet button, .menu-sheet select")) {
         expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       }
       expectFits(page);
@@ -135,8 +147,8 @@ export const ConsoleControlStrip = {
   },
 };
 
-export const Readout = {
-  name: "Readout",
+export const Status = {
+  name: "Status",
   tags: ["job:fix-a-failed-load"],
   render: mountBoth,
   async play({ canvasElement }) {
@@ -148,7 +160,7 @@ export const Readout = {
       expect(page.visible("#high-score")).toBe(false);
     }
 
-    let salt = 301;
+    let salt = 401;
     for (const page of [phone, laptop]) {
       await page.selectFile(
         "refused.a78",
@@ -164,6 +176,9 @@ export const Readout = {
       expect(status).toContain("Choose another .nes, .a78 or .bin file.");
       // The cause and the next action wrap anywhere; nothing is truncated.
       expect(page.document.defaultView.getComputedStyle(node).overflowWrap).toBe("anywhere");
+      // The refusal sits where the picture would be.
+      expect(page.visible("#refusal")).toBe(true);
+      expect(page.visible("#refusal-choose")).toBe(true);
       expectFits(page);
     }
   },
@@ -176,7 +191,7 @@ export const GameFrame = {
   async play({ canvasElement }) {
     const { phone, laptop } = await pages(canvasElement);
 
-    let salt = 401;
+    let salt = 501;
     for (const page of [phone, laptop]) {
       await page.selectFile("frame.nes", makeCartridge({ system: "nes", salt: salt++ }));
       await page.waitForPlaying();
@@ -184,25 +199,31 @@ export const GameFrame = {
 
       const screen = page.box(".screen");
       const viewport = page.document.documentElement.clientWidth;
+      // The frame hugs the picture's fitted aspect (NES TV shape 293/240).
+      expect(Math.abs(screen.width / screen.height - 293 / 240)).toBeLessThan(0.05);
       expect(screen.width).toBeLessThanOrEqual(viewport);
       expect(screen.height).toBeGreaterThanOrEqual(242);
       expect(page.visible("#screen")).toBe(true);
-      expect(page.document.querySelector("#screen").classList.contains("empty")).toBe(false);
-      expect(page.document.querySelector("#hint").hidden).toBe(true);
       expect(page.centerPixel()).toEqual([255, 207, 92, 255]);
+      expectNoPageScroll(page);
       expectFits(page);
     }
+
+    // On the laptop the frame is a bezel around the picture, not a band across
+    // the page: it is far narrower than the window.
+    const laptopViewport = laptop.document.documentElement.clientWidth;
+    expect(laptop.box(".screen").width).toBeLessThan(laptopViewport - 100);
   },
 };
 
-export const SavePanel = {
-  name: "Save panel",
+export const Deck = {
+  name: "Deck",
   tags: ["job:import-or-export-a-game-save", "job:quit-without-losing-progress"],
   render: mountBoth,
   async play({ canvasElement }) {
     const { phone, laptop } = await pages(canvasElement);
 
-    let salt = 501;
+    let salt = 601;
     for (const page of [phone, laptop]) {
       await page.selectFile("save.a78", makeCartridge({ system: "a78", salt: salt++ }));
       await page.waitForPlaying();
@@ -210,22 +231,27 @@ export const SavePanel = {
     }
 
     for (const page of [phone, laptop]) {
+      expect(page.visible("#save")).toBe(true);
+      expect(page.visible("#save-options")).toBe(true);
+      expect(page.document.querySelector("#save-options").getAttribute("aria-expanded"))
+        .toBe("false");
+      expect(page.document.querySelector("#save-panel").hidden).toBe(true);
+
+      page.document.querySelector("#save-options").click();
       expect(page.visible("#save-panel")).toBe(true);
+      expect(page.document.querySelector("#save-options").getAttribute("aria-expanded"))
+        .toBe("true");
       for (const button of page.visibleElements("#save-panel .savebar button")) {
         expect(button.disabled).toBe(false);
       }
+      // Opening the disclosure must not make the page scroll.
+      expectNoPageScroll(page);
       expectFits(page);
     }
 
-    // A phone stacks the panel: the sentence sits above its actions.
-    const phoneSave = phone.box("#save");
-    const phoneBar = phone.box("#save-panel .savebar");
-    expect(phoneSave.bottom).toBeLessThanOrEqual(phoneBar.top + 1);
-
-    // A laptop puts the sentence beside the actions, on one row.
-    const laptopSave = laptop.box("#save");
-    const laptopBar = laptop.box("#save-panel .savebar");
-    expect(laptopSave.right).toBeLessThanOrEqual(laptopBar.left + 1);
-    expect(Math.abs(laptopSave.top - laptopBar.top)).toBeLessThan(16);
+    // A phone stacks the save line above the disclosure; a laptop keeps the
+    // line at the top of the deck either way.
+    expect(phone.box("#save").bottom).toBeLessThanOrEqual(phone.box("#save-panel").top + 1);
+    expect(laptop.box("#save").bottom).toBeLessThanOrEqual(laptop.box("#save-panel").top + 1);
   },
 };

@@ -25,52 +25,69 @@ export default {
   },
 };
 
-export const ToolbarCluster = {
-  name: "Toolbar cluster",
+const amberPrimaries = page => page
+  .visibleElements(".button.primary, .menu-row.primary")
+  .filter(element => page.document.defaultView.getComputedStyle(element).backgroundColor
+    === "rgb(255, 207, 92)");
+
+const openMenu = async page => {
+  page.document.querySelector("#pause").click();
+  await waitFor(
+    () => page.document.querySelector("#menu").classList.contains("is-open"),
+    { message: "the menu to open" },
+  );
+};
+
+export const RailCluster = {
+  name: "Rail cluster",
   tags: ["job:open-and-play-a-game", "job:mute-or-turn-on-sound"],
   render: () => mountPage().element,
   async play({ canvasElement }) {
     const page = harnessFor(canvasElement);
     await page.ready;
-    await page.selectFile("toolbar.a78", makeCartridge({ system: "a78", salt: 101 }));
+    await page.selectFile("rail.a78", makeCartridge({ system: "a78", salt: 101 }));
     await page.waitForPlaying();
 
-    page.isolate("header .toolbar");
-    expect(page.visible("header h1")).toBe(false);
-    expect(page.visible('label[for="file"]')).toBe(true);
-    // Once a game is loaded the primary action steps back to a quiet control.
-    expect(page.document.querySelector('label[for="file"]').classList.contains("primary"))
-      .toBe(false);
+    page.isolate(".rail");
+    expect(page.visible(".rail-symbol")).toBe(true);
+    expect(page.text("#game-label")).toBe("Atari 7800");
+    expect(page.visible("#rail-meta")).toBe(true);
+    expect(page.text("#rail-meta")).toBe("NTSC · SaveKey off");
+    expect(page.text("#open")).toBe("Open…");
 
-    const buttons = page.visibleElements("header .toolbar .cluster button");
-    expect(buttons.map(button => button.textContent)).toEqual([
-      "Mute", "Sharp pixels", "Full screen",
-    ]);
+    const buttons = page.visibleElements(".rail-controls .button");
+    expect(buttons.map(button => button.getAttribute("aria-label") ?? button.textContent))
+      .toEqual(["Pause and open the menu", "Full screen", "Mute", "Open…"]);
     for (const button of buttons) {
       expect(button.disabled).toBe(false);
       expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     }
-    // The whole cluster stays inside the frame's width.
+    // The rail is quiet: exactly one amber primary (Pause).
+    expect(amberPrimaries(page)).toHaveLength(1);
+    expect(page.document.querySelector("#pause").classList.contains("primary")).toBe(true);
     const overflow = page.horizontalOverflow();
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
   },
 };
 
-export const EmptyState = {
-  name: "Empty state",
+export const Launcher = {
+  name: "Launcher",
   tags: ["job:open-and-play-a-game", "job:fix-a-failed-load"],
   render: () => mountPage().element,
   async play({ canvasElement }) {
     const page = harnessFor(canvasElement);
     await page.ready;
 
-    page.isolate(".screen");
-    expect(page.text("#hint")).toBe("Choose a game file to start.");
-    expect(page.visible("#hint")).toBe(true);
-    expect(page.document.querySelector("#screen").classList.contains("empty")).toBe(true);
+    page.isolate(".launcher");
+    expect(page.visible(".wordmark")).toBe(true);
     expect(page.text("#status"))
       .toBe("No game loaded. Choose a .nes, .a78 or .bin file to play.");
-    expect(page.visible("#save-panel")).toBe(false);
+    expect(page.visible('label[for="file"]')).toBe(true);
+    expect(page.document.querySelector('label[for="file"]').classList.contains("primary"))
+      .toBe(true);
+    expect(page.visible("#recents")).toBe(false);
+    expect(page.visible(".screen")).toBe(false);
+    expect(amberPrimaries(page)).toHaveLength(1);
   },
 };
 
@@ -88,14 +105,12 @@ export const SavePanel = {
     await page.selectFile("panel.a78", makeCartridge({ system: "a78", salt: 111 }));
     await page.waitForPlaying();
     await page.waitForText("#save", "Saved");
-    await waitFor(() => {
-      const text = page.text("#history") ?? "";
-      return text.includes("Restore earlier save") && text.includes("No earlier saves yet.");
-    }, { message: "#history to list its empty state" });
+    page.document.querySelector("#save-options").click();
 
     page.isolate("#save-panel");
     expect(page.visible("#save-panel")).toBe(true);
     expect(page.text("#save")).toBe("Saved");
+    expect(page.document.querySelector("#save-options").getAttribute("aria-expanded")).toBe("true");
 
     const buttons = page.visibleElements("#save-panel .savebar button");
     expect(buttons.map(button => button.textContent)).toEqual([
@@ -103,10 +118,8 @@ export const SavePanel = {
     ]);
     for (const button of buttons) expect(button.disabled).toBe(false);
 
-    // The earlier-copies list is a real part of the panel, with its own heading.
-    const history = page.document.querySelector("#history");
-    expect(history.hidden).toBe(false);
-    expect(history.querySelector("h2").textContent).toBe("Restore earlier save");
+    // The empty history is hidden entirely.
+    expect(page.document.querySelector("#history").hidden).toBe(true);
   },
 };
 
@@ -130,16 +143,18 @@ export const ErrorRefusal = {
       text => text.startsWith("This cartridge is not supported:"),
     );
 
-    page.isolate(".readout");
+    page.isolate("#refusal");
     const node = page.document.querySelector("#status");
     expect(node.getAttribute("role")).toBe("alert");
     expect(node.classList.contains("error")).toBe(true);
     expect(status).toContain("Choose another .nes, .a78 or .bin file.");
     expect(page.document.defaultView.getComputedStyle(node).color).toBe("rgb(255, 143, 133)");
-    // The refusal leaves the screen empty and the save panel closed. The
-    // readout is the isolated view, so check the page's own state rather than
-    // the layout of nodes the isolation has hidden.
-    expect(page.document.querySelector("#hint").hidden).toBe(false);
+    // The sentence and the next action are one unit, where the picture would be.
+    expect(page.text("#refusal-text")).toContain("Choose another .nes, .a78 or .bin file.");
+    expect(page.document.defaultView.getComputedStyle(
+      page.document.querySelector("#refusal-text")).color).toBe("rgb(255, 143, 133)");
+    expect(page.visible("#refusal-choose")).toBe(true);
+    expect(page.document.activeElement).toBe(page.document.querySelector("#refusal-choose"));
     expect(page.document.querySelector("#save-panel").hidden).toBe(true);
   },
 };
@@ -170,16 +185,47 @@ export const FullscreenChrome = {
       { message: "the screen to enter fullscreen" },
     );
     // The browser paints the fullscreen element alone: the chrome is not part
-    // of it, and the element holds only the hint (hidden) and the picture.
+    // of it, and the element holds only the picture.
     const screen = page.document.fullscreenElement;
     expect(screen.className).toBe("screen");
-    expect([...screen.children].map(child => child.id)).toEqual(["hint", "screen"]);
-    expect(screen.querySelector("#hint").hidden).toBe(true);
+    expect([...screen.children].map(child => child.id)).toEqual(["screen"]);
     expect(page.visible("#screen")).toBe(true);
 
     await page.document.exitFullscreen();
     await waitFor(() => page.document.fullscreenElement === null, {
       message: "fullscreen to exit",
     });
+  },
+};
+
+export const InGameMenu = {
+  name: "In-game menu",
+  tags: ["job:pause-and-open-the-in-game-menu", "job:save-and-restore-a-state"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("sheet.nes", makeCartridge({ system: "nes", salt: 141 }));
+    await page.waitForPlaying();
+    await openMenu(page);
+
+    page.isolate(".menu-sheet");
+    expect(page.visible(".menu-sheet")).toBe(true);
+    expect(page.document.querySelector("#menu-resume").textContent).toBe("Resume");
+    expect(page.document.querySelector("#menu-save-state").textContent).toBe("Save state");
+    expect(page.document.querySelector("#menu-restore-state").textContent).toBe("Restore state");
+    expect(page.text("#menu-settings summary")).toBe("Game settings");
+    expect(page.text("#menu-controls summary")).toBe("Controls");
+    expect(page.document.querySelector("#menu-launcher").textContent).toBe("Return to launcher");
+    expect(page.text(".menu-note")).toBe("Save states are not available in this build.");
+
+    // Resume is the sheet's only amber row and it holds focus.
+    expect(amberPrimaries(page)).toHaveLength(1);
+    expect(amberPrimaries(page)[0]).toBe(page.document.querySelector("#menu-resume"));
+    expect(page.document.activeElement).toBe(page.document.querySelector("#menu-resume"));
+
+    for (const row of page.visibleElements(".menu-row")) {
+      expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
   },
 };

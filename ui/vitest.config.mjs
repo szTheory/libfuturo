@@ -26,7 +26,9 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
-            provider: playwright({}),
+            // The shipped page honours prefers-reduced-motion; the tests run
+            // with it so a transition can never be measured mid-flight.
+            provider: playwright({ contextOptions: { reducedMotion: "reduce" } }),
             instances: [{ browser: "chromium" }],
           },
         },

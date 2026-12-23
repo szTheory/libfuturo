@@ -24,27 +24,55 @@ export default {
   },
 };
 
-// Empty state: the accepted file types and the one primary action.
+// The page's two layouts and the in-game menu are driven by the same real
+// controls the player uses; these helpers keep the assertions short.
+const menuOpen = page => page.document.querySelector("#menu").hidden === false;
+const waitMenu = (page, open) => waitFor(
+  () => page.document.querySelector("#menu").hidden !== open,
+  { message: `the menu to be ${open ? "open" : "closed"}` },
+);
+
+// The one amber primary: any visible control whose fill is the page accent.
+const amberPrimaries = page => page
+  .visibleElements(".button.primary, .menu-row.primary")
+  .filter(element => page.document.defaultView.getComputedStyle(element).backgroundColor
+    === "rgb(255, 207, 92)");
+
+// The loaded page is locked to the viewport; only the menu may exceed it.
+const expectNoPageScroll = page => {
+  const root = page.document.documentElement;
+  expect(Math.abs(root.scrollHeight - root.clientHeight)).toBeLessThanOrEqual(1);
+  const overflow = page.horizontalOverflow();
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+};
+
+// Empty state: the launcher column, the accepted file types and one action.
 export const NoGameLoaded = {
   tags: ["job:open-and-play-a-game"],
   render: () => mountPage().element,
   async play({ canvasElement }) {
     const page = harnessFor(canvasElement);
     await page.ready;
+    expect(page.document.body.dataset.mode).toBe("launcher");
     expect(page.text("#status"))
       .toBe("No game loaded. Choose a .nes, .a78 or .bin file to play.");
     const input = page.document.querySelector("#file");
     expect(input.accept).toBe(".nes,.a78,.bin");
     expect(page.text('label[for="file"]')).toBe("Choose game file");
     expect(page.visible('label[for="file"]')).toBe(true);
-    expect(page.text("#hint")).toBe("Choose a game file to start.");
-    expect(page.document.querySelector("#pause").disabled).toBe(true);
-    expect(page.document.querySelector("#reset").disabled).toBe(true);
+    expect(page.visible(".wordmark")).toBe(true);
+    expect(page.document.querySelector(".launcher").classList.contains("is-hidden")).toBe(false);
+    // No console strip and no black frame before a game.
+    expect(page.visible(".rail")).toBe(false);
+    expect(page.visible(".screen")).toBe(false);
     expect(page.document.querySelector("#save-panel").hidden).toBe(true);
+    expect(amberPrimaries(page)).toHaveLength(1);
+    expect(page.document.title).toBe("FuturoPlayer");
+    expect(page.text("h1")).toBe("FuturoPlayer");
   },
 };
 
-// A loaded NES game: the title, the picture, the live controls, no overlay.
+// A loaded NES game: the rail, the picture, and the quiet deck.
 export const GameLoaded = {
   tags: ["job:open-and-play-a-game"],
   render: () => mountPage().element,
@@ -56,23 +84,91 @@ export const GameLoaded = {
     expect(status).toMatch(/^Playing/);
     await page.waitForPicture();
     expect(page.centerPixel()).toEqual([255, 207, 92, 255]);
-    expect(page.text("h1")).toBe("LibFuturo NES Player");
-    expect(page.document.title).toBe("LibFuturo NES Player");
+    expect(page.document.body.dataset.mode).toBe("loaded");
+    expect(page.text("h1")).toBe("FuturoPlayer");
+    expect(page.document.title).toBe("FuturoPlayer");
     expect(page.document.querySelector("#screen").getAttribute("aria-label"))
       .toBe("NES game screen");
-    expect(page.document.querySelector("#screen").classList.contains("empty")).toBe(false);
+    expect(page.visible(".rail")).toBe(true);
+    expect(page.box(".rail").height).toBe(44);
+    expect(page.text("#game-label")).toBe("NES");
+    expect(page.document.querySelector("#rail-meta").hidden).toBe(true);
+    // The launcher leaves the layout; its status line stays for announcements.
+    expect(page.document.querySelector(".launcher").classList.contains("is-hidden")).toBe(true);
+    expect(page.visible(".save-line")).toBe(true);
+    expect(page.visible("#save-options")).toBe(true);
+    expect(page.document.querySelector("#save-panel").hidden).toBe(true);
     expect(page.document.querySelector("#pause").disabled).toBe(false);
-    expect(page.document.querySelector("#reset").disabled).toBe(false);
-    expect(page.document.querySelector("#hint").hidden).toBe(true);
-    expect(page.document.querySelector("#pending").hidden).toBe(true);
-    expect(page.document.querySelector("#save-panel").hidden).toBe(false);
+    expect(page.document.querySelector("#fullscreen").disabled).toBe(false);
     expect(page.visible("#region-group")).toBe(false);
     expect(page.visible("#savekey-group")).toBe(false);
+    expect(amberPrimaries(page)).toHaveLength(1);
+    expectNoPageScroll(page);
   },
 };
 
-// A refused cartridge names the reason and the next action, and leaves the
-// previous game's stored save intact.
+// The rail Pause opens the menu, focuses Resume, and Escape returns to the
+// picture. Escape also opens the menu from a running game.
+export const PauseAndOpenMenu = {
+  tags: ["job:pause-and-open-the-in-game-menu"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("menu.nes", makeCartridge({ system: "nes", salt: 12 }));
+    await page.waitForPlaying();
+    const win = page.document.defaultView;
+
+    page.document.querySelector("#pause").click();
+    await waitMenu(page, true);
+    expect(page.document.activeElement).toBe(page.document.querySelector("#menu-resume"));
+    // Exactly one amber primary: Resume replaces the rail's Pause while open.
+    expect(amberPrimaries(page)).toHaveLength(1);
+    expect(amberPrimaries(page)[0]).toBe(page.document.querySelector("#menu-resume"));
+
+    win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
+    await waitMenu(page, false);
+    expect(page.document.activeElement).toBe(page.document.querySelector("#screen"));
+
+    // Escape opens the menu again from a running game.
+    win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
+    await waitMenu(page, true);
+    page.document.querySelector("#menu-resume").click();
+    await waitMenu(page, false);
+    expect(page.document.activeElement).toBe(page.document.querySelector("#screen"));
+  },
+};
+
+// Return to launcher tears the running game down and builds a fresh player on
+// the next file choice.
+export const ReturnToLauncher = {
+  tags: ["job:quit-without-losing-progress"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("return.nes", makeCartridge({ system: "nes", salt: 92 }));
+    await page.waitForPlaying();
+    page.document.querySelector("#pause").click();
+    await waitMenu(page, true);
+    page.document.querySelector("#menu-launcher").click();
+    await waitFor(() => page.document.body.dataset.mode === "launcher", {
+      message: "the launcher to return",
+    });
+    expect(page.text("#status"))
+      .toBe("No game loaded. Choose a .nes, .a78 or .bin file to play.");
+    expect(page.visible(".rail")).toBe(false);
+    expect(page.document.activeElement).toBe(page.document.querySelector("#file"));
+
+    await page.selectFile("again.nes", makeCartridge({ system: "nes", salt: 93 }));
+    await page.waitForPlaying();
+    expect(page.document.body.dataset.mode).toBe("loaded");
+    expect(page.text("#game-label")).toBe("NES");
+  },
+};
+
+// A refused cartridge names the reason and the next action in the frame, and
+// leaves the previous game's stored save intact.
 export const RefusedLoad = {
   tags: ["job:fix-a-failed-load"],
   render: () => mountPage().element,
@@ -94,8 +190,15 @@ export const RefusedLoad = {
     );
     expect(status).toContain("this cartridge type is not supported");
     expect(status).toContain("Choose another .nes, .a78 or .bin file.");
+    expect(page.document.body.dataset.mode).toBe("refused");
+    expect(page.visible("#refusal")).toBe(true);
+    expect(page.text("#refusal-text")).toContain("Choose another .nes, .a78 or .bin file.");
+    expect(page.document.querySelector("#status").getAttribute("role")).toBe("alert");
+    expect(page.document.querySelector("#status").classList.contains("error")).toBe(true);
+    // The next action is in place and focused.
+    expect(page.visible("#refusal-choose")).toBe(true);
+    expect(page.document.activeElement).toBe(page.document.querySelector("#refusal-choose"));
     expect(page.document.querySelector("#save-panel").hidden).toBe(true);
-    expect(page.document.querySelector("#hint").hidden).toBe(false);
 
     // The previous game's save row was not deleted by the refusal.
     await page.selectFile("good.a78", good);
@@ -129,8 +232,8 @@ export const Saving = {
   },
 };
 
-// Once the page and core are loaded, the game needs no network. The save copy
-// still says storage is best effort.
+// Once the page and core are loaded, the game needs no network. The storage
+// caveat still says storage is best effort.
 export const Offline = {
   tags: ["job:quit-without-losing-progress"],
   render: () => mountPage().element,
@@ -146,8 +249,7 @@ export const Offline = {
     // request can leave the frame, and the loaded game keeps producing frames.
     page.document.defaultView.fetch = () =>
       Promise.reject(new TypeError("offline"));
-    expect(page.document.querySelector("footer").textContent)
-      .toContain("Storage is best effort");
+    expect(page.text(".menu-about")).toContain("Storage is best effort");
     await waitFor(() => page.counterRed() !== first, {
       message: "the picture to advance while offline",
     });
@@ -155,8 +257,8 @@ export const Offline = {
   },
 };
 
-// A PAL 7800 cartridge: the region control names the header choice, and
-// changing it reloads the game and names the selected region.
+// A PAL 7800 cartridge: the region control in Game settings names the header
+// choice, and changing it reloads the game and names the selected region.
 export const PalRegion = {
   tags: ["job:choose-region-or-savekey"],
   render: () => mountPage().element,
@@ -166,6 +268,9 @@ export const PalRegion = {
     await page.selectFile("pal.a78", makeCartridge({ system: "a78", pal: true, salt: 51 }));
     await page.waitForPlaying();
     await page.waitForPicture();
+
+    page.document.querySelector("#pause").click();
+    page.document.querySelector("#menu-settings").open = true;
     expect(page.visible("#region-group")).toBe(true);
     const select = page.document.querySelector("#region");
     expect(select.disabled).toBe(false);
@@ -175,7 +280,8 @@ export const PalRegion = {
     select.value = "ntsc";
     select.dispatchEvent(new Event("change", { bubbles: true }));
     await page.waitForText("#region-hint", "Selected: NTSC");
-    await page.waitForPlaying();
+    expect(page.visible(".rail")).toBe(true);
+    expect(page.document.querySelector("#status").textContent).toMatch(/Playing|Paused/);
   },
 };
 
@@ -189,6 +295,8 @@ export const SaveKeyOn = {
     await page.ready;
     await page.selectFile("savekey.a78", makeCartridge({ system: "a78", salt: 61 }));
     await page.waitForPlaying();
+    page.document.querySelector("#pause").click();
+    page.document.querySelector("#menu-settings").open = true;
     expect(page.visible("#savekey-group")).toBe(true);
     const checkbox = page.document.querySelector("#savekey");
     expect(checkbox.checked).toBe(false);
@@ -196,7 +304,6 @@ export const SaveKeyOn = {
 
     checkbox.click();
     await page.waitForText("#savekey-hint", "SaveKey is on for this game.");
-    await page.waitForPlaying();
     expect(checkbox.checked).toBe(true);
 
     await page.selectFile(
@@ -204,7 +311,6 @@ export const SaveKeyOn = {
       makeCartridge({ system: "a78", saveKey: true, salt: 62 }),
     );
     await page.waitForText("#savekey-hint", "Declared by the cartridge.");
-    await page.waitForPlaying();
     expect(page.document.querySelector("#savekey").checked).toBe(true);
     expect(page.document.querySelector("#savekey").disabled).toBe(true);
   },
@@ -244,7 +350,8 @@ export const Fullscreen = {
   },
 };
 
-// Phone width: nothing overflows at 390 and the primary action is reachable.
+// Phone width: the loaded page never scrolls at 390, the rail is 44 px, and
+// every visible control stays inside the frame.
 export const Phone = {
   tags: ["job:open-and-play-a-game"],
   render: () => mountPage({ width: 390, height: "844px" }).element,
@@ -253,21 +360,15 @@ export const Phone = {
     await page.ready;
     await page.selectFile("phone.nes", makeCartridge({ system: "nes", salt: 81 }));
     await page.waitForPlaying();
-    const overflow = page.horizontalOverflow();
-    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+    expectNoPageScroll(page);
+    expect(page.box(".rail").height).toBe(44);
     const viewport = page.document.documentElement.clientWidth;
-    const action = page.document.querySelector('label[for="file"]');
-    const rect = action.getBoundingClientRect();
-    expect(rect.width).toBeGreaterThan(0);
-    expect(rect.left).toBeGreaterThanOrEqual(0);
-    expect(rect.right).toBeLessThanOrEqual(viewport);
-    const buttons = [...page.document.querySelectorAll("button")]
-      .filter(button => button.getBoundingClientRect().width > 0);
-    for (const button of buttons) {
+    for (const button of page.visibleElements("button")) {
       const box = button.getBoundingClientRect();
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(viewport);
     }
+    expect(page.box(".screen").width).toBeLessThanOrEqual(viewport);
   },
 };
 
@@ -285,7 +386,8 @@ export const ExtremeName = {
     await page.waitForPicture();
     const overflow = page.horizontalOverflow();
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
-    expect(page.text("h1")).toBe("LibFuturo NES Player");
+    expect(page.text("h1")).toBe("FuturoPlayer");
+    expect(page.text("#game-label")).toBe("NES");
     expect(page.document.body.textContent).not.toContain(name.slice(0, 40));
   },
 };
