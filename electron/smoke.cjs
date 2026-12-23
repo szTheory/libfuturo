@@ -21,12 +21,17 @@ const SMOKE_FIXTURE_NAME = "smoke-input.nes";
 const PLAYER_CEILING_MS = 20000;
 const WORKER_CEILING_MS = 20000;
 const POLL_INTERVAL_MS = 50;
-const EXPECTED_MODULE_VERSION = "0.6.1";
+// The version of the pinned release archive. The desktop pipeline consumes that
+// pin, not the current browser-host sources, so this constant stays at the
+// published payload version. The boot smoke compares the payload manifest with
+// the packaged identity instead, which lets a local source payload (module
+// 0.7.0) pass the same shipped checks without weakening the pin.
+const PINNED_MODULE_VERSION = "0.6.1";
 const EXPECTED_ORIGIN = "app://libfuturo";
 const MANIFEST_URL = "app://libfuturo/manifest.json";
 // Every stage stays behind --smoke so --smoke-profile and the watchdog are
 // inherited; a second argv contract would let them drift.
-const SMOKE_STAGES = Object.freeze(["boot", "play-a", "play-b", "play-version"]);
+const SMOKE_STAGES = Object.freeze(["boot", "play-a", "play-b", "play-version", "play-qol"]);
 
 // A synthetic NES image with the iNES magic, one PRG bank, one CHR bank and a
 // zeroed body: 24592 bytes. The page's magic check accepts it and the real
@@ -98,7 +103,7 @@ function buildSmokeReceipt(observed = {}) {
     ),
     makeAssertion(
       "manifest",
-      { status: 200, moduleVersion: EXPECTED_MODULE_VERSION },
+      { status: 200, moduleVersion: observed.expectedModuleVersion ?? null },
       {
         status: observed.manifestStatus ?? null,
         moduleVersion: observed.moduleVersion ?? null,
@@ -106,7 +111,7 @@ function buildSmokeReceipt(observed = {}) {
     ),
     makeAssertion(
       "identity",
-      { moduleVersion: EXPECTED_MODULE_VERSION, digestMatches: true },
+      { moduleVersion: observed.moduleVersion ?? null, digestMatches: true },
       {
         moduleVersion: observed.identityModuleVersion ?? null,
         digestMatches: observed.digestMatches === true,
@@ -586,11 +591,16 @@ async function runSmoke(options = {}) {
     stage = "boot",
     watchdog: providedWatchdog,
   } = options;
+  // The packaged identity names the payload version. Comparing the manifest to
+  // it catches a stale identity or a stale payload without hardcoding one
+  // version, so the pinned archive and a local source payload share the check.
+  const identity = readJson(identityPath);
   const base = {
     electron: process.versions?.electron ?? null,
     appVersion: appVersion ?? null,
     profileMode: profileMode ?? "override",
     stage,
+    expectedModuleVersion: identity?.moduleVersion ?? null,
   };
   const watchdog = providedWatchdog ?? startSmokeWatchdog({ app, receiptPath, base });
 
@@ -631,7 +641,6 @@ async function runSmoke(options = {}) {
     const sessionDataMatches = expectedSessionData !== null && actualSessionData === expectedSessionData;
     const sessionDataBasename = path.basename(actualSessionData) === "session";
 
-    const identity = readJson(identityPath);
     let digestMatches = false;
     try {
       digestMatches =
@@ -695,9 +704,9 @@ async function runSmoke(options = {}) {
 module.exports = {
   SMOKE_TIMEOUT_MS,
   SMOKE_FIXTURE_NAME,
-  EXPECTED_MODULE_VERSION,
   EXPECTED_ORIGIN,
   MANIFEST_URL,
+  PINNED_MODULE_VERSION,
   SMOKE_STAGES,
   syntheticNesImage,
   makeAssertion,

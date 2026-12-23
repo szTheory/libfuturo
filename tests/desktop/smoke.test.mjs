@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   SMOKE_TIMEOUT_MS,
+  PINNED_MODULE_VERSION,
   buildSmokeReceipt,
   receiptTextIsPathFree,
   syntheticNesImage,
@@ -73,8 +74,9 @@ function passingObservation(overrides = {}) {
     saveTextBusy: false,
     saveTextUnavailable: false,
     manifestStatus: 200,
-    moduleVersion: "0.6.1",
-    identityModuleVersion: "0.6.1",
+    expectedModuleVersion: PINNED_MODULE_VERSION,
+    moduleVersion: PINNED_MODULE_VERSION,
+    identityModuleVersion: PINNED_MODULE_VERSION,
     digestMatches: true,
     manifestFileCount: 18,
     manifestFilesChecked: 18,

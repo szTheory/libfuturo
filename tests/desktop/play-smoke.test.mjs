@@ -71,12 +71,57 @@ function playBObservation(overrides = {}) {
   };
 }
 
+function playQolObservation(overrides = {}) {
+  return {
+    stage: "play-qol",
+    electron: "45.8.2",
+    appVersion: "0.2.0",
+    packaged: true,
+    fixturePresent: true,
+    launcher: true,
+    title: TITLE_NES,
+    nesStatus: "Playing your NES game.",
+    menuEscape: true,
+    stateSaved: true,
+    stateListed: true,
+    stateRestored: true,
+    menuPause: true,
+    returnedToLauncher: true,
+    a78Status: "Playing your Atari 7800 game.",
+    a78Refusal: true,
+    quitHeld: true,
+    pathFree: true,
+    ...overrides,
+  };
+}
+
 function statusOf(receipt, id) {
   return receipt.assertions.find(assertion => assertion.id === id)?.status;
 }
 
-test("the play stages are exactly play-a, play-b and play-version", () => {
-  assert.deepEqual([...PLAY_STAGES], ["play-a", "play-b", "play-version"]);
+test("a passing play-qol observation yields the exact assertion set and validates", () => {
+  const receipt = buildPlayReceipt(playQolObservation());
+  assert.equal(receipt.summary.fail, 0);
+  assert.deepEqual(receipt.assertions.map(assertion => assertion.id), PLAY_ASSERTION_IDS["play-qol"]);
+  assert.deepEqual(validateSmokeReceipt(receipt), { ok: true, errors: [] });
+});
+
+test("a missing launcher, menu, save state or a78 refusal fails its assertion", () => {
+  const rows = [
+    ["launcher", { launcher: false }],
+    ["menu-escape", { menuEscape: false }],
+    ["state-saved", { stateSaved: false }],
+    ["state-restored", { stateRestored: false }],
+    ["returned-to-launcher", { returnedToLauncher: false }],
+    ["a78-refusal", { a78Refusal: false }],
+  ];
+  for (const [id, overrides] of rows) {
+    assert.equal(statusOf(buildPlayReceipt(playQolObservation(overrides)), id), "fail", id);
+  }
+});
+
+test("the play stages are exactly play-a, play-b, play-version and play-qol", () => {
+  assert.deepEqual([...PLAY_STAGES], ["play-a", "play-b", "play-version", "play-qol"]);
 });
 
 test("a passing play-a observation yields the exact assertion set and validates", () => {
@@ -189,6 +234,7 @@ test("fixturesForStage opens input.nes then battery.nes for play-a only", () => 
   assert.deepEqual(fixturesForStage("play-a"), [FIXTURE_NAMES.input, FIXTURE_NAMES.battery]);
   assert.deepEqual(fixturesForStage("play-b"), [FIXTURE_NAMES.battery]);
   assert.deepEqual(fixturesForStage("play-version"), [FIXTURE_NAMES.battery]);
+  assert.deepEqual(fixturesForStage("play-qol"), [FIXTURE_NAMES.input, FIXTURE_NAMES.a78]);
   assert.deepEqual(fixturesForStage("boot"), []);
 });
 

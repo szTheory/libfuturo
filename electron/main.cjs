@@ -245,6 +245,7 @@ function run() {
           receiptPath: smokeReceipt,
           identityPath: path.join(process.resourcesPath, "player-identity.json"),
           expectRevision: flagValue(process.argv, "--smoke-expect-revision"),
+          shotDir: flagValue(process.argv, "--smoke-shot-dir"),
           holdState,
           watchdog,
         });

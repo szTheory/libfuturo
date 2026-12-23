@@ -29,11 +29,16 @@ const ROOT_DIR = path.resolve(SCRIPT_DIR, "..");
 const INSTALL_SCRIPT = path.join(SCRIPT_DIR, "install-desktop-app.sh");
 
 /** The argv the app receives for a smoke launch, in order. */
-export function smokeArgs({ receipt, profile, stage = "boot", expectRevision = null }) {
+export function smokeArgs({ receipt, profile, stage = "boot", expectRevision = null, shotDir = null }) {
   const args = ["--smoke", "--stage", stage, "--smoke-receipt", receipt, "--smoke-profile", profile];
   // The play-b/play-version cross-receipt link: a UUID, never a path.
   if (typeof expectRevision === "string" && expectRevision.length > 0) {
     args.push("--smoke-expect-revision", expectRevision);
+  }
+  // Evidence screenshots for the QoL stage. The directory is a harness input;
+  // no path is ever written into the receipt.
+  if (typeof shotDir === "string" && shotDir.length > 0) {
+    args.push("--smoke-shot-dir", shotDir);
   }
   return args;
 }
@@ -196,9 +201,9 @@ export function installCommand({ platform, artifact, home, destination }) {
  * sandbox-disable switch; when the AppArmor profile cannot load in CI, the
  * documented CI-only chrome-sandbox SUID fallback is the alternative.
  */
-export function launchCommand({ platform, binary, receipt, profile, stage = "boot", expectRevision = null }) {
+export function launchCommand({ platform, binary, receipt, profile, stage = "boot", expectRevision = null, shotDir = null }) {
   const canonical = normalizePlatform(platform);
-  const args = smokeArgs({ receipt, profile, stage, expectRevision });
+  const args = smokeArgs({ receipt, profile, stage, expectRevision, shotDir });
   if (canonical === "linux") {
     return ["xvfb-run", "-a", binary ?? "/opt/FuturoPlayer/futuroplayer", ...args];
   }
@@ -260,8 +265,8 @@ function usage() {
   process.stderr.write(
     "usage: run-desktop-smoke.mjs --receipt <path> [--app <binary> | --artifact <path-or-glob>]\n" +
       "         [--platform macos|windows|linux] [--artifact-dir <dir>] [--profile <dir>] [--timeout <ms>]\n" +
-      "         [--stage boot|play-a|play-b|play-version] [--play] [--receipt-dir <dir>]\n" +
-      "         [--install|--skip-install] [--dmg <path>] [--print-plan]\n" +
+      "         [--stage boot|play-a|play-b|play-version|play-qol] [--play] [--receipt-dir <dir>]\n" +
+      "         [--shot-dir <dir>] [--install|--skip-install] [--dmg <path>] [--print-plan]\n" +
       "         [--allow-profile-outside-temp]\n",
   );
 }
@@ -304,6 +309,7 @@ function parseArgs(argv) {
     artifactDir: "desktop-dist",
     stage: "boot",
     stageExplicit: false,
+    shotDir: null,
     play: false,
     printPlan: false,
     allowProfileOutsideTemp: false,
@@ -340,7 +346,8 @@ function parseArgs(argv) {
       flag === "--platform" ||
       flag === "--artifact" ||
       flag === "--artifact-dir" ||
-      flag === "--stage"
+      flag === "--stage" ||
+      flag === "--shot-dir"
     ) {
       const value = argv[index + 1];
       // A following --flag is a missing value, not a path: accepting it would
@@ -351,7 +358,8 @@ function parseArgs(argv) {
       }
       const key = flag === "--artifact-dir"
         ? "artifactDir"
-        : flag === "--receipt-dir" ? "receiptDir" : flag.slice(2);
+        : flag === "--receipt-dir" ? "receiptDir"
+          : flag === "--shot-dir" ? "shotDir" : flag.slice(2);
       args[key] = key === "timeout" ? Number(value) : value;
       if (flag === "--timeout") args.timeoutExplicit = true;
       if (flag === "--stage") args.stageExplicit = true;
@@ -640,6 +648,7 @@ async function main() {
       profile,
       stage,
       expectRevision,
+      shotDir: args.shotDir ? path.resolve(args.shotDir) : null,
     });
     const child = spawn(launchArgv[0], launchArgv.slice(1), {
       stdio: ["ignore", "inherit", "inherit"],
