@@ -26,9 +26,15 @@ const VIDEO_POINTER = 4096;
 const AUDIO_POINTER = 8192;
 const MEDIA_POINTER = 16384; // 34816 bytes of a78 media ends at 51200
 const IDENTITY_POINTER = 60000;
+const SNAPSHOT_POINTER = 65000; // an 8-byte fake save state
 const STRING_POINTER = 70000;
 const SCRATCH_POINTER = 800000;
 const SCRATCH_END = 900000;
+// The fake state format: a four-byte magic and the frame counter. A real core
+// has its own format; the storage layer never parses it, so the fake only has
+// to round-trip deterministically and refuse anything malformed.
+const SNAPSHOT_BYTES = 8;
+const SNAPSHOT_MAGIC = [0x4c, 0x46, 0x53, 0x54]; // "LFST"
 
 export default async function create() {
   const HEAPU8 = new Uint8Array(HEAP_BYTES);
@@ -174,6 +180,32 @@ export default async function create() {
         media[index] = HEAPU8[pointer + index];
       }
       generation += 1;
+      return 0;
+    },
+
+    // The fake snapshot is the frame counter. Muhtari 0.18.2 reports
+    // unsupported in the shipped play configurations, so the fake does too for
+    // a78: the catalog shows the same fail-closed behaviour as the real build.
+    // Restore never touches media or generation: a save state is not the game's
+    // save.
+    _lfweb_snapshot_size: () => (system === "a78" ? -2 : SNAPSHOT_BYTES),
+    _lfweb_snapshot_capture() {
+      HEAPU8.set(SNAPSHOT_MAGIC, SNAPSHOT_POINTER);
+      HEAPU8[SNAPSHOT_POINTER + 4] = frames & 0xff;
+      HEAPU8[SNAPSHOT_POINTER + 5] = (frames >>> 8) & 0xff;
+      HEAPU8[SNAPSHOT_POINTER + 6] = (frames >>> 16) & 0xff;
+      HEAPU8[SNAPSHOT_POINTER + 7] = (frames >>> 24) & 0xff;
+      return 0;
+    },
+    _lfweb_snapshot: () => SNAPSHOT_POINTER,
+    _lfweb_snapshot_extent: () => SNAPSHOT_BYTES,
+    _lfweb_snapshot_restore(pointer, length) {
+      if (length !== SNAPSHOT_BYTES) return 1;
+      if (SNAPSHOT_MAGIC.some((byte, index) => HEAPU8[pointer + index] !== byte)) {
+        return 1;
+      }
+      frames = HEAPU8[pointer + 4] | (HEAPU8[pointer + 5] << 8)
+        | (HEAPU8[pointer + 6] << 16) | (HEAPU8[pointer + 7] << 24);
       return 0;
     },
 

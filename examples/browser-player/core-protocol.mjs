@@ -7,7 +7,8 @@ export const PROTOCOL_VERSION = "libfuturo-host-v3";
 // v3 (D-15/D-16/D-18): `tick` becomes the fire-and-forget `input`, `flush` and
 // `audioFailed` are new, and `attachAudio` transfers the audio port.
 export const COMMAND_TYPES = Object.freeze([
-  "load", "input", "copyMedia", "importMedia", "stop", "close", "flush", "attachAudio", "audioFailed",
+  "load", "input", "copyMedia", "importMedia", "snapshot-capture", "snapshot-restore",
+  "stop", "close", "flush", "attachAudio", "audioFailed",
 ]);
 // The `audio` event (samples to the main thread) is replaced by `ring` (counters
 // and tails only): no sample crosses the main thread (D-02).
@@ -36,6 +37,10 @@ export const MEDIA_MAX_BYTES = Object.freeze({
   a78: 34816,
   nes: 8192,
 });
+
+// A save-state snapshot is bounded before it crosses the worker boundary or is
+// written to storage. The bridge enforces the same 8 MiB bound.
+export const SNAPSHOT_MAX_BYTES = 8 * 1024 * 1024;
 
 // The largest audio chunk the worker may release in one message: 192 samples
 // (~4 ms at 48 kHz). 21-02 chunks each advance into releases no larger than this.
@@ -79,7 +84,9 @@ export function isTypedArray(value) {
 // fire-and-forget, so the documented `{ buttons, audio }` input is valid
 // without one (WR-04). The transport enforces that attachAudio's port is in the
 // transfer list; this module stays Node- and DOM-free and never names MessagePort.
-const REPLY_COMMANDS = Object.freeze(["load", "copyMedia", "importMedia", "attachAudio"]);
+const REPLY_COMMANDS = Object.freeze([
+  "load", "copyMedia", "importMedia", "attachAudio", "snapshot-capture", "snapshot-restore",
+]);
 
 export function hasValidCommandId(message) {
   return REPLY_COMMANDS.includes(message.type)
@@ -153,6 +160,12 @@ export function isValidCommand(message, { epoch, mediaMaxBytes } = {}) {
       return isTypedArray(message.bytes)
         && canImportMedia(message.advances)
         && !(Number.isInteger(mediaMaxBytes) && message.bytes.length > mediaMaxBytes);
+    case "snapshot-capture":
+      return true;
+    case "snapshot-restore":
+      return isTypedArray(message.bytes)
+        && message.bytes.length > 0
+        && message.bytes.length <= SNAPSHOT_MAX_BYTES;
     default: // stop, close and flush carry no payload
       return true;
   }
@@ -271,6 +284,11 @@ export function commandRejection(message, { epoch, advances, mediaMaxBytes } = {
       // payload never reaches an allocation (D-10).
       if (Number.isInteger(mediaMaxBytes) && message.bytes.length > mediaMaxBytes) return "limit";
       return canImportMedia(advances ?? message.advances) ? null : "refused";
+    case "snapshot-capture":
+      return null;
+    case "snapshot-restore":
+      if (!isTypedArray(message.bytes) || message.bytes.length === 0) return "protocol";
+      return message.bytes.length <= SNAPSHOT_MAX_BYTES ? null : "limit";
     default: // stop, close and flush carry no payload
       return null;
   }

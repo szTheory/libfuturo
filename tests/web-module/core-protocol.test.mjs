@@ -21,6 +21,8 @@ const wellFormedCommands = {
   attachAudio: { type: "attachAudio", id: 6, epoch: 1, port: {} },
   copyMedia: { type: "copyMedia", id: 3, epoch: 1, mode: "mirror" },
   importMedia: { type: "importMedia", id: 4, epoch: 1, bytes: new Uint8Array(4), advances: 0 },
+  "snapshot-capture": { type: "snapshot-capture", id: 8, epoch: 1 },
+  "snapshot-restore": { type: "snapshot-restore", id: 9, epoch: 1, bytes: new Uint8Array(8) },
   stop: { type: "stop", epoch: 1 },
   close: { type: "close", epoch: 1 },
 };
@@ -46,7 +48,8 @@ const wellFormedEvents = {
 test("the vocabulary is exactly the v3 command, event and worker-message sets", () => {
   assert.equal(protocol.PROTOCOL_VERSION, "libfuturo-host-v3");
   assert.deepEqual([...protocol.COMMAND_TYPES],
-    ["load", "input", "copyMedia", "importMedia", "stop", "close", "flush", "attachAudio", "audioFailed"]);
+    ["load", "input", "copyMedia", "importMedia", "snapshot-capture", "snapshot-restore",
+      "stop", "close", "flush", "attachAudio", "audioFailed"]);
   assert.deepEqual([...protocol.EVENT_TYPES], ["frame", "ring", "error", "stopped", "media"]);
   assert.deepEqual([...protocol.WORKER_MESSAGE_TYPES],
     ["init", "ready", "release", "shutdown", "closed"]);
@@ -56,6 +59,7 @@ test("the vocabulary is exactly the v3 command, event and worker-message sets", 
   assert.equal(protocol.MAX_BYTES.nes, 64 * 1024 * 1024);
   assert.equal(protocol.MEDIA_MAX_BYTES.a78, 34816);
   assert.equal(protocol.MEDIA_MAX_BYTES.nes, 8192);
+  assert.equal(protocol.SNAPSHOT_MAX_BYTES, 8 * 1024 * 1024);
   // The retired vocabulary is gone.
   for (const retired of ["tick", "tickDone", "audio"]) {
     assert.equal(protocol.isKnownCommand(retired), false, retired);
@@ -101,11 +105,26 @@ test("input is fire-and-forget with no nowMs; attachAudio is request/response", 
   assert.equal(protocol.isValidCommand({ ...documentedInput, id: -1 }), false);
   assert.equal(protocol.commandRejection({ ...documentedInput, id: -1 }), "protocol");
   // Request/response commands still require their correlation id.
-  for (const name of ["load", "copyMedia", "importMedia", "attachAudio"]) {
+  for (const name of ["load", "copyMedia", "importMedia", "attachAudio",
+    "snapshot-capture", "snapshot-restore"]) {
     const { id, ...withoutId } = wellFormedCommands[name];
     assert.equal(protocol.isValidCommand(withoutId), false, name);
     assert.equal(protocol.commandRejection(withoutId), "protocol", name);
   }
+  // A snapshot restore carries bytes, bounded before allocation.
+  assert.equal(protocol.isValidCommand({
+    ...wellFormedCommands["snapshot-restore"], bytes: new Uint8Array(0),
+  }), false);
+  assert.equal(protocol.commandRejection({
+    ...wellFormedCommands["snapshot-restore"], bytes: new Uint8Array(0),
+  }), "protocol");
+  const oversized = new Uint8Array(protocol.SNAPSHOT_MAX_BYTES + 1);
+  assert.equal(protocol.isValidCommand({
+    ...wellFormedCommands["snapshot-restore"], bytes: oversized,
+  }), false);
+  assert.equal(protocol.commandRejection({
+    ...wellFormedCommands["snapshot-restore"], bytes: oversized,
+  }), "limit");
   // attachAudio requires a present port object.
   assert.equal(protocol.isValidCommand({ ...wellFormedCommands.attachAudio, port: null }), false);
   assert.equal(protocol.commandRejection({ ...wellFormedCommands.attachAudio, port: null }), "protocol");

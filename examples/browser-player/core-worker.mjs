@@ -765,6 +765,46 @@ export function createWorkerCore({
     reply(command.id, result);
   }
 
+  // A capture reads the live machine and transfers the bridge's own copy; the
+  // core keeps running. The reply carries the live epoch, so the adapter drops
+  // a capture that outlived its load.
+  function onSnapshotCapture(command) {
+    const rejection = protocol.commandRejection(command, { epoch });
+    if (rejection) {
+      reply(command.id, { ok: false, code: rejection });
+      return;
+    }
+    let result;
+    try {
+      result = host.captureSnapshot();
+    } catch {
+      result = { ok: false, code: "failed" };
+    }
+    const message = { id: command.id, ...result };
+    if (result.ok && result.bytes instanceof Uint8Array) {
+      send(message, [message.bytes.buffer]);
+    } else {
+      send(message, []);
+    }
+  }
+
+  // A restore is a request/response command with no payload transfer: the
+  // player still owns the bytes. A refused restore is a value, never a throw.
+  function onSnapshotRestore(command) {
+    const rejection = protocol.commandRejection(command, { epoch });
+    if (rejection) {
+      reply(command.id, { ok: false, code: rejection });
+      return;
+    }
+    let result;
+    try {
+      result = host.restoreSnapshot(command.bytes);
+    } catch {
+      result = { ok: false, code: "failed" };
+    }
+    reply(command.id, result);
+  }
+
   function onRelease(message) {
     const buffer = message.buffer;
     // A returned buffer cannot be matched by identity across a transfer, so the
@@ -809,6 +849,10 @@ export function createWorkerCore({
         return onCopyMedia(command);
       case "importMedia":
         return onImportMedia(command);
+      case "snapshot-capture":
+        return onSnapshotCapture(command);
+      case "snapshot-restore":
+        return onSnapshotRestore(command);
       case "flush":
         return onFlush(command);
       case "attachAudio":
