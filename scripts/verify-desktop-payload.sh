@@ -64,7 +64,10 @@ if [[ -n "$PAYLOAD" ]]; then
     || die "--payload cannot be combined with --archive or --archive-only"
   [[ -z "${CI:-}" ]] || die "--payload is a local dogfood mode and is refused in CI"
   [[ -d "$PAYLOAD" ]] || die "the payload directory is missing: $PAYLOAD"
-  MODULE_VERSION="$(node - "$PAYLOAD" <<'NODE'
+  # bash 3.2 cannot parse a here-document inside a command substitution, so the
+  # node program writes to a file and the value is read back.
+  _version_file="$(mktemp "${TMPDIR:-/tmp}/lf-payload-version.XXXXXX")"
+  node - "$PAYLOAD" >"$_version_file" <<'NODE'
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
@@ -101,7 +104,8 @@ for (const file of manifest.files) {
 }
 process.stdout.write(match[1]);
 NODE
-)"
+  MODULE_VERSION="$(cat "$_version_file")"
+  rm -f "$_version_file"
   printf 'Payload verified: local source payload %s (module %s, %s files)\n' \
     "$PAYLOAD" "$MODULE_VERSION" \
     "$(node -e 'process.stdout.write(String(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).files.length))' "$PAYLOAD/manifest.json")"
