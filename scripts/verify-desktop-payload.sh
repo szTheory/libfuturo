@@ -6,12 +6,17 @@
 # archive is absent, persisting it so staging reuses it (a clean checkout works
 # end to end).
 #
-#   scripts/verify-desktop-payload.sh [--archive <zip>] [--archive-only]
+#   scripts/verify-desktop-payload.sh [--archive <zip>] [--archive-only] [--payload <dir>]
 #
 # --archive-only checks the pinned archive and manifest digests but skips the
 # source byte-compare and the clean-tree check. CI and packaging use it because
 # the desktop pipeline consumes the published pin, not the current browser-host
 # sources; the full check is a release-time invariant.
+#
+# --payload verifies a local source build (normally build/browser-player/dist)
+# against its own manifest digests and sizes. It is a local dogfood mode, is
+# refused in CI, and is never used by the release script; the default pinned
+# archive path is unchanged.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -24,7 +29,7 @@ readonly DIST="$ROOT_DIR/build/browser-player/dist"
 readonly SOURCE="$ROOT_DIR/examples/browser-player"
 
 usage() {
-  printf '%s\n' 'Usage: scripts/verify-desktop-payload.sh [--archive <zip>] [--archive-only]' >&2
+  printf '%s\n' 'Usage: scripts/verify-desktop-payload.sh [--archive <zip>] [--archive-only] [--payload <dir>]' >&2
 }
 
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
@@ -35,6 +40,7 @@ sha256_of() { node "$ROOT_DIR/scripts/desktop-archive.mjs" sha256 "$1"; }
 ARCHIVE="$DEFAULT_ARCHIVE"
 EXPLICIT_ARCHIVE=0
 ARCHIVE_ONLY=0
+PAYLOAD=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --archive)
@@ -42,10 +48,65 @@ while [[ $# -gt 0 ]]; do
       ARCHIVE="$2"; EXPLICIT_ARCHIVE=1; shift 2 ;;
     --archive-only)
       ARCHIVE_ONLY=1; shift ;;
+    --payload)
+      [[ $# -ge 2 ]] || { usage; exit 2; }
+      PAYLOAD="$2"; shift 2 ;;
     *)
       usage; exit 2 ;;
   esac
 done
+
+# The local source-payload mode: a dogfood path, never a CI or release path.
+# It verifies the built folder against its own manifest before packaging, so a
+# local build cannot reach the desktop payload with a stale or edited file.
+if [[ -n "$PAYLOAD" ]]; then
+  [[ "$EXPLICIT_ARCHIVE" -eq 0 && "$ARCHIVE_ONLY" -eq 0 ]] \
+    || die "--payload cannot be combined with --archive or --archive-only"
+  [[ -z "${CI:-}" ]] || die "--payload is a local dogfood mode and is refused in CI"
+  [[ -d "$PAYLOAD" ]] || die "the payload directory is missing: $PAYLOAD"
+  MODULE_VERSION="$(node - "$PAYLOAD" <<'NODE'
+"use strict";
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const directory = process.argv[2];
+const manifest = JSON.parse(fs.readFileSync(path.join(directory, "manifest.json"), "utf8"));
+const source = fs.readFileSync(path.join(directory, "libfuturo-player.mjs"), "utf8");
+const match = /const MODULE_VERSION = "([^"]+)";/.exec(source);
+if (!match) {
+  process.stderr.write("the player module has no MODULE_VERSION\n");
+  process.exit(1);
+}
+if (manifest.moduleVersion !== match[1]) {
+  process.stderr.write(`manifest moduleVersion ${manifest.moduleVersion} is not ${match[1]}\n`);
+  process.exit(1);
+}
+const expected = ["manifest.json", ...manifest.files.map(file => file.name)].sort();
+const actual = fs.readdirSync(directory).sort();
+if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+  process.stderr.write("the payload entries do not match the manifest\n");
+  process.exit(1);
+}
+for (const file of manifest.files) {
+  const bytes = fs.readFileSync(path.join(directory, file.name));
+  const digest = crypto.createHash("sha256").update(bytes).digest("hex");
+  if (digest !== file.sha256) {
+    process.stderr.write(`payload digest mismatch: ${file.name}\n`);
+    process.exit(1);
+  }
+  if (typeof file.bytes === "number" && bytes.length !== file.bytes) {
+    process.stderr.write(`payload size mismatch: ${file.name}\n`);
+    process.exit(1);
+  }
+}
+process.stdout.write(match[1]);
+NODE
+)"
+  printf 'Payload verified: local source payload %s (module %s, %s files)\n' \
+    "$PAYLOAD" "$MODULE_VERSION" \
+    "$(node -e 'process.stdout.write(String(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).files.length))' "$PAYLOAD/manifest.json")"
+  exit 0
+fi
 
 DOWNLOADED=""
 EXTRACT=""

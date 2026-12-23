@@ -429,6 +429,23 @@ test("the packaging script never publishes", () => {
   assert.equal(/--publish\s+(always|onTag)/i.test(script), false);
 });
 
+test("the local payload mode verifies digests and is refused in CI", () => {
+  const packageScript = fs.readFileSync(path.join(REPO_ROOT, "scripts/package-desktop.sh"), "utf8");
+  assert.match(packageScript, /--payload\)/);
+  assert.match(packageScript, /--payload is a local dogfood mode and is refused in CI/);
+  assert.match(packageScript, /verify-desktop-payload\.sh" --payload/);
+  // The default pinned path is untouched: packaging still verifies the archive.
+  assert.ok(packageScript.includes("verify-desktop-payload.sh\" --archive-only"));
+
+  const verifyScript = fs.readFileSync(path.join(REPO_ROOT, "scripts/verify-desktop-payload.sh"), "utf8");
+  assert.match(verifyScript, /--payload\)/);
+  assert.match(verifyScript, /--payload is a local dogfood mode and is refused in CI/);
+  assert.match(verifyScript, /payload digest mismatch/);
+  assert.match(verifyScript, /payload size mismatch/);
+  assert.match(verifyScript, /the payload entries do not match the manifest/);
+  assert.match(verifyScript, /manifest moduleVersion/);
+});
+
 test("the packaging script resolves exactly one artifact without a pipe", () => {
   const script = fs.readFileSync(path.join(REPO_ROOT, "scripts/package-desktop.sh"), "utf8");
   assert.ok(script.includes("one_artifact"));
