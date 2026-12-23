@@ -26,7 +26,7 @@ const POLL_INTERVAL_MS = 50;
 // published payload version. The boot smoke compares the payload manifest with
 // the packaged identity instead, which lets a local source payload (module
 // 0.7.0) pass the same shipped checks without weakening the pin.
-const PINNED_MODULE_VERSION = "0.6.1";
+const PINNED_MODULE_VERSION = "0.7.0";
 const EXPECTED_ORIGIN = "app://libfuturo";
 const MANIFEST_URL = "app://libfuturo/manifest.json";
 // Every stage stays behind --smoke so --smoke-profile and the watchdog are

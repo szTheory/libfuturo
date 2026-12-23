@@ -60,7 +60,7 @@ export default {
     },
     options: {
       storySort: {
-        order: ["Docs", "Foundations", "Primitives", "Patterns", "Sections", "Pages"],
+        order: ["Foundations", "Primitives", "Patterns", "Sections", "Pages", "Docs"],
       },
     },
   },

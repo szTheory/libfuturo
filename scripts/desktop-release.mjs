@@ -16,7 +16,7 @@ export const TAG = `desktop-v${VERSION}`;
 export const RELEASE_TITLE = "FuturoPlayer 0.1.0";
 
 /** The browser release that must stay Latest after the desktop pre-release. */
-export const LATEST_BROWSER_TAG = "v0.6.1";
+export const LATEST_BROWSER_TAG = "v0.7.0";
 
 /** The repository the release belongs to. */
 export const REPOSITORY = "szTheory/libfuturo";
@@ -137,7 +137,7 @@ export function renderNotes({ version, digests, runId, headSha }) {
   const rows = digests.map(digestRow).join("\n");
   return `# FuturoPlayer ${version} (pre-release)
 
-The first desktop build of FuturoPlayer: the v0.6.1 browser player in a thin
+The first desktop build of FuturoPlayer: the v0.7.0 browser player in a thin
 Electron shell. This is a pre-release on the \`desktop-v*\` stream, separate from
 the browser \`v*\` releases. Only macOS is play-qualified.
 

@@ -738,7 +738,7 @@ function installOpenIntake() {
   announceReady();
 }
 
-// Display preferences (WIN-10). The shipped 0.6.1 markup exposes mute only
+// Display preferences (WIN-10). The shipped 0.7.0 markup exposes mute only
 // through its label (#mute has no aria-pressed) and sharp through aria-pressed.
 // Observe both, send only the boolean transition (the page repaints the label on
 // every state emit), and apply stored values with one synthetic click each only

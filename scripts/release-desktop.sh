@@ -5,7 +5,7 @@
 # The published bytes must come from a green desktop.yml run at HEAD, never from
 # a stale run or a local build. The preflight refuses a dirty public tree, a HEAD
 # with no green run, an existing tag or release, or a latest release that is not
-# the browser v0.6.1; it then downloads that run's artifacts, recomputes each
+# the browser v0.7.0; it then downloads that run's artifacts, recomputes each
 # SHA-256 from the bytes and compares it with the digest inside the artifact's
 # own receipt before writing the notes.
 #
@@ -16,10 +16,10 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT_DIR
 cd "$ROOT_DIR"
 
-readonly VERSION="0.1.0"
+readonly VERSION="0.2.0"
 readonly TAG="desktop-v${VERSION}"
 readonly REPOSITORY="szTheory/libfuturo"
-readonly LATEST_BROWSER_TAG="v0.6.1"
+readonly LATEST_BROWSER_TAG="v0.7.0"
 readonly WORKFLOW="desktop.yml"
 readonly RELEASE_ROOT="$ROOT_DIR/.local/desktop-release"
 readonly NOTES="$RELEASE_ROOT/notes.md"
@@ -192,7 +192,7 @@ cmd_publish() {
 
 # Verify the release identity and re-hash the served bytes against the digests
 # the notes published. isLatest is not a gh release-view field, so the API's
-# releases/latest is the authoritative check that the browser v0.6.1 stays
+# releases/latest is the authoritative check that the browser v0.7.0 stays
 # Latest and this pre-release does not take it.
 cmd_verify() {
   local view tag_name prerelease latest_tag view_prerelease

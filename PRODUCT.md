@@ -60,7 +60,7 @@ service of starting or continuing a game.
 
 ## Capabilities and Constraints
 
-**Ships today (browser module 0.6.1, bundled in the desktop app):** NES `.nes`
+**Ships today (browser module 0.7.0, bundled in the desktop app):** NES `.nes`
 and Atari 7800 `.a78` or headerless `.bin`; NTSC and PAL on the 7800; game saves
 for battery-backed cartridges and SaveKey; export, import and restore of earlier
 game saves; full screen; Sharp pixels; mute; keyboard and standard controller;
@@ -109,7 +109,7 @@ games to show; whether the shell's View menu carries the page's toggles.
   wording.
 - `ui/` — the Storybook catalog and the language ratchet.
 - The browser player README records the real capabilities and limits of module
-  0.6.1.
+  0.7.0.
 
 There are no customer testimonials, usage figures or performance benchmarks on
 hand. Do not invent them.

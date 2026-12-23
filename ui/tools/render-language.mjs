@@ -140,7 +140,7 @@ const outcome = so => String(so).replace(/^I can\s+/i, "");
 const renderJobs = jobs => `{/* ${GENERATED_BY} */}
 import { Meta } from "@storybook/addon-docs/blocks";
 
-<Meta title="Docs/Jobs" />
+<Meta title="Foundations/Jobs to be done" />
 
 # Jobs to be done
 
@@ -187,7 +187,7 @@ ${list(job.edge_cases, esc)}
 const renderGlossary = terms => `{/* ${GENERATED_BY} */}
 import { Meta } from "@storybook/addon-docs/blocks";
 
-<Meta title="Docs/Glossary" />
+<Meta title="Foundations/Domain language" />
 
 # Glossary
 
@@ -221,7 +221,7 @@ ${terms
 const renderVoice = voice => `{/* ${GENERATED_BY} */}
 import { Meta } from "@storybook/addon-docs/blocks";
 
-<Meta title="Docs/Voice" />
+<Meta title="Foundations/Voice" />
 
 # Voice
 
@@ -257,7 +257,7 @@ ${voice.avoid.map(word => code(word)).join(", ")}
 const renderLayout = layout => `{/* ${GENERATED_BY} */}
 import { Meta } from "@storybook/addon-docs/blocks";
 
-<Meta title="Docs/Layout" />
+<Meta title="Foundations/Layout" />
 
 # Layout
 

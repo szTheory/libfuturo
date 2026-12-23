@@ -42,7 +42,7 @@ test("the tag namespace is desktop-v*", () => {
   assert.equal(TAG, "desktop-v0.1.0");
   assert.equal(VERSION, "0.1.0");
   assert.equal(RELEASE_TITLE, "FuturoPlayer 0.1.0");
-  assert.equal(LATEST_BROWSER_TAG, "v0.6.1");
+  assert.equal(LATEST_BROWSER_TAG, "v0.7.0");
 });
 
 test("the notes title and install step name FuturoPlayer", () => {
@@ -149,7 +149,7 @@ test("a dirty tree, HEAD mismatch, existing tag or wrong latest each refuse", ()
     ["treeClean", { treeClean: false }, /tracked changes/],
     ["headMatches", { headMatches: false }, /HEAD differs/],
     ["tagAbsent", { tagAbsent: false }, /already exists/],
-    ["latestIsBrowser", { latestIsBrowser: false }, /latest release is not v0\.6\.1/],
+    ["latestIsBrowser", { latestIsBrowser: false }, /latest release is not v0\.7\.0/],
   ];
   for (const [, overrides, pattern] of rows) {
     const reasons = preflightPredicates({

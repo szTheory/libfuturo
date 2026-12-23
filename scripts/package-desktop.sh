@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # Build the FuturoPlayer artifact for the current platform from the pinned
-# v0.6.1 payload. Verifies and stages the archive, writes player-identity.json
+# v0.7.0 payload. Verifies and stages the archive, writes player-identity.json
 # beside (never inside) the payload, snapshots the CMake build/ tree so packaging
 # cannot write into it, runs electron-builder, gates on the macOS ad-hoc
 # signature, and prints the artifact digest and checkout-relative path.
