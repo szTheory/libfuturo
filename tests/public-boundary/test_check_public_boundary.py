@@ -163,6 +163,12 @@ class PushModeTest(unittest.TestCase):
         tip = self.commit("gitlink", base, message=message)
         self.assert_refused(self.push(tip, "refs/heads/main", base))
 
+    def test_commit_message_naming_a_home_pane_is_allowed(self):
+        base = self.commit("gitlink")
+        message = "covers Folder/Home/Unsupported glossary terms"
+        tip = self.commit("gitlink", base, message=message)
+        self.assert_passes(self.push(tip, "refs/heads/main", base))
+
     def test_tag_message_with_the_account_name_is_refused(self):
         base = self.commit("gitlink")
         tag = self.tag(base, "v0.4.0", message="built by fixture-account-zz")

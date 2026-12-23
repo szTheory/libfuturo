@@ -49,7 +49,9 @@ def outgoing_commits(local, previous):
         fail("cannot list outgoing commits; fetch the remote's current value first")
 
 
-PRIVATE_PATH = re.compile(rb"/(?:Users|home)/([\w][\w.-]*)", re.IGNORECASE)
+# Case-sensitive: the real roots are macOS "/Users" and Linux "/home". Prose such
+# as "Folder/Home/Unsupported" is not a home directory and must not be refused.
+PRIVATE_PATH = re.compile(rb"/(?:Users|home)/([\w][\w.-]*)")
 PLACEHOLDERS = {b"account", b"alice", b"bob", b"example", b"runner", b"user", b"username"}
 ACCOUNT = os.fsencode(Path.home().name)
 
