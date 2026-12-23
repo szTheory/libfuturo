@@ -13,9 +13,9 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT_DIR
 cd "$ROOT_DIR"
 
-readonly APP_BUNDLE="$ROOT_DIR/desktop-dist/mac-arm64/LibFuturo Desktop.app"
-readonly INSTALLED_APP="$HOME/Applications/LibFuturo Desktop.app"
-readonly INSTALLED_BIN="$INSTALLED_APP/Contents/MacOS/LibFuturo Desktop"
+readonly APP_BUNDLE="$ROOT_DIR/desktop-dist/mac-arm64/FuturoPlayer.app"
+readonly INSTALLED_APP="$HOME/Applications/FuturoPlayer.app"
+readonly INSTALLED_BIN="$INSTALLED_APP/Contents/MacOS/FuturoPlayer"
 readonly RECEIPT_DIR="$ROOT_DIR/.local/phase30"
 readonly BUNDLE_ID="org.libfuturo.desktop"
 # The version-change proof reads the save play-a wrote. play owns this explicit
@@ -23,9 +23,11 @@ readonly BUNDLE_ID="org.libfuturo.desktop"
 # only when it created one (no --profile).
 readonly PLAY_PROFILE="${TMPDIR:-/tmp}/lf-phase30-play-profile"
 readonly VERSION_CHANGE_DIR="$ROOT_DIR/desktop-dist/version-change"
-readonly VERSION_CHANGE_APP="$VERSION_CHANGE_DIR/mac-arm64/LibFuturo Desktop.app"
+readonly VERSION_CHANGE_APP="$VERSION_CHANGE_DIR/mac-arm64/FuturoPlayer.app"
 # The released check installs the *published* DMG, so its receipts are kept
-# apart from the local-build boot/play evidence in .local/phase30/.
+# apart from the local-build boot/play evidence in .local/phase30/. The
+# historical desktop-v0.1.0 artifact still carries the retired LibFuturo Desktop
+# name; the release phase re-pins this stage to the FuturoPlayer build.
 readonly RELEASED_TAG="desktop-v0.1.0"
 readonly RELEASED_DIR="$ROOT_DIR/.local/desktop-release/released"
 readonly RELEASED_RECEIPT_DIR="$RECEIPT_DIR/released"
@@ -327,7 +329,7 @@ cmd_quarantine() {
   local quarantine_root
   quarantine_root="$(mktemp -d "${TMPDIR:-/tmp}/lf-quarantine.XXXXXX")"
   TEMP_ROOTS+=("$quarantine_root")
-  local copy="$quarantine_root/LibFuturo Desktop.app"
+  local copy="$quarantine_root/FuturoPlayer.app"
   ditto "$APP_BUNDLE" "$copy"
   # Mark the copy as downloaded from the internet. Gatekeeper must class it
   # rejected while the ad-hoc signature still verifies, so "damaged" and

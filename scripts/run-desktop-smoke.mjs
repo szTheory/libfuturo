@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// Launch a packaged LibFuturo Desktop binary in its hidden --smoke mode, wait
+// Launch a packaged FuturoPlayer binary in its hidden --smoke mode, wait
 // for a receipt, and validate it. Exit 0 only when the receipt exists, parses,
 // validates, every assertion is `pass`, and the raw text carries no absolute
 // path. The app and the runner share one validator, so they cannot drift.
@@ -137,12 +137,12 @@ export function locateWindowsExecutable({
       continue;
     }
     for (const name of names) {
-      if (name === "LibFuturo Desktop.exe") return path.join(current, name);
+      if (name === "FuturoPlayer.exe") return path.join(current, name);
       const full = path.join(current, name);
       if (exists(full)) stack.push(full);
     }
   }
-  throw new Error(`LibFuturo Desktop.exe was not found under ${root}`);
+  throw new Error(`FuturoPlayer.exe was not found under ${root}`);
 }
 
 /** Resolve symlinks when the path exists; otherwise normalize lexically. */
@@ -176,7 +176,7 @@ export function installCommand({ platform, artifact, home, destination }) {
     return ["sudo", "apt-get", "install", "-y", "--no-install-recommends", local];
   }
   const base = home ?? os.homedir();
-  const resolvedDestination = destination ?? path.join(base, "Applications", "LibFuturo Desktop.app");
+  const resolvedDestination = destination ?? path.join(base, "Applications", "FuturoPlayer.app");
   const native = path.join(base, "Applications", "LibFuturo.app");
   if (path.resolve(resolvedDestination) === path.resolve(native)) {
     throw new Error("refusing to install over the native player at ~/Applications/LibFuturo.app");
@@ -200,7 +200,7 @@ export function launchCommand({ platform, binary, receipt, profile, stage = "boo
   const canonical = normalizePlatform(platform);
   const args = smokeArgs({ receipt, profile, stage, expectRevision });
   if (canonical === "linux") {
-    return ["xvfb-run", "-a", binary ?? "/opt/LibFuturo Desktop/libfuturo-desktop", ...args];
+    return ["xvfb-run", "-a", binary ?? "/opt/FuturoPlayer/futuroplayer", ...args];
   }
   if (typeof binary !== "string" || binary.length === 0) {
     throw new Error("launchCommand needs a binary");
@@ -224,8 +224,8 @@ export function defaultProfileBase({ platform = process.platform, home = os.home
 }
 
 /**
- * Refuse an explicit --profile that would write into the real LibFuturo profile
- * (T-30-01): the app's default appData base, its frozen `LibFuturo Desktop`
+ * Refuse an explicit --profile that would write into the real FuturoPlayer
+ * profile (T-30-01): the app's default appData base, its frozen `LibFuturo Desktop`
  * directory, or that directory's `session` child. Any other profile must live
  * under the OS temp directory unless the caller passes
  * --allow-profile-outside-temp. The runner never deletes an explicit profile, so
@@ -244,7 +244,7 @@ export function assertSafeProfile({
   const userData = path.join(base, "LibFuturo Desktop");
   const realProfilePaths = [base, userData, path.join(userData, "session")];
   if (realProfilePaths.some(candidate => path.resolve(candidate) === resolved)) {
-    throw new Error(`refusing --profile ${resolved}: it is the real LibFuturo profile`);
+    throw new Error(`refusing --profile ${resolved}: it is the real FuturoPlayer profile`);
   }
   const temp = path.resolve(tempRoot);
   const underTemp = resolved === temp || resolved.startsWith(temp + path.sep);
@@ -466,11 +466,11 @@ export function exitFailure(exit) {
 function installedBinary(platform, home) {
   switch (platform) {
     case "macos":
-      return path.join(home, "Applications", "LibFuturo Desktop.app", "Contents", "MacOS", "LibFuturo Desktop");
+      return path.join(home, "Applications", "FuturoPlayer.app", "Contents", "MacOS", "FuturoPlayer");
     case "windows":
       return locateWindowsExecutable({ localAppData: process.env.LOCALAPPDATA });
     case "linux":
-      return "/opt/LibFuturo Desktop/libfuturo-desktop";
+      return "/opt/FuturoPlayer/futuroplayer";
     default:
       throw new Error(`unsupported platform: ${platform}`);
   }
@@ -487,7 +487,7 @@ function plannedBinary(platform, home) {
         process.env.LOCALAPPDATA ?? "%LOCALAPPDATA%",
         "Programs",
         "libfuturo-desktop",
-        "LibFuturo Desktop.exe",
+        "FuturoPlayer.exe",
       );
     }
   }

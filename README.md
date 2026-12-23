@@ -27,13 +27,15 @@ This is a pre-release. What it does not do yet:
 
 ### Download and first run
 
-The current download is the [desktop-v0.1.0 pre-release](https://github.com/szTheory/libfuturo/releases/tag/desktop-v0.1.0) from 2026-12-22. This is the player, not the SDK. The build is still labeled LibFuturo Desktop; the next release carries the FuturoPlayer name and icon.
+FuturoPlayer is the product name from the next release onward. The current published download is still the [desktop-v0.1.0 pre-release](https://github.com/szTheory/libfuturo/releases/tag/desktop-v0.1.0) from 2026-12-22: its files carry the retired `LibFuturo-Desktop-0.1.0-*` names and install as `LibFuturo Desktop.app`. This is the player, not the SDK. The next release carries the FuturoPlayer name, the app icon and `FuturoPlayer-*` artifacts.
 
 - **macOS, Apple silicon:** download `LibFuturo-Desktop-0.1.0-arm64.dmg`. The build is ad-hoc signed and not notarized, so Gatekeeper refuses the first open. Try to open it once, then go to System Settings, Privacy and Security, find Security, click Open Anyway, and confirm Open.
 - **Windows, x64:** download `LibFuturo-Desktop-0.1.0-x64.exe`. The installer is unsigned, so SmartScreen may warn. Choose More info, then Run anyway.
 - **Linux, amd64, tested on Ubuntu 24.04:** download `LibFuturo-Desktop-0.1.0-amd64.deb`. It installs the app and its AppArmor profile.
 
 Updates in 0.1.0 are manual: download a newer desktop release and install it over this one. The next release is planned to be signed and notarized.
+
+When the FuturoPlayer release ships, move in this order: quit the running app, install FuturoPlayer, launch it once from Applications, and the installer removes the retired `LibFuturo Desktop.app` while leaving the native `LibFuturo.app` untouched. Saves stay in `~/Library/Application Support/LibFuturo Desktop`, so they survive the rename. Re-pin FuturoPlayer in the Dock; the old icon disappears with the old bundle.
 
 To remove it, drag the app to the Trash on macOS, uninstall it from Settings on Windows, or remove the `libfuturo-desktop` package on Linux. Problems and questions go to [Issues](https://github.com/szTheory/libfuturo/issues).
 

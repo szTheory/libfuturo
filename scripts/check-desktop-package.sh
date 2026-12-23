@@ -11,9 +11,10 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT_DIR
 cd "$ROOT_DIR"
 
-readonly APP_BUNDLE="$ROOT_DIR/desktop-dist/mac-arm64/LibFuturo Desktop.app"
-readonly INSTALLED_BIN="$HOME/Applications/LibFuturo Desktop.app/Contents/MacOS/LibFuturo Desktop"
+readonly APP_BUNDLE="$ROOT_DIR/desktop-dist/mac-arm64/FuturoPlayer.app"
+readonly INSTALLED_BIN="$HOME/Applications/FuturoPlayer.app/Contents/MacOS/FuturoPlayer"
 readonly REAL_PROFILE="$HOME/Library/Application Support/LibFuturo Desktop"
+readonly OLD_DESKTOP_APP="$HOME/Applications/LibFuturo Desktop.app"
 readonly DEV_ELECTRON="$ROOT_DIR/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
 
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
@@ -65,6 +66,13 @@ node node_modules/electron-builder/cli.js --mac --dir
 
 scripts/install-desktop-app.sh --app "$APP_BUNDLE"
 
+# The rename leaves exactly one desktop bundle beside the untouched native app.
+APP_COUNT="$(find "$HOME/Applications" -maxdepth 1 -type d -name 'FuturoPlayer.app' | wc -l | tr -d ' ')"
+[[ "$APP_COUNT" -eq 1 ]] || die "expected exactly one FuturoPlayer.app in ~/Applications, found $APP_COUNT"
+[[ ! -e "$OLD_DESKTOP_APP" ]] || die "the old desktop bundle still exists at $OLD_DESKTOP_APP"
+[[ -d "$HOME/Applications/LibFuturo.app" ]] || die "the native LibFuturo.app is missing"
+note "ok exactly-one FuturoPlayer.app; old desktop bundle absent"
+
 REAL_MTIME_BEFORE="$(profile_mtime)"
 node scripts/run-desktop-smoke.mjs \
   --app "$INSTALLED_BIN" \
@@ -115,7 +123,7 @@ grep -q "no receipt was written" "$CONTROL2_LOG" || die "control 2: the missing-
 note "ok control 2: a missing receipt fails the runner"
 
 # --- Negative control 3: the real profile is untouched -----------------------
-[[ "$REAL_MTIME_BEFORE" == "$REAL_MTIME_AFTER" ]] || die "control 3: the real LibFuturo Desktop profile changed during the smoke"
+[[ "$REAL_MTIME_BEFORE" == "$REAL_MTIME_AFTER" ]] || die "control 3: the real frozen desktop profile changed during the smoke"
 find "$SMOKE_PROFILE" -name 'smoke-input.nes' -type f | grep -q . || die "control 3: the temp smoke profile has no fixture"
 note "ok control 3: the fixture landed in the smoke profile and the real profile is unchanged"
 

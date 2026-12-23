@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   LATEST_BROWSER_TAG,
+  RELEASE_TITLE,
   REQUIRED_CLAIMS,
   TAG,
   VERSION,
@@ -19,9 +20,9 @@ import {
 } from "../../scripts/desktop-release.mjs";
 
 const DIGESTS = [
-  { platform: "macos", name: "LibFuturo-Desktop-0.1.0-arm64.dmg", sha256: "a".repeat(64) },
-  { platform: "windows", name: "LibFuturo-Desktop-0.1.0-x64.exe", sha256: "b".repeat(64) },
-  { platform: "linux", name: "LibFuturo-Desktop-0.1.0-amd64.deb", sha256: "c".repeat(64) },
+  { platform: "macos", name: "FuturoPlayer-0.1.0-arm64.dmg", sha256: "a".repeat(64) },
+  { platform: "windows", name: "FuturoPlayer-0.1.0-x64.exe", sha256: "b".repeat(64) },
+  { platform: "linux", name: "FuturoPlayer-0.1.0-amd64.deb", sha256: "c".repeat(64) },
 ];
 
 const NOTES = renderNotes({
@@ -40,7 +41,14 @@ test("the tag namespace is desktop-v*", () => {
   assert.match(TAG, /^desktop-v\d+\.\d+\.\d+$/);
   assert.equal(TAG, "desktop-v0.1.0");
   assert.equal(VERSION, "0.1.0");
+  assert.equal(RELEASE_TITLE, "FuturoPlayer 0.1.0");
   assert.equal(LATEST_BROWSER_TAG, "v0.6.1");
+});
+
+test("the notes title and install step name FuturoPlayer", () => {
+  assert.match(NOTES, /^# FuturoPlayer 0\.1\.0 \(pre-release\)/);
+  assert.match(NOTES, /Drag \*\*FuturoPlayer\*\* to Applications/);
+  assert.doesNotMatch(NOTES, /LibFuturo Desktop/);
 });
 
 test("every required claim is present in the rendered notes", () => {

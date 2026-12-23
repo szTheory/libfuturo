@@ -13,7 +13,7 @@
 /** The published version and tag. The namespace must stay desktop-v*. */
 export const VERSION = "0.1.0";
 export const TAG = `desktop-v${VERSION}`;
-export const RELEASE_TITLE = "LibFuturo Desktop 0.1.0";
+export const RELEASE_TITLE = "FuturoPlayer 0.1.0";
 
 /** The browser release that must stay Latest after the desktop pre-release. */
 export const LATEST_BROWSER_TAG = "v0.6.1";
@@ -135,9 +135,9 @@ export function renderNotes({ version, digests, runId, headSha }) {
     }
   }
   const rows = digests.map(digestRow).join("\n");
-  return `# LibFuturo Desktop ${version} (pre-release)
+  return `# FuturoPlayer ${version} (pre-release)
 
-The first desktop build of LibFuturo: the v0.6.1 browser player in a thin
+The first desktop build of FuturoPlayer: the v0.6.1 browser player in a thin
 Electron shell. This is a pre-release on the \`desktop-v*\` stream, separate from
 the browser \`v*\` releases. Only macOS is play-qualified.
 
@@ -170,7 +170,7 @@ asserted, and macOS Gatekeeper does not trust it on first open.
 ## Install and first open (macOS)
 
 1. Download the \`.dmg\` and open it.
-2. Drag **LibFuturo Desktop** to Applications.
+2. Drag **FuturoPlayer** to Applications.
 3. The first open is refused by Gatekeeper. Open **System Settings**, go to
    **Privacy & Security**, scroll to **Security**, and click **Open Anyway**,
    then confirm **Open**.
