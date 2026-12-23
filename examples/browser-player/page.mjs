@@ -32,6 +32,32 @@ const exportButton = find("#export");
 const importButton = find("#import");
 const deleteButton = find("#delete-save");
 const canvas = find("#screen");
+
+// The page moves focus to the picture after most actions, so :focus-visible
+// would leave a ring around the game while it plays. The ring is drawn only
+// when focus arrives from keyboard navigation, and it clears on the first game
+// key so a keyboard player does not stare at a frame.
+let keyboardNavigation = false;
+const setCanvasRing = on => {
+  document.body.dataset.canvasFocus = on ? "keyboard" : "pointer";
+};
+setCanvasRing(false);
+window.addEventListener("keydown", event => {
+  if (event.key === "Tab") {
+    keyboardNavigation = true;
+    return;
+  }
+  if (keyboardNavigation && document.activeElement === canvas) {
+    keyboardNavigation = false;
+    setCanvasRing(false);
+  }
+}, true);
+window.addEventListener("pointerdown", () => {
+  keyboardNavigation = false;
+  setCanvasRing(false);
+}, true);
+canvas.addEventListener("focus", () => setCanvasRing(keyboardNavigation));
+canvas.addEventListener("blur", () => setCanvasRing(false));
 const highScoreNote = find("#high-score");
 const audioNotice = find("#audio-notice");
 const helpLine = find("#help-line");

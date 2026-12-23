@@ -58,8 +58,8 @@ components:
     backgroundColor: "{colors.amber}"
     textColor: "{colors.accent-ink}"
     rounded: "{rounded.md}"
-    height: 44px
-    padding: "0 14px"
+    height: 32px
+    padding: "0 12px"
     typography: "{typography.label}"
   button-primary-hover:
     backgroundColor: "{colors.amber-hover}"
@@ -69,8 +69,8 @@ components:
     backgroundColor: transparent
     textColor: "{colors.ink}"
     rounded: "{rounded.md}"
-    height: 44px
-    padding: "0 14px"
+    height: 32px
+    padding: "0 12px"
   button-pressed:
     backgroundColor: "{colors.surface-hover}"
     textColor: "{colors.amber}"
@@ -112,7 +112,7 @@ moves to decorate.
 - One highlight per screen on FuturoPlayer's own surfaces: mint.
 - Amber belongs to the player page and stops at its boundary.
 - Text is Saira, short and plain; the interface never shouts.
-- Every target is at least 44 px; focus is always visible.
+- Controls are 32 px with a 44 px target; focus is always visible.
 
 **Anti-references:** neon arcade cabinets, CRT scanlines, glassmorphism,
 gradient text, pixel-art decoration, and any chrome that competes with the game.
@@ -146,8 +146,8 @@ and a neutral text ramp.
 - **Ink** (#E9EEF3): primary text and the long bar of the symbol.
 - **Muted** (#9AA9B5): secondary text and hints.
 - **Faint** (#7D8D99): captions, disabled text and the empty-state sentence.
-- **Line** (#1F2A33): the hairline that separates regions.
-- **Line strong** (#5A6C7E): control borders and the scrollbar thumb.
+- **Line** (#1F2A33): the one hairline, around the picture.
+- **Line strong** (#5A6C7E): the scrollbar thumb and the disabled text edge. Never a control border.
 - **Screen** (#000000): the game picture's box.
 - **Danger** (#FF8F85): a failure sentence. It is text, not a fill, except for
   the destructive button.
@@ -208,9 +208,9 @@ notes do not need.
 ## Elevation & Depth
 
 Flat. There are no shadows and no blur. Depth is tonal: night recedes, panel
-lifts, surface-hover answers the pointer. A single 1 px line separates regions;
-a stronger line outlines controls. The game picture is the only pure-black
-surface, and it is a frame, not a card.
+lifts, surface-hover answers the pointer. Regions are separated by tone and
+space, not by strokes: the picture's 1 px frame is the only hairline on the page.
+The game picture is the only pure-black surface, and it is a frame, not a card.
 
 ## Shapes
 
@@ -218,24 +218,26 @@ surface, and it is a frame, not a card.
 - 4 px radius on the game frame.
 - The game canvas is square-cornered; its focus ring is drawn on the frame
   because the canvas fills it exactly.
-- 1 px borders; no double borders and no inner glows.
-- 44 px minimum height for every control. A checkbox is 20 px with a 44 px hit
-  area through its label.
+- One hairline on the whole page: the picture's frame. No row dividers, no
+  control outlines, no double borders and no inner glows.
+- Controls are 32 px high with a 44 px hit area drawn by a transparent
+  pseudo-element. List and menu rows are 40 px. A checkbox is 16 px with a 44 px
+  hit area through its label.
 - The logo's 15-degree lean is the only angle in the identity; do not add
   decorative angles to the interface.
 
 ## Components
 
-- **Primary button:** amber fill, accent-ink text, 600 weight, 44 px high. One per
-  region; hover lifts to amber-hover. On FuturoPlayer's own surfaces the
+- **Primary button:** amber fill, accent-ink text, 600 weight, 32 px high. One per
+  screen; hover lifts to amber-hover. On FuturoPlayer's own surfaces the
   equivalent emphasis is mint, never amber.
-- **Secondary button:** transparent, ink text, line-strong border. Hover fills
-  surface-hover. Disabled uses faint text and the line border, with no pointer.
-- **Pressed toggle:** surface-hover fill, amber (page) or mint (shell) border and
-  text, `aria-pressed="true"`.
+- **Secondary button:** transparent, ink text, no border. Hover fills
+  surface-hover. Disabled uses faint text, with no pointer.
+- **Pressed toggle:** surface-hover fill and amber (page) or mint (shell) text,
+  `aria-pressed="true"`. No outline.
 - **Danger button:** danger fill with accent-ink text, used only for delete and
   only inside a confirm prompt.
-- **Status line:** one sentence, 14 px, polite live region; failure switches to
+- **Status line:** one sentence, 13 px, polite live region; failure switches to
   the alert role and danger text. It never truncates the cause or the next
   action.
 - **Game frame:** black box, 1 px line border, 6 px padding for the focus ring,
@@ -244,8 +246,8 @@ surface, and it is a frame, not a card.
   at 900 px and above, stacked below.
 - **Empty state:** the file picker is the next action; the sentence fits without
   scrolling at 320 px.
-- **In-game menu (planned):** a full-width sheet over the picture, mint highlight,
-  pause, save state, restore state and return to the launcher.
+- **In-game menu:** a bottom sheet over the picture with 40 px rows and no top
+  rule; Resume is the only amber row.
 
 ## Do's and Don'ts
 
@@ -254,7 +256,7 @@ surface, and it is a frame, not a card.
 - Keep the picture the largest, brightest thing on the screen.
 - Use one mint highlight per shell screen; use amber only inside the page.
 - State what happened and what to do next in one plain sentence.
-- Keep every control at 44 px and every focus ring visible.
+- Keep controls at 32 px with a 44 px target and every focus ring visible.
 - Let the page own its wording and the shell own menus, dialogs and About.
 
 **Don't**
