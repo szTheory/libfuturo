@@ -72,3 +72,8 @@ if [[ "$status" -gt 1 ]]; then
 fi
 
 printf 'No sandbox-disable switch in the config, desktop scripts or workflow\n'
+
+# Third guard: no user-visible old product name. The scanner allows only the
+# frozen profile literals, their tests and the historical published 0.1.0
+# artifact names; it fails on every other retired-name surface.
+node "$ROOT_DIR/scripts/desktop-rename.mjs" --check
