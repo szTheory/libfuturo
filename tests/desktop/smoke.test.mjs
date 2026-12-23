@@ -32,6 +32,7 @@ const SANDBOX_DISABLE = "--no-sandbox";
 const EXPECTED_ASSERTION_IDS = [
   "packaged",
   "origin",
+  "logo-loaded",
   "user-data",
   "session-data",
   "secure-context",
@@ -59,6 +60,7 @@ function passingObservation(overrides = {}) {
     appVersion: "0.1.0",
     packaged: true,
     origin: "app://libfuturo",
+    wordmarkLoaded: true,
     userDataMatches: true,
     userDataBasename: true,
     sessionDataMatches: true,
