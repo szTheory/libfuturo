@@ -10,7 +10,7 @@
     "docs": "node tools/render-language.mjs",
     "docs:check": "node tools/render-language.mjs --check",
     "build-storybook": "node tools/render-language.mjs && storybook build",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs && vitest run",
     "test:stories": "vitest run"
   },
   "devDependencies": {

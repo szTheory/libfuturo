@@ -34,9 +34,14 @@ const esc = value =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char],
   );
 
+// The swatch label must be readable on the swatch itself: pick the brand ink or
+// the night ink by measured contrast, rather than assuming every swatch is dark.
+const readableInk = hex => (measure("#0B0F13", hex) >= measure("#E9EEF3", hex)
+  ? "#0B0F13"
+  : "#E9EEF3");
+
 const swatch = token => {
-  const onDark = token.name !== "Mist";
-  const label = onDark ? "#E9EEF3" : "#0B0F13";
+  const label = readableInk(token.hex);
   return `
     <li style="display:flex;flex-direction:column;gap:8px;min-width:0;">
       <div style="height:96px;border-radius:6px;border:1px solid #1F2A33;background:${token.hex};
