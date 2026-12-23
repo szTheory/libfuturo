@@ -1,0 +1,39 @@
+{
+  "pieces": [
+    {
+      "name": "Topbar",
+      "purpose": "Names the page and holds the one primary action: choose a game file. It is the only place the file picker appears.",
+      "small_screen": "The primary action takes the first row at full width; the secondary controls share the next row."
+    },
+    {
+      "name": "Toolbar",
+      "purpose": "Holds the controls for the running game: pause, reset, mute, Sharp pixels, Full screen and the Atari 7800 console switches. A control appears only when the loaded machine can use it.",
+      "small_screen": "Controls wrap in clusters; no cluster is split across rows. Every target is at least 44 px."
+    },
+    {
+      "name": "Status line",
+      "purpose": "Says what the player is doing or what went wrong, in one sentence, and is announced politely.",
+      "small_screen": "Text wraps anywhere; the line never truncates a cause or a next action."
+    },
+    {
+      "name": "Game frame",
+      "purpose": "The picture, fitted at a whole multiple, with the focus ring drawn on the frame rather than the canvas.",
+      "small_screen": "The frame keeps at least a 242 px height and never forces horizontal scrolling; the picture scales down to fit."
+    },
+    {
+      "name": "Panel",
+      "purpose": "The save area below the picture: what the save is doing, export, import, delete and earlier copies.",
+      "small_screen": "The panel stacks; the save sentence comes first and the buttons wrap beneath it."
+    },
+    {
+      "name": "In-game menu",
+      "purpose": "The controls available during play, opened from the game frame or a controller button: pause, save state, restore state and return to the launcher.",
+      "small_screen": "A full-width sheet; the game picture stays visible behind it or is restored on close."
+    },
+    {
+      "name": "Empty state",
+      "purpose": "What the page says before a game is loaded: what to do, with the file picker as the next action.",
+      "small_screen": "The sentence and the primary action fit without scrolling at 320 px."
+    }
+  ]
+}

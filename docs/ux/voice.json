@@ -1,0 +1,76 @@
+{
+  "promise": "It plays, it stays current, it tells the truth.",
+  "character": "An engineering colleague who tells you what is true: short, plain sentences, no hype, no nostalgia, no exclamation marks.",
+  "principles": [
+    "Say what happened, then what to do next.",
+    "Name the cause when it is known. Never hide it behind a general apology.",
+    "Never blame the player. Never show a status code, an internal id or a database word.",
+    "State limits plainly. An honest limit builds more trust than a promise it cannot keep.",
+    "No exclamation marks. No hype. No nostalgia.",
+    "The player never speaks for the page: gameplay wording belongs to the page; FuturoPlayer owns menus, dialogs, About and release notes."
+  ],
+  "patterns": [
+    {
+      "element": "button",
+      "pattern": "Verb + thing; name the outcome, not the mechanism",
+      "examples": [
+        "Choose game file",
+        "Turn on sound",
+        "Export save",
+        "Restore earlier save",
+        "Delete stored save",
+        "Full screen"
+      ],
+      "avoid": ["Submit", "OK", "Click here"]
+    },
+    {
+      "element": "error",
+      "pattern": "What could not happen, then the reason and the next action",
+      "examples": [
+        "This file is not a game that can be loaded. Choose another .nes, .a78 or .bin file.",
+        "This cartridge is not supported: PAL cartridges are not supported. Choose another .nes, .a78 or .bin file.",
+        "The player could not start. Reload the page."
+      ],
+      "avoid": ["Something went wrong", "Oops", "Invalid input"]
+    },
+    {
+      "element": "success",
+      "pattern": "Thing + past tense, then stop",
+      "examples": [
+        "Saved",
+        "Restored your saved game.",
+        "Stored save deleted. Saving is off for this game."
+      ],
+      "avoid": ["Success!", "Done!", "Great job"]
+    },
+    {
+      "element": "empty",
+      "pattern": "No + thing + yet, and how to add the first one",
+      "examples": [
+        "No earlier saves yet.",
+        "No game loaded. Choose a .nes, .a78 or .bin file to play."
+      ],
+      "avoid": ["Nothing here", "No data"]
+    },
+    {
+      "element": "confirm",
+      "pattern": "The title asks, the body says what will happen, and the buttons name both choices",
+      "examples": [
+        "Delete the stored save for this Atari 7800 game? This cannot be undone. Delete / Cancel",
+        "Restore the save from <time>? Your current save is backed up first. Restore / Cancel"
+      ],
+      "avoid": ["Are you sure?", "Yes/No"]
+    }
+  ],
+  "avoid": [
+    "awesome",
+    "ultimate",
+    "blazing",
+    "seamless",
+    "oops",
+    "uh-oh",
+    "something went wrong",
+    "coming soon",
+    "stay tuned"
+  ]
+}
