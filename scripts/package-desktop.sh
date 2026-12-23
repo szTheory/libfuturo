@@ -183,6 +183,13 @@ BUILD_ENTRIES_BEFORE="$(ls -A "$BUILD_DIR" 2>/dev/null | sort || true)"
 #    version-change loop; -c.extraMetadata.version drives Info.plist and the
 #    asar package.json without editing the tree.
 BUILDER_ARGS=("--$TARGET" "--publish" "never")
+# electron-builder skips code signing entirely on a pull request, which would
+# leave the macOS signature gate nothing to verify and put an unsigned bundle in
+# the DMG. The config signs ad hoc (identity "-"), never with a real identity,
+# so allow it on a pull request too. No secret is involved either way.
+if [[ "$TARGET" == mac ]]; then
+  export CSC_FOR_PULL_REQUEST=true
+fi
 if [[ "$DIR_MODE" == true ]]; then
   BUILDER_ARGS+=("--dir")
 fi
