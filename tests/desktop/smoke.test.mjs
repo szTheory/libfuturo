@@ -60,6 +60,7 @@ function passingObservation(overrides = {}) {
     appVersion: "0.1.0",
     packaged: true,
     origin: "app://libfuturo",
+    wordmarkPresent: true,
     wordmarkLoaded: true,
     userDataMatches: true,
     userDataBasename: true,
@@ -115,8 +116,21 @@ test("a passing observation yields one passing assertion per fact", () => {
   assert.equal(receipt.profileMode, "override");
 });
 
-test("the receipt profileMode reflects the resolved mode", () => {
-  assert.equal(buildSmokeReceipt(passingObservation()).profileMode, "override");
+test("a payload without a brand image skips the logo assertion", () => {
+  // The pinned payload predates the logo. The boot must still pass, and the
+  // receipt must not claim a logo check it could not run.
+  const receipt = buildSmokeReceipt(passingObservation({ wordmarkPresent: false, wordmarkLoaded: false }));
+  assert.equal(receipt.summary.fail, 0);
+  assert.equal(receipt.assertions.some(assertion => assertion.id === "logo-loaded"), false);
+});
+
+test("a page that ships a logo must load it", () => {
+  const receipt = buildSmokeReceipt(passingObservation({ wordmarkLoaded: false }));
+  const logo = receipt.assertions.find(assertion => assertion.id === "logo-loaded");
+  assert.equal(logo.status, "fail");
+});
+
+test("the receipt profileMode reflects the resolved mode", () => {  assert.equal(buildSmokeReceipt(passingObservation()).profileMode, "override");
   assert.equal(
     buildSmokeReceipt(passingObservation({ profileMode: "default" })).profileMode,
     "default",

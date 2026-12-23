@@ -73,7 +73,11 @@ function buildSmokeReceipt(observed = {}) {
     makeAssertion("origin", EXPECTED_ORIGIN, observed.origin ?? null),
     // The wordmark is an SVG served through app://; a missing MIME type or a
     // missing asset shows as a broken image while every other check passes.
-    makeAssertion("logo-loaded", true, observed.wordmarkLoaded === true),
+    // The pinned payload predates the logo, so the assertion applies only to a
+    // page that ships a brand image.
+    ...(observed.wordmarkPresent === true
+      ? [makeAssertion("logo-loaded", true, observed.wordmarkLoaded === true)]
+      : []),
     // Both frozen paths are compared against the literal directory names, not
     // the imported constants, so a rename cannot pass. Only booleans cross.
     makeAssertion(
@@ -406,6 +410,7 @@ async function evaluatePage(win) {
     });
     return {
       origin: location.origin,
+      wordmarkPresent: Boolean(wordmark),
       wordmarkLoaded: Boolean(wordmark && wordmark.complete && wordmark.naturalWidth > 0),
       secureContext: isSecureContext === true,
       audioWorklet: typeof AudioWorklet,
@@ -426,6 +431,7 @@ async function evaluatePage(win) {
   } catch {
     return {
       origin: null,
+      wordmarkPresent: false,
       wordmarkLoaded: false,
       secureContext: false,
       audioWorklet: "undefined",
@@ -672,6 +678,7 @@ async function runSmoke(options = {}) {
       sessionDataMatches,
       sessionDataBasename,
       secureContext: page.secureContext,
+      wordmarkPresent: page.wordmarkPresent === true,
       wordmarkLoaded: page.wordmarkLoaded === true,
       audioWorklet: page.audioWorklet,
       locks: page.locks,
