@@ -24,6 +24,8 @@ const GLYPHS = Object.freeze({
   play: '<path d="M8 5.5v13l10-6.5Z"/>',
   reset: '<path d="M9 14 4 9l5-5M4 9h9a6 6 0 0 1 0 12h-4"/>',
   sliders: '<path d="M3.5 8h3M11.5 8h9M3.5 16h9M17.5 16h3"/><circle cx="9" cy="8" r="2.5"/><circle cx="15" cy="16" r="2.5"/>',
+  "system-a78": '<path d="M9.5 4h5v3h-5zM12 7v8M6 15h12l1.5 5h-15z"/>',
+  "system-nes": '<path d="M6 7h12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM8.5 10.5v4M6.5 12.5h4M15 11h.01M17 14h.01"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>',
   upload: '<path d="M12 20V10M8 13.5l4-4 4 4M5 4.5h14"/>',
   volume: '<path d="M4 9.5h3l5-4v13l-5-4H4ZM16 9.5a4 4 0 0 1 0 5M18.5 7a8 8 0 0 1 0 10"/>',

@@ -484,8 +484,13 @@ export const KeyboardFocus = {
       () => page.document.activeElement === page.document.querySelector("#home-add-folder"),
       { message: "Tab to reach Add folder" },
     );
-    await page.pressTab();
-    await page.pressTab();
+    // Remove folder, then the system filter chips, then the game list; walk the
+    // real order instead of counting Tabs, so adding a control cannot hide a
+    // regression in the list's own tab stop.
+    for (let step = 0; step < 8; step += 1) {
+      if (page.document.querySelector("#home-files").contains(page.document.activeElement)) break;
+      await page.pressTab();
+    }
     await waitFor(
       () => page.document.querySelector("#home-files").contains(page.document.activeElement),
       { message: "Tab to reach the game list" },
@@ -599,5 +604,69 @@ export const BrowserDirectoryPicker = {
     }
     expect(dialogs).toBe(0);
     expect(page.document.body.textContent).not.toContain(HOME_PATH);
+  },
+};
+
+// The system filter: a quiet row of chips above the games, present only when the
+// open folder mixes machines. It filters the list; it never becomes a library.
+export const SystemFilter = {
+  tags: ["job:browse-and-open-a-game"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const folder = {
+      id: "f2", name: "Handhelds", kind: "folder", system: null, supported: true, reason: null,
+    };
+    const entries = [
+      folder,
+      { id: "n1", name: "Adventure Island", kind: "file", system: "nes", supported: true, reason: null },
+      { id: "n2", name: "Kirby's Adventure", kind: "file", system: "nes", supported: true, reason: null },
+      { id: "a1", name: "Asteroids", kind: "file", system: "a78", supported: true, reason: null },
+      { id: "a2", name: "Centipede", kind: "file", system: "a78", supported: true, reason: null },
+      { id: "u1", name: "notes.txt", kind: "file", system: null, supported: false, reason: "unsupported" },
+    ];
+    const fixture = createHomeFixture({
+      roots: [ROOT],
+      listings: { "r1:": listing({ root: ROOT, breadcrumb: [ROOT], entries }) },
+    });
+    const page = await openHome(canvasElement, fixture);
+    await waitRows(page, "#home-files .home-row", entries.length);
+
+    const chips = () => [...page.document.querySelectorAll("#home-systems .button")];
+    expect(chips().map(chip => chip.textContent)).toEqual(["All games", "NES 2", "Atari 7800 2"]);
+    expect(chips().map(chip => chip.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
+    expect(chips()[1].querySelector("svg")?.dataset.glyph).toBe("system-nes");
+    expect(chips()[2].querySelector("svg")?.dataset.glyph).toBe("system-a78");
+
+    chips()[1].click();
+    await waitRows(page, "#home-files .home-row", 2);
+    expect([...page.document.querySelectorAll("#home-files .home-row-name")]
+      .map(name => name.textContent)).toEqual(["Adventure Island", "Kirby's Adventure"]);
+    // The filter names the machine, so no group heading and no folders remain.
+    expect(page.document.querySelectorAll("#home-files .home-group-title")).toHaveLength(0);
+    expect(page.document.querySelectorAll("#home-files .home-row.folder")).toHaveLength(0);
+    expect(chips()[1].getAttribute("aria-pressed")).toBe("true");
+
+    chips()[0].click();
+    await waitRows(page, "#home-files .home-row", entries.length);
+    expect(chips()[0].getAttribute("aria-pressed")).toBe("true");
+  },
+};
+
+// A folder that holds one machine gets no filter row at all.
+export const SystemFilterHidden = {
+  tags: ["job:browse-and-open-a-game"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const entries = [
+      { id: "n1", name: "Adventure Island", kind: "file", system: "nes", supported: true, reason: null },
+      { id: "n2", name: "Kirby's Adventure", kind: "file", system: "nes", supported: true, reason: null },
+    ];
+    const fixture = createHomeFixture({
+      roots: [ROOT],
+      listings: { "r1:": listing({ root: ROOT, breadcrumb: [ROOT], entries }) },
+    });
+    const page = await openHome(canvasElement, fixture);
+    await waitRows(page, "#home-files .home-row", entries.length);
+    expect(page.document.querySelector("#home-systems").hidden).toBe(true);
   },
 };

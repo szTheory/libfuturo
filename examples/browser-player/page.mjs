@@ -184,7 +184,11 @@ let stateListOpen = false;
 // single file picker. It owns only names, opaque ids and enums; the page never
 // receives a path.
 const home = typeof createHome === "function"
-  ? createHome({ onOpenFile: file => { void openChosenFile(file); }, icon: icons?.icon ?? null })
+  ? createHome({
+    onOpenFile: file => { void openChosenFile(file); },
+    icon: icons?.icon ?? null,
+    systems: Object.keys(files ?? {}).filter(key => files[key]?.module),
+  })
   : null;
 
 const isLoaded = () => latest.state === "playing" || latest.state === "paused"
