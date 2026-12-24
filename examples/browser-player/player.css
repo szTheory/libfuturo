@@ -230,6 +230,8 @@ kbd {
 }
 /* The input strip: the controller state, then the ways to learn the keys. */
 .home-controller { display: inline-flex; align-items: center; gap: 6px; }
+.notice-link { margin-left: auto; color: var(--faint); font-size: 12px; }
+.notice-link:hover { color: var(--ink); }
 .controller-icon { display: none; }
 .controller-icon > svg { display: block; width: 16px; height: 16px; }
 .home-controller[data-connected="false"] .controller-off { display: block; }
@@ -881,9 +883,43 @@ body[data-canvas-focus="keyboard"] .screen:has(canvas:focus-visible) {
   transition-duration: 220ms;
 }
 
-.menu-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-.menu-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
-.menu-session { margin: 0; font-size: 12px; line-height: 18px; color: var(--muted); }
+/* The game you are paused in: its last frame, its mark, its name, and the facts
+   a pause screen should state — system, region, how long you have played. */
+.menu-game { display: flex; gap: 20px; align-items: flex-start; }
+.menu-preview {
+  flex: none;
+  width: 192px;
+  height: 144px;
+  border-radius: var(--radius);
+  background: var(--screen);
+  image-rendering: pixelated;
+}
+.menu-game-id { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.menu-game-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.menu-game-mark .menu-mark { display: none; }
+.menu-game-mark[data-system="nes"] .menu-mark-nes { display: block; }
+.menu-game-mark[data-system="a78"] .menu-mark-a78 { display: block; }
+.menu-mark > svg { display: block; width: 18px; height: 18px; color: var(--muted); }
+.menu-title { margin: 0; font-size: 22px; line-height: 30px; font-weight: 600; }
+.menu-game-meta, .menu-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.menu-meta .menu-note { padding: 0; }
+.menu-session { margin: 0; }
 .menu-tiles {
   display: flex;
   min-width: 0;
@@ -946,14 +982,13 @@ body[data-canvas-focus="keyboard"] .screen:has(canvas:focus-visible) {
   max-width: 520px;
 }
 .settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
-.menu-note, .menu-help, .menu-about {
+.menu-note, .menu-help {
   overflow-wrap: anywhere;
   padding: 0 2px;
   font-size: 12px;
   line-height: 18px;
   color: var(--muted);
 }
-.menu-about { max-width: 72ch; font-size: 11px; line-height: 17px; color: var(--faint); }
 
 /* Save-state rows: the restore action fills the row, the delete stays small. */
 .state-list { display: flex; flex-direction: column; gap: 4px; }

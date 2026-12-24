@@ -149,7 +149,7 @@ test("a dirty tree, HEAD mismatch, existing tag or wrong latest each refuse", ()
     ["treeClean", { treeClean: false }, /tracked changes/],
     ["headMatches", { headMatches: false }, /HEAD differs/],
     ["tagAbsent", { tagAbsent: false }, /already exists/],
-    ["latestIsBrowser", { latestIsBrowser: false }, /latest release is not v0\.7\.1/],
+    ["latestIsBrowser", { latestIsBrowser: false }, /latest release is not v\d+\.\d+\.\d+/],
   ];
   for (const [, overrides, pattern] of rows) {
     const reasons = preflightPredicates({

@@ -95,6 +95,9 @@ const menuResume = find("#menu-resume");
 const menuSaveState = find("#menu-save-state");
 const menuTitle = find("#menu-title");
 const menuSession = find("#menu-session");
+const menuGameMark = find("#menu-game-mark");
+const menuGameMeta = find("#menu-game-meta");
+const menuPreview = find("#menu-preview");
 const menuRestoreState = find("#menu-restore-state");
 const stateList = find("#state-list");
 const stateNote = find("#state-note");
@@ -1074,6 +1077,42 @@ function backToTiles() {
   (from === "settings" ? menuSettingsTile : menuControlsTile).focus();
 }
 
+// The pause screen shows the frame you will return to, so unpausing is never a
+// surprise, plus the facts about the game you are in.
+function drawMenuPreview() {
+  if (!menuPreview) return;
+  const context = menuPreview.getContext("2d");
+  const width = menuPreview.width;
+  const height = menuPreview.height;
+  context.fillStyle = "#000";
+  context.fillRect(0, 0, width, height);
+  const sourceWidth = canvas.width;
+  const sourceHeight = canvas.height;
+  if (!sourceWidth || !sourceHeight) return;
+  const scale = Math.min(width / sourceWidth, height / sourceHeight);
+  const drawnWidth = Math.round(sourceWidth * scale);
+  const drawnHeight = Math.round(sourceHeight * scale);
+  context.imageSmoothingEnabled = false;
+  context.drawImage(
+    canvas,
+    Math.round((width - drawnWidth) / 2),
+    Math.round((height - drawnHeight) / 2),
+    drawnWidth,
+    drawnHeight,
+  );
+}
+
+function menuGameMetaParts() {
+  const parts = [systemLabelOf(systemName)];
+  if (systemName === "a78") {
+    parts.push(regionName === "pal" ? "PAL" : "NTSC");
+    const on = latest.saveKey === "declared" || latest.saveKey === "attached"
+      || latest.saveDevice === "hsc";
+    parts.push(`SaveKey ${on ? "on" : "off"}`);
+  }
+  return parts;
+}
+
 function openMenu() {
   if (!player || !isLoaded() || menuOpen) return;
   menuOpen = true;
@@ -1090,8 +1129,17 @@ function openMenu() {
   void loadStateItems();
   holdChrome();
   showMenuView("tiles", { focus: false });
+  drawMenuPreview();
   if (menuTitle) menuTitle.textContent = gameLabel.textContent || "Paused";
   if (menuSession) menuSession.textContent = sessionText();
+  if (menuGameMark) menuGameMark.dataset.system = systemName === "a78" ? "a78" : "nes";
+  if (menuGameMeta) {
+    menuGameMeta.replaceChildren(...menuGameMetaParts().map(part => {
+      const span = document.createElement("span");
+      span.textContent = part;
+      return span;
+    }));
+  }
   menuResume.focus();
 }
 
