@@ -196,6 +196,15 @@ export const PauseAndOpenMenu = {
     // Exactly one amber primary: Resume replaces the rail's Pause while open.
     expect(amberPrimaries(page)).toHaveLength(1);
     expect(amberPrimaries(page)[0]).toBe(page.document.querySelector("#menu-resume"));
+    // Every named control carries its glyph, and a glyph never falls back to the
+    // default 300 px SVG box — the size rule has to reach the menu summaries too.
+    for (const host of page.document.querySelectorAll("[data-icon]")) {
+      const glyph = host.querySelector(":scope > svg");
+      expect(glyph, `${host.id || host.className} carries no glyph`).toBeTruthy();
+      if (host.getBoundingClientRect().width === 0) continue;
+      const box = glyph.getBoundingClientRect();
+      expect([box.width, box.height], `${host.id || host.className} glyph size`).toEqual([16, 16]);
+    }
 
     win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
     await waitMenu(page, false);

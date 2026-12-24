@@ -491,6 +491,7 @@ body[data-mode="loaded"] .deck:focus-within {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   /* No native control chrome: a disabled button must keep the flat surface. */
   appearance: none;
   height: var(--control);
@@ -524,10 +525,32 @@ body[data-mode="loaded"] .deck:focus-within {
 .button.compact { padding: 0 10px; }
 .button.icon { width: var(--control); height: var(--control); padding: 0; }
 .button.icon::before { inset: var(--hit); }
-.button.icon svg { display: block; width: 16px; height: 16px; }
 .button.icon .mute-slash { display: none; }
 .button.icon[aria-pressed="true"] .sound-waves { display: none; }
 .button.icon[aria-pressed="true"] .mute-slash { display: block; }
+
+/* Icons: one 16 px glyph before the label, muted against ink so the word still
+   leads. An icon-only control keeps the control's own colour, the amber primary
+   inherits its accent ink, and a disabled control fades the glyph with the text.
+   Every decorated element is sized here, menu summaries included, so no glyph
+   can fall back to the default SVG box. */
+[data-icon] > svg,
+.button > svg,
+.home-row > svg {
+  flex: none;
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+.button:not(.icon) > svg,
+.menu-row > svg,
+.home-row > svg { color: var(--muted); }
+.button.primary > svg,
+.menu-row.primary > svg { color: inherit; }
+.button:disabled > svg { color: var(--faint); }
+.home-row.unsupported > svg { color: var(--faint); }
+#save-options > svg { transition: transform 120ms ease-out; }
+#save-options[aria-expanded="true"] > svg { transform: rotate(180deg); }
 
 .cluster { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cluster[hidden] { display: none; }
@@ -609,7 +632,7 @@ body[data-canvas-focus="keyboard"] .screen:has(canvas:focus-visible) {
 .menu-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
   width: 100%;
   height: var(--row);
@@ -637,7 +660,7 @@ body[data-canvas-focus="keyboard"] .screen:has(canvas:focus-visible) {
 
 summary.menu-row { list-style: none; }
 summary.menu-row::-webkit-details-marker { display: none; }
-summary.menu-row::after { content: "+"; color: var(--muted); }
+summary.menu-row::after { content: "+"; color: var(--muted); margin-left: auto; }
 details[open] > summary.menu-row::after { content: "–"; }
 
 .menu-section { display: flex; flex-direction: column; gap: 4px; }
