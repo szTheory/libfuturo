@@ -393,9 +393,9 @@ kbd {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
-  padding: 14px 16px 16px;
+  padding: 12px 14px 14px;
   background: var(--surface);
   border-radius: var(--radius);
 }
@@ -403,13 +403,15 @@ kbd {
    the rail's 32 px row, and a 15-degree slash (the logo's lean) crosses the gap
    at the selected row's centre. */
 .home-main-head {
+  /* Never shrinks: the panel's max height belongs to the scrolling list. */
+  flex: none;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
   min-height: var(--control);
 }
-.home-count { flex: none; font-size: 12px; line-height: 18px; color: var(--muted); }
+.home-count { font-size: 12px; line-height: 18px; color: var(--muted); }
 .home-connector {
   position: absolute;
   left: -13px;

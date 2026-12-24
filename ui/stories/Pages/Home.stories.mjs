@@ -164,7 +164,11 @@ export const OneRoot = {
     const connectorBox = connector.getBoundingClientRect();
     expect(Math.abs((connectorBox.top + connectorBox.height / 2)
       - (rowBox.top + rowBox.height / 2))).toBeLessThanOrEqual(2);
+    // The count sits under the folder's name, not across the panel.
     expect(page.text("#home-count")).toBe("2 games");
+    const nameBox = page.document.querySelector("#home-breadcrumb").getBoundingClientRect();
+    const countBox = page.document.querySelector("#home-count").getBoundingClientRect();
+    expect(countBox.top).toBeGreaterThanOrEqual(nameBox.bottom - 1);
 
     // The folder actions are section controls, never rows: they sit in the
     // section head, outside the list they act on.
@@ -692,6 +696,8 @@ export const SystemFilterHidden = {
     const page = await openHome(canvasElement, fixture);
     await waitRows(page, "#home-files .home-row", entries.length);
     expect(page.document.querySelector("#home-systems").hidden).toBe(true);
+    // One machine needs no group heading above its own games.
+    expect(page.document.querySelectorAll("#home-files .home-group-title")).toHaveLength(0);
   },
 };
 

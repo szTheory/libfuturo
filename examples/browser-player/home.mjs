@@ -417,12 +417,14 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
       ...known.filter(system => bySystem.has(system)),
       ...[...bySystem.keys()].filter(system => !known.includes(system)),
     ];
+    // A heading earns its line only when it separates something: one machine in
+    // the folder needs no label above its own games.
+    const groups = systems.length + (others.length ? 1 : 0);
+    const labelled = !activeSystem && groups > 1;
     for (const system of systems) {
-      // A filter already names the machine, so its rows need no heading.
-      const title = activeSystem ? null : (SYSTEM_COPY[system] ?? "Games");
-      els.files.append(group(title, bySystem.get(system)));
+      els.files.append(group(labelled ? (SYSTEM_COPY[system] ?? "Games") : null, bySystem.get(system)));
     }
-    if (others.length) els.files.append(group(activeSystem ? null : "Not playable", others));
+    if (others.length) els.files.append(group(labelled ? "Not playable" : null, others));
 
     // The count is the folder's contents in one number, beside its name.
     if (els.count) {
