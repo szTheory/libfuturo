@@ -17,7 +17,9 @@ Open a game with File > Open Game…, by dragging the file onto the window, by d
 
 Controls: arrows move. On NES, `Z` or `Space` is A and `X` is B. On Atari 7800, `Z` or `Space` is button 1 and `X` is button 2. `Enter` is Start on NES and Reset on Atari 7800. `Right Shift` is Select, and `P` pauses. `Escape` opens the in-game menu, and a standard controller's Start button does too. `Control`+`Command`+`F` toggles full screen. A standard game controller works.
 
-Saves are battery-backed game saves, kept in the app's profile folder between sessions (`~/Library/Application Support/LibFuturo Desktop` on macOS). The published 0.1.0 has no save states. The upcoming 0.2.0 adds NES save states: open the in-game menu with the Pause button or `Escape`, then choose Save state or Restore state. A state is stored per game and is separate from the game's own battery save; it is restored only when you choose it. Atari 7800 save states are not available yet and the menu says so.
+The app opens as a launcher: the folders you have added, the games inside them, and the games you played recently. Open a game and the picture takes the whole window; the rail of controls and the save line float over it and step back after a couple of seconds, returning when you move the pointer or reach for a control with the keyboard.
+
+Saves are battery-backed game saves, kept in the app's profile folder between sessions (`~/Library/Application Support/LibFuturo Desktop` on macOS). NES games also take save states: open the in-game menu with the Pause button or `Escape`, then choose Save state or Restore state. A state is stored per game and is separate from the game's own battery save; it is restored only when you choose it. Atari 7800 save states are not available yet and the menu says so.
 
 This is a pre-release. What it does not do yet:
 
@@ -27,15 +29,15 @@ This is a pre-release. What it does not do yet:
 
 ### Download and first run
 
-FuturoPlayer is the product name from the next release onward. **FuturoPlayer 0.2.0 is the upcoming release and is not published yet.** The current published download is still the [desktop-v0.1.0 pre-release](https://github.com/szTheory/libfuturo/releases/tag/desktop-v0.1.0) from 2026-12-22: its files carry the retired `LibFuturo-Desktop-0.1.0-*` names and install as `LibFuturo Desktop.app`. This is the player, not the SDK. The next release carries the FuturoPlayer name, the app icon and `FuturoPlayer-*` artifacts; its download names are not final until it is published.
+The current download is the [desktop-v0.2.1 pre-release](https://github.com/szTheory/libfuturo/releases/tag/desktop-v0.2.1). This is the player, not the SDK.
 
-- **macOS, Apple silicon:** download `LibFuturo-Desktop-0.1.0-arm64.dmg`. The build is ad-hoc signed and not notarized, so Gatekeeper refuses the first open. Try to open it once, then go to System Settings, Privacy and Security, find Security, click Open Anyway, and confirm Open.
-- **Windows, x64:** download `LibFuturo-Desktop-0.1.0-x64.exe`. The installer is unsigned, so SmartScreen may warn. Choose More info, then Run anyway.
-- **Linux, amd64, tested on Ubuntu 24.04:** download `LibFuturo-Desktop-0.1.0-amd64.deb`. It installs the app and its AppArmor profile.
+- **macOS, Apple silicon:** download `FuturoPlayer-0.2.1-arm64.dmg`. The build is ad-hoc signed and not notarized, so Gatekeeper refuses the first open. Try to open it once, then go to System Settings, Privacy and Security, find Security, click Open Anyway, and confirm Open.
+- **Windows, x64:** download `FuturoPlayer-0.2.1-x64.exe`. The installer is unsigned, so SmartScreen may warn. Choose More info, then Run anyway.
+- **Linux, amd64, tested on Ubuntu 24.04:** download `FuturoPlayer-0.2.1-amd64.deb`. It installs the app and its AppArmor profile.
 
-Updates in 0.1.0 are manual: download a newer desktop release and install it over this one. The next release is planned to be signed and notarized.
+Updates are manual: download a newer desktop release and install it over this one. Signing and notarization are not in place yet.
 
-When the FuturoPlayer release ships, move in this order: quit the running app, install FuturoPlayer, launch it once from Applications, and the installer removes the retired `LibFuturo Desktop.app` while leaving the native `LibFuturo.app` untouched. Saves stay in `~/Library/Application Support/LibFuturo Desktop`, so they survive the rename. Re-pin FuturoPlayer in the Dock; the old icon disappears with the old bundle.
+Installing 0.2.1 over `LibFuturo Desktop.app` removes the retired bundle and leaves the native `LibFuturo.app` untouched. Saves stay in `~/Library/Application Support/LibFuturo Desktop`, so they survive the rename. Re-pin FuturoPlayer in the Dock; the old icon disappears with the old bundle.
 
 To remove it, drag the app to the Trash on macOS, uninstall it from Settings on Windows, or remove the `libfuturo-desktop` package on Linux. Problems and questions go to [Issues](https://github.com/szTheory/libfuturo/issues).
 
