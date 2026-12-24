@@ -368,3 +368,40 @@ test("no electron/ source contains the process-global shortcut registrar", () =>
   });
   assert.deepEqual(offenders, []);
 });
+
+// The Game menu is the host contract's first consumer: items exist, start
+// disabled, and each posts exactly one command name.
+const {
+  buildGameItems,
+  SAVE_STATE_ITEM_ID,
+  RESTORE_STATE_ITEM_ID,
+  RESET_ITEM_ID,
+  PAUSE_ITEM_ID,
+} = require("../../electron/menu.cjs");
+
+test("the Game menu sits between File and Edit and starts disabled", () => {
+  const sent = [];
+  const game = buildGameItems({ sendCommand: name => sent.push(name) });
+  const template = buildMenuTemplate({ isPackaged: true, win: fakeWin(), game });
+  const labels = template.map(entry => entry.label ?? entry.role);
+  const gameIndex = labels.indexOf("Game");
+  assert.ok(gameIndex > 0, "the Game menu is present");
+  assert.equal(labels[gameIndex - 1], "File");
+  assert.equal(labels[gameIndex + 1], "editMenu");
+
+  const items = game.filter(item => item.id);
+  assert.deepEqual(items.map(item => [item.id, item.label, item.accelerator, item.enabled]), [
+    [SAVE_STATE_ITEM_ID, "Save State", "CmdOrCtrl+S", false],
+    [RESTORE_STATE_ITEM_ID, "Restore State", "Shift+CmdOrCtrl+S", false],
+    [RESET_ITEM_ID, "Reset", undefined, false],
+    [PAUSE_ITEM_ID, "Pause", "CmdOrCtrl+P", false],
+  ]);
+  for (const item of items) item.click();
+  assert.deepEqual(sent, ["save-state", "restore-state", "reset", "pause"]);
+});
+
+test("no Game menu is added when no host can be driven", () => {
+  const template = buildMenuTemplate({ isPackaged: true, win: fakeWin() });
+  assert.equal(template.some(entry => entry.label === "Game"), false);
+  assert.deepEqual(buildGameItems({}), []);
+});

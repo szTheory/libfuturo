@@ -19,6 +19,49 @@ const { reloadPlayer } = require("./window.cjs");
 const RELOAD_ITEM_ID = "view-reload-player";
 const FULLSCREEN_ITEM_ID = "view-toggle-fullscreen";
 const OPEN_GAME_ITEM_ID = "file-open-game";
+const SAVE_STATE_ITEM_ID = "game-save-state";
+const RESTORE_STATE_ITEM_ID = "game-restore-state";
+const RESET_ITEM_ID = "game-reset";
+const PAUSE_ITEM_ID = "game-pause";
+
+/**
+ * Gameplay items for the Game menu. Every item starts disabled: main enables
+ * them from the page's capabilities answer, never by guessing from the window
+ * title. `sendCommand` posts one host command (docs/player-host-contract.md).
+ */
+function buildGameItems({ sendCommand }) {
+  if (typeof sendCommand !== "function") return [];
+  return [
+    {
+      id: SAVE_STATE_ITEM_ID,
+      label: "Save State",
+      accelerator: "CmdOrCtrl+S",
+      enabled: false,
+      click: () => sendCommand("save-state"),
+    },
+    {
+      id: RESTORE_STATE_ITEM_ID,
+      label: "Restore State",
+      accelerator: "Shift+CmdOrCtrl+S",
+      enabled: false,
+      click: () => sendCommand("restore-state"),
+    },
+    { type: "separator" },
+    {
+      id: RESET_ITEM_ID,
+      label: "Reset",
+      enabled: false,
+      click: () => sendCommand("reset"),
+    },
+    {
+      id: PAUSE_ITEM_ID,
+      label: "Pause",
+      accelerator: "CmdOrCtrl+P",
+      enabled: false,
+      click: () => sendCommand("pause"),
+    },
+  ];
+}
 
 /**
  * Template entry for the fullscreen checkbox. A custom checkbox (not
@@ -74,7 +117,7 @@ function fileSubmenu(openGame) {
  * top-level menu only when non-empty; the order on darwin is appMenu, File,
  * Edit, View, Window, Help.
  */
-function buildMenuTemplate({ isPackaged, win, fullscreenItem = null, help = [], openGame = null }) {
+function buildMenuTemplate({ isPackaged, win, fullscreenItem = null, help = [], openGame = null, game = [] }) {
   const view = [];
   if (fullscreenItem) {
     view.push(fullscreenItem, { type: "separator" });
@@ -92,6 +135,7 @@ function buildMenuTemplate({ isPackaged, win, fullscreenItem = null, help = [], 
   const template = [
     ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
     { label: "File", submenu: fileSubmenu(openGame) },
+    ...(Array.isArray(game) && game.length > 0 ? [{ label: "Game", submenu: game }] : []),
     { role: "editMenu" },
     { label: "View", submenu: view },
     { role: "windowMenu" },
@@ -107,9 +151,9 @@ function buildMenuTemplate({ isPackaged, win, fullscreenItem = null, help = [], 
  * fullscreen MenuItem (resolved by id, never the template object) or null when
  * no slot was supplied.
  */
-function installMenu({ isPackaged, win, fullscreenItem = null, help = [], openGame = null }) {
+function installMenu({ isPackaged, win, fullscreenItem = null, help = [], openGame = null, game = [] }) {
   const menu = Menu.buildFromTemplate(
-    buildMenuTemplate({ isPackaged, win, fullscreenItem, help, openGame }),
+    buildMenuTemplate({ isPackaged, win, fullscreenItem, help, openGame, game }),
   );
   Menu.setApplicationMenu(menu);
   return {
@@ -122,8 +166,13 @@ module.exports = {
   RELOAD_ITEM_ID,
   FULLSCREEN_ITEM_ID,
   OPEN_GAME_ITEM_ID,
+  SAVE_STATE_ITEM_ID,
+  RESTORE_STATE_ITEM_ID,
+  RESET_ITEM_ID,
+  PAUSE_ITEM_ID,
   createFullscreenItem,
   buildHelpItems,
+  buildGameItems,
   buildMenuTemplate,
   installMenu,
 };

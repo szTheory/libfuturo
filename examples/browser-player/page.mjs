@@ -33,6 +33,18 @@ const importButton = find("#import");
 const deleteButton = find("#delete-save");
 const canvas = find("#screen");
 
+// Host contract state. Declared here so a state callback can announce a
+// capability change before the command surface below is reached.
+const CONTRACT_VERSION = 1;
+// A retried command must not write twice. A key lives for this page's lifetime;
+// a host reuses one only for a retry of the same intent.
+const commandResults = new Map();
+// Snapshot support belongs to the loaded machine. It is probed once per load
+// and cached until the next; the probe reads the machine and changes nothing.
+let snapshotSupport = null;
+let loadedProvenance = null;
+let loadedSize = null;
+
 // Icons arrive as a module like everything else. The controls name their glyph
 // in markup and get it before the home renders; rows built at runtime ask for
 // one directly. Without the module the page still works, text only.
@@ -792,6 +804,8 @@ function syncPrimary() {
 
 function show(update) {
   latest = update;
+  // Every state change is also a capability change a host may act on.
+  hostEvent("capabilities", { capabilities: hostCapabilities() });
   // A read-only page mirror for the smoke and the measurement. The worklet port
   // is transferred to the worker, so the ring counters arrive through player
   // state instead (D-25). A repeated emit of one report is not duplicated.
@@ -1097,16 +1111,186 @@ function applyLoadedIdentity(loaded) {
     identity: stateIdentity ? { ...stateIdentity } : null,
     store: Boolean(stateStore),
   };
+  loadedProvenance = loaded?.provenance ?? null;
+  snapshotSupport = null;
+  if (stateIdentity) {
+    hostEvent("game-loaded", { identity: hostIdentity(), system: stateIdentity.system });
+  }
+  hostEvent("capabilities", { capabilities: hostCapabilities() });
+}
+
+// --- Host contract --------------------------------------------------------
+// A host (the desktop shell today, Playstead later) drives the page through
+// commands and reads it through queries. A command arrives as one window event
+// and every answer leaves as one event, so a postMessage adapter can carry the
+// same payloads without the page changing. The names are a fixed list, so a
+// host can assert exactly what it exposes.
+function hostEvent(type, detail = {}) {
+  window.dispatchEvent(new CustomEvent("lf:event", {
+    detail: { contractVersion: CONTRACT_VERSION, type, ...detail },
+  }));
+}
+
+function hostIdentity() {
+  if (!stateIdentity) return null;
+  return {
+    contentSha256: stateIdentity.contentSha256,
+    size: loadedSize,
+    system: stateIdentity.system,
+  };
+}
+
+function hostStatus() {
+  return {
+    mode: document.body.dataset.mode,
+    state: latest.state,
+    menuOpen,
+    game: gameLabel.textContent || null,
+    system: latest.system ?? null,
+  };
+}
+
+function hostCapabilities() {
+  return {
+    loaded: isLoaded(),
+    paused: latest.state === "paused",
+    saves: Boolean(latest.saveDevice || latest.saveFormat),
+    saveStates: snapshotSupport === true,
+    regions: latest.system === "a78",
+    saveKey: latest.system === "a78",
+  };
+}
+
+function stateFingerprint() {
+  if (!stateIdentity) return null;
+  return {
+    core: loadedProvenance?.core ?? null,
+    version: loadedProvenance?.version ?? null,
+    buildId: stateIdentity.buildId,
+    profileId: stateIdentity.profileId,
+    configurationId: stateIdentity.configurationId,
+    platform: "web",
+  };
+}
+
+async function probeSnapshotSupport() {
+  snapshotSupport = null;
+  if (!player) return;
+  try {
+    const captured = await player.captureState();
+    snapshotSupport = captured?.ok === true;
+  } catch {
+    snapshotSupport = false;
+  }
+  hostEvent("capabilities", { capabilities: hostCapabilities() });
+}
+
+async function hostSaveState() {
+  if (!player || !stateStore || !stateIdentity || !stateRules) {
+    return { ok: false, code: "unavailable" };
+  }
+  let captured;
+  try {
+    captured = await player.captureState();
+  } catch {
+    captured = { ok: false, code: "failed" };
+  }
+  if (!captured?.ok || !(captured.bytes instanceof Uint8Array)) {
+    return { ok: false, code: captured?.code === "unsupported" ? "unsupported" : "failed" };
+  }
+  try {
+    const record = await stateRules.createStateRecord({ identity: stateIdentity, bytes: captured.bytes });
+    await stateStore.write(record);
+    await loadStateItems();
+    hostEvent("state-saved", { slot: record.slot, fingerprint: stateFingerprint() });
+    return { ok: true, slot: record.slot, capturedAt: record.capturedAt, fingerprint: stateFingerprint() };
+  } catch (error) {
+    return { ok: false, code: error?.code === "limit" ? "limit" : "failed" };
+  }
+}
+
+async function hostRestoreNewest() {
+  if (!player || !stateRules || !stateIdentity) return { ok: false, code: "unavailable" };
+  await loadStateItems();
+  for (const record of stateItems) {
+    const verdict = await stateRules.validateStateRecord(record, stateIdentity);
+    if (!verdict.ok) continue;
+    let restored;
+    try {
+      restored = await player.restoreState(record.bytes);
+    } catch {
+      restored = { ok: false };
+    }
+    if (restored?.ok) {
+      hostEvent("state-restored", { slot: record.slot, fingerprint: stateFingerprint() });
+      return { ok: true, slot: record.slot };
+    }
+    return { ok: false, code: "refused" };
+  }
+  return { ok: false, code: "unavailable" };
+}
+
+function resetGame() {
+  if (!player || !isLoaded()) return;
+  closeMenu({ resume: true });
+  if (systemName === "nes") void reloadWith(() => player.reset(), canvas);
+  else player.reset().catch(() => {});
+  canvas.focus();
+}
+
+const hostCommands = {
+  status: () => ({ ok: true, status: hostStatus() }),
+  capabilities: () => ({ ok: true, capabilities: hostCapabilities() }),
+  identity: () => ({ ok: true, identity: hostIdentity() }),
+  "save-state": () => hostSaveState(),
+  "restore-state": () => hostRestoreNewest(),
+  reset: () => { resetGame(); return { ok: true }; },
+  pause: () => { player?.pause(); return { ok: true }; },
+  resume: () => { player?.resume(); return { ok: true }; },
+  "open-menu": () => { openMenu(); return { ok: true }; },
+  "close-menu": () => { closeMenu(); return { ok: true }; },
+};
+
+function handleHostCommand(event) {
+  const payload = event.detail;
+  if (!payload || payload.contractVersion !== CONTRACT_VERSION) return;
+  const { id, command } = payload;
+  if (typeof id !== "string" || typeof command !== "string") return;
+  const reply = result => hostEvent("reply", { id, ...result });
+  const handler = hostCommands[command];
+  if (!handler) {
+    reply({ ok: false, code: "unknown" });
+    return;
+  }
+  const key = typeof payload.idempotencyKey === "string"
+    ? `${command}:${payload.idempotencyKey}`
+    : null;
+  if (key && commandResults.has(key)) {
+    reply(commandResults.get(key));
+    return;
+  }
+  Promise.resolve()
+    .then(() => handler(payload.args ?? {}))
+    .then(result => {
+      if (key) commandResults.set(key, result);
+      reply(result);
+    })
+    .catch(() => reply({ ok: false, code: "failed" }));
 }
 
 async function startLoad(file, options) {
   pendingRecord = true;
+  loadedSize = typeof file?.size === "number"
+    ? file.size
+    : (typeof file?.byteLength === "number" ? file.byteLength : null);
   try {
     ensurePlayer();
     const loaded = await player.load(file, options);
     applyLoadedIdentity(loaded);
     renderHistory();
     canvas.focus();
+    hostEvent("session-start", { identity: hostIdentity(), system: loaded?.system ?? null });
+    void probeSnapshotSupport();
   } catch {
     pendingRecord = false;
     // onState already shows the reason.
@@ -1215,6 +1399,8 @@ try {
   }
   // The desktop shell answers with a names-only list; a rejection names no path.
   window.addEventListener("lf:recents", event => receiveRecents(event.detail));
+  // A host drives the page through this one event; the answer leaves as lf:event.
+  window.addEventListener("lf:command", handleHostCommand);
   window.addEventListener("lf:recents-status", event => {
     const reason = event.detail?.reason;
     if (reason === "missing" || reason === "changed") showRecentsStatus(reason);

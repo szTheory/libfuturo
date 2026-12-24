@@ -251,3 +251,51 @@ test("the preload home status sanitizer carries an enum reason only", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(sanitizeHomeStatus(null))), { ok: false, reason: "missing" });
 });
 
+
+// Host contract (docs/player-host-contract.md). The surface is a fixed list,
+// and every field is rebuilt, so a host command or page event can never smuggle
+// a path or an unknown name across the bridge.
+function hostPolicy() {
+  const start = source.indexOf("const CONTRACT_VERSION = 1;");
+  const end = source.indexOf("ipcRenderer.on(PAGEHIDE_CHANNEL");
+  assert.ok(start >= 0 && end > start, "the preload host-contract block is present");
+  const context = {};
+  vm.createContext(context);
+  vm.runInContext(
+    `${source.slice(start, end)}\n;globalThis.__host = { sanitizeCommand, sanitizeHostEvent };`,
+    context,
+  );
+  return context.__host;
+}
+
+test("the host command sanitizer accepts only the fixed surface", () => {
+  const { sanitizeCommand } = hostPolicy();
+  const ok = { contractVersion: 1, id: "c1", command: "save-state", idempotencyKey: "k1" };
+  assert.deepEqual(JSON.parse(JSON.stringify(sanitizeCommand(ok))), ok);
+  assert.equal(sanitizeCommand({ ...ok, contractVersion: 2 }), null);
+  assert.equal(sanitizeCommand({ ...ok, command: "delete-everything" }), null);
+  assert.equal(sanitizeCommand({ ...ok, id: "x".repeat(129) }), null);
+  assert.equal(sanitizeCommand({ ...ok, args: { path: "/secret" } }).args, undefined);
+});
+
+test("the host event sanitizer rebuilds the payload field by field", () => {
+  const { sanitizeHostEvent } = hostPolicy();
+  const event = sanitizeHostEvent({
+    contractVersion: 1,
+    type: "capabilities",
+    capabilities: { loaded: true, paused: true, saveStates: false, path: "/secret" },
+    identity: { contentSha256: "a".repeat(64), size: 40960, system: "nes", path: "/secret/x.nes" },
+    extra: "dropped",
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(event)), {
+    contractVersion: 1,
+    type: "capabilities",
+    capabilities: {
+      loaded: true, paused: true, saves: false, saveStates: false, regions: false, saveKey: false,
+    },
+    identity: { contentSha256: "a".repeat(64), size: 40960, system: "nes" },
+  });
+  assert.equal(sanitizeHostEvent({ contractVersion: 1, type: "rm-rf" }), null);
+  assert.equal(sanitizeHostEvent({ contractVersion: 1, type: "reply", id: "x", ok: false, code: "unsupported" }).code, "unsupported");
+  assert.equal(sanitizeHostEvent({ contractVersion: 1, type: "reply", id: "x", identity: { contentSha256: "nope" } }).identity, undefined);
+});
