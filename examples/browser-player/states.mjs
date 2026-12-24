@@ -274,7 +274,10 @@ export function createIndexedDbStateStore({
         const same = (Array.isArray(records) ? records : [])
           .filter(entry => sameGame(entry, identity))
           .sort(newestFirst);
-        for (const extra of same.slice(STATE_MAX_COUNT)) {
+        // The quit state is the one the player did not have to remember, so it
+        // never ages out; only manual states keep the five-slot cap.
+        const pruneable = same.filter(entry => entry.slot !== "auto");
+        for (const extra of pruneable.slice(STATE_MAX_COUNT)) {
           await removeKey(objectStore, stateKey(extra, extra.slot));
         }
         await done;
