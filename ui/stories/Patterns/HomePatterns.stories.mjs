@@ -77,7 +77,8 @@ export const FolderRow = {
     page.isolate("#home-roots .home-row");
     const row = page.document.querySelector("#home-roots .home-row");
     expect(row.querySelector(".home-row-name").textContent).toBe("Games");
-    expect(row.querySelector(".home-row-meta").textContent).toBe("Folder");
+    // The row sits under the FOLDERS heading, so it carries no "Folder" meta.
+    expect(row.querySelector(".home-row-meta")).toBe(null);
     expect(row.getAttribute("aria-current")).toBe("true");
     expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
     expect(row.classList.contains("primary")).toBe(false);
@@ -151,19 +152,16 @@ export const StatusStrip = {
   render: () => mountPage().element,
   async play({ canvasElement }) {
     const { page } = await openHome(canvasElement);
+    // With no controller the strip says so and offers the way to see the keys;
+    // the system is the group heading, so it is not repeated here.
     expect(page.text("#home-controller")).toBe("No controller");
-    expect(page.text("#home-keyboard")).toContain("Arrows move");
-    expect(page.text("#home-system")).toBe("No game selected");
+    expect(page.visible("#configure-controls")).toBe(true);
+    expect(page.visible("#shortcuts-open")).toBe(true);
 
     page.document.querySelector('#home-files [data-entry-id="g1"]').focus();
-    await waitFor(() => page.text("#home-system") === "NES", {
-      message: "the selected system",
-    });
     page.isolate(".home-status");
     expect(page.visible(".home-status")).toBe(true);
     expect(page.text("#home-controller")).toBe("No controller");
-    expect(page.text("#home-keyboard")).toContain("Backspace up");
-    expect(page.text("#home-system")).toBe("NES");
     expect(page.box(".home-status").height).toBeGreaterThanOrEqual(16);
   },
 };

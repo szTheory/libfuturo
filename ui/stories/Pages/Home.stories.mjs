@@ -118,8 +118,9 @@ export const NoFolders = {
     expect(page.visible("#home-add-folder")).toBe(false);
     expect(page.visible("#home-remove-folder")).toBe(false);
     expect(page.text("#home-controller")).toBe("No controller");
-    expect(page.text("#home-keyboard")).toContain("Arrows move");
-    expect(page.text("#home-system")).toBe("No game selected");
+    expect(page.text("#home-controller")).toBe("No controller");
+    expect(page.visible("#configure-controls")).toBe(true);
+    expect(page.visible("#shortcuts-open")).toBe(true);
     expect(amberPrimaries(page)).toHaveLength(1);
     expect(page.document.body.textContent).not.toContain(HOME_PATH);
   },
@@ -149,8 +150,10 @@ export const OneRoot = {
     ]);
     // Games are grouped by machine: the heading carries the system, the folder
     // and the unopenable file keep their own meta.
+    // Folders are under the FOLDERS heading and games under their system, so
+    // only the unopenable file keeps a meta of its own.
     expect(rows.map(row => row.querySelector(".home-row-meta")?.textContent ?? "")).toEqual([
-      "Folder", "", "", "Not a game",
+      "", "", "", "Not a game",
     ]);
     expect([...page.document.querySelectorAll("#home-files .home-group-title")]
       .map(title => title.textContent)).toEqual(["NES", "Atari 7800", "Not playable"]);
@@ -168,7 +171,7 @@ export const OneRoot = {
     // A folder, a game and a file the page cannot open each carry their own
     // glyph at 16 px, so the kind is read before the name.
     expect(rows.map(row => row.querySelector(":scope > svg")?.dataset.glyph ?? "missing"))
-      .toEqual(["folder", "cartridge", "cartridge", "file"]);
+      .toEqual(["folder", "system-nes", "system-a78", "file"]);
     for (const row of [...rows, ...roots]) {
       const glyph = row.querySelector(":scope > svg");
       expect(glyph).toBeTruthy();
@@ -224,7 +227,7 @@ export const GroupedBySystem = {
     // The heading carries the system; only the folder and the unopenable files
     // keep a meta of their own.
     expect([...page.document.querySelectorAll("#home-files .home-row-meta")]
-      .map(meta => meta.textContent)).toEqual(["Folder", "Empty file", "Not a game"]);
+      .map(meta => meta.textContent)).toEqual(["Empty file", "Not a game"]);
 
     // ArrowDown crosses a group boundary; the roving tab stop follows. The last
     // NES row steps into the Atari group.
@@ -388,7 +391,7 @@ export const ControllerConnected = {
 
     const pad = makePad();
     installGamepad(page, [pad]);
-    await waitFor(() => page.text("#home-controller") === "Controller", {
+    await waitFor(() => page.text("#home-controller") === "Controller connected", {
       message: "the status strip to show the controller",
     });
 
@@ -715,5 +718,78 @@ export const LongFolder = {
     list.scrollTop = 400;
     expect(list.scrollTop).toBeGreaterThan(0);
     expect(page.document.querySelector("#home-breadcrumb").getBoundingClientRect().top).toBe(path);
+  },
+};
+
+// The launcher's lead is an info card: one message and its one action, a tone
+// rather than a box, with the glyph switching to a warning when the message is
+// an error.
+export const NoticeCard = {
+  tags: ["job:open-and-play-a-game", "job:fix-a-failed-load"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const fixture = createHomeFixture({ roots: [], listings: {} });
+    const page = await openHome(canvasElement, fixture);
+    const card = page.document.querySelector(".launcher-lead.notice-card");
+    expect(card).toBeTruthy();
+    const status = page.document.querySelector("#status");
+    expect(card.contains(status)).toBe(true);
+    // The one action lives inside the card.
+    const action = page.document.querySelector('label[for="file"]');
+    expect(card.contains(action)).toBe(true);
+    expect(status.getAttribute("role")).toBe("status");
+    expect(status.getAttribute("aria-live")).toBe("polite");
+
+    const style = page.document.defaultView.getComputedStyle(card);
+    expect(style.borderTopWidth).toBe("0px");
+    expect(style.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    const info = card.querySelector(".notice-glyph-info");
+    const alert = card.querySelector(".notice-glyph-alert");
+    expect(page.document.defaultView.getComputedStyle(info).display).not.toBe("none");
+    expect(page.document.defaultView.getComputedStyle(alert).display).toBe("none");
+
+    // An error message turns the same card into a warning: the glyph swaps and
+    // the sentence takes the danger colour.
+    status.classList.add("error");
+    expect(page.document.defaultView.getComputedStyle(info).display).toBe("none");
+    expect(page.document.defaultView.getComputedStyle(alert).display).not.toBe("none");
+    expect(page.document.defaultView.getComputedStyle(status).color).toBe("rgb(255, 143, 133)");
+  },
+};
+
+// The controls sheet: `?` or the strip's actions open one modal card with the
+// controller state and the keys; Escape closes it and focus returns.
+export const ShortcutsSheet = {
+  tags: ["job:use-a-controller-in-the-home", "job:browse-and-open-a-game"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const fixture = createHomeFixture({ roots: [ROOT], listings: { "r1:": ROOT_LISTING } });
+    const page = await openHome(canvasElement, fixture);
+    await waitRows(page, "#home-files .home-row", 4);
+    const win = page.document.defaultView;
+    const press = key => page.document.dispatchEvent(
+      new win.KeyboardEvent("keydown", { key, bubbles: true }),
+    );
+
+    const sheet = page.document.querySelector("#shortcuts");
+    expect(sheet.hidden).toBe(true);
+    page.document.querySelector("#home-files .home-row").focus();
+    press("?");
+    await waitFor(() => sheet.hidden === false, { message: "? to open the controls sheet" });
+    expect(page.document.activeElement).toBe(page.document.querySelector("#shortcuts-close"));
+    expect(page.text("#shortcuts-title")).toBe("Controls and shortcuts");
+    expect(page.text("#shortcuts-controller"))
+      .toBe("No controller connected. Plug one in and it is picked up.");
+    expect([...page.document.querySelectorAll(".shortcuts-row kbd")].length).toBeGreaterThan(6);
+
+    press("Escape");
+    await waitFor(() => sheet.hidden === true, { message: "Escape to close the sheet" });
+    expect(page.document.activeElement).toBe(page.document.querySelector("#home-files .home-row"));
+
+    // The strip's Configure controls opens the same sheet.
+    page.document.querySelector("#configure-controls").click();
+    await waitFor(() => sheet.hidden === false, { message: "Configure controls to open the sheet" });
+    page.document.querySelector("#shortcuts-close").click();
+    await waitFor(() => sheet.hidden === true, { message: "Close to close the sheet" });
   },
 };

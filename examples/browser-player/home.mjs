@@ -33,22 +33,22 @@ const MAX_BYTES = 64 * 1024 * 1024;
 const MAX_ROOTS = 50;
 const FALLBACK_LIMIT = "This browser can't browse folders. Choose a game file, or play a recent game.";
 const CONTROLLER = Object.freeze({ up: 12, down: 13, left: 14, right: 15, a: 0, b: 1 });
-const KEYBOARD_HINT = "Arrows move · Enter opens · Backspace up";
 
 const rootName = value =>
   (typeof value?.name === "string" && value.name ? value.name : "Folder");
 const entryName = value =>
   (typeof value?.name === "string" && value.name ? value.name : "Untitled");
 
-// A folder, a playable game and a file the page cannot open each read at a
-// glance from their glyph; the meta line still carries the name or the reason.
-export const entryGlyphName = entry =>
-  (entry?.kind === "folder" ? "folder" : entry?.supported ? "cartridge" : "file");
-
 // Each system this build knows wears its own mark. A system added later without
-// one falls back to the cartridge, so the filter still works.
+// one falls back to the cartridge, so rows and the filter still work.
 export const systemGlyphName = system =>
   (system === "nes" ? "system-nes" : system === "a78" ? "system-a78" : "cartridge");
+
+// A folder, a playable game and a file the page cannot open each read at a
+// glance from their glyph: the machine's own mark for a game, the reason for a
+// file that cannot open. The meta line still carries the name or the reason.
+export const entryGlyphName = entry =>
+  (entry?.kind === "folder" ? "folder" : entry?.supported ? systemGlyphName(entry.system) : "file");
 
 // Only the fields the page is allowed to see survive, rebuilt field by field.
 // A path, a handle or any other field a bridge might leak is dropped here.
@@ -168,8 +168,11 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     fileLabel: find('label[for="file"]'),
     fileInput: find("#file"),
     controller: find("#home-controller"),
-    keyboard: find("#home-keyboard"),
-    system: find("#home-system"),
+    configureControls: find("#configure-controls"),
+    shortcutsOpen: find("#shortcuts-open"),
+    shortcuts: find("#shortcuts"),
+    shortcutsClose: find("#shortcuts-close"),
+    shortcutsController: find("#shortcuts-controller"),
   };
   if (!els.roots || !els.files || !els.fileLabel) return null;
 
@@ -196,6 +199,8 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
   // A system filter is a view of the current folder, never a second library:
   // null means every game the folder holds.
   let activeSystem = null;
+  // The controls sheet: where focus came from, so closing it returns there.
+  let shortcutsReturn = null;
   let controllerConnected = false;
 
   const bridgeNow = () => {
@@ -231,10 +236,8 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
       const name = doc.createElement("span");
       name.className = "home-row-name";
       name.textContent = root.name;
-      const meta = doc.createElement("span");
-      meta.className = "home-row-meta";
-      meta.textContent = "Folder";
-      button.append(...[glyph("folder"), name, meta].filter(Boolean));
+      // The row sits under the FOLDERS heading, so it does not repeat "Folder".
+      button.append(...[glyph("folder"), name].filter(Boolean));
       button.addEventListener("click", () => { void selectRoot(root.id); });
       item.append(button);
       els.roots.append(item);
@@ -264,6 +267,10 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
       button.dataset.crumbId = crumb.id;
       button.textContent = crumb.name;
       if (index === breadcrumb.length - 1) {
+        // The current folder is the panel's title: its own glyph, the same name
+        // as the selected row in the rail.
+        const mark = glyph("folder");
+        if (mark) button.prepend(mark);
         button.setAttribute("aria-current", "page");
         // The current folder is not an action; keep it out of the Tab order.
         button.tabIndex = -1;
@@ -323,9 +330,11 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
       ? entries.filter(entry => entry.kind === "file" && entry.supported && entry.system === activeSystem)
       : entries;
     let position = 0;
+    // A folder needs no meta here either: the glyph and its place in the list
+    // already say what it is. A game's machine is the group heading; a file
+    // that cannot open still says why.
     const rowMeta = entry => {
-      if (entry.kind === "folder") return "Folder";
-      if (entry.supported) return "";
+      if (entry.kind === "folder" || entry.supported) return "";
       return ENTRY_REASON_COPY[entry.reason] ?? "Not a game";
     };
     const row = entry => {
@@ -424,11 +433,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     els.play.classList.toggle("primary", Boolean(selected));
     els.play.setAttribute("aria-label", selected ? `Play ${selected.name}` : "Play");
     els.fileLabel.classList.toggle("primary", !selected);
-    if (selected) {
-      els.system.textContent = SYSTEM_COPY[selected.system] ?? "Game";
-    } else {
-      els.system.textContent = "No game selected";
-    }
+
   }
 
   function render() {
@@ -437,7 +442,6 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     renderSystemsFilter();
     renderFiles();
     renderSelection();
-    els.keyboard.textContent = KEYBOARD_HINT;
     // A read-only mirror for the catalog and the automated gate. It holds only
     // the sanitized names, ids and enums the page may render.
     win.__home = {
@@ -839,10 +843,40 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     }
   }
 
+  function shortcutsOpen() {
+    if (!els.shortcuts || !els.shortcuts.hidden) return;
+    shortcutsReturn = doc.activeElement;
+    els.shortcuts.hidden = false;
+    els.shortcutsClose?.focus();
+  }
+
+  function shortcutsClose() {
+    if (!els.shortcuts || els.shortcuts.hidden) return;
+    els.shortcuts.hidden = true;
+    const back = shortcutsReturn;
+    shortcutsReturn = null;
+    if (back && typeof back.focus === "function") back.focus();
+    else els.shortcutsOpen?.focus();
+  }
+
   function onKeyDown(event) {
+    // The shortcuts sheet is modal: Escape closes it and nothing else in the
+    // home sees a key while it is open.
+    if (els.shortcuts && !els.shortcuts.hidden) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        shortcutsClose();
+      }
+      return;
+    }
     if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
     if (doc.body.dataset.mode !== "launcher") return;
     if (!find("#menu").hidden || !find("#pending").hidden) return;
+    if (event.key === "?") {
+      event.preventDefault();
+      shortcutsOpen();
+      return;
+    }
     const target = event.target;
     if (target && (target.tagName === "INPUT" || target.tagName === "SELECT"
         || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
@@ -942,13 +976,26 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
 
   function setControllerConnected(connected) {
     controllerConnected = Boolean(connected);
-    els.controller.textContent = controllerConnected ? "Controller" : "No controller";
+    els.controller.textContent = controllerConnected ? "Controller connected" : "No controller";
+    // With no controller the strip offers the way to see the keys; with one it
+    // stays a quiet statement.
+    if (els.configureControls) els.configureControls.hidden = controllerConnected;
+    if (els.shortcutsController) {
+      els.shortcutsController.textContent = controllerConnected
+        ? "Controller connected."
+        : "No controller connected. Plug one in and it is picked up.";
+    }
   }
 
   function start() {
     if (started) return;
     started = true;
     doc.addEventListener("keydown", onKeyDown);
+    els.shortcutsOpen?.addEventListener("click", shortcutsOpen);
+    els.configureControls?.addEventListener("click", shortcutsOpen);
+    els.shortcutsClose?.addEventListener("click", shortcutsClose);
+    els.shortcuts?.querySelector("[data-shortcuts-dismiss]")
+      ?.addEventListener("click", shortcutsClose);
     doc.addEventListener("focusin", onFocusIn);
     win.addEventListener("lf:home-refresh", () => { void refresh(); });
     els.addFolder?.addEventListener("click", () => { void addFolder(); });
@@ -959,7 +1006,6 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
       if (entry) void openEntry(entry);
     });
     setControllerConnected(false);
-    els.keyboard.textContent = KEYBOARD_HINT;
     render();
     void refresh();
   }

@@ -6,6 +6,11 @@
       "small_screen": "The primary action takes the first row at full width; the secondary controls share the next row."
     },
     {
+      "name": "Notice card",
+      "purpose": "The launcher's lead: one message and the one action that answers it, as an info card. The glyph becomes a warning when the message is an error.",
+      "small_screen": "The message wraps and the action sits under it; the card never scrolls sideways."
+    },
+    {
       "name": "Toolbar",
       "purpose": "Holds the controls for the running game: pause, reset, mute, Sharp pixels, Full screen and the Atari 7800 console switches. A control appears only when the loaded machine can use it.",
       "small_screen": "Controls wrap in clusters; no cluster is split across rows. Every control is 32 px with a 44 px target."

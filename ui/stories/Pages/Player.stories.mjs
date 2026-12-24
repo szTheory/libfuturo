@@ -267,7 +267,9 @@ export const RecentsInBrowser = {
       message: "the recents row",
     });
     expect(page.text("#recents-title")).toBe("Recently played");
-    expect(page.text(".recents-item")).toBe("recent");
+    expect(page.text(".recents-name")).toBe("recent");
+    expect(page.text(".recents-meta")).toBe("NES");
+    expect(page.document.querySelector(".recents-thumb svg")?.dataset.glyph).toBe("system-nes");
     expect(page.text("#recents-note"))
       .toBe("In the browser, choose the file again to play a recent game.");
 

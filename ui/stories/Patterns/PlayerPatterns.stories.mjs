@@ -223,7 +223,9 @@ export const Recents = {
     page.isolate("#recents");
     expect(page.visible("#recents")).toBe(true);
     expect(page.text("#recents-title")).toBe("Recently played");
-    expect(page.text(".recents-item")).toBe("pattern-recent");
+    expect(page.text(".recents-name")).toBe("pattern-recent");
+    expect(page.text(".recents-meta")).toBe("NES");
+    expect(page.document.querySelector(".recents-thumb svg")?.dataset.glyph).toBe("system-nes");
     expect(page.text("#recents-note"))
       .toBe("In the browser, choose the file again to play a recent game.");
     // The row is quiet: a recent entry is not a primary action.

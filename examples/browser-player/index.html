@@ -36,10 +36,14 @@
     <section class="launcher">
       <div class="launcher-head">
         <img class="wordmark" src="futuroplayer-logo-one-color-white.svg" alt="" width="219" height="32">
-        <div class="launcher-lead">
-          <p id="status" role="status" aria-live="polite">No game loaded. Choose a .nes, .a78 or .bin file to play.</p>
-          <div class="launcher-open">
-            <label for="file" class="button primary" data-icon="cartridge">Choose game file</label>
+        <div class="launcher-lead notice-card">
+          <span class="notice-glyph notice-glyph-info" data-icon="info" aria-hidden="true"></span>
+          <span class="notice-glyph notice-glyph-alert" data-icon="alert" aria-hidden="true"></span>
+          <div class="notice-body">
+            <p id="status" role="status" aria-live="polite">No game loaded. Choose a .nes, .a78 or .bin file to play.</p>
+            <div class="launcher-open">
+              <label for="file" class="button primary" data-icon="cartridge">Choose game file</label>
+            </div>
           </div>
         </div>
       </div>
@@ -94,8 +98,8 @@
 
       <div class="home-status" role="group" aria-label="Input status">
         <span id="home-controller">No controller</span>
-        <span id="home-keyboard">Arrows move · Enter opens · Backspace up</span>
-        <span id="home-system">No game selected</span>
+        <button id="configure-controls" type="button" class="button compact" aria-haspopup="dialog" aria-controls="shortcuts">Configure controls</button>
+        <button id="shortcuts-open" type="button" class="button compact" aria-haspopup="dialog" aria-controls="shortcuts">Shortcuts</button>
       </div>
     </section>
 
@@ -132,6 +136,25 @@
   </footer>
 
   <div id="pending" role="alert" hidden></div>
+
+  <div id="shortcuts" class="shortcuts" hidden>
+    <div class="shortcuts-scrim" data-shortcuts-dismiss></div>
+    <div class="shortcuts-sheet" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+      <h2 id="shortcuts-title" class="shortcuts-title">Controls and shortcuts</h2>
+      <p id="shortcuts-controller" class="shortcuts-note">No controller connected. Plug one in and it is picked up.</p>
+      <dl class="shortcuts-list">
+        <div class="shortcuts-row"><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>Move between rows</dd></div>
+        <div class="shortcuts-row"><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>Move between the folders and the games</dd></div>
+        <div class="shortcuts-row"><dt><kbd>Enter</kbd></dt><dd>Open a folder or play a game</dd></div>
+        <div class="shortcuts-row"><dt><kbd>Backspace</kbd></dt><dd>Go up one folder</dd></div>
+        <div class="shortcuts-row"><dt><kbd>P</kbd></dt><dd>Pause and open the menu while a game runs</dd></div>
+        <div class="shortcuts-row"><dt><kbd>M</kbd></dt><dd>Mute the game</dd></div>
+        <div class="shortcuts-row"><dt><kbd>Esc</kbd></dt><dd>Open or close the menu</dd></div>
+        <div class="shortcuts-row"><dt><kbd>?</kbd></dt><dd>This list</dd></div>
+      </dl>
+      <button id="shortcuts-close" type="button" class="button menu-row">Close</button>
+    </div>
+  </div>
 
   <div id="menu" class="menu" hidden>
     <div class="menu-scrim" data-menu-dismiss></div>

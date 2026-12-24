@@ -206,6 +206,11 @@ const home = typeof createHome === "function"
 const isLoaded = () => latest.state === "playing" || latest.state === "paused"
   || latest.state === "suspended";
 
+// The machine's label and its own mark, shared by the rail, the recents rows
+// and the host contract.
+const systemLabelOf = system => (system === "nes" ? "NES" : system === "a78" ? "Atari 7800" : "Game");
+const systemGlyph = system => (system === "nes" ? "system-nes" : system === "a78" ? "system-a78" : "cartridge");
+
 // Once a game runs, the picture is the page: the rail and the deck float over
 // it and step out of the way. They come back on pointer movement, on focus, and
 // whenever the game is not simply playing (paused, refused, menu open).
@@ -303,7 +308,7 @@ const hasStoredSave = update => STORED_SAVE_STATES.has(update.saveState) ||
   (update.saveState === "fresh" && update.saveStatus === "saved");
 
 function systemLabel() {
-  return systemName === "nes" ? "NES" : "Atari 7800";
+  return systemLabelOf(systemName);
 }
 
 function controllerLabel() {
@@ -367,12 +372,20 @@ function renderRecents() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "button compact recents-item";
+    // A recent is a row like any other: a system tile, the name, and the
+    // machine at the right. The tile is the system's own mark, so a recent is
+    // recognisable before its name is read; a capture could fill it later.
+    const thumb = document.createElement("span");
+    thumb.className = "recents-thumb";
+    const mark = glyph(systemGlyph(item.system));
+    if (mark) thumb.append(mark);
     const name = document.createElement("span");
     name.className = "recents-name";
     name.textContent = recentName(item);
-    const play = glyph("play");
-    if (play) button.append(play);
-    button.append(name);
+    const meta = document.createElement("span");
+    meta.className = "recents-meta";
+    meta.textContent = systemLabelOf(item.system);
+    button.append(thumb, name, meta);
     if (item.id) {
       button.setAttribute("aria-label", `Play ${recentName(item)}`);
       button.addEventListener("click", () => {
