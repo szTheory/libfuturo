@@ -71,7 +71,7 @@ command never writes twice.
 
 | Query | Returns |
 | --- | --- |
-| `status()` | `{ mode, state, game, system, region, menuOpen }` |
+| `status()` | `{ mode, state, game, system, region, menuOpen, playerVersion, contractVersion, source, lastError }` |
 | `capabilities()` | `{ saves, saveStates, regions, saveKey }` for the loaded machine |
 | `preflight({ bytes, name })` | `{ compatible, system, size, reason }` before any play |
 | `identity()` | `{ contentSha256, size }` for the loaded game |
@@ -83,7 +83,7 @@ query that answers "can this NES game save a state?" without documentation.
 
 ### Events (player → host)
 
-`ready`, `session-start` (with `id`, `contentSha256`, `size`, `system`),
+`ready` (with `playerVersion`, `contractVersion` and `source: dev | release`), `session-start` (with `id`, `contentSha256`, `size`, `system`),
 `state-changed`, `save-written`, `save-flushed`, `state-saved`,
 `state-restored`, `session-end` (with the durable outcome: flushed or not,
 bytes written, last error), `error`, `exit-requested`, `menu-opened`,
@@ -226,13 +226,30 @@ one that works today. A host must be able to shape it:
 1. **Add items** — `addMenuItem({ id, label, icon, onSelect })`.
 2. **Replace a built-in** — `setMenuItem("return-to-launcher", { label, onSelect })`,
    so the row means the host's library instead of the launcher.
-3. **Own it entirely** — `setMenuMode("host")` hides the page's sheet.
+3. **Own it entirely** — `setMenuMode("host")` hides the page's sheet. The page
+   keeps the pause, the focus trap, input suppression on the game surface and
+   the state handling; the host owns the sheet's DOM and styling. In host mode
+   the page's default item set is a standalone-only fallback.
+
+The item ids are fixed so a host can compose and a shared vocabulary can grow:
+`resume`, `save-state`, `load-state`, `game-settings`, `controls`,
+`return-to-library`, plus host-added ids. An unknown id fails closed rather
+than silently disappearing.
 
 Two rules from Playstead's side: any item that mutates host state goes through
 the host command channel with an idempotency key and a durable outcome, and
 "Return to library" is the host's navigation event — the player never decides
 where the host goes. Items are data (id, label, icon from the existing set,
 enabled predicate), so the menu stays one visual system.
+
+## Development handshake
+
+The host decides whether the player runs from its own dev server or from a
+packaged payload; the page only reports what it booted from. `ready` carries
+`playerVersion`, `contractVersion` and `source: dev | release` on every
+document load, and `status` repeats them with `lastError`. A renderer reload
+tears the preload bridge down with the document and re-handshakes on load, so
+no channel outlives its document. A contract mismatch is refused loudly.
 
 ## Routes, in cost order
 
