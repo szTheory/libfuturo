@@ -237,25 +237,28 @@ bytes; the shipped player's store and rules do not alter that route.
 
 ## The player page, recents and save states
 
-The shipped page opens on a launcher with the FuturoPlayer wordmark, a status
-line, one **Choose game file** action and a **Recently played** row. A file can
-also arrive by drag and drop, File > Open Game…, a `.nes` or `.a78` double-click
-in the desktop shell, or the command line. The page never displays the chosen
-file's path or bytes; it names the detected system.
+The launcher shows four recent games and a **More** button that opens the full
+history. **Open a file…** browses remembered folders on desktop and in browsers
+with directory picker support. **Browse other files…** opens the system file
+picker. **My Folders** manages the folder list. A file can also arrive by drag
+and drop, File > Open Game…, a desktop double-click or the command line.
 
-The desktop shell stores the last five games as a display name, a system and an
-opaque id under the frozen profile, and sends the page names and ids only.
-Opening a recent re-reads the file through the same intake; a missing or
-size-changed file is refused without naming its path. In the browser the
-fallback store is IndexedDB under the app origin and holds display names and
-systems only. A page cannot reopen a file it no longer has, so there the row is
-a reminder rather than a launcher.
+The desktop shell keeps up to 50 games and passes display names, systems,
+opaque IDs and available content digests to the page. Opening a recent game
+uses the same file checks as a new open. Browser recents use IndexedDB and
+reopen the picker for a file the page no longer holds.
 
-A standard game controller is detected quietly in the rail and the menu. Start
-opens the in-game menu and B closes it; the keyboard path is unchanged.
+The launcher uses available artwork, a locally stored pause thumbnail or a
+saved-state preview, in that order. A console icon fills in when no picture is
+available. Pause thumbnails are keyed by game content and stored separately
+from save states. **Show FPS** in Settings and Game settings displays the rate
+of newly presented game frames during play.
+
+Start goes to the game. Home on Switch, the Xbox button or the PS button
+toggles the overlay when the host exposes that button. Escape also works.
 
 The in-game menu opens from the rail Pause button, `Escape`, or a controller's
-Start. **Resume** returns to the picture. **Game settings** holds Sharp pixels,
+Home button. **Resume** returns to the picture. **Game settings** holds Sharp pixels,
 Reset, Select, difficulty, Region and SaveKey where they apply. **Controls**
 repeats the system's key map. **Return to launcher** tears the running game down
 (its final battery save is flushed) and restores the launcher.
@@ -295,7 +298,7 @@ it names, so a clean copy with digest-renamed files and a rewritten manifest
 runs unchanged. The two FuturoPlayer ink-only SVGs ship as entry assets. The
 page carries its own strict meta content security policy; it needs no npm, no
 Emscripten and no special server headers. `NOTICE.md` and the Apache-2.0
-`LICENSE` ship in the folder, and the footer's Licence notices link resolves to
+`LICENSE` ship in the folder, and the browser Settings licence link resolves to
 `NOTICE.md`.
 
 The release test checks that the manifest covers every shipped file with a

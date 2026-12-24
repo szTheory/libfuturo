@@ -73,6 +73,11 @@ const openHome = async (canvasElement, fixture) => {
   return page;
 };
 
+const showFolders = async page => {
+  page.document.querySelector("#home-folders").click();
+  await waitFor(() => page.visible("#folders-view"));
+};
+
 const rowCount = (page, selector) => page.document.querySelectorAll(selector).length;
 const waitRows = (page, selector, count) => waitFor(
   () => rowCount(page, selector) === count,
@@ -97,14 +102,14 @@ const makePad = () => ({
   buttons: Array.from({ length: 17 }, () => ({ pressed: false })),
 });
 
-// No folders: the home says what to do and offers Add folder. The file picker
-// stays as the one amber primary until a game is focused.
+// The folder browser offers Add folder when there are no remembered folders.
 export const NoFolders = {
   tags: ["job:add-a-folder", "job:browse-and-open-a-game"],
   render: () => mountPage().element,
   async play({ canvasElement }) {
     const fixture = createHomeFixture({ roots: [], listings: {} });
     const page = await openHome(canvasElement, fixture);
+    await showFolders(page);
 
     expect(rowCount(page, "#home-roots .home-row")).toBe(0);
     // The empty state is a block: a title and one sentence, not a dead line.
@@ -119,7 +124,7 @@ export const NoFolders = {
     expect(page.visible("#home-remove-folder")).toBe(false);
     expect(page.text("#home-controller-text")).toBe("No controller");
     expect(page.document.querySelector("#home-controller").dataset.connected).toBe("false");
-    expect(page.document.querySelector(".controller-off svg")?.dataset.glyph).toBe("gamepad-off");
+    expect(page.document.querySelector(".controller-off svg")?.dataset.glyph).toBe("launcher-controller-off");
     expect(amberPrimaries(page)).toHaveLength(1);
     expect(page.document.body.textContent).not.toContain(HOME_PATH);
   },
@@ -133,6 +138,7 @@ export const OneRoot = {
   async play({ canvasElement }) {
     const fixture = standardFixture();
     const page = await openHome(canvasElement, fixture);
+    await showFolders(page);
     await waitRows(page, "#home-files .home-row", 4);
 
     const roots = page.visibleElements("#home-roots .home-row");
@@ -238,6 +244,7 @@ export const GroupedBySystem = {
       listings: { "r1:": listing({ root: ROOT, breadcrumb: [ROOT], entries }) },
     });
     const page = await openHome(canvasElement, fixture);
+    await showFolders(page);
     await waitRows(page, "#home-files .home-row", entries.length);
 
     expect([...page.document.querySelectorAll("#home-files .home-group-title")]
@@ -276,6 +283,7 @@ export const NestedFolder = {
   async play({ canvasElement }) {
     const fixture = standardFixture();
     const page = await openHome(canvasElement, fixture);
+    await showFolders(page);
     await waitRows(page, "#home-files .home-row", 4);
 
     page.document.querySelector('#home-files [data-entry-id="f1"]').click();
@@ -285,6 +293,7 @@ export const NestedFolder = {
     );
     await waitRows(page, "#home-files .home-row", 1);
     expect(page.text("#home-files .home-row-name")).toBe("Super Mario Bros");
+    expect(page.document.activeElement).toBe(page.document.querySelector("#home-files .home-row"));
     const crumbs = page.visibleElements("#home-breadcrumb .home-crumb");
     expect(crumbs.map(crumb => crumb.textContent)).toEqual(["Games", "NES"]);
     expect(crumbs[1].getAttribute("aria-current")).toBe("page");
@@ -303,7 +312,7 @@ export const NestedFolder = {
   },
 };
 
-// Focusing a playable game moves the one amber primary to Play; activating it
+// Focusing a playable game keeps the file picker primary. Activating the row
 // opens by id without touching a file dialog.
 export const OpenWithKeyboard = {
   tags: ["job:browse-and-open-a-game", "job:open-and-play-a-game"],
@@ -331,6 +340,7 @@ export const OpenWithKeyboard = {
       },
     });
     installHomeBridge(page, fixture);
+    await showFolders(page);
     await waitRows(page, "#home-files .home-row", 4);
 
     let dialogs = 0;
@@ -340,13 +350,8 @@ export const OpenWithKeyboard = {
     try {
       const row = page.document.querySelector('#home-files [data-entry-id="g1"]');
       row.focus();
-      await waitFor(() => page.visible("#home-play"), { message: "the Play action" });
-      expect(page.document.querySelector("#home-play").classList.contains("primary")).toBe(true);
-      expect(page.document.querySelector('label[for="file"]').classList.contains("primary"))
-        .toBe(false);
-      expect(amberPrimaries(page)).toHaveLength(1);
-      expect(amberPrimaries(page)[0]).toBe(page.document.querySelector("#home-play"));
-
+      expect(page.document.querySelector("#home-play")).toBeNull();
+      expect(amberPrimaries(page)).toEqual([page.document.querySelector("#library-done")]);
       row.click();
       const status = await page.waitForPlaying();
       expect(status).toMatch(/^Playing/);
@@ -365,6 +370,7 @@ export const UnsupportedFile = {
   async play({ canvasElement }) {
     const fixture = standardFixture();
     const page = await openHome(canvasElement, fixture);
+    await showFolders(page);
     await waitRows(page, "#home-files .home-row", 4);
 
     const row = page.document.querySelector('#home-files [data-entry-id="u1"]');
@@ -387,6 +393,7 @@ export const AddFolder = {
   async play({ canvasElement }) {
     const fixture = createHomeFixture({ roots: [], listings: {} });
     const page = await openHome(canvasElement, fixture);
+    await showFolders(page);
     expect(page.visible("#home-add-folder-empty")).toBe(true);
 
     page.document.querySelector("#home-add-folder-empty").click();
@@ -410,6 +417,7 @@ export const ControllerConnected = {
   async play({ canvasElement }) {
     const fixture = standardFixture();
     const page = await openHome(canvasElement, fixture);
+    await showFolders(page);
     await waitRows(page, "#home-files .home-row", 4);
 
     const pad = makePad();
@@ -418,17 +426,105 @@ export const ControllerConnected = {
       message: "the status strip to show the controller",
     });
 
+    const controller = page.document.querySelector("#home-controller");
+    expect(controller.dataset.connected).toBe("true");
+    expect(controller.hasAttribute("data-active")).toBe(false);
     page.document.querySelector("#home-files .home-row").focus();
     pad.buttons[13].pressed = true;
     await waitFor(
       () => page.document.activeElement === page.document.querySelector('#home-files [data-entry-id="g1"]'),
       { message: "the d-pad to move to the first game" },
     );
+    expect(controller.hasAttribute("data-active")).toBe(false);
     pad.buttons[13].pressed = false;
+    await new Promise(resolve => setTimeout(resolve, 80));
+    expect(controller.dataset.connected).toBe("true");
     pad.buttons[0].pressed = true;
     await waitFor(() => fixture.calls.open.length === 1, { message: "A to open the game" });
     pad.buttons[0].pressed = false;
     expect(fixture.calls.open).toEqual(["g1"]);
+  },
+};
+
+export const ControllerTest = {
+  name: "Controllers",
+  tags: ["job:connect-a-controller", "job:use-a-controller-in-the-home"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = await openHome(canvasElement, standardFixture());
+    const pad = { ...makePad(), id: "Nintendo Switch Pro Controller", index: 0 };
+    const second = { ...makePad(), id: "Xbox Wireless Controller", index: 1 };
+    installGamepad(page, [pad, second]);
+    await page.waitForText("#home-controller-text", "Switch Pro Controller connected");
+    page.document.querySelector("#home-controller").click();
+    await waitRows(page, ".controller-device", 2);
+    expect(page.text(".controller-device strong")).toBe("Switch Pro Controller");
+    expect(page.text(".controller-slot")).toBe("Player 1");
+    pad.buttons[9].pressed = true;
+    await waitFor(() => page.document.querySelector('[data-pad="9"]').hasAttribute("data-pressed"));
+    expect(page.visible("#controller-test")).toBe(true);
+    pad.buttons[9].pressed = false;
+    await waitFor(() => !page.document.querySelector(".controller-device").hasAttribute("data-active"));
+    expect(page.text(".controller-device small")).toBe("Connected");
+    pad.buttons[1].pressed = true;
+    pad.buttons[13].pressed = true;
+    await waitFor(() => page.document.querySelector('[data-pad="1"]').hasAttribute("data-pressed"), {
+      message: "the Switch A button to light up",
+    });
+    expect(page.text('[data-pad="1"]')).toBe("A");
+    expect(page.text(".controller-device small")).toBe("Connected");
+    expect(page.document.querySelector(".controller-device").hasAttribute("data-active")).toBe(true);
+    pad.buttons[1].pressed = false;
+    pad.buttons[13].pressed = false;
+    pad.axes = [0.5, -0.5, -1, 0];
+    const left = page.document.querySelector('[data-pad="10"]');
+    const right = page.document.querySelector('[data-pad="11"]');
+    await waitFor(() => left.hasAttribute("transform") && right.hasAttribute("transform"));
+    expect(left.getAttribute("transform")).toBe("translate(8 -8)");
+    expect(right.getAttribute("transform")).toBe("translate(-16 0)");
+    expect(left.hasAttribute("data-clicked")).toBe(false);
+    expect(right.hasAttribute("data-clicked")).toBe(false);
+    pad.buttons[10].pressed = true;
+    pad.buttons[11].pressed = true;
+    await waitFor(() => left.hasAttribute("data-clicked") && right.hasAttribute("data-clicked"));
+    expect(left.textContent.trim()).toBe("L3");
+    expect(right.textContent.trim()).toBe("R3");
+    pad.buttons[10].pressed = false;
+    pad.buttons[11].pressed = false;
+    pad.axes = [0, 0, 0, 0];
+    await waitFor(() => !page.document.querySelector(".controller-device").hasAttribute("data-active"));
+    expect(page.text(".controller-device small")).toBe("Connected");
+    expect(left.hasAttribute("transform")).toBe(false);
+    expect(right.hasAttribute("transform")).toBe(false);
+    expect(page.document.querySelector("[data-pressed]")).toBeNull();
+    expect(page.visible("#controller-test")).toBe(true);
+    expect(page.visible(".launcher")).toBe(false);
+    expect(page.document.activeElement.id).toBe("controller-done");
+    page.document.querySelector("#controller-done").click();
+    await waitFor(() => page.visible(".launcher"), { message: "Done to return to the launcher" });
+    expect(page.document.activeElement.id).toBe("home-controller");
+    page.document.defaultView.history.forward();
+    await waitFor(() => page.visible("#controller-test"), { message: "Forward to reopen the test" });
+    // Show live input in the catalog without navigating away from the test.
+    pad.buttons[1].pressed = true;
+    await waitFor(() => page.document.querySelector(".controller-device").hasAttribute("data-active"));
+    pad.buttons[1].pressed = false;
+
+    // Preview a second pad, then explicitly assign it and finish.
+    second.buttons[9].pressed = true;
+    await waitFor(() => page.text('[data-pad="9"]') === "Start");
+    expect(page.visible("#controller-test")).toBe(true);
+    const rows = page.document.querySelectorAll(".controller-device");
+    expect(rows[0].querySelector(".controller-slot").hidden).toBe(false);
+    second.buttons[9].pressed = false;
+    second.buttons[4].pressed = second.buttons[5].pressed = true;
+    await waitFor(() => !rows[1].querySelector(".controller-slot").hidden);
+    expect(rows[0].querySelector(".controller-slot").hidden).toBe(true);
+    second.buttons[4].pressed = second.buttons[5].pressed = false;
+    second.buttons[1].pressed = true;
+    await waitFor(() => page.visible(".launcher"), { message: "hold B to confirm Player 1" });
+    second.buttons[1].pressed = false;
+    await page.waitForText("#home-controller-text", "Xbox controller connected");
   },
 };
 
@@ -439,6 +535,7 @@ export const Phone = {
   async play({ canvasElement }) {
     const fixture = standardFixture();
     const page = await openHome(canvasElement, fixture);
+    await showFolders(page);
     await waitRows(page, "#home-files .home-row", 4);
 
     const overflow = page.horizontalOverflow();
@@ -465,6 +562,7 @@ export const KeyboardFocus = {
   async play({ canvasElement }) {
     const fixture = standardFixture();
     const page = await openHome(canvasElement, fixture);
+    await showFolders(page);
     await waitRows(page, "#home-files .home-row", 4);
     const win = page.document.defaultView;
     const press = key => page.document.dispatchEvent(
@@ -505,11 +603,11 @@ export const KeyboardFocus = {
       // shipped rule; the automated gate proves the real Tab order.
       return;
     }
-    // Start from the file input, then follow the real Tab order into the home:
+    // Start from Done, then follow the real Tab order into the folder browser:
     // the section actions first, then the folders, then the game list. Walk the
     // order instead of counting Tabs, so adding a control cannot hide a
     // regression in the list's own tab stop.
-    page.document.querySelector("#file").focus();
+    page.document.querySelector("#library-done").focus();
     await page.pressTab();
     await waitFor(
       () => page.document.activeElement === page.document.querySelector("#home-add-folder"),
@@ -544,6 +642,7 @@ export const BrowserFallback = {
   async play({ canvasElement }) {
     const page = harnessFor(canvasElement);
     await page.ready;
+    await showFolders(page);
     const win = page.document.defaultView;
     try { delete win.lfHome; } catch { /* a bridge is optional */ }
     for (const target of [win, win.Window?.prototype].filter(Boolean)) {
@@ -602,6 +701,7 @@ export const BrowserDirectoryPicker = {
   async play({ canvasElement }) {
     const page = harnessFor(canvasElement);
     await page.ready;
+    await showFolders(page);
     const win = page.document.defaultView;
     try { delete win.lfHome; } catch { /* a bridge is optional */ }
     const directory = fakeDirectoryHandle("Games", {
@@ -667,6 +767,7 @@ export const SystemFilter = {
       listings: { "r1:": listing({ root: ROOT, breadcrumb: [ROOT], entries }) },
     });
     const page = await openHome(canvasElement, fixture);
+    await showFolders(page);
     await waitRows(page, "#home-files .home-row", entries.length);
 
     const chips = () => [...page.document.querySelectorAll("#home-systems .button")];
@@ -704,6 +805,7 @@ export const SystemFilterHidden = {
       listings: { "r1:": listing({ root: ROOT, breadcrumb: [ROOT], entries }) },
     });
     const page = await openHome(canvasElement, fixture);
+    await showFolders(page);
     await waitRows(page, "#home-files .home-row", entries.length);
     expect(page.document.querySelector("#home-systems").hidden).toBe(true);
     // One machine needs no group heading above its own games.
@@ -730,6 +832,7 @@ export const LongFolder = {
       listings: { "r1:": listing({ root: ROOT, breadcrumb: [ROOT], entries }) },
     });
     const page = await openHome(canvasElement, fixture);
+    await showFolders(page);
     await waitRows(page, "#home-files .home-row", entries.length);
 
     const list = page.document.querySelector("#home-files");
@@ -737,7 +840,7 @@ export const LongFolder = {
     const style = page.document.defaultView.getComputedStyle(list);
     expect(style.overflowY).toBe("auto");
     expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
-    expect(panel.getBoundingClientRect().height).toBeLessThanOrEqual(720);
+    expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(page.document.defaultView.innerHeight);
     // The folder path stays where it is while the list moves.
     const path = page.document.querySelector("#home-breadcrumb").getBoundingClientRect().top;
     list.scrollTop = 400;
@@ -757,14 +860,15 @@ export const NoticeCard = {
     const page = await openHome(canvasElement, fixture);
     const card = page.document.querySelector(".launcher-lead.notice-card");
     const status = page.document.querySelector("#status");
-    const action = page.document.querySelector('label[for="file"]');
+    const action = page.document.querySelector("#home-open");
     const win = page.document.defaultView;
     const style = element => win.getComputedStyle(element);
 
     // Idle: no message, so the card is not a card — the action alone.
     expect(status.textContent).toBe("");
     expect(style(card).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-    expect(card.contains(action)).toBe(true);
+    expect(card.contains(action)).toBe(false);
+    expect(action.nextElementSibling.id).toBe("home-folders");
     expect(status.getAttribute("role")).toBe("status");
     expect(status.getAttribute("aria-live")).toBe("polite");
 
@@ -794,6 +898,7 @@ export const ShortcutsSheet = {
   async play({ canvasElement }) {
     const fixture = createHomeFixture({ roots: [ROOT], listings: { "r1:": ROOT_LISTING } });
     const page = await openHome(canvasElement, fixture);
+    await showFolders(page);
     await waitRows(page, "#home-files .home-row", 4);
     const win = page.document.defaultView;
     const press = key => page.document.dispatchEvent(
@@ -815,5 +920,168 @@ export const ShortcutsSheet = {
     await waitFor(() => sheet.hidden === true, { message: "Escape to close the sheet" });
     expect(page.document.activeElement).toBe(page.document.querySelector("#home-files .home-row"));
 
+  },
+};
+
+export const EmptyFolderSelection = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const empty = { id: "r2", name: "Empty" };
+    const page = await openHome(canvasElement, standardFixture({
+      roots: [ROOT, empty],
+      listings: {
+        "r1:": ROOT_LISTING,
+        "r2:": listing({ root: empty, breadcrumb: [empty], entries: [] }),
+      },
+    }));
+    await showFolders(page);
+    await waitRows(page, "#home-files .home-row", 4);
+    page.document.querySelector('[data-root-id="r2"]').click();
+    await waitRows(page, "#home-files .home-row", 0);
+    expect(page.document.activeElement.dataset.rootId).toBe("r2");
+    page.document.querySelector('[data-root-id="r1"]').click();
+    await waitRows(page, "#home-files .home-row", 4);
+    expect(page.document.activeElement.dataset.entryId).toBe("f1");
+  },
+};
+
+export const MacHomeSetup = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = await openHome(canvasElement, standardFixture());
+    let pulses = 0;
+    const testStates = [];
+    page.document.defaultView.lfControllerCapture = active => testStates.push(active);
+    const pad = {
+      ...makePad(), id: "Nintendo Switch Pro Controller", index: 0, homeBound: true, battery: 72,
+      vibrationActuator: { playEffect: async () => { pulses++; return "complete"; } },
+    };
+    page.document.defaultView.lfControllerSettings = () => {};
+    installGamepad(page, [pad]);
+    await page.waitForText("#home-controller-text", "Switch Pro Controller connected");
+    expect(page.visible("#controller-home-help")).toBe(false);
+    page.document.querySelector("#home-controller").click();
+    await waitFor(() => page.visible("#controller-test"));
+    expect(page.visible("#controller-home-help")).toBe(false);
+    const battery = page.document.querySelector(".controller-battery");
+    expect(battery.textContent).toBe("72%");
+    expect(battery.dataset.level).toBe("normal");
+    pad.battery = 25;
+    await waitFor(() => battery.dataset.level === "low");
+    pad.battery = 10;
+    await waitFor(() => battery.dataset.level === "critical");
+    pad.battery = null;
+    await waitFor(() => battery.hidden);
+    pad.buttons[3].pressed = true;
+    await waitFor(() => pulses === 1);
+    pad.buttons[3].pressed = false;
+    pad.buttons[17] = { pressed: true };
+    const capture = page.document.querySelector('[data-pad="17"]');
+    await waitFor(() => capture.hasAttribute("data-pressed"));
+    expect(page.visible("#controller-home-help")).toBe(false);
+    pad.buttons[17].pressed = false;
+    pad.buttons[16].pressed = true;
+    await waitFor(() => page.document.querySelector('[data-pad="16"]').hasAttribute("data-pressed"));
+    pad.buttons[16].pressed = false;
+    expect(pulses).toBe(1);
+    expect(testStates).toEqual([true]);
+    page.document.querySelector("#controller-done").click();
+    await waitFor(() => page.visible(".launcher"));
+    expect(testStates).toEqual([true, false]);
+  },
+};
+
+export const RecentGames = {
+  tags: ["job:resume-a-recent-game", "job:use-a-controller-in-the-home"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = await openHome(canvasElement, standardFixture());
+    const doc = page.document;
+    const win = doc.defaultView;
+    const games = Array.from({ length: 7 }, (_, index) => ({
+      name: "Game " + index, id: String(index), system: "nes",
+    }));
+    win.dispatchEvent(new win.CustomEvent("lf:recents", { detail: games }));
+    const pad = { ...makePad(), id: "Nintendo Switch Pro Controller" };
+    installGamepad(page, [pad]);
+    const cards = [...doc.querySelectorAll(".recents-item")];
+    const tap = async (index, target) => {
+      pad.buttons[index].pressed = true;
+      await waitFor(() => doc.activeElement === target, { message: "focus " + target.textContent });
+      pad.buttons[index].pressed = false;
+      await new Promise(resolve => setTimeout(resolve, 45));
+    };
+    await waitFor(() => doc.activeElement === cards[0]);
+    expect(page.visibleElements(".recents-item")).toHaveLength(5);
+    for (const card of cards.slice(1, 4)) await tap(15, card);
+    await tap(15, cards.at(-1));
+    await tap(1, cards[0]);
+    expect(page.visibleElements(".recents-item")).toHaveLength(7);
+    expect(page.visible("#library-done")).toBe(true);
+    await tap(0, cards.at(-1));
+    await tap(13, doc.querySelector("#home-folders"));
+    await tap(12, cards.at(-1));
+    await tap(14, cards[3]);
+    let opened = "";
+    win.addEventListener("lf:open-recent", event => { opened = event.detail.id; });
+    pad.buttons[1].pressed = true;
+    await waitFor(() => opened === "3");
+    pad.buttons[1].pressed = false;
+  },
+};
+
+export const LauncherSettings = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = await openHome(canvasElement, standardFixture());
+    await waitRows(page, "#home-files .home-row", 4);
+    const pad = makePad();
+    installGamepad(page, [pad]);
+    await page.waitForText("#home-controller-text", "Controller connected");
+    const press = async (index, target) => {
+      pad.buttons[index].pressed = true;
+      await waitFor(() => target.startsWith(".")
+        ? page.document.activeElement.matches(target)
+        : page.document.activeElement.id === target, { message: "focus " + target });
+      pad.buttons[index].pressed = false;
+      await new Promise(resolve => setTimeout(resolve, 80));
+    };
+    page.document.querySelector("#home-folders").focus();
+    await press(14, "home-open");
+    await press(0, ".home-row.file, .home-row.folder");
+    await waitFor(() => page.visible("#folders-view"));
+    expect(page.visible("#browse-files")).toBe(true);
+    await press(14, ".home-row.root");
+    await press(12, "browse-files");
+    await press(15, "home-add-folder");
+    await press(15, "home-remove-folder");
+    await press(1, "home-open");
+    await press(15, "home-folders");
+    await press(15, "home-controller");
+    await press(15, "home-settings");
+    await press(0, "start-muted");
+    expect(page.visible("#launcher-settings")).toBe(true);
+    expect(page.visible("#settings-done kbd")).toBe(true);
+    expect(page.text("#settings-done kbd")).toBe("B");
+    expect(page.visible(".launcher")).toBe(false);
+    await press(12, "settings-done");
+    await press(13, "start-muted");
+    await press(15, "settings-done");
+    await press(14, "start-muted");
+    const muted = page.document.querySelector("#start-muted");
+    const sharp = page.document.querySelector("#start-sharp");
+    muted.click();
+    expect(muted.getAttribute("aria-checked")).toBe("true");
+    await press(13, "start-sharp");
+    pad.buttons[0].pressed = true;
+    await waitFor(() => sharp.getAttribute("aria-checked") === "true");
+    pad.buttons[0].pressed = false;
+    await press(1, "home-settings");
+    expect(page.visible("#launcher-settings")).toBe(false);
+    page.document.defaultView.history.forward();
+    await waitFor(() => page.visible("#launcher-settings"));
+    expect(muted.getAttribute("aria-checked")).toBe("true");
+    page.document.querySelector("#settings-done").click();
+    await waitFor(() => page.visible(".launcher"));
   },
 };

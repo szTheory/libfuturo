@@ -126,12 +126,13 @@ test("only the first connected standard pad counts", () => {
   assert.equal(gamepadBits([], "a78"), 0);
 });
 
-async function playing(prepare) {
+async function playing(prepare, options = {}) {
   const page = installPage();
   prepare?.(page);
   const states = [];
   const player = createPlayer(page.canvas, {
     assetBase, files: hostFiles, onState: state => states.push(state),
+    ...options,
   });
   const bytes = new Uint8Array(64);
   bytes.set([..."ATARI7800"].map(letter => letter.charCodeAt(0)), 1);
@@ -280,6 +281,15 @@ test("a controller works beside the keyboard and lets go when unplugged (N4)", a
   page.pads = [];
   assert.equal(sent(), 0);
   assert.equal(page.listeners(), listeners, "a gamepad listener was added");
+});
+
+test("the selected controller supplies the game input instead of the first pad", async () => {
+  const { page, sent, player } = await playing(null, { selectPad: pads => [pads[1]] });
+  page.pads = [pad({ pressed: [0] }), pad({ pressed: [1] })];
+  assert.equal(sent(), B2);
+  page.pads = [page.pads[0]];
+  assert.equal(sent(), 0);
+  player.destroy();
 });
 
 test("a held controller button does not reach a suspended game", async () => {

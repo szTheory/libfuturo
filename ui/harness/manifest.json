@@ -8,6 +8,7 @@
     { "name": "page.mjs", "role": "page" },
     { "name": "recents.mjs", "role": "recents" },
     { "name": "home.mjs", "role": "home" },
+    { "name": "locale.mjs", "role": "locale" },
     { "name": "icons.mjs", "role": "icons" },
     { "name": "libfuturo-player.mjs", "role": "player" },
     { "name": "saves.mjs", "role": "saves" },

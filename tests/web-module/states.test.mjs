@@ -102,6 +102,21 @@ test("the store writes, lists newest first, reads and deletes explicitly", async
   assert.equal(await store.read(stateKey(identity, older.slot)), null);
 });
 
+test("recents use the newest state for the exact game and never guess by name", async () => {
+  const store = createIndexedDbStateStore({ indexedDB: makeIndexedDb() });
+  const older = await record({ capturedAt: "2026-12-01T00:00:00.000Z" });
+  const newer = await record({ capturedAt: "2026-12-02T00:00:00.000Z" });
+  newer.preview = "data:image/png;base64,AA==";
+  await store.write(older);
+  await store.write(newer);
+  const games = [identity, { ...identity, contentSha256: "b".repeat(64) }, { system: identity.system }];
+  assert.deepEqual(await store.recentPreviews(games), [{ preview: newer.preview }, null, null]);
+  await store.delete(stateKey(identity, newer.slot));
+  assert.deepEqual(await store.recentPreviews([identity]), [{ preview: undefined }]);
+  await store.delete(stateKey(identity, older.slot));
+  assert.deepEqual(await store.recentPreviews([identity]), [null]);
+});
+
 test("the store keeps at most five states for one game", async () => {
   const indexedDB = makeIndexedDb();
   const store = createIndexedDbStateStore({ indexedDB });

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 "use strict";
 
+const { t } = require("./locale.cjs");
+
 // Platform-correct application menu. Every packaged-visible item is explicit:
 // there is no default Electron menu, no role "viewMenu" (it brings reload,
 // DevTools and zoom accelerators), no Settings item and no Open Recent. The
@@ -34,14 +36,14 @@ function buildGameItems({ sendCommand }) {
   return [
     {
       id: SAVE_STATE_ITEM_ID,
-      label: "Save State",
+      label: t("Save State"),
       accelerator: "CmdOrCtrl+S",
       enabled: false,
       click: () => sendCommand("save-state"),
     },
     {
       id: RESTORE_STATE_ITEM_ID,
-      label: "Restore State",
+      label: t("Restore State"),
       accelerator: "Shift+CmdOrCtrl+S",
       enabled: false,
       click: () => sendCommand("restore-state"),
@@ -49,13 +51,13 @@ function buildGameItems({ sendCommand }) {
     { type: "separator" },
     {
       id: RESET_ITEM_ID,
-      label: "Reset",
+      label: t("Reset"),
       enabled: false,
       click: () => sendCommand("reset"),
     },
     {
       id: PAUSE_ITEM_ID,
-      label: "Pause",
+      label: t("Pause"),
       accelerator: "CmdOrCtrl+P",
       enabled: false,
       click: () => sendCommand("pause"),
@@ -73,7 +75,7 @@ function buildGameItems({ sendCommand }) {
 function createFullscreenItem({ win, platform = process.platform }) {
   return {
     id: FULLSCREEN_ITEM_ID,
-    label: "Full Screen",
+    label: t("Full Screen"),
     type: "checkbox",
     accelerator: platform === "darwin" ? "Control+Command+F" : "F11",
     click: () => win.setFullScreen(!win.isFullScreen()),
@@ -88,12 +90,12 @@ function createFullscreenItem({ win, platform = process.platform }) {
 function buildHelpItems({ openNotices, showUpdates = null, showShortcuts = null }) {
   const items = [];
   if (typeof showUpdates === "function") {
-    items.push({ label: "Check for Updates…", click: showUpdates });
+    items.push({ label: t("Check for Updates…"), click: showUpdates });
   }
   if (typeof showShortcuts === "function") {
-    items.push({ label: "Keyboard Shortcuts", click: showShortcuts });
+    items.push({ label: t("Keyboard Shortcuts"), click: showShortcuts });
   }
-  items.push({ label: "Licence Notices", click: openNotices });
+  items.push({ label: t("Licence Notices"), click: openNotices });
   return items;
 }
 
@@ -107,7 +109,7 @@ function buildHelpItems({ openNotices, showUpdates = null, showShortcuts = null 
 function fileSubmenu(openGame) {
   if (typeof openGame !== "function") return [{ role: "close" }];
   return [
-    { id: OPEN_GAME_ITEM_ID, label: "Open Game…", accelerator: "CmdOrCtrl+O", click: openGame },
+    { id: OPEN_GAME_ITEM_ID, label: t("Open Game…"), accelerator: "CmdOrCtrl+O", click: openGame },
     { type: "separator" },
     { role: "close" },
   ];
@@ -127,7 +129,7 @@ function buildMenuTemplate({ isPackaged, win, fullscreenItem = null, help = [], 
   }
   view.push({
     id: RELOAD_ITEM_ID,
-    label: "Reload Player",
+    label: t("Reload Player"),
     click: () => reloadPlayer(win),
   });
   if (!isPackaged) {
@@ -137,14 +139,14 @@ function buildMenuTemplate({ isPackaged, win, fullscreenItem = null, help = [], 
 
   const template = [
     ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
-    { label: "File", submenu: fileSubmenu(openGame) },
-    ...(Array.isArray(game) && game.length > 0 ? [{ label: "Game", submenu: game }] : []),
+    { label: t("File"), submenu: fileSubmenu(openGame) },
+    ...(Array.isArray(game) && game.length > 0 ? [{ label: t("Game"), submenu: game }] : []),
     { role: "editMenu" },
-    { label: "View", submenu: view },
+    { label: t("View"), submenu: view },
     { role: "windowMenu" },
   ];
   if (Array.isArray(help) && help.length > 0) {
-    template.push({ label: "Help", submenu: help });
+    template.push({ label: t("Help"), submenu: help });
   }
   return template;
 }

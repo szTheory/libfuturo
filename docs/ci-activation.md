@@ -1,56 +1,34 @@
 # GitHub Actions CI configuration
 
-## Recurring workflows
+## FuturoPlayer release checks
 
-Three separate workflows provide recurring qualification coverage:
+Electron is the active desktop client. The **native macOS GUI is paused**.
+Its AppKit player, replay, audio and PAL checks are available through manual
+dispatch of [Native validation](../.github/workflows/native.yml) for a future
+revival. They do not run on pull requests, pushes or merge groups and are
+not a FuturoPlayer release requirement.
 
-| Workflow | Stable job check name | Runner | Canonical command |
-|---|---|---|---|
-| Native validation | `macOS arm64 native checks` | `macos-15` | `./scripts/check.sh` |
-| Browser qualification | `Linux browser qualification` | `ubuntu-24.04` | `./scripts/check-browser-package.sh` |
-| Muhtari API 8 Linux qualification | `Linux API 8 qualification` | `ubuntu-24.04` | `./scripts/check-muhtari-api8.sh` |
+| Workflow | Coverage | Trigger |
+|---|---|---|
+| [Desktop payload](../.github/workflows/desktop.yml) | Electron unit tests, pinned browser payload, packaging and installed launch checks on macOS, Windows and Linux | Desktop changes on pull requests and main, or manual dispatch |
+| [Browser qualification](../.github/workflows/browser.yml) | Linux browser package and consumer checks | Pull requests, main, merge groups and manual dispatch |
+| [Muhtari API 8 Linux qualification](../.github/workflows/muhtari-api8-linux.yml) | Linux SDK and installed consumer checks | Pull requests, main, merge groups and manual dispatch |
 
-All three run on pull requests, pushes to `main`, manual dispatch, and
-merge-queue `checks_requested` events. The jobs are unconditional. The native
-job has a 50-minute timeout; the browser and API 8 jobs have 20 minutes. Each grants only `contents: read`, checks out source using
-the verified full `actions/checkout` v7.0.1 commit, and disables persisted
-checkout credentials. The native workflow retains its existing same-workflow,
-same-ref cancellation policy. The browser workflow has one job and runs the
-full no-argument package qualification route; it does not use a matrix,
-aggregator, extra cache action, or artifact upload.
+For desktop publication, use the successful Desktop payload run at the exact
+main commit. The release script checks the browser pin, build receipts and
+published downloads. The macOS Electron installer remains part of that gate.
 
-The Linux script runs the browser qualification unit tests and discovers all
-`*-contract.test.mjs` files from the committed source archive before compiling.
-It explicitly excludes `host-lifecycle.tdd.test.mjs`, which starts another
-full browser build. The canonical native script remains unchanged and checks
-its own workflow contract, including its existing event mutation controls.
-
-These are workflow definitions, not hosted-run evidence. A hosted result applies
-only to the commit it ran on, and this document claims none for the current
-source.
-
-## What GitHub enforcement is visible
-
-The workflows make the checks run, but branch protection is separate
-repository administration. The available branch-protection read path returned
-HTTP 403, so required-check configuration could not be inspected. No branch
-rule was changed, and this document does not claim either check is required
-for merging. A repository administrator would need to make that setting
-observable before required-check enforcement could be verified.
-
-GitHub documents that skipped jobs report success, including when a check is
-required. These jobs therefore have no job or step conditions, path filters,
-or success-masking settings. Their workflow triggers and commands are covered
-by dependency-free local mutation tests. That local configuration proof does
-not establish GitHub-side required-check settings or replace a hosted run.
-See [workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
-and [status checks](https://docs.github.com/en/pull-requests/reference/status-checks).
+The workflows use read-only checkout permissions and disable persisted
+credentials. The workflow contract tests verify manual-only native triggers
+and recurring browser coverage. A manual native run retains the full
+qualification suite and its existing checks. The historical native evidence
+below applies only to its recorded source.
 
 ## Historical native hosted run
 
 The prior manual activation was a bounded check of an earlier native-only
 source candidate. It is retained as historical evidence, not evidence that the
-current recurring configuration or browser route ran:
+current configuration or browser route ran:
 
 - Repository: [`szTheory/libfuturo`](https://github.com/szTheory/libfuturo);
   public visibility was verified before that run.

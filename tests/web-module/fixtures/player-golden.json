@@ -275,7 +275,7 @@
       "configurationId": "muhtari-ntsc-play",
       "apiRevision": 8,
       "behaviourRevision": 9,
-      "moduleVersion": "0.7.0"
+      "moduleVersion": "0.7.4"
     }
   },
   "export": {

@@ -80,12 +80,12 @@ test("systemFor reads the machine from the file extension", () => {
   assert.equal(systemFor("Game.bin"), "a78");
 });
 
-test("the store keeps five newest names and never lists a path", async t => {
+test("the store keeps the newest names and never lists a path", async t => {
   const dir = await tempDir(t);
   const file = path.join(dir, RECENTS_FILE_NAME);
   let clock = 0;
   const recents = createRecents({ file, now: () => ++clock });
-  for (let index = 0; index < 6; index += 1) {
+  for (let index = 0; index <= RECENTS_LIMIT; index += 1) {
     recents.record({
       path: path.join(dir, `game-${index}.nes`),
       name: `game-${index}.nes`,
@@ -97,7 +97,7 @@ test("the store keeps five newest names and never lists a path", async t => {
   assert.equal(list.length, RECENTS_LIMIT);
   assert.deepEqual(
     list.map(entry => entry.name),
-    ["game-5", "game-4", "game-3", "game-2", "game-1"],
+    Array.from({ length: RECENTS_LIMIT }, (_, index) => `game-${RECENTS_LIMIT - index}`),
   );
   for (const entry of list) {
     assert.equal(Object.prototype.hasOwnProperty.call(entry, "path"), false);

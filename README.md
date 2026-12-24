@@ -15,9 +15,9 @@ It opens `.nes`, `.a78` and headerless `.bin` files; for a `.bin` it asks whethe
 
 Open a game with File > Open Game…, by dragging the file onto the window, by double-clicking a `.nes` or `.a78` file, or from the command line.
 
-Controls: arrows move. On NES, `Z` or `Space` is A and `X` is B. On Atari 7800, `Z` or `Space` is button 1 and `X` is button 2. `Enter` is Start on NES and Reset on Atari 7800. `Right Shift` is Select, and `P` pauses. `Escape` opens the in-game menu, and a standard controller's Start button does too. `Control`+`Command`+`F` toggles full screen. A standard game controller works.
+Controls: arrows move. On NES, `Z` or `Space` is A and `X` is B. On Atari 7800, `Z` or `Space` is button 1 and `X` is button 2. `Enter` is Start on NES and Reset on Atari 7800. `Right Shift` is Select, and `P` pauses. `Escape` opens the in-game menu, as does the controller’s Home, Xbox or PS button when available. Start goes to the game. `Control`+`Command`+`F` toggles full screen. A standard game controller works.
 
-The app opens as a launcher: the folders you have added, the games inside them, and the games you played recently. Open a game and the picture takes the whole window; the rail of controls and the save line float over it and step back after a couple of seconds, returning when you move the pointer or reach for a control with the keyboard.
+The launcher shows your four most recent games. Choose **More** for the full history, **My Folders** to manage your library, or **Open a file…** to browse your games. **Show FPS** in Settings and Game settings displays the frame rate during play. Open a game and the picture takes the whole window; the rail of controls and the save line float over it and step back after a couple of seconds, returning when you move the pointer or reach for a control with the keyboard.
 
 Saves are battery-backed game saves, kept in the app's profile folder between sessions (`~/Library/Application Support/LibFuturo Desktop` on macOS). NES games also take save states: open the in-game menu with the Pause button or `Escape`, then choose Save state or Restore state. A state is stored per game and is separate from the game's own battery save; it is restored only when you choose it. Atari 7800 save states are not available yet and the menu says so.
 
@@ -29,15 +29,15 @@ This is a pre-release. What it does not do yet:
 
 ### Download and first run
 
-The current download is the [desktop-v0.2.2 pre-release](https://github.com/szTheory/libfuturo/releases/tag/desktop-v0.2.2). This is the player, not the SDK.
+The current download is the [desktop-v0.2.3 pre-release](https://github.com/szTheory/libfuturo/releases/tag/desktop-v0.2.3). This is the player, not the SDK.
 
-- **macOS, Apple silicon:** download `FuturoPlayer-0.2.2-arm64.dmg`. The build is ad-hoc signed and not notarized, so Gatekeeper refuses the first open. Try to open it once, then go to System Settings, Privacy and Security, find Security, click Open Anyway, and confirm Open.
-- **Windows, x64:** download `FuturoPlayer-0.2.2-x64.exe`. The installer is unsigned, so SmartScreen may warn. Choose More info, then Run anyway.
-- **Linux, amd64, tested on Ubuntu 24.04:** download `FuturoPlayer-0.2.2-amd64.deb`. It installs the app and its AppArmor profile.
+- **macOS, Apple silicon:** download `FuturoPlayer-0.2.3-arm64.dmg`. The build is ad-hoc signed and not notarized, so Gatekeeper refuses the first open. Try to open it once, then go to System Settings, Privacy and Security, find Security, click Open Anyway, and confirm Open.
+- **Windows, x64:** download `FuturoPlayer-0.2.3-x64.exe`. The installer is unsigned, so SmartScreen may warn. Choose More info, then Run anyway.
+- **Linux, amd64, tested on Ubuntu 24.04:** download `FuturoPlayer-0.2.3-amd64.deb`. It installs the app and its AppArmor profile.
 
 Updates are manual: download a newer desktop release and install it over this one. Signing and notarization are not in place yet.
 
-Installing 0.2.2 over `LibFuturo Desktop.app` removes the retired bundle and leaves the native `LibFuturo.app` untouched. Saves stay in `~/Library/Application Support/LibFuturo Desktop`, so they survive the rename. Re-pin FuturoPlayer in the Dock; the old icon disappears with the old bundle.
+Installing 0.2.3 over `LibFuturo Desktop.app` removes the retired bundle and leaves the native `LibFuturo.app` untouched. Saves stay in `~/Library/Application Support/LibFuturo Desktop`, so they survive the rename. Re-pin FuturoPlayer in the Dock; the old icon disappears with the old bundle.
 
 To remove it, drag the app to the Trash on macOS, uninstall it from Settings on Windows, or remove the `libfuturo-desktop` package on Linux. Problems and questions go to [Issues](https://github.com/szTheory/libfuturo/issues).
 
@@ -45,7 +45,7 @@ For the browser module, how to host it and what it does not do, see the [browser
 
 ## Build and check
 
-From the repository root, run [`./scripts/check.sh`](scripts/check.sh). It builds the selected local macOS arm64 profile and runs the required CTest suite: installed real-core sessions, package-boundary checks and failure controls. Prerequisites, output locations, required modes and evidence limits are in [developer instructions](docs/development.md).
+The native macOS GUI is paused. Its [manual checks](docs/ci-activation.md) are separate from Electron releases. For native SDK qualification, run [`./scripts/check.sh`](scripts/check.sh). It builds the selected local macOS arm64 profile and runs the required CTest suite: installed real-core sessions, package-boundary checks and failure controls. Prerequisites, output locations, required modes and evidence limits are in [developer instructions](docs/development.md).
 
 To qualify the separate browser package and host, run [`./scripts/check-browser-package.sh`](scripts/check-browser-package.sh) from a clean checkout. The prerequisites are in [developer instructions](docs/development.md); the eight-scenario inventory, report location and limits are in the [browser-host guide](docs/browser-host.md#reports-and-pass-interpretation).
 

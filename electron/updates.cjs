@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 "use strict";
 
+const { t } = require("./locale.cjs");
+
 // Manual update surface (UPD-01). There is no network request, no "up to date"
 // result and no updater package: a native message box shows both versions, says
 // updates are manual (download and replace), and offers one button that opens
@@ -47,9 +49,8 @@ function buildUpdateMessage({ appVersion, playerVersion }) {
   const player = playerVersion ?? "unknown";
   return {
     message: `FuturoPlayer ${appVersion}`,
-    detail: `Bundled browser player ${player}\n\n` +
-      "Updates are manual: download the new version and replace the app. " +
-      "There is no automatic update check.",
+    detail: `${t("Bundled browser player")} ${player}\n\n` +
+      t("Updates are manual: download the new version and replace the app. There is no automatic update check."),
   };
 }
 
@@ -70,9 +71,9 @@ async function showUpdateDialog({
   try {
     ({ response } = await dialog.showMessageBox(win, {
       type: "info",
-      title: "Check for Updates",
+      title: t("Check for Updates"),
       ...buildUpdateMessage({ appVersion, playerVersion }),
-      buttons: ["Open Releases Page", "Close"],
+      buttons: [t("Open Releases Page"), t("Close")],
       defaultId: 0,
       cancelId: 1,
     }));

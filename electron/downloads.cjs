@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 "use strict";
 
+const { t } = require("./locale.cjs");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const { randomUUID } = require("node:crypto");
+
 // Native save export (WIN-09). The page's own export builds a blob and clicks an
 // <a download>; the shell only chooses the destination. The handler validates
 // the window and the initiator origin, asks a synchronous native save dialog,
@@ -40,9 +45,9 @@ function sanitizeDefaultName(value) {
  */
 function defaultChooseSavePath({ dialog, win, item }) {
   const filePath = dialog.showSaveDialogSync(win, {
-    title: "Export save",
+    title: t("Export save"),
     defaultPath: sanitizeDefaultName(item.getFilename()),
-    filters: [{ name: "Save files", extensions: ["sav"] }],
+    filters: [{ name: t("Save files"), extensions: ["sav"] }],
   }) || null;
   return filePath;
 }
@@ -91,7 +96,34 @@ function attachDownloads(
   return () => ses.removeListener("will-download", handler);
 }
 
+// A screenshot is a game frame. The renderer supplies bytes only, and the
+// shell owns the destination and name. Keep this separate from save exports.
+async function saveScreenshot(pictures, png) {
+  if (!(png instanceof Uint8Array) || png.byteLength < 24 || png.byteLength > 16 * 1024 * 1024) return false;
+  const bytes = Buffer.from(png);
+  if (bytes.toString("hex", 0, 8) !== "89504e470d0a1a0a" || bytes.toString("ascii", 12, 16) !== "IHDR") return false;
+  const width = bytes.readUInt32BE(16);
+  const height = bytes.readUInt32BE(20);
+  if (!width || !height || width * height > 16_777_216) return false;
+  const directory = path.join(pictures, "FuturoPlayer");
+  const stamp = new Date().toISOString().replaceAll(":", "-").replace("T", " ").slice(0, 23);
+  const name = `FuturoPlayer ${stamp} ${randomUUID().slice(0, 8)}.png`;
+  await fs.mkdir(directory, { recursive: true });
+  const target = path.join(directory, name);
+  const file = await fs.open(target, "wx", 0o600);
+  try {
+    await file.writeFile(bytes);
+    await file.close();
+    return true;
+  } catch {
+    await file.close().catch(() => {});
+    await fs.unlink(target).catch(() => {});
+    return false;
+  }
+}
+
 module.exports = {
+  saveScreenshot,
   APP_ORIGIN,
   DEFAULT_NAME,
   sanitizeDefaultName,

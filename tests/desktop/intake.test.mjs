@@ -454,9 +454,14 @@ test("createIntake queues an open during a reload and delivers it on the next re
   intake.markReady();
   assert.equal(intake.isReady(), true);
 
-  // A reload tears down the page and its preload; readiness must reset so a
-  // file arriving in the gap is queued, not sent to a page that is not ready.
-  intake.reset();
+  // Controllers and Settings use same-document navigation. Their Back action
+  // must leave the current preload ready to receive a game.
+  intake.resetOnNavigation({ isMainFrame: true, isSameDocument: true });
+  assert.equal(intake.isReady(), true);
+  intake.resetOnNavigation({ isMainFrame: false, isSameDocument: false });
+  assert.equal(intake.isReady(), true);
+  // A reload tears down the page and its preload; queue the next file.
+  intake.resetOnNavigation({ isMainFrame: true, isSameDocument: false });
   assert.equal(intake.isReady(), false);
   const result = await intake.openPath(file);
   assert.equal(result.ok, true);

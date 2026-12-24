@@ -24,6 +24,7 @@ const ASSETS = [
   ["page.mjs", "page"],
   ["recents.mjs", "recents"],
   ["home.mjs", "home"],
+  ["locale.mjs", "locale"],
   ["icons.mjs", "icons"],
   ["libfuturo-player.mjs", "player"],
   ["saves.mjs", "saves"],

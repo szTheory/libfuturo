@@ -4,7 +4,9 @@
 // file's name or path. boot.mjs imports this module and calls start() with the
 // player module, the save-size check and the manifest names, so nothing is
 // imported statically.
-export function start({ createPlayer, createRecents, createStateStore, createHome, stateRules, importSizeMatches, files, icons = null }) {
+export function start({ createPlayer, createRecents, createStateStore, createHome, stateRules, importSizeMatches, files, icons = null, locale, systems }) {
+const { t, localize } = locale;
+localize(document);
 const find = selector => document.querySelector(selector);
 const input = find("#file");
 const status = find("#status");
@@ -12,6 +14,28 @@ const launcher = find(".launcher");
 const stage = find(".stage");
 const rail = find(".rail");
 const screenBox = find(".screen");
+const fps = find("#fps");
+const fpsSwitches = [find("#start-fps"), find("#game-fps")];
+let showFps = false;
+let frameCount = 0;
+let sampleStart = 0;
+function updateFps() {
+  fps.hidden = !showFps || latest.state !== "playing";
+  frameCount = 0;
+  sampleStart = performance.now();
+  fps.textContent = "";
+}
+function countFrame() {
+  if (!showFps) return;
+  frameCount += 1;
+  const now = performance.now();
+  const elapsed = now - sampleStart;
+  if (elapsed < 1000) return;
+  const text = Math.round(frameCount * 1000 / elapsed) + " FPS";
+  if (fps.textContent !== text) fps.textContent = text;
+  sampleStart = now;
+  frameCount = 0;
+}
 const refusal = find("#refusal");
 const refusalText = find("#refusal-text");
 const refusalChoose = find("#refusal-choose");
@@ -20,6 +44,7 @@ const gameLabel = find("#game-label");
 const railMeta = find("#rail-meta");
 const recentsBox = find("#recents");
 const recentsList = find("#recents-list");
+const moreGames = find("#recents-more");
 const recentsNote = find("#recents-note");
 const homeRecentsEmpty = find("#home-recents-empty");
 const saveLine = find("#save");
@@ -102,8 +127,13 @@ const menuRestoreState = find("#menu-restore-state");
 const stateList = find("#state-list");
 const stateNote = find("#state-note");
 const menuLauncher = find("#menu-launcher");
+const quitBack = find("#menu-quit-back");
+const quitConfirm = find("#menu-quit-confirm");
+const quitWarning = find("#menu-quit-warning");
+let quitting = false;
 const menuViews = {
   tiles: find("#menu-view-tiles"),
+  quit: find("#menu-view-quit"),
   settings: find("#menu-view-settings"),
   controls: find("#menu-view-controls"),
 };
@@ -135,10 +165,10 @@ const buttons = {
 // The page names the system in the rail, not the title. The title is the
 // product (WR-06): a refused cartridge names neither system.
 const TITLE = "FuturoPlayer";
-const NEUTRAL_SCREEN_LABEL = "Game screen";
+const NEUTRAL_SCREEN_LABEL = t("Game screen");
 const SCREEN_LABELS = {
-  a78: "Atari 7800 game screen",
-  nes: "NES game screen",
+  a78: t("Atari 7800 game screen"),
+  nes: t("NES game screen"),
 };
 // The 1x picture each system can need in CSS pixels: the wider of its TV shape
 // and Sharp pixels. The box never forces the page wider than the viewport.
@@ -150,30 +180,30 @@ const SCREEN_MINIMUM = {
   nes: { width: 293, height: 240 }, // 293 TV shape; sharp is 256 wide
 };
 const HELP = {
-  a78: "Arrows move. Z or Space: button 1. X: button 2. Enter: Reset. Right Shift: Select. P: Pause. M: Mute. Esc: Menu. A standard game controller also works.",
-  nes: "Arrows move. Z or Space: A. X: B. Enter: Start. Right Shift: Select. P: Pause. M: Mute. Esc: Menu. A standard game controller also works.",
+  a78: t("Arrows move. Z or Space: button 1. X: button 2. Enter: Reset. Right Shift: Select. P: Pause. M: Mute. Esc: Menu."),
+  nes: t("Arrows move. Z or Space: A. X: B. Enter: Start. Right Shift: Select. P: Pause. M: Mute. Esc: Menu."),
 };
 // The module reports a save state and notice; the page owns the wording.
 const SAVE_STATE_COPY = {
-  refused: "This save is damaged or incompatible. Saving is off; you can delete it or keep playing.",
-  busy: "Saves are off in this tab because another tab is playing this game.",
-  unavailable: "Saves aren't available in this browser. You can keep playing.",
-  conflict: "Another tab changed this save. Saving is off in this tab; reload to continue.",
-  restored: "Restored your saved game.",
-  deleted: "Stored save deleted. Saving is off for this game.",
+  refused: t("This save is damaged or incompatible. Saving is off; you can delete it or keep playing."),
+  busy: t("Saves are off in this tab because another tab is playing this game."),
+  unavailable: t("Saves aren't available in this browser. You can keep playing."),
+  conflict: t("Another tab changed this save. Saving is off in this tab; reload to continue."),
+  restored: t("Restored your saved game."),
+  deleted: t("Stored save deleted. Saving is off for this game."),
 };
 const STORED_SAVE_STATES = new Set(["restored", "refused", "conflict"]);
 // A save state is explicit and per game. A restore that cannot match the live
 // game, build or profile is refused with its own reason; the menu stays open and
 // the machine is untouched.
 const STATE_REFUSAL_COPY = {
-  game: "Saved for a different game.",
-  build: "Saved by a different build.",
-  profile: "Saved with a different game setting.",
-  extent: "Saved by a different build.",
-  payload: "This state is damaged.",
-  digest: "This state is damaged.",
-  unavailable: "Save states aren't available in this browser.",
+  game: t("Saved for a different game."),
+  build: t("Saved by a different build."),
+  profile: t("Saved with a different game setting."),
+  extent: t("Saved by a different build."),
+  payload: t("This state is damaged."),
+  digest: t("This state is damaged."),
+  unavailable: t("Save states aren't available in this browser."),
 };
 const PULSE_MS = 120; // an assistive-technology activation has no hold
 const BEZEL = 12; // the frame's 6 px padding on each side; no border when loaded
@@ -193,12 +223,114 @@ let previousState = "idle";
 // browser entry does not, so the click behaviour follows the entry shape.
 let recentsStore = null;
 let recentsItems = [];
+let focusRecentOnReturn = false;
 let recentsSource = "browser";
 let recordPending = Promise.resolve();
 let pendingRecord = false;
 // Controller state is quiet: one line in the rail and one in the menu. The
 // keyboard and assistive-technology paths stay complete either way.
 let controllerConnected = false;
+let switchPad = false;
+let controllerName = "Controller";
+let nativePad = null;
+let playerDevice = null;
+const family = pad => {
+  const id = pad?.id ?? "";
+  if (/Nintendo|Switch Pro|057e/i.test(id)) return "Switch Pro Controller";
+  if (/Xbox|XInput|045e/i.test(id)) return "Xbox controller";
+  if (/DualSense|0ce6/i.test(id)) return "DualSense";
+  if (/DualShock|Wireless Controller|054c/i.test(id)) return "DualShock";
+  return "Controller";
+};
+const deviceKey = pad => pad === nativePad ? "mac" : String(pad.index ?? 0);
+// The web core takes one input mask. Use the same device for launcher,
+// menus and gameplay, including when the desktop supplies a native pad.
+function connectedPads(pads) {
+  const connected = Array.from(pads).filter(pad => pad && pad.connected !== false);
+  if (!nativePad) return connected;
+  return [nativePad, ...connected.filter(pad => family(pad) !== family(nativePad))];
+}
+function playerPad(pads) {
+  const usable = pads.filter(pad => pad.mapping === "standard");
+  return usable.find(pad => deviceKey(pad) === playerDevice) ?? usable[0] ?? null;
+}
+
+let currentPads = [];
+const guideDiagram = find(".controller-diagram").cloneNode(true);
+guideDiagram.setAttribute("aria-hidden", "true");
+guideDiagram.removeAttribute("aria-label");
+// The two SVGs need independent gradient, pattern and shape identifiers.
+for (const element of guideDiagram.querySelectorAll("[id]")) element.id = "guide-" + element.id;
+for (const element of guideDiagram.querySelectorAll("[href], [fill]")) {
+  for (const attr of ["href", "fill"]) {
+    const value = element.getAttribute(attr);
+    if (value?.includes("#pad-")) element.setAttribute(attr, value.replace("#pad-", "#guide-pad-"));
+  }
+}
+find("#game-controls-diagram").append(guideDiagram);
+const inputLabels = pad => {
+  const name = family(pad);
+  if (name === "Switch Pro Controller") return ["B", "A", "Y", "X", "L", "R", "ZL", "ZR", "−", "+"];
+  if (name === "DualShock" || name === "DualSense") {
+    return [t("Cross"), t("Circle"), t("Square"), "Triangle", "L1", "R1", "L2", "R2", t("Share"), "Options"];
+  }
+  return ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", t("Back"), "Start"];
+};
+function renderGameControls() {
+  const pad = playerPad(currentPads);
+  const name = family(pad);
+  const labels = inputLabels(pad);
+  const switchPro = name === "Switch Pro Controller";
+  const mapping = systems[systemName].pad;
+  const title = fileName.replace(/\.(nes|a78|bin)$/i, "").replace(/(?:\s*\([^()]*\))+$/, "").trim();
+  const asteroids = systemName === "a78" && /^asteroids$/i.test(title);
+  const lolo = systemName === "nes" && /^adventures of lolo$/i.test(title);
+  const guide = find("#game-controls-map");
+  find("#game-controls-title").textContent = asteroids ? "Asteroids" : lolo ? "Adventures of Lolo" : systemLabel();
+  guideDiagram.classList.toggle("switch-pro", switchPro);
+  guideDiagram.setAttribute("viewBox", switchPro ? "0 0 640 440" : "0 0 640 400");
+  for (const button of guideDiagram.querySelectorAll("[data-pad]")) {
+    const index = Number(button.dataset.pad);
+    const label = button.querySelector("text");
+    if (label && labels[index]) label.textContent = labels[index];
+    if (index === 16) label.textContent = homeButtonLabel(name);
+    if (index === 17) button.toggleAttribute("hidden", !switchPro);
+    const gameInput = Object.hasOwn(mapping, index) && !(lolo && mapping[index] === "b");
+    button.toggleAttribute("data-mapped", gameInput || index === 10 || index === 16);
+  }
+  guide.replaceChildren();
+  function add(keys, action) {
+    const term = document.createElement("dt");
+    for (const key of keys) {
+      const badge = document.createElement("kbd");
+      badge.textContent = key;
+      term.append(badge);
+    }
+    const description = document.createElement("dd");
+    description.textContent = action;
+    guide.append(term, description);
+  }
+  if (asteroids) {
+    add(["←", "→"], t("Rotate"));
+    add(["↑"], t("Thrust"));
+    add(["↓"], t("Hyperspace"));
+    add([labels[0], labels[1]], t("Fire"));
+  } else {
+    add(["↑", "↓", "←", "→"], t("Move"));
+    const actions = {
+      a: lolo ? t("Magic shot or power") : systemName === "nes" ? "A" : t("Button 1"),
+      b: systemName === "nes" ? "B" : t("Button 2"),
+    };
+    for (const index of [0, 1]) {
+      if (lolo && mapping[index] === "b") continue;
+      add([labels[index]], actions[mapping[index]]);
+    }
+  }
+  add([labels[8]], lolo ? t("Give up") : "Select");
+  add([labels[9]], systemName === "nes" ? "Start" : t("Reset"));
+  add([homeButtonLabel(name)], t("Open or close the menu"));
+}
+
 // Save states: the store is optional (a browser without IndexedDB keeps the
 // menu honest), the identity comes from the last successful load, and the list
 // is rebuilt only when it changes so a status line never steals focus.
@@ -214,6 +346,7 @@ const home = typeof createHome === "function"
   ? createHome({
     onOpenFile: file => { void openChosenFile(file); },
     icon: icons?.icon ?? null,
+    t,
     systems: Object.keys(files ?? {}).filter(key => files[key]?.module),
   })
   : null;
@@ -223,7 +356,7 @@ const isLoaded = () => latest.state === "playing" || latest.state === "paused"
 
 // The machine's label and its own mark, shared by the rail, the recents rows
 // and the host contract.
-const systemLabelOf = system => (system === "nes" ? "NES" : system === "a78" ? "Atari 7800" : "Game");
+const systemLabelOf = system => (system === "nes" ? "NES" : system === "a78" ? "Atari 7800" : t("Game"));
 const systemGlyph = system => (system === "nes" ? "system-nes" : system === "a78" ? "system-a78" : "cartridge");
 
 // Once a game runs, the picture is the page: the rail and the deck float over
@@ -248,25 +381,25 @@ function showChrome({ hold = false } = {}) {
 const holdChrome = () => showChrome({ hold: true });
 
 function message({ state, code, detail, audioBlocked, system }) {
-  if (state === "loading") return "Loading game...";
+  if (state === "loading") return t("Loading game...");
   if (state === "playing") {
-    if (audioBlocked) return "Playing without sound. Select Turn on sound.";
+    if (audioBlocked) return t("Playing without sound. Select Turn on sound.");
     return (system ?? systemName) === "nes"
-      ? "Playing your NES game."
-      : "Playing your Atari 7800 game.";
+      ? t("Playing your NES game.")
+      : t("Playing your Atari 7800 game.");
   }
-  if (state === "paused") return "Paused. Select Resume to continue.";
-  if (state === "suspended") return "Paused while you are away.";
+  if (state === "paused") return t("Paused. Select Resume to continue.");
+  if (state === "suspended") return t("Paused while you are away.");
   // The idle launcher says nothing: the file action is right there.
   if (state !== "error") return "";
   if (code === "unsupported") {
-    return `This cartridge is not supported: ${detail}. Choose another .nes, .a78 or .bin file.`;
+    return t`This cartridge is not supported: ${t(detail)}. Choose another .nes, .a78 or .bin file.`;
   }
-  if (detail === "startup") return "The player could not start. Reload the page.";
+  if (detail === "startup") return t("The player could not start. Reload the page.");
   if (detail === "stopped") {
-    return "The game stopped unexpectedly. Choose a file to start again.";
+    return t("The game stopped unexpectedly. Choose a file to start again.");
   }
-  return "This file is not a game that can be loaded. Choose another .nes, .a78 or .bin file.";
+  return t("This file is not a game that can be loaded. Choose another .nes, .a78 or .bin file.");
 }
 
 // A game-load failure is announced on the status line and shown where the
@@ -287,7 +420,7 @@ function showSaveError(text) {
 
 function showReloading() {
   reloading = true;
-  status.textContent = "Reloading game...";
+  status.textContent = t("Reloading game...");
   status.setAttribute("role", "status");
   status.classList.remove("error");
 }
@@ -295,7 +428,7 @@ function showReloading() {
 function noneCopy(update) {
   // The player does not need to know which chip is missing, only that their
   // progress will not be kept.
-  return "This game doesn't save your progress.";
+  return t("This game doesn't save your progress.");
 }
 
 function saveText(update) {
@@ -306,10 +439,10 @@ function saveText(update) {
       SAVE_STATE_COPY[update.saveState]) {
     return SAVE_STATE_COPY[update.saveState];
   }
-  if (update.saveStatus === "saving") return "Saving...";
-  if (update.saveNotice) return update.saveNotice;
-  if (update.saveStatus === "saved") return "Saved";
-  if (update.saveStatus === "error") return "Couldn't save";
+  if (update.saveStatus === "saving") return t("Saving...");
+  if (update.saveNotice) return t(update.saveNotice);
+  if (update.saveStatus === "saved") return t("Saved");
+  if (update.saveStatus === "error") return t("Couldn't save");
   if (update.saveState === "restored") return SAVE_STATE_COPY.restored;
   return "";
 }
@@ -328,7 +461,7 @@ function systemLabel() {
 }
 
 function controllerLabel() {
-  return controllerConnected ? "Controller" : "No controller";
+  return controllerConnected ? t(controllerName) : t("No controller");
 }
 
 // The rail meta stays quiet: the region and SaveKey for a 7800 game, then the
@@ -339,7 +472,7 @@ function railMetaParts(update) {
     parts.push(regionName === "pal" ? "PAL" : "NTSC");
     const on = update.saveKey === "declared" || update.saveKey === "attached"
       || update.saveDevice === "hsc";
-    parts.push(`SaveKey ${on ? "on" : "off"}`);
+    parts.push(on ? t("SaveKey on") : t("SaveKey off"));
   }
   parts.push(controllerLabel());
   return parts;
@@ -359,10 +492,18 @@ function updateRailMeta(update) {
   }));
 }
 
+function homeButtonLabel(name) {
+  if (name === "Xbox controller") return "Xbox";
+  if (name === "DualShock" || name === "DualSense") return "PS";
+  return "Home";
+}
+
 function updateMenuController() {
-  const text = controllerConnected
-    ? "Controller connected. Start opens this menu."
-    : "No controller connected.";
+  const text = switchPad
+    ? t("A Select · B Back · Home Menu")
+    : controllerConnected
+      ? t`${t(controllerName)} connected. ${homeButtonLabel(controllerName)} opens this menu.`
+    : t("No controller connected.");
   if (menuController.textContent !== text) menuController.textContent = text;
 }
 
@@ -371,7 +512,7 @@ function updateMenuController() {
 const isShellRecents = () => recentsSource === "shell";
 const shellPresent = () => document.documentElement.dataset.shell === "desktop";
 const recentName = item =>
-  (typeof item?.name === "string" && item.name ? item.name : "Untitled game");
+  (typeof item?.name === "string" && item.name ? item.name : t("Untitled game"));
 
 // The launcher shows the names; a loaded page clears the row so a long display
 // name never sits in the loaded document. A browser entry reopens the picker
@@ -380,51 +521,91 @@ const recentName = item =>
 function renderRecents() {
   const visible = document.body.dataset.mode === "launcher" && recentsItems.length > 0;
   recentsBox.hidden = !visible;
-  // The home rail names the empty case once; a loaded page hides the rail.
+  // Keep the empty state out of the loaded game.
   if (homeRecentsEmpty) {
     homeRecentsEmpty.hidden = visible || document.body.dataset.mode !== "launcher";
   }
   if (!visible) {
-    recentsList.replaceChildren();
+    focusRecentOnReturn = false;
+    recentsList.replaceChildren(moreGames);
     recentsNote.hidden = true;
     recentsNote.textContent = "";
     return;
   }
-  recentsList.replaceChildren();
+  const focused = document.activeElement;
+  const restoreFocus = recentsList.contains(focused);
+  const oldIndex = Array.from(recentsList.children).indexOf(focused?.parentElement);
+  recentsList.replaceChildren(moreGames);
+  const rows = [];
   for (const item of recentsItems) {
     const row = document.createElement("li");
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "button compact recents-item";
-    // A recent is a row like any other: a system tile, the name, and the
-    // machine at the right. The tile is the system's own mark, so a recent is
-    // recognisable before its name is read; a capture could fill it later.
+    button.className = "button recents-item";
     const thumb = document.createElement("span");
     thumb.className = "recents-thumb";
     const mark = glyph(systemGlyph(item.system));
     if (mark) thumb.append(mark);
     const name = document.createElement("span");
     name.className = "recents-name";
-    name.textContent = recentName(item);
+    name.textContent = recentName(item).replace(/(?:\s*\([^()]*\))+$/, "").trim() || recentName(item);
+    button.title = recentName(item);
     const meta = document.createElement("span");
     meta.className = "recents-meta";
     meta.textContent = systemLabelOf(item.system);
     button.append(thumb, name, meta);
     if (item.id) {
-      button.setAttribute("aria-label", `Play ${recentName(item)}`);
+      button.setAttribute("aria-label", t`Play ${recentName(item)}`);
       button.addEventListener("click", () => {
         window.dispatchEvent(new CustomEvent("lf:open-recent", { detail: { id: item.id } }));
       });
     } else {
-      button.setAttribute("aria-label", `Choose ${recentName(item)} again`);
+      button.setAttribute("aria-label", t`Choose ${recentName(item)} again`);
       button.addEventListener("click", () => input.click());
     }
     row.append(button);
-    recentsList.append(row);
+    moreGames.before(row);
+    rows.push({ thumb, meta, button });
+  }
+  if (restoreFocus) (rows[oldIndex]?.button ?? moreGames.querySelector("button")).focus();
+  if (focusRecentOnReturn) {
+    focusRecentOnReturn = false;
+    if (!find("#recent-games").hidden && !stage.hidden && document.activeElement === find("#home-folders")) {
+      rows[0].button.focus();
+    }
+  }
+  if (recentsItems.some(item => item.contentSha256 || item.artwork)) {
+    const items = recentsItems;
+    void Promise.all([
+      stateStore?.recentPreviews(items).catch(() => []) ?? [],
+      recentsStore?.previews().catch(() => new Map()) ?? new Map(),
+    ]).then(([previews, screenshots]) => {
+      items.forEach((item, index) => {
+        const state = previews[index];
+        const { thumb, meta, button } = rows[index];
+        if (!button.isConnected) return;
+        if (state) {
+          const badge = document.createElement("span");
+          badge.textContent = t("Save state");
+          meta.append(badge);
+          button.setAttribute("aria-label", button.getAttribute("aria-label") + t(", save state available"));
+        }
+        const sources = [item.artwork, screenshots.get(item.contentSha256), state?.preview]
+          .filter(source => typeof source === "string" && source.length <= 512 * 1024 &&
+            /^data:image\/(?:png|jpeg|webp);base64,/.test(source));
+        if (!sources.length) return;
+        const image = document.createElement("img");
+        image.className = "recents-preview";
+        image.alt = "";
+        image.onload = () => { if (thumb.isConnected) thumb.replaceWith(image); };
+        image.onerror = () => { if (sources.length) image.src = sources.shift(); };
+        image.src = sources.shift();
+      });
+    }).catch(() => { /* Recents still work when state storage is unavailable. */ });
   }
   const note = isShellRecents()
     ? ""
-    : "In the browser, choose the file again to play a recent game.";
+    : t("In the browser, choose the file again to play a recent game.");
   recentsNote.hidden = !note;
   recentsNote.textContent = note;
 }
@@ -455,8 +636,8 @@ function receiveRecents(list) {
 
 function showRecentsStatus(reason) {
   status.textContent = reason === "changed"
-    ? "That game file has changed. Choose it again."
-    : "That game file has moved or is missing. Choose it again.";
+    ? t("That game file has changed. Choose it again.")
+    : t("That game file has moved or is missing. Choose it again.");
   status.setAttribute("role", "alert");
   status.classList.add("error");
 }
@@ -464,7 +645,7 @@ function showRecentsStatus(reason) {
 // The browser store is a convenience; the desktop shell records its own list.
 function recordRecent() {
   if (isShellRecents() || shellPresent() || !recentsStore) return;
-  recordPending = recentsStore.record({ fileName, system: systemName }).catch(() => null);
+  recordPending = recentsStore.record({ fileName, system: systemName, contentSha256: stateIdentity?.contentSha256 }).catch(() => null);
 }
 
 // History is rebuilt only when its revisions change, so a status update does
@@ -490,7 +671,7 @@ function renderHistory() {
   historyKey = key;
   history.replaceChildren();
   const title = document.createElement("h2");
-  title.textContent = "Restore earlier save";
+  title.textContent = t("Restore earlier save");
   history.append(title);
   const list = document.createElement("ul");
   for (const entry of entries) {
@@ -499,7 +680,7 @@ function renderHistory() {
     button.type = "button";
     button.className = "button";
     button.dataset.revision = entry.revision;
-    button.textContent = `Save from ${new Date(entry.committedAt).toLocaleString()}`;
+    button.textContent = t`Save from ${new Date(entry.committedAt).toLocaleString()}`;
     button.addEventListener("click", () => askRestore(entry, button));
     item.append(button);
     list.append(item);
@@ -511,7 +692,7 @@ function renderHistory() {
 
 function stateTime(record) {
   const when = record?.capturedAt ? new Date(record.capturedAt) : null;
-  return when && !Number.isNaN(when.getTime()) ? when.toLocaleString() : "an earlier time";
+  return when && !Number.isNaN(when.getTime()) ? when.toLocaleString() : t("an earlier time");
 }
 
 function showStateNote(text, error = false) {
@@ -541,7 +722,7 @@ function renderStateList() {
   if (!stateItems.length) {
     const empty = document.createElement("p");
     empty.className = "state-empty";
-    empty.textContent = "No save states yet. Save state captures this moment.";
+    empty.textContent = t("No save states yet. Save state captures this moment.");
     stateList.append(empty);
     return;
   }
@@ -561,8 +742,8 @@ function renderStateList() {
     // The quit state is one reserved slot, overwritten each time, and it says
     // where it came from.
     const label = record.slot === "auto"
-      ? "Restore state from when you quit"
-      : `Restore state from ${stateTime(record)}`;
+      ? t("Restore state from when you quit")
+      : t`Restore state from ${stateTime(record)}`;
     restore.textContent = label;
     const bookmark = glyph("bookmark");
     if (bookmark) restore.prepend(bookmark);
@@ -577,12 +758,12 @@ function renderStateList() {
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "button compact state-delete";
-    remove.textContent = "Delete";
+    remove.textContent = t("Delete");
     const bin = glyph("trash");
     if (bin) remove.prepend(bin);
     remove.setAttribute("aria-label", record.slot === "auto"
-      ? "Delete the state from when you quit"
-      : `Delete state from ${stateTime(record)}`);
+      ? t("Delete the state from when you quit")
+      : t`Delete state from ${stateTime(record)}`);
     remove.addEventListener("click", () => { void deleteStateNow(record); });
     item.append(restore, remove);
     list.append(item);
@@ -604,11 +785,50 @@ async function loadStateItems() {
   renderStateList();
 }
 
+let screenshotTimer;
+let screenshotPending = false;
+async function saveGameScreenshot() {
+  if (screenshotPending || typeof window.lfSaveScreenshot !== "function") return;
+  screenshotPending = true;
+  let saved = false;
+  try {
+    const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    if (png) saved = await window.lfSaveScreenshot(new Uint8Array(await png.arrayBuffer()));
+  } catch {
+    saved = false;
+  } finally {
+    screenshotPending = false;
+  }
+  if (!isLoaded()) return;
+  const notice = find("#screenshot-status");
+  notice.textContent = saved ? t("Screenshot saved in Pictures/FuturoPlayer") : t("Couldn’t save screenshot");
+  notice.classList.toggle("error", !saved);
+  notice.hidden = false;
+  clearTimeout(screenshotTimer);
+  screenshotTimer = setTimeout(() => { notice.hidden = true; }, saved ? 2200 : 4000);
+}
+
+function capturePreview() {
+  if (!canvas.width || !canvas.height) return null;
+  try {
+    const image = document.createElement("canvas");
+    image.width = 128;
+    image.height = 96;
+    const context = image.getContext("2d");
+    context.imageSmoothingEnabled = false;
+    context.drawImage(canvas, 0, 0, image.width, image.height);
+    return image.toDataURL("image/png");
+  } catch {
+    return null;
+  }
+}
+
 async function saveStateNow() {
   if (!player || !stateStore || !stateIdentity) {
     showStateNote(STATE_REFUSAL_COPY.unavailable, true);
     return;
   }
+  const preview = capturePreview();
   let captured;
   try {
     captured = await player.captureState();
@@ -617,8 +837,8 @@ async function saveStateNow() {
   }
   if (!captured?.ok || !(captured.bytes instanceof Uint8Array)) {
     showStateNote(captured?.code === "unsupported"
-      ? "Save states aren't available for this game."
-      : "The state could not be captured. You can keep playing.", true);
+      ? t("This emulator core doesn't support save states.")
+      : t("The state could not be captured. You can keep playing."), true);
     return;
   }
   const rules = stateRules;
@@ -628,14 +848,15 @@ async function saveStateNow() {
   }
   try {
     const record = await rules.createStateRecord({ identity: stateIdentity, bytes: captured.bytes });
+    if (preview) record.preview = preview;
     await stateStore.write(record);
     stateListOpen = true;
-    showStateNote(`State saved at ${stateTime(record)}.`);
+    showStateNote(t`State saved at ${stateTime(record)}.`);
     await loadStateItems();
   } catch (error) {
     showStateNote(error?.code === "limit"
-      ? "This state is too large to store."
-      : "The state could not be saved in this browser.", true);
+      ? t("This state is too large to store.")
+      : t("The state could not be saved in this browser."), true);
   }
 }
 
@@ -659,7 +880,7 @@ async function restoreStateNow(record, opener) {
     restored = { ok: false, code: "failed" };
   }
   if (!restored?.ok) {
-    showStateNote("The state could not be restored. You can keep playing.", true);
+    showStateNote(t("The state could not be restored. You can keep playing."), true);
     opener?.focus();
     return;
   }
@@ -673,10 +894,10 @@ async function deleteStateNow(record) {
   try {
     await stateStore.delete(stateRules.stateKey(stateIdentity, record.slot));
   } catch {
-    showStateNote("The state could not be deleted.", true);
+    showStateNote(t("The state could not be deleted."), true);
     return;
   }
-  showStateNote("State deleted.");
+  showStateNote(t("State deleted."));
   await loadStateItems();
 }
 
@@ -696,7 +917,7 @@ function showPending(text, label, run, {
   cancel.type = "button";
   cancel.className = "button";
   cancel.dataset.action = "cancel";
-  cancel.textContent = "Cancel";
+  cancel.textContent = t("Cancel");
   const focus = target => { try { target?.focus(); } catch { canvas.focus(); } };
   confirm.addEventListener("click", async () => {
     confirm.disabled = true;
@@ -727,7 +948,7 @@ function showPending(text, label, run, {
 function showRegionPrompt(file) {
   pending.replaceChildren();
   const copy = document.createElement("p");
-  copy.textContent = "This game file has no region header. Choose the region it was made for. A wrong region runs at the wrong speed and can corrupt saved progress.";
+  copy.textContent = t("This game file has no region header. Choose the region it was made for. A wrong region runs at the wrong speed and can corrupt saved progress.");
   const choice = (value, label) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -747,7 +968,7 @@ function showRegionPrompt(file) {
   cancel.type = "button";
   cancel.className = "button";
   cancel.dataset.action = "cancel";
-  cancel.textContent = "Cancel";
+  cancel.textContent = t("Cancel");
   cancel.addEventListener("click", () => {
     pending.hidden = true;
     pending.replaceChildren();
@@ -761,15 +982,15 @@ function showRegionPrompt(file) {
 function askRestore(entry, opener) {
   const when = new Date(entry.committedAt).toLocaleString();
   showPending(
-    `Restore the save from ${when}? Your current save is backed up first.`,
-    "Restore",
+    t`Restore the save from ${when}? Your current save is backed up first.`,
+    t("Restore"),
     async () => {
       try {
         await player.restore(entry.revision);
         historyKey = null;
         renderHistory();
       } catch {
-        showSaveError("The save could not be restored.");
+        showSaveError(t("The save could not be restored."));
       }
     },
     { confirmFocus: canvas, cancelFocus: opener },
@@ -778,18 +999,18 @@ function askRestore(entry, opener) {
 
 function askImport(bytes) {
   showPending(
-    `Import this save for your ${systemLabel()} game? Your current save is backed up first.`,
-    "Import",
+    t`Import this save for your ${systemLabel()} game? Your current save is backed up first.`,
+    t("Import"),
     async () => {
       try {
         const result = await player.applyImport(bytes);
-        if (result?.unchanged) showSaveError("That is already your saved game.");
+        if (result?.unchanged) showSaveError(t("That is already your saved game."));
         else {
           historyKey = null;
           renderHistory();
         }
       } catch {
-        showSaveError("The save could not be imported.");
+        showSaveError(t("The save could not be imported."));
       }
     },
     { confirmFocus: canvas, cancelFocus: importButton },
@@ -798,8 +1019,8 @@ function askImport(bytes) {
 
 function askDelete() {
   showPending(
-    `Delete the stored save for this ${systemLabel()} game? This cannot be undone.`,
-    "Delete",
+    t`Delete the stored save for this ${systemLabel()} game? This cannot be undone.`,
+    t("Delete"),
     async () => {
       try {
         const result = await player.deleteSave();
@@ -807,10 +1028,10 @@ function askDelete() {
         renderHistory();
         // deleteSave() emits the deleted state; only the no-row case needs
         // its own line here.
-        if (!result.deleted) showSaveError("There was no stored save.");
+        if (!result.deleted) showSaveError(t("There was no stored save."));
         deleteButton.disabled = true;
       } catch {
-        showSaveError("The stored save could not be deleted.");
+        showSaveError(t("The stored save could not be deleted."));
       }
     },
     { confirmFocus: deleteButton, cancelFocus: deleteButton, confirmClass: "button danger" },
@@ -831,8 +1052,8 @@ function exportSave() {
   const exported = player?.exportSave();
   if (!exported?.ok) {
     showSaveError(exported?.reason === "media"
-      ? "The save could not be read from the game."
-      : "There is no save to export.");
+      ? t("The save could not be read from the game.")
+      : t("There is no save to export."));
     return;
   }
   const blob = new Blob([exported.bytes], { type: "application/octet-stream" });
@@ -875,6 +1096,7 @@ function show(update) {
     }
   }
   const { state, muted, audioBlocked } = update;
+  if (state !== previousState) updateFps();
   const previousSystem = systemName;
   const previousRegion = regionName;
   if (update.system) systemName = update.system;
@@ -892,6 +1114,15 @@ function show(update) {
   const mode = state === "error" ? "refused" : loaded ? "loaded" : "launcher";
   const modeChanged = document.body.dataset.mode !== mode;
   if (modeChanged) document.body.dataset.mode = mode;
+  if (mode !== "launcher" && stage.hidden) {
+    stage.hidden = false;
+    find("#controller-test").hidden = true;
+    find("#launcher-settings").hidden = true;
+  }
+  if (modeChanged) {
+    window.lfControllerCapture?.(loaded);
+    if (!loaded) find("#screenshot-status").hidden = true;
+  }
   // The chrome follows the game: it greets a fresh load, then steps back.
   if (modeChanged && mode === "loaded") showChrome();
   if (state !== "playing") holdChrome();
@@ -908,7 +1139,7 @@ function show(update) {
   }
   // A successful first frame is the moment the game is really playable; the
   // system is known by then, so the browser store records the right machine.
-  if (state === "playing" && pendingRecord) {
+  if (state === "playing" && pendingRecord && stateIdentity) {
     pendingRecord = false;
     recordRecent();
   }
@@ -923,7 +1154,7 @@ function show(update) {
     // A ring report arrives several times a second, so write only when the text
     // changes: a needless textContent write churns the DOM and would look like a
     // status change to an observer.
-    const text = reloadingNow ? "Reloading game..." : message(update);
+    const text = reloadingNow ? t("Reloading game...") : message(update);
     if (status.textContent !== text) status.textContent = text;
     if (!loading) reloading = false;
     status.setAttribute("role", "status");
@@ -951,8 +1182,8 @@ function show(update) {
   renderHistory();
 
   const highScoreText = !loaded ? ""
-    : update.highScore === "unsupported" ? "High scores are not saved for this game."
-      : update.highScore === "saved" ? "High scores are saved." : "";
+    : update.highScore === "unsupported" ? t("High scores are not saved for this game.")
+      : update.highScore === "saved" ? t("High scores are saved.") : "";
   highScoreNote.hidden = !highScoreText;
   if (highScoreNote.textContent !== highScoreText) highScoreNote.textContent = highScoreText;
 
@@ -965,7 +1196,7 @@ function show(update) {
   buttons.fullscreen.disabled = !loaded;
   buttons.open.disabled = !loaded;
   buttons.mute.setAttribute("aria-pressed", String(Boolean(muted)));
-  buttons.mute.setAttribute("aria-label", muted ? "Unmute" : "Mute");
+  buttons.mute.setAttribute("aria-label", muted ? t("Unmute") : t("Mute"));
   buttons.sharp.disabled = !loaded;
   buttons.sound.hidden = !(state === "playing" && audioBlocked);
   audioNotice.hidden = !(loaded && audioBlocked);
@@ -980,21 +1211,16 @@ function show(update) {
   buttons.rightDifficulty.disabled = !loaded;
   regionSelect.disabled = !loaded;
   saveKey.disabled = !loaded || update.saveKey === "declared" || update.saveDevice === "hsc";
-  buttons.leftDifficulty.textContent =
-    `Left difficulty ${buttons.leftDifficulty.getAttribute("aria-pressed") === "true" ? "A" : "B"}`;
-  buttons.rightDifficulty.textContent =
-    `Right difficulty ${buttons.rightDifficulty.getAttribute("aria-pressed") === "true" ? "A" : "B"}`;
-
   if (update.saveKey) {
     saveKey.checked = update.saveKey !== "off";
-    if (update.saveKey === "declared") saveKeyHint.textContent = "Declared by the cartridge.";
+    if (update.saveKey === "declared") saveKeyHint.textContent = t("Declared by the cartridge.");
     else if (update.saveDevice === "hsc") {
-      saveKeyHint.textContent = "This cartridge uses a high-score device.";
+      saveKeyHint.textContent = t("This cartridge uses a high-score device.");
     } else if (update.saveKey === "attached") {
-      saveKeyHint.textContent = "SaveKey is on for this game.";
+      saveKeyHint.textContent = t("SaveKey is on for this game.");
     } else {
       saveKeyHint.textContent =
-        "Off by default. Turn on for games that save but do not declare it.";
+        t("Off by default. Turn on for games that save but do not declare it.");
     }
   }
 
@@ -1006,13 +1232,13 @@ function show(update) {
     // A headerless image has no header to fall back to.
     regionSelect.options[0].disabled = update.regionSource === "prompt";
     if (update.regionSource === "header") {
-      regionHint.textContent = `From cartridge: ${update.region === "pal" ? "PAL" : "NTSC"}`;
+      regionHint.textContent = t`From cartridge: ${update.region === "pal" ? "PAL" : "NTSC"}`;
     } else if (update.regionSource === "selected") {
-      regionHint.textContent = `Selected: ${update.region === "pal" ? "PAL" : "NTSC"}`;
+      regionHint.textContent = t`Selected: ${update.region === "pal" ? "PAL" : "NTSC"}`;
     } else if (update.regionSource === "prompt") {
       regionHint.textContent = update.region === "pal" ? "PAL" : "NTSC";
     } else {
-      regionHint.textContent = "Auto uses the cartridge header; otherwise NTSC.";
+      regionHint.textContent = t("Auto uses the cartridge header; otherwise NTSC.");
     }
   }
 
@@ -1054,8 +1280,8 @@ function sessionText() {
   const minutes = Math.floor((total % 3600) / 60);
   const seconds = String(total % 60).padStart(2, "0");
   return hours > 0
-    ? `Played ${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
-    : `Played ${minutes}:${seconds}`;
+    ? t`Played ${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
+    : t`Played ${minutes}:${seconds}`;
 }
 
 // One view at a time: the row, the settings, or the controls. Back returns to
@@ -1063,18 +1289,26 @@ function sessionText() {
 function showMenuView(name, { focus = true } = {}) {
   menuView = Object.hasOwn(menuViews, name) ? name : "tiles";
   for (const [key, view] of Object.entries(menuViews)) view.hidden = key !== menuView;
+  find(".menu-game").hidden = !["tiles", "quit"].includes(menuView);
   menuSettingsTile.setAttribute("aria-expanded", String(menuView === "settings"));
   menuControlsTile.setAttribute("aria-expanded", String(menuView === "controls"));
   if (!focus) return;
-  if (menuView === "settings") menuSettingsBack.focus();
-  else if (menuView === "controls") menuControlsBack.focus();
+  if (menuView === "settings") {
+    menuSheet.scrollTop = 0;
+    menuSettingsBack.focus();
+  } else if (menuView === "controls") {
+    renderGameControls();
+    menuSheet.scrollTop = 0;
+    menuControlsBack.focus();
+  } else if (menuView === "quit") quitBack.focus();
   else menuResume.focus();
 }
 
 function backToTiles() {
   const from = menuView;
   showMenuView("tiles", { focus: false });
-  (from === "settings" ? menuSettingsTile : menuControlsTile).focus();
+  const origin = { settings: menuSettingsTile, controls: menuControlsTile, quit: menuLauncher };
+  origin[from]?.focus();
 }
 
 // The pause screen shows the frame you will return to, so unpausing is never a
@@ -1108,7 +1342,7 @@ function menuGameMetaParts() {
     parts.push(regionName === "pal" ? "PAL" : "NTSC");
     const on = latest.saveKey === "declared" || latest.saveKey === "attached"
       || latest.saveDevice === "hsc";
-    parts.push(`SaveKey ${on ? "on" : "off"}`);
+    parts.push(on ? t("SaveKey on") : t("SaveKey off"));
   }
   return parts;
 }
@@ -1130,7 +1364,12 @@ function openMenu() {
   holdChrome();
   showMenuView("tiles", { focus: false });
   drawMenuPreview();
-  if (menuTitle) menuTitle.textContent = gameLabel.textContent || "Paused";
+  if (stateIdentity?.contentSha256 && recentsStore) {
+    const digest = stateIdentity.contentSha256;
+    const preview = capturePreview();
+    recordPending = recordPending.then(() => recentsStore.savePreview(digest, preview)).catch(() => null);
+  }
+  if (menuTitle) menuTitle.textContent = gameLabel.textContent || t("Paused");
   if (menuSession) menuSession.textContent = sessionText();
   if (menuGameMark) menuGameMark.dataset.system = systemName === "a78" ? "a78" : "nes";
   if (menuGameMeta) {
@@ -1144,7 +1383,7 @@ function openMenu() {
 }
 
 function closeMenu({ resume = true } = {}) {
-  if (!menuOpen) return;
+  if (!menuOpen || quitting) return;
   menuOpen = false;
   menu.classList.remove("is-open");
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -1162,33 +1401,46 @@ function closeMenu({ resume = true } = {}) {
   canvas.focus();
 }
 
-// Return to the launcher: the running game is torn down (its final save is
-// flushed by destroy), and the next file choice builds a fresh player.
-// A quit keeps a way back. If the machine can snapshot, capture one last state
-// into a reserved slot; it is offered in Restore state and never loads on its
-// own. A machine that cannot snapshot simply quits.
+// Only an explicit unsupported result takes the warning path. A storage
+// failure must never discard a running game or promise a saved position.
 async function saveQuitState() {
-  if (!player || !stateStore || !stateIdentity || !stateRules) return false;
-  let captured;
+  const preview = capturePreview();
+  const captured = await player.captureState();
+  if (captured?.code === "unsupported") return "unsupported";
+  if (!captured?.ok || !(captured.bytes instanceof Uint8Array) ||
+      !stateStore || !stateIdentity || !stateRules) return "failed";
+  const record = await stateRules.createStateRecord({ identity: stateIdentity, bytes: captured.bytes });
+  record.slot = "auto";
+  if (preview) record.preview = preview;
+  await stateStore.write(record);
+  return "saved";
+}
+
+async function requestQuit() {
+  if (!menuOpen || quitting || !player) return;
+  quitting = true;
+  menuSheet.inert = true;
+  let result;
   try {
-    captured = await player.captureState();
+    result = await saveQuitState();
   } catch {
-    return false;
+    result = "failed";
+  } finally {
+    menuSheet.inert = false;
+    quitting = false;
   }
-  if (!captured?.ok || !(captured.bytes instanceof Uint8Array)) return false;
-  try {
-    const record = await stateRules.createStateRecord({ identity: stateIdentity, bytes: captured.bytes });
-    record.slot = "auto";
-    await stateStore.write(record);
-    return true;
-  } catch {
-    return false;
+  if (result === "saved") returnToLauncher();
+  else if (result === "unsupported") {
+    quitWarning.textContent = t("This emulator core doesn’t support save states. If you quit, you’ll lose your place in the game.");
+    showMenuView("quit");
+  } else {
+    showStateNote(t("Couldn’t save your place. The game is still paused. Try again."), true);
+    menuLauncher.focus();
   }
 }
 
-async function returnToLauncher() {
+function returnToLauncher() {
   closeMenu({ resume: false });
-  await saveQuitState();
   try { player?.destroy(); } catch { /* already gone */ }
   player = null;
   latest = { state: "idle", muted: false };
@@ -1200,6 +1452,8 @@ async function returnToLauncher() {
   saveOptionsOpen = false;
   reloading = false;
   document.body.dataset.mode = "launcher";
+  window.lfControllerCapture?.(false);
+  find("#screenshot-status").hidden = true;
   rail.hidden = true;
   screenBox.hidden = true;
   refusal.hidden = true;
@@ -1224,7 +1478,11 @@ async function returnToLauncher() {
   status.classList.remove("error");
   document.title = TITLE;
   input.disabled = false;
-  input.focus();
+  if (controllerConnected) {
+    focusRecentOnReturn = !find("#recent-games").hidden;
+    document.body.dataset.padNavigation = "";
+    home?.handlePad("initial");
+  } else input.focus();
   pendingRecord = false;
   // The launcher is visible again: show the recents row once the last browser
   // write has settled (a shell list is requested fresh), and refresh the home.
@@ -1238,6 +1496,9 @@ function ensurePlayer() {
     assetBase: new URL("./", document.baseURI).href,
     files,
     onState: show,
+    onFrame: countFrame,
+    fallbackPad: () => nativePad,
+    selectPad: pads => [playerPad(connectedPads(pads))],
   });
   return player;
 }
@@ -1346,6 +1607,7 @@ async function hostSaveState() {
   if (!player || !stateStore || !stateIdentity || !stateRules) {
     return { ok: false, code: "unavailable" };
   }
+  const preview = capturePreview();
   let captured;
   try {
     captured = await player.captureState();
@@ -1357,6 +1619,7 @@ async function hostSaveState() {
   }
   try {
     const record = await stateRules.createStateRecord({ identity: stateIdentity, bytes: captured.bytes });
+    if (preview) record.preview = preview;
     await stateStore.write(record);
     await loadStateItems();
     hostEvent("state-saved", { slot: record.slot, fingerprint: stateFingerprint() });
@@ -1448,13 +1711,22 @@ function handleHostCommand(event) {
 
 async function startLoad(file, options) {
   pendingRecord = true;
+  stateIdentity = null;
   loadedSize = typeof file?.size === "number"
     ? file.size
     : (typeof file?.byteLength === "number" ? file.byteLength : null);
   try {
     ensurePlayer();
+    player.setMuted(find("#start-muted").getAttribute("aria-checked") === "true");
+    const sharp = find("#start-sharp").getAttribute("aria-checked");
+    buttons.sharp.setAttribute("aria-pressed", sharp);
+    player.setSharpPixels(sharp === "true");
     const loaded = await player.load(file, options);
     applyLoadedIdentity(loaded);
+    if (pendingRecord && latest.state === "playing") {
+      pendingRecord = false;
+      recordRecent();
+    }
     sessionStartedAt = Date.now();
     renderHistory();
     canvas.focus();
@@ -1525,13 +1797,12 @@ function holdSwitch(button, name) {
   });
 }
 
-function toggleDifficulty(button, side, label) {
+function toggleDifficulty(button, side) {
   button.addEventListener("click", () => {
     const a = button.getAttribute("aria-pressed") !== "true";
     button.setAttribute("aria-pressed", String(a));
-    button.textContent = `${label} difficulty ${a ? "A" : "B"}`;
+    button.querySelector("span").textContent = a ? "A" : "B";
     player.setDifficulty(side, a);
-    canvas.focus();
   });
 }
 
@@ -1589,24 +1860,24 @@ try {
     // selected by accident is refused without buffering it (WR-03). A size or
     // read error is not save progress, so it goes to the save line.
     if (!importSizeMatches(file.size, player.importExtent())) {
-      showSaveError(`That save file is ${file.size} bytes; it is not the right size for this game.`);
+      showSaveError(t`That save file is ${file.size} bytes; it is not the right size for this game.`);
       return;
     }
     let bytes;
     try {
       bytes = new Uint8Array(await file.arrayBuffer());
     } catch {
-      showSaveError("That save file could not be read.");
+      showSaveError(t("That save file could not be read."));
       return;
     }
     const check = player.inspectImport(bytes);
     if (!check.ok) {
       showSaveError(
-        `That save file is ${bytes.length} bytes; it is not the right size for this game.`);
+        t`That save file is ${bytes.length} bytes; it is not the right size for this game.`);
       return;
     }
     if (check.unchanged) {
-      showSaveError("That is already your saved game.");
+      showSaveError(t("That is already your saved game."));
       return;
     }
     askImport(bytes);
@@ -1644,8 +1915,8 @@ try {
   control(importButton, () => importFile.click());
   control(deleteButton, askDelete, { focus: false });
   holdSwitch(buttons.select, "select");
-  toggleDifficulty(buttons.leftDifficulty, "left", "Left");
-  toggleDifficulty(buttons.rightDifficulty, "right", "Right");
+  toggleDifficulty(buttons.leftDifficulty, "left");
+  toggleDifficulty(buttons.rightDifficulty, "right");
   buttons.sharp.addEventListener("click", () => {
     const sharp = buttons.sharp.getAttribute("aria-pressed") !== "true";
     buttons.sharp.setAttribute("aria-pressed", String(sharp));
@@ -1665,8 +1936,8 @@ try {
     // so the confirmation uses a normal button.
     if (!on && hasStoredSave(latest)) {
       showPending(
-        "Turn off SaveKey? This game's saved progress stays stored but will not load until you turn SaveKey back on.",
-        "Turn off",
+        t("Turn off SaveKey? This game's saved progress stays stored but will not load until you turn SaveKey back on."),
+        t("Turn off"),
         () => reloadWith(() => player.setSaveKey(false), saveKey),
         { confirmFocus: saveKey, cancelFocus: saveKey, confirmClass: "button", onCancel: () => { saveKey.checked = true; } },
       );
@@ -1702,18 +1973,9 @@ try {
     }
   });
   menuResume.addEventListener("click", () => closeMenu({ resume: true }));
-  // Quitting ends the run, so it asks first and says what happens to progress.
-  menuLauncher.addEventListener("click", () => {
-    const keeps = Boolean(latest.saveDevice);
-    const copy = snapshotSupport === true
-      ? "Quit to launcher? We'll save your place first, so you can restore it from the menu."
-      : (keeps
-        ? "Quit to launcher? The game closes and this run ends. Saved progress is kept."
-        : "Quit to launcher? This game doesn't save your progress, so this run ends here.");
-    showPending(copy, "Quit to launcher", () => returnToLauncher(), {
-      cancelFocus: menuLauncher,
-    });
-  });
+  menuLauncher.addEventListener("click", requestQuit);
+  quitBack.addEventListener("click", backToTiles);
+  quitConfirm.addEventListener("click", returnToLauncher);
   menuSaveState.addEventListener("click", () => {
     void saveStateNow();
     menuSaveState.focus();
@@ -1773,7 +2035,7 @@ try {
   // Escape cancels an open prompt, closes an open menu, or opens the menu from
   // a running game. Bound on the window because focus can be anywhere.
   window.addEventListener("keydown", event => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || quitting || !controllerTest.hidden || !launcherSettings.hidden) return;
     // Fullscreen owns Escape: the browser is already leaving it, and opening the
     // menu here would drop a sheet over the game the player just left. P is the
     // menu key while the picture fills the screen.
@@ -1813,44 +2075,487 @@ try {
       first.focus();
     }
   });
-  // A controller is shown quietly and its Start opens the menu; B closes it.
-  // The player owns the game buttons, so the page watches only the standard
-  // pad's Start and B and edge-triggers them. The keyboard path is untouched.
-  let startHeld = false;
-  let backHeld = false;
-  const readPads = () => {
+  // A desktop host can supply a standard-layout pad when the browser does
+  // not expose the device. Prefer the browser's own input when available.
+  window.addEventListener("lf:controller", event => {
+    nativePad = event.detail ?? null;
+    syncController();
+  });
+
+  const held = new Set();
+  let nextMove = 0;
+  function navigateMenu(action) {
+    const prompt = !pending.hidden;
+    const view = prompt ? pending : menuViews[menuView];
+    const active = document.activeElement;
+    if (action === "back") {
+      if (prompt) pending.querySelector('[data-action="cancel"]')?.click();
+      else if (menuView !== "tiles") backToTiles();
+      else if (stateListOpen) menuRestoreState.click();
+      else closeMenu({ resume: true });
+      return;
+    }
+    const targets = [...view.querySelectorAll("button, select, input")].filter(
+      el => !el.disabled && el.getAttribute("aria-disabled") !== "true" && el.offsetParent !== null,
+    );
+    if (!targets.length) return;
+    if (!targets.includes(active)) {
+      targets[0].focus();
+      return;
+    }
+    if (action === "confirm") {
+      if (active.tagName === "SELECT") {
+        const options = [...active.options].filter(option => !option.disabled);
+        active.value = options[(options.indexOf(active.selectedOptions[0]) + 1) % options.length].value;
+        active.dispatchEvent(new Event("change", { bubbles: true }));
+      } else {
+        active.click();
+        if (menuOpen && document.activeElement === canvas) active.focus();
+      }
+      return;
+    }
+    const horizontal = action === "left" || action === "right";
+    const delta = action === "left" || action === "up" ? -1 : 1;
+    const group = active.closest(".settings-row, .state-item, .menu-tiles");
+    let choices = targets;
+    if (menuView === "settings" && !prompt) {
+      if (action === "right" && active.matches("button.setting-control")) {
+        menuSettingsBack.focus();
+        return;
+      }
+      if (horizontal && active === regionSelect) {
+        const options = [...active.options].filter(option => !option.disabled);
+        const selected = options.indexOf(active.selectedOptions[0]);
+        const choice = options[selected + delta];
+        if (choice) {
+          active.value = choice.value;
+          active.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        return;
+      }
+      if (horizontal && group) choices = targets.filter(el => group.contains(el));
+    } else if (horizontal && group) choices = targets.filter(el => group.contains(el));
+    else if (!horizontal && menuView === "tiles" && !prompt) {
+      if (active.closest(".menu-tiles") && delta > 0 && stateListOpen) {
+        stateList.querySelector(".state-restore")?.focus();
+      } else if (stateList.contains(active)) {
+        const rows = targets.filter(el => el.matches(".state-restore"));
+        const index = rows.findIndex(el => el.parentElement.contains(active));
+        (rows[index + delta] ?? (index === 0 && delta < 0 ? menuRestoreState : active)).focus();
+      }
+      return;
+    }
+    const index = choices.indexOf(active);
+    choices[Math.max(0, Math.min(choices.length - 1, index + delta))]?.focus();
+  }
+
+  const launcherSettings = find("#launcher-settings");
+  const settingsButtons = [...launcherSettings.querySelectorAll('[role="switch"]')];
+  try { showFps = localStorage.getItem("lf:show-fps") === "true"; } catch { /* session only */ }
+  for (const button of fpsSwitches) {
+    button.setAttribute("aria-checked", String(showFps));
+    button.addEventListener("click", () => {
+      showFps = !showFps;
+      for (const toggle of fpsSwitches) toggle.setAttribute("aria-checked", String(showFps));
+      try { localStorage.setItem("lf:show-fps", String(showFps)); } catch { /* session only */ }
+      updateFps();
+    });
+  }
+  const settingsDone = find("#settings-done");
+  const libraryDone = find("#library-done");
+  const backKeys = [settingsDone, libraryDone].map(button => button.querySelector("kbd"));
+  const folders = find("#folders-view");
+  const libraryHead = find("#library-head");
+  const recentGames = find("#recent-games");
+  const tools = find(".home-status");
+  for (const button of settingsButtons) {
+    if (button === fpsSwitches[0]) continue;
+    button.addEventListener("click", () => {
+      button.setAttribute("aria-checked", String(button.getAttribute("aria-checked") !== "true"));
+    });
+  }
+  settingsButtons.push(settingsDone);
+  function navigateSettings(action) {
+    const active = document.activeElement;
+    const index = settingsButtons.indexOf(active);
+    if (action === "back") settingsDone.click();
+    if (action === "confirm") settingsButtons[index]?.click();
+    if (action === "right" || (action === "up" && index === 0)) settingsDone.focus();
+    else if (action === "left" && active === settingsDone) settingsButtons[0].focus();
+    else if (action === "up") settingsButtons[Math.max(0, index - 1)].focus();
+    else if (action === "down") settingsButtons[active === settingsDone ? 0 : index + 1]?.focus();
+  }
+  launcherSettings.addEventListener("keydown", event => {
+    if (event.key.startsWith("Arrow")) {
+      event.preventDefault();
+      navigateSettings(event.key.slice(5).toLowerCase());
+    }
+  });
+  const controllerTest = find("#controller-test");
+  const controllerDevices = find("#controller-devices");
+  const identifyButton = find("#controller-identify");
+  const feedback = find("#controller-feedback");
+  const testDone = find("#controller-done");
+  const holdKey = find("#controller-hold");
+  const assignHint = find("#controller-assign");
+  const status = find("#controller-test-status");
+  const diagram = find(".controller-diagram");
+  const testButtons = [...diagram.querySelectorAll("[data-pad]")];
+  const captureButton = find('[data-pad="17"]');
+  function setDiagramLayout(switchPro, capture) {
+    if (diagram.classList.contains("switch-pro") !== switchPro) {
+      diagram.classList.toggle("switch-pro", switchPro);
+      diagram.setAttribute("viewBox", switchPro ? "0 0 640 440" : "0 0 640 400");
+    }
+    captureButton.toggleAttribute("hidden", !capture);
+  }
+  const deviceRows = new Map();
+  let selectedDevice = null;
+  let pendingDevice = null;
+  let holdStarted = null;
+  const vibrateKey = identifyButton.querySelector("kbd");
+  function updateControllerTest(pads, primary) {
+    const keys = new Set(pads.map(deviceKey));
+    for (const [key, row] of deviceRows) {
+      if (!keys.has(key)) {
+        row.container.remove();
+        deviceRows.delete(key);
+      }
+    }
+    if (!keys.has(pendingDevice)) {
+      pendingDevice = primary ? deviceKey(primary) : null;
+      holdStarted = null;
+    }
+    if (!keys.has(selectedDevice)) selectedDevice = pendingDevice ?? keys.values().next().value;
+    const now = performance.now();
+    let activeDevice = null;
+    let claimedDevice = null;
+    // Preview whichever pad just received input. Only a deliberate shoulder
+    // chord or a row click changes the pending assignment.
+    for (const pad of pads) {
+      const key = deviceKey(pad);
+      const row = deviceRows.get(key);
+      const buttons = Array.from(pad.buttons ?? []);
+      const chord = buttons[4]?.pressed && buttons[5]?.pressed;
+      if (chord && !row?.chord && pad.mapping === "standard") claimedDevice = key;
+      if (row) row.chord = chord;
+      const active = buttons.some(button => button?.pressed) ||
+        Array.from(pad.axes ?? []).some(value => Math.abs(value) > 0.2);
+      if (active && !row?.active) activeDevice = key;
+      if (row) {
+        row.active = active;
+        if (active) row.until = now + 450;
+      }
+    }
+    if (claimedDevice !== null) pendingDevice = claimedDevice;
+    selectedDevice = claimedDevice ?? activeDevice ?? selectedDevice;
+    const candidate = pads.find(pad => deviceKey(pad) === pendingDevice);
+    const back = family(candidate) === "Switch Pro Controller" ? 0 : 1;
+    const confirming = candidate?.buttons[back]?.pressed;
+    if (!confirming || claimedDevice !== null) holdStarted = null;
+    if (confirming) holdStarted ??= now;
+    const progress = holdStarted === null ? 0 : Math.min(1, (now - holdStarted) / 1000);
+    holdKey.toggleAttribute("data-holding", confirming);
+    if (progress || holdKey.style.getPropertyValue("--hold-progress")) {
+      holdKey.style.setProperty("--hold-progress", progress ? progress * 100 + "%" : "");
+    }
+    holdKey.hidden = !candidate;
+    const keyLabel = inputLabels(candidate)[back];
+    if (holdKey.textContent !== keyLabel) holdKey.textContent = keyLabel;
+    const hint = candidate ? t`Hold ${keyLabel} to finish` : "";
+    if (testDone.title !== hint) testDone.title = hint;
+    assignHint.hidden = pads.length < 2;
+    const message = pads.length ? "" : t("Connect a controller and press a button.");
+    if (status.textContent !== message) status.textContent = message;
+    if (!pads.length) {
+      identifyButton.hidden = true;
+      setDiagramLayout(false, false);
+      feedback.textContent = "";
+      for (const button of testButtons) {
+        button.removeAttribute("data-pressed");
+        button.removeAttribute("transform");
+        button.removeAttribute("data-clicked");
+      }
+    }
+    for (const pad of pads) {
+      const key = deviceKey(pad);
+      const name = family(pad);
+      let row = deviceRows.get(key);
+      if (!row) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "controller-device";
+        const mark = glyph("launcher-controller");
+        if (mark) button.append(mark);
+        const text = document.createElement("span");
+        const slot = document.createElement("span");
+        slot.className = "controller-slot";
+        slot.textContent = t("Player 1");
+        const title = document.createElement("strong");
+        const activity = document.createElement("small");
+        activity.textContent = t("Connected");
+        const battery = document.createElement("span");
+        battery.className = "controller-battery";
+        battery.hidden = true;
+        const deviceStatus = document.createElement("span");
+        deviceStatus.className = "controller-status";
+        deviceStatus.append(activity, battery);
+        text.append(slot, title, deviceStatus);
+        button.append(text);
+        button.addEventListener("click", () => {
+          selectedDevice = key;
+          if (currentPads.some(pad => deviceKey(pad) === key && pad.mapping === "standard")) {
+            pendingDevice = key;
+            holdStarted = null;
+          }
+          syncController();
+        });
+        const container = document.createElement("div");
+        container.className = "controller-row";
+        container.append(button);
+        controllerDevices.append(container);
+        row = { container, button, slot, title, battery, until: 0 };
+        deviceRows.set(key, row);
+      }
+      const labels = inputLabels(pad);
+      const axes = Array.from(pad.axes ?? []);
+      const presses = Array.from(pad.buttons ?? [], button => Boolean(button?.pressed));
+      const charge = Number.isInteger(pad.battery) && pad.battery >= 0 && pad.battery <= 100
+        ? pad.battery : null;
+      if (row.charge !== charge) {
+        row.charge = charge;
+        row.battery.hidden = charge === null;
+        if (charge !== null) {
+          row.battery.textContent = charge + "%";
+          row.battery.setAttribute("aria-label", t`${charge}% battery`);
+          row.battery.style.setProperty("--charge", charge + "%");
+          row.battery.dataset.level = charge <= 10 ? "critical" : charge <= 25 ? "low" : "normal";
+        }
+      }
+      row.button.toggleAttribute("data-active", now < row.until);
+      row.button.setAttribute("aria-pressed", String(key === selectedDevice));
+      row.slot.hidden = key !== pendingDevice;
+      if (row.title.textContent !== t(name)) row.title.textContent = t(name);
+      const vibratePressed = presses[3] && !row.vibratePressed;
+      row.vibratePressed = presses[3];
+      if (key !== selectedDevice) continue;
+      if (identifyButton.parentElement !== row.container) {
+        row.container.append(identifyButton);
+        feedback.textContent = "";
+      }
+      identifyButton.hidden = pad !== nativePad && !pad.vibrationActuator?.playEffect;
+      if (vibrateKey.textContent !== labels[3]) vibrateKey.textContent = labels[3];
+      if (vibratePressed && !identifyButton.hidden) identifyButton.click();
+      const switchPro = name === "Switch Pro Controller";
+      setDiagramLayout(switchPro, switchPro || !!pad.buttons[17]);
+      for (const button of testButtons) {
+        const index = Number(button.dataset.pad);
+        const label = button.querySelector("text");
+        const text = index === 16
+          ? homeButtonLabel(name)
+          : labels[index];
+        if (label && text && label.textContent !== text) label.textContent = text;
+        const stick = index === 10 ? 0 : index === 11 ? 2 : null;
+        const moved = stick !== null && axes.slice(stick, stick + 2).some(value => Math.abs(value) > 0.2);
+        if (stick !== null) {
+          const x = axes[stick] ?? 0;
+          const y = axes[stick + 1] ?? 0;
+          const travel = 16 / Math.max(1, Math.hypot(x, y));
+          const position = moved ? `translate(${x * travel} ${y * travel})` : null;
+          if (position && button.getAttribute("transform") !== position) {
+            button.setAttribute("transform", position);
+          } else if (!position) {
+            button.removeAttribute("transform");
+          }
+          button.toggleAttribute("data-clicked", Boolean(presses[index]));
+        }
+        button.toggleAttribute("data-pressed", Boolean(presses[index] || moved));
+      }
+    }
+    if (progress === 1 && document.visibilityState !== "hidden") testDone.click();
+  }
+  function showLauncherScreen(state, animate = true) {
+    const launcher = document.body.dataset.mode === "launcher";
+    const controllers = launcher && Boolean(state?.controllerTest);
+    const settings = launcher && Boolean(state?.launcherSettings);
+    const picking = launcher && Boolean(state?.pickFile);
+    const browsing = picking || (launcher && Boolean(state?.folders));
+    const allGames = launcher && Boolean(state?.allGames);
+    if (picking === folders.hasAttribute("data-pick-file") &&
+        controllers === !controllerTest.hidden && settings === !launcherSettings.hidden &&
+        browsing === !folders.hidden && allGames === recentsList.classList.contains("all-games")) return;
+    const returnTo = !folders.hidden ? find(folders.hasAttribute("data-pick-file") ? "#home-open" : "#home-folders")
+      : !libraryHead.hidden ? moreGames.querySelector("button")
+      : find(!launcherSettings.hidden ? "#home-settings" : "#home-controller");
+    const change = () => {
+      stage.hidden = controllers || settings;
+      if (controllers !== !controllerTest.hidden) window.lfControllerCapture?.(controllers);
+      controllerTest.hidden = !controllers;
+      launcherSettings.hidden = !settings;
+      libraryHead.hidden = !(browsing || allGames);
+      tools.hidden = browsing || allGames;
+      recentGames.hidden = browsing;
+      folders.hidden = !browsing;
+      find(".wordmark").hidden = browsing || allGames;
+      find("#recents-title").hidden = allGames;
+      moreGames.hidden = allGames;
+      recentsList.classList.toggle("all-games", allGames);
+      folders.toggleAttribute("data-pick-file", picking);
+      find("#browse-files").hidden = !picking;
+      find("#library-title").textContent = t(state?.pickFile ? "Open a file…" : browsing ? "My Folders" : "Recently played");
+      if (controllers) {
+        feedback.textContent = "";
+        pendingDevice = selectedDevice = null;
+        holdStarted = null;
+        syncController();
+        testDone.focus();
+      } else if (settings) {
+        settingsButtons[0].focus();
+      } else if (browsing || allGames) {
+        home?.handlePad("initial");
+      } else if (launcher) {
+        returnTo.focus();
+      }
+    };
+    if (animate && document.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.startViewTransition(change);
+    } else change();
+  }
+  function openLauncherScreen(state) {
+    if (!controllerTest.hidden || !launcherSettings.hidden) return;
+    window.history.pushState(state, "");
+    showLauncherScreen(state);
+  }
+  find("#home-open").addEventListener("click", () => {
+    if (window.lfHome || typeof window.showDirectoryPicker === "function") openLauncherScreen({ pickFile: true });
+    else input.click();
+  });
+  find("#browse-files").addEventListener("click", () => input.click());
+  find("#home-folders").addEventListener("click", () => openLauncherScreen({ folders: true }));
+  moreGames.querySelector("button").addEventListener("click", () => openLauncherScreen({ allGames: true }));
+  libraryDone.addEventListener("click", () => window.history.back());
+  find("#home-controller").addEventListener("click", () => openLauncherScreen({ controllerTest: true }));
+  find("#home-settings").addEventListener("click", () => openLauncherScreen({ launcherSettings: true }));
+  settingsDone.addEventListener("click", () => window.history.back());
+  window.addEventListener("popstate", event => showLauncherScreen(event.state));
+  testDone.addEventListener("click", () => {
+    if (controllerTest.hidden) return;
+    if (pendingDevice !== null) playerDevice = pendingDevice;
+    pendingDevice = null;
+    holdStarted = null;
+    window.history.back();
+  });
+  window.addEventListener("keydown", event => {
+    if ((!controllerTest.hidden || !launcherSettings.hidden || !libraryHead.hidden) && event.key === "Escape") {
+      event.preventDefault();
+      window.history.back();
+    }
+  });
+  identifyButton.addEventListener("click", async () => {
+    const pad = currentPads.find(device => deviceKey(device) === selectedDevice);
+    if (!pad) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const frames = [
+      { backgroundColor: "var(--accent)", color: "var(--accent-ink)" },
+      { backgroundColor: "var(--surface-hover)", color: "var(--ink)" },
+    ];
+    if (!reducedMotion) {
+      const offsets = [0, -4, 4, -3, 3, -2, 1, 0];
+      identifyButton.animate(offsets.map(x => ({ transform: "translateX(" + x + "px)" })), {
+        duration: 280, easing: "ease-out",
+      });
+    }
+    identifyButton.animate(frames, { duration: 420, easing: "ease-out" });
+    if (pad === nativePad) {
+      window.dispatchEvent(new CustomEvent("lf:identify-switch-pro"));
+      feedback.textContent = "";
+      return;
+    }
     try {
-      return navigator.getGamepads?.() ?? [];
+      const result = await pad.vibrationActuator.playEffect("dual-rumble", {
+        duration: 150, strongMagnitude: 0.55, weakMagnitude: 0.3,
+      });
+      feedback.textContent = result === "complete" ? "" : t("Vibration unavailable.");
     } catch {
-      return [];
+      feedback.textContent = t("Vibration unavailable.");
     }
-  };
-  const standardPad = pads => Array.from(pads).find(entry =>
-    entry && entry.connected !== false && entry.mapping === "standard") ?? null;
-  const anyPad = pads => Array.from(pads).some(entry =>
-    entry && entry.connected !== false);
-  const syncController = () => {
-    const pads = readPads();
-    const connected = anyPad(pads);
-    if (connected !== controllerConnected) {
+  });
+  function syncController() {
+    let pads = [];
+    try { pads = Array.from(navigator.getGamepads?.() ?? []); } catch { /* keyboard still works */ }
+    pads = connectedPads(pads);
+    currentPads = pads;
+    const pad = playerPad(pads);
+    if (!pads.some(entry => deviceKey(entry) === playerDevice)) playerDevice = null;
+    const connected = pads.length > 0;
+    if (!controllerTest.hidden && document.visibilityState !== "hidden") updateControllerTest(pads, pad);
+    const name = family(pad ?? pads[0]);
+    const nintendo = name === "Switch Pro Controller";
+    if (connected !== controllerConnected || name !== controllerName) {
       controllerConnected = connected;
+      controllerName = name;
+      switchPad = nintendo;
+      for (const key of backKeys) {
+        key.hidden = !connected;
+        key.textContent = inputLabels(pad ?? pads[0])[switchPad ? 0 : 1];
+      }
       updateMenuController();
+      if (menuOpen && menuView === "controls") renderGameControls();
       if (isLoaded()) updateRailMeta(latest);
-      home?.setControllerConnected(connected);
+      home?.setControllerConnected(connected, t(controllerName));
+      if (connected && document.body.dataset.mode === "launcher" && !stage.hidden &&
+          (document.activeElement === document.body || document.activeElement === input)) {
+        document.body.dataset.padNavigation = "";
+        home?.handlePad("initial");
+      }
     }
-    const pad = standardPad(pads);
-    // The home shares this one poll: d-pad moves, A opens, B goes up.
-    if (document.body.dataset.mode === "launcher") home?.handlePad(pad);
-    const start = Boolean(pad?.buttons?.[9]?.pressed);
-    const back = Boolean(pad?.buttons?.[1]?.pressed);
-    if (start && !startHeld && isLoaded() && !menuOpen) openMenu();
-    if (back && !backHeld && menuOpen) closeMenu({ resume: true });
-    startHeld = start;
-    backHeld = back;
-  };
+    const down = index => Boolean(pad?.buttons?.[index]?.pressed);
+    const [x = 0, y = 0] = pad?.axes ?? [];
+    const actions = {
+      home: down(16),
+      capture: down(17),
+      back: down(switchPad ? 0 : 1),
+      confirm: down(switchPad ? 1 : 0),
+      up: down(12) || y < -0.5,
+      down: down(13) || y > 0.5,
+      left: down(14) || x < -0.5,
+      right: down(15) || x > 0.5,
+    };
+    const now = performance.now();
+    const pressed = Object.keys(actions).find(key => actions[key] && !held.has(key));
+    const direction = ["up", "down", "left", "right"].find(key => actions[key]);
+    const action = pressed ?? (now >= nextMove ? direction : null);
+    held.clear();
+    for (const key of Object.keys(actions)) if (actions[key]) held.add(key);
+    if (!action || quitting || document.visibilityState === "hidden") return;
+    if (!controllerTest.hidden) return;
+    if (action === "capture") {
+      if (latest.state === "playing" && !menuOpen && pending.hidden) void saveGameScreenshot();
+      return;
+    }
+    nextMove = now + (pressed ? 245 : 85);
+    document.body.dataset.padNavigation = "";
+    if (!launcherSettings.hidden) navigateSettings(action);
+    else if (action === "home" && libraryHead.hidden && document.body.dataset.mode === "launcher") {
+      find("#home-controller").click();
+    } else if (action === "home" && isLoaded() && pending.hidden) {
+      // Home returns directly to play from any overlay view, including quit.
+      // Closing a view never confirms its pending action.
+      if (menuOpen) closeMenu({ resume: true });
+      else openMenu();
+    } else if (!pending.hidden || menuOpen) navigateMenu(action);
+    else if (document.body.dataset.mode === "launcher") home?.handlePad(action);
+  }
+  const clearPadFocus = () => { delete document.body.dataset.padNavigation; };
+  window.addEventListener("pointerdown", clearPadFocus);
+  window.addEventListener("keydown", clearPadFocus);
   home?.start();
+  // Reload keeps the current history entry. Restore it without adding a Back step.
+  showLauncherScreen(window.history.state, false);
+  // Each new renderer subscribes before asking the host for a fresh sample.
+  window.lfControllerReady?.();
   syncController();
-  setInterval(syncController, 120);
+  setInterval(syncController, 16);
   window.addEventListener("resize", sizeScreen);
   // The frame's own size changes when it enters fullscreen, not the window's.
   document.addEventListener("fullscreenchange", () => {
@@ -1871,7 +2576,7 @@ try {
   for (const button of [exportButton, importButton, deleteButton]) button.disabled = true;
   savePanel.hidden = true;
   showError(error.code === "insecure-context"
-    ? "The player needs HTTPS or localhost. Open this page from a secure address."
-    : "The player could not start. Reload the page.");
+    ? t("The player needs HTTPS or localhost. Open this page from a secure address.")
+    : t("The player could not start. Reload the page."));
 }
 }

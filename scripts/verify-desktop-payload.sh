@@ -21,8 +21,8 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT_DIR
-readonly PINNED_SHA256="6909ee36cc31223d3e76164cfbfd22aa98268cde9ad2cd33f6ea26286fac6d58"
-readonly PINNED_VERSION="0.7.3"
+readonly PINNED_SHA256="c99c66f31c756fc5d02e767f04786c623f8f266ba4fb4f0f5814c9ac95a13f1e"
+readonly PINNED_VERSION="0.7.4"
 readonly RELEASE_URL="https://github.com/szTheory/libfuturo/releases/download/v${PINNED_VERSION}/libfuturo-browser-player-v${PINNED_VERSION}.zip"
 readonly DEFAULT_ARCHIVE="$ROOT_DIR/build/browser-player/libfuturo-browser-player-v${PINNED_VERSION}.zip"
 readonly DIST="$ROOT_DIR/build/browser-player/dist"
@@ -176,7 +176,7 @@ NODE
 # browser-host edit must not turn the desktop pipeline red before the pin moves.
 if [[ "$ARCHIVE_ONLY" -eq 0 ]]; then
   readonly SHIPPED=(
-    libfuturo-player.mjs audio-worklet.mjs page.mjs index.html home.mjs
+    libfuturo-player.mjs audio-worklet.mjs page.mjs index.html home.mjs locale.mjs icons.mjs recents.mjs states.mjs
     core-worker.mjs core-protocol.mjs worker-host.mjs in-process-host.mjs
     pacing.mjs saves.mjs boot.mjs player.css
   )

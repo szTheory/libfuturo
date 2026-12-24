@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 "use strict";
 
+const { setLocale, t } = require("./locale.cjs");
+
 const path = require("node:path");
 const { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } = require("electron");
 const { SCHEME, registerScheme, createHandler } = require("./protocol.cjs");
@@ -33,7 +35,7 @@ const {
 const { attachFullscreen } = require("./fullscreen.cjs");
 const { installAbout, readPlayerVersion } = require("./about.cjs");
 const { createNoticesOpener } = require("./notices.cjs");
-const { attachDownloads } = require("./downloads.cjs");
+const { attachDownloads, saveScreenshot } = require("./downloads.cjs");
 const { attachPreferenceIpc, PREFS_FILE_NAME } = require("./preferences.cjs");
 const { showUpdateDialog } = require("./updates.cjs");
 const {
@@ -43,6 +45,89 @@ const {
 } = require("./lifecycle.cjs");
 
 const INDEX_URL = "app://libfuturo/index.html";
+
+// The macOS development launcher can supply a local game controller reader.
+// The packaged app and the smoke/gate profiles never start a helper.
+function attachDevController(win) {
+  const executable = process.env.LIBFUTURO_SWITCH_PRO_DEV;
+  if (app.isPackaged || process.platform !== "darwin" || !executable) return;
+  const addon = executable.endsWith(".node") ? require(path.resolve(executable)) : null;
+  let child = null;
+  const command = value => {
+    if (addon) addon.command(value);
+    else if (child?.stdin.writable) child.stdin.write(value + "\n");
+  };
+  let sample = null;
+  const devices = new Map([
+    ["switch", "Nintendo Switch Pro Controller"], ["xbox", "Xbox controller"],
+    ["dualsense", "DualSense"], ["dualshock", "DualShock"],
+  ]);
+  const send = () => {
+    if (!win.isDestroyed() && win.webContents.getURL() === INDEX_URL) {
+      const input = sample && !win.isFocused() ? { ...sample, mask: 0, axes: [0, 0, 0, 0] } : sample;
+      win.webContents.send("lf:switch-pro", input);
+    }
+  };
+  const receive = line => {
+    const [type, ...values] = line.split(" ");
+    const [mask, bound, battery, ...axes] = values.map(Number);
+    if (line === "-1") sample = null;
+    else if (devices.has(type) && Number.isInteger(mask) && mask >= 0 && mask <= 0x3ffff && (bound === 0 || bound === 1) &&
+             Number.isInteger(battery) && battery >= -1 && battery <= 100 && axes.length === 4 &&
+             axes.every(value => Number.isInteger(value) && Math.abs(value) <= 100)) {
+      sample = { id: devices.get(type), mask, homeBound: bound === 1, battery: battery < 0 ? null : battery, axes: axes.map(value => value / 100) };
+    } else return;
+    send();
+  };
+  if (addon) {
+    addon.start(receive);
+  } else {
+    const { spawn } = require("node:child_process");
+    const { createInterface } = require("node:readline");
+    child = spawn(executable, [], { stdio: ["pipe", "pipe", "inherit"] });
+    createInterface({ input: child.stdout }).on("line", receive);
+    child.on("error", error => console.error("Controller reader:", error.message));
+    child.on("close", () => { sample = null; send(); });
+    child.stdin.on("error", () => {});
+  }
+  let lastPulse = 0;
+  const identify = event => {
+    if (!win.isFocused() || !sample || !isAuthorizedEvent(event, win) ||
+        Date.now() - lastPulse < 500) return;
+    lastPulse = Date.now();
+    command("identify");
+  };
+  ipcMain.on("lf:identify-switch-pro", identify);
+  const captureButtons = (event, active) => {
+    if (!isAuthorizedEvent(event, win) || typeof active !== "boolean") return;
+    command(active ? "capture-share" : "release-share");
+  };
+  ipcMain.on("lf:controller-capture", captureButtons);
+  const ready = event => {
+    if (!isAuthorizedEvent(event, win)) return;
+    // A reload can finish while the pad is idle and its sample is unchanged.
+    command("refresh");
+  };
+  ipcMain.on("lf:controller-ready", ready);
+  const updateFocus = () => {
+    command(win.isFocused() ? "capture-home" : "release-home");
+    send();
+  };
+  win.on("focus", updateFocus);
+  win.on("blur", updateFocus);
+  updateFocus();
+  win.webContents.on("did-start-navigation", ({ isMainFrame, isSameDocument }) => {
+    if (isMainFrame && !isSameDocument) command("release-share");
+  });
+  win.webContents.on("did-finish-load", send);
+  win.once("closed", () => {
+    ipcMain.removeListener("lf:identify-switch-pro", identify);
+    ipcMain.removeListener("lf:controller-capture", captureButtons);
+    ipcMain.removeListener("lf:controller-ready", ready);
+    addon?.stop();
+    child?.kill();
+  });
+}
 
 function payloadRoot() {
   return app.isPackaged
@@ -103,7 +188,7 @@ function run() {
     const pause = gameMenu.getMenuItemById(PAUSE_ITEM_ID);
     if (pause) {
       pause.enabled = gameMenuState.loaded;
-      pause.label = gameMenuState.paused ? "Resume" : "Pause";
+      pause.label = t(gameMenuState.paused ? "Resume" : "Pause");
     }
   };
   const sendGameCommand = command => {
@@ -157,7 +242,8 @@ function run() {
     const result = await intake.openPath(filePath);
     if (result?.ok && recents) {
       try {
-        recents.record({ path: filePath, name: result.name, size: result.size });
+        recents.record({ path: filePath, name: result.name, size: result.size,
+          contentSha256: result.contentSha256 });
       } catch {
         // Recents are best effort; a failed write must not block the game.
       }
@@ -260,7 +346,7 @@ function run() {
         backgroundThrottling: isPlay ? false : true,
       });
       winRef = win;
-      win.webContents.on("did-start-loading", () => intake.reset());
+      win.webContents.on("did-start-navigation", intake.resetOnNavigation);
       // Arm the watchdog before the first load: a protocol handler that never
       // responds would otherwise hang before the stage creates its own timer and
       // write no receipt. Play stages need a larger ceiling for two fixtures and
@@ -353,7 +439,18 @@ function run() {
       if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
       return openGateWindow();
     }
-    const { win } = createMainWindow();
+    const locale = setLocale(app.getPreferredSystemLanguages?.()[0] ?? app.getLocale?.());
+    const { win } = createMainWindow({ additionalArguments: ["--lf-locale=" + locale] });
+    attachDevController(win);
+    if (process.platform === "darwin") {
+      ipcMain.on("lf:controller-settings", event => {
+        if (!isAuthorizedEvent(event, win) || !win.isFocused()) return;
+        const pane = "x-apple.systempreferences:com.apple.Game-Controller-Settings.extension";
+        void shell.openExternal(pane).catch(() => {
+          if (!win.isDestroyed()) win.webContents.send("lf:controller-settings-failed");
+        });
+      });
+    }
     // The recents store lives under the frozen profile. It is created after the
     // smoke and gate branches so neither touches a real recents file.
     recents = createRecents({
@@ -370,8 +467,7 @@ function run() {
     // re-announces lf:open-ready. Reset the intake on each navigation start and
     // crash so a file that arrives during the gap is queued again and flushed by
     // the next ready instead of being sent to a page that is not ready and lost.
-    // The initial load's did-start-loading resets an already-false flag.
-    win.webContents.on("did-start-loading", () => intake.reset());
+    win.webContents.on("did-start-navigation", intake.resetOnNavigation);
     win.webContents.on("render-process-gone", () => intake.reset());
     const openGameDialogAction = () => openGameDialog({
       win,
@@ -394,6 +490,19 @@ function run() {
     // The notices window keeps the app alive because that event fires only
     // after every window closes. Disposers live for the app lifetime.
     const gameLoaded = createGameLoadedTracker({ win });
+    let savingScreenshot = false;
+    ipcMain.handle("lf:save-screenshot", async (event, png) => {
+      if (!isAuthorizedEvent(event, win) || !win.isFocused() || !gameLoaded.isGameLoaded() || savingScreenshot) return false;
+      savingScreenshot = true;
+      try {
+        return await saveScreenshot(app.getPath("pictures"), png);
+      } catch {
+        return false;
+      } finally {
+        savingScreenshot = false;
+      }
+    });
+    win.once("closed", () => ipcMain.removeHandler("lf:save-screenshot"));
     attachLifecycle(win, { isGameLoaded: gameLoaded.isGameLoaded });
     attachWindowAllClosed(app);
     // One notices window per app lifetime. The preload originates lf:notices

@@ -5,8 +5,8 @@
 // so the store and the IPC surface are exercised by the unit table without
 // launching Electron.
 //
-// The shell owns the path. The page receives an id, a display name and the
-// system only; a path never crosses to the renderer, never reaches the DOM and
+// The shell owns the path. The page receives an id, a display name, the
+// system and an optional content digest. A path never crosses to the renderer,
 // is never logged. Opening a recent by id re-reads the file through the one
 // intake, so the same bounds and the same rejection copy apply.
 
@@ -15,7 +15,7 @@ const path = require("node:path");
 const { createHash } = require("node:crypto");
 
 const RECENTS_FILE_NAME = "recents.json";
-const RECENTS_LIMIT = 5;
+const RECENTS_LIMIT = 50;
 const RECENTS_VERSION = 1;
 const NAME_MAX = 80;
 const SYSTEMS = new Set(["a78", "nes"]);
@@ -90,7 +90,7 @@ function createRecents({
     try { writeEntries(file, entries); } catch { /* recents are best effort */ }
   };
 
-  function record({ path: filePath, name, size } = {}) {
+  function record({ path: filePath, name, size, contentSha256 } = {}) {
     if (typeof filePath !== "string" || filePath.length === 0) return null;
     const basename = typeof name === "string" && name ? name : path.basename(filePath);
     const entry = {
@@ -100,6 +100,7 @@ function createRecents({
       system: systemFor(basename),
       openedAt: now(),
       size: Number.isFinite(size) ? size : null,
+      contentSha256,
     };
     entries = [entry, ...load().filter(item => item.path !== filePath)].slice(0, limit);
     persist();
@@ -109,6 +110,7 @@ function createRecents({
   function list() {
     return load().slice(0, limit).map(entry => ({
       id: entry.id, name: entry.name, system: entry.system,
+      ...(entry.contentSha256 ? { contentSha256: entry.contentSha256 } : {}),
     }));
   }
 

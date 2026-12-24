@@ -11,12 +11,12 @@
 // against each artifact's own receipt.
 
 /** The published version and tag. The namespace must stay desktop-v*. */
-export const VERSION = "0.2.2";
+export const VERSION = "0.2.3";
 export const TAG = `desktop-v${VERSION}`;
 export const RELEASE_TITLE = `FuturoPlayer ${VERSION}`;
 
 /** The browser release that must stay Latest after the desktop pre-release. */
-export const LATEST_BROWSER_TAG = "v0.7.3";
+export const LATEST_BROWSER_TAG = "v0.7.4";
 
 /** The repository the release belongs to. */
 export const REPOSITORY = "szTheory/libfuturo";
@@ -137,8 +137,17 @@ export function renderNotes({ version, digests, runId, headSha }) {
   const rows = digests.map(digestRow).join("\n");
   return `# FuturoPlayer ${version} (pre-release)
 
-FuturoPlayer bundles browser player ${LATEST_BROWSER_TAG} in Electron. The pause
-screen shows the last frame, game title, system, region and session details.
+FuturoPlayer bundles browser player ${LATEST_BROWSER_TAG} in Electron.
+
+- Recent games show artwork or a local pause screenshot when available. More opens the full history.
+- Browse saved folders with the controller and check inputs in Controllers.
+- Game settings and Settings share an optional FPS display. The pause menu includes controls for Asteroids and Adventures of Lolo.
+- The interface is available in English and French.
+
+The packaged player uses the browser Gamepad API. The experimental macOS
+controller reader used in development is separate. Home, Capture, battery
+and vibration depend on the input features your system exposes.
+
 This is a pre-release on the \`desktop-v*\` stream, separate from
 the browser \`v*\` releases. Only macOS is play-qualified.
 

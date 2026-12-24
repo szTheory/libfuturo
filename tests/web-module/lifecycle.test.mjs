@@ -971,7 +971,7 @@ test("the first committed record carries the bridge provenance", async () => {
     configurationId: "muhtari-ntsc-play",
     apiRevision: 8,
     behaviourRevision: 9,
-    moduleVersion: "0.7.0",
+    moduleVersion: "0.7.4",
   });
   assert.equal(record.saveFormat, "muhtari-battery-v1");
   assert.equal(record.extentBytes, A78_EXTENT);
