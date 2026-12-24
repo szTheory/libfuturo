@@ -193,6 +193,15 @@ export const PauseAndOpenMenu = {
     page.document.querySelector("#pause").click();
     await waitMenu(page, true);
     expect(page.document.activeElement).toBe(page.document.querySelector("#menu-resume"));
+    // The pause screen names the game, marks its system, and shows the frame
+    // you will return to.
+    expect(page.document.querySelector("#menu-preview").getBoundingClientRect().width)
+      .toBeGreaterThan(0);
+    expect(page.document.querySelector("#menu-game-mark").dataset.system).toBe("nes");
+    expect([...page.document.querySelectorAll("#menu-game-meta span")]
+      .map(span => span.textContent)).toContain("NES");
+    expect(page.text("#menu-session")).toMatch(/^Played \d+:\d{2}$/);
+    expect(page.text("#menu-controller")).toBe("No controller connected.");
     // Exactly one amber primary: Resume replaces the rail's Pause while open.
     expect(amberPrimaries(page)).toHaveLength(1);
     expect(amberPrimaries(page)[0]).toBe(page.document.querySelector("#menu-resume"));
@@ -203,8 +212,10 @@ export const PauseAndOpenMenu = {
       expect(glyph, `${host.id || host.className} carries no glyph`).toBeTruthy();
       if (host.getBoundingClientRect().width === 0) continue;
       const box = glyph.getBoundingClientRect();
-      // A menu tile is the one place a glyph runs larger than a row glyph.
-      const size = host.classList.contains("menu-row") ? 20 : 16;
+      // Menu tiles and the game's mark are the places a glyph runs larger.
+      const size = host.classList.contains("menu-mark")
+        ? 18
+        : (host.classList.contains("menu-row") ? 20 : 16);
       expect([box.width, box.height], `${host.id || host.className} glyph size`).toEqual([size, size]);
     }
 
@@ -459,7 +470,7 @@ export const Offline = {
     // request can leave the frame, and the loaded game keeps producing frames.
     page.document.defaultView.fetch = () =>
       Promise.reject(new TypeError("offline"));
-    expect(page.text(".menu-about")).toContain("Storage is best effort");
+    expect(page.text(".notice-link")).toBe("Licence notices");
     await waitFor(() => page.counterRed() !== first, {
       message: "the picture to advance while offline",
     });

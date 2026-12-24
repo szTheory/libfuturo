@@ -106,6 +106,7 @@
           <span class="controller-icon controller-off" data-icon="gamepad-off" aria-hidden="true"></span>
           <span id="home-controller-text">No controller</span>
         </span>
+        <a class="notice-link" href="NOTICE.md">Licence notices</a>
       </div>
     </section>
 
@@ -170,9 +171,20 @@
     <div class="menu-scrim" data-menu-dismiss></div>
     <div class="menu-sheet" role="dialog" aria-modal="true" aria-labelledby="menu-title">
       <div id="menu-view-tiles" class="menu-view">
-        <header class="menu-head">
-          <h2 id="menu-title" class="menu-title">Paused</h2>
-          <p id="menu-session" class="menu-session"></p>
+        <header class="menu-game">
+          <canvas id="menu-preview" class="menu-preview" width="192" height="144" aria-hidden="true"></canvas>
+          <div class="menu-game-id">
+            <span class="menu-game-mark" id="menu-game-mark" data-system="nes">
+              <span class="menu-mark menu-mark-nes" data-icon="system-nes" aria-hidden="true"></span>
+              <span class="menu-mark menu-mark-a78" data-icon="system-a78" aria-hidden="true"></span>
+            </span>
+            <h2 id="menu-title" class="menu-title">Paused</h2>
+            <p id="menu-game-meta" class="menu-game-meta"></p>
+            <p class="menu-meta">
+              <span id="menu-session" class="menu-session"></span>
+              <span id="menu-controller" class="menu-note"></span>
+            </p>
+          </div>
         </header>
         <div class="menu-tiles">
           <button id="menu-resume" type="button" class="button menu-row primary" data-icon="play">Resume</button>
@@ -184,8 +196,6 @@
         </div>
         <div id="state-list" class="state-list" hidden></div>
         <p id="state-note" class="menu-note" role="status" aria-live="polite"></p>
-        <p id="menu-controller" class="menu-note"></p>
-        <p class="menu-about">Games that support saving keep your progress automatically. Save states are separate from that save and only restore when you choose one. Storage is best effort and the browser can clear it; only the last moment can be lost if the page closes suddenly. <a href="NOTICE.md">Licence notices</a></p>
       </div>
 
       <div id="menu-view-settings" class="menu-view" hidden>

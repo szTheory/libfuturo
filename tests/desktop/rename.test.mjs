@@ -78,5 +78,5 @@ test("the frozen upgrade and save identity is unchanged", () => {
   assert.equal(PKG.build.appId, "org.libfuturo.desktop");
   assert.equal(PROFILE_DIR_NAME, "LibFuturo Desktop");
   assert.equal(APP_ORIGIN_PREFIX, "app://libfuturo/");
-  assert.equal(PKG.version, "0.2.1");
+  assert.equal(PKG.version, "0.2.2");
 });
