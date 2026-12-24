@@ -108,7 +108,8 @@ export const Rail = {
     for (const page of [phone, laptop]) {
       expect(page.box(".rail").height).toBe(40);
       expect(page.text("#game-label")).toBe("Atari 7800");
-      expect(page.text("#rail-meta")).toBe("NTSC · SaveKey off · No controller");
+      expect([...page.document.querySelectorAll("#rail-meta span")].map(span => span.textContent))
+        .toEqual(["NTSC", "SaveKey off", "No controller"]);
       expect(page.document.querySelector("#file").accept).toBe(".nes,.a78,.bin");
       expectNoPageScroll(page);
       expectFits(page);
@@ -127,7 +128,7 @@ export const GameSettings = {
       await page.selectFile("settings.a78", makeCartridge({ system: "a78", salt: salt++ }));
       await page.waitForPlaying();
       await openMenu(page);
-      page.document.querySelector("#menu-settings").open = true;
+      page.document.querySelector("#menu-settings").click();
     }
 
     for (const page of [phone, laptop]) {

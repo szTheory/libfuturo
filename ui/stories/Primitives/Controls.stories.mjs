@@ -149,7 +149,7 @@ export const SaveLine = {
 
     expect(save.textContent).toBe("Saved");
     expect(save.getAttribute("role")).toBe("status");
-    expect(options.textContent).toBe("Save options");
+    expect(options.textContent).toBe("Game save");
     expect(options.getAttribute("aria-expanded")).toBe("false");
     expect(options.getAttribute("aria-controls")).toBe("save-panel");
     expect(height(options)).toBeGreaterThanOrEqual(32);
@@ -157,7 +157,7 @@ export const SaveLine = {
 };
 
 export const Panel = {
-  name: "Save options",
+  name: "Game save",
   tags: [
     "job:save-and-restore-a-state",
     "job:import-or-export-a-game-save",

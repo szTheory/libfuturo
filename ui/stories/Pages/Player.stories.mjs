@@ -234,6 +234,7 @@ export const ReturnToLauncher = {
     page.document.querySelector("#pause").click();
     await waitMenu(page, true);
     page.document.querySelector("#menu-launcher").click();
+    page.document.querySelector('#pending [data-action="confirm"]').click();
     await waitFor(() => page.document.body.dataset.mode === "launcher", {
       message: "the launcher to return",
     });
@@ -241,6 +242,27 @@ export const ReturnToLauncher = {
       .toBe("");
     expect(page.visible(".rail")).toBe(false);
     expect(page.document.activeElement).toBe(page.document.querySelector("#file"));
+
+    // Quitting kept a state: the same game offers it back, clearly labelled.
+    await page.selectFile("return.nes", makeCartridge({ system: "nes", salt: 92 }));
+    await page.waitForPlaying();
+    page.document.querySelector("#pause").click();
+    await waitMenu(page, true);
+    page.document.querySelector("#menu-restore-state").click();
+    await waitFor(
+      () => page.text(".state-restore") === "Restore state from when you quit",
+      { message: "the quit state row" },
+    );
+
+    page.document.querySelector("#menu-resume").click();
+    await waitMenu(page, false);
+    page.document.querySelector("#pause").click();
+    await waitMenu(page, true);
+    page.document.querySelector("#menu-launcher").click();
+    page.document.querySelector('#pending [data-action="confirm"]').click();
+    await waitFor(() => page.document.body.dataset.mode === "launcher", {
+      message: "the launcher to return again",
+    });
 
     await page.selectFile("again.nes", makeCartridge({ system: "nes", salt: 93 }));
     await page.waitForPlaying();
@@ -261,6 +283,7 @@ export const RecentsInBrowser = {
     page.document.querySelector("#pause").click();
     await waitMenu(page, true);
     page.document.querySelector("#menu-launcher").click();
+    page.document.querySelector('#pending [data-action="confirm"]').click();
     await waitFor(() => page.document.body.dataset.mode === "launcher", {
       message: "the launcher to return",
     });
@@ -304,7 +327,7 @@ export const Reset = {
 
     page.document.querySelector("#pause").click();
     await waitMenu(page, true);
-    page.document.querySelector("#menu-settings").open = true;
+    page.document.querySelector("#menu-settings").click();
     expect(page.visible("#reset")).toBe(true);
     page.document.querySelector("#reset").click();
 
@@ -330,16 +353,24 @@ export const SettingsAndControls = {
     page.document.querySelector("#pause").click();
     await waitMenu(page, true);
 
-    page.document.querySelector("#menu-settings").open = true;
+    page.document.querySelector("#menu-settings").click();
     expect(page.visible("#reset")).toBe(true);
     expect(page.visible("#sharp")).toBe(true);
     expect(page.visible("#region-group")).toBe(true);
     expect(page.visible("#savekey-group")).toBe(true);
+    expect(page.document.querySelector("#menu-settings").getAttribute("aria-expanded")).toBe("true");
 
-    page.document.querySelector("#menu-controls").open = true;
+    // Back returns to the tile row, then Controls opens its own view.
+    page.document.querySelector("#menu-settings-back").click();
+    page.document.querySelector("#menu-controls").click();
     expect(page.text("#menu-controls-text")).toContain("Arrows move.");
 
+    // Escape goes back one level, then closes the menu.
     const win = page.document.defaultView;
+    win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
+    await waitFor(() => page.document.querySelector("#menu-view-tiles").hidden === false, {
+      message: "Escape to return to the tile row",
+    });
     win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
     await waitMenu(page, false);
     expect(page.document.activeElement).toBe(page.document.querySelector("#screen"));
@@ -449,7 +480,7 @@ export const PalRegion = {
     await page.waitForPicture();
 
     page.document.querySelector("#pause").click();
-    page.document.querySelector("#menu-settings").open = true;
+    page.document.querySelector("#menu-settings").click();
     expect(page.visible("#region-group")).toBe(true);
     const select = page.document.querySelector("#region");
     expect(select.disabled).toBe(false);
@@ -475,7 +506,7 @@ export const SaveKeyOn = {
     await page.selectFile("savekey.a78", makeCartridge({ system: "a78", salt: 61 }));
     await page.waitForPlaying();
     page.document.querySelector("#pause").click();
-    page.document.querySelector("#menu-settings").open = true;
+    page.document.querySelector("#menu-settings").click();
     expect(page.visible("#savekey-group")).toBe(true);
     const checkbox = page.document.querySelector("#savekey");
     expect(checkbox.checked).toBe(false);

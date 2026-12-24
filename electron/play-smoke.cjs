@@ -869,6 +869,7 @@ async function runPlayStage(options = {}) {
 
       // Return to launcher tears the game down and restores the first screen.
       await clickSelector(win, "#menu-launcher");
+      await clickSelector(win, '#pending [data-action="confirm"]');
       observed.returnedToLauncher = await pollValue(
         () => win.webContents.executeJavaScript(
           `document.body.dataset.mode === "launcher" && document.querySelector("#status")?.textContent === ${JSON.stringify(STATUS_LAUNCHER)}`,
