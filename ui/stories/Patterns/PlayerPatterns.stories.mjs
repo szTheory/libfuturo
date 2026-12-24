@@ -261,7 +261,7 @@ export const GameSettings = {
 };
 
 export const ControlsHelp = {
-  name: "Controls",
+  name: "Shortcuts",
   tags: ["job:pause-and-open-the-in-game-menu", "job:connect-a-controller"],
   render: () => mountPage().element,
   async play({ canvasElement }) {
@@ -273,7 +273,7 @@ export const ControlsHelp = {
     page.document.querySelector("#menu-controls").click();
 
     page.isolate("#menu-view-controls");
-    expect(page.text("#menu-controls")).toBe("Controls");
+    expect(page.text("#menu-controls")).toBe("Shortcuts");
     expect(page.text("#menu-controls-text")).toContain("Arrows move.");
     expect(page.text("#menu-controls-text")).toContain("A standard game controller also works.");
     // The drill-in view's way back is a full-size control.
@@ -299,7 +299,7 @@ export const InGameMenu = {
     expect(page.document.querySelector("#menu-save-state").textContent).toBe("Save state");
     expect(page.document.querySelector("#menu-restore-state").textContent).toBe("Restore state");
     expect(page.text("#menu-settings")).toBe("Game settings");
-    expect(page.text("#menu-controls")).toBe("Controls");
+    expect(page.text("#menu-controls")).toBe("Shortcuts");
     expect(page.document.querySelector("#menu-launcher").textContent).toBe("Quit to launcher");
     expect(page.document.querySelector("#menu-save-state").getAttribute("aria-disabled")).toBe(null);
     expect(page.document.querySelector("#menu-restore-state").getAttribute("aria-disabled")).toBe(null);

@@ -386,6 +386,7 @@ kbd {
 }
 /* The games panel is a tone, not a box: no border. */
 .home-main {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -393,6 +394,31 @@ kbd {
   padding: 14px 16px 16px;
   background: var(--surface);
   border-radius: var(--radius);
+}
+/* The open folder and the row that opened it read as one thing: the head shares
+   the rail's 32 px row, and a 15-degree slash (the logo's lean) crosses the gap
+   at the selected row's centre. */
+.home-main-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--control);
+}
+.home-count { flex: none; font-size: 12px; line-height: 18px; color: var(--muted); }
+.home-connector {
+  position: absolute;
+  left: -13px;
+  width: 2px;
+  height: 18px;
+  border-radius: 1px;
+  background: var(--line-strong);
+  transform: translateY(-50%) rotate(15deg);
+  pointer-events: none;
+}
+.home-connector[hidden] { display: none; }
+@media (max-width: 720px) {
+  .home-connector { display: none; }
 }
 .home-breadcrumb {
   display: flex;

@@ -119,7 +119,6 @@ export const NoFolders = {
     expect(page.visible("#home-remove-folder")).toBe(false);
     expect(page.text("#home-controller")).toBe("No controller");
     expect(page.text("#home-controller")).toBe("No controller");
-    expect(page.visible("#configure-controls")).toBe(true);
     expect(page.visible("#shortcuts-open")).toBe(true);
     expect(amberPrimaries(page)).toHaveLength(1);
     expect(page.document.body.textContent).not.toContain(HOME_PATH);
@@ -157,6 +156,16 @@ export const OneRoot = {
     ]);
     expect([...page.document.querySelectorAll("#home-files .home-group-title")]
       .map(title => title.textContent)).toEqual(["NES", "Atari 7800", "Not playable"]);
+    // The panel is tied to the selected folder: a slash in the gap at the row's
+    // centre, and the folder's contents counted beside its name.
+    const connector = page.document.querySelector("#home-connector");
+    expect(connector.hidden).toBe(false);
+    const rowBox = roots[0].getBoundingClientRect();
+    const connectorBox = connector.getBoundingClientRect();
+    expect(Math.abs((connectorBox.top + connectorBox.height / 2)
+      - (rowBox.top + rowBox.height / 2))).toBeLessThanOrEqual(2);
+    expect(page.text("#home-count")).toBe("2 games");
+
     // The folder actions are section controls, never rows: they sit in the
     // section head, outside the list they act on.
     const addFolder = page.document.querySelector("#home-add-folder");
@@ -781,7 +790,7 @@ export const ShortcutsSheet = {
     press("?");
     await waitFor(() => sheet.hidden === false, { message: "? to open the controls sheet" });
     expect(page.document.activeElement).toBe(page.document.querySelector("#shortcuts-close"));
-    expect(page.text("#shortcuts-title")).toBe("Controls and shortcuts");
+    expect(page.text("#shortcuts-title")).toBe("Shortcuts");
     expect(page.text("#shortcuts-controller"))
       .toBe("No controller connected. Plug one in and it is picked up.");
     expect([...page.document.querySelectorAll(".shortcuts-row kbd")].length).toBeGreaterThan(6);
@@ -790,10 +799,5 @@ export const ShortcutsSheet = {
     await waitFor(() => sheet.hidden === true, { message: "Escape to close the sheet" });
     expect(page.document.activeElement).toBe(page.document.querySelector("#home-files .home-row"));
 
-    // The strip's Configure controls opens the same sheet.
-    page.document.querySelector("#configure-controls").click();
-    await waitFor(() => sheet.hidden === false, { message: "Configure controls to open the sheet" });
-    page.document.querySelector("#shortcuts-close").click();
-    await waitFor(() => sheet.hidden === true, { message: "Close to close the sheet" });
   },
 };

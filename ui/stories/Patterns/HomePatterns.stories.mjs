@@ -155,7 +155,7 @@ export const StatusStrip = {
     // With no controller the strip says so and offers the way to see the keys;
     // the system is the group heading, so it is not repeated here.
     expect(page.text("#home-controller")).toBe("No controller");
-    expect(page.visible("#configure-controls")).toBe(true);
+    expect(page.visible("#shortcuts-open")).toBe(true);
     expect(page.visible("#shortcuts-open")).toBe(true);
 
     page.document.querySelector('#home-files [data-entry-id="g1"]').focus();

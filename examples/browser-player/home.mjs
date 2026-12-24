@@ -158,6 +158,8 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     addFolderEmpty: find("#home-add-folder-empty"),
     removeFolder: find("#home-remove-folder"),
     breadcrumb: find("#home-breadcrumb"),
+    connector: find("#home-connector"),
+    count: find("#home-count"),
     systemsFilter: find("#home-systems"),
     files: find("#home-files"),
     empty: find("#home-empty"),
@@ -168,7 +170,6 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     fileLabel: find('label[for="file"]'),
     fileInput: find("#file"),
     controller: find("#home-controller"),
-    configureControls: find("#configure-controls"),
     shortcutsOpen: find("#shortcuts-open"),
     shortcuts: find("#shortcuts"),
     shortcutsClose: find("#shortcuts-close"),
@@ -320,6 +321,26 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     }
   }
 
+  // The slash that ties the panel to the selected folder: the logo's 15-degree
+  // lean, 18 px tall, sitting in the gap at the row's centre.
+  function updateConnector() {
+    if (!els.connector) return;
+    const current = els.roots.querySelector('.home-row[aria-current="true"]');
+    const panel = els.files?.closest(".home-main");
+    if (!current || !panel) {
+      els.connector.hidden = true;
+      return;
+    }
+    const row = current.getBoundingClientRect();
+    const box = panel.getBoundingClientRect();
+    if (row.width === 0 || box.width === 0) {
+      els.connector.hidden = true;
+      return;
+    }
+    els.connector.hidden = false;
+    els.connector.style.top = `${Math.round(row.top - box.top + row.height / 2)}px`;
+  }
+
   function renderFiles() {
     els.files.replaceChildren();
     // The render order is the keyboard order: folders, then one group per
@@ -403,6 +424,13 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     }
     if (others.length) els.files.append(group(activeSystem ? null : "Not playable", others));
 
+    // The count is the folder's contents in one number, beside its name.
+    if (els.count) {
+      const games = visible.filter(entry => entry.kind === "file" && entry.supported).length;
+      els.count.textContent = games === 1 ? "1 game" : `${games} games`;
+      els.count.hidden = games === 0;
+    }
+
     els.empty.hidden = visible.length > 0;
     if (!visible.length) {
       if (activeSystem) {
@@ -442,6 +470,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     renderSystemsFilter();
     renderFiles();
     renderSelection();
+    updateConnector();
     // A read-only mirror for the catalog and the automated gate. It holds only
     // the sanitized names, ids and enums the page may render.
     win.__home = {
@@ -977,9 +1006,6 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
   function setControllerConnected(connected) {
     controllerConnected = Boolean(connected);
     els.controller.textContent = controllerConnected ? "Controller connected" : "No controller";
-    // With no controller the strip offers the way to see the keys; with one it
-    // stays a quiet statement.
-    if (els.configureControls) els.configureControls.hidden = controllerConnected;
     if (els.shortcutsController) {
       els.shortcutsController.textContent = controllerConnected
         ? "Controller connected."
@@ -991,8 +1017,8 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     if (started) return;
     started = true;
     doc.addEventListener("keydown", onKeyDown);
+    win.addEventListener("resize", updateConnector);
     els.shortcutsOpen?.addEventListener("click", shortcutsOpen);
-    els.configureControls?.addEventListener("click", shortcutsOpen);
     els.shortcutsClose?.addEventListener("click", shortcutsClose);
     els.shortcuts?.querySelector("[data-shortcuts-dismiss]")
       ?.addEventListener("click", shortcutsClose);

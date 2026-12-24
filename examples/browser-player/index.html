@@ -81,7 +81,11 @@
 
         <section class="home-main" aria-labelledby="home-games-title">
           <h2 id="home-games-title" class="sr-only">Games</h2>
-          <nav id="home-breadcrumb" class="home-breadcrumb" aria-label="Folder path"></nav>
+          <span id="home-connector" class="home-connector" aria-hidden="true"></span>
+          <div class="home-main-head">
+            <nav id="home-breadcrumb" class="home-breadcrumb" aria-label="Folder path"></nav>
+            <span id="home-count" class="home-count"></span>
+          </div>
           <div id="home-systems" class="home-systems" role="group" aria-label="Filter by system" hidden></div>
           <ul id="home-files" class="home-files" aria-labelledby="home-games-title"></ul>
           <div id="home-empty" class="home-empty-state">
@@ -98,7 +102,6 @@
 
       <div class="home-status" role="group" aria-label="Input status">
         <span id="home-controller">No controller</span>
-        <button id="configure-controls" type="button" class="button compact" aria-haspopup="dialog" aria-controls="shortcuts">Configure controls</button>
         <button id="shortcuts-open" type="button" class="button compact" aria-haspopup="dialog" aria-controls="shortcuts">Shortcuts</button>
       </div>
     </section>
@@ -144,7 +147,7 @@
   <div id="shortcuts" class="shortcuts" hidden>
     <div class="shortcuts-scrim" data-shortcuts-dismiss></div>
     <div class="shortcuts-sheet" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
-      <h2 id="shortcuts-title" class="shortcuts-title">Controls and shortcuts</h2>
+      <h2 id="shortcuts-title" class="shortcuts-title">Shortcuts</h2>
       <p id="shortcuts-controller" class="shortcuts-note">No controller connected. Plug one in and it is picked up.</p>
       <dl class="shortcuts-list">
         <div class="shortcuts-row"><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>Move between rows</dd></div>
@@ -173,7 +176,7 @@
           <button id="menu-save-state" type="button" class="button menu-row" data-icon="bookmark-plus">Save state</button>
           <button id="menu-restore-state" type="button" class="button menu-row" aria-expanded="false" aria-controls="state-list" data-icon="bookmark">Restore state</button>
           <button id="menu-settings" type="button" class="button menu-row" aria-expanded="false" aria-controls="menu-view-settings" data-icon="sliders">Game settings</button>
-          <button id="menu-controls" type="button" class="button menu-row" aria-expanded="false" aria-controls="menu-view-controls" data-icon="keyboard">Controls</button>
+          <button id="menu-controls" type="button" class="button menu-row" aria-expanded="false" aria-controls="menu-view-controls" data-icon="keyboard">Shortcuts</button>
           <button id="menu-launcher" type="button" class="button menu-row" data-icon="home">Quit to launcher</button>
         </div>
         <div id="state-list" class="state-list" hidden></div>
@@ -225,7 +228,7 @@
       <div id="menu-view-controls" class="menu-view" hidden>
         <header class="menu-head">
           <button id="menu-controls-back" type="button" class="button menu-back" data-icon="arrow-left">Back</button>
-          <h2 class="menu-title">Controls</h2>
+          <h2 class="menu-title">Shortcuts</h2>
         </header>
         <p id="menu-controls-text" class="menu-help"></p>
       </div>
