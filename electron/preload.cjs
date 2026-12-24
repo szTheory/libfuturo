@@ -29,6 +29,75 @@ const HOME_LIST_CHANNEL = "lf:home-list";
 const HOME_ADD_FOLDER_CHANNEL = "lf:home-add-folder";
 const HOME_REMOVE_ROOT_CHANNEL = "lf:home-remove-root";
 const HOME_OPEN_CHANNEL = "lf:home-open";
+const COMMAND_CHANNEL = "lf:command";
+const EVENT_CHANNEL = "lf:event";
+
+// Host contract (docs/player-host-contract.md). The surface is a fixed list:
+// a host can assert exactly which commands and events exist, and nothing else
+// crosses this bridge. The page and the shell must agree on the version.
+const CONTRACT_VERSION = 1;
+const HOST_COMMANDS = new Set([
+  "status", "capabilities", "identity", "save-state", "restore-state",
+  "reset", "pause", "resume", "open-menu", "close-menu",
+]);
+const HOST_EVENT_TYPES = new Set([
+  "game-loaded", "capabilities", "session-start", "state-saved",
+  "state-restored", "reply",
+]);
+
+const hexDigest = value => (typeof value === "string" && /^[0-9a-f]{64}$/.test(value) ? value : null);
+
+function sanitizeIdentity(value) {
+  if (!value || typeof value !== "object") return null;
+  const contentSha256 = hexDigest(value.contentSha256);
+  if (!contentSha256) return null;
+  return {
+    contentSha256,
+    size: Number.isSafeInteger(value.size) && value.size >= 0 ? value.size : null,
+    system: value.system === "nes" || value.system === "a78" ? value.system : null,
+  };
+}
+
+function sanitizeCapabilities(value) {
+  if (!value || typeof value !== "object") return null;
+  return {
+    loaded: value.loaded === true,
+    paused: value.paused === true,
+    saves: value.saves === true,
+    saveStates: value.saveStates === true,
+    regions: value.regions === true,
+    saveKey: value.saveKey === true,
+  };
+}
+
+function sanitizeCommand(payload) {
+  if (!payload || typeof payload !== "object") return null;
+  if (payload.contractVersion !== CONTRACT_VERSION) return null;
+  if (typeof payload.id !== "string" || payload.id.length > 128) return null;
+  if (!HOST_COMMANDS.has(payload.command)) return null;
+  const command = { contractVersion: CONTRACT_VERSION, id: payload.id, command: payload.command };
+  if (typeof payload.idempotencyKey === "string" && payload.idempotencyKey.length <= 128) {
+    command.idempotencyKey = payload.idempotencyKey;
+  }
+  return command;
+}
+
+function sanitizeHostEvent(detail) {
+  if (!detail || typeof detail !== "object") return null;
+  if (detail.contractVersion !== CONTRACT_VERSION) return null;
+  if (!HOST_EVENT_TYPES.has(detail.type)) return null;
+  const event = { contractVersion: CONTRACT_VERSION, type: detail.type };
+  if (typeof detail.id === "string" && detail.id.length <= 128) event.id = detail.id;
+  if (typeof detail.ok === "boolean") event.ok = detail.ok;
+  if (typeof detail.code === "string" && detail.code.length <= 40) event.code = detail.code;
+  if (typeof detail.slot === "string" && detail.slot.length <= 80) event.slot = detail.slot;
+  if (detail.system === "nes" || detail.system === "a78") event.system = detail.system;
+  const identity = sanitizeIdentity(detail.identity);
+  if (identity) event.identity = identity;
+  const capabilities = sanitizeCapabilities(detail.capabilities);
+  if (capabilities) event.capabilities = capabilities;
+  return event;
+}
 
 // Quit durability: main holds a close and asks for a real pagehide so the
 // page's own window listener runs flushSave(). Register at preload evaluation,
@@ -544,6 +613,17 @@ function installRecents() {
   window.addEventListener("lf:open-recent", event => {
     const id = recentId(event.detail);
     if (id) ipcRenderer.send(OPEN_RECENT_CHANNEL, { id });
+  });
+  // Host contract. Main sends one command; the page answers with one lf:event.
+  // Only the fixed shapes cross: a version, an id, a command name, an optional
+  // idempotency key, and the small result fields the menu needs.
+  ipcRenderer.on(COMMAND_CHANNEL, (_event, payload) => {
+    const command = sanitizeCommand(payload);
+    if (command) window.dispatchEvent(new CustomEvent("lf:command", { detail: command }));
+  });
+  window.addEventListener("lf:event", event => {
+    const sanitized = sanitizeHostEvent(event.detail);
+    if (sanitized) ipcRenderer.send(EVENT_CHANNEL, sanitized);
   });
 }
 

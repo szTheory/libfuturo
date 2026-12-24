@@ -693,3 +693,65 @@ export const SaveAndRestoreState = {
     expect(page.document.activeElement).toBe(page.document.querySelector("#screen"));
   },
 };
+
+// The host contract: a host drives the page with one event and reads one reply
+// per command. The story uses the same events the preload bridge dispatches.
+export const HostCommands = {
+  tags: ["job:save-and-restore-a-state", "job:pause-and-open-the-in-game-menu"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("commands.nes", makeCartridge({ system: "nes", salt: 77 }));
+    await page.waitForPlaying();
+    const win = page.document.defaultView;
+
+    let sequence = 0;
+    const send = (command, extra = {}) => new Promise(resolve => {
+      sequence += 1;
+      const id = `story-${sequence}`;
+      const onEvent = event => {
+        const detail = event.detail;
+        if (detail?.type === "reply" && detail.id === id) {
+          win.removeEventListener("lf:event", onEvent);
+          resolve(detail);
+        }
+      };
+      win.addEventListener("lf:event", onEvent);
+      win.dispatchEvent(new win.CustomEvent("lf:command", {
+        detail: { contractVersion: 1, id, command, ...extra },
+      }));
+    });
+
+    const capabilities = await send("capabilities");
+    expect(capabilities.ok).toBe(true);
+    expect(capabilities.capabilities.loaded).toBe(true);
+    expect(capabilities.capabilities.saveStates).toBe(true);
+
+    const identity = await send("identity");
+    expect(identity.ok).toBe(true);
+    expect(identity.identity.contentSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(identity.identity.system).toBe("nes");
+
+    const saved = await send("save-state", { idempotencyKey: "one" });
+    expect(saved.ok).toBe(true);
+    expect(typeof saved.slot).toBe("string");
+    // The same key never writes twice.
+    const again = await send("save-state", { idempotencyKey: "one" });
+    expect(again.slot).toBe(saved.slot);
+
+    const restored = await send("restore-state");
+    expect(restored.ok).toBe(true);
+
+    await send("pause");
+    await waitFor(() => page.document.querySelector("#status").textContent.startsWith("Paused"), {
+      message: "Pause to reach the paused state",
+    });
+    await send("resume");
+    await page.waitForPlaying();
+
+    const unknown = await send("no-such-command");
+    expect(unknown.ok).toBe(false);
+    expect(unknown.code).toBe("unknown");
+  },
+};

@@ -8,7 +8,9 @@ const { applyProfilePaths, flagValue } = require("./identity.cjs");
 const { runSmoke, startSmokeWatchdog, SMOKE_STAGES, writeRejectedStageReceipt } = require("./smoke.cjs");
 const { runPlayStage, startPlayWatchdog, PLAY_STAGES } = require("./play-smoke.cjs");
 const { createMainWindow, installPermissionGuards, isAuthorizedEvent } = require("./window.cjs");
-const { installMenu, createFullscreenItem, buildHelpItems } = require("./menu.cjs");
+const { installMenu, createFullscreenItem, buildHelpItems, buildGameItems,
+  SAVE_STATE_ITEM_ID, RESTORE_STATE_ITEM_ID, RESET_ITEM_ID, PAUSE_ITEM_ID,
+} = require("./menu.cjs");
 const { createIntake, openGameDialog } = require("./intake.cjs");
 const {
   createRecents,
@@ -82,6 +84,57 @@ async function openGateWindow() {
  */
 function run() {
   let winRef = null;
+  // Game menu (host contract). The page is the only thing that knows what the
+  // loaded machine can do, so every gameplay item starts disabled and follows
+  // the page's capabilities answer. Nothing is guessed from the window title.
+  let gameMenu = null;
+  let gameMenuState = { loaded: false, saveStates: false, paused: false };
+  let gameCommandSeq = 0;
+  let gameMenuIpcAttached = false;
+  const applyGameMenuState = () => {
+    if (!gameMenu) return;
+    const enable = (id, on) => {
+      const item = gameMenu.getMenuItemById(id);
+      if (item) item.enabled = on;
+    };
+    enable(SAVE_STATE_ITEM_ID, gameMenuState.loaded && gameMenuState.saveStates);
+    enable(RESTORE_STATE_ITEM_ID, gameMenuState.loaded && gameMenuState.saveStates);
+    enable(RESET_ITEM_ID, gameMenuState.loaded);
+    const pause = gameMenu.getMenuItemById(PAUSE_ITEM_ID);
+    if (pause) {
+      pause.enabled = gameMenuState.loaded;
+      pause.label = gameMenuState.paused ? "Resume" : "Pause";
+    }
+  };
+  const sendGameCommand = command => {
+    const win = winRef;
+    if (!win || win.isDestroyed()) return;
+    gameCommandSeq += 1;
+    const id = `game-${gameCommandSeq}`;
+    win.webContents.send("lf:command", {
+      contractVersion: 1,
+      id,
+      command: command === "pause" && gameMenuState.paused ? "resume" : command,
+      idempotencyKey: `${command}-${id}`,
+    });
+  };
+  const attachGameMenuIpc = () => {
+    if (gameMenuIpcAttached) return;
+    gameMenuIpcAttached = true;
+    ipcMain.on("lf:event", (event, payload) => {
+      if (!isAuthorizedEvent(event)) return;
+      const win = winRef;
+      if (!win || win.isDestroyed() || event.sender !== win.webContents) return;
+      if (!payload || payload.contractVersion !== 1) return;
+      if (payload.type !== "capabilities" || !payload.capabilities) return;
+      gameMenuState = {
+        loaded: payload.capabilities.loaded === true,
+        saveStates: payload.capabilities.saveStates === true,
+        paused: payload.capabilities.paused === true,
+      };
+      applyGameMenuState();
+    });
+  };
   let profileBase = null;
   // One intake for every OS entry point (the menu, open-file, second-instance,
   // argv and drag/drop all end here). It exists before the listeners and the
@@ -239,12 +292,17 @@ function run() {
         });
         attachWindowAllClosed(app);
         const fullscreenTemplate = createFullscreenItem({ win });
-        const { fullscreenItem } = installMenu({
+        const installed = installMenu({
           isPackaged: app.isPackaged,
           win,
           fullscreenItem: fullscreenTemplate,
           help: buildHelpItems({ openNotices: () => {}, showUpdates: () => {} }),
+          game: buildGameItems({ sendCommand: sendGameCommand }),
         });
+        gameMenu = installed.menu;
+        applyGameMenuState();
+        attachGameMenuIpc();
+        const { fullscreenItem } = installed;
         attachFullscreen(win, { menuItem: fullscreenItem });
         const result = await runPlayStage({
           app,
@@ -360,13 +418,18 @@ function run() {
       playerVersion: readPlayerVersion(payloadRoot()),
     });
     const help = buildHelpItems({ openNotices: () => notices.open(), showUpdates });
-    const { fullscreenItem } = installMenu({
+    const installed = installMenu({
       isPackaged: app.isPackaged,
       win,
       fullscreenItem: fullscreenTemplate,
       help,
       openGame: openGameDialogAction,
+      game: buildGameItems({ sendCommand: sendGameCommand }),
     });
+    gameMenu = installed.menu;
+    applyGameMenuState();
+    attachGameMenuIpc();
+    const { fullscreenItem } = installed;
     attachFullscreen(win, { menuItem: fullscreenItem });
     // Recents: the page requests the list and opens by id through this
     // validated surface. The store is already built; the handlers need the
