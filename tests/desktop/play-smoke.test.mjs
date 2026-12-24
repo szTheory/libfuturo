@@ -312,7 +312,7 @@ function playVersionObservation(overrides = {}) {
     revision: "3f2b1c4a-0000-4000-8000-000000000000",
     appVersionReported: "0.1.1",
     identityAppVersion: "0.1.1",
-    moduleVersion: "0.7.2",
+    moduleVersion: "0.7.3",
     pathFree: true,
     ...overrides,
   };

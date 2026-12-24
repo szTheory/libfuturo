@@ -57,7 +57,7 @@ jobs:
         run: scripts/check-desktop-sources.sh
 
   desktop-payload:
-    name: Verify the published v0.6.1 payload
+    name: Verify the pinned browser payload
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
