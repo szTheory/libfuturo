@@ -203,7 +203,9 @@ export const PauseAndOpenMenu = {
       expect(glyph, `${host.id || host.className} carries no glyph`).toBeTruthy();
       if (host.getBoundingClientRect().width === 0) continue;
       const box = glyph.getBoundingClientRect();
-      expect([box.width, box.height], `${host.id || host.className} glyph size`).toEqual([16, 16]);
+      // A menu tile is the one place a glyph runs larger than a row glyph.
+      const size = host.classList.contains("menu-row") ? 20 : 16;
+      expect([box.width, box.height], `${host.id || host.className} glyph size`).toEqual([size, size]);
     }
 
     win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));

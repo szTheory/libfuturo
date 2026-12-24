@@ -69,6 +69,9 @@ const expectFits = page => {
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
   const viewport = page.document.documentElement.clientWidth;
   for (const element of page.visibleElements("button, select, label[for='file']")) {
+    // The menu's tile row scrolls sideways on purpose; its own container owns
+    // that overflow, so the page itself still never scrolls.
+    if (element.closest(".menu-tiles")) continue;
     const rect = element.getBoundingClientRect();
     expect(rect.left).toBeGreaterThanOrEqual(-0.5);
     expect(rect.right).toBeLessThanOrEqual(viewport + 0.5);

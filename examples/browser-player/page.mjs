@@ -93,6 +93,8 @@ const menu = find("#menu");
 const menuSheet = find(".menu-sheet");
 const menuResume = find("#menu-resume");
 const menuSaveState = find("#menu-save-state");
+const menuTitle = find("#menu-title");
+const menuSession = find("#menu-session");
 const menuRestoreState = find("#menu-restore-state");
 const stateList = find("#state-list");
 const stateNote = find("#state-note");
@@ -1014,6 +1016,20 @@ function sizeScreen() {
   screenBox.style.height = `${Math.max(0, Math.floor(height))}px`;
 }
 
+// How long this session has been open, shown in the menu header.
+let sessionStartedAt = 0;
+
+function sessionText() {
+  if (!sessionStartedAt) return "";
+  const total = Math.max(0, Math.floor((Date.now() - sessionStartedAt) / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, "0");
+  return hours > 0
+    ? `Played ${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
+    : `Played ${minutes}:${seconds}`;
+}
+
 function openMenu() {
   if (!player || !isLoaded() || menuOpen) return;
   menuOpen = true;
@@ -1029,6 +1045,8 @@ function openMenu() {
   renderStateList();
   void loadStateItems();
   holdChrome();
+  if (menuTitle) menuTitle.textContent = gameLabel.textContent || "Paused";
+  if (menuSession) menuSession.textContent = sessionText();
   menuResume.focus();
 }
 
@@ -1308,6 +1326,7 @@ async function startLoad(file, options) {
     ensurePlayer();
     const loaded = await player.load(file, options);
     applyLoadedIdentity(loaded);
+    sessionStartedAt = Date.now();
     renderHistory();
     canvas.focus();
     hostEvent("session-start", { identity: hostIdentity(), system: loaded?.system ?? null });
@@ -1535,6 +1554,24 @@ try {
   });
   // Menu rows: Resume closes and resumes, Return to launcher tears the game
   // down, and the save-state rows act on the live machine.
+  // The menu is a modal surface: Tab cycles inside it and never reaches the
+  // game or the page behind.
+  menu.addEventListener("keydown", event => {
+    if (event.key !== "Tab" || !menuOpen) return;
+    const focusable = [...menu.querySelectorAll(
+      "button:not([disabled]), summary, select:not([disabled]), input:not([disabled])",
+    )].filter(element => element.offsetParent !== null);
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
   menuResume.addEventListener("click", () => closeMenu({ resume: true }));
   menuLauncher.addEventListener("click", returnToLauncher);
   menuSaveState.addEventListener("click", () => {

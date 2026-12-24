@@ -159,54 +159,61 @@
   <div id="menu" class="menu" hidden>
     <div class="menu-scrim" data-menu-dismiss></div>
     <div class="menu-sheet" role="dialog" aria-modal="true" aria-labelledby="menu-title">
-      <h2 id="menu-title" class="sr-only">Game menu</h2>
-      <button id="menu-resume" type="button" class="button menu-row primary" data-icon="play">Resume</button>
-      <button id="menu-save-state" type="button" class="button menu-row" data-icon="bookmark-plus">Save state</button>
-      <button id="menu-restore-state" type="button" class="button menu-row" aria-expanded="false" aria-controls="state-list" data-icon="bookmark">Restore state</button>
+      <header class="menu-head">
+        <h2 id="menu-title" class="menu-title">Paused</h2>
+        <p id="menu-session" class="menu-session"></p>
+      </header>
+      <div class="menu-tiles">
+        <button id="menu-resume" type="button" class="button menu-row primary" data-icon="play">Resume</button>
+        <button id="menu-save-state" type="button" class="button menu-row" data-icon="bookmark-plus">Save state</button>
+        <button id="menu-restore-state" type="button" class="button menu-row" aria-expanded="false" aria-controls="state-list" data-icon="bookmark">Restore state</button>
+        <details id="menu-settings" class="menu-section">
+          <summary class="menu-row" data-icon="sliders">Game settings</summary>
+          <div class="menu-section-body">
+            <div class="settings-row">
+              <button id="sharp" type="button" class="button" aria-pressed="false" disabled>Sharp pixels</button>
+              <button id="reset" type="button" class="button" data-icon="reset" disabled>Reset</button>
+            </div>
+            <div id="select-group" class="settings-row" hidden>
+              <button id="select" type="button" class="button" disabled>Select</button>
+            </div>
+            <div id="difficulty-group" class="settings-row" hidden>
+              <div class="cluster">
+                <button id="left-difficulty" type="button" class="button" aria-pressed="false" disabled>Left difficulty B</button>
+                <button id="right-difficulty" type="button" class="button" aria-pressed="false" disabled>Right difficulty B</button>
+              </div>
+            </div>
+            <div id="region-group" class="settings-row" hidden>
+              <div class="cluster">
+                <label for="region" class="label">Region</label>
+                <select id="region" class="button" aria-describedby="region-hint" disabled>
+                  <option value="auto">Auto</option>
+                  <option value="ntsc">NTSC</option>
+                  <option value="pal">PAL</option>
+                </select>
+              </div>
+              <span id="region-hint" class="meta"></span>
+            </div>
+            <div id="savekey-group" class="settings-row" hidden>
+              <div class="cluster">
+                <input type="checkbox" id="savekey" aria-describedby="savekey-hint" disabled>
+                <label for="savekey" class="label">SaveKey</label>
+              </div>
+              <span id="savekey-hint" class="meta"></span>
+            </div>
+          </div>
+        </details>
+        <details id="menu-controls" class="menu-section">
+          <summary class="menu-row" data-icon="keyboard">Controls</summary>
+          <div class="menu-section-body">
+            <p id="menu-controls-text" class="menu-help"></p>
+          </div>
+        </details>
+        <button id="menu-launcher" type="button" class="button menu-row" data-icon="home">Return to launcher</button>
+      </div>
       <div id="state-list" class="state-list" hidden></div>
       <p id="state-note" class="menu-note" role="status" aria-live="polite"></p>
       <p id="menu-controller" class="menu-note"></p>
-      <details id="menu-settings" class="menu-section">
-        <summary class="menu-row" data-icon="sliders">Game settings</summary>
-        <div class="menu-section-body">
-          <div class="settings-row">
-            <button id="sharp" type="button" class="button" aria-pressed="false" disabled>Sharp pixels</button>
-            <button id="reset" type="button" class="button" data-icon="reset" disabled>Reset</button>
-          </div>
-          <div id="select-group" class="settings-row" hidden>
-            <button id="select" type="button" class="button" disabled>Select</button>
-          </div>
-          <div id="difficulty-group" class="settings-row" hidden>
-            <div class="cluster">
-              <button id="left-difficulty" type="button" class="button" aria-pressed="false" disabled>Left difficulty B</button>
-              <button id="right-difficulty" type="button" class="button" aria-pressed="false" disabled>Right difficulty B</button>
-            </div>
-          </div>
-          <div id="region-group" class="settings-row" hidden>
-            <div class="cluster">
-              <label for="region" class="label">Region</label>
-              <select id="region" class="button" aria-describedby="region-hint" disabled>
-                <option value="auto">Auto</option>
-                <option value="ntsc">NTSC</option>
-                <option value="pal">PAL</option>
-              </select>
-            </div>
-            <span id="region-hint" class="meta"></span>
-          </div>
-          <div id="savekey-group" class="settings-row" hidden>
-            <div class="cluster">
-              <input type="checkbox" id="savekey" aria-describedby="savekey-hint" disabled>
-              <label for="savekey" class="label">SaveKey</label>
-            </div>
-            <span id="savekey-hint" class="meta"></span>
-          </div>
-        </div>
-      </details>
-      <details id="menu-controls" class="menu-section">
-        <summary class="menu-row" data-icon="keyboard">Controls</summary>
-        <p id="menu-controls-text" class="menu-help"></p>
-      </details>
-      <button id="menu-launcher" type="button" class="button menu-row" data-icon="home">Return to launcher</button>
       <p class="menu-about">Progress is saved for games with a battery save or SaveKey. Save states are separate from the game's own save and are restored only when you choose one. Storage is best effort and the browser can clear it; only the last moment can be lost if the page closes suddenly. <a href="NOTICE.md">Licence notices</a></p>
     </div>
   </div>
