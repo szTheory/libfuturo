@@ -92,7 +92,7 @@ test("the build config carries the frozen identity and layout", () => {
   assert.equal(BUILD.appId, "org.libfuturo.desktop");
   assert.equal(BUILD.productName, "FuturoPlayer");
   assert.equal(BUILD.artifactName, "FuturoPlayer-${version}-${arch}.${ext}");
-  assert.equal(PKG.version, "0.2.1");
+  assert.equal(PKG.version, "0.2.2");
   assert.equal(BUILD.directories.output, "desktop-dist");
   assert.equal(BUILD.directories.buildResources, "desktop-resources");
   for (const value of [BUILD.directories.output, BUILD.directories.buildResources]) {

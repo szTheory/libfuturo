@@ -41,8 +41,8 @@ test("the tag namespace is desktop-v*", () => {
   assert.match(TAG, /^desktop-v\d+\.\d+\.\d+$/);
   assert.equal(TAG, `desktop-v${VERSION}`);
   assert.equal(RELEASE_TITLE, `FuturoPlayer ${VERSION}`);
-  assert.equal(VERSION, "0.2.1");
-  assert.equal(LATEST_BROWSER_TAG, "v0.7.1");
+  assert.equal(VERSION, "0.2.2");
+  assert.equal(LATEST_BROWSER_TAG, "v0.7.2");
 });
 
 test("the notes title and install step name FuturoPlayer", () => {

@@ -232,7 +232,7 @@ const PATH_SEPARATOR = /[\\/]/;
 
 // WIN-07 lifecycle constants. The payload is pinned, so the manifest version is
 // asserted literally; a payload bump must update this deliberately.
-const PLAYER_VERSION = "0.7.1";
+const PLAYER_VERSION = "0.7.2";
 // The shell version is app.getVersion() (package.json). Until the packaging
 // phase stamps a real version it is this recorded placeholder. Accept either a
 // real semver or the known placeholder so a stale value is explicit, never a

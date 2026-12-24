@@ -29,15 +29,15 @@ This is a pre-release. What it does not do yet:
 
 ### Download and first run
 
-The current download is the [desktop-v0.2.1 pre-release](https://github.com/szTheory/libfuturo/releases/tag/desktop-v0.2.1). This is the player, not the SDK.
+The current download is the [desktop-v0.2.2 pre-release](https://github.com/szTheory/libfuturo/releases/tag/desktop-v0.2.2). This is the player, not the SDK.
 
-- **macOS, Apple silicon:** download `FuturoPlayer-0.2.1-arm64.dmg`. The build is ad-hoc signed and not notarized, so Gatekeeper refuses the first open. Try to open it once, then go to System Settings, Privacy and Security, find Security, click Open Anyway, and confirm Open.
-- **Windows, x64:** download `FuturoPlayer-0.2.1-x64.exe`. The installer is unsigned, so SmartScreen may warn. Choose More info, then Run anyway.
-- **Linux, amd64, tested on Ubuntu 24.04:** download `FuturoPlayer-0.2.1-amd64.deb`. It installs the app and its AppArmor profile.
+- **macOS, Apple silicon:** download `FuturoPlayer-0.2.2-arm64.dmg`. The build is ad-hoc signed and not notarized, so Gatekeeper refuses the first open. Try to open it once, then go to System Settings, Privacy and Security, find Security, click Open Anyway, and confirm Open.
+- **Windows, x64:** download `FuturoPlayer-0.2.2-x64.exe`. The installer is unsigned, so SmartScreen may warn. Choose More info, then Run anyway.
+- **Linux, amd64, tested on Ubuntu 24.04:** download `FuturoPlayer-0.2.2-amd64.deb`. It installs the app and its AppArmor profile.
 
 Updates are manual: download a newer desktop release and install it over this one. Signing and notarization are not in place yet.
 
-Installing 0.2.1 over `LibFuturo Desktop.app` removes the retired bundle and leaves the native `LibFuturo.app` untouched. Saves stay in `~/Library/Application Support/LibFuturo Desktop`, so they survive the rename. Re-pin FuturoPlayer in the Dock; the old icon disappears with the old bundle.
+Installing 0.2.2 over `LibFuturo Desktop.app` removes the retired bundle and leaves the native `LibFuturo.app` untouched. Saves stay in `~/Library/Application Support/LibFuturo Desktop`, so they survive the rename. Re-pin FuturoPlayer in the Dock; the old icon disappears with the old bundle.
 
 To remove it, drag the app to the Trash on macOS, uninstall it from Settings on Windows, or remove the `libfuturo-desktop` package on Linux. Problems and questions go to [Issues](https://github.com/szTheory/libfuturo/issues).
 
