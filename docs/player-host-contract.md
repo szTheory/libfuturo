@@ -9,9 +9,14 @@ are shipped.
 
 The shape below was checked with Playstead's own agent on 2026-12-23. Its
 constraints are binding on this design: Playstead's `/api/v1` JSON control
-plane stays its protocol, its Mac client is SwiftUI with an adapter host that
-launches a native process, Electron/Tauri on its side is deferred, and
-Playstead owns custody, identity and navigation.
+plane stays its protocol, it owns custody, identity and navigation, and save
+states are never progress.
+
+**Owner decision, 2026-12-24:** the first host is **Playstead's Electron app**.
+FuturoPlayer is the reference implementation and should live off the land
+inside it — the same release payload, the same preload bridge, perfect
+integration, no second player. The process adapter below stays as the route
+for a native client later; it is not the near-term one.
 
 ## What exists today
 
@@ -231,12 +236,14 @@ enabled predicate), so the menu stays one visual system.
 
 ## Routes, in cost order
 
-1. **Process adapter** (the likely v1): Playstead's Mac client launches the
-   player with an opaque id and its cached bytes, and drives the contract over
-   a local channel. This fits Playstead's SwiftUI + adapter posture and its
-   refusal of Electron on its side.
-2. **In-process** for our own shell: the same contract over preload IPC, which
-   is what the native Game menu uses.
+1. **Embedded in Playstead's Electron app** (the near-term route): the app
+   serves the same release payload over its own `app://` origin, installs the
+   preload contract, and drives the page in hosted mode. Playstead brings its
+   chrome, navigation and custody; the player brings the picture, the in-game
+   menu, saves, states and input.
+2. **Process adapter** (for a native client later): the host launches the
+   player as a child process with an opaque id and the verified bytes, and
+   reads the stdout event stream and the atomic outcome file.
 3. **Browser module behind a host adapter**: only if Playstead's web
    experience needs playback, and never as the protocol.
 
