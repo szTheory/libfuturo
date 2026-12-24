@@ -154,6 +154,15 @@ export const OneRoot = {
     for (const row of rows) {
       expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
     }
+    // A folder, a game and a file the page cannot open each carry their own
+    // glyph at 16 px, so the kind is read before the name.
+    expect(rows.map(row => row.querySelector(":scope > svg")?.dataset.glyph ?? "missing"))
+      .toEqual(["folder", "cartridge", "cartridge", "file"]);
+    for (const row of [...rows, ...roots]) {
+      const glyph = row.querySelector(":scope > svg");
+      expect(glyph).toBeTruthy();
+      expect(glyph.getBoundingClientRect().width).toBe(16);
+    }
     expect(page.document.body.textContent).not.toContain(HOME_PATH);
     // The home carries no decorative rules: folders, files and the games panel
     // are separated by tone and space. The only bordered element is the game

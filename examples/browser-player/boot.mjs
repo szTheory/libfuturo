@@ -54,6 +54,7 @@ async function boot() {
     const page = await load(name("page"));
     const { createRecents } = await load(name("recents"));
     const { createHome } = await load(name("home"));
+    const icons = await load(name("icons"));
     const { createPlayer } = await load(name("player"));
     const { importSizeMatches } = await load(name("saves"));
     const states = await load(name("states"));
@@ -62,6 +63,7 @@ async function boot() {
       createPlayer,
       createRecents,
       createHome,
+      icons,
       createStateStore: states.createIndexedDbStateStore,
       stateRules: states,
       importSizeMatches,

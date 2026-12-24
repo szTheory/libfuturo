@@ -13,6 +13,7 @@ const ASSETS = new Map([
   ["/page.mjs", ["page.mjs", "text/javascript; charset=utf-8"]],
   ["/recents.mjs", ["recents.mjs", "text/javascript; charset=utf-8"]],
   ["/home.mjs", ["home.mjs", "text/javascript; charset=utf-8"]],
+  ["/icons.mjs", ["icons.mjs", "text/javascript; charset=utf-8"]],
   ["/player.css", ["player.css", "text/css; charset=utf-8"]],
   ["/libfuturo-player.mjs", ["libfuturo-player.mjs", "text/javascript; charset=utf-8"]],
   ["/saves.mjs", ["saves.mjs", "text/javascript; charset=utf-8"]],

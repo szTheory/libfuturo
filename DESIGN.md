@@ -237,6 +237,12 @@ The game picture is the only pure-black surface, and it is a frame, not a card.
   `aria-pressed="true"`. No outline.
 - **Danger button:** danger fill with accent-ink text, used only for delete and
   only inside a confirm prompt.
+- **Icons:** one family on a 24 px grid with a 2 px stroke and round joins, drawn
+  at 16 px before the label. A glyph is decoration — the label is the accessible
+  name, and an icon-only control names itself in `aria-label`. Glyphs sit in
+  muted ink against the ink label, go faint when the control is disabled, and
+  inherit the accent ink on the amber primary. A row's glyph says what the row
+  is (folder or game) before its name is read.
 - **Status line:** one sentence, 13 px, polite live region; failure switches to
   the alert role and danger text. It never truncates the cause or the next
   action.
@@ -264,6 +270,8 @@ The game picture is the only pure-black surface, and it is a frame, not a card.
 - Don't use amber in shell surfaces, Storybook chrome or documentation.
 - Don't use deep mint for text.
 - Don't add shadows, gradients, glass or neon.
+- Don't mix a second icon style, and don't add a glyph where the word already
+  carries the whole meaning.
 - Don't animate for decoration; respect reduced motion and keep transitions
   under 150 ms.
 - Don't call FuturoPlayer an emulator. The home may show a game's display name;

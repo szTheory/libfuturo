@@ -102,6 +102,26 @@ test("the release ships its notices and a meta CSP", async t => {
   assert.doesNotMatch(html, /style="/);
 });
 
+test("every file the manifest names is served", async t => {
+  if (!existsSync(MANIFEST)) return t.skip(MISSING);
+  // The server keeps its own route table for the release folder. A file the
+  // manifest ships but the server cannot answer is a page that half-loads, so
+  // the table must cover the manifest exactly.
+  const manifest = await readManifest();
+  const server = await createStaticServer({ root: DIST, port: 0, headers: false });
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    for (const file of manifest.files) {
+      const response = await fetch(`${base}/${file.name}`);
+      assert.equal(response.status, 200, `${file.name} (${file.role}) is not served`);
+      await response.arrayBuffer();
+    }
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
 test("the release page is served without cross-origin isolation headers", async () => {
   // crossOriginIsolated becomes true only when the document is served with both
   // Cross-Origin-Opener-Policy and Cross-Origin-Embedder-Policy. The release
