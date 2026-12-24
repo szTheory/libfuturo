@@ -10,7 +10,7 @@
 </head>
 <body data-mode="launcher">
   <h1 class="sr-only">FuturoPlayer</h1>
-  <input id="file" type="file" accept=".nes,.a78,.bin">
+  <input id="file" aria-labelledby="home-open" tabindex="-1" type="file" accept=".nes,.a78,.bin">
 
   <header class="rail" hidden>
     <img class="rail-symbol" src="futuroplayer-symbol-one-color-white.svg" alt="" width="20" height="20">
@@ -41,18 +41,23 @@
           <span class="notice-glyph notice-glyph-alert" data-icon="alert" aria-hidden="true"></span>
           <div class="notice-body">
             <p id="status" role="status" aria-live="polite"></p>
-            <div class="launcher-open">
-              <label for="file" class="button primary" data-icon="cartridge">Choose game file</label>
-            </div>
           </div>
         </div>
       </div>
 
-      <div class="home">
-        <aside class="home-rail" aria-label="Folders and recent games">
+      <div id="library-head" class="menu-head" hidden>
+        <h2 class="menu-title" id="library-title">My Folders</h2>
+        <button id="library-done" class="button primary" type="button">
+          <kbd aria-hidden="true" hidden>B</kbd>
+          <span>Done</span>
+        </button>
+      </div>
+      <div class="home" id="folders-view" hidden>
+        <aside class="home-rail" aria-label="My Folders">
           <section class="home-section" aria-labelledby="home-folders-title">
             <div class="home-section-head">
-              <h2 id="home-folders-title" class="home-heading">Folders</h2>
+              <h2 id="home-folders-title" class="sr-only">My Folders</h2>
+              <button id="browse-files" class="button" type="button" data-icon="cartridge" hidden>Browse other files…</button>
               <div class="home-head-actions">
                 <button id="home-add-folder" type="button" class="button icon" aria-label="Add folder" title="Add folder" data-icon="folder-plus" hidden></button>
                 <button id="home-remove-folder" type="button" class="button icon" aria-label="Remove folder" title="Remove folder" data-icon="folder-minus" hidden></button>
@@ -64,18 +69,6 @@
               <p class="home-empty-note">Add a folder to browse your games.</p>
             </div>
             <p id="home-roots-note" class="home-note" hidden></p>
-          </section>
-
-          <section class="home-section" aria-labelledby="recents-title">
-            <h2 id="recents-title" class="home-heading recents-title">Recently played</h2>
-            <div id="recents" class="recents" hidden>
-              <ul id="recents-list" class="recents-list"></ul>
-              <p id="recents-note" class="recents-note" hidden></p>
-            </div>
-            <div id="home-recents-empty" class="home-empty-block">
-              <p class="home-empty-title">No recent games yet</p>
-              <p class="home-empty-note">Games you open show up here.</p>
-            </div>
           </section>
         </aside>
 
@@ -94,24 +87,54 @@
             <button id="home-add-folder-empty" type="button" class="button" data-icon="folder-plus">Add folder</button>
           </div>
           <p id="home-note" class="home-note" role="status" aria-live="polite" hidden></p>
-          <div class="home-main-actions">
-            <button id="home-play" type="button" class="button primary" data-icon="play" hidden>Play</button>
-          </div>
         </section>
       </div>
 
-      <div class="home-status" role="group" aria-label="Input status">
-        <span id="home-controller" class="home-controller" data-connected="false">
-          <span class="controller-icon controller-on" data-icon="gamepad" aria-hidden="true"></span>
-          <span class="controller-icon controller-off" data-icon="gamepad-off" aria-hidden="true"></span>
-          <span id="home-controller-text">No controller</span>
-        </span>
-        <a class="notice-link" href="NOTICE.md">Licence notices</a>
+      <section class="home-section" id="recent-games" aria-labelledby="recents-title">
+        <h2 id="recents-title" class="recents-title">Recently played</h2>
+        <div id="recents" class="recents" hidden>
+          <ul id="recents-list" class="recents-list">
+            <li id="recents-more">
+              <button class="button recents-item" type="button" aria-controls="recent-games">
+                <span class="recents-thumb" data-icon="grid" aria-hidden="true"></span>
+                <span class="recents-name">More</span>
+              </button>
+            </li>
+          </ul>
+          <p id="recents-note" class="recents-note" hidden></p>
+        </div>
+        <div id="home-recents-empty" class="home-empty-block">
+          <p class="home-empty-title">No recent games yet</p>
+          <p class="home-empty-note">Games you open show up here.</p>
+        </div>
+      </section>
+
+      <div class="home-status" role="group" aria-label="Launcher tools">
+        <button id="home-open" type="button" class="home-tool">
+          <span data-icon="cartridge" aria-hidden="true"></span>
+          <span>Open a file…</span>
+        </button>
+        <button id="home-folders" type="button" class="home-tool" aria-controls="folders-view">
+          <span data-icon="folder" aria-hidden="true"></span>
+          <span>My Folders</span>
+        </button>
+        <button id="home-controller" type="button" class="home-controller home-tool" aria-describedby="home-controller-text" data-connected="false" aria-controls="controller-test">
+          <span class="controller-icon controller-on" data-icon="launcher-controller" aria-hidden="true"></span>
+          <span class="controller-icon controller-off" data-icon="launcher-controller-off" aria-hidden="true"></span>
+          <span>Controllers</span>
+        </button>
+        <button id="home-settings" type="button" class="home-tool" aria-controls="launcher-settings">
+          <span data-icon="launcher-settings" aria-hidden="true"></span>
+          Settings
+        </button>
+        <span id="home-controller-text" class="sr-only">No controller</span>
       </div>
     </section>
 
     <div class="screen" hidden>
       <canvas id="screen" width="320" height="242" tabindex="0" aria-label="Game screen"></canvas>
+      <span id="fps" hidden></span>
+      <p id="screenshot-status" role="status" hidden></p>
     </div>
 
     <div id="refusal" class="refusal" hidden>
@@ -146,6 +169,155 @@
     </div>
   </footer>
 
+  <section id="launcher-settings" class="launcher-screen" aria-labelledby="launcher-settings-title" hidden>
+    <div class="menu-head">
+      <h2 id="launcher-settings-title" class="menu-title">Settings</h2>
+      <button class="button primary" type="button" id="settings-done">
+        <kbd aria-hidden="true" hidden>B</kbd>
+        <span>Done</span>
+      </button>
+    </div>
+    <div class="launcher-options">
+      <button type="button" role="switch" aria-checked="false" id="start-muted"
+              aria-labelledby="muted-label" aria-describedby="muted-detail" data-icon="volume">
+        <span>
+          <strong id="muted-label">Start muted</strong>
+          <span id="muted-detail">Use M to turn sound back on during play.</span>
+        </span>
+        <span class="switch-track" aria-hidden="true"></span>
+      </button>
+      <button type="button" role="switch" aria-checked="false" id="start-sharp"
+              aria-labelledby="sharp-label" aria-describedby="sharp-detail" data-icon="pixels">
+        <span>
+          <strong id="sharp-label">Sharp pixels</strong>
+          <span id="sharp-detail">Use square pixels instead of the original TV proportions.</span>
+        </span>
+        <span class="switch-track" aria-hidden="true"></span>
+      </button>
+      <button type="button" role="switch" aria-checked="false" id="start-fps" data-icon="fps"
+              aria-labelledby="start-fps-name" aria-describedby="start-fps-detail">
+        <span>
+          <strong id="start-fps-name">Show FPS</strong>
+          <span id="start-fps-detail" class="meta">Show frames per second during play.</span>
+        </span>
+        <span class="switch-track" aria-hidden="true"></span>
+      </button>
+    </div>
+    <a id="browser-notices" href="NOTICE.md" target="_blank" rel="noopener" hidden>Licence notices</a>
+  </section>
+
+  <section id="controller-test" class="launcher-screen" aria-labelledby="controller-test-title" hidden>
+    <div class="menu-head">
+      <h2 id="controller-test-title" class="menu-title">Controllers</h2>
+      <div class="controller-actions">
+        <button type="button" class="button primary" id="controller-done">
+          <kbd id="controller-hold" aria-hidden="true" hidden>B</kbd>
+          <span>Done</span>
+        </button>
+      </div>
+    </div>
+    <div class="controller-layout">
+      <div class="controller-list">
+        <div id="controller-devices" role="group" aria-label="Detected controllers"></div>
+        <button type="button" class="button" id="controller-identify" data-icon="vibration" hidden>Vibrate <kbd>X</kbd></button>
+        <p id="controller-feedback" role="status"></p>
+        <p id="controller-assign" hidden>Press <kbd>L</kbd> + <kbd>R</kbd> to choose Player 1.</p>
+      </div>
+      <div class="controller-detail">
+      <svg class="controller-diagram" viewBox="0 0 640 400" role="img" aria-label="Live controller inputs">
+        <defs>
+          <linearGradient id="pad-shell" x2="0" y2="1">
+            <stop stop-color="#536271"/><stop offset=".46" stop-color="#303d49"/>
+            <stop offset="1" stop-color="#1b252e"/>
+          </linearGradient>
+          <linearGradient id="pad-shoulder" x2="0" y2="1">
+            <stop stop-color="#465664"/><stop offset=".12" stop-color="#2b3742"/>
+            <stop offset=".68" stop-color="#1a242e"/><stop offset="1" stop-color="#0c1219"/>
+          </linearGradient>
+          <radialGradient id="pad-stick">
+            <stop stop-color="#26313b"/><stop offset=".75" stop-color="#1b242d"/>
+            <stop offset=".9" stop-color="#485562"/><stop offset="1" stop-color="#10161c"/>
+          </radialGradient>
+          <pattern id="pad-grip" width="6" height="6" patternUnits="userSpaceOnUse">
+            <circle cx="3" cy="3" r="1" fill="#060b10" opacity=".5"/>
+          </pattern>
+          <path id="pad-trigger" d="M122 64 Q126 37 147 32 L211 26 Q231 25 234 43 L235 57 Q230 56.3 225 56 Q176 51 122 64Z"/>
+          <path id="pad-bumper" d="M91 124 Q94 80 122 64 Q176 51 225 56 Q245 57 247 73 L248 89 Q141 94 96 127 Q91 130 91 124Z"/>
+        </defs>
+        <g class="pad-shoulders">
+          <g data-pad="6">
+            <use href="#pad-trigger"/>
+            <text x="176" y="43">ZL</text>
+          </g>
+          <g data-pad="7">
+            <use href="#pad-trigger" transform="translate(640 0) scale(-1 1)"/>
+            <text x="464" y="43">ZR</text>
+          </g>
+          <g data-pad="4">
+            <use href="#pad-bumper"/>
+            <text x="166" y="71">L</text>
+          </g>
+          <g data-pad="5">
+            <use href="#pad-bumper" transform="translate(640 0) scale(-1 1)"/>
+            <text x="474" y="71">R</text>
+          </g>
+        </g>
+        <g class="pad-body">
+        <path fill="url(#pad-shell)" stroke="#667582" stroke-width="2"
+          d="M155 85 Q247 76 320 79 Q393 76 485 85 C557 90 577 159 603 249
+             C633 351 596 386 546 386 C501 386 465 334 435 328 Q415 316 383 316
+             H257 Q225 316 205 328 C175 334 139 386 94 386 C44 386 7 351 37 249
+             C63 159 83 90 155 85Z"/>
+        <g fill="url(#pad-grip)">
+          <path id="pad-handle" d="M89 132 Q43 204 32 300 Q26 371 90 379 Q133 383 199 307 Q131 302 89 132Z"/>
+          <use href="#pad-handle" transform="translate(640 0) scale(-1 1)"/>
+        </g>
+        <path d="M117 109 Q320 70 523 109" fill="none" stroke="#a0acb7" opacity=".32" stroke-width="2"/>
+        </g>
+        <g data-pad="8"><rect x="234" y="114" width="52" height="32" rx="16"/><circle cx="260" cy="130" r="15"/><text x="260" y="128">−</text></g>
+        <g data-pad="9"><rect x="354" y="114" width="52" height="32" rx="16"/><circle cx="380" cy="130" r="15"/><text x="380" y="128">+</text></g>
+        <g data-pad="17" transform="translate(278 174)" hidden>
+          <rect x="-14" y="-14" width="28" height="28" rx="5"/>
+          <circle r="7" fill="none" stroke="currentColor" stroke-width="2"/>
+        </g>
+        <g data-pad="16"><circle cx="320" cy="174" r="21"/><text x="320" y="174">Home</text></g>
+        <g transform="translate(154 174)">
+          <circle r="48" fill="#0b1016" stroke="#586673" stroke-width="2"/>
+          <g data-pad="10">
+            <circle r="48" fill="url(#pad-stick)"/>
+            <circle r="37" fill="none" stroke="#778595" stroke-width="2"/>
+            <text class="stick-click">L3</text>
+          </g>
+        </g>
+        <g class="pad-right-stick" transform="translate(382 250)">
+          <circle r="48" fill="#0b1016" stroke="#586673" stroke-width="2"/>
+          <g data-pad="11">
+            <circle r="48" fill="url(#pad-stick)"/>
+            <circle r="37" fill="none" stroke="#778595" stroke-width="2"/>
+            <text class="stick-click">R3</text>
+          </g>
+        </g>
+        <g class="pad-dpad" transform="translate(249 250)">
+          <path d="M-20 -55H20V-20H55V20H20V55H-20V20H-55V-20H-20Z" fill="#0b1016" stroke="#65717c" stroke-width="2" stroke-linejoin="round"/>
+          <g data-pad="12"><path d="M-17 -52H17V-18H-17Z"/><text y="-35">↑</text></g>
+          <g data-pad="13"><path d="M-17 18H17V52H-17Z"/><text y="35">↓</text></g>
+          <g data-pad="14"><path d="M-52 -17H-18V17H-52Z"/><text x="-35">←</text></g>
+          <g data-pad="15"><path d="M18 -17H52V17H18Z"/><text x="35">→</text></g>
+          <circle r="10" fill="#212b34"/>
+        </g>
+        <g transform="translate(486 174)">
+          <g data-pad="3"><circle cy="-43" r="20"/><text y="-43">X</text></g>
+          <g data-pad="2"><circle cx="-43" r="20"/><text x="-43">Y</text></g>
+          <g data-pad="1"><circle cx="43" r="20"/><text x="43">A</text></g>
+          <g data-pad="0"><circle cy="43" r="20"/><text y="43">B</text></g>
+        </g>
+      </svg>
+        <p id="controller-test-status" role="status"></p>
+        <p id="controller-test-help">Press a button or move a stick.</p>
+      </div>
+    </div>
+  </section>
+
   <div id="pending" role="alert" hidden></div>
 
   <div id="shortcuts" class="shortcuts" hidden>
@@ -170,80 +342,122 @@
   <div id="menu" class="menu" hidden>
     <div class="menu-scrim" data-menu-dismiss></div>
     <div class="menu-sheet" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+      <header class="menu-game">
+        <canvas id="menu-preview" class="menu-preview" width="192" height="144" aria-hidden="true"></canvas>
+        <div class="menu-game-id">
+          <span class="menu-game-mark" id="menu-game-mark" data-system="nes">
+            <span class="menu-mark menu-mark-nes" data-icon="system-nes" aria-hidden="true"></span>
+            <span class="menu-mark menu-mark-a78" data-icon="system-a78" aria-hidden="true"></span>
+          </span>
+          <h2 id="menu-title" class="menu-title">Paused</h2>
+          <p id="menu-game-meta" class="menu-game-meta"></p>
+          <p class="menu-meta">
+            <span id="menu-session" class="menu-session"></span>
+            <span id="menu-controller" class="menu-note"></span>
+          </p>
+        </div>
+      </header>
       <div id="menu-view-tiles" class="menu-view">
-        <header class="menu-game">
-          <canvas id="menu-preview" class="menu-preview" width="192" height="144" aria-hidden="true"></canvas>
-          <div class="menu-game-id">
-            <span class="menu-game-mark" id="menu-game-mark" data-system="nes">
-              <span class="menu-mark menu-mark-nes" data-icon="system-nes" aria-hidden="true"></span>
-              <span class="menu-mark menu-mark-a78" data-icon="system-a78" aria-hidden="true"></span>
-            </span>
-            <h2 id="menu-title" class="menu-title">Paused</h2>
-            <p id="menu-game-meta" class="menu-game-meta"></p>
-            <p class="menu-meta">
-              <span id="menu-session" class="menu-session"></span>
-              <span id="menu-controller" class="menu-note"></span>
-            </p>
-          </div>
-        </header>
         <div class="menu-tiles">
           <button id="menu-resume" type="button" class="button menu-row primary" data-icon="play">Resume</button>
           <button id="menu-save-state" type="button" class="button menu-row" data-icon="bookmark-plus">Save state</button>
           <button id="menu-restore-state" type="button" class="button menu-row" aria-expanded="false" aria-controls="state-list" data-icon="bookmark">Restore state</button>
           <button id="menu-settings" type="button" class="button menu-row" aria-expanded="false" aria-controls="menu-view-settings" data-icon="sliders">Game settings</button>
-          <button id="menu-controls" type="button" class="button menu-row" aria-expanded="false" aria-controls="menu-view-controls" data-icon="keyboard">Shortcuts</button>
+          <button id="menu-controls" type="button" class="button menu-row" aria-expanded="false" aria-controls="menu-view-controls" data-icon="launcher-controller">Controls</button>
           <button id="menu-launcher" type="button" class="button menu-row" data-icon="home">Quit to launcher</button>
         </div>
         <div id="state-list" class="state-list" hidden></div>
         <p id="state-note" class="menu-note" role="status" aria-live="polite"></p>
       </div>
 
-      <div id="menu-view-settings" class="menu-view" hidden>
-        <header class="menu-head">
-          <button id="menu-settings-back" type="button" class="button menu-back" data-icon="arrow-left">Back</button>
-          <h2 class="menu-title">Game settings</h2>
-        </header>
-        <div class="settings-list">
-          <div class="settings-row">
-            <button id="sharp" type="button" class="button" aria-pressed="false" disabled>Sharp pixels</button>
-            <button id="reset" type="button" class="button" data-icon="reset" disabled>Reset</button>
-          </div>
-          <div id="select-group" class="settings-row" hidden>
-            <button id="select" type="button" class="button" disabled>Select</button>
-          </div>
-          <div id="difficulty-group" class="settings-row" hidden>
-            <div class="cluster">
-              <button id="left-difficulty" type="button" class="button" aria-pressed="false" disabled>Left difficulty B</button>
-              <button id="right-difficulty" type="button" class="button" aria-pressed="false" disabled>Right difficulty B</button>
-            </div>
-          </div>
-          <div id="region-group" class="settings-row" hidden>
-            <div class="cluster">
-              <label for="region" class="label">Region</label>
-              <select id="region" class="button" aria-describedby="region-hint" disabled>
-                <option value="auto">Auto</option>
-                <option value="ntsc">NTSC</option>
-                <option value="pal">PAL</option>
-              </select>
-            </div>
-            <span id="region-hint" class="meta"></span>
-          </div>
-          <div id="savekey-group" class="settings-row" hidden>
-            <div class="cluster">
-              <input type="checkbox" id="savekey" aria-describedby="savekey-hint" disabled>
-              <label for="savekey" class="label">SaveKey</label>
-            </div>
-            <span id="savekey-hint" class="meta"></span>
-          </div>
+      <div id="menu-view-quit" class="menu-view" hidden>
+        <p id="menu-quit-warning" class="menu-quit-warning" role="status"></p>
+        <div class="menu-tiles">
+          <button id="menu-quit-back" type="button" class="button menu-row primary" data-icon="arrow-left">Back</button>
+          <button id="menu-quit-confirm" type="button" class="button menu-row" data-icon="home">Quit to launcher</button>
         </div>
       </div>
 
-      <div id="menu-view-controls" class="menu-view" hidden>
+      <div id="menu-view-settings" class="menu-view launcher-screen" hidden>
         <header class="menu-head">
-          <button id="menu-controls-back" type="button" class="button menu-back" data-icon="arrow-left">Back</button>
-          <h2 class="menu-title">Shortcuts</h2>
+          <h2 class="menu-title">Game settings</h2>
+          <button id="menu-settings-back" type="button" class="button menu-back" data-icon="arrow-left">Back</button>
         </header>
-        <p id="menu-controls-text" class="menu-help"></p>
+        <div class="settings-list">
+          <section class="settings-section" aria-labelledby="display-title">
+            <h3 id="display-title">Display</h3>
+            <button id="sharp" type="button" class="setting-control" data-icon="pixels" aria-pressed="false"
+                    aria-labelledby="sharp-name" aria-describedby="sharp-description" disabled>
+              <span>
+                <strong id="sharp-name">Sharp pixels</strong>
+                <span id="sharp-description" class="meta">Use square pixels instead of the original TV proportions.</span>
+              </span>
+              <span class="switch-track" aria-hidden="true"></span>
+            </button>
+            <button type="button" role="switch" aria-checked="false" id="game-fps" class="setting-control" data-icon="fps"
+                    aria-labelledby="game-fps-name" aria-describedby="game-fps-detail">
+              <span>
+                <strong id="game-fps-name">Show FPS</strong>
+                <span id="game-fps-detail" class="meta">Show frames per second during play.</span>
+              </span>
+              <span class="switch-track" aria-hidden="true"></span>
+            </button>
+            <div id="region-group" class="settings-row setting-control" hidden>
+              <span data-icon="globe" aria-hidden="true"></span>
+              <div>
+                <label for="region" class="label">Region</label>
+                <span id="region-hint" class="meta"></span>
+              </div>
+              <div class="region-control">
+                <select id="region" class="button" aria-describedby="region-hint" disabled>
+                <option value="auto">Auto</option>
+                <option value="ntsc">NTSC</option>
+                <option value="pal">PAL</option>
+                </select>
+                <span data-icon="chevron-down" aria-hidden="true"></span>
+              </div>
+            </div>
+          </section>
+          <section class="settings-section" aria-labelledby="console-title">
+            <h3 id="console-title">Console</h3>
+            <div id="difficulty-group" class="settings-row" hidden>
+              <button id="left-difficulty" type="button" class="setting-control difficulty" aria-pressed="false" disabled>Left difficulty <span>B</span></button>
+              <button id="right-difficulty" type="button" class="setting-control difficulty" aria-pressed="false" disabled>Right difficulty <span>B</span></button>
+            </div>
+            <div id="savekey-group" class="settings-row setting-control" hidden>
+              <span data-icon="bookmark" aria-hidden="true"></span>
+              <div>
+                <label for="savekey" class="label">SaveKey</label>
+                <span id="savekey-hint" class="meta"></span>
+              </div>
+              <input type="checkbox" role="switch" class="switch-track" id="savekey" aria-describedby="savekey-hint" disabled>
+            </div>
+            <div class="settings-row console-actions">
+              <div id="select-group" hidden>
+                <button id="select" type="button" class="button" disabled>Select</button>
+              </div>
+              <button id="reset" type="button" class="button" data-icon="reset" disabled>Reset</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div id="menu-view-controls" class="menu-view launcher-screen" hidden>
+        <header class="menu-head">
+          <h2 class="menu-title">Controls</h2>
+          <button id="menu-controls-back" type="button" class="button menu-back" data-icon="arrow-left">Back</button>
+        </header>
+        <div class="game-controls">
+          <div id="game-controls-diagram"></div>
+          <section aria-labelledby="game-controls-title">
+            <h3 id="game-controls-title"></h3>
+            <dl id="game-controls-map"></dl>
+          </section>
+        </div>
+        <section class="game-keyboard">
+          <h3 data-icon="keyboard">Keyboard</h3>
+          <p id="menu-controls-text" class="menu-help"></p>
+        </section>
       </div>
     </div>
   </div>

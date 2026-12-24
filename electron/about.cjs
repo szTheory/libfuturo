@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 "use strict";
 
+const { t } = require("./locale.cjs");
+
 // Native About panel options. The shell version is app.getVersion(); the
 // bundled player version is read from the staged payload's manifest, never a
 // literal. The panel is a platform surface: no custom window, HTML page or
@@ -39,7 +41,7 @@ function buildAboutOptions({ appVersion, playerVersion }) {
     applicationName: ABOUT_NAME,
     applicationVersion: appVersion,
     version: player,
-    credits: `Bundled browser player ${player}`,
+    credits: `${t("Bundled browser player")} ${player}`,
     copyright: COPYRIGHT,
   };
 }

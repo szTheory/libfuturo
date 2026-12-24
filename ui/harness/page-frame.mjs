@@ -17,7 +17,7 @@ const SAVE_DATABASE = "libfuturo-saves";
 const RECENTS_DATABASE = "libfuturo-recents";
 const STATE_DATABASE = "libfuturo-states";
 const REQUIRED_ROLES = [
-  "entry", "page", "recents", "home", "icons", "player", "saves", "states", "css",
+  "entry", "page", "recents", "home", "locale", "icons", "player", "saves", "states", "css",
   "audioWorklet", "core-protocol", "pacing", "host", "worker", "worker-host",
   "a78-module", "a78-wasm", "nes-module", "nes-wasm", "notice",
 ];

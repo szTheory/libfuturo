@@ -5,6 +5,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const require = createRequire(import.meta.url);
 const {
@@ -13,6 +16,7 @@ const {
   sanitizeDefaultName,
   defaultChooseSavePath,
   attachDownloads,
+  saveScreenshot,
 } = require("../../electron/downloads.cjs");
 
 class FakeSession {
@@ -220,4 +224,20 @@ test("attachDownloads defaults the dialog from Electron only when called in prod
   const win = { webContents: {} };
   const dispose = attachDownloads(ses, { win, chooseSavePath: () => "/tmp/x.sav", dialog: {} });
   assert.equal(typeof dispose, "function");
+});
+
+test("game screenshots use unique PNG names inside Pictures/FuturoPlayer", async t => {
+  const pictures = await mkdtemp(join(tmpdir(), "futuro-capture-"));
+  t.after(() => rm(pictures, { recursive: true, force: true }));
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==", "base64");
+  assert.equal(await saveScreenshot(pictures, new Uint8Array(24)), false);
+  assert.deepEqual(await readdir(pictures), []);
+  assert.deepEqual(await Promise.all([saveScreenshot(pictures, png), saveScreenshot(pictures, png)]), [true, true]);
+  const directory = join(pictures, "FuturoPlayer");
+  const names = await readdir(directory);
+  assert.equal(names.length, 2);
+  for (const name of names) {
+    assert.match(name, /^FuturoPlayer .*\.png$/);
+    assert.deepEqual(await readFile(join(directory, name)), png);
+  }
 });

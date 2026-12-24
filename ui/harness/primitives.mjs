@@ -13,12 +13,9 @@
 export const PRIMITIVES = [
   {
     name: "primary-action",
-    title: "Primary action",
-    note:
-      "The one primary control in the launcher: the file input and its label. "
-      + "The input is visually hidden; the label is a 32 px control with a 44 px "
-      + "target and the amber fill.",
-    parts: [{ id: "file" }, { tag: "label", attrs: { for: "file" } }],
+    title: "Open a file",
+    note: "The launcher opens the folder browser from this tool. The file input handles system picker requests.",
+    parts: [{ id: "file" }, { id: "home-open" }],
     tags: ["job:open-and-play-a-game"],
   },
   {

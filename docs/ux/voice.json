@@ -14,7 +14,7 @@
       "element": "button",
       "pattern": "Verb + thing; name the outcome, not the mechanism",
       "examples": [
-        "Choose game file",
+        "Open a file…",
         "Turn on sound",
         "Export save",
         "Restore earlier save",
@@ -39,7 +39,7 @@
         "That folder is already added.",
         "That folder moved or is missing.",
         "Saved by a different build.",
-        "Save states aren't available for this game.",
+        "This emulator core doesn't support save states.",
         "The player could not start. Reload the page."
       ],
       "avoid": [

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 "use strict";
 
+const { t } = require("./locale.cjs");
+
 // OS file intake (OPEN-01, OPEN-06). Plain Node: no Electron import, so the
 // unit table can exercise the bounded reader and the dialog options directly.
 //
@@ -11,6 +13,7 @@
 // basename and bytes cross to the page.
 
 const fs = require("node:fs");
+const { createHash } = require("node:crypto");
 const fsp = require("node:fs/promises");
 const path = require("node:path");
 
@@ -165,7 +168,8 @@ function createIntake({ ipc, getWindow, isAuthorizedEvent, maxBytes = MAX_BYTES,
     else pending = { kind: "file", payload };
     // The size lets the recents store refuse a file that changed since it was
     // recorded without keeping a path in the page.
-    return { ok: true, name: result.name, size: result.bytes.length };
+    const contentSha256 = createHash("sha256").update(result.bytes).digest("hex");
+    return { ok: true, name: result.name, size: result.bytes.length, contentSha256 };
   }
 
   return {
@@ -176,6 +180,10 @@ function createIntake({ ipc, getWindow, isAuthorizedEvent, maxBytes = MAX_BYTES,
     // next lf:open-ready) instead of being sent to a page that is not ready.
     reset: () => {
       ready = false;
+    },
+    // History navigation keeps the same preload and its one-shot ready signal.
+    resetOnNavigation: ({ isMainFrame, isSameDocument }) => {
+      if (isMainFrame && !isSameDocument) ready = false;
     },
     isReady: () => ready,
     hasPending: () => pending !== null,
@@ -193,9 +201,9 @@ function createIntake({ ipc, getWindow, isAuthorizedEvent, maxBytes = MAX_BYTES,
  */
 async function openGameDialog({ win, showOpenDialog, openPath } = {}) {
   const result = await showOpenDialog(win, {
-    title: "Open Game",
+    title: t("Open Game"),
     properties: ["openFile", "dontAddToRecent"],
-    filters: [{ name: "Game files", extensions: ["nes", "a78", "bin"] }],
+    filters: [{ name: t("Game files"), extensions: ["nes", "a78", "bin"] }],
   });
   if (!result || result.canceled || !Array.isArray(result.filePaths) || result.filePaths.length === 0) {
     return { opened: false };

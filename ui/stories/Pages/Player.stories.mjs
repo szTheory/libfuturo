@@ -76,15 +76,15 @@ export const NoGameLoaded = {
       .toBe("");
     const input = page.document.querySelector("#file");
     expect(input.accept).toBe(".nes,.a78,.bin");
-    expect(page.text('label[for="file"]')).toBe("Choose game file");
-    expect(page.visible('label[for="file"]')).toBe(true);
+    expect(page.text('#home-open span:last-child')).toBe("Open a file…");
+    expect(page.visible('#home-open')).toBe(true);
     expect(page.visible(".wordmark")).toBe(true);
     expect(page.document.querySelector(".launcher").classList.contains("is-hidden")).toBe(false);
     // No console strip and no black frame before a game.
     expect(page.visible(".rail")).toBe(false);
     expect(page.visible(".screen")).toBe(false);
     expect(page.document.querySelector("#save-panel").hidden).toBe(true);
-    expect(amberPrimaries(page)).toHaveLength(1);
+    expect(amberPrimaries(page)).toHaveLength(0);
     expect(page.document.title).toBe("FuturoPlayer");
     expect(page.text("h1")).toBe("FuturoPlayer");
   },
@@ -245,7 +245,7 @@ export const ReturnToLauncher = {
     page.document.querySelector("#pause").click();
     await waitMenu(page, true);
     page.document.querySelector("#menu-launcher").click();
-    page.document.querySelector('#pending [data-action="confirm"]').click();
+    expect(page.document.querySelector("#pending").hidden).toBe(true);
     await waitFor(() => page.document.body.dataset.mode === "launcher", {
       message: "the launcher to return",
     });
@@ -270,7 +270,7 @@ export const ReturnToLauncher = {
     page.document.querySelector("#pause").click();
     await waitMenu(page, true);
     page.document.querySelector("#menu-launcher").click();
-    page.document.querySelector('#pending [data-action="confirm"]').click();
+    expect(page.document.querySelector("#pending").hidden).toBe(true);
     await waitFor(() => page.document.body.dataset.mode === "launcher", {
       message: "the launcher to return again",
     });
@@ -279,6 +279,34 @@ export const ReturnToLauncher = {
     await page.waitForPlaying();
     expect(page.document.body.dataset.mode).toBe("loaded");
     expect(page.text("#game-label")).toBe("NES");
+  },
+};
+
+export const QuitWithoutSaveStates = {
+  tags: ["job:quit-without-losing-progress"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("quit.a78", makeCartridge({ system: "a78", salt: 87 }));
+    await page.waitForPlaying();
+    page.document.querySelector("#pause").click();
+    await waitMenu(page, true);
+    page.document.querySelector("#menu-launcher").click();
+    await waitFor(() => page.visible("#menu-view-quit"), { message: "the in-menu warning" });
+    expect(page.visible("#pending")).toBe(false);
+    expect(page.visible("#menu-preview")).toBe(true);
+    expect(page.document.activeElement.id).toBe("menu-quit-back");
+    page.document.querySelector("#menu-quit-back").click();
+    expect(page.document.activeElement.id).toBe("menu-launcher");
+    page.document.querySelector("#menu-launcher").click();
+    await waitFor(() => page.visible("#menu-view-quit"), { message: "the warning to return" });
+    page.document.querySelector("#menu-quit-confirm").click();
+    await waitFor(() => page.document.body.dataset.mode === "launcher", { message: "the launcher" });
+    await waitFor(() => page.document.querySelector(".recents-preview")?.naturalWidth === 128, {
+      message: "a pause screenshot for a game without save states",
+    });
+    expect(page.document.querySelector(".recents-meta span")).toBeNull();
   },
 };
 
@@ -294,7 +322,7 @@ export const RecentsInBrowser = {
     page.document.querySelector("#pause").click();
     await waitMenu(page, true);
     page.document.querySelector("#menu-launcher").click();
-    page.document.querySelector('#pending [data-action="confirm"]').click();
+    expect(page.document.querySelector("#pending").hidden).toBe(true);
     await waitFor(() => page.document.body.dataset.mode === "launcher", {
       message: "the launcher to return",
     });
@@ -304,8 +332,11 @@ export const RecentsInBrowser = {
     });
     expect(page.text("#recents-title")).toBe("Recently played");
     expect(page.text(".recents-name")).toBe("recent");
-    expect(page.text(".recents-meta")).toBe("NES");
-    expect(page.document.querySelector(".recents-thumb svg")?.dataset.glyph).toBe("system-nes");
+    await waitFor(() => page.document.querySelector(".recents-preview")?.naturalWidth === 128, {
+      message: "the quit-state screenshot",
+    });
+    expect(page.text(".recents-meta")).toContain("NES");
+    expect(page.text(".recents-meta span")).toBe("Save state");
     expect(page.text("#recents-note"))
       .toBe("In the browser, choose the file again to play a recent game.");
 
@@ -343,8 +374,9 @@ export const Reset = {
     page.document.querySelector("#reset").click();
 
     await waitMenu(page, false);
-    await waitFor(() => page.counterRed() !== before, {
-      message: "the picture to advance after reset",
+    await waitFor(() => page.counterRed() !== before &&
+      page.document.activeElement === page.document.querySelector("#screen"), {
+      message: "the picture to advance and regain focus after reset",
     });
     expect(page.document.activeElement).toBe(page.document.querySelector("#screen"));
     expect(page.visible(".rail")).toBe(true);
@@ -371,6 +403,10 @@ export const SettingsAndControls = {
     expect(page.visible("#savekey-group")).toBe(true);
     expect(page.document.querySelector("#menu-settings").getAttribute("aria-expanded")).toBe("true");
 
+    const fps = page.document.querySelector("#game-fps");
+    if (fps.getAttribute("aria-checked") === "false") fps.click();
+    expect(page.document.querySelector("#start-fps").getAttribute("aria-checked")).toBe("true");
+    expect(page.visible("#fps")).toBe(false);
     // Back returns to the tile row, then Controls opens its own view.
     page.document.querySelector("#menu-settings-back").click();
     page.document.querySelector("#menu-controls").click();
@@ -385,6 +421,13 @@ export const SettingsAndControls = {
     win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
     await waitMenu(page, false);
     expect(page.document.activeElement).toBe(page.document.querySelector("#screen"));
+    try {
+      await waitFor(() => /^\d+ FPS$/.test(page.text("#fps")), { message: "a measured frame rate" });
+      expect(page.visible("#fps")).toBe(true);
+    } finally {
+      fps.click();
+    }
+    expect(page.visible("#fps")).toBe(false);
   },
 };
 
@@ -470,7 +513,7 @@ export const Offline = {
     // request can leave the frame, and the loaded game keeps producing frames.
     page.document.defaultView.fetch = () =>
       Promise.reject(new TypeError("offline"));
-    expect(page.text(".notice-link")).toBe("Licence notices");
+    expect(page.document.querySelector(".notice-link")).toBeNull();
     await waitFor(() => page.counterRed() !== first, {
       message: "the picture to advance while offline",
     });
@@ -589,7 +632,7 @@ export const ControllerConnected = {
     page.document.querySelector("#pause").click();
     await waitMenu(page, true);
     expect(page.text("#menu-controller"))
-      .toBe("Controller connected. Start opens this menu.");
+      .toBe("Controller connected. Home opens this menu.");
 
     // Escape still opens and closes the menu with a controller connected.
     const win = page.document.defaultView;
@@ -629,8 +672,8 @@ export const ControllerDisconnected = {
   },
 };
 
-// Controller Start opens the menu; B closes it; Escape still works.
-export const ControllerStartOpensMenu = {
+// Start stays in the game. Home opens the menu; B closes it; Escape still works.
+export const ControllerHomeOpensMenu = {
   tags: ["job:connect-a-controller", "job:pause-and-open-the-in-game-menu"],
   render: () => mountPage().element,
   async play({ canvasElement }) {
@@ -642,9 +685,14 @@ export const ControllerStartOpensMenu = {
     await page.waitForPlaying();
 
     pad.buttons[9].pressed = true;
+    await page.waitForPicture();
+    await new Promise(resolve => page.document.defaultView.requestAnimationFrame(resolve));
+    expect(menuOpen(page)).toBe(false);
+    pad.buttons[9].pressed = false;
+    pad.buttons[16].pressed = true;
     await waitMenu(page, true);
     expect(page.document.activeElement).toBe(page.document.querySelector("#menu-resume"));
-    pad.buttons[9].pressed = false;
+    pad.buttons[16].pressed = false;
 
     pad.buttons[1].pressed = true;
     await waitMenu(page, false);
@@ -655,6 +703,78 @@ export const ControllerStartOpensMenu = {
     win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
     await waitMenu(page, true);
     win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
+    await waitMenu(page, false);
+  },
+};
+
+export const SwitchProMenu = {
+  tags: ["job:connect-a-controller", "job:pause-and-open-the-in-game-menu"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    const pad = { ...makePad(), id: "Nintendo Switch Pro Controller" };
+    const win = page.document.defaultView;
+    const send = () => win.dispatchEvent(new win.CustomEvent("lf:controller", { detail: pad }));
+    const press = index => {
+      pad.buttons[index].pressed = true;
+      send();
+      pad.buttons[index].pressed = false;
+      send();
+    };
+    const captures = [];
+    const captureModes = [];
+    win.lfControllerCapture = active => captureModes.push(active);
+    win.lfSaveScreenshot = async png => { captures.push(png); return true; };
+    pad.buttons[17] = { pressed: false };
+    await page.selectFile("Adventures of Lolo (Europe).nes", makeCartridge({ system: "nes", salt: 204 }));
+    await page.waitForPlaying();
+    send();
+    expect(captureModes).toEqual([true]);
+    pad.buttons[17].pressed = true;
+    send();
+    send();
+    await waitFor(() => page.visible("#screenshot-status"));
+    expect(captures).toHaveLength(1);
+    expect([...captures[0].slice(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+    pad.buttons[17].pressed = false;
+    send();
+    press(9);
+    expect(menuOpen(page)).toBe(false);
+    press(16);
+    await waitMenu(page, true);
+    expect(page.text("#menu-controller")).toBe("A Select · B Back · Home Menu");
+    page.document.querySelector("#menu-controls").click();
+    expect(page.text("#game-controls-title")).toBe("Adventures of Lolo");
+    expect(page.text("#game-controls-map")).toContain("Magic shot or power");
+    expect(page.document.querySelector('#game-controls-diagram [data-pad="1"]').hasAttribute("data-mapped")).toBe(true);
+    expect(page.document.querySelector('#game-controls-diagram [data-pad="0"]').hasAttribute("data-mapped")).toBe(false);
+    press(0);
+    press(17);
+    expect(captures).toHaveLength(1);
+    press(16);
+    await waitMenu(page, false);
+    await page.waitForPlaying();
+    expect(page.document.activeElement.id).toBe("screen");
+    press(16);
+    await waitMenu(page, true);
+    press(15);
+    press(15);
+    press(15);
+    expect(page.document.activeElement.id).toBe("menu-settings");
+    press(1);
+    expect(page.document.activeElement.id).toBe("menu-settings-back");
+    press(13);
+    expect(page.document.activeElement.id).toBe("sharp");
+    press(16);
+    await waitMenu(page, false);
+    await page.waitForPlaying();
+    press(16);
+    await waitMenu(page, true);
+    page.document.querySelector("#menu-settings").click();
+    press(0);
+    expect(page.document.activeElement.id).toBe("menu-settings");
+    press(0);
     await waitMenu(page, false);
   },
 };
@@ -711,10 +831,12 @@ export const SaveAndRestoreState = {
     await page.ready;
     await page.selectFile("state.nes", makeCartridge({ system: "nes", salt: 171 }));
     await page.waitForPlaying();
-    const saveLine = page.text("#save");
-
+    await page.waitForPicture();
     page.document.querySelector("#pause").click();
     await waitMenu(page, true);
+    // Pausing flushes the battery save asynchronously, before the state capture.
+    await page.waitForText("#save", "Saved");
+    const saveLine = page.text("#save");
     page.document.querySelector("#menu-save-state").click();
     await waitFor(
       () => /^State saved at /.test(page.document.querySelector("#state-note")?.textContent ?? ""),
@@ -748,9 +870,16 @@ export const HostCommands = {
   async play({ canvasElement }) {
     const page = harnessFor(canvasElement);
     await page.ready;
+    const win = page.document.defaultView;
+    let snapshotsReady = false;
+    win.addEventListener("lf:event", event => {
+      if (event.detail?.type === "capabilities" && event.detail.capabilities?.saveStates) {
+        snapshotsReady = true;
+      }
+    });
     await page.selectFile("commands.nes", makeCartridge({ system: "nes", salt: 77 }));
     await page.waitForPlaying();
-    const win = page.document.defaultView;
+    await waitFor(() => snapshotsReady, { message: "the snapshot capability probe" });
 
     let sequence = 0;
     const send = (command, extra = {}) => new Promise(resolve => {

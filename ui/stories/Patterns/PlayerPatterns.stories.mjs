@@ -83,12 +83,12 @@ export const Launcher = {
     expect(page.visible(".wordmark")).toBe(true);
     expect(page.text("#status"))
       .toBe("");
-    expect(page.visible('label[for="file"]')).toBe(true);
-    expect(page.document.querySelector('label[for="file"]').classList.contains("primary"))
+    expect(page.visible('#home-open')).toBe(true);
+    expect(page.document.querySelector('#home-open').classList.contains("home-tool"))
       .toBe(true);
     expect(page.visible("#recents")).toBe(false);
     expect(page.visible(".screen")).toBe(false);
-    expect(amberPrimaries(page)).toHaveLength(1);
+    expect(amberPrimaries(page)).toHaveLength(0);
   },
 };
 
@@ -189,7 +189,7 @@ export const FullscreenChrome = {
     // of it, and the element holds only the picture.
     const screen = page.document.fullscreenElement;
     expect(screen.className).toBe("screen");
-    expect([...screen.children].map(child => child.id)).toEqual(["screen"]);
+    expect([...screen.children].filter(child => !child.hidden).map(child => child.id)).toEqual(["screen"]);
     expect(page.visible("#screen")).toBe(true);
 
     await page.document.exitFullscreen();
@@ -214,7 +214,7 @@ export const Recents = {
       { message: "the menu to open" },
     );
     page.document.querySelector("#menu-launcher").click();
-    page.document.querySelector('#pending [data-action="confirm"]').click();
+    expect(page.document.querySelector("#pending").hidden).toBe(true);
     await waitFor(() => page.document.body.dataset.mode === "launcher", {
       message: "the launcher to return",
     });
@@ -226,8 +226,11 @@ export const Recents = {
     expect(page.visible("#recents")).toBe(true);
     expect(page.text("#recents-title")).toBe("Recently played");
     expect(page.text(".recents-name")).toBe("pattern-recent");
-    expect(page.text(".recents-meta")).toBe("NES");
-    expect(page.document.querySelector(".recents-thumb svg")?.dataset.glyph).toBe("system-nes");
+    await waitFor(() => page.document.querySelector(".recents-preview")?.naturalWidth === 128, {
+      message: "the quit-state screenshot",
+    });
+    expect(page.text(".recents-meta")).toContain("NES");
+    expect(page.text(".recents-meta span")).toBe("Save state");
     expect(page.text("#recents-note"))
       .toBe("In the browser, choose the file again to play a recent game.");
     // The row is quiet: a recent entry is not a primary action.
@@ -261,7 +264,7 @@ export const GameSettings = {
 };
 
 export const ControlsHelp = {
-  name: "Shortcuts",
+  name: "Controls",
   tags: ["job:pause-and-open-the-in-game-menu", "job:connect-a-controller"],
   render: () => mountPage().element,
   async play({ canvasElement }) {
@@ -273,9 +276,9 @@ export const ControlsHelp = {
     page.document.querySelector("#menu-controls").click();
 
     page.isolate("#menu-view-controls");
-    expect(page.text("#menu-controls")).toBe("Shortcuts");
+    expect(page.text("#menu-controls")).toBe("Controls");
     expect(page.text("#menu-controls-text")).toContain("Arrows move.");
-    expect(page.text("#menu-controls-text")).toContain("A standard game controller also works.");
+    expect(page.text("#game-controls-title")).toBe("NES");
     // The drill-in view's way back is a full-size control.
     expect(page.document.querySelector("#menu-controls-back").getBoundingClientRect().height)
       .toBeGreaterThanOrEqual(32);
@@ -299,7 +302,7 @@ export const InGameMenu = {
     expect(page.document.querySelector("#menu-save-state").textContent).toBe("Save state");
     expect(page.document.querySelector("#menu-restore-state").textContent).toBe("Restore state");
     expect(page.text("#menu-settings")).toBe("Game settings");
-    expect(page.text("#menu-controls")).toBe("Shortcuts");
+    expect(page.text("#menu-controls")).toBe("Controls");
     expect(page.document.querySelector("#menu-launcher").textContent).toBe("Quit to launcher");
     expect(page.document.querySelector("#menu-save-state").getAttribute("aria-disabled")).toBe(null);
     expect(page.document.querySelector("#menu-restore-state").getAttribute("aria-disabled")).toBe(null);
@@ -520,7 +523,7 @@ export const UnsupportedState = {
     await page.waitForPlaying();
     await openMenu(page);
     page.document.querySelector("#menu-save-state").click();
-    await waitStateNote(page, "Save states aren't available for this game.");
+    await waitStateNote(page, "This emulator core doesn't support save states.");
     expect(page.document.querySelector("#menu").hidden).toBe(false);
     // The game is still loaded, paused behind the menu; nothing failed.
     expect(page.text("#status")).toBe("Paused. Select Resume to continue.");

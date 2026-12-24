@@ -86,7 +86,7 @@ set_target_properties(${_lfweb_target} PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
 
 foreach(_asset index.html boot.mjs page.mjs player.css libfuturo-player.mjs
-    recents.mjs home.mjs icons.mjs saves.mjs states.mjs audio-worklet.mjs core-protocol.mjs pacing.mjs
+    recents.mjs home.mjs locale.mjs icons.mjs saves.mjs states.mjs audio-worklet.mjs core-protocol.mjs pacing.mjs
     in-process-host.mjs core-worker.mjs worker-host.mjs NOTICE.md
     futuroplayer-logo-one-color-white.svg futuroplayer-symbol-one-color-white.svg)
   configure_file("${CMAKE_CURRENT_SOURCE_DIR}/${_asset}"

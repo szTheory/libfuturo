@@ -224,7 +224,7 @@ export function createIndexedDbStateStore({
     }
   }
 
-  async function list(identity) {
+  async function readRecords() {
     const database = await openDatabase();
     try {
       const transaction = database.transaction(STATE_STORE, "readonly");
@@ -238,12 +238,26 @@ export function createIndexedDbStateStore({
         await done.catch(() => {});
         throw error;
       }
-      return (Array.isArray(records) ? records : [])
-        .filter(record => sameGame(record, identity))
-        .sort(newestFirst);
+      return Array.isArray(records) ? records : [];
     } finally {
       database.close();
     }
+  }
+
+  async function list(identity) {
+    return (await readRecords()).filter(record => sameGame(record, identity)).sort(newestFirst);
+  }
+
+  // Return only the newest preview for each recent game. A legacy state can
+  // still advertise its presence without a picture.
+  async function recentPreviews(items) {
+    const records = (await readRecords()).sort(newestFirst);
+    return items.map(item => {
+      if (!item.contentSha256) return null;
+      const record = records.find(entry => entry?.namespace === namespace &&
+        entry.contentSha256 === item.contentSha256 && entry.system === item.system);
+      return record ? { preview: record.preview } : null;
+    });
   }
 
   async function removeKey(objectStore, key) {
@@ -311,5 +325,5 @@ export function createIndexedDbStateStore({
     return { deleted: true };
   }
 
-  return { list, read, write, delete: remove, namespace };
+  return { list, read, write, delete: remove, namespace, recentPreviews };
 }

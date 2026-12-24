@@ -8,6 +8,37 @@
 // limited sandboxed process object.
 
 const { contextBridge, ipcRenderer } = require("electron");
+const language = process.argv?.find(arg => /^--lf-locale=(fr|en)$/.test(arg));
+if (language) contextBridge.exposeInMainWorld("lfLocale", language.slice(12));
+
+ipcRenderer.on("lf:switch-pro", (_, sample) => {
+  const detail = sample ? {
+    id: sample.id,
+    homeBound: sample.homeBound,
+    battery: sample.battery,
+    mapping: "standard",
+    axes: sample.axes,
+    buttons: Array.from({ length: 18 }, (_, index) => ({ pressed: Boolean(sample.mask & (1 << index)) })),
+  } : null;
+  window.dispatchEvent(new CustomEvent("lf:controller", { detail }));
+});
+window.addEventListener("lf:identify-switch-pro", () => ipcRenderer.send("lf:identify-switch-pro"));
+
+contextBridge.exposeInMainWorld("lfSaveScreenshot", png => {
+  if (!(png instanceof Uint8Array) || png.byteLength > 16 * 1024 * 1024) return false;
+  return ipcRenderer.invoke("lf:save-screenshot", png);
+});
+
+if (process.platform === "darwin") {
+  contextBridge.exposeInMainWorld("lfControllerReady", () => ipcRenderer.send("lf:controller-ready"));
+  contextBridge.exposeInMainWorld("lfControllerCapture", active => {
+    if (typeof active === "boolean") ipcRenderer.send("lf:controller-capture", active);
+  });
+  contextBridge.exposeInMainWorld("lfControllerSettings", () => ipcRenderer.send("lf:controller-settings"));
+  ipcRenderer.on("lf:controller-settings-failed", () => {
+    window.dispatchEvent(new CustomEvent("lf:controller-settings-failed"));
+  });
+}
 
 const FULLSCREEN_STATE_CHANNEL = "lf:fullscreen-state";
 const FULLSCREEN_TOGGLE_CHANNEL = "lf:fullscreen-toggle";
@@ -218,9 +249,8 @@ function installNoticesInterception() {
   document.addEventListener("click", interceptNoticesClick, true);
 }
 
-// The page reports a loaded game only through #status. Send the boolean once on
-// install and again only when it changes: the page repaints the status on every
-// state emit, so dedupe to the transition.
+// The page's mode is language independent. Older payloads without a mode
+// still report their loaded state through the English status line.
 let lastGameLoaded = null;
 
 // The page's loaded states are playing, paused and suspended, and each has its
@@ -239,7 +269,8 @@ function reportGameLoaded() {
   // hold does not flip to no-game during the dwell. The page's next repaint
   // restores the true state.
   if (intakeStatus && text === intakeStatus.text) return;
-  const loaded = GAME_LOADED_PREFIXES.some(prefix => text.startsWith(prefix));
+  const mode = document.body?.dataset.mode;
+  const loaded = mode ? mode === "loaded" : GAME_LOADED_PREFIXES.some(prefix => text.startsWith(prefix));
   if (loaded === lastGameLoaded) return;
   lastGameLoaded = loaded;
   ipcRenderer.send(GAME_LOADED_CHANNEL, { loaded });
@@ -250,6 +281,7 @@ function observeGameLoaded() {
   if (!status) return;
   const observer = new MutationObserver(reportGameLoaded);
   observer.observe(status, { childList: true, characterData: true, subtree: true });
+  if (document.body) observer.observe(document.body, { attributes: true, attributeFilter: ["data-mode"] });
   reportGameLoaded();
 }
 
@@ -567,7 +599,7 @@ function installDragDrop() {
 // field is dropped, never forwarded. The page requests the list and opens by
 // id, so a path never enters the renderer.
 const RECENTS_SYSTEMS = Object.freeze(["a78", "nes"]);
-const RECENTS_MAX = 5;
+const RECENTS_MAX = 50;
 const RECENTS_STATUS_REASONS = new Set(["missing", "changed"]);
 
 function sanitizeRecents(list) {
@@ -578,7 +610,11 @@ function sanitizeRecents(list) {
     if (typeof entry.id !== "string" || entry.id.length === 0) continue;
     if (typeof entry.name !== "string" || entry.name.length === 0) continue;
     if (!RECENTS_SYSTEMS.includes(entry.system)) continue;
-    out.push({ id: entry.id, name: entry.name, system: entry.system });
+    const recent = { id: entry.id, name: entry.name, system: entry.system };
+    if (typeof entry.contentSha256 === "string" && /^[0-9a-f]{64}$/.test(entry.contentSha256)) {
+      recent.contentSha256 = entry.contentSha256;
+    }
+    out.push(recent);
     if (out.length >= RECENTS_MAX) break;
   }
   return out;

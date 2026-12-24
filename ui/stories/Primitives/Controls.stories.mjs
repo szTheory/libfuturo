@@ -51,23 +51,16 @@ export const PrimaryAction = {
     await page.ready;
     const doc = page.document;
     const input = doc.querySelector("#file");
-    const label = doc.querySelector('label[for="file"]');
+    const label = doc.querySelector("#home-open");
 
     expect(input.type).toBe("file");
     expect(input.accept).toBe(".nes,.a78,.bin");
-    expect(input.labels).toHaveLength(1);
-    expect(input.labels[0]).toBe(label);
-    expect(label.textContent).toBe("Choose game file");
-    expect(label.classList.contains("button")).toBe(true);
-    expect(label.classList.contains("primary")).toBe(true);
-
-    expect(height(label)).toBeGreaterThanOrEqual(32);
-    // The 32 px visual keeps a 44 px target.
-    expect(hitOutside(label, "above")).toBe(true);
-    expect(hitOutside(label, "below")).toBe(true);
-    const style = styleOf(doc, label);
-    expect(style.backgroundColor).toBe("rgb(255, 207, 92)");
-    expect(style.color).toBe("rgb(16, 22, 27)");
+    expect(input.getAttribute("aria-labelledby")).toBe(label.id);
+    expect(input.tabIndex).toBe(-1);
+    expect(label.textContent.trim()).toBe("Open a file…");
+    expect(label.classList.contains("home-tool")).toBe(true);
+    expect(height(label)).toBeGreaterThanOrEqual(44);
+    expect(label.querySelector("svg")?.dataset.glyph).toBe("cartridge");
   },
 };
 
@@ -304,15 +297,14 @@ export const FocusRing = {
     const page = specimenFor(canvasElement);
     await page.ready;
     const doc = page.document;
-    const input = doc.querySelector("#file");
-    const label = doc.querySelector('label[for="file"]');
+    const label = doc.querySelector("#home-open");
 
     const trusted = await page.pressTab();
     if (!trusted) {
       // The catalog has no trusted keyboard. Assert the target is reachable and
       // that the shipped rule is present; the test runner proves the ring.
-      input.focus();
-      expect(doc.activeElement).toBe(input);
+      label.focus();
+      expect(doc.activeElement).toBe(label);
       const hasRule = [...doc.styleSheets].some(sheet =>
         [...sheet.cssRules].some(rule =>
           String(rule.selectorText ?? "").includes(":focus-visible")));
@@ -320,11 +312,9 @@ export const FocusRing = {
       return;
     }
 
-    expect(doc.activeElement).toBe(input);
-    expect(input.matches(":focus-visible")).toBe(true);
+    expect(doc.activeElement).toBe(label);
+    expect(label.matches(":focus-visible")).toBe(true);
     const style = styleOf(doc, label);
-    expect(style.outlineStyle).toBe("solid");
-    expect(style.outlineWidth).toBe("2px");
-    expect(style.outlineColor).toBe("rgb(255, 207, 92)");
+    expect(style.color).toBe("rgb(255, 207, 92)");
   },
 };

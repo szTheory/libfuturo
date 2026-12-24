@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Publish the qualified desktop bytes as the desktop-v0.1.0 pre-release.
+# Publish the qualified desktop bytes as a desktop pre-release.
 #
 # The published bytes must come from a green desktop.yml run at HEAD, never from
 # a stale run or a local build. The preflight refuses a dirty public tree, a HEAD
 # with no green run, an existing tag or release, or a latest release that is not
-# the browser v0.7.3; it then downloads that run's artifacts, recomputes each
+# the browser v0.7.4; it then downloads that run's artifacts, recomputes each
 # SHA-256 from the bytes and compares it with the digest inside the artifact's
 # own receipt before writing the notes.
 #
@@ -21,7 +21,7 @@ VERSION="$(node -e 'process.stdout.write(require("./scripts/desktop-release.mjs"
 readonly VERSION
 readonly TAG="desktop-v${VERSION}"
 readonly REPOSITORY="szTheory/libfuturo"
-readonly LATEST_BROWSER_TAG="v0.7.3"
+readonly LATEST_BROWSER_TAG="v0.7.4"
 readonly WORKFLOW="desktop.yml"
 readonly RELEASE_ROOT="$ROOT_DIR/.local/desktop-release"
 readonly NOTES="$RELEASE_ROOT/notes.md"
@@ -194,7 +194,7 @@ cmd_publish() {
 
 # Verify the release identity and re-hash the served bytes against the digests
 # the notes published. isLatest is not a gh release-view field, so the API's
-# releases/latest is the authoritative check that the browser v0.7.3 stays
+# releases/latest is the authoritative check that the browser v0.7.4 stays
 # Latest and this pre-release does not take it.
 cmd_verify() {
   local view tag_name prerelease latest_tag view_prerelease

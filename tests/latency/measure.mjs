@@ -149,7 +149,7 @@ function checkDist() {
   // silently. scripts/play-web.sh --build-only copies them all.
   for (const name of [
     "libfuturo-player.mjs", "audio-worklet.mjs", "page.mjs", "index.html",
-    "home.mjs", "core-worker.mjs", "core-protocol.mjs", "worker-host.mjs", "in-process-host.mjs",
+    "home.mjs", "locale.mjs", "core-worker.mjs", "core-protocol.mjs", "worker-host.mjs", "in-process-host.mjs",
     "pacing.mjs", "saves.mjs", "boot.mjs", "player.css",
   ]) {
     const built = join(DIST, name);

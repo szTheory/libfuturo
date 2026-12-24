@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 "use strict";
 
+const { t } = require("./locale.cjs");
+
 // The home service: remembered folders, a bounded directory listing and
 // open-by-id for the launcher. Plain Node: no Electron import, so the store and
 // the IPC surface are exercised by the unit table without launching Electron.
@@ -442,7 +444,7 @@ async function openDirectoryDialog({ win = null, showOpenDialog } = {}) {
   let result;
   try {
     result = await showOpenDialog(win, {
-      title: "Add Folder",
+      title: t("Add Folder"),
       properties: ["openDirectory", "createDirectory", "dontAddToRecent"],
     });
   } catch {

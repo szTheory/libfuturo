@@ -48,13 +48,13 @@ test("the preload recents sanitizer drops paths and invalid entries", () => {
   assert.equal(sanitizeRecents("nope").length, 0);
 });
 
-test("the preload recents sanitizer caps the list at five", () => {
+test("the preload recents sanitizer caps the list at 50", () => {
   const { sanitizeRecents, RECENTS_MAX } = recentsPolicy();
-  const list = Array.from({ length: 8 }, (_, index) => ({
+  const list = Array.from({ length: 51 }, (_, index) => ({
     id: `id-${index}`, name: `Game ${index}`, system: "nes", path: `/secret/${index}.nes`,
   }));
-  assert.equal(RECENTS_MAX, 5);
-  assert.equal(sanitizeRecents(list).length, 5);
+  assert.equal(RECENTS_MAX, 50);
+  assert.equal(sanitizeRecents(list).length, RECENTS_MAX);
 });
 
 test("the preload accepts only a bounded string id", () => {

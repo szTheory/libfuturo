@@ -51,10 +51,13 @@
     </p>
 
     <section class="specimen-group" id="primitive-primary-action" data-primitive="primary-action">
-      <h2>Primary action</h2>
-      <p class="specimen-note">The file input and its label; the input is visually hidden.</p>
-      <input id="file" type="file" accept=".nes,.a78,.bin">
-      <label for="file" class="button primary" data-icon="cartridge">Choose game file</label>
+      <h2>Open a file</h2>
+      <p class="specimen-note">The file browser tool and its hidden input.</p>
+      <input id="file" aria-labelledby="home-open" tabindex="-1" type="file" accept=".nes,.a78,.bin">
+      <button id="home-open" type="button" class="home-tool">
+        <span data-icon="cartridge" aria-hidden="true"></span>
+        <span>Open a file…</span>
+      </button>
     </section>
 
     <section class="specimen-group" id="primitive-icon-control" data-primitive="icon-control">
@@ -109,28 +112,33 @@
     <section class="specimen-group" id="primitive-select-with-hint" data-primitive="select-with-hint">
       <h2>Select with label and hint</h2>
       <p class="specimen-note">Region: the select and the hint that explains the choice.</p>
-      <div id="region-group" class="settings-row" hidden>
-        <div class="cluster">
+      <div id="region-group" class="settings-row setting-control" hidden>
+        <span data-icon="globe" aria-hidden="true"></span>
+        <div>
           <label for="region" class="label">Region</label>
-          <select id="region" class="button" aria-describedby="region-hint" disabled>
-            <option value="auto">Auto</option>
-            <option value="ntsc">NTSC</option>
-            <option value="pal">PAL</option>
-          </select>
+          <span id="region-hint" class="meta"></span>
         </div>
-        <span id="region-hint" class="meta"></span>
+        <div class="region-control">
+          <select id="region" class="button" aria-describedby="region-hint" disabled>
+          <option value="auto">Auto</option>
+          <option value="ntsc">NTSC</option>
+          <option value="pal">PAL</option>
+          </select>
+          <span data-icon="chevron-down" aria-hidden="true"></span>
+        </div>
       </div>
     </section>
 
     <section class="specimen-group" id="primitive-checkbox-with-hint" data-primitive="checkbox-with-hint">
       <h2>Checkbox with label and hint</h2>
       <p class="specimen-note">SaveKey: the checkbox and its 44 px label, with the default explained.</p>
-      <div id="savekey-group" class="settings-row" hidden>
-        <div class="cluster">
-          <input type="checkbox" id="savekey" aria-describedby="savekey-hint" disabled>
+      <div id="savekey-group" class="settings-row setting-control" hidden>
+        <span data-icon="bookmark" aria-hidden="true"></span>
+        <div>
           <label for="savekey" class="label">SaveKey</label>
+          <span id="savekey-hint" class="meta"></span>
         </div>
-        <span id="savekey-hint" class="meta"></span>
+        <input type="checkbox" role="switch" class="switch-track" id="savekey" aria-describedby="savekey-hint" disabled>
       </div>
     </section>
   </main>

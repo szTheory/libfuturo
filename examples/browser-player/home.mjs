@@ -32,7 +32,6 @@ const MAX_ENTRIES = 500;
 const MAX_BYTES = 64 * 1024 * 1024;
 const MAX_ROOTS = 50;
 const FALLBACK_LIMIT = "This browser can't browse folders. Choose a game file, or play a recent game.";
-const CONTROLLER = Object.freeze({ up: 12, down: 13, left: 14, right: 15, a: 0, b: 1 });
 
 const rootName = value =>
   (typeof value?.name === "string" && value.name ? value.name : "Folder");
@@ -132,7 +131,7 @@ function reasonCopy(reason) {
  * Mount the home surface. `onOpenFile(file)` hands a browser-fallback file to
  * the page's own load path. The module owns only names, ids and enums.
  */
-export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}) {
+export function createHome({ onOpenFile = null, icon = null, systems = [], t = text => text } = {}) {
   const doc = document;
   const win = doc.defaultView;
   const find = selector => doc.querySelector(selector);
@@ -166,16 +165,19 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     emptyTitle: find("#home-empty-title"),
     emptyNote: find("#home-empty-note"),
     note: find("#home-note"),
-    play: find("#home-play"),
-    fileLabel: find('label[for="file"]'),
+    folders: find("#folders-view"),
+    done: find("#library-done"),
+    recents: find("#recents-list"),
+    tools: [...doc.querySelectorAll(".home-tool")],
     fileInput: find("#file"),
     controller: find("#home-controller"),
+    browseFiles: find("#browse-files"),
     controllerText: find("#home-controller-text"),
     shortcuts: find("#shortcuts"),
     shortcutsClose: find("#shortcuts-close"),
     shortcutsController: find("#shortcuts-controller"),
   };
-  if (!els.roots || !els.files || !els.fileLabel) return null;
+  if (!els.roots || !els.files || !els.fileInput) return null;
 
   // The browser fallback keeps its handles in memory for this page only. It
   // never stores a path: a directory handle is an opaque capability.
@@ -194,7 +196,6 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
   let breadcrumb = [];
   let entries = [];
   let truncated = false;
-  let selectedEntryId = null;
   let activeRoot = 0;
   let activeFile = 0;
   // A system filter is a view of the current folder, never a second library:
@@ -216,7 +217,6 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
       : null;
   };
   const hasDirectoryPicker = () => typeof win.showDirectoryPicker === "function";
-  const selectedEntry = () => entries.find(entry => entry.id === selectedEntryId) ?? null;
 
   function setNote(text) {
     els.note.textContent = text ?? "";
@@ -248,7 +248,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     els.removeFolder.hidden = !rootId;
     const limited = !bridgeNow() && !hasDirectoryPicker();
     els.rootsNote.hidden = !limited;
-    els.rootsNote.textContent = limited ? FALLBACK_LIMIT : "";
+    els.rootsNote.textContent = limited ? t(FALLBACK_LIMIT) : "";
   }
 
   function renderBreadcrumb() {
@@ -315,7 +315,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
       });
       els.systemsFilter.append(button);
     };
-    chip("All games", null);
+    chip(t("All games"), null);
     for (const system of present) {
       chip(`${SYSTEM_COPY[system] ?? system} ${counts.get(system)}`, system);
     }
@@ -356,7 +356,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     // that cannot open still says why.
     const rowMeta = entry => {
       if (entry.kind === "folder" || entry.supported) return "";
-      return ENTRY_REASON_COPY[entry.reason] ?? "Not a game";
+      return t(ENTRY_REASON_COPY[entry.reason] ?? "Not a game");
     };
     const row = entry => {
       const item = doc.createElement("li");
@@ -422,57 +422,44 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     const groups = systems.length + (others.length ? 1 : 0);
     const labelled = !activeSystem && groups > 1;
     for (const system of systems) {
-      els.files.append(group(labelled ? (SYSTEM_COPY[system] ?? "Games") : null, bySystem.get(system)));
+      els.files.append(group(labelled ? (SYSTEM_COPY[system] ?? t("Games")) : null, bySystem.get(system)));
     }
-    if (others.length) els.files.append(group(labelled ? "Not playable" : null, others));
+    if (others.length) els.files.append(group(labelled ? t("Not playable") : null, others));
 
     // The count is the folder's contents in one number, beside its name.
     if (els.count) {
       const games = visible.filter(entry => entry.kind === "file" && entry.supported).length;
-      els.count.textContent = games === 1 ? "1 game" : `${games} games`;
+      els.count.textContent = games === 1 ? t("1 game") : t`${games} games`;
       els.count.hidden = games === 0;
     }
 
     els.empty.hidden = visible.length > 0;
     if (!visible.length) {
       if (activeSystem) {
-        els.emptyTitle.textContent = `No ${SYSTEM_COPY[activeSystem] ?? "matching"} games in this folder`;
-        els.emptyNote.textContent = "Choose All games to see every game.";
+        els.emptyTitle.textContent = t`No ${SYSTEM_COPY[activeSystem] ?? "matching"} games in this folder`;
+        els.emptyNote.textContent = t("Choose All games to see every game.");
         els.addFolderEmpty.hidden = true;
       } else if (!rootId) {
-        els.emptyTitle.textContent = "No games yet";
-        els.emptyNote.textContent = "Add a folder to see its games here.";
+        els.emptyTitle.textContent = t("No games yet");
+        els.emptyNote.textContent = t("Add a folder to see its games here.");
         els.addFolderEmpty.hidden = false;
       } else {
-        els.emptyTitle.textContent = "No games in this folder";
-        els.emptyNote.textContent = "This folder has no games or folders.";
+        els.emptyTitle.textContent = t("No games in this folder");
+        els.emptyNote.textContent = t("This folder has no games or folders.");
         els.addFolderEmpty.hidden = true;
       }
     }
   }
 
-  // The selection is a supported file that is focused. It moves the single
-  // amber primary from the file picker to the Play action, so exactly one filled
-  // amber control is visible at a time.
-  function renderSelection() {
-    const selected = selectedEntry();
-    for (const row of els.files.querySelectorAll(".home-row")) {
-      row.classList.toggle("is-selected", row.dataset.entryId === selected?.id);
-    }
-    els.play.hidden = !selected;
-    els.play.classList.toggle("primary", Boolean(selected));
-    els.play.setAttribute("aria-label", selected ? `Play ${selected.name}` : "Play");
-    els.fileLabel.classList.toggle("primary", !selected);
-
-  }
-
   function render() {
+    const restorePadFocus = doc.body.hasAttribute("data-pad-navigation") &&
+      doc.body.dataset.mode === "launcher" && doc.activeElement === doc.body;
     renderRoots();
     renderBreadcrumb();
     renderSystemsFilter();
     renderFiles();
-    renderSelection();
     updateConnector();
+    if (restorePadFocus) handlePad("initial");
     // A read-only mirror for the catalog and the automated gate. It holds only
     // the sanitized names, ids and enums the page may render.
     win.__home = {
@@ -540,7 +527,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
         breadcrumb = breadcrumb.length ? breadcrumb : [{ id: rootId, name: rootName(roots.find(r => r.id === rootId)) }];
         entries = [];
         truncated = false;
-        setNote(reasonCopy(answer?.reason));
+        setNote(t(reasonCopy(answer?.reason)));
         render();
         return;
       }
@@ -548,10 +535,9 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
       if (!breadcrumb.length) breadcrumb = [{ id: rootId, name: rootName(roots.find(r => r.id === rootId)) }];
       entries = sortEntries(sanitizeEntries(answer.entries));
       truncated = answer.truncated === true;
-      if (!entries.some(entry => entry.id === selectedEntryId)) selectedEntryId = null;
       activeFile = Math.min(activeFile, Math.max(0, entries.length - 1));
       render();
-      if (truncated) setNote("This folder has more files than the list can show.");
+      if (truncated) setNote(t("This folder has more files than the list can show."));
       return;
     }
 
@@ -598,7 +584,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
       }
     } catch {
       if (gen !== generation) return;
-      setNote(reasonCopy("unreadable"));
+      setNote(t(reasonCopy("unreadable")));
     }
     if (gen !== generation) return;
     await Promise.all(collected
@@ -622,28 +608,39 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     if (gen !== generation) return;
     entries = sortEntries(collected);
     truncated = collected.length > entries.length || truncated;
-    if (!entries.some(entry => entry.id === selectedEntryId)) selectedEntryId = null;
     activeFile = Math.min(activeFile, Math.max(0, entries.length - 1));
     render();
   }
 
   async function selectRoot(id) {
-    if (id === rootId && folderId === null) return;
+    if (id === rootId && folderId === null) return focusFirstEntry();
     rootId = id;
     folderId = null;
-    selectedEntryId = null;
-    activeFile = 0;
-    setNote("");
-    await loadListing(++generation);
+    await selectFolder();
   }
 
   async function openFolderId(id) {
     if (id === folderId) return;
     folderId = id;
-    selectedEntryId = null;
+    await selectFolder();
+  }
+
+  async function selectFolder() {
     activeFile = 0;
     setNote("");
-    await loadListing(++generation);
+    const gen = ++generation;
+    await loadListing(gen);
+    if (gen === generation && doc.body.dataset.mode === "launcher") focusFirstEntry();
+  }
+
+  function focusFirstEntry() {
+    activeFile = 0;
+    if (els.files.querySelector('.home-row:not([aria-disabled="true"])')) {
+      focusList("files");
+    } else {
+      activeRoot = Math.max(0, roots.findIndex(root => root.id === rootId));
+      focusList("roots");
+    }
   }
 
   async function openFolder(entry) {
@@ -653,7 +650,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
 
   async function openEntry(entry) {
     if (entry.kind !== "file" || !entry.supported) {
-      setNote(reasonCopy(entry.reason ?? "unsupported"));
+      setNote(t(reasonCopy(entry.reason ?? "unsupported")));
       return;
     }
     setNote("");
@@ -666,7 +663,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
         answer = { ok: false, reason: "missing" };
       }
       if (!answer?.ok) {
-        setNote(reasonCopy(answer?.reason));
+        setNote(t(reasonCopy(answer?.reason)));
         if (answer?.reason === "missing" || answer?.reason === "changed") {
           await loadListing(++generation);
         }
@@ -675,22 +672,22 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     }
     const record = fallback.files.get(entry.id);
     if (!record) {
-      setNote(reasonCopy("missing"));
+      setNote(t(reasonCopy("missing")));
       return;
     }
     try {
       const file = await record.handle.getFile();
       if (file.size === 0) {
-        setNote(reasonCopy("empty"));
+        setNote(t(reasonCopy("empty")));
         return;
       }
       if (file.size > MAX_BYTES) {
-        setNote(reasonCopy("too-large"));
+        setNote(t(reasonCopy("too-large")));
         return;
       }
       if (typeof onOpenFile === "function") onOpenFile(file);
     } catch {
-      setNote(reasonCopy("unreadable"));
+      setNote(t(reasonCopy("unreadable")));
     }
   }
 
@@ -724,7 +721,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
         await refresh();
         return;
       }
-      if (answer?.ok === false) setNote(reasonCopy(answer.reason));
+      if (answer?.ok === false) setNote(t(reasonCopy(answer.reason)));
       await refresh();
       return;
     }
@@ -734,22 +731,22 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
       try {
         handle = await win.showDirectoryPicker({ mode: "read" });
       } catch (error) {
-        if (error?.name !== "AbortError") setNote("That folder could not be opened.");
+        if (error?.name !== "AbortError") setNote(t("That folder could not be opened."));
         return;
       }
       if (!handle || handle.kind !== "directory") {
-        setNote(reasonCopy("not-folder"));
+        setNote(t(reasonCopy("not-folder")));
         return;
       }
       if (fallback.roots.some(root => root.handle === handle)) {
-        setNote(reasonCopy("duplicate"));
+        setNote(t(reasonCopy("duplicate")));
         return;
       }
       if (fallback.roots.length >= MAX_ROOTS) {
-        setNote(reasonCopy("limit"));
+        setNote(t(reasonCopy("limit")));
         return;
       }
-      const name = typeof handle.name === "string" && handle.name ? handle.name : "Folder";
+      const name = typeof handle.name === "string" && handle.name ? handle.name : t("Folder");
       const id = fallbackId([name, String(fallback.counter++)]);
       fallback.roots.push({ id, name, handle });
       rootId = id;
@@ -759,7 +756,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
       return;
     }
 
-    setNote(FALLBACK_LIMIT);
+    setNote(t(FALLBACK_LIMIT));
     els.fileInput?.click();
   }
 
@@ -773,7 +770,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
       } catch {
         answer = { ok: false, reason: "missing" };
       }
-      if (answer?.ok === false) setNote(reasonCopy(answer.reason));
+      if (answer?.ok === false) setNote(t(reasonCopy(answer.reason)));
       else setNote("");
       roots = sanitizeRoots(answer?.roots);
       if (!roots.some(root => root.id === rootId)) {
@@ -813,6 +810,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     return null;
   };
 
+  let recentFocus = null;
   function focusList(name) {
     if (name === "roots") {
       rove(els.roots, activeRoot);
@@ -821,7 +819,9 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
       return;
     }
     if (name === "recents") {
-      find("#recents-list .recents-item")?.focus();
+      const card = recentFocus?.isConnected && !recentFocus.closest("[hidden]")
+        ? recentFocus : els.recents.querySelector(".recents-item");
+      (card ?? els.tools[1]).focus();
       return;
     }
     rove(els.files, activeFile);
@@ -847,15 +847,13 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     }
     if (list === "files") {
       const rows = [...els.files.querySelectorAll(".home-row")];
+      if (delta > 0 && activeFile === rows.length - 1) {
+        els.done.focus();
+        return;
+      }
       activeFile = Math.max(0, Math.min(rows.length - 1, activeFile + delta));
       rove(els.files, activeFile);
       rows[activeFile]?.focus();
-      return;
-    }
-    if (list === "recents") {
-      const rows = [...(find("#recents-list")?.querySelectorAll(".recents-item") ?? [])];
-      const index = rows.indexOf(doc.activeElement);
-      rows[Math.max(0, Math.min(rows.length - 1, index + delta))]?.focus();
       return;
     }
     focusList(entries.length ? "files" : "roots");
@@ -867,8 +865,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
       focusList("files");
     } else if (list === "files") {
       focusList("roots");
-    } else if (list === "recents") {
-      focusList(direction > 0 ? "files" : "roots");
+
     } else {
       focusList(direction > 0 ? "files" : "roots");
     }
@@ -904,6 +901,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
     if (doc.body.dataset.mode !== "launcher") return;
     if (!find("#menu").hidden || !find("#pending").hidden) return;
+    if (!find("#launcher-settings").hidden || !find("#controller-test").hidden) return;
     if (event.key === "?") {
       event.preventDefault();
       shortcutsOpen();
@@ -912,6 +910,11 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     const target = event.target;
     if (target && (target.tagName === "INPUT" || target.tagName === "SELECT"
         || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+    if (event.key.startsWith("Arrow") && (els.folders.hidden || !listOf(doc.activeElement))) {
+      event.preventDefault();
+      handlePad(event.key.slice(5).toLowerCase());
+      return;
+    }
     if (event.key === "ArrowDown") {
       event.preventDefault();
       moveWithin(1);
@@ -944,78 +947,122 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
 
   function onFocusIn(event) {
     const target = event.target;
-    if (target === els.play) return;
+    if (els.recents.contains(target)) recentFocus = target;
     if (els.files.contains(target) && target.matches?.(".home-row")) {
       activeFile = [...els.files.querySelectorAll(".home-row")].indexOf(target);
       rove(els.files, activeFile);
-      const entry = entries.find(item => item.id === target.dataset.entryId);
-      selectedEntryId = entry?.kind === "file" && entry.supported ? entry.id : null;
-      renderSelection();
       return;
     }
     if (els.roots.contains(target) && target.matches?.(".home-row")) {
       activeRoot = [...els.roots.querySelectorAll(".home-row")].indexOf(target);
       rove(els.roots, activeRoot);
-      selectedEntryId = null;
-      renderSelection();
+    }
+  }
+
+  function navigateRecents(action, active) {
+    const tools = els.tools;
+    const tool = tools.indexOf(active);
+    const grid = els.recents.classList.contains("all-games");
+    if (tool !== -1) {
+      if (action === "left") tools[Math.max(0, tool - 1)].focus();
+      if (action === "right") tools[Math.min(tools.length - 1, tool + 1)].focus();
+      if (action === "up" || action === "back") focusList("recents");
       return;
     }
-    selectedEntryId = null;
-    renderSelection();
-  }
-
-  // The page polls the standard pad; it hands the same pad here so the home and
-  // the menu share one poll. Edge-triggered: one press moves one row.
-  const held = { up: false, down: false, left: false, right: false, a: false, b: false };
-  function readPad(pad) {
-    if (!pad) return { up: false, down: false, left: false, right: false, a: false, b: false };
-    const button = index => Boolean(pad.buttons?.[index]?.pressed);
-    const axisX = Number(pad.axes?.[0] ?? 0);
-    const axisY = Number(pad.axes?.[1] ?? 0);
-    return {
-      up: button(CONTROLLER.up) || axisY < -0.5,
-      down: button(CONTROLLER.down) || axisY > 0.5,
-      left: button(CONTROLLER.left) || axisX < -0.5,
-      right: button(CONTROLLER.right) || axisX > 0.5,
-      a: button(CONTROLLER.a),
-      b: button(CONTROLLER.b),
-    };
-  }
-
-  function handlePad(pad) {
-    if (doc.body.dataset.mode !== "launcher") return;
-    if (!find("#menu").hidden || !find("#pending").hidden) return;
-    const now = readPad(pad);
-    const pressed = key => now[key] && !held[key];
-    if (pressed("up")) moveWithin(-1);
-    if (pressed("down")) moveWithin(1);
-    if (pressed("left")) moveColumn(-1);
-    if (pressed("right")) moveColumn(1);
-    if (pressed("a")) {
-      const active = doc.activeElement;
-      // A activates the focused home control. With nothing focused (or the
-      // hidden file input focused), it enters the list instead of opening the
-      // file picker.
-      if (active?.matches?.(".home-row, .home-crumb, .recents-item, #home-add-folder, #home-add-folder-empty, #home-remove-folder, #home-play")) {
-        active.click();
-      } else {
-        focusList(entries.length ? "files" : "roots");
-      }
+    const cards = [...els.recents.querySelectorAll(".recents-item")].filter(card => card.offsetWidth);
+    const index = cards.indexOf(active);
+    if (index < 0) {
+      if (action === "down" && !grid) tools[1].focus();
+      else focusList("recents");
+      return;
     }
-    if (pressed("b")) goUp();
-    Object.assign(held, now);
+    if (action === "left" || action === "right") {
+      cards[index + (action === "left" ? -1 : 1)]?.focus();
+    } else if (grid) {
+      const columns = cards.filter(card => card.offsetTop === cards[0].offsetTop).length;
+      if (action === "up") (cards[index - columns] ?? els.done).focus();
+      if (action === "down") cards[Math.min(index + columns, cards.length - 1)].focus();
+    } else if (action === "down") {
+      tools[1].focus();
+    }
   }
 
-  function setControllerConnected(connected) {
+  function handlePad(action) {
+    if (doc.body.dataset.mode !== "launcher") return;
+    if (!find("#menu").hidden || !find("#pending").hidden || !els.shortcuts.hidden) return;
+    const active = doc.activeElement;
+    const list = listOf(active);
+    const browsing = !els.folders.hidden;
+    if (action === "back" && !els.done.closest("[hidden]")) {
+      if (browsing && folderId) goUp();
+      else els.done.click();
+      return;
+    }
+    if (action === "confirm" && active?.matches("button")) {
+      active.click();
+      return;
+    }
+    const actions = [els.browseFiles, els.addFolder, els.removeFolder].filter(button => !button.hidden);
+    if (action === "initial" || active === els.done) {
+      if (active === els.done && action === "left" && browsing) {
+        (actions.at(-1) ?? els.addFolderEmpty).focus();
+        return;
+      }
+      if (active === els.done && action !== "down" && action !== "initial") return;
+      if (!browsing) focusList("recents");
+      else if (entries.length) focusList("files");
+      else if (roots.length) focusList("roots");
+      else (els.browseFiles.hidden ? els.addFolderEmpty : els.browseFiles).focus();
+      return;
+    }
+    if (!browsing) return navigateRecents(action, active);
+    const actionIndex = actions.indexOf(active);
+    if (actionIndex >= 0) {
+      if (action === "left") actions[Math.max(0, actionIndex - 1)].focus();
+      if (action === "right") (actions[actionIndex + 1] ?? els.done).focus();
+      if (action === "up") els.done.focus();
+      if (action === "down") {
+        if (roots.length) focusList("roots");
+        else els.addFolderEmpty.focus();
+      }
+      return;
+    }
+    if (action === "up" || action === "down") {
+      if (action === "up" && (active === els.addFolderEmpty || (list === "roots" ? activeRoot : activeFile) === 0)) {
+        if (list === "roots" || active === els.addFolderEmpty) (actions[0] ?? els.done).focus();
+        else els.done.focus();
+      }
+      else moveWithin(action === "up" ? -1 : 1);
+    } else if (action === "left" && list !== "roots") {
+      if (roots.length) focusList("roots");
+      else (actions[0] ?? els.addFolderEmpty).focus();
+    } else if (action === "right" && list !== "files") {
+      focusList("files");
+    } else if (action === "confirm") {
+      handlePad("initial");
+    }
+  }
+
+  function setControllerConnected(connected, label = "Controller") {
+    const justConnected = connected && !controllerConnected;
     controllerConnected = Boolean(connected);
     els.controller.dataset.connected = String(controllerConnected);
+    if (justConnected && !win.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const icon = els.controller.querySelector(".controller-on");
+      icon.animate([
+        { transform: "scale(0.7)", opacity: 0 },
+        { transform: "scale(1.3)", opacity: 1, offset: 0.45 },
+        { transform: "scale(1)", opacity: 1 },
+      ], { duration: 320, easing: "ease-out", pseudoElement: "::after" });
+    }
     if (els.controllerText) {
-      els.controllerText.textContent = controllerConnected ? "Controller connected" : "No controller";
+      els.controllerText.textContent = controllerConnected ? t`${label} connected` : t("No controller");
+      els.controller.title = els.controllerText.textContent;
     }
     if (els.shortcutsController) {
       els.shortcutsController.textContent = controllerConnected
-        ? "Controller connected."
-        : "No controller connected. Plug one in and it is picked up.";
+        ? t`${label} connected.`
+        : t("No controller connected. Plug one in and it is picked up.");
     }
   }
 
@@ -1033,11 +1080,6 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     els.addFolder?.addEventListener("click", () => { void addFolder(); });
     els.addFolderEmpty?.addEventListener("click", () => { void addFolder(); });
     els.removeFolder?.addEventListener("click", () => { void removeFolder(); });
-    els.play?.addEventListener("click", () => {
-      const entry = selectedEntry();
-      if (entry) void openEntry(entry);
-    });
-    setControllerConnected(false);
     render();
     void refresh();
   }

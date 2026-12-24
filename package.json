@@ -1,6 +1,6 @@
 {
   "name": "libfuturo-desktop",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "description": "FuturoPlayer desktop shell: serves the shipped browser-player release folder from app://libfuturo",
   "license": "Apache-2.0",

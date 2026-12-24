@@ -3,11 +3,13 @@
 // modules it names. The manifest is integrity metadata, never rendered.
 const FORMAT = "libfuturo-web-release-v1";
 const base = new URL("./", document.baseURI);
+let locale;
 
 function fail() {
   const status = document.querySelector("#status");
   if (status) {
-    status.textContent = "The player could not start. Reload the page.";
+    const message = "The player could not start. Reload the page.";
+    status.textContent = locale?.t(message) ?? message;
     status.setAttribute("role", "alert");
     status.classList.add("error");
   }
@@ -48,19 +50,24 @@ async function boot() {
       stylesheet.addEventListener("error", resolve, { once: true });
     });
     document.head.append(stylesheet);
-    const notice = document.querySelector('a[href="NOTICE.md"]');
-    if (notice) notice.href = new URL(name("notice"), base).href;
 
+    const notices = document.querySelector("#browser-notices");
+    notices.href = new URL(name("notice"), base).href;
+    notices.hidden = document.documentElement.dataset.shell === "desktop";
+    const { createLocale } = await load(name("locale"));
+    locale = createLocale(window.lfLocale ?? navigator.language);
     const page = await load(name("page"));
     const { createRecents } = await load(name("recents"));
     const { createHome } = await load(name("home"));
     const icons = await load(name("icons"));
-    const { createPlayer } = await load(name("player"));
+    const { createPlayer, SYSTEMS } = await load(name("player"));
     const { importSizeMatches } = await load(name("saves"));
     const states = await load(name("states"));
     await stylesReady;
     page.start({
+      locale,
       createPlayer,
+      systems: SYSTEMS,
       createRecents,
       createHome,
       icons,

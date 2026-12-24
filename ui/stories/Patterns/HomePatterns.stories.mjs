@@ -65,6 +65,8 @@ const openHome = async canvasElement => {
     () => page.document.querySelectorAll("#home-files .home-row").length === 3,
     { message: "the root listing" },
   );
+  page.document.querySelector("#home-folders").click();
+  await waitFor(() => page.visible("#folders-view"));
   return { page, fixture };
 };
 
@@ -82,7 +84,7 @@ export const FolderRow = {
     expect(row.getAttribute("aria-current")).toBe("true");
     expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
     expect(row.classList.contains("primary")).toBe(false);
-    expect(page.document.defaultView.getComputedStyle(row).fontSize).toBe("13px");
+    expect(page.document.defaultView.getComputedStyle(row).fontSize).toBe("15px");
     expect(page.document.defaultView.getComputedStyle(row).borderRadius).toBe("6px");
   },
 };
@@ -151,14 +153,14 @@ export const StatusStrip = {
   tags: ["job:use-a-controller-in-the-home", "job:browse-and-open-a-game"],
   render: () => mountPage().element,
   async play({ canvasElement }) {
-    const { page } = await openHome(canvasElement);
+    const page = harnessFor(canvasElement);
+    await page.ready;
     // With no controller the strip says so and offers the way to see the keys;
     // the system is the group heading, so it is not repeated here.
     expect(page.text("#home-controller-text")).toBe("No controller");
     expect(page.document.querySelector("#home-controller").dataset.connected).toBe("false");
-    expect(page.document.querySelector(".controller-off svg")?.dataset.glyph).toBe("gamepad-off");
+    expect(page.document.querySelector(".controller-off svg")?.dataset.glyph).toBe("launcher-controller-off");
 
-    page.document.querySelector('#home-files [data-entry-id="g1"]').focus();
     page.isolate(".home-status");
     expect(page.visible(".home-status")).toBe(true);
     expect(page.text("#home-controller-text")).toBe("No controller");
