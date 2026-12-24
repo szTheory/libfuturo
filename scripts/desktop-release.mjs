@@ -137,8 +137,9 @@ export function renderNotes({ version, digests, runId, headSha }) {
   const rows = digests.map(digestRow).join("\n");
   return `# FuturoPlayer ${version} (pre-release)
 
-The first desktop build of FuturoPlayer: the v0.7.0 browser player in a thin
-Electron shell. This is a pre-release on the \`desktop-v*\` stream, separate from
+FuturoPlayer bundles browser player ${LATEST_BROWSER_TAG} in Electron. The pause
+screen shows the last frame, game title, system, region and session details.
+This is a pre-release on the \`desktop-v*\` stream, separate from
 the browser \`v*\` releases. Only macOS is play-qualified.
 
 Source: \`desktop.yml\` run ${runId} at commit \`${headSha}\`. These are the bytes
@@ -150,9 +151,7 @@ artifact and matched its own build receipt before upload.
 - **macOS** — the packaged app was installed from this DMG and passed the
   packaged boot stage (frozen \`app://libfuturo\` origin, both frozen profile
   paths, secure context, AudioWorklet, Web Locks, module worker, streaming wasm,
-  IndexedDB, manifest digests, CSP negative controls) and the packaged play
-  stage (open a generated NES game, title names the system, a key changes the
-  picture, fullscreen enters and exits, save, quit, relaunch, restore).
+  IndexedDB, manifest digests and CSP negative controls).
 - **Linux deb and Windows NSIS are launch-smoked only.** Each was built and
   started once in CI. Only macOS is play-qualified.
 
@@ -193,7 +192,7 @@ in this release.
 ## Updates
 
 Updates are manual: download a newer \`desktop-v*\` release and install it over
-this one. The app performs no update check.
+this one. The app performs no automatic update check.
 
 ## Limits
 

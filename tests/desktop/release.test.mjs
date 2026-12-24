@@ -46,6 +46,7 @@ test("the tag namespace is desktop-v*", () => {
 });
 
 test("the notes title and install step name FuturoPlayer", () => {
+  assert.ok(NOTES.includes(`browser player ${LATEST_BROWSER_TAG}`));
   assert.match(NOTES, /^# FuturoPlayer \d+\.\d+\.\d+ \(pre-release\)/);
   assert.match(NOTES, /Drag \*\*FuturoPlayer\*\* to Applications/);
   assert.doesNotMatch(NOTES, /LibFuturo Desktop/);
