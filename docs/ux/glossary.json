@@ -10,7 +10,7 @@
   },
   {
     "term": "Game file",
-    "definition": "The file the player chooses: a .nes, .a78 or headerless .bin. The home lists the file's display name; its path never reaches the page.",
+    "definition": "The file the player chooses, such as a .nes, .a78 or headerless .bin. FuturoPlayer shows its display name.",
     "avoid": ["ROM", "binary"],
     "code_name": "File; a home entry carries a display name and an opaque id",
     "decided": true,
@@ -28,7 +28,7 @@
   },
   {
     "term": "Save state",
-    "definition": "A captured moment of a running game that can be restored later. It is explicit, belongs to one game and one build, and is never loaded on its own. It is not the game's own save.",
+    "definition": "A captured moment of a running game that can be restored later. It belongs to a specific game, core build and configuration.",
     "avoid": ["snapshot", "savestate"],
     "code_name": "states.mjs; createStateRecord, stateCompatibility and createIndexedDbStateStore; the host's captureSnapshot and restoreSnapshot",
     "decided": true,
@@ -42,20 +42,29 @@
     "code_name": "electron/recents.cjs and recents.mjs; window.lfHome and the lf:recents events",
     "decided": true,
     "open": null,
-    "divergence": "Borrowed from Playstead. FuturoPlayer keeps five local entries with no account or library; a browser entry reopens the picker because a page cannot reopen a file it no longer holds."
+    "divergence": "Borrowed from Playstead. FuturoPlayer keeps up to 50 local entries with no account or library; a browser entry reopens the picker because a page cannot reopen a file it no longer holds."
+  },
+  {
+    "term": "Quick controls",
+    "definition": "The temporary controls around the game picture that can appear while play continues.",
+    "avoid": ["overlay"],
+    "code_name": "The rail and deck shown by showChrome in page.mjs",
+    "decided": true,
+    "open": null,
+    "divergence": null
   },
   {
     "term": "In-game menu",
-    "definition": "The controls available during play for pausing, saving a state and returning to the launcher.",
+    "definition": "The controls for a paused game. Open them with Escape, Pause or the controller’s Home button.",
     "avoid": ["pause menu", "overlay"],
-    "code_name": "not implemented yet; the page owns it (Phase 42)",
-    "decided": false,
-    "open": "Whether the menu is a panel, a sheet or a full-screen pause surface; the Phase 41 design decides.",
-    "divergence": "Borrowed from Playstead. Playstead's menu also changes controls and returns to a library; FuturoPlayer's returns to the launcher and has no library."
+    "code_name": "page.mjs owns the menu through openMenu and closeMenu",
+    "decided": true,
+    "open": null,
+    "divergence": "Playstead returns to its library. FuturoPlayer returns to its launcher."
   },
   {
     "term": "Launcher",
-    "definition": "The part of FuturoPlayer used before play: choose a game, see recently played games, manage saves and start playing. The whole page is the launcher.",
+    "definition": "The screen for choosing a game, browsing recent games and opening My Folders, Controllers or Settings.",
     "avoid": ["frontend", "dashboard"],
     "code_name": "the examples/browser-player page; libfuturo-player.mjs owns playback",
     "decided": true,
@@ -109,16 +118,16 @@
   },
   {
     "term": "Progress",
-    "definition": "What the player has done in a game and wants to keep: a game save or a save state. Storage is best effort, so only the last moment can be lost.",
+    "definition": "What the player has achieved in a game. A game save records progress, while a save state captures the machine at a moment in time.",
     "avoid": ["save data", "data loss"],
-    "code_name": "no single field; the save store and future states carry it",
+    "code_name": "Game saves in saves.mjs and separate machine states in states.mjs",
     "decided": true,
     "open": null,
     "divergence": null
   },
   {
     "term": "Full screen",
-    "definition": "The picture filling the display, with the browser's chrome hidden. The page calls the action Full screen.",
+    "definition": "The picture filling the display, with the browser controls hidden. The page calls the action Full screen.",
     "avoid": ["theater mode"],
     "code_name": "requestFullscreen() on the game frame",
     "decided": true,
@@ -136,7 +145,7 @@
   },
   {
     "term": "Folder",
-    "definition": "A folder the player added to the home. FuturoPlayer remembers the folder, lists its games and never shows its path.",
+    "definition": "A folder the player added to My Folders. FuturoPlayer remembers the folder, lists its games and never shows its path.",
     "avoid": ["directory", "root"],
     "code_name": "the roots store in electron/home.cjs; window.lfHome.roots",
     "decided": true,
@@ -145,16 +154,16 @@
   },
   {
     "term": "Home",
-    "definition": "The default surface before a game: remembered folders, the games in the selected folder, recently played games and the input status.",
-    "avoid": ["dashboard", "start screen"],
-    "code_name": "examples/browser-player/home.mjs and window.lfHome",
+    "definition": "The controller button that opens the in-game menu during play.",
+    "avoid": ["Home screen"],
+    "code_name": "The home action in page.mjs",
     "decided": true,
     "open": null,
-    "divergence": "Playstead's home is a library. FuturoPlayer's home is a folder browser with no library management."
+    "divergence": null
   },
   {
     "term": "Unsupported file",
-    "definition": "A file the home lists but cannot play, because it is not a .nes or .a78 game or it is empty, too large or unreadable. It stays visible with its reason.",
+    "definition": "A file My Folders lists but cannot play, because it is not a .nes or .a78 game or it is empty, too large or unreadable. It stays visible with its reason.",
     "avoid": ["invalid file", "bad file"],
     "code_name": "entry.supported is false and entry.reason names why",
     "decided": true,

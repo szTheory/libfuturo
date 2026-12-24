@@ -24,8 +24,12 @@ The desktop app's menu-bar menu of gameplay commands: Save State, Restore
 State, Reset, Pause.
 _Avoid_: In-game menu, system menu.
 
+**Quick controls**:
+The temporary controls around the game picture that can appear while play continues.
+_Avoid_: In-game menu, overlay.
+
 **In-game menu**:
-The player page's own sheet during play, opened with Esc or P.
+The player page’s controls for a paused game, reached with Escape, Pause or the controller’s Home button.
 _Avoid_: Game menu, overlay, pause screen.
 
 **Command**:
