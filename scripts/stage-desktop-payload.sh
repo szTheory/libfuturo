@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Stage the published v0.7.0 browser-player archive as the desktop payload.
+# Stage the published browser-player archive as the desktop payload.
 # Verifies the pinned archive SHA-256 and every manifest digest before the tree
 # is used, extracts into a fresh temp directory, and only moves the verified
 # tree into place. Never writes into build/browser-player and never rebuilds.
 #
 #   scripts/stage-desktop-payload.sh --dest <dir> [--archive <zip>] [--sha256 <hex>]
 #
-# The default archive is build/browser-player/libfuturo-browser-player-v0.7.0.zip
-# and the default digest is the published v0.7.0 asset. When the default archive
+# The default archive is build/browser-player/libfuturo-browser-player-v<version>.zip
+# and the default digest is the published asset. When the default archive
 # is absent (a clean checkout) the published asset is downloaded to a temp file
 # and verified before extraction, so the gate is self-contained.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT_DIR
-readonly PINNED_SHA256="6909ee36cc31223d3e76164cfbfd22aa98268cde9ad2cd33f6ea26286fac6d58"
-readonly PINNED_VERSION="0.7.3"
+readonly PINNED_SHA256="c99c66f31c756fc5d02e767f04786c623f8f266ba4fb4f0f5814c9ac95a13f1e"
+readonly PINNED_VERSION="0.7.4"
 readonly RELEASE_URL="https://github.com/szTheory/libfuturo/releases/download/v${PINNED_VERSION}/libfuturo-browser-player-v${PINNED_VERSION}.zip"
 
 ARCHIVE="$ROOT_DIR/build/browser-player/libfuturo-browser-player-v${PINNED_VERSION}.zip"
