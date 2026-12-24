@@ -411,7 +411,14 @@ kbd {
   gap: 1px;
   min-height: var(--control);
 }
-.home-count { font-size: 12px; line-height: 18px; color: var(--muted); }
+/* Indented by the glyph and its gap, so the count starts exactly under the
+   folder's name text rather than under its icon. */
+.home-count {
+  padding-left: 30px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+}
 .home-connector {
   position: absolute;
   left: -13px;

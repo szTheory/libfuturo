@@ -169,6 +169,16 @@ export const OneRoot = {
     const nameBox = page.document.querySelector("#home-breadcrumb").getBoundingClientRect();
     const countBox = page.document.querySelector("#home-count").getBoundingClientRect();
     expect(countBox.top).toBeGreaterThanOrEqual(nameBox.bottom - 1);
+    // The count starts on the name's own text baseline, not under its glyph.
+    const textLeft = element => {
+      const node = page.document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode();
+      const range = page.document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect().left;
+    };
+    expect(Math.abs(textLeft(page.document.querySelector("#home-count"))
+      - textLeft(page.document.querySelector('#home-breadcrumb [aria-current="page"]'))))
+      .toBeLessThanOrEqual(1);
 
     // The folder actions are section controls, never rows: they sit in the
     // section head, outside the list they act on.
