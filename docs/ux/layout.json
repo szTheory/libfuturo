@@ -32,7 +32,7 @@
     },
     {
       "name": "Home",
-      "purpose": "The default surface before a game: remembered folders, the games in the selected folder, recently played games and the input status. The file picker stays as a secondary path.",
+      "purpose": "The default surface before a game: remembered folders, the games in the selected folder grouped by the machine they run on, recently played games and the input status. The file picker stays as a secondary path.",
       "small_screen": "The folders and recents stack above the game list. Rows stay 40 px and the page never scrolls horizontally."
     },
     {
