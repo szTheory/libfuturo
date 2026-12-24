@@ -45,6 +45,11 @@ const entryName = value =>
 export const entryGlyphName = entry =>
   (entry?.kind === "folder" ? "folder" : entry?.supported ? "cartridge" : "file");
 
+// Each system this build knows wears its own mark. A system added later without
+// one falls back to the cartridge, so the filter still works.
+export const systemGlyphName = system =>
+  (system === "nes" ? "system-nes" : system === "a78" ? "system-a78" : "cartridge");
+
 // Only the fields the page is allowed to see survive, rebuilt field by field.
 // A path, a handle or any other field a bridge might leak is dropped here.
 function sanitizeRoots(payload) {
@@ -127,13 +132,24 @@ function reasonCopy(reason) {
  * Mount the home surface. `onOpenFile(file)` hands a browser-fallback file to
  * the page's own load path. The module owns only names, ids and enums.
  */
-export function createHome({ onOpenFile = null, icon = null } = {}) {
+export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}) {
   const doc = document;
   const win = doc.defaultView;
   const find = selector => doc.querySelector(selector);
   // A folder row and a game row differ at a glance; the glyph is decoration and
   // the row's own name and meta keep the meaning.
   const glyph = name => (typeof icon === "function" ? icon(name, doc) : null);
+  // The systems this build can play, in the same order the game list groups
+  // them (NES, then Atari 7800). A system the page adds later keeps its own
+  // order after the known ones. A folder that mixes two machines gets a quiet
+  // filter row; one machine alone does not.
+  const pageSystems = Array.isArray(systems) && systems.length > 0
+    ? systems
+    : Object.keys(SYSTEM_COPY);
+  const supportedSystems = [
+    ...Object.keys(SYSTEM_COPY).filter(system => pageSystems.includes(system)),
+    ...pageSystems.filter(system => !(system in SYSTEM_COPY)),
+  ];
   const els = {
     roots: find("#home-roots"),
     rootsEmpty: find("#home-roots-empty"),
@@ -142,6 +158,7 @@ export function createHome({ onOpenFile = null, icon = null } = {}) {
     addFolderEmpty: find("#home-add-folder-empty"),
     removeFolder: find("#home-remove-folder"),
     breadcrumb: find("#home-breadcrumb"),
+    systemsFilter: find("#home-systems"),
     files: find("#home-files"),
     empty: find("#home-empty"),
     emptyTitle: find("#home-empty-title"),
@@ -176,6 +193,9 @@ export function createHome({ onOpenFile = null, icon = null } = {}) {
   let selectedEntryId = null;
   let activeRoot = 0;
   let activeFile = 0;
+  // A system filter is a view of the current folder, never a second library:
+  // null means every game the folder holds.
+  let activeSystem = null;
   let controllerConnected = false;
 
   const bridgeNow = () => {
@@ -254,11 +274,54 @@ export function createHome({ onOpenFile = null, icon = null } = {}) {
     });
   }
 
+  // The system filter. It appears only when the open folder actually holds games
+  // from more than one machine, so a single-system folder keeps its plain list.
+  // A chip is a toggle: picking the active one clears the filter.
+  function renderSystemsFilter() {
+    if (!els.systemsFilter) return;
+    const counts = new Map();
+    for (const entry of entries) {
+      if (entry.kind !== "file" || !entry.supported || !entry.system) continue;
+      counts.set(entry.system, (counts.get(entry.system) ?? 0) + 1);
+    }
+    if (activeSystem && !counts.has(activeSystem)) activeSystem = null;
+    const present = supportedSystems.filter(system => counts.has(system));
+    const show = present.length >= 2 || Boolean(activeSystem);
+    els.systemsFilter.hidden = !show;
+    els.systemsFilter.replaceChildren();
+    if (!show) return;
+    const chip = (label, system) => {
+      const button = doc.createElement("button");
+      button.type = "button";
+      button.className = "button compact";
+      button.dataset.system = system ?? "all";
+      button.setAttribute("aria-pressed", String(activeSystem === system));
+      const mark = system ? glyph(systemGlyphName(system)) : null;
+      if (mark) button.append(mark);
+      const text = doc.createElement("span");
+      text.textContent = label;
+      button.append(text);
+      button.addEventListener("click", () => {
+        activeSystem = activeSystem === system ? null : system;
+        render();
+      });
+      els.systemsFilter.append(button);
+    };
+    chip("All games", null);
+    for (const system of present) {
+      chip(`${SYSTEM_COPY[system] ?? system} ${counts.get(system)}`, system);
+    }
+  }
+
   function renderFiles() {
     els.files.replaceChildren();
     // The render order is the keyboard order: folders, then one group per
     // machine, then the files the page cannot open. The group heading carries
-    // the system, so a game row does not repeat it.
+    // the system, so a game row does not repeat it. A system filter narrows the
+    // list to one machine and drops the folders, which are navigation.
+    const visible = activeSystem
+      ? entries.filter(entry => entry.kind === "file" && entry.supported && entry.system === activeSystem)
+      : entries;
     let position = 0;
     const rowMeta = entry => {
       if (entry.kind === "folder") return "Folder";
@@ -294,26 +357,29 @@ export function createHome({ onOpenFile = null, icon = null } = {}) {
     const group = (title, list) => {
       const section = doc.createElement("li");
       section.className = "home-group";
-      const heading = doc.createElement("h3");
-      heading.className = "home-group-title";
-      heading.textContent = title;
+      if (title) {
+        const heading = doc.createElement("h3");
+        heading.className = "home-group-title";
+        heading.textContent = title;
+        section.append(heading);
+      }
       const rows = doc.createElement("ul");
       rows.className = "home-group-list";
       for (const entry of list) rows.append(row(entry));
-      section.append(heading, rows);
+      section.append(rows);
       return section;
     };
 
     const bySystem = new Map();
     const others = [];
-    for (const entry of entries) {
+    for (const entry of visible) {
       if (entry.kind === "folder") continue;
       if (!entry.supported) { others.push(entry); continue; }
       const system = entry.system ?? "other";
       if (!bySystem.has(system)) bySystem.set(system, []);
       bySystem.get(system).push(entry);
     }
-    for (const entry of entries) {
+    for (const entry of visible) {
       if (entry.kind === "folder") els.files.append(row(entry));
     }
     const known = Object.keys(SYSTEM_COPY);
@@ -322,13 +388,19 @@ export function createHome({ onOpenFile = null, icon = null } = {}) {
       ...[...bySystem.keys()].filter(system => !known.includes(system)),
     ];
     for (const system of systems) {
-      els.files.append(group(SYSTEM_COPY[system] ?? "Games", bySystem.get(system)));
+      // A filter already names the machine, so its rows need no heading.
+      const title = activeSystem ? null : (SYSTEM_COPY[system] ?? "Games");
+      els.files.append(group(title, bySystem.get(system)));
     }
-    if (others.length) els.files.append(group("Not playable", others));
+    if (others.length) els.files.append(group(activeSystem ? null : "Not playable", others));
 
-    els.empty.hidden = entries.length > 0;
-    if (!entries.length) {
-      if (!rootId) {
+    els.empty.hidden = visible.length > 0;
+    if (!visible.length) {
+      if (activeSystem) {
+        els.emptyTitle.textContent = `No ${SYSTEM_COPY[activeSystem] ?? "matching"} games in this folder`;
+        els.emptyNote.textContent = "Choose All games to see every game.";
+        els.addFolderEmpty.hidden = true;
+      } else if (!rootId) {
         els.emptyTitle.textContent = "No games yet";
         els.emptyNote.textContent = "Add a folder to see its games here.";
         els.addFolderEmpty.hidden = false;
@@ -362,6 +434,7 @@ export function createHome({ onOpenFile = null, icon = null } = {}) {
   function render() {
     renderRoots();
     renderBreadcrumb();
+    renderSystemsFilter();
     renderFiles();
     renderSelection();
     els.keyboard.textContent = KEYBOARD_HINT;
@@ -371,6 +444,7 @@ export function createHome({ onOpenFile = null, icon = null } = {}) {
       roots: roots.map(root => ({ ...root })),
       rootId,
       folderId,
+      activeSystem,
       breadcrumb: breadcrumb.map(crumb => ({ ...crumb })),
       entries: entries.map(entry => ({ ...entry })),
       note: els.note.textContent,

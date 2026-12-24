@@ -9,7 +9,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { iconNames } from "../../examples/browser-player/icons.mjs";
-import { entryGlyphName } from "../../examples/browser-player/home.mjs";
+import { entryGlyphName, systemGlyphName } from "../../examples/browser-player/home.mjs";
 
 const here = import.meta.dirname;
 const playerDir = path.join(here, "..", "..", "examples", "browser-player");
@@ -51,6 +51,14 @@ test("a row's glyph follows what the entry is", () => {
   }
 });
 
+test("each known system has its own mark", () => {
+  const mapped = ["nes", "a78", "snes"].map(systemGlyphName);
+  assert.deepEqual(mapped, ["system-nes", "system-a78", "cartridge"]);
+  for (const name of mapped) {
+    assert.ok(iconNames.includes(name), `a system maps to "${name}", which has no glyph`);
+  }
+});
+
 test("the specimen only names glyphs the page names", () => {
   for (const name of namedIn(specimenHtml)) {
     assert.ok(iconNames.includes(name), `specimen.html asks for data-icon="${name}", which has no glyph`);
@@ -64,6 +72,8 @@ test("the icon set carries no glyph the page never uses", () => {
     entryGlyphName({ kind: "folder" }),
     entryGlyphName({ kind: "file", supported: true }),
     entryGlyphName({ kind: "file", supported: false }),
+    systemGlyphName("nes"),
+    systemGlyphName("a78"),
   ]);
   assert.deepEqual(
     iconNames.filter(name => !used.has(name)),

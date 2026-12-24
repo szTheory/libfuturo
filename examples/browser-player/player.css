@@ -300,6 +300,12 @@ body[data-mode="launcher"] #status.error { color: var(--danger); }
 .home-crumb:hover { background: var(--hover); color: var(--ink); }
 .home-crumb[aria-current="page"] { color: var(--ink); font-weight: 600; cursor: default; }
 .home-crumb-sep { color: var(--faint); }
+/* The system filter is a quiet row of chips under the folder path, present only
+   when the open folder mixes machines. It filters; it never becomes a library. */
+.home-systems { display: flex; flex-wrap: wrap; gap: 6px; }
+.home-systems[hidden] { display: none; }
+.home-systems .button { color: var(--muted); }
+.home-systems .button[aria-pressed="true"] { color: var(--accent); }
 .home-empty-state {
   display: flex;
   flex-direction: column;
