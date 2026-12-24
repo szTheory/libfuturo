@@ -2447,6 +2447,7 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
   BOOL _screenshotTestDisabledPassed;
   NSUInteger _screenshotTestAnnouncementBaseline;
   NSUInteger _screenshotTestFileCountBefore;
+  NSUInteger _screenshotTestCopyBytes;
   uint64_t _screenshotTestSequenceBefore;
   LFDisplaySurface *_screenshotTestExpectedSurface;
   NSArray<NSString *> *_screenshotTestNamesBefore;
@@ -11321,7 +11322,8 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           : 0.0;
   if (phaseElapsed >= 15.0) {
     NSString *detail =
-        self.testScreenshotMode == LFHostTestScreenshotModeUnwritable &&
+        (self.testScreenshotMode == LFHostTestScreenshotModeUnwritable ||
+         self.testScreenshotMode == LFHostTestScreenshotModeCopy) &&
             _screenshotTestPhase == 2U
         ? @"frame-progress-timeout" : @"phase-timeout";
     [self failScreenshotTestAtPhase:_screenshotTestPhase detail:detail];
@@ -11599,16 +11601,12 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
             [LFHostCapture pngData:data
                     matchesSurface:_screenshotTestExpectedSurface
                              error:nil];
-        const uint64_t finalSequence =
-            _latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U;
         NSMutableArray<NSString *> *failed = [NSMutableArray array];
         if (!signatureMatches) [failed addObject:@"png-signature"];
         if (!surfaceMatches) [failed addObject:@"surface-match"];
         if ([self screenshotRootEntryCount] != _screenshotTestFileCountBefore)
           [failed addObject:@"root-file-count"];
         if (_transientStatusText != nil) [failed addObject:@"transient-status"];
-        if (finalSequence < _screenshotTestSequenceBefore + 2U)
-          [failed addObject:@"frames-advanced"];
         if (failed.count != 0U) {
           lf_append_test_progress([NSString
               stringWithFormat:@"screenshot-test: copy failed-conditions=%@\n",
@@ -11616,11 +11614,22 @@ static NSString *lf_support_report_sha256(NSData *bytes) {
           [self failScreenshotTestAtPhase:1U detail:@"copy-evidence"];
           return;
         }
+        // Copy completion and presentation run independently. Keep the original
+        // deadline and verify the pasteboard only once, at the announcement.
+        _screenshotTestCopyBytes = data.length;
+        _screenshotTestPhase = 2U;
+      }
+      if (_screenshotTestPhase == 2U) {
+        const uint64_t finalSequence =
+            _latestPresentedFrame != nil ? _latestPresentedFrame.sequence : 0U;
+        if (finalSequence < _screenshotTestSequenceBefore + 2U) {
+          return;
+        }
         lf_append_test_progress([NSString
             stringWithFormat:@"screenshot-test: copy pasteboard=private "
                              @"bytes=%lu root-files=0 announcement=medium "
                              @"frames-advanced=%llu\n",
-                             (unsigned long)data.length,
+                             (unsigned long)_screenshotTestCopyBytes,
                              (unsigned long long)(finalSequence -
                                                   _screenshotTestSequenceBefore)]);
         [self finishScreenshotTestWithSuccess:YES];
