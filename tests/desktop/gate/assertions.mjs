@@ -225,7 +225,8 @@ function fuseAssertions(fuseWire) {
   ];
 }
 
-const EMPTY_COPY = "No game loaded. Choose a .nes, .a78 or .bin file to play.";
+// The idle launcher says nothing by design: the file action is right there.
+const LAUNCHER_STATUS = "";
 const ROM_EXTENSION = /\.(?:nes|a78|bin)\b/i;
 const PATH_SEPARATOR = /[\\/]/;
 
@@ -673,9 +674,9 @@ function windowAssertions(observed) {
       },
     ),
     makeAssertion(
-      "window-empty-copy",
-      { status: EMPTY_COPY, inIndex: true },
-      { status: observed?.status ?? null, inIndex: observed?.copyInIndex ?? null },
+      "window-launcher-status",
+      { status: LAUNCHER_STATUS },
+      { status: observed?.status ?? null },
     ),
     makeAssertion("window-recent-documents", [], observed?.recentDocuments ?? null),
     boundsAssertion("window-bounds-save", observed?.boundsSave?.normal, observed?.boundsSave?.saved),

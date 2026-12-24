@@ -161,7 +161,7 @@ export const Status = {
 
     for (const page of [phone, laptop]) {
       expect(page.text("#status"))
-        .toBe("No game loaded. Choose a .nes, .a78 or .bin file to play.");
+        .toBe("");
       expect(page.visible("#high-score")).toBe(false);
     }
 

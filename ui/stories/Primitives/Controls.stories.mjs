@@ -94,7 +94,9 @@ export const IconControl = {
 export const StatusLine = {
   name: "Status line",
   tags: ["job:open-and-play-a-game", "job:fix-a-failed-load"],
-  render: () => mount("status-line"),
+  render: () => mount("status-line", doc => {
+    doc.querySelector("#status").textContent = "Playing your NES game.";
+  }),
   async play({ canvasElement }) {
     const page = specimenFor(canvasElement);
     await page.ready;
@@ -103,8 +105,7 @@ export const StatusLine = {
     expect(status.getAttribute("role")).toBe("status");
     expect(status.getAttribute("aria-live")).toBe("polite");
     expect(status.classList.contains("error")).toBe(false);
-    expect(status.textContent).toBe(
-      "No game loaded. Choose a .nes, .a78 or .bin file to play.");
+    expect(status.textContent).toBe("Playing your NES game.");
     const style = styleOf(page.document, status);
     expect(style.color).toBe("rgb(233, 238, 243)");
     expect(style.fontSize).toBe("22px");

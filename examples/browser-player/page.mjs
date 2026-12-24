@@ -242,7 +242,8 @@ function message({ state, code, detail, audioBlocked, system }) {
   }
   if (state === "paused") return "Paused. Select Resume to continue.";
   if (state === "suspended") return "Paused while you are away.";
-  if (state !== "error") return "No game loaded. Choose a .nes, .a78 or .bin file to play.";
+  // The idle launcher says nothing: the file action is right there.
+  if (state !== "error") return "";
   if (code === "unsupported") {
     return `This cartridge is not supported: ${detail}. Choose another .nes, .a78 or .bin file.`;
   }

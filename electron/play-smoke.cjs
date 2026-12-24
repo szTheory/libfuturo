@@ -36,7 +36,8 @@ const POLL_INTERVAL_MS = 50;
 const TITLE_NES = "FuturoPlayer";
 const STATUS_PLAYING = "Playing your NES game.";
 const STATUS_A78_PLAYING = "Playing your Atari 7800 game.";
-const STATUS_LAUNCHER = "No game loaded. Choose a .nes, .a78 or .bin file to play.";
+// The idle launcher says nothing; readiness is mode + a ready page + the action.
+const STATUS_LAUNCHER = "";
 const SAVE_SAVED = "Saved";
 const SAVE_RESTORED = "Restored your saved game.";
 const STATE_SAVED_PREFIX = "State saved at ";
@@ -764,13 +765,17 @@ async function runPlayStage(options = {}) {
           mode: document.body.dataset.mode ?? null,
           status: document.querySelector("#status")?.textContent ?? null,
           choose: Boolean(document.querySelector("label[for=file]")),
+          ready: document.documentElement.dataset.player === "ready",
+          enabled: !(document.querySelector("#file")?.disabled ?? true),
         })`,
         true,
       );
       observed.launcher =
         launcher?.mode === "launcher" &&
         launcher?.status === STATUS_LAUNCHER &&
-        launcher?.choose === true;
+        launcher?.choose === true &&
+        launcher?.ready === true &&
+        launcher?.enabled === true;
       await captureShot(win, shotDir, "launcher.png");
 
       await intake.openPath(inputPath);

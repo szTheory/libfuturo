@@ -731,31 +731,35 @@ export const NoticeCard = {
     const fixture = createHomeFixture({ roots: [], listings: {} });
     const page = await openHome(canvasElement, fixture);
     const card = page.document.querySelector(".launcher-lead.notice-card");
-    expect(card).toBeTruthy();
     const status = page.document.querySelector("#status");
-    expect(card.contains(status)).toBe(true);
-    // The one action lives inside the card.
     const action = page.document.querySelector('label[for="file"]');
+    const win = page.document.defaultView;
+    const style = element => win.getComputedStyle(element);
+
+    // Idle: no message, so the card is not a card — the action alone.
+    expect(status.textContent).toBe("");
+    expect(style(card).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     expect(card.contains(action)).toBe(true);
     expect(status.getAttribute("role")).toBe("status");
     expect(status.getAttribute("aria-live")).toBe("polite");
 
-    const style = page.document.defaultView.getComputedStyle(card);
-    expect(style.borderTopWidth).toBe("0px");
-    expect(style.backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    // A message turns the same element into the info card.
+    status.textContent = "Loading game...";
+    expect(style(card).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
     const info = card.querySelector(".notice-glyph-info");
     const alert = card.querySelector(".notice-glyph-alert");
-    expect(page.document.defaultView.getComputedStyle(info).display).not.toBe("none");
-    expect(page.document.defaultView.getComputedStyle(alert).display).toBe("none");
+    expect(style(info).display).not.toBe("none");
+    expect(style(alert).display).toBe("none");
 
-    // An error message turns the same card into a warning: the glyph swaps and
-    // the sentence takes the danger colour.
+    // An error turns it into a warning: the glyph swaps and the sentence takes
+    // the danger colour.
     status.classList.add("error");
-    expect(page.document.defaultView.getComputedStyle(info).display).toBe("none");
-    expect(page.document.defaultView.getComputedStyle(alert).display).not.toBe("none");
-    expect(page.document.defaultView.getComputedStyle(status).color).toBe("rgb(255, 143, 133)");
+    expect(style(info).display).toBe("none");
+    expect(style(alert).display).not.toBe("none");
+    expect(style(status).color).toBe("rgb(255, 143, 133)");
   },
 };
+
 
 // The controls sheet: `?` or the strip's actions open one modal card with the
 // controller state and the keys; Escape closes it and focus returns.

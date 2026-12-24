@@ -73,7 +73,7 @@ export const NoGameLoaded = {
     await page.ready;
     expect(page.document.body.dataset.mode).toBe("launcher");
     expect(page.text("#status"))
-      .toBe("No game loaded. Choose a .nes, .a78 or .bin file to play.");
+      .toBe("");
     const input = page.document.querySelector("#file");
     expect(input.accept).toBe(".nes,.a78,.bin");
     expect(page.text('label[for="file"]')).toBe("Choose game file");
@@ -236,7 +236,7 @@ export const ReturnToLauncher = {
       message: "the launcher to return",
     });
     expect(page.text("#status"))
-      .toBe("No game loaded. Choose a .nes, .a78 or .bin file to play.");
+      .toBe("");
     expect(page.visible(".rail")).toBe(false);
     expect(page.document.activeElement).toBe(page.document.querySelector("#file"));
 

@@ -81,7 +81,7 @@ export const Launcher = {
     page.isolate(".launcher");
     expect(page.visible(".wordmark")).toBe(true);
     expect(page.text("#status"))
-      .toBe("No game loaded. Choose a .nes, .a78 or .bin file to play.");
+      .toBe("");
     expect(page.visible('label[for="file"]')).toBe(true);
     expect(page.document.querySelector('label[for="file"]').classList.contains("primary"))
       .toBe(true);

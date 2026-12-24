@@ -153,6 +153,15 @@ body[data-mode="launcher"] .stage {
 .notice-card:has(#status.error) .notice-glyph-info { display: none; }
 .notice-card:has(#status.error) .notice-glyph-alert { display: block; color: var(--danger); }
 .notice-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1 1 auto; }
+/* With no message the card is not a card: the action alone sits on the first
+   row, right-aligned, exactly as a masthead primary should. */
+.launcher-lead:has(#status:empty) { padding: 0; background: transparent; }
+.launcher-lead:has(#status:empty) .notice-glyph { display: none; }
+.launcher-head:has(#status:empty) .launcher-lead {
+  grid-row: 1;
+  grid-column: 2;
+  justify-self: end;
+}
 #status {
   min-width: 0;
   overflow-wrap: anywhere;
