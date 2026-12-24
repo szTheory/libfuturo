@@ -147,9 +147,13 @@ export const OneRoot = {
     expect(rows.map(row => row.querySelector(".home-row-name").textContent)).toEqual([
       "NES", "Adventure Island", "Asteroids", "notes.txt",
     ]);
-    expect(rows.map(row => row.querySelector(".home-row-meta").textContent)).toEqual([
-      "Folder", "NES", "Atari 7800", "Not a game",
+    // Games are grouped by machine: the heading carries the system, the folder
+    // and the unopenable file keep their own meta.
+    expect(rows.map(row => row.querySelector(".home-row-meta")?.textContent ?? "")).toEqual([
+      "Folder", "", "", "Not a game",
     ]);
+    expect([...page.document.querySelectorAll("#home-files .home-group-title")]
+      .map(title => title.textContent)).toEqual(["NES", "Atari 7800", "Not playable"]);
     expect(rows[3].getAttribute("aria-disabled")).toBe("true");
     for (const row of rows) {
       expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
@@ -174,6 +178,60 @@ export const OneRoot = {
         && style[`border${side}Color`] !== "rgba(0, 0, 0, 0)");
     });
     expect(rules.map(element => element.id || element.className)).toEqual(["screen"]);
+  },
+};
+
+// A folder that mixes machines reads as one group per system in a stable
+// order, with the files the page cannot open last. The keyboard still walks
+// the groups as one list.
+export const GroupedBySystem = {
+  tags: ["job:browse-and-open-a-game"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const folder = {
+      id: "f2", name: "Handhelds", kind: "folder", system: null, supported: true, reason: null,
+    };
+    const entries = [
+      folder,
+      { id: "n1", name: "Adventure Island", kind: "file", system: "nes", supported: true, reason: null },
+      { id: "n2", name: "Kirby's Adventure", kind: "file", system: "nes", supported: true, reason: null },
+      { id: "a1", name: "Asteroids", kind: "file", system: "a78", supported: true, reason: null },
+      { id: "a2", name: "Centipede", kind: "file", system: "a78", supported: true, reason: null },
+      { id: "u1", name: "notes.txt", kind: "file", system: null, supported: false, reason: "unsupported" },
+      { id: "u2", name: "empty.bin", kind: "file", system: null, supported: false, reason: "empty" },
+    ];
+    const fixture = createHomeFixture({
+      roots: [ROOT],
+      listings: { "r1:": listing({ root: ROOT, breadcrumb: [ROOT], entries }) },
+    });
+    const page = await openHome(canvasElement, fixture);
+    await waitRows(page, "#home-files .home-row", entries.length);
+
+    expect([...page.document.querySelectorAll("#home-files .home-group-title")]
+      .map(title => title.textContent)).toEqual(["NES", "Atari 7800", "Not playable"]);
+    expect([...page.document.querySelectorAll("#home-files .home-row-name")]
+      .map(name => name.textContent)).toEqual([
+      "Handhelds", "Adventure Island", "Kirby's Adventure",
+      "Asteroids", "Centipede", "empty.bin", "notes.txt",
+    ]);
+    // The heading carries the system; only the folder and the unopenable files
+    // keep a meta of their own.
+    expect([...page.document.querySelectorAll("#home-files .home-row-meta")]
+      .map(meta => meta.textContent)).toEqual(["Folder", "Empty file", "Not a game"]);
+
+    // ArrowDown crosses a group boundary; the roving tab stop follows. The last
+    // NES row steps into the Atari group.
+    const win = page.document.defaultView;
+    const press = key => page.document.dispatchEvent(
+      new win.KeyboardEvent("keydown", { key, bubbles: true }),
+    );
+    page.document.querySelector('#home-files [data-entry-id="n2"]').focus();
+    press("ArrowDown");
+    await waitFor(
+      () => page.document.activeElement === page.document.querySelector('#home-files [data-entry-id="a1"]'),
+      { message: "ArrowDown to cross into the Atari group" },
+    );
+    expect(page.document.activeElement.tabIndex).toBe(0);
   },
 };
 
