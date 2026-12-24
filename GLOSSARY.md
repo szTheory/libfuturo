@@ -43,6 +43,22 @@ An announcement from the player page to its host. Events never ask for
 anything; a host that wants to act calls a command.
 _Avoid_: Callback, notification (reserved for the OS).
 
+**Game save**:
+Progress the game itself keeps: a battery save or a SaveKey. The deck's
+"Game save" disclosure exports, imports and deletes it.
+_Avoid_: Save state, save slot.
+
+**Quit state**:
+The one state captured when you quit a game that can snapshot, held in a
+reserved slot and offered as "Restore state from when you quit". It never
+loads on its own and is not progress.
+_Avoid_: Auto-save (the game writes nothing), autosave slot, backup.
+
+**Save state**:
+A snapshot of a running machine, captured on request. It is tied to the exact
+game, build, profile and configuration, and is never presented as progress.
+_Avoid_: Game save, save file.
+
 **Play again**:
 The launcher action that opens the game you last played.
 _Avoid_: Continue — Playstead's Continue means returning to a game with saved
