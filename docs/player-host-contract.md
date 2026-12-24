@@ -2,10 +2,16 @@
 
 FuturoPlayer is one player with two hosts today: the desktop shell and the
 browser page. A third is coming — **Playstead**, the library and continuity
-product, will run FuturoPlayer as its player rather than build one. This note
+product, will use FuturoPlayer as its player rather than build one. This note
 records the seams that exist, the contract they should settle into, and the
 order to build it in. It is a design record; only the parts marked **today**
 are shipped.
+
+The shape below was checked with Playstead's own agent on 2026-12-23. Its
+constraints are binding on this design: Playstead's `/api/v1` JSON control
+plane stays its protocol, its Mac client is SwiftUI with an adapter host that
+launches a native process, Electron/Tauri on its side is deferred, and
+Playstead owns custody, identity and navigation.
 
 ## What exists today
 
@@ -28,31 +34,33 @@ are shipped.
 
 The gap: everything above is either engine-level or shell-specific. Nothing
 defines what a *host* may ask the running player to do, what it may ask about
-it, or what the player announces back. Playstead would have to reach into
-`page.mjs` internals, which is exactly the coupling to avoid.
+it, or what the player announces back.
 
 ## The contract
 
-One versioned object, installed by the host before boot, and the same payloads
-whether the host is Electron, an iframe or a webview.
+One versioned payload set, the same whether the host is our own shell, a
+process adapter or (later) a web view. A field added later is optional; a
+removal or a new requirement is a new major version with a migration note.
 
 ### Commands (host → player)
 
 | Command | Meaning |
 | --- | --- |
-| `load({ bytes, name, system? })` | Play a game the host already holds. No dialog, no path. |
+| `load({ id, bytes, name, system? })` | Play a game the host already holds. `id` is the host's opaque asset id; a path or filename is never identity. |
 | `pause()` / `resume()` | Stop and continue the machine without opening the menu. |
-| `saveState()` | Capture a state now; resolves with the record or a typed refusal. |
-| `restoreState({ slot? })` | Restore the newest compatible state, or the named one. |
+| `saveState({ idempotencyKey })` | Capture a state now; resolves with the record, its compatibility fingerprint, or a typed refusal. |
+| `restoreState({ slot?, idempotencyKey })` | Restore the newest compatible state, or the named one. |
 | `reset()` | Reset the machine, preserving the game save. |
 | `openMenu()` / `closeMenu()` | Show or dismiss the in-game menu. |
-| `exportSave()` / `importSave({ bytes })` | Hand the game save to the host or take one. |
+| `exportSave()` / `importSave({ bytes, idempotencyKey })` | Hand the game save to the host or take one. |
 | `setMuted(bool)` | The one setting a host may drive without the menu. |
-| `quit()` | Tear the game down and tell the host the player is idle. |
+| `quit()` | Flush, tear the game down, and report the session outcome. |
 
 Every command returns `{ ok: true, … }` or `{ ok: false, code }` where the code
 is one of the existing refusal codes (`unavailable`, `refused`, `limit`,
-`incompatible`). Nothing throws across the boundary.
+`incompatible`). Nothing throws across the boundary. Every command that
+mutates durable state carries an `idempotencyKey` from the host, so a retried
+command never writes twice.
 
 ### Queries (host → player)
 
@@ -60,103 +68,176 @@ is one of the existing refusal codes (`unavailable`, `refused`, `limit`,
 | --- | --- |
 | `status()` | `{ mode, state, game, system, region, menuOpen }` |
 | `capabilities()` | `{ saves, saveStates, regions, saveKey }` for the loaded machine |
+| `preflight({ bytes, name })` | `{ compatible, system, size, reason }` before any play |
+| `identity()` | `{ contentSha256, size }` for the loaded game |
 | `provenance()` | Core, version, build id, profile, module version |
 
-`capabilities()` is the query that would have answered "can this NES game save
-a state?" without reading the documentation.
+`preflight` and `identity` exist because Playstead must prove exact original
+bytes and decide compatibility before a window opens. `capabilities()` is the
+query that answers "can this NES game save a state?" without documentation.
 
 ### Events (player → host)
 
-`ready`, `game-loaded`, `state-changed`, `save-written`, `state-saved`,
-`state-restored`, `error`, `exit-requested`, `menu-opened`, `menu-closed`.
+`ready`, `session-start` (with `id`, `contentSha256`, `size`, `system`),
+`state-changed`, `save-written`, `save-flushed`, `state-saved`,
+`state-restored`, `session-end` (with the durable outcome: flushed or not,
+bytes written, last error), `error`, `exit-requested`, `menu-opened`,
+`menu-closed`.
 
 Events are announcements, never requests: a host that wants to act calls a
-command.
+command. A host may ignore events and re-read durable state, which is how
+Playstead's client converges.
 
 ### Transport
 
-- **Electron:** the preload installs `window.lfPlayer` and re-dispatches
-  commands as `lf:command` window events; the page answers through
-  `lf:event`. The bridge stays narrow: no path, no arbitrary IPC handle.
-- **iframe / webview:** the same JSON payloads over `postMessage`, with an
-  origin check. The page accepts a host only when one was configured at boot,
-  so a stray frame cannot drive it.
+The contract is transport-agnostic, with one adapter per transport:
+
+- **In-process (our own shell, today):** the preload installs the command and
+  query surface, dispatches commands as `lf:command` window events and
+  forwards `lf:event` announcements over IPC. The bridge stays narrow: no
+  path, no arbitrary IPC handle.
+- **Process (Playstead's adapter):** the adapter is Playstead-owned and launches
+  the player as a child process with an opaque asset id, the path to the
+  verified bytes (or a read-only file descriptor), a writable outcome path, a
+  session id and a contract version. No token, credential or user-identifying
+  value ever goes in argv; a control token, if one is needed, travels through
+  the environment or an inherited descriptor. The player writes nothing
+  outside the paths it was granted.
+- **Web view (only behind a host adapter):** the same JSON over
+  `postMessage`, with an origin check.
+
+## The process adapter
+
+Playstead's recorded adapter contract is: discover → materialize → preflight →
+launch → observe a safe save flush → collect the persistent save revision.
+Emulator and core options, and BIOS materialization, stay in the adapter. The
+player's side of that is two modes.
+
+### Preflight (headless)
+
+Before any window opens, the adapter needs a verdict and the identity:
+
+- the system the asset claims and whether the player supports it, with a
+  reason when it does not;
+- byte size and SHA-256, confirmed against the bytes on disk;
+- the compatibility verdict — core, build, profile, configuration, platform —
+  with a reason string when incompatible;
+- region and patch readiness (BIOS materialization stays adapter-owned);
+- save presence and fingerprint, so the host can be honest about Continue
+  versus New;
+- the player version and licence id, recorded in the session.
+
+The natural shape is a headless mode of the same binary: read the file, print
+one JSON object, exit. It shares the load path's checks, so preflight and load
+cannot disagree.
+
+### Session
+
+A launched session streams line-delimited JSON on stdout — one event per line,
+each with the schema version, ordered, with `game-loaded`,
+`save-flush-observed`, `state-saved`, `state-restored`, `error` and
+`exit-requested` at minimum. Every log line goes to stderr, so a stray log can
+never break the stream.
+
+On exit the player writes an outcome file atomically (`.part`, then rename)
+with the final durable record; the file is authoritative. A crash or a kill
+leaves a reconcilable state and never a partially committed save. The same
+session id must not double-write a save, so every durable write is idempotent
+by session.
+
+The adapter may also open a control endpoint — loopback or a Unix socket only,
+never a wildcard address, a per-launch random token delivered out of band,
+torn down on exit. It is an internal detail, never the protocol; the adapter
+still owns process lifecycle and the authoritative outcome.
 
 ## Two modes
 
 - **Full app** (today): launcher, folders, recents, file picker, in-game menu.
-- **Player only** (new): no launcher, no recents, no file picker. The host
-  supplies the game bytes and owns navigation. The page keeps the picture, the
-  in-game menu, save and state handling, and the input mapping.
+- **Hosted mode** (new): no launcher, recents, folders, picker or favourites.
+  The host supplies the game, owns identity, custody and navigation, and
+  derives Continue and most-played from the session events. The page keeps the
+  picture, the in-game menu, save and state handling, and the input mapping.
 
 The mode is a boot option, not a build: one payload serves both.
+
+## Custody
+
+The host is the source of truth for persistent saves; the player's local store
+is a reconcilable cache. The contract therefore always offers `exportSave`,
+`importSave`, `flushSave` and a `save-flushed` event, and a session end says
+whether the flush succeeded. A save is never silently discarded: a conflict is
+reported with both identities, and the host decides.
+
+Save **states** are a different class: they are core, build, profile,
+configuration and platform specific, and are never presented as durable
+progress. Every state carries its full compatibility fingerprint, and the
+in-game menu shows it before a restore.
 
 ## The in-game menu
 
 Reuse is the default, because Playstead's glossary already defines the in-game
 menu as "the Player controls available during gameplay", and the page owns the
-one that works today. But a host must be able to shape it:
+one that works today. A host must be able to shape it:
 
-1. **Add items** — `addMenuItem({ id, label, icon, onSelect })`. Playstead can
-   add "Return to library" or "Favorite" without forking the page.
-2. **Replace a built-in** — `setMenuItem("return-to-launcher", { label, onSelect })`
-   so the same row means Playstead's library instead of the launcher.
-3. **Own it entirely** — `setMenuMode("host")` hides the page's sheet; the host
-   renders its own and calls `closeMenu()` when it is done. The page still
-   pauses the machine and traps focus correctly.
+1. **Add items** — `addMenuItem({ id, label, icon, onSelect })`.
+2. **Replace a built-in** — `setMenuItem("return-to-launcher", { label, onSelect })`,
+   so the row means the host's library instead of the launcher.
+3. **Own it entirely** — `setMenuMode("host")` hides the page's sheet.
 
-Items are data (id, label, icon name from the existing set, enabled predicate),
-so the menu stays one visual system whichever host drives it.
+Two rules from Playstead's side: any item that mutates host state goes through
+the host command channel with an idempotency key and a durable outcome, and
+"Return to library" is the host's navigation event — the player never decides
+where the host goes. Items are data (id, label, icon from the existing set,
+enabled predicate), so the menu stays one visual system.
 
-## How Playstead consumes it
+## Routes, in cost order
 
-Three routes, in order of cost:
-
-1. **Launch the installed app** with the game (file association, drag, or a
-   documented command line). Zero new code in Playstead; the contract is only
-   needed for the deeper routes. This is the v1 route.
-2. **Embed the payload** — the same release folder served over `app://` or a
-   local origin inside Playstead's own Electron app, driven through
-   `window.lfPlayer` in player-only mode.
-3. **Use the browser module directly** in Playstead's web UI, with Playstead
-   rendering its own chrome and calling the engine API.
-
-Route 1 ships first; route 2 is why the contract and the player-only mode
-exist.
+1. **Process adapter** (the likely v1): Playstead's Mac client launches the
+   player with an opaque id and its cached bytes, and drives the contract over
+   a local channel. This fits Playstead's SwiftUI + adapter posture and its
+   refusal of Electron on its side.
+2. **In-process** for our own shell: the same contract over preload IPC, which
+   is what the native Game menu uses.
+3. **Browser module behind a host adapter**: only if Playstead's web
+   experience needs playback, and never as the protocol.
 
 ## What must not change
 
 - A path never reaches the page. The host resolves a game and hands over bytes
-  or an opaque id.
+  or an opaque id; identity is the host's id plus SHA-256 and byte size.
 - Saves and states stay keyed by content hash, build, profile and
   configuration; a host cannot make a foreign state load.
 - No network at play time; the CSP and the static release folder stay.
 - The page owns its wording; a host may add items but not rewrite the page's
   sentences silently.
+- No favourites, recents, collections or picker in hosted mode.
 
 ## Build order
 
-1. **Command channel + native menu items.** Install `window.lfPlayer` in the
-   preload, add `saveState`, `restoreState`, `reset`, `pause`/`resume` and the
-   `status`/`capabilities` queries to the page, and put Save State, Restore
-   State and Reset in the app's Game menu, enabled from `capabilities()`. This
-   closes the "the menu bar has no save state" gap and proves the contract with
-   its first real consumer.
-2. **Player-only mode.** A boot option that skips the launcher, recents and
-   picker and takes `load()` from the host.
-3. **Menu composition.** Host-added and host-replaced items, then host-owned
-   mode.
-4. **Playstead adapter.** The first host outside this repository; it consumes
-   the contract, not the page.
+1. **Command channel + native Game menu.** Install the in-process command and
+   query surface, and add Save State, Restore State and Reset to the app's
+   Game menu, enabled from `capabilities()`. This closes "the menu bar has no
+   save state" and proves the contract with its first consumer.
+2. **Hosted mode.** A boot option that skips the launcher, recents and picker,
+   takes `load()` from the host, and reports session events with identity.
+3. **Process host.** The headless preflight mode, the session's stdout event
+   stream and the atomic outcome file, with idempotent durable writes by
+   session id. This is the adapter's player side; whether the adapter launches
+   an installed app or a bundled binary stays Playstead's decision.
+4. **Menu composition.** Host-added and host-replaced items, then host-owned
+   mode, with idempotent host commands for anything that mutates host state.
+5. **Standalone QoL.** Play again, then local pins, then the honesty lines —
+   none of them rendered in hosted mode.
 
 ## Open questions
 
-- **Whose store when embedded?** The page keeps saves and states in IndexedDB
-  under its origin. A Playstead-hosted player may want custody in Playstead's
-  own store instead; the contract already allows a host-supplied store, and
-  that should be decided before route 2.
-- **Recents and favorites ownership.** Both belong to Playstead when it hosts
-  the player. The page should never grow a second library.
+- **Installed app or bundled binary.** Playstead has not decided, and the
+  player should not be designed around either: both need version, signature
+  and compatibility recorded in the session; bundling makes licence and
+  notarization ours, launching the installed app makes version drift the
+  adapter's problem.
+- **Preflight depth.** How much the adapter needs before the window (system,
+  region, save presence) and how much can wait for load.
 - **Menu icon vocabulary.** Host-added items need an icon name from the
-  existing set, or a host-supplied glyph. Extending the set is cheap; letting a
-  host inject arbitrary SVG is not.
+  existing set, or a host-supplied glyph. Extending the set is cheap; letting
+  a host inject arbitrary SVG is not.
