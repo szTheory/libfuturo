@@ -52,7 +52,8 @@ export const RailCluster = {
     expect(page.visible(".rail-symbol")).toBe(true);
     expect(page.text("#game-label")).toBe("Atari 7800");
     expect(page.visible("#rail-meta")).toBe(true);
-    expect(page.text("#rail-meta")).toBe("NTSC · SaveKey off · No controller");
+    expect([...page.document.querySelectorAll("#rail-meta span")].map(span => span.textContent))
+        .toEqual(["NTSC", "SaveKey off", "No controller"]);
     expect(page.text("#open")).toBe("Open…");
 
     const buttons = page.visibleElements(".rail-controls .button");
@@ -81,7 +82,7 @@ export const Launcher = {
     page.isolate(".launcher");
     expect(page.visible(".wordmark")).toBe(true);
     expect(page.text("#status"))
-      .toBe("No game loaded. Choose a .nes, .a78 or .bin file to play.");
+      .toBe("");
     expect(page.visible('label[for="file"]')).toBe(true);
     expect(page.document.querySelector('label[for="file"]').classList.contains("primary"))
       .toBe(true);
@@ -213,6 +214,7 @@ export const Recents = {
       { message: "the menu to open" },
     );
     page.document.querySelector("#menu-launcher").click();
+    page.document.querySelector('#pending [data-action="confirm"]').click();
     await waitFor(() => page.document.body.dataset.mode === "launcher", {
       message: "the launcher to return",
     });
@@ -223,7 +225,9 @@ export const Recents = {
     page.isolate("#recents");
     expect(page.visible("#recents")).toBe(true);
     expect(page.text("#recents-title")).toBe("Recently played");
-    expect(page.text(".recents-item")).toBe("pattern-recent");
+    expect(page.text(".recents-name")).toBe("pattern-recent");
+    expect(page.text(".recents-meta")).toBe("NES");
+    expect(page.document.querySelector(".recents-thumb svg")?.dataset.glyph).toBe("system-nes");
     expect(page.text("#recents-note"))
       .toBe("In the browser, choose the file again to play a recent game.");
     // The row is quiet: a recent entry is not a primary action.
@@ -243,10 +247,10 @@ export const GameSettings = {
     await page.selectFile("settings-pattern.a78", makeCartridge({ system: "a78", salt: 152 }));
     await page.waitForPlaying();
     await openMenu(page);
-    page.document.querySelector("#menu-settings").open = true;
+    page.document.querySelector("#menu-settings").click();
 
-    page.isolate("#menu-settings");
-    expect(page.text("#menu-settings summary")).toBe("Game settings");
+    page.isolate("#menu-view-settings");
+    expect(page.text("#menu-settings")).toBe("Game settings");
     expect(page.visible("#sharp")).toBe(true);
     expect(page.visible("#reset")).toBe(true);
     expect(page.visible("#region-group")).toBe(true);
@@ -257,7 +261,7 @@ export const GameSettings = {
 };
 
 export const ControlsHelp = {
-  name: "Controls",
+  name: "Shortcuts",
   tags: ["job:pause-and-open-the-in-game-menu", "job:connect-a-controller"],
   render: () => mountPage().element,
   async play({ canvasElement }) {
@@ -266,14 +270,15 @@ export const ControlsHelp = {
     await page.selectFile("controls-pattern.nes", makeCartridge({ system: "nes", salt: 153 }));
     await page.waitForPlaying();
     await openMenu(page);
-    page.document.querySelector("#menu-controls").open = true;
+    page.document.querySelector("#menu-controls").click();
 
-    page.isolate("#menu-controls");
-    expect(page.text("#menu-controls summary")).toBe("Controls");
+    page.isolate("#menu-view-controls");
+    expect(page.text("#menu-controls")).toBe("Shortcuts");
     expect(page.text("#menu-controls-text")).toContain("Arrows move.");
     expect(page.text("#menu-controls-text")).toContain("A standard game controller also works.");
-    expect(page.document.querySelector("#menu-controls summary").getBoundingClientRect().height)
-      .toBeGreaterThanOrEqual(40);
+    // The drill-in view's way back is a full-size control.
+    expect(page.document.querySelector("#menu-controls-back").getBoundingClientRect().height)
+      .toBeGreaterThanOrEqual(32);
   },
 };
 
@@ -293,9 +298,9 @@ export const InGameMenu = {
     expect(page.document.querySelector("#menu-resume").textContent).toBe("Resume");
     expect(page.document.querySelector("#menu-save-state").textContent).toBe("Save state");
     expect(page.document.querySelector("#menu-restore-state").textContent).toBe("Restore state");
-    expect(page.text("#menu-settings summary")).toBe("Game settings");
-    expect(page.text("#menu-controls summary")).toBe("Controls");
-    expect(page.document.querySelector("#menu-launcher").textContent).toBe("Return to launcher");
+    expect(page.text("#menu-settings")).toBe("Game settings");
+    expect(page.text("#menu-controls")).toBe("Shortcuts");
+    expect(page.document.querySelector("#menu-launcher").textContent).toBe("Quit to launcher");
     expect(page.document.querySelector("#menu-save-state").getAttribute("aria-disabled")).toBe(null);
     expect(page.document.querySelector("#menu-restore-state").getAttribute("aria-disabled")).toBe(null);
     expect(page.text("#state-note")).toBe("");

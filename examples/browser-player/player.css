@@ -15,6 +15,9 @@
   --danger: #ff8f85;
   --screen: #000;
   --radius: 6px;
+  /* Motion: one strong ease-out for anything the player triggers. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   /* The instrument rail and the one row height. Controls are 32 px with a
      44 px hit area drawn by a transparent ::before. */
   --rail: 40px;
@@ -89,13 +92,15 @@ a:hover { text-decoration-color: var(--accent); }
   white-space: nowrap;
 }
 .rail-meta {
+  display: flex;
+  gap: 8px;
   overflow: hidden;
   font-size: 11px;
   line-height: 15px;
   color: var(--muted);
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
+.rail-meta[hidden] { display: none; }
 .rail-controls { display: flex; align-items: center; gap: 12px; margin-left: auto; }
 
 /* --- Stage, launcher and frame ---------------------------------------- */
@@ -135,11 +140,34 @@ body[data-mode="launcher"] .stage {
   gap: 12px 24px;
 }
 .wordmark { grid-column: 1; grid-row: 1; flex: none; height: 28px; width: auto; }
-/* The lead becomes a pair of grid items so the status can span the row. */
-.launcher-lead { display: contents; }
-#status {
+/* The launcher's lead is an info card: the one thing the page needs, with its
+   one action inside. A tone, not a box — no border, no shadow. */
+.launcher-lead {
   grid-column: 1 / -1;
   grid-row: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.notice-glyph { flex: none; margin-top: 1px; color: var(--muted); }
+.notice-glyph svg { display: block; width: 18px; height: 18px; }
+.notice-glyph-alert { display: none; }
+.notice-card:has(#status.error) .notice-glyph-info { display: none; }
+.notice-card:has(#status.error) .notice-glyph-alert { display: block; color: var(--danger); }
+.notice-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; flex: 1 1 auto; }
+/* With no message the card is not a card: the action alone sits on the first
+   row, right-aligned, exactly as a masthead primary should. */
+.launcher-lead:has(#status:empty) { padding: 0; background: transparent; }
+.launcher-lead:has(#status:empty) .notice-glyph { display: none; }
+.launcher-head:has(#status:empty) .launcher-lead {
+  grid-row: 1;
+  grid-column: 2;
+  justify-self: end;
+}
+#status {
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: 22px;
@@ -157,7 +185,56 @@ body[data-mode="launcher"] #status {
   color: var(--muted);
 }
 body[data-mode="launcher"] #status.error { color: var(--danger); }
-.launcher-open { grid-column: 2; grid-row: 1; justify-self: end; }
+.launcher-open { display: flex; }
+
+/* The controls sheet: a centered card over a scrim, for the keys and the
+   controller state. One tone, no border. */
+.shortcuts { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; }
+.shortcuts[hidden] { display: none; }
+.shortcuts-scrim { position: absolute; inset: 0; background: rgba(11, 15, 19, 0.72); }
+.shortcuts-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  padding: 18px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.shortcuts-title { margin: 0 0 4px; padding: 0 10px; font-size: 17px; line-height: 24px; font-weight: 600; }
+.shortcuts-note { margin: 0 0 8px; padding: 0 10px; font-size: 12px; line-height: 18px; color: var(--muted); }
+.shortcuts-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; }
+.shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 36px;
+  padding: 0 10px;
+}
+.shortcuts-row dt { display: flex; flex: none; gap: 4px; }
+.shortcuts-row dd { margin: 0; font-size: 12px; line-height: 18px; color: var(--muted); text-align: right; }
+kbd {
+  min-width: 22px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--ink);
+  font: 500 11px/16px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: center;
+}
+/* The input strip: the controller state, then the ways to learn the keys. */
+.home-controller { display: inline-flex; align-items: center; gap: 6px; }
+.controller-icon { display: none; }
+.controller-icon > svg { display: block; width: 16px; height: 16px; }
+.home-controller[data-connected="false"] .controller-off { display: block; }
+.home-controller[data-connected="true"] .controller-on { display: block; }
+.home-controller[data-connected="true"] { color: var(--ink); }
 
 /* --- Home ------------------------------------------------------------- */
 
@@ -175,6 +252,21 @@ body[data-mode="launcher"] #status.error { color: var(--danger); }
   min-width: 0;
 }
 .home-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* A section heading and its actions share one line: the actions are controls,
+   not rows, so they never read as another entry in the list below. */
+.home-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--control);
+}
+.home-head-actions { display: flex; align-items: center; gap: 2px; }
+/* The folder actions are the section's only controls, so their glyph runs one
+   step larger than a row glyph: at 16 px the plus inside the folder was a
+   speck. */
+.home-head-actions .button.icon svg { width: 20px; height: 20px; }
+.home-head-actions .button[hidden] { display: none; }
 .home-heading {
   margin: 0;
   font-size: 11px;
@@ -214,6 +306,39 @@ body[data-mode="launcher"] #status.error { color: var(--danger); }
   padding: 0;
   list-style: none;
 }
+/* The games panel is a folder view: the path and the system filter stay put
+   and the list scrolls inside, so a folder of forty games never stretches the
+   page. The rail's folder list is capped the same way. Below 700 px the page
+   scrolls normally instead of nesting a scroll inside a phone viewport. */
+.home-files,
+#home-roots {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.home-files::-webkit-scrollbar,
+#home-roots::-webkit-scrollbar { width: 8px; }
+.home-files::-webkit-scrollbar-thumb,
+#home-roots::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background: var(--line-strong);
+}
+.home-files::-webkit-scrollbar-track,
+#home-roots::-webkit-scrollbar-track { background: transparent; }
+@media (min-width: 700px) {
+  .home-main { max-height: min(64vh, 720px); }
+  .home-files {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  #home-roots {
+    max-height: 40vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 /* A row is a 40 px target. Selection is a filled row, hover a lighter one:
    no outline, no divider between rows. */
 .home-row {
@@ -249,10 +374,7 @@ body[data-mode="launcher"] #status.error { color: var(--danger); }
 }
 .home-row-meta { flex: none; font-size: 11px; line-height: 16px; color: var(--muted); }
 .home-row.unsupported .home-row-meta { color: var(--faint); }
-.home-rail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-#home-add-folder,
 #home-add-folder-empty { background: var(--hover); }
-#home-add-folder:hover,
 #home-add-folder-empty:hover { background: var(--surface-hover); }
 #home-remove-folder { color: var(--muted); font-weight: 500; }
 #home-remove-folder:hover { color: var(--ink); background: var(--surface-hover); }
@@ -268,13 +390,48 @@ body[data-mode="launcher"] #status.error { color: var(--danger); }
 }
 /* The games panel is a tone, not a box: no border. */
 .home-main {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
-  padding: 14px 16px 16px;
+  padding: 12px 14px 14px;
   background: var(--surface);
   border-radius: var(--radius);
+}
+/* The open folder and the row that opened it read as one thing: the head shares
+   the rail's 32 px row, and a 15-degree slash (the logo's lean) crosses the gap
+   at the selected row's centre. */
+.home-main-head {
+  /* Never shrinks: the panel's max height belongs to the scrolling list. */
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-height: var(--control);
+}
+/* Indented by the glyph and its gap, so the count starts exactly under the
+   folder's name text rather than under its icon. */
+.home-count {
+  padding-left: 30px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.home-connector {
+  position: absolute;
+  left: -13px;
+  width: 2px;
+  height: 18px;
+  border-radius: 1px;
+  background: var(--line-strong);
+  transform: translateY(-50%) rotate(15deg);
+  pointer-events: none;
+}
+.home-connector[hidden] { display: none; }
+@media (max-width: 720px) {
+  .home-connector { display: none; }
 }
 .home-breadcrumb {
   display: flex;
@@ -298,7 +455,17 @@ body[data-mode="launcher"] #status.error { color: var(--danger); }
   transition: background-color 120ms ease-out, color 120ms ease-out;
 }
 .home-crumb:hover { background: var(--hover); color: var(--ink); }
-.home-crumb[aria-current="page"] { color: var(--ink); font-weight: 600; cursor: default; }
+.home-crumb { display: inline-flex; align-items: center; gap: 6px; }
+.home-crumb > svg { flex: none; width: 16px; height: 16px; color: var(--muted); }
+/* The current folder is the panel's title, so the name in the rail and the
+   contents on the right read as one thing. */
+.home-crumb[aria-current="page"] {
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  cursor: default;
+}
 .home-crumb-sep { color: var(--faint); }
 /* The system filter is a quiet row of chips under the folder path, present only
    when the open folder mixes machines. It filters; it never becomes a library. */
@@ -345,7 +512,37 @@ body[data-mode="launcher"] #status.error { color: var(--danger); }
   padding: 0;
   list-style: none;
 }
-.recents-item { width: 100%; height: var(--row); justify-content: flex-start; text-align: left; }
+/* Recents are rows like the folders and games: full width, one left edge, and
+   one line each. The selector beats .button's own centring by coming later and
+   by naming both classes. */
+.button.recents-item {
+  width: 100%;
+  height: var(--row);
+  padding: 0 10px;
+  justify-content: flex-start;
+  text-align: left;
+}
+.recents-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The system tile: the machine's mark on a quiet surface, so a recent is
+   recognisable before its name is read. */
+.recents-thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius);
+  background: var(--hover);
+  color: var(--muted);
+}
+.recents-thumb svg { width: 16px; height: 16px; }
+.recents-meta { flex: none; font-size: 11px; line-height: 16px; color: var(--muted); }
 .recents-note {
   max-width: 42ch;
   font-size: 12px;
@@ -368,7 +565,8 @@ body[data-mode="launcher"] #status.error { color: var(--danger); }
   border: 0;
 }
 .launcher.is-hidden .launcher-head > :not(.launcher-lead) { display: none; }
-.launcher.is-hidden .launcher-lead > :not(#status) { display: none; }
+.launcher.is-hidden .launcher-lead > :not(.notice-body) { display: none; }
+.launcher.is-hidden .notice-body > :not(#status) { display: none; }
 .launcher.is-hidden .home,
 .launcher.is-hidden .home-status { display: none; }
 
@@ -438,7 +636,16 @@ canvas { display: block; flex: none; }
 .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .notice-text { font-size: 13px; line-height: 18px; color: var(--muted); }
 
-.help-line { max-width: 65ch; font-size: 12px; line-height: 17px; color: var(--muted); }
+.help-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  max-width: 65ch;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--muted);
+}
+.help-item { display: inline-flex; align-items: center; gap: 6px; }
 
 /* The save disclosure is a panel by tone, not by a rule. */
 .panel {
@@ -626,6 +833,8 @@ body[data-canvas-focus="keyboard"] .screen:has(canvas:focus-visible) {
 
 /* --- In-game menu ----------------------------------------------------- */
 
+/* The in-game menu is a full-surface overlay over the paused game: a frosted
+   layer, a header, and one row of large tiles. Not a card in the page. */
 .menu {
   position: fixed;
   inset: 0;
@@ -633,75 +842,118 @@ body[data-canvas-focus="keyboard"] .screen:has(canvas:focus-visible) {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  opacity: 0;
-  transition: opacity 100ms ease-out;
+  padding: 32px;
 }
-.menu.is-open { opacity: 1; }
-.menu-scrim { position: absolute; inset: 0; background: rgba(11, 15, 19, 0.72); }
-/* The scrim separates the sheet, so it needs no top rule. */
+.menu[hidden] { display: none; }
+/* Enter: the frost settles, the sheet rises a little, the tiles follow with a
+   short stagger. Exit is faster and moves nothing — the menu gets out of the
+   way. Only opacity and transform animate; the blur is static. */
+.menu-scrim {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: rgba(8, 11, 14, 0.86);
+  backdrop-filter: blur(24px) saturate(120%);
+  -webkit-backdrop-filter: blur(24px) saturate(120%);
+  transition: opacity 140ms var(--ease-out);
+}
+.menu.is-open .menu-scrim { opacity: 1; transition-duration: 200ms; }
 .menu-sheet {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  width: min(100%, 520px);
-  max-height: calc(100dvh - var(--rail));
-  padding: 12px;
+  gap: 20px;
+  width: min(1120px, 100%);
+  min-width: 0;
+  max-width: 100%;
+  max-height: calc(100dvh - 64px);
+  padding: 28px;
   overflow-y: auto;
-  background: var(--surface);
-  border-radius: var(--radius) var(--radius) 0 0;
   opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 140ms ease-out, transform 140ms ease-out;
+  transform: translateY(12px);
+  transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
 }
-.menu.is-open .menu-sheet { opacity: 1; transform: translateY(0); }
+.menu.is-open .menu-sheet {
+  opacity: 1;
+  transform: none;
+  transition-duration: 220ms;
+}
 
-/* Menu rows are text rows, not buttons in boxes. Resume is the one amber row. */
-.menu-row {
+.menu-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.menu-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
+.menu-session { margin: 0; font-size: 12px; line-height: 18px; color: var(--muted); }
+.menu-tiles {
   display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  width: 100%;
-  height: var(--row);
-  min-height: var(--row);
-  padding: 0 10px;
+  min-width: 0;
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* A tile is the menu's unit: a large target with its glyph above its label. */
+.menu-row {
+  /* Six tiles share the row on a wide window and keep a fixed width (scrolling
+     sideways) on a narrow one. */
+  flex: 1 0 150px;
+  max-width: 172px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 10px;
+  height: 112px;
+  padding: 16px;
   border: 0;
   border-radius: var(--radius);
-  background: transparent;
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 500;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
   transition: background-color 120ms ease-out, color 120ms ease-out;
 }
-.menu-row::before { inset: 0; }
-.menu-row:hover { background: var(--hover); }
-.menu-row.primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.menu-row > svg { width: 20px; height: 20px; color: var(--muted); }
+.menu-row:hover { background: var(--surface-hover); }
+.menu-row.primary { background: var(--accent); color: var(--accent-ink); }
+.menu-row.primary > svg { color: inherit; }
 .menu-row.primary:hover { background: var(--accent-hover); }
-.menu-row[aria-disabled="true"] { color: var(--faint); cursor: default; }
-.menu-row[aria-disabled="true"]:hover { background: transparent; }
-.menu-row:disabled { color: var(--faint); cursor: default; }
+.menu-row[aria-disabled="true"], .menu-row:disabled { color: var(--faint); cursor: default; }
+.menu-row[aria-disabled="true"]:hover, .menu-row:disabled:hover { background: var(--surface); }
 
-summary.menu-row { list-style: none; }
-summary.menu-row::-webkit-details-marker { display: none; }
-summary.menu-row::after { content: "+"; color: var(--muted); margin-left: auto; }
-details[open] > summary.menu-row::after { content: "–"; }
-
-.menu-section { display: flex; flex-direction: column; gap: 4px; }
-.menu-section-body { display: flex; flex-direction: column; gap: 8px; padding: 4px 10px 8px; }
-.settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+/* A drill-in view replaces the tile row: the sheet shows one thing at a time
+   and Back returns to the row, the way a console home menu does. */
+.menu-view { display: flex; flex-direction: column; gap: 20px; }
+.menu-view[hidden] { display: none; }
+.menu-back {
+  width: auto;
+  height: var(--control);
+  padding: 0 10px;
+  background: transparent;
+  color: var(--muted);
+}
+.menu-back:hover { background: var(--surface-hover); color: var(--ink); }
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 520px;
+}
+.settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
 .menu-note, .menu-help, .menu-about {
   overflow-wrap: anywhere;
-  padding: 0 10px;
+  padding: 0 2px;
   font-size: 12px;
   line-height: 18px;
   color: var(--muted);
 }
-.menu-about { font-size: 11px; line-height: 17px; color: var(--faint); }
+.menu-about { max-width: 72ch; font-size: 11px; line-height: 17px; color: var(--faint); }
 
 /* Save-state rows: the restore action fills the row, the delete stays small. */
 .state-list { display: flex; flex-direction: column; gap: 4px; }
@@ -733,8 +985,8 @@ details[open] > summary.menu-row::after { content: "–"; }
   .home-main { padding: 12px; }
   .launcher-head { grid-template-columns: minmax(0, 1fr); }
   .wordmark { grid-row: 1; }
-  #status { grid-row: 2; font-size: 18px; line-height: 24px; }
-  .launcher-open { grid-column: 1; grid-row: 3; justify-self: start; }
+  .launcher-lead { grid-row: 2; }
+  #status { font-size: 18px; line-height: 24px; }
   .home-status {
     flex-direction: column;
     align-items: flex-start;
@@ -760,4 +1012,11 @@ details[open] > summary.menu-row::after { content: "–"; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+  /* Reduced motion keeps the fade that explains the change and drops every
+     movement and stagger. */
+  .menu-scrim, .menu-sheet {
+    transition-duration: 120ms !important;
+    transition-delay: 0ms !important;
+  }
+  .menu-sheet { transform: none !important; }
 }

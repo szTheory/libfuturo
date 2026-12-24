@@ -38,7 +38,7 @@ const EVENT_CHANNEL = "lf:event";
 const CONTRACT_VERSION = 1;
 const HOST_COMMANDS = new Set([
   "status", "capabilities", "identity", "save-state", "restore-state",
-  "reset", "pause", "resume", "open-menu", "close-menu",
+  "reset", "pause", "resume", "open-menu", "close-menu", "shortcuts",
 ]);
 const HOST_EVENT_TYPES = new Set([
   "game-loaded", "capabilities", "session-start", "state-saved",

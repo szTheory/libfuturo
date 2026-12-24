@@ -296,7 +296,7 @@ function run() {
           isPackaged: app.isPackaged,
           win,
           fullscreenItem: fullscreenTemplate,
-          help: buildHelpItems({ openNotices: () => {}, showUpdates: () => {} }),
+          help: buildHelpItems({ openNotices: () => {}, showUpdates: () => {}, showShortcuts: () => sendGameCommand("shortcuts") }),
           game: buildGameItems({ sendCommand: sendGameCommand }),
         });
         gameMenu = installed.menu;
@@ -417,7 +417,11 @@ function run() {
       appVersion: app.getVersion(),
       playerVersion: readPlayerVersion(payloadRoot()),
     });
-    const help = buildHelpItems({ openNotices: () => notices.open(), showUpdates });
+    const help = buildHelpItems({
+      openNotices: () => notices.open(),
+      showUpdates,
+      showShortcuts: () => sendGameCommand("shortcuts"),
+    });
     const installed = installMenu({
       isPackaged: app.isPackaged,
       win,

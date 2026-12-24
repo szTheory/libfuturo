@@ -93,10 +93,22 @@ const menu = find("#menu");
 const menuSheet = find(".menu-sheet");
 const menuResume = find("#menu-resume");
 const menuSaveState = find("#menu-save-state");
+const menuTitle = find("#menu-title");
+const menuSession = find("#menu-session");
 const menuRestoreState = find("#menu-restore-state");
 const stateList = find("#state-list");
 const stateNote = find("#state-note");
 const menuLauncher = find("#menu-launcher");
+const menuViews = {
+  tiles: find("#menu-view-tiles"),
+  settings: find("#menu-view-settings"),
+  controls: find("#menu-view-controls"),
+};
+const menuSettingsTile = find("#menu-settings");
+const menuControlsTile = find("#menu-controls");
+const menuSettingsBack = find("#menu-settings-back");
+const menuControlsBack = find("#menu-controls-back");
+let menuView = "tiles";
 const menuControlsText = find("#menu-controls-text");
 const menuController = find("#menu-controller");
 const regionSelect = find("#region");
@@ -206,6 +218,11 @@ const home = typeof createHome === "function"
 const isLoaded = () => latest.state === "playing" || latest.state === "paused"
   || latest.state === "suspended";
 
+// The machine's label and its own mark, shared by the rail, the recents rows
+// and the host contract.
+const systemLabelOf = system => (system === "nes" ? "NES" : system === "a78" ? "Atari 7800" : "Game");
+const systemGlyph = system => (system === "nes" ? "system-nes" : system === "a78" ? "system-a78" : "cartridge");
+
 // Once a game runs, the picture is the page: the rail and the deck float over
 // it and step out of the way. They come back on pointer movement, on focus, and
 // whenever the game is not simply playing (paused, refused, menu open).
@@ -237,7 +254,8 @@ function message({ state, code, detail, audioBlocked, system }) {
   }
   if (state === "paused") return "Paused. Select Resume to continue.";
   if (state === "suspended") return "Paused while you are away.";
-  if (state !== "error") return "No game loaded. Choose a .nes, .a78 or .bin file to play.";
+  // The idle launcher says nothing: the file action is right there.
+  if (state !== "error") return "";
   if (code === "unsupported") {
     return `This cartridge is not supported: ${detail}. Choose another .nes, .a78 or .bin file.`;
   }
@@ -272,9 +290,9 @@ function showReloading() {
 }
 
 function noneCopy(update) {
-  if (update.system === "nes") return "This game has no battery save.";
-  if (update.saveDevice === "hsc") return "This game has no SaveKey.";
-  return "This game has no battery save or SaveKey.";
+  // The player does not need to know which chip is missing, only that their
+  // progress will not be kept.
+  return "This game doesn't save your progress.";
 }
 
 function saveText(update) {
@@ -303,7 +321,7 @@ const hasStoredSave = update => STORED_SAVE_STATES.has(update.saveState) ||
   (update.saveState === "fresh" && update.saveStatus === "saved");
 
 function systemLabel() {
-  return systemName === "nes" ? "NES" : "Atari 7800";
+  return systemLabelOf(systemName);
 }
 
 function controllerLabel() {
@@ -312,7 +330,7 @@ function controllerLabel() {
 
 // The rail meta stays quiet: the region and SaveKey for a 7800 game, then the
 // controller state. The controller state is shown for both systems.
-function railMetaText(update) {
+function railMetaParts(update) {
   const parts = [];
   if (systemName === "a78") {
     parts.push(regionName === "pal" ? "PAL" : "NTSC");
@@ -321,13 +339,21 @@ function railMetaText(update) {
     parts.push(`SaveKey ${on ? "on" : "off"}`);
   }
   parts.push(controllerLabel());
-  return parts.join(" · ");
+  return parts;
 }
 
 function updateRailMeta(update) {
-  const text = isLoaded() ? railMetaText(update) : "";
-  railMeta.hidden = !text;
-  if (railMeta.textContent !== text) railMeta.textContent = text;
+  // Separate spans, not a dot-joined string: space does the separating.
+  const parts = isLoaded() ? railMetaParts(update) : [];
+  railMeta.hidden = parts.length === 0;
+  const text = parts.join(" ");
+  if (railMeta.dataset.text === text) return;
+  railMeta.dataset.text = text;
+  railMeta.replaceChildren(...parts.map(part => {
+    const span = document.createElement("span");
+    span.textContent = part;
+    return span;
+  }));
 }
 
 function updateMenuController() {
@@ -367,9 +393,20 @@ function renderRecents() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "button compact recents-item";
-    button.textContent = recentName(item);
-    const play = glyph("play");
-    if (play) button.prepend(play);
+    // A recent is a row like any other: a system tile, the name, and the
+    // machine at the right. The tile is the system's own mark, so a recent is
+    // recognisable before its name is read; a capture could fill it later.
+    const thumb = document.createElement("span");
+    thumb.className = "recents-thumb";
+    const mark = glyph(systemGlyph(item.system));
+    if (mark) thumb.append(mark);
+    const name = document.createElement("span");
+    name.className = "recents-name";
+    name.textContent = recentName(item);
+    const meta = document.createElement("span");
+    meta.className = "recents-meta";
+    meta.textContent = systemLabelOf(item.system);
+    button.append(thumb, name, meta);
     if (item.id) {
       button.setAttribute("aria-label", `Play ${recentName(item)}`);
       button.addEventListener("click", () => {
@@ -518,7 +555,12 @@ function renderStateList() {
     restore.type = "button";
     restore.className = "button state-restore";
     restore.dataset.slot = record.slot;
-    restore.textContent = `Restore state from ${stateTime(record)}`;
+    // The quit state is one reserved slot, overwritten each time, and it says
+    // where it came from.
+    const label = record.slot === "auto"
+      ? "Restore state from when you quit"
+      : `Restore state from ${stateTime(record)}`;
+    restore.textContent = label;
     const bookmark = glyph("bookmark");
     if (bookmark) restore.prepend(bookmark);
     if (compatibility.ok) {
@@ -535,7 +577,9 @@ function renderStateList() {
     remove.textContent = "Delete";
     const bin = glyph("trash");
     if (bin) remove.prepend(bin);
-    remove.setAttribute("aria-label", `Delete state from ${stateTime(record)}`);
+    remove.setAttribute("aria-label", record.slot === "auto"
+      ? "Delete the state from when you quit"
+      : `Delete state from ${stateTime(record)}`);
     remove.addEventListener("click", () => { void deleteStateNow(record); });
     item.append(restore, remove);
     list.append(item);
@@ -886,7 +930,7 @@ function show(update) {
   previousState = state;
 
   // The save line is always visible while a game is loaded; the export, import
-  // and delete row and the earlier saves sit behind the Save options disclosure.
+  // and delete row and the earlier saves sit behind the Game save disclosure.
   const saveLineText = loaded ? saveText(update) : "";
   if (saveLine.textContent !== saveLineText) saveLine.textContent = saveLineText;
   if (saveLineText) {
@@ -997,6 +1041,39 @@ function sizeScreen() {
   screenBox.style.height = `${Math.max(0, Math.floor(height))}px`;
 }
 
+// How long this session has been open, shown in the menu header.
+let sessionStartedAt = 0;
+
+function sessionText() {
+  if (!sessionStartedAt) return "";
+  const total = Math.max(0, Math.floor((Date.now() - sessionStartedAt) / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, "0");
+  return hours > 0
+    ? `Played ${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
+    : `Played ${minutes}:${seconds}`;
+}
+
+// One view at a time: the row, the settings, or the controls. Back returns to
+// the row and focus goes to the tile that opened the view.
+function showMenuView(name, { focus = true } = {}) {
+  menuView = Object.hasOwn(menuViews, name) ? name : "tiles";
+  for (const [key, view] of Object.entries(menuViews)) view.hidden = key !== menuView;
+  menuSettingsTile.setAttribute("aria-expanded", String(menuView === "settings"));
+  menuControlsTile.setAttribute("aria-expanded", String(menuView === "controls"));
+  if (!focus) return;
+  if (menuView === "settings") menuSettingsBack.focus();
+  else if (menuView === "controls") menuControlsBack.focus();
+  else menuResume.focus();
+}
+
+function backToTiles() {
+  const from = menuView;
+  showMenuView("tiles", { focus: false });
+  (from === "settings" ? menuSettingsTile : menuControlsTile).focus();
+}
+
 function openMenu() {
   if (!player || !isLoaded() || menuOpen) return;
   menuOpen = true;
@@ -1012,6 +1089,9 @@ function openMenu() {
   renderStateList();
   void loadStateItems();
   holdChrome();
+  showMenuView("tiles", { focus: false });
+  if (menuTitle) menuTitle.textContent = gameLabel.textContent || "Paused";
+  if (menuSession) menuSession.textContent = sessionText();
   menuResume.focus();
 }
 
@@ -1021,7 +1101,9 @@ function closeMenu({ resume = true } = {}) {
   menu.classList.remove("is-open");
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   if (reduce) menu.hidden = true;
-  else setTimeout(() => { if (!menuOpen) menu.hidden = true; }, 100);
+  // Longer than the exit transition, so the fade finishes before the overlay
+  // leaves the tree; a reopen inside that window keeps it.
+  else setTimeout(() => { if (!menuOpen) menu.hidden = true; }, 160);
   const shouldResume = resume && menuPaused;
   menuPaused = false;
   stateListOpen = false;
@@ -1034,8 +1116,31 @@ function closeMenu({ resume = true } = {}) {
 
 // Return to the launcher: the running game is torn down (its final save is
 // flushed by destroy), and the next file choice builds a fresh player.
-function returnToLauncher() {
+// A quit keeps a way back. If the machine can snapshot, capture one last state
+// into a reserved slot; it is offered in Restore state and never loads on its
+// own. A machine that cannot snapshot simply quits.
+async function saveQuitState() {
+  if (!player || !stateStore || !stateIdentity || !stateRules) return false;
+  let captured;
+  try {
+    captured = await player.captureState();
+  } catch {
+    return false;
+  }
+  if (!captured?.ok || !(captured.bytes instanceof Uint8Array)) return false;
+  try {
+    const record = await stateRules.createStateRecord({ identity: stateIdentity, bytes: captured.bytes });
+    record.slot = "auto";
+    await stateStore.write(record);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function returnToLauncher() {
   closeMenu({ resume: false });
+  await saveQuitState();
   try { player?.destroy(); } catch { /* already gone */ }
   player = null;
   latest = { state: "idle", muted: false };
@@ -1251,6 +1356,17 @@ const hostCommands = {
   reset: () => { resetGame(); return { ok: true }; },
   pause: () => { player?.pause(); return { ok: true }; },
   resume: () => { player?.resume(); return { ok: true }; },
+  shortcuts: () => {
+    // In a game the menu's own Shortcuts view is the right place; in the
+    // launcher the sheet opens directly.
+    if (isLoaded()) {
+      openMenu();
+      showMenuView("controls");
+    } else {
+      window.dispatchEvent(new CustomEvent("lf:shortcuts"));
+    }
+    return { ok: true };
+  },
   "open-menu": () => { openMenu(); return { ok: true }; },
   "close-menu": () => { closeMenu(); return { ok: true }; },
 };
@@ -1291,6 +1407,7 @@ async function startLoad(file, options) {
     ensurePlayer();
     const loaded = await player.load(file, options);
     applyLoadedIdentity(loaded);
+    sessionStartedAt = Date.now();
     renderHistory();
     canvas.focus();
     hostEvent("session-start", { identity: hostIdentity(), system: loaded?.system ?? null });
@@ -1518,8 +1635,37 @@ try {
   });
   // Menu rows: Resume closes and resumes, Return to launcher tears the game
   // down, and the save-state rows act on the live machine.
+  // The menu is a modal surface: Tab cycles inside it and never reaches the
+  // game or the page behind.
+  menu.addEventListener("keydown", event => {
+    if (event.key !== "Tab" || !menuOpen) return;
+    const focusable = [...menu.querySelectorAll(
+      "button:not([disabled]), summary, select:not([disabled]), input:not([disabled])",
+    )].filter(element => element.offsetParent !== null);
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
   menuResume.addEventListener("click", () => closeMenu({ resume: true }));
-  menuLauncher.addEventListener("click", returnToLauncher);
+  // Quitting ends the run, so it asks first and says what happens to progress.
+  menuLauncher.addEventListener("click", () => {
+    const keeps = Boolean(latest.saveDevice);
+    const copy = snapshotSupport === true
+      ? "Quit to launcher? We'll save your place first, so you can restore it from the menu."
+      : (keeps
+        ? "Quit to launcher? The game closes and this run ends. Saved progress is kept."
+        : "Quit to launcher? This game doesn't save your progress, so this run ends here.");
+    showPending(copy, "Quit to launcher", () => returnToLauncher(), {
+      cancelFocus: menuLauncher,
+    });
+  });
   menuSaveState.addEventListener("click", () => {
     void saveStateNow();
     menuSaveState.focus();
@@ -1537,7 +1683,15 @@ try {
       menuRestoreState.focus();
     }
   });
-  menu.querySelector("[data-menu-dismiss]").addEventListener("click", () => closeMenu({ resume: true }));
+  // Clicking outside a drill-in goes back one level; outside the row closes.
+  menu.querySelector("[data-menu-dismiss]").addEventListener("click", () => {
+    if (menuView !== "tiles") backToTiles();
+    else closeMenu({ resume: true });
+  });
+  menuSettingsTile.addEventListener("click", () => showMenuView("settings"));
+  menuControlsTile.addEventListener("click", () => showMenuView("controls"));
+  menuSettingsBack.addEventListener("click", backToTiles);
+  menuControlsBack.addEventListener("click", backToTiles);
   // P is a page-level Pause: a host toggle for NES, a console pulse for 7800.
   window.addEventListener("keydown", event => {
     if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
@@ -1585,7 +1739,8 @@ try {
     }
     if (menuOpen) {
       event.preventDefault();
-      closeMenu({ resume: true });
+      if (menuView !== "tiles") backToTiles();
+      else closeMenu({ resume: true });
       return;
     }
     if (isLoaded()) {

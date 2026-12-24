@@ -116,6 +116,24 @@ test("the store keeps at most five states for one game", async () => {
   assert.equal(listed[0].capturedAt, `2026-12-${String(STATE_MAX_COUNT + 2).padStart(2, "0")}T00:00:00.000Z`);
 });
 
+test("the quit state never ages out of the five-slot cap", async () => {
+  const indexedDB = makeIndexedDb();
+  const store = createIndexedDbStateStore({ indexedDB });
+  const quit = await record({ capturedAt: "2026-12-01T00:00:00.000Z" });
+  quit.slot = "auto";
+  await store.write(quit);
+  for (let index = 0; index < STATE_MAX_COUNT + 1; index += 1) {
+    await store.write(await record({
+      capturedAt: `2026-12-${String(index + 2).padStart(2, "0")}T00:00:00.000Z`,
+    }));
+  }
+  const listed = await store.list(identity);
+  assert.equal(listed.length, STATE_MAX_COUNT + 1);
+  assert.ok(listed.some(entry => entry.slot === "auto"), "the quit state survives the cap");
+  // The manual slots still keep their own cap.
+  assert.equal(listed.filter(entry => entry.slot !== "auto").length, STATE_MAX_COUNT);
+});
+
 test("an unavailable IndexedDB is a named refusal, not a crash", async () => {
   const store = createIndexedDbStateStore({ indexedDB: undefined });
   await assert.rejects(store.list(identity), error => error.code === "unavailable");

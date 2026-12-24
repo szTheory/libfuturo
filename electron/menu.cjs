@@ -85,10 +85,13 @@ function createFullscreenItem({ win, platform = process.platform }) {
  * first only when a handler is supplied, so Phase 27-03 adds the handler and
  * not a second menu definition. No item carries an accelerator.
  */
-function buildHelpItems({ openNotices, showUpdates = null }) {
+function buildHelpItems({ openNotices, showUpdates = null, showShortcuts = null }) {
   const items = [];
   if (typeof showUpdates === "function") {
     items.push({ label: "Check for Updates…", click: showUpdates });
+  }
+  if (typeof showShortcuts === "function") {
+    items.push({ label: "Keyboard Shortcuts", click: showShortcuts });
   }
   items.push({ label: "Licence Notices", click: openNotices });
   return items;

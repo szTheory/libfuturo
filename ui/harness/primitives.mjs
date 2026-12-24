@@ -43,15 +43,15 @@ export const PRIMITIVES = [
     name: "save-line",
     title: "Save line",
     note:
-      "The one sentence the save is doing, with the Save options disclosure beside it.",
+      "The one sentence the save is doing, with the Game save disclosure beside it.",
     parts: [{ id: "save" }, { id: "save-options" }],
     tags: ["job:save-and-restore-a-state", "job:quit-without-losing-progress"],
   },
   {
     name: "panel",
-    title: "Save options",
+    title: "Game save",
     note:
-      "The row behind the Save options disclosure: Export, Import and Delete, "
+      "The row behind the Game save disclosure: Export, Import and Delete, "
       + "then the earlier saves when there are any.",
     parts: [{ id: "save-panel" }],
     tags: [

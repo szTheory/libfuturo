@@ -36,10 +36,14 @@
     <section class="launcher">
       <div class="launcher-head">
         <img class="wordmark" src="futuroplayer-logo-one-color-white.svg" alt="" width="219" height="32">
-        <div class="launcher-lead">
-          <p id="status" role="status" aria-live="polite">No game loaded. Choose a .nes, .a78 or .bin file to play.</p>
-          <div class="launcher-open">
-            <label for="file" class="button primary" data-icon="cartridge">Choose game file</label>
+        <div class="launcher-lead notice-card">
+          <span class="notice-glyph notice-glyph-info" data-icon="info" aria-hidden="true"></span>
+          <span class="notice-glyph notice-glyph-alert" data-icon="alert" aria-hidden="true"></span>
+          <div class="notice-body">
+            <p id="status" role="status" aria-live="polite"></p>
+            <div class="launcher-open">
+              <label for="file" class="button primary" data-icon="cartridge">Choose game file</label>
+            </div>
           </div>
         </div>
       </div>
@@ -47,17 +51,19 @@
       <div class="home">
         <aside class="home-rail" aria-label="Folders and recent games">
           <section class="home-section" aria-labelledby="home-folders-title">
-            <h2 id="home-folders-title" class="home-heading">Folders</h2>
+            <div class="home-section-head">
+              <h2 id="home-folders-title" class="home-heading">Folders</h2>
+              <div class="home-head-actions">
+                <button id="home-add-folder" type="button" class="button icon" aria-label="Add folder" title="Add folder" data-icon="folder-plus" hidden></button>
+                <button id="home-remove-folder" type="button" class="button icon" aria-label="Remove folder" title="Remove folder" data-icon="folder-minus" hidden></button>
+              </div>
+            </div>
             <ul id="home-roots" class="home-list"></ul>
             <div id="home-roots-empty" class="home-empty-block">
               <p class="home-empty-title">No folders yet</p>
               <p class="home-empty-note">Add a folder to browse your games.</p>
             </div>
             <p id="home-roots-note" class="home-note" hidden></p>
-            <div class="home-rail-actions">
-              <button id="home-add-folder" type="button" class="button" data-icon="folder-plus">Add folder</button>
-              <button id="home-remove-folder" type="button" class="button" data-icon="folder-minus" hidden>Remove folder</button>
-            </div>
           </section>
 
           <section class="home-section" aria-labelledby="recents-title">
@@ -75,7 +81,11 @@
 
         <section class="home-main" aria-labelledby="home-games-title">
           <h2 id="home-games-title" class="sr-only">Games</h2>
-          <nav id="home-breadcrumb" class="home-breadcrumb" aria-label="Folder path"></nav>
+          <span id="home-connector" class="home-connector" aria-hidden="true"></span>
+          <div class="home-main-head">
+            <nav id="home-breadcrumb" class="home-breadcrumb" aria-label="Folder path"></nav>
+            <span id="home-count" class="home-count"></span>
+          </div>
           <div id="home-systems" class="home-systems" role="group" aria-label="Filter by system" hidden></div>
           <ul id="home-files" class="home-files" aria-labelledby="home-games-title"></ul>
           <div id="home-empty" class="home-empty-state">
@@ -91,9 +101,11 @@
       </div>
 
       <div class="home-status" role="group" aria-label="Input status">
-        <span id="home-controller">No controller</span>
-        <span id="home-keyboard">Arrows move · Enter opens · Backspace up</span>
-        <span id="home-system">No game selected</span>
+        <span id="home-controller" class="home-controller" data-connected="false">
+          <span class="controller-icon controller-on" data-icon="gamepad" aria-hidden="true"></span>
+          <span class="controller-icon controller-off" data-icon="gamepad-off" aria-hidden="true"></span>
+          <span id="home-controller-text">No controller</span>
+        </span>
       </div>
     </section>
 
@@ -110,14 +122,18 @@
   <footer class="deck" hidden>
     <div class="save-line">
       <p id="save" role="status" aria-live="polite"></p>
-      <button id="save-options" type="button" class="button compact" aria-expanded="false" aria-controls="save-panel" data-icon="chevron-down">Save options</button>
+      <button id="save-options" type="button" class="button compact" aria-expanded="false" aria-controls="save-panel" data-icon="chevron-down">Game save</button>
     </div>
     <p id="high-score" class="meta" hidden></p>
     <div id="audio-notice" class="notice" hidden>
       <span class="notice-text">Playing without sound.</span>
       <button id="sound" type="button" class="button primary" data-icon="volume">Turn on sound</button>
     </div>
-    <p id="help-line" class="help-line">P pause · M mute · Esc menu</p>
+    <p id="help-line" class="help-line">
+      <span class="help-item"><kbd>P</kbd>Pause</span>
+      <span class="help-item"><kbd>M</kbd>Mute</span>
+      <span class="help-item"><kbd>Esc</kbd>Menu</span>
+    </p>
     <div id="save-panel" class="panel" hidden>
       <div class="toolbar savebar">
         <button id="export" type="button" class="button" data-icon="download" disabled>Export save</button>
@@ -131,19 +147,53 @@
 
   <div id="pending" role="alert" hidden></div>
 
+  <div id="shortcuts" class="shortcuts" hidden>
+    <div class="shortcuts-scrim" data-shortcuts-dismiss></div>
+    <div class="shortcuts-sheet" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+      <h2 id="shortcuts-title" class="shortcuts-title">Shortcuts</h2>
+      <p id="shortcuts-controller" class="shortcuts-note">No controller connected. Plug one in and it is picked up.</p>
+      <dl class="shortcuts-list">
+        <div class="shortcuts-row"><dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>Move between rows</dd></div>
+        <div class="shortcuts-row"><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>Move between the folders and the games</dd></div>
+        <div class="shortcuts-row"><dt><kbd>Enter</kbd></dt><dd>Open a folder or play a game</dd></div>
+        <div class="shortcuts-row"><dt><kbd>Backspace</kbd></dt><dd>Go up one folder</dd></div>
+        <div class="shortcuts-row"><dt><kbd>P</kbd></dt><dd>Pause and open the menu while a game runs</dd></div>
+        <div class="shortcuts-row"><dt><kbd>M</kbd></dt><dd>Mute the game</dd></div>
+        <div class="shortcuts-row"><dt><kbd>Esc</kbd></dt><dd>Open or close the menu</dd></div>
+        <div class="shortcuts-row"><dt><kbd>?</kbd></dt><dd>This list</dd></div>
+      </dl>
+      <button id="shortcuts-close" type="button" class="button menu-row">Close</button>
+    </div>
+  </div>
+
   <div id="menu" class="menu" hidden>
     <div class="menu-scrim" data-menu-dismiss></div>
     <div class="menu-sheet" role="dialog" aria-modal="true" aria-labelledby="menu-title">
-      <h2 id="menu-title" class="sr-only">Game menu</h2>
-      <button id="menu-resume" type="button" class="button menu-row primary" data-icon="play">Resume</button>
-      <button id="menu-save-state" type="button" class="button menu-row" data-icon="bookmark-plus">Save state</button>
-      <button id="menu-restore-state" type="button" class="button menu-row" aria-expanded="false" aria-controls="state-list" data-icon="bookmark">Restore state</button>
-      <div id="state-list" class="state-list" hidden></div>
-      <p id="state-note" class="menu-note" role="status" aria-live="polite"></p>
-      <p id="menu-controller" class="menu-note"></p>
-      <details id="menu-settings" class="menu-section">
-        <summary class="menu-row" data-icon="sliders">Game settings</summary>
-        <div class="menu-section-body">
+      <div id="menu-view-tiles" class="menu-view">
+        <header class="menu-head">
+          <h2 id="menu-title" class="menu-title">Paused</h2>
+          <p id="menu-session" class="menu-session"></p>
+        </header>
+        <div class="menu-tiles">
+          <button id="menu-resume" type="button" class="button menu-row primary" data-icon="play">Resume</button>
+          <button id="menu-save-state" type="button" class="button menu-row" data-icon="bookmark-plus">Save state</button>
+          <button id="menu-restore-state" type="button" class="button menu-row" aria-expanded="false" aria-controls="state-list" data-icon="bookmark">Restore state</button>
+          <button id="menu-settings" type="button" class="button menu-row" aria-expanded="false" aria-controls="menu-view-settings" data-icon="sliders">Game settings</button>
+          <button id="menu-controls" type="button" class="button menu-row" aria-expanded="false" aria-controls="menu-view-controls" data-icon="keyboard">Shortcuts</button>
+          <button id="menu-launcher" type="button" class="button menu-row" data-icon="home">Quit to launcher</button>
+        </div>
+        <div id="state-list" class="state-list" hidden></div>
+        <p id="state-note" class="menu-note" role="status" aria-live="polite"></p>
+        <p id="menu-controller" class="menu-note"></p>
+        <p class="menu-about">Games that support saving keep your progress automatically. Save states are separate from that save and only restore when you choose one. Storage is best effort and the browser can clear it; only the last moment can be lost if the page closes suddenly. <a href="NOTICE.md">Licence notices</a></p>
+      </div>
+
+      <div id="menu-view-settings" class="menu-view" hidden>
+        <header class="menu-head">
+          <button id="menu-settings-back" type="button" class="button menu-back" data-icon="arrow-left">Back</button>
+          <h2 class="menu-title">Game settings</h2>
+        </header>
+        <div class="settings-list">
           <div class="settings-row">
             <button id="sharp" type="button" class="button" aria-pressed="false" disabled>Sharp pixels</button>
             <button id="reset" type="button" class="button" data-icon="reset" disabled>Reset</button>
@@ -176,13 +226,15 @@
             <span id="savekey-hint" class="meta"></span>
           </div>
         </div>
-      </details>
-      <details id="menu-controls" class="menu-section">
-        <summary class="menu-row" data-icon="keyboard">Controls</summary>
+      </div>
+
+      <div id="menu-view-controls" class="menu-view" hidden>
+        <header class="menu-head">
+          <button id="menu-controls-back" type="button" class="button menu-back" data-icon="arrow-left">Back</button>
+          <h2 class="menu-title">Shortcuts</h2>
+        </header>
         <p id="menu-controls-text" class="menu-help"></p>
-      </details>
-      <button id="menu-launcher" type="button" class="button menu-row" data-icon="home">Return to launcher</button>
-      <p class="menu-about">Progress is saved for games with a battery save or SaveKey. Save states are separate from the game's own save and are restored only when you choose one. Storage is best effort and the browser can clear it; only the last moment can be lost if the page closes suddenly. <a href="NOTICE.md">Licence notices</a></p>
+      </div>
     </div>
   </div>
 </body>

@@ -117,9 +117,9 @@ export const NoFolders = {
     expect(page.visible("#home-add-folder-empty")).toBe(true);
     expect(page.visible("#home-add-folder")).toBe(false);
     expect(page.visible("#home-remove-folder")).toBe(false);
-    expect(page.text("#home-controller")).toBe("No controller");
-    expect(page.text("#home-keyboard")).toContain("Arrows move");
-    expect(page.text("#home-system")).toBe("No game selected");
+    expect(page.text("#home-controller-text")).toBe("No controller");
+    expect(page.document.querySelector("#home-controller").dataset.connected).toBe("false");
+    expect(page.document.querySelector(".controller-off svg")?.dataset.glyph).toBe("gamepad-off");
     expect(amberPrimaries(page)).toHaveLength(1);
     expect(page.document.body.textContent).not.toContain(HOME_PATH);
   },
@@ -149,11 +149,44 @@ export const OneRoot = {
     ]);
     // Games are grouped by machine: the heading carries the system, the folder
     // and the unopenable file keep their own meta.
+    // Folders are under the FOLDERS heading and games under their system, so
+    // only the unopenable file keeps a meta of its own.
     expect(rows.map(row => row.querySelector(".home-row-meta")?.textContent ?? "")).toEqual([
-      "Folder", "", "", "Not a game",
+      "", "", "", "Not a game",
     ]);
     expect([...page.document.querySelectorAll("#home-files .home-group-title")]
       .map(title => title.textContent)).toEqual(["NES", "Atari 7800", "Not playable"]);
+    // The panel is tied to the selected folder: a slash in the gap at the row's
+    // centre, and the folder's contents counted beside its name.
+    const connector = page.document.querySelector("#home-connector");
+    expect(connector.hidden).toBe(false);
+    const rowBox = roots[0].getBoundingClientRect();
+    const connectorBox = connector.getBoundingClientRect();
+    expect(Math.abs((connectorBox.top + connectorBox.height / 2)
+      - (rowBox.top + rowBox.height / 2))).toBeLessThanOrEqual(2);
+    // The count sits under the folder's name, not across the panel.
+    expect(page.text("#home-count")).toBe("2 games");
+    const nameBox = page.document.querySelector("#home-breadcrumb").getBoundingClientRect();
+    const countBox = page.document.querySelector("#home-count").getBoundingClientRect();
+    expect(countBox.top).toBeGreaterThanOrEqual(nameBox.bottom - 1);
+    // The count starts on the name's own text baseline, not under its glyph.
+    const textLeft = element => {
+      const node = page.document.createTreeWalker(element, NodeFilter.SHOW_TEXT).nextNode();
+      const range = page.document.createRange();
+      range.selectNodeContents(node);
+      return range.getBoundingClientRect().left;
+    };
+    expect(Math.abs(textLeft(page.document.querySelector("#home-count"))
+      - textLeft(page.document.querySelector('#home-breadcrumb [aria-current="page"]'))))
+      .toBeLessThanOrEqual(1);
+
+    // The folder actions are section controls, never rows: they sit in the
+    // section head, outside the list they act on.
+    const addFolder = page.document.querySelector("#home-add-folder");
+    expect(page.document.querySelector("#home-roots").contains(addFolder)).toBe(false);
+    expect(addFolder.closest(".home-section-head")).toBeTruthy();
+    expect(addFolder.getAttribute("aria-label")).toBe("Add folder");
+
     expect(rows[3].getAttribute("aria-disabled")).toBe("true");
     for (const row of rows) {
       expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
@@ -161,7 +194,7 @@ export const OneRoot = {
     // A folder, a game and a file the page cannot open each carry their own
     // glyph at 16 px, so the kind is read before the name.
     expect(rows.map(row => row.querySelector(":scope > svg")?.dataset.glyph ?? "missing"))
-      .toEqual(["folder", "cartridge", "cartridge", "file"]);
+      .toEqual(["folder", "system-nes", "system-a78", "file"]);
     for (const row of [...rows, ...roots]) {
       const glyph = row.querySelector(":scope > svg");
       expect(glyph).toBeTruthy();
@@ -217,7 +250,7 @@ export const GroupedBySystem = {
     // The heading carries the system; only the folder and the unopenable files
     // keep a meta of their own.
     expect([...page.document.querySelectorAll("#home-files .home-row-meta")]
-      .map(meta => meta.textContent)).toEqual(["Folder", "Empty file", "Not a game"]);
+      .map(meta => meta.textContent)).toEqual(["Empty file", "Not a game"]);
 
     // ArrowDown crosses a group boundary; the roving tab stop follows. The last
     // NES row steps into the Atari group.
@@ -381,7 +414,7 @@ export const ControllerConnected = {
 
     const pad = makePad();
     installGamepad(page, [pad]);
-    await waitFor(() => page.text("#home-controller") === "Controller", {
+    await waitFor(() => page.text("#home-controller-text") === "Controller connected", {
       message: "the status strip to show the controller",
     });
 
@@ -472,21 +505,26 @@ export const KeyboardFocus = {
       // shipped rule; the automated gate proves the real Tab order.
       return;
     }
-    // Start from the file input, then follow the real Tab order into the home.
+    // Start from the file input, then follow the real Tab order into the home:
+    // the section actions first, then the folders, then the game list. Walk the
+    // order instead of counting Tabs, so adding a control cannot hide a
+    // regression in the list's own tab stop.
     page.document.querySelector("#file").focus();
-    await page.pressTab();
-    await waitFor(
-      () => page.document.querySelector("#home-roots").contains(page.document.activeElement),
-      { message: "Tab to reach the folders column" },
-    );
     await page.pressTab();
     await waitFor(
       () => page.document.activeElement === page.document.querySelector("#home-add-folder"),
       { message: "Tab to reach Add folder" },
     );
-    // Remove folder, then the system filter chips, then the game list; walk the
-    // real order instead of counting Tabs, so adding a control cannot hide a
-    // regression in the list's own tab stop.
+    await page.pressTab();
+    await waitFor(
+      () => page.document.activeElement === page.document.querySelector("#home-remove-folder"),
+      { message: "Tab to reach Remove folder" },
+    );
+    await page.pressTab();
+    await waitFor(
+      () => page.document.querySelector("#home-roots").contains(page.document.activeElement),
+      { message: "Tab to reach the folders column" },
+    );
     for (let step = 0; step < 8; step += 1) {
       if (page.document.querySelector("#home-files").contains(page.document.activeElement)) break;
       await page.pressTab();
@@ -668,5 +706,114 @@ export const SystemFilterHidden = {
     const page = await openHome(canvasElement, fixture);
     await waitRows(page, "#home-files .home-row", entries.length);
     expect(page.document.querySelector("#home-systems").hidden).toBe(true);
+    // One machine needs no group heading above its own games.
+    expect(page.document.querySelectorAll("#home-files .home-group-title")).toHaveLength(0);
+  },
+};
+
+// A real folder view: a large folder keeps its path and filter fixed and scrolls
+// inside the panel, so the page itself never grows with the list.
+export const LongFolder = {
+  tags: ["job:browse-and-open-a-game"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const entries = Array.from({ length: 30 }, (_, index) => ({
+      id: `g${index}`,
+      name: `Game ${String(index + 1).padStart(2, "0")}`,
+      kind: "file",
+      system: "nes",
+      supported: true,
+      reason: null,
+    }));
+    const fixture = createHomeFixture({
+      roots: [ROOT],
+      listings: { "r1:": listing({ root: ROOT, breadcrumb: [ROOT], entries }) },
+    });
+    const page = await openHome(canvasElement, fixture);
+    await waitRows(page, "#home-files .home-row", entries.length);
+
+    const list = page.document.querySelector("#home-files");
+    const panel = page.document.querySelector(".home-main");
+    const style = page.document.defaultView.getComputedStyle(list);
+    expect(style.overflowY).toBe("auto");
+    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+    expect(panel.getBoundingClientRect().height).toBeLessThanOrEqual(720);
+    // The folder path stays where it is while the list moves.
+    const path = page.document.querySelector("#home-breadcrumb").getBoundingClientRect().top;
+    list.scrollTop = 400;
+    expect(list.scrollTop).toBeGreaterThan(0);
+    expect(page.document.querySelector("#home-breadcrumb").getBoundingClientRect().top).toBe(path);
+  },
+};
+
+// The launcher's lead is an info card: one message and its one action, a tone
+// rather than a box, with the glyph switching to a warning when the message is
+// an error.
+export const NoticeCard = {
+  tags: ["job:open-and-play-a-game", "job:fix-a-failed-load"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const fixture = createHomeFixture({ roots: [], listings: {} });
+    const page = await openHome(canvasElement, fixture);
+    const card = page.document.querySelector(".launcher-lead.notice-card");
+    const status = page.document.querySelector("#status");
+    const action = page.document.querySelector('label[for="file"]');
+    const win = page.document.defaultView;
+    const style = element => win.getComputedStyle(element);
+
+    // Idle: no message, so the card is not a card — the action alone.
+    expect(status.textContent).toBe("");
+    expect(style(card).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(card.contains(action)).toBe(true);
+    expect(status.getAttribute("role")).toBe("status");
+    expect(status.getAttribute("aria-live")).toBe("polite");
+
+    // A message turns the same element into the info card.
+    status.textContent = "Loading game...";
+    expect(style(card).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+    const info = card.querySelector(".notice-glyph-info");
+    const alert = card.querySelector(".notice-glyph-alert");
+    expect(style(info).display).not.toBe("none");
+    expect(style(alert).display).toBe("none");
+
+    // An error turns it into a warning: the glyph swaps and the sentence takes
+    // the danger colour.
+    status.classList.add("error");
+    expect(style(info).display).toBe("none");
+    expect(style(alert).display).not.toBe("none");
+    expect(style(status).color).toBe("rgb(255, 143, 133)");
+  },
+};
+
+
+// The controls sheet: `?` or the strip's actions open one modal card with the
+// controller state and the keys; Escape closes it and focus returns.
+export const ShortcutsSheet = {
+  tags: ["job:use-a-controller-in-the-home", "job:browse-and-open-a-game"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const fixture = createHomeFixture({ roots: [ROOT], listings: { "r1:": ROOT_LISTING } });
+    const page = await openHome(canvasElement, fixture);
+    await waitRows(page, "#home-files .home-row", 4);
+    const win = page.document.defaultView;
+    const press = key => page.document.dispatchEvent(
+      new win.KeyboardEvent("keydown", { key, bubbles: true }),
+    );
+
+    const sheet = page.document.querySelector("#shortcuts");
+    expect(sheet.hidden).toBe(true);
+    page.document.querySelector("#home-files .home-row").focus();
+    press("?");
+    await waitFor(() => sheet.hidden === false, { message: "? to open the controls sheet" });
+    expect(page.document.activeElement).toBe(page.document.querySelector("#shortcuts-close"));
+    expect(page.text("#shortcuts-title")).toBe("Shortcuts");
+    expect(page.text("#shortcuts-controller"))
+      .toBe("No controller connected. Plug one in and it is picked up.");
+    expect([...page.document.querySelectorAll(".shortcuts-row kbd")].length).toBeGreaterThan(6);
+
+    press("Escape");
+    await waitFor(() => sheet.hidden === true, { message: "Escape to close the sheet" });
+    expect(page.document.activeElement).toBe(page.document.querySelector("#home-files .home-row"));
+
   },
 };

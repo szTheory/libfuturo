@@ -69,6 +69,9 @@ const expectFits = page => {
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
   const viewport = page.document.documentElement.clientWidth;
   for (const element of page.visibleElements("button, select, label[for='file']")) {
+    // The menu's tile row scrolls sideways on purpose; its own container owns
+    // that overflow, so the page itself still never scrolls.
+    if (element.closest(".menu-tiles")) continue;
     const rect = element.getBoundingClientRect();
     expect(rect.left).toBeGreaterThanOrEqual(-0.5);
     expect(rect.right).toBeLessThanOrEqual(viewport + 0.5);
@@ -105,7 +108,8 @@ export const Rail = {
     for (const page of [phone, laptop]) {
       expect(page.box(".rail").height).toBe(40);
       expect(page.text("#game-label")).toBe("Atari 7800");
-      expect(page.text("#rail-meta")).toBe("NTSC · SaveKey off · No controller");
+      expect([...page.document.querySelectorAll("#rail-meta span")].map(span => span.textContent))
+        .toEqual(["NTSC", "SaveKey off", "No controller"]);
       expect(page.document.querySelector("#file").accept).toBe(".nes,.a78,.bin");
       expectNoPageScroll(page);
       expectFits(page);
@@ -124,7 +128,7 @@ export const GameSettings = {
       await page.selectFile("settings.a78", makeCartridge({ system: "a78", salt: salt++ }));
       await page.waitForPlaying();
       await openMenu(page);
-      page.document.querySelector("#menu-settings").open = true;
+      page.document.querySelector("#menu-settings").click();
     }
 
     for (const page of [phone, laptop]) {
@@ -161,7 +165,7 @@ export const Status = {
 
     for (const page of [phone, laptop]) {
       expect(page.text("#status"))
-        .toBe("No game loaded. Choose a .nes, .a78 or .bin file to play.");
+        .toBe("");
       expect(page.visible("#high-score")).toBe(false);
     }
 

@@ -23,7 +23,11 @@
         "Restore state",
         "Full screen"
       ],
-      "avoid": ["Submit", "OK", "Click here"]
+      "avoid": [
+        "Submit",
+        "OK",
+        "Click here"
+      ]
     },
     {
       "element": "error",
@@ -38,7 +42,11 @@
         "Save states aren't available for this game.",
         "The player could not start. Reload the page."
       ],
-      "avoid": ["Something went wrong", "Oops", "Invalid input"]
+      "avoid": [
+        "Something went wrong",
+        "Oops",
+        "Invalid input"
+      ]
     },
     {
       "element": "success",
@@ -50,7 +58,11 @@
         "State deleted.",
         "Stored save deleted. Saving is off for this game."
       ],
-      "avoid": ["Success!", "Done!", "Great job"]
+      "avoid": [
+        "Success!",
+        "Done!",
+        "Great job"
+      ]
     },
     {
       "element": "empty",
@@ -62,10 +74,12 @@
         "No recent games yet. Games you open show up here.",
         "No games yet. Add a folder to see its games here.",
         "No games in this folder.",
-        "Choose a game.",
-        "No game loaded. Choose a .nes, .a78 or .bin file to play."
+        "Choose a game."
       ],
-      "avoid": ["Nothing here", "No data"]
+      "avoid": [
+        "Nothing here",
+        "No data"
+      ]
     },
     {
       "element": "confirm",
@@ -74,7 +88,10 @@
         "Delete the stored save for this Atari 7800 game? This cannot be undone. Delete / Cancel",
         "Restore the save from <time>? Your current save is backed up first. Restore / Cancel"
       ],
-      "avoid": ["Are you sure?", "Yes/No"]
+      "avoid": [
+        "Are you sure?",
+        "Yes/No"
+      ]
     }
   ],
   "avoid": [

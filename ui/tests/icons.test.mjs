@@ -33,7 +33,9 @@ test("every control names a glyph the icon set carries", () => {
 });
 
 test("every glyph a runtime row asks for exists", () => {
-  assert.ok(askedAtRuntime.length >= 4, "page.mjs and home.mjs should build rows with glyphs");
+  // Rows mostly ask through a mapping (entryGlyphName / systemGlyphName), which
+  // the two tests below cover directly; this catches a literal that was renamed.
+  assert.ok(askedAtRuntime.length >= 1, "page.mjs and home.mjs should build rows with glyphs");
   for (const name of askedAtRuntime) {
     assert.ok(iconNames.includes(name), `a runtime row asks for "${name}", which has no glyph`);
   }
@@ -46,6 +48,8 @@ test("a row's glyph follows what the entry is", () => {
     entryGlyphName({ kind: "file", supported: false }),
   ];
   assert.deepEqual(mapped, ["folder", "cartridge", "file"]);
+  assert.equal(entryGlyphName({ kind: "file", supported: true, system: "nes" }), "system-nes");
+  assert.equal(entryGlyphName({ kind: "file", supported: true, system: "a78" }), "system-a78");
   for (const name of mapped) {
     assert.ok(iconNames.includes(name), `a row maps to "${name}", which has no glyph`);
   }
