@@ -24,6 +24,8 @@ const GLYPHS = Object.freeze({
   play: '<path d="M8 5.5v13l10-6.5Z"/>',
   reset: '<path d="M9 14 4 9l5-5M4 9h9a6 6 0 0 1 0 12h-4"/>',
   sliders: '<path d="M3.5 8h3M11.5 8h9M3.5 16h9M17.5 16h3"/><circle cx="9" cy="8" r="2.5"/><circle cx="15" cy="16" r="2.5"/>',
+  gamepad: '<path d="M7 9h10a4 4 0 0 1 4 4v.5a2.5 2.5 0 0 1-4.5 1.6L15 13H9l-1.5 2.1A2.5 2.5 0 0 1 3 13.5V13a4 4 0 0 1 4-4ZM7 11v2M6 12h2M16 11.5h.01"/>',
+  "gamepad-off": '<path d="M7 9h10a4 4 0 0 1 4 4v.5a2.5 2.5 0 0 1-4.5 1.6L15 13H9l-1.5 2.1A2.5 2.5 0 0 1 3 13.5V13a4 4 0 0 1 4-4ZM4 4l16 16"/>',
   "arrow-left": '<path d="M10 5 3 12l7 7M3 12h18"/>',
   alert: '<path d="M12 4.5 21 20H3ZM12 10v4.5M12 17.5h.01"/>',
   info: '<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 11v5M12 8h.01"/>',

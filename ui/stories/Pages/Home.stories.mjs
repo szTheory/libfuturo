@@ -117,9 +117,9 @@ export const NoFolders = {
     expect(page.visible("#home-add-folder-empty")).toBe(true);
     expect(page.visible("#home-add-folder")).toBe(false);
     expect(page.visible("#home-remove-folder")).toBe(false);
-    expect(page.text("#home-controller")).toBe("No controller");
-    expect(page.text("#home-controller")).toBe("No controller");
-    expect(page.visible("#shortcuts-open")).toBe(true);
+    expect(page.text("#home-controller-text")).toBe("No controller");
+    expect(page.document.querySelector("#home-controller").dataset.connected).toBe("false");
+    expect(page.document.querySelector(".controller-off svg")?.dataset.glyph).toBe("gamepad-off");
     expect(amberPrimaries(page)).toHaveLength(1);
     expect(page.document.body.textContent).not.toContain(HOME_PATH);
   },
@@ -400,7 +400,7 @@ export const ControllerConnected = {
 
     const pad = makePad();
     installGamepad(page, [pad]);
-    await waitFor(() => page.text("#home-controller") === "Controller connected", {
+    await waitFor(() => page.text("#home-controller-text") === "Controller connected", {
       message: "the status strip to show the controller",
     });
 

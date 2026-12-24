@@ -170,7 +170,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     fileLabel: find('label[for="file"]'),
     fileInput: find("#file"),
     controller: find("#home-controller"),
-    shortcutsOpen: find("#shortcuts-open"),
+    controllerText: find("#home-controller-text"),
     shortcuts: find("#shortcuts"),
     shortcutsClose: find("#shortcuts-close"),
     shortcutsController: find("#shortcuts-controller"),
@@ -874,6 +874,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
 
   function shortcutsOpen() {
     if (!els.shortcuts || !els.shortcuts.hidden) return;
+    if (doc.body.dataset.mode !== "launcher") return;
     shortcutsReturn = doc.activeElement;
     els.shortcuts.hidden = false;
     els.shortcutsClose?.focus();
@@ -885,7 +886,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     const back = shortcutsReturn;
     shortcutsReturn = null;
     if (back && typeof back.focus === "function") back.focus();
-    else els.shortcutsOpen?.focus();
+    else canvas?.focus?.();
   }
 
   function onKeyDown(event) {
@@ -1005,7 +1006,10 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
 
   function setControllerConnected(connected) {
     controllerConnected = Boolean(connected);
-    els.controller.textContent = controllerConnected ? "Controller connected" : "No controller";
+    els.controller.dataset.connected = String(controllerConnected);
+    if (els.controllerText) {
+      els.controllerText.textContent = controllerConnected ? "Controller connected" : "No controller";
+    }
     if (els.shortcutsController) {
       els.shortcutsController.textContent = controllerConnected
         ? "Controller connected."
@@ -1018,7 +1022,7 @@ export function createHome({ onOpenFile = null, icon = null, systems = [] } = {}
     started = true;
     doc.addEventListener("keydown", onKeyDown);
     win.addEventListener("resize", updateConnector);
-    els.shortcutsOpen?.addEventListener("click", shortcutsOpen);
+    win.addEventListener("lf:shortcuts", shortcutsOpen);
     els.shortcutsClose?.addEventListener("click", shortcutsClose);
     els.shortcuts?.querySelector("[data-shortcuts-dismiss]")
       ?.addEventListener("click", shortcutsClose);

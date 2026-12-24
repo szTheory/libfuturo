@@ -154,14 +154,14 @@ export const StatusStrip = {
     const { page } = await openHome(canvasElement);
     // With no controller the strip says so and offers the way to see the keys;
     // the system is the group heading, so it is not repeated here.
-    expect(page.text("#home-controller")).toBe("No controller");
-    expect(page.visible("#shortcuts-open")).toBe(true);
-    expect(page.visible("#shortcuts-open")).toBe(true);
+    expect(page.text("#home-controller-text")).toBe("No controller");
+    expect(page.document.querySelector("#home-controller").dataset.connected).toBe("false");
+    expect(page.document.querySelector(".controller-off svg")?.dataset.glyph).toBe("gamepad-off");
 
     page.document.querySelector('#home-files [data-entry-id="g1"]').focus();
     page.isolate(".home-status");
     expect(page.visible(".home-status")).toBe(true);
-    expect(page.text("#home-controller")).toBe("No controller");
+    expect(page.text("#home-controller-text")).toBe("No controller");
     expect(page.box(".home-status").height).toBeGreaterThanOrEqual(16);
   },
 };

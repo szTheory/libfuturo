@@ -101,8 +101,11 @@
       </div>
 
       <div class="home-status" role="group" aria-label="Input status">
-        <span id="home-controller">No controller</span>
-        <button id="shortcuts-open" type="button" class="button compact" aria-haspopup="dialog" aria-controls="shortcuts">Shortcuts</button>
+        <span id="home-controller" class="home-controller" data-connected="false">
+          <span class="controller-icon controller-on" data-icon="gamepad" aria-hidden="true"></span>
+          <span class="controller-icon controller-off" data-icon="gamepad-off" aria-hidden="true"></span>
+          <span id="home-controller-text">No controller</span>
+        </span>
       </div>
     </section>
 

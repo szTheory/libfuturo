@@ -1356,6 +1356,17 @@ const hostCommands = {
   reset: () => { resetGame(); return { ok: true }; },
   pause: () => { player?.pause(); return { ok: true }; },
   resume: () => { player?.resume(); return { ok: true }; },
+  shortcuts: () => {
+    // In a game the menu's own Shortcuts view is the right place; in the
+    // launcher the sheet opens directly.
+    if (isLoaded()) {
+      openMenu();
+      showMenuView("controls");
+    } else {
+      window.dispatchEvent(new CustomEvent("lf:shortcuts"));
+    }
+    return { ok: true };
+  },
   "open-menu": () => { openMenu(); return { ok: true }; },
   "close-menu": () => { closeMenu(); return { ok: true }; },
 };

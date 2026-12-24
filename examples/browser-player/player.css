@@ -229,8 +229,12 @@ kbd {
   text-align: center;
 }
 /* The input strip: the controller state, then the ways to learn the keys. */
-.home-status .button { color: var(--muted); }
-.home-status .button:hover { color: var(--ink); }
+.home-controller { display: inline-flex; align-items: center; gap: 6px; }
+.controller-icon { display: none; }
+.controller-icon > svg { display: block; width: 16px; height: 16px; }
+.home-controller[data-connected="false"] .controller-off { display: block; }
+.home-controller[data-connected="true"] .controller-on { display: block; }
+.home-controller[data-connected="true"] { color: var(--ink); }
 
 /* --- Home ------------------------------------------------------------- */
 
