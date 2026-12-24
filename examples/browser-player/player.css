@@ -175,6 +175,17 @@ body[data-mode="launcher"] #status.error { color: var(--danger); }
   min-width: 0;
 }
 .home-section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* A section heading and its actions share one line: the actions are controls,
+   not rows, so they never read as another entry in the list below. */
+.home-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: var(--control);
+}
+.home-head-actions { display: flex; align-items: center; gap: 2px; }
+.home-head-actions .button[hidden] { display: none; }
 .home-heading {
   margin: 0;
   font-size: 11px;
@@ -214,6 +225,39 @@ body[data-mode="launcher"] #status.error { color: var(--danger); }
   padding: 0;
   list-style: none;
 }
+/* The games panel is a folder view: the path and the system filter stay put
+   and the list scrolls inside, so a folder of forty games never stretches the
+   page. The rail's folder list is capped the same way. Below 700 px the page
+   scrolls normally instead of nesting a scroll inside a phone viewport. */
+.home-files,
+#home-roots {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.home-files::-webkit-scrollbar,
+#home-roots::-webkit-scrollbar { width: 8px; }
+.home-files::-webkit-scrollbar-thumb,
+#home-roots::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background: var(--line-strong);
+}
+.home-files::-webkit-scrollbar-track,
+#home-roots::-webkit-scrollbar-track { background: transparent; }
+@media (min-width: 700px) {
+  .home-main { max-height: min(64vh, 720px); }
+  .home-files {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  #home-roots {
+    max-height: 40vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 /* A row is a 40 px target. Selection is a filled row, hover a lighter one:
    no outline, no divider between rows. */
 .home-row {
@@ -249,10 +293,7 @@ body[data-mode="launcher"] #status.error { color: var(--danger); }
 }
 .home-row-meta { flex: none; font-size: 11px; line-height: 16px; color: var(--muted); }
 .home-row.unsupported .home-row-meta { color: var(--faint); }
-.home-rail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-#home-add-folder,
 #home-add-folder-empty { background: var(--hover); }
-#home-add-folder:hover,
 #home-add-folder-empty:hover { background: var(--surface-hover); }
 #home-remove-folder { color: var(--muted); font-weight: 500; }
 #home-remove-folder:hover { color: var(--ink); background: var(--surface-hover); }
@@ -345,7 +386,22 @@ body[data-mode="launcher"] #status.error { color: var(--danger); }
   padding: 0;
   list-style: none;
 }
-.recents-item { width: 100%; height: var(--row); justify-content: flex-start; text-align: left; }
+/* Recents are rows like the folders and games: full width, one left edge, and
+   one line each. The selector beats .button's own centring by coming later and
+   by naming both classes. */
+.button.recents-item {
+  width: 100%;
+  height: var(--row);
+  padding: 0 10px;
+  justify-content: flex-start;
+  text-align: left;
+}
+.recents-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .recents-note {
   max-width: 42ch;
   font-size: 12px;

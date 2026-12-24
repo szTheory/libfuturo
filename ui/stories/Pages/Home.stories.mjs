@@ -154,6 +154,13 @@ export const OneRoot = {
     ]);
     expect([...page.document.querySelectorAll("#home-files .home-group-title")]
       .map(title => title.textContent)).toEqual(["NES", "Atari 7800", "Not playable"]);
+    // The folder actions are section controls, never rows: they sit in the
+    // section head, outside the list they act on.
+    const addFolder = page.document.querySelector("#home-add-folder");
+    expect(page.document.querySelector("#home-roots").contains(addFolder)).toBe(false);
+    expect(addFolder.closest(".home-section-head")).toBeTruthy();
+    expect(addFolder.getAttribute("aria-label")).toBe("Add folder");
+
     expect(rows[3].getAttribute("aria-disabled")).toBe("true");
     for (const row of rows) {
       expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
@@ -472,21 +479,26 @@ export const KeyboardFocus = {
       // shipped rule; the automated gate proves the real Tab order.
       return;
     }
-    // Start from the file input, then follow the real Tab order into the home.
+    // Start from the file input, then follow the real Tab order into the home:
+    // the section actions first, then the folders, then the game list. Walk the
+    // order instead of counting Tabs, so adding a control cannot hide a
+    // regression in the list's own tab stop.
     page.document.querySelector("#file").focus();
-    await page.pressTab();
-    await waitFor(
-      () => page.document.querySelector("#home-roots").contains(page.document.activeElement),
-      { message: "Tab to reach the folders column" },
-    );
     await page.pressTab();
     await waitFor(
       () => page.document.activeElement === page.document.querySelector("#home-add-folder"),
       { message: "Tab to reach Add folder" },
     );
-    // Remove folder, then the system filter chips, then the game list; walk the
-    // real order instead of counting Tabs, so adding a control cannot hide a
-    // regression in the list's own tab stop.
+    await page.pressTab();
+    await waitFor(
+      () => page.document.activeElement === page.document.querySelector("#home-remove-folder"),
+      { message: "Tab to reach Remove folder" },
+    );
+    await page.pressTab();
+    await waitFor(
+      () => page.document.querySelector("#home-roots").contains(page.document.activeElement),
+      { message: "Tab to reach the folders column" },
+    );
     for (let step = 0; step < 8; step += 1) {
       if (page.document.querySelector("#home-files").contains(page.document.activeElement)) break;
       await page.pressTab();
@@ -668,5 +680,40 @@ export const SystemFilterHidden = {
     const page = await openHome(canvasElement, fixture);
     await waitRows(page, "#home-files .home-row", entries.length);
     expect(page.document.querySelector("#home-systems").hidden).toBe(true);
+  },
+};
+
+// A real folder view: a large folder keeps its path and filter fixed and scrolls
+// inside the panel, so the page itself never grows with the list.
+export const LongFolder = {
+  tags: ["job:browse-and-open-a-game"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const entries = Array.from({ length: 30 }, (_, index) => ({
+      id: `g${index}`,
+      name: `Game ${String(index + 1).padStart(2, "0")}`,
+      kind: "file",
+      system: "nes",
+      supported: true,
+      reason: null,
+    }));
+    const fixture = createHomeFixture({
+      roots: [ROOT],
+      listings: { "r1:": listing({ root: ROOT, breadcrumb: [ROOT], entries }) },
+    });
+    const page = await openHome(canvasElement, fixture);
+    await waitRows(page, "#home-files .home-row", entries.length);
+
+    const list = page.document.querySelector("#home-files");
+    const panel = page.document.querySelector(".home-main");
+    const style = page.document.defaultView.getComputedStyle(list);
+    expect(style.overflowY).toBe("auto");
+    expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+    expect(panel.getBoundingClientRect().height).toBeLessThanOrEqual(720);
+    // The folder path stays where it is while the list moves.
+    const path = page.document.querySelector("#home-breadcrumb").getBoundingClientRect().top;
+    list.scrollTop = 400;
+    expect(list.scrollTop).toBeGreaterThan(0);
+    expect(page.document.querySelector("#home-breadcrumb").getBoundingClientRect().top).toBe(path);
   },
 };

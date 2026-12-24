@@ -367,9 +367,12 @@ function renderRecents() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "button compact recents-item";
-    button.textContent = recentName(item);
+    const name = document.createElement("span");
+    name.className = "recents-name";
+    name.textContent = recentName(item);
     const play = glyph("play");
-    if (play) button.prepend(play);
+    if (play) button.append(play);
+    button.append(name);
     if (item.id) {
       button.setAttribute("aria-label", `Play ${recentName(item)}`);
       button.addEventListener("click", () => {

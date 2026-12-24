@@ -47,17 +47,19 @@
       <div class="home">
         <aside class="home-rail" aria-label="Folders and recent games">
           <section class="home-section" aria-labelledby="home-folders-title">
-            <h2 id="home-folders-title" class="home-heading">Folders</h2>
+            <div class="home-section-head">
+              <h2 id="home-folders-title" class="home-heading">Folders</h2>
+              <div class="home-head-actions">
+                <button id="home-add-folder" type="button" class="button icon" aria-label="Add folder" title="Add folder" data-icon="folder-plus" hidden></button>
+                <button id="home-remove-folder" type="button" class="button icon" aria-label="Remove folder" title="Remove folder" data-icon="folder-minus" hidden></button>
+              </div>
+            </div>
             <ul id="home-roots" class="home-list"></ul>
             <div id="home-roots-empty" class="home-empty-block">
               <p class="home-empty-title">No folders yet</p>
               <p class="home-empty-note">Add a folder to browse your games.</p>
             </div>
             <p id="home-roots-note" class="home-note" hidden></p>
-            <div class="home-rail-actions">
-              <button id="home-add-folder" type="button" class="button" data-icon="folder-plus">Add folder</button>
-              <button id="home-remove-folder" type="button" class="button" data-icon="folder-minus" hidden>Remove folder</button>
-            </div>
           </section>
 
           <section class="home-section" aria-labelledby="recents-title">
