@@ -40,6 +40,11 @@ const rootName = value =>
 const entryName = value =>
   (typeof value?.name === "string" && value.name ? value.name : "Untitled");
 
+// A folder, a playable game and a file the page cannot open each read at a
+// glance from their glyph; the meta line still carries the name or the reason.
+export const entryGlyphName = entry =>
+  (entry?.kind === "folder" ? "folder" : entry?.supported ? "cartridge" : "file");
+
 // Only the fields the page is allowed to see survive, rebuilt field by field.
 // A path, a handle or any other field a bridge might leak is dropped here.
 function sanitizeRoots(payload) {
@@ -122,10 +127,13 @@ function reasonCopy(reason) {
  * Mount the home surface. `onOpenFile(file)` hands a browser-fallback file to
  * the page's own load path. The module owns only names, ids and enums.
  */
-export function createHome({ onOpenFile = null } = {}) {
+export function createHome({ onOpenFile = null, icon = null } = {}) {
   const doc = document;
   const win = doc.defaultView;
   const find = selector => doc.querySelector(selector);
+  // A folder row and a game row differ at a glance; the glyph is decoration and
+  // the row's own name and meta keep the meaning.
+  const glyph = name => (typeof icon === "function" ? icon(name, doc) : null);
   const els = {
     roots: find("#home-roots"),
     rootsEmpty: find("#home-roots-empty"),
@@ -206,7 +214,7 @@ export function createHome({ onOpenFile = null } = {}) {
       const meta = doc.createElement("span");
       meta.className = "home-row-meta";
       meta.textContent = "Folder";
-      button.append(name, meta);
+      button.append(...[glyph("folder"), name, meta].filter(Boolean));
       button.addEventListener("click", () => { void selectRoot(root.id); });
       item.append(button);
       els.roots.append(item);
@@ -265,7 +273,7 @@ export function createHome({ onOpenFile = null } = {}) {
       if (entry.kind === "folder") meta.textContent = "Folder";
       else if (entry.supported) meta.textContent = SYSTEM_COPY[entry.system] ?? "Game";
       else meta.textContent = ENTRY_REASON_COPY[entry.reason] ?? "Not a game";
-      button.append(name, meta);
+      button.append(...[glyph(entryGlyphName(entry)), name, meta].filter(Boolean));
       button.addEventListener("click", () => { void activate(entry); });
       item.append(button);
       els.files.append(item);
@@ -294,7 +302,6 @@ export function createHome({ onOpenFile = null } = {}) {
     }
     els.play.hidden = !selected;
     els.play.classList.toggle("primary", Boolean(selected));
-    els.play.textContent = "Play";
     els.play.setAttribute("aria-label", selected ? `Play ${selected.name}` : "Play");
     els.fileLabel.classList.toggle("primary", !selected);
     if (selected) {

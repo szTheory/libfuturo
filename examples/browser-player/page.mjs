@@ -4,7 +4,7 @@
 // file's name or path. boot.mjs imports this module and calls start() with the
 // player module, the save-size check and the manifest names, so nothing is
 // imported statically.
-export function start({ createPlayer, createRecents, createStateStore, createHome, stateRules, importSizeMatches, files }) {
+export function start({ createPlayer, createRecents, createStateStore, createHome, stateRules, importSizeMatches, files, icons = null }) {
 const find = selector => document.querySelector(selector);
 const input = find("#file");
 const status = find("#status");
@@ -32,6 +32,12 @@ const exportButton = find("#export");
 const importButton = find("#import");
 const deleteButton = find("#delete-save");
 const canvas = find("#screen");
+
+// Icons arrive as a module like everything else. The controls name their glyph
+// in markup and get it before the home renders; rows built at runtime ask for
+// one directly. Without the module the page still works, text only.
+const glyph = name => (typeof icons?.icon === "function" ? icons.icon(name, document) : null);
+if (typeof icons?.applyIcons === "function") icons.applyIcons(document);
 
 // The page moves focus to the picture after most actions, so :focus-visible
 // would leave a ring around the game while it plays. The ring is drawn only
@@ -178,7 +184,7 @@ let stateListOpen = false;
 // single file picker. It owns only names, opaque ids and enums; the page never
 // receives a path.
 const home = typeof createHome === "function"
-  ? createHome({ onOpenFile: file => { void openChosenFile(file); } })
+  ? createHome({ onOpenFile: file => { void openChosenFile(file); }, icon: icons?.icon ?? null })
   : null;
 
 const isLoaded = () => latest.state === "playing" || latest.state === "paused"
@@ -346,6 +352,8 @@ function renderRecents() {
     button.type = "button";
     button.className = "button compact recents-item";
     button.textContent = recentName(item);
+    const play = glyph("play");
+    if (play) button.prepend(play);
     if (item.id) {
       button.setAttribute("aria-label", `Play ${recentName(item)}`);
       button.addEventListener("click", () => {
@@ -495,6 +503,8 @@ function renderStateList() {
     restore.className = "button state-restore";
     restore.dataset.slot = record.slot;
     restore.textContent = `Restore state from ${stateTime(record)}`;
+    const bookmark = glyph("bookmark");
+    if (bookmark) restore.prepend(bookmark);
     if (compatibility.ok) {
       restore.addEventListener("click", () => { void restoreStateNow(record, restore); });
     } else {
@@ -507,6 +517,8 @@ function renderStateList() {
     remove.type = "button";
     remove.className = "button compact state-delete";
     remove.textContent = "Delete";
+    const bin = glyph("trash");
+    if (bin) remove.prepend(bin);
     remove.setAttribute("aria-label", `Delete state from ${stateTime(record)}`);
     remove.addEventListener("click", () => { void deleteStateNow(record); });
     item.append(restore, remove);

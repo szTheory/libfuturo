@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FuturoPlayer primitives</title>
   <!-- The shipped stylesheet, linked unchanged. Every primitive below is the
-       page's own markup; the only additions on this page are section headings
-       and a small layout style block. tests/specimen.test.mjs fails when a
-       fragment drifts from examples/browser-player/index.html. -->
+       page's own markup; the only additions on this page are section headings,
+       a small layout style block and the glyph insert that the real page runs
+       at start-up. tests/specimen.test.mjs fails when a fragment drifts from
+       examples/browser-player/index.html. -->
   <link rel="stylesheet" href="player.css">
   <style>
     .specimen { display: grid; width: 100%; max-width: 980px; padding: 20px 0 40px; }
@@ -53,7 +54,7 @@
       <h2>Primary action</h2>
       <p class="specimen-note">The file input and its label; the input is visually hidden.</p>
       <input id="file" type="file" accept=".nes,.a78,.bin">
-      <label for="file" class="button primary">Choose game file</label>
+      <label for="file" class="button primary" data-icon="cartridge">Choose game file</label>
     </section>
 
     <section class="specimen-group" id="primitive-icon-control" data-primitive="icon-control">
@@ -75,7 +76,7 @@
       <p class="specimen-note">One sentence, then the Save options disclosure.</p>
       <div class="save-line">
         <p id="save" role="status" aria-live="polite"></p>
-        <button id="save-options" type="button" class="button compact" aria-expanded="false" aria-controls="save-panel">Save options</button>
+        <button id="save-options" type="button" class="button compact" aria-expanded="false" aria-controls="save-panel" data-icon="chevron-down">Save options</button>
       </div>
     </section>
 
@@ -84,10 +85,10 @@
       <p class="specimen-note">The row behind the disclosure: three actions, then earlier copies.</p>
       <div id="save-panel" class="panel" hidden>
         <div class="toolbar savebar">
-          <button id="export" type="button" class="button" disabled>Export save</button>
-          <button id="import" type="button" class="button" disabled>Import .sav</button>
+          <button id="export" type="button" class="button" data-icon="download" disabled>Export save</button>
+          <button id="import" type="button" class="button" data-icon="upload" disabled>Import .sav</button>
           <input id="import-file" type="file" accept=".sav" hidden>
-          <button id="delete-save" type="button" class="button" disabled>Delete stored save</button>
+          <button id="delete-save" type="button" class="button" data-icon="trash" disabled>Delete stored save</button>
         </div>
         <div id="history" hidden></div>
       </div>
@@ -102,7 +103,7 @@
     <section class="specimen-group" id="primitive-menu-row" data-primitive="menu-row">
       <h2>Menu row</h2>
       <p class="specimen-note">One row of the in-game menu sheet; Resume is the only amber row.</p>
-      <button id="menu-resume" type="button" class="button menu-row primary">Resume</button>
+      <button id="menu-resume" type="button" class="button menu-row primary" data-icon="play">Resume</button>
     </section>
 
     <section class="specimen-group" id="primitive-select-with-hint" data-primitive="select-with-hint">
@@ -133,5 +134,11 @@
       </div>
     </section>
   </main>
+  <!-- The real page inserts each control's glyph at start-up. The specimen has
+       no boot.mjs, so it runs the same insert itself. -->
+  <script type="module">
+    import { applyIcons } from "./icons.mjs";
+    applyIcons(document);
+  </script>
 </body>
 </html>

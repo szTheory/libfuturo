@@ -28,7 +28,7 @@
       <button id="mute" type="button" class="button icon" aria-label="Mute" aria-pressed="false" disabled>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h3l5-4v14l-5-4H4z"/><path class="sound-waves" d="M16 8.5a5 5 0 010 7"/><path class="mute-slash" d="M15 9l6 6M21 9l-6 6"/></svg>
       </button>
-      <button id="open" type="button" class="button compact">Open…</button>
+      <button id="open" type="button" class="button compact" data-icon="cartridge">Open…</button>
     </div>
   </header>
 
@@ -39,7 +39,7 @@
         <div class="launcher-lead">
           <p id="status" role="status" aria-live="polite">No game loaded. Choose a .nes, .a78 or .bin file to play.</p>
           <div class="launcher-open">
-            <label for="file" class="button primary">Choose game file</label>
+            <label for="file" class="button primary" data-icon="cartridge">Choose game file</label>
           </div>
         </div>
       </div>
@@ -55,8 +55,8 @@
             </div>
             <p id="home-roots-note" class="home-note" hidden></p>
             <div class="home-rail-actions">
-              <button id="home-add-folder" type="button" class="button">Add folder</button>
-              <button id="home-remove-folder" type="button" class="button" hidden>Remove folder</button>
+              <button id="home-add-folder" type="button" class="button" data-icon="folder-plus">Add folder</button>
+              <button id="home-remove-folder" type="button" class="button" data-icon="folder-minus" hidden>Remove folder</button>
             </div>
           </section>
 
@@ -80,11 +80,11 @@
           <div id="home-empty" class="home-empty-state">
             <p id="home-empty-title"></p>
             <p id="home-empty-note"></p>
-            <button id="home-add-folder-empty" type="button" class="button">Add folder</button>
+            <button id="home-add-folder-empty" type="button" class="button" data-icon="folder-plus">Add folder</button>
           </div>
           <p id="home-note" class="home-note" role="status" aria-live="polite" hidden></p>
           <div class="home-main-actions">
-            <button id="home-play" type="button" class="button primary" hidden>Play</button>
+            <button id="home-play" type="button" class="button primary" data-icon="play" hidden>Play</button>
           </div>
         </section>
       </div>
@@ -102,27 +102,27 @@
 
     <div id="refusal" class="refusal" hidden>
       <p id="refusal-text" class="refusal-text" aria-hidden="true"></p>
-      <button id="refusal-choose" type="button" class="button primary">Choose another game file</button>
+      <button id="refusal-choose" type="button" class="button primary" data-icon="cartridge">Choose another game file</button>
     </div>
   </main>
 
   <footer class="deck" hidden>
     <div class="save-line">
       <p id="save" role="status" aria-live="polite"></p>
-      <button id="save-options" type="button" class="button compact" aria-expanded="false" aria-controls="save-panel">Save options</button>
+      <button id="save-options" type="button" class="button compact" aria-expanded="false" aria-controls="save-panel" data-icon="chevron-down">Save options</button>
     </div>
     <p id="high-score" class="meta" hidden></p>
     <div id="audio-notice" class="notice" hidden>
       <span class="notice-text">Playing without sound.</span>
-      <button id="sound" type="button" class="button primary">Turn on sound</button>
+      <button id="sound" type="button" class="button primary" data-icon="volume">Turn on sound</button>
     </div>
     <p id="help-line" class="help-line">P pause · M mute · Esc menu</p>
     <div id="save-panel" class="panel" hidden>
       <div class="toolbar savebar">
-        <button id="export" type="button" class="button" disabled>Export save</button>
-        <button id="import" type="button" class="button" disabled>Import .sav</button>
+        <button id="export" type="button" class="button" data-icon="download" disabled>Export save</button>
+        <button id="import" type="button" class="button" data-icon="upload" disabled>Import .sav</button>
         <input id="import-file" type="file" accept=".sav" hidden>
-        <button id="delete-save" type="button" class="button" disabled>Delete stored save</button>
+        <button id="delete-save" type="button" class="button" data-icon="trash" disabled>Delete stored save</button>
       </div>
       <div id="history" hidden></div>
     </div>
@@ -134,18 +134,18 @@
     <div class="menu-scrim" data-menu-dismiss></div>
     <div class="menu-sheet" role="dialog" aria-modal="true" aria-labelledby="menu-title">
       <h2 id="menu-title" class="sr-only">Game menu</h2>
-      <button id="menu-resume" type="button" class="button menu-row primary">Resume</button>
-      <button id="menu-save-state" type="button" class="button menu-row">Save state</button>
-      <button id="menu-restore-state" type="button" class="button menu-row" aria-expanded="false" aria-controls="state-list">Restore state</button>
+      <button id="menu-resume" type="button" class="button menu-row primary" data-icon="play">Resume</button>
+      <button id="menu-save-state" type="button" class="button menu-row" data-icon="bookmark-plus">Save state</button>
+      <button id="menu-restore-state" type="button" class="button menu-row" aria-expanded="false" aria-controls="state-list" data-icon="bookmark">Restore state</button>
       <div id="state-list" class="state-list" hidden></div>
       <p id="state-note" class="menu-note" role="status" aria-live="polite"></p>
       <p id="menu-controller" class="menu-note"></p>
       <details id="menu-settings" class="menu-section">
-        <summary class="menu-row">Game settings</summary>
+        <summary class="menu-row" data-icon="sliders">Game settings</summary>
         <div class="menu-section-body">
           <div class="settings-row">
             <button id="sharp" type="button" class="button" aria-pressed="false" disabled>Sharp pixels</button>
-            <button id="reset" type="button" class="button" disabled>Reset</button>
+            <button id="reset" type="button" class="button" data-icon="reset" disabled>Reset</button>
           </div>
           <div id="select-group" class="settings-row" hidden>
             <button id="select" type="button" class="button" disabled>Select</button>
@@ -177,10 +177,10 @@
         </div>
       </details>
       <details id="menu-controls" class="menu-section">
-        <summary class="menu-row">Controls</summary>
+        <summary class="menu-row" data-icon="keyboard">Controls</summary>
         <p id="menu-controls-text" class="menu-help"></p>
       </details>
-      <button id="menu-launcher" type="button" class="button menu-row">Return to launcher</button>
+      <button id="menu-launcher" type="button" class="button menu-row" data-icon="home">Return to launcher</button>
       <p class="menu-about">Progress is saved for games with a battery save or SaveKey. Save states are separate from the game's own save and are restored only when you choose one. Storage is best effort and the browser can clear it; only the last moment can be lost if the page closes suddenly. <a href="NOTICE.md">Licence notices</a></p>
     </div>
   </div>
