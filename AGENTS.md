@@ -26,6 +26,8 @@ Private OpenGSD planning is optional for source builds and required for project 
 
 ## Product and architecture
 
+- Maintainer direction, 2026-12-24. FuturoPlayer development targets Electron. The separate native macOS GUI is paused until explicitly resumed. Keep its workflow manual and outside the Electron release gate. Retain browser and core qualification and Electron packaging and installed launch checks on macOS, Windows and Linux.
+
 - libfuturo is the selected project name: an independent open-source console emulator core/host interface. Keep successor aspirations separate from affiliation, compatibility or measured superiority claims.
 - Aim high in capability and quality. Existing core/host implementations can evolve; one small proof is a delivery sequence, not a permanent ceiling. Native and browser play both matter.
 - Keep one canonical machine implementation per core with thin adapters where useful. An optional libretro bridge must not weaken the native contract or claim capabilities its source core lacks.

@@ -30,17 +30,14 @@ set(_expected_checkout [=[      - name: Check out source
           submodules: false]=])
 
 if(_workflow_kind STREQUAL "native")
+  set(_expected_events [=[on:
+  workflow_dispatch:]=])
   set(_expected_name "Native validation")
   set(_after_events_marker "\n\nconcurrency:")
   set(_expected_workflow [=[name: Native validation
 
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
-  merge_group:
-    types: [checks_requested]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -174,9 +171,9 @@ file(READ "${WORKFLOW_FILE}" _workflow_content)
 string(FIND "${_workflow_content}" "\non:\n" _on_marker)
 if(_on_marker EQUAL -1)
   if(_workflow_content MATCHES "(^|\n)on:[ \t]*(push|pull_request|workflow_dispatch|merge_group)(\n|$)")
-    message(FATAL_ERROR "workflow contract: unexpected trigger syntax; only the authored recurring event block is allowed")
+    message(FATAL_ERROR "workflow contract: unexpected trigger syntax; only the authored event block is allowed")
   endif()
-  message(FATAL_ERROR "workflow contract: missing literal recurring trigger block")
+  message(FATAL_ERROR "workflow contract: missing literal trigger block")
 endif()
 math(EXPR _on_start "${_on_marker} + 1")
 string(SUBSTRING "${_workflow_content}" ${_on_start} -1 _after_on)
@@ -187,7 +184,7 @@ endif()
 string(SUBSTRING "${_after_on}" 0 ${_events_end} _actual_events)
 if(NOT "${_actual_events}" STREQUAL "${_expected_events}")
   message(FATAL_ERROR
-    "workflow contract: unexpected trigger or trigger filter; expected exactly pull_request, main push, workflow_dispatch, and merge_group checks_requested")
+    "workflow contract: unexpected trigger or trigger filter; expected the authored ${_workflow_kind} event block")
 endif()
 
 if(NOT "${_workflow_content}" STREQUAL "${_expected_workflow}")
@@ -196,7 +193,7 @@ if(NOT "${_workflow_content}" STREQUAL "${_expected_workflow}")
 endif()
 
 if(_workflow_kind STREQUAL "native")
-  message(STATUS "workflow contract: recurring macos-15 arm64 job, read-only checkout, PAL product tests, and source identity verified")
+  message(STATUS "workflow contract: manual macos-15 arm64 job, read-only checkout, PAL product tests, and source identity verified")
 else()
   message(STATUS "workflow contract: recurring ubuntu-24.04 browser job, read-only checkout, and canonical browser package command verified")
 endif()

@@ -36,7 +36,7 @@ function insertAfterWorkflowDispatch(source, insertedLine) {
   return source.replace(marker, `${marker}\n${insertedLine}`);
 }
 
-test("native workflow contract accepts the recurring, unconditional qualification route", () => {
+test("native workflow contract accepts manual-only qualification for the paused macOS player", () => {
   const result = checkWorkflow(readFileSync(nativePath, "utf8"));
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
 });
@@ -117,13 +117,14 @@ test("the native checker rejects each event inserted by the existing check.sh co
   }
 });
 
-test("native event coverage rejects a missing, duplicate, filtered, or conditional trigger", () => {
+test("native event coverage rejects automatic, missing, duplicate or conditional triggers", () => {
   const source = readFileSync(nativePath, "utf8");
   const mutations = [
-    [source.replace("  pull_request:\n", ""), "missing pull_request"],
-    [source.replace("  workflow_dispatch:\n", "  push:\n    branches: [main]\n  workflow_dispatch:\n"), "duplicate push"],
-    [source.replace("    branches: [main]", "    branches: [main]\n    paths: [src/**]"), "filtered push"],
-    [source.replace("    types: [checks_requested]", "    types: [opened]"), "filtered merge group"],
+    [source.replace("  workflow_dispatch:\n", ""), "missing manual dispatch"],
+    [insertAfterWorkflowDispatch(source, "  workflow_dispatch:"), "duplicate dispatch"],
+    [insertAfterWorkflowDispatch(source, "  pull_request:"), "automatic pull request"],
+    [insertAfterWorkflowDispatch(source, "  push:\n    branches: [main]"), "automatic main push"],
+    [insertAfterWorkflowDispatch(source, "  merge_group:\n    types: [checks_requested]"), "automatic merge group"],
     [source.replace("    runs-on: macos-15", "    if: ${{ github.event_name == 'push' }}\n    runs-on: macos-15"), "job condition"],
   ];
   for (const [content, label] of mutations) {

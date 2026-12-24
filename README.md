@@ -45,7 +45,7 @@ For the browser module, how to host it and what it does not do, see the [browser
 
 ## Build and check
 
-From the repository root, run [`./scripts/check.sh`](scripts/check.sh). It builds the selected local macOS arm64 profile and runs the required CTest suite: installed real-core sessions, package-boundary checks and failure controls. Prerequisites, output locations, required modes and evidence limits are in [developer instructions](docs/development.md).
+The native macOS GUI is paused. Its [manual checks](docs/ci-activation.md) are separate from Electron releases. For native SDK qualification, run [`./scripts/check.sh`](scripts/check.sh). It builds the selected local macOS arm64 profile and runs the required CTest suite: installed real-core sessions, package-boundary checks and failure controls. Prerequisites, output locations, required modes and evidence limits are in [developer instructions](docs/development.md).
 
 To qualify the separate browser package and host, run [`./scripts/check-browser-package.sh`](scripts/check-browser-package.sh) from a clean checkout. The prerequisites are in [developer instructions](docs/development.md); the eight-scenario inventory, report location and limits are in the [browser-host guide](docs/browser-host.md#reports-and-pass-interpretation).
 
