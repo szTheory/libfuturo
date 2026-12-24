@@ -1056,7 +1056,9 @@ function closeMenu({ resume = true } = {}) {
   menu.classList.remove("is-open");
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   if (reduce) menu.hidden = true;
-  else setTimeout(() => { if (!menuOpen) menu.hidden = true; }, 100);
+  // Longer than the exit transition, so the fade finishes before the overlay
+  // leaves the tree; a reopen inside that window keeps it.
+  else setTimeout(() => { if (!menuOpen) menu.hidden = true; }, 160);
   const shouldResume = resume && menuPaused;
   menuPaused = false;
   stateListOpen = false;

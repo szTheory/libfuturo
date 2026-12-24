@@ -15,6 +15,9 @@
   --danger: #ff8f85;
   --screen: #000;
   --radius: 6px;
+  /* Motion: one strong ease-out for anything the player triggers. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   /* The instrument rail and the one row height. Controls are 32 px with a
      44 px hit area drawn by a transparent ::before. */
   --rail: 40px;
@@ -790,18 +793,21 @@ body[data-canvas-focus="keyboard"] .screen:has(canvas:focus-visible) {
   align-items: flex-end;
   justify-content: center;
   padding: 32px;
-  opacity: 0;
-  transition: opacity 120ms ease-out;
 }
 .menu[hidden] { display: none; }
-.menu.is-open { opacity: 1; }
+/* Enter: the frost settles, the sheet rises a little, the tiles follow with a
+   short stagger. Exit is faster and moves nothing — the menu gets out of the
+   way. Only opacity and transform animate; the blur is static. */
 .menu-scrim {
   position: absolute;
   inset: 0;
+  opacity: 0;
   background: rgba(8, 11, 14, 0.86);
   backdrop-filter: blur(24px) saturate(120%);
   -webkit-backdrop-filter: blur(24px) saturate(120%);
+  transition: opacity 140ms var(--ease-out);
 }
+.menu.is-open .menu-scrim { opacity: 1; transition-duration: 200ms; }
 .menu-sheet {
   position: relative;
   display: flex;
@@ -814,11 +820,17 @@ body[data-canvas-focus="keyboard"] .screen:has(canvas:focus-visible) {
   padding: 28px;
   overflow-y: auto;
   opacity: 0;
-  transition: opacity 140ms ease-out;
+  transform: translateY(12px);
+  transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out);
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
-.menu.is-open .menu-sheet { opacity: 1; }
+.menu.is-open .menu-sheet {
+  opacity: 1;
+  transform: none;
+  transition-duration: 220ms;
+}
+
 .menu-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
 .menu-title { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; }
 .menu-session { margin: 0; font-size: 12px; line-height: 18px; color: var(--muted); }
@@ -957,4 +969,11 @@ summary.menu-row::-webkit-details-marker { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+  /* Reduced motion keeps the fade that explains the change and drops every
+     movement and stagger. */
+  .menu-scrim, .menu-sheet {
+    transition-duration: 120ms !important;
+    transition-delay: 0ms !important;
+  }
+  .menu-sheet { transform: none !important; }
 }
