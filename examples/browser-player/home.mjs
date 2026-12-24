@@ -256,28 +256,76 @@ export function createHome({ onOpenFile = null, icon = null } = {}) {
 
   function renderFiles() {
     els.files.replaceChildren();
-    entries.forEach((entry, index) => {
+    // The render order is the keyboard order: folders, then one group per
+    // machine, then the files the page cannot open. The group heading carries
+    // the system, so a game row does not repeat it.
+    let position = 0;
+    const rowMeta = entry => {
+      if (entry.kind === "folder") return "Folder";
+      if (entry.supported) return "";
+      return ENTRY_REASON_COPY[entry.reason] ?? "Not a game";
+    };
+    const row = entry => {
       const item = doc.createElement("li");
       const button = doc.createElement("button");
       button.type = "button";
       button.className = `home-row ${entry.kind}${entry.supported ? "" : " unsupported"}`;
       button.dataset.entryId = entry.id;
       button.dataset.kind = entry.kind;
-      button.tabIndex = index === activeFile ? 0 : -1;
+      button.tabIndex = position === activeFile ? 0 : -1;
+      position += 1;
       if (entry.kind === "file" && !entry.supported) button.setAttribute("aria-disabled", "true");
       const name = doc.createElement("span");
       name.className = "home-row-name";
       name.textContent = entry.name;
-      const meta = doc.createElement("span");
-      meta.className = "home-row-meta";
-      if (entry.kind === "folder") meta.textContent = "Folder";
-      else if (entry.supported) meta.textContent = SYSTEM_COPY[entry.system] ?? "Game";
-      else meta.textContent = ENTRY_REASON_COPY[entry.reason] ?? "Not a game";
-      button.append(...[glyph(entryGlyphName(entry)), name, meta].filter(Boolean));
+      const parts = [glyph(entryGlyphName(entry)), name];
+      const meta = rowMeta(entry);
+      if (meta) {
+        const metaEl = doc.createElement("span");
+        metaEl.className = "home-row-meta";
+        metaEl.textContent = meta;
+        parts.push(metaEl);
+      }
+      button.append(...parts.filter(Boolean));
       button.addEventListener("click", () => { void activate(entry); });
       item.append(button);
-      els.files.append(item);
-    });
+      return item;
+    };
+    const group = (title, list) => {
+      const section = doc.createElement("li");
+      section.className = "home-group";
+      const heading = doc.createElement("h3");
+      heading.className = "home-group-title";
+      heading.textContent = title;
+      const rows = doc.createElement("ul");
+      rows.className = "home-group-list";
+      for (const entry of list) rows.append(row(entry));
+      section.append(heading, rows);
+      return section;
+    };
+
+    const bySystem = new Map();
+    const others = [];
+    for (const entry of entries) {
+      if (entry.kind === "folder") continue;
+      if (!entry.supported) { others.push(entry); continue; }
+      const system = entry.system ?? "other";
+      if (!bySystem.has(system)) bySystem.set(system, []);
+      bySystem.get(system).push(entry);
+    }
+    for (const entry of entries) {
+      if (entry.kind === "folder") els.files.append(row(entry));
+    }
+    const known = Object.keys(SYSTEM_COPY);
+    const systems = [
+      ...known.filter(system => bySystem.has(system)),
+      ...[...bySystem.keys()].filter(system => !known.includes(system)),
+    ];
+    for (const system of systems) {
+      els.files.append(group(SYSTEM_COPY[system] ?? "Games", bySystem.get(system)));
+    }
+    if (others.length) els.files.append(group("Not playable", others));
+
     els.empty.hidden = entries.length > 0;
     if (!entries.length) {
       if (!rootId) {

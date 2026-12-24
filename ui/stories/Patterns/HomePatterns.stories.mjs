@@ -92,10 +92,12 @@ export const FileRow = {
   render: () => mountPage().element,
   async play({ canvasElement }) {
     const { page } = await openHome(canvasElement);
-    page.isolate('#home-files [data-entry-id="g1"]');
     const row = page.document.querySelector('#home-files [data-entry-id="g1"]');
+    // The group heading names the machine, so the row itself does not.
+    expect(row.closest(".home-group").querySelector(".home-group-title").textContent).toBe("NES");
+    expect(row.querySelector(".home-row-meta")).toBe(null);
+    page.isolate('#home-files [data-entry-id="g1"]');
     expect(row.querySelector(".home-row-name").textContent).toBe("Adventure Island");
-    expect(row.querySelector(".home-row-meta").textContent).toBe("NES");
     expect(row.getAttribute("aria-disabled")).toBe(null);
     expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
     expect(row.classList.contains("primary")).toBe(false);

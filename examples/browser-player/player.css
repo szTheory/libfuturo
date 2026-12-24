@@ -192,6 +192,28 @@ body[data-mode="launcher"] #status.error { color: var(--danger); }
   padding: 0;
   list-style: none;
 }
+/* Games are grouped by the machine they run on: one quiet heading per system
+   and space between groups, no divider. The heading carries the system, so a
+   game row does not repeat it. */
+.home-group { display: flex; flex-direction: column; gap: 2px; }
+.home-group-title {
+  margin: 10px 0 0;
+  padding: 0 10px;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.home-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 /* A row is a 40 px target. Selection is a filled row, hover a lighter one:
    no outline, no divider between rows. */
 .home-row {
