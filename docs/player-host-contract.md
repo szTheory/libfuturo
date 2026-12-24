@@ -258,6 +258,22 @@ enabled predicate), so the menu stays one visual system.
   sentences silently.
 - No favourites, recents, collections or picker in hosted mode.
 
+## Security boundary when embedded
+
+Because the player runs inside Playstead's Electron app, the boundary moves
+with it:
+
+- The renderer that touches game bytes and emulator output runs sandboxed,
+  with no Node integration; it reaches the host only through the enumerable,
+  versioned preload surface.
+- No arbitrary IPC passthrough, no `eval`, no dynamic `require`. The command
+  and query names are a fixed list, so a host can assert exactly what it
+  exposes.
+- Emulator output, archives and metadata are untrusted: bounded work, no
+  filesystem access outside the paths the host granted.
+- The player never reads the host's save store, and the host never reaches
+  into the page's internals.
+
 ## Build order
 
 1. **Command channel + native Game menu.** Install the in-process command and
