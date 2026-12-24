@@ -150,6 +150,45 @@ never a wildcard address, a per-launch random token delivered out of band,
 torn down on exit. It is an internal detail, never the protocol; the adapter
 still owns process lifecycle and the authoritative outcome.
 
+### The outcome record
+
+The outcome file is authoritative on exit and is safe to log: it contains no
+filesystem path, user name, device or team id.
+
+```json
+{
+  "schemaVersion": 1,
+  "sessionId": "…",
+  "assetId": "…",
+  "playerVersion": "…",
+  "licenceId": "…",
+  "exitReason": "clean | crash | killed",
+  "startedAt": "…",
+  "endedAt": "… (best effort on crash)",
+  "game": { "contentSha256": "…", "size": 0, "system": "nes" },
+  "save": { "flushed": true, "bytes": 0, "localRevision": 1, "conflict": false },
+  "states": [{
+    "slot": "…",
+    "fingerprint": {
+      "core": "…", "build": "…", "profile": "…",
+      "configuration": "…", "platform": "…"
+    }
+  }],
+  "errors": [{ "code": "…", "message": "…" }]
+}
+```
+
+- `localRevision` is the player's own counter and is never authoritative; the
+  host's revisions stay the host's.
+- `save.conflict` is true whenever a conflict was detected, so the outcome
+  says it directly and not only through an error string.
+- `errors` are structured pairs; a host branches on `code`, never on prose.
+- `schemaVersion` is an integer the host can gate on; fields may be added
+  within a major, and a removal or a new requirement is a new major.
+- Preflight reports save presence as an advisory `save.presenceHint` only. The
+  host derives Continue versus New from its own custody, ignores the hint for
+  any decision, and the player never reads the host's save store.
+
 ## Two modes
 
 - **Full app** (today): launcher, folders, recents, file picker, in-game menu.
