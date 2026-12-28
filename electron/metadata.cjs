@@ -11,7 +11,7 @@ const VIDEO_LIMIT = 24 * 1024 * 1024;
 const SCREEN_SCRAPER_IDS = { nes: 3, a78: 41, gb: 9, gbc: 10, sms: 2, gg: 21, md: 1 };
 const WEEK = 7 * 86400000;
 const LIMIT = 5;
-const AGENT = "FuturoPlayer/0.2.3 (https://github.com/szTheory/libfuturo)";
+const AGENT = "FuturoPlayer/0.3.0 (https://github.com/szTheory/libfuturo)";
 
 async function download(url, limit, fetcher) {
   const response = await fetcher(url, {

@@ -9,9 +9,11 @@ libfuturo is an open-source C interface between console emulator cores and the h
   <img src="docs/brand/futuroplayer-logo-on-light.svg" alt="FuturoPlayer" width="320">
 </picture>
 
-FuturoPlayer plays NES and Atari 7800 games from files you already own, with battery saves, sound and fullscreen. The upcoming 0.2.0 adds a redesigned launcher, a recently-played row, controller state and per-game save states on NES. The player engine also runs as a browser module you host yourself.
+FuturoPlayer plays NES, Atari 7800 and Neo Geo Pocket Color games from files you already own, with battery saves, sound and fullscreen, a launcher with recently played games, controller support and save states on NES. The interface is available in English, French and German. The player engine also runs as a browser module you host yourself.
 
-It opens `.nes`, `.a78` and headerless `.bin` files; for a `.bin` it asks whether the cartridge is NTSC or PAL. It ships no games and no ROMs.
+It opens `.nes`, `.a78`, headerless `.bin`, `.ngc` and `.ngp` files; for a `.bin` it asks whether the cartridge is NTSC or PAL. It ships no games, no ROMs and no console firmware.
+
+Neo Geo Pocket Color needs your own Color BIOS, a file of 65,536 bytes. The desktop app asks for it the first time and keeps a private copy on your computer; File > Choose Neo Geo Pocket Color BIOS replaces it. The browser module cannot read one, so these games need the desktop app. A game's save belongs to the BIOS it was made with. On this system Enter is the Option button, and there are no save states or rewind.
 
 Open a game with File > Open Game…, by dragging the file onto the window, by double-clicking a `.nes` or `.a78` file, or from the command line.
 
@@ -29,11 +31,11 @@ This is a pre-release. What it does not do yet:
 
 ### Download and first run
 
-The current download is the [desktop-v0.2.3 pre-release](https://github.com/szTheory/libfuturo/releases/tag/desktop-v0.2.3). This is the player, not the SDK.
+The current download is the [desktop-v0.3.0 pre-release](https://github.com/szTheory/libfuturo/releases/tag/desktop-v0.3.0). This is the player, not the SDK.
 
-- **macOS, Apple silicon:** download `FuturoPlayer-0.2.3-arm64.dmg`. The build is ad-hoc signed and not notarized, so Gatekeeper refuses the first open. Try to open it once, then go to System Settings, Privacy and Security, find Security, click Open Anyway, and confirm Open.
-- **Windows, x64:** download `FuturoPlayer-0.2.3-x64.exe`. The installer is unsigned, so SmartScreen may warn. Choose More info, then Run anyway.
-- **Linux, amd64, tested on Ubuntu 24.04:** download `FuturoPlayer-0.2.3-amd64.deb`. It installs the app and its AppArmor profile.
+- **macOS, Apple silicon:** download `FuturoPlayer-0.3.0-arm64.dmg`. The build is ad-hoc signed and not notarized, so Gatekeeper refuses the first open. Try to open it once, then go to System Settings, Privacy and Security, find Security, click Open Anyway, and confirm Open.
+- **Windows, x64:** download `FuturoPlayer-0.3.0-x64.exe`. The installer is unsigned, so SmartScreen may warn. Choose More info, then Run anyway.
+- **Linux, amd64, tested on Ubuntu 24.04:** download `FuturoPlayer-0.3.0-amd64.deb`. It installs the app and its AppArmor profile.
 
 Updates are manual: download a newer desktop release and install it over this one. Signing and notarization are not in place yet.
 
@@ -57,7 +59,7 @@ The synthetic profile is a conformance fixture; it does not emulate console hard
 
 The detailed [Muhtari profile guide](docs/muhtari-profile.md) records exact pins, measured scope and unsupported operations. The shared experimental source contract is in [docs/contract.md](docs/contract.md). The API is experimental. Source declarations may change; no stable binary or plugin ABI is promised.
 
-The SDK also builds Game Boy, Master System, Game Gear, Genesis, Atari 2600 and ColecoVision cores. The desktop player does not offer those systems yet.
+The SDK also builds Game Boy, Master System, Game Gear, Genesis, Atari 2600 and ColecoVision cores. The released desktop player does not offer those systems yet.
 
 ## Profiles and limits
 

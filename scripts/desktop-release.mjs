@@ -11,12 +11,12 @@
 // against each artifact's own receipt.
 
 /** The published version and tag. The namespace must stay desktop-v*. */
-export const VERSION = "0.2.3";
+export const VERSION = "0.3.0";
 export const TAG = `desktop-v${VERSION}`;
 export const RELEASE_TITLE = `FuturoPlayer ${VERSION}`;
 
 /** The browser release that must stay Latest after the desktop pre-release. */
-export const LATEST_BROWSER_TAG = "v0.7.4";
+export const LATEST_BROWSER_TAG = "v0.8.0";
 
 /** The repository the release belongs to. */
 export const REPOSITORY = "szTheory/libfuturo";
@@ -139,10 +139,10 @@ export function renderNotes({ version, digests, runId, headSha }) {
 
 FuturoPlayer bundles browser player ${LATEST_BROWSER_TAG} in Electron.
 
-- Recent games show artwork or a local pause screenshot when available. More opens the full history.
-- Browse saved folders with the controller and check inputs in Controllers.
-- Game settings and Settings share an optional FPS display. The pause menu includes controls for Asteroids and Adventures of Lolo.
-- The interface is available in English and French.
+- Neo Geo Pocket Color games play with your own 65,536-byte Color BIOS. The app asks for it once and keeps a private copy on this computer; File > Choose Neo Geo Pocket Color BIOS replaces it. Games keep their saves, and a new game starts from your console settings. This system has no save states or rewind. No BIOS and no games are included.
+- Fast-forward while you play, and rewind on systems with save states.
+- Recent games can show a short gameplay preview recorded on this computer. Settings can turn it off or clear it.
+- The interface is available in English, French and German.
 
 The packaged player uses the browser Gamepad API. The experimental macOS
 controller reader used in development is separate. Home, Capture, battery
