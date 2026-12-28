@@ -481,6 +481,37 @@ of revision `ee59aae281ff2d21a157c5aa2377197994fec559`. No console firmware and
 no game ships with the player: Neo Geo Pocket Color games start only with a BIOS
 file that the user supplies.
 
+## GabbaBoy 0.7.1
+
+The Game Boy and Game Boy Color core is GabbaBoy 0.7.1, source revision
+`8125c53e39102f98e68c29974dbc8e8fb6bebae6`, from
+<https://github.com/szTheory/gabbaboy>, MIT licensed. No console boot ROM and no
+game ships with the player.
+
+```text
+MIT License
+
+Copyright (c) 2026 GabbaBoy contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Emscripten
 
 The player is built with Emscripten, which offers the MIT licence and the
@@ -1233,30 +1264,6 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-## GabbaBoy 0.5.0 and 0.7.1 (optional development cores)
-
-MIT License
-
-Copyright (c) 2026 GabbaBoy contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
 ## Cogmaster 0.31.0 (optional development core)
 
 MIT License
@@ -1286,7 +1293,6 @@ SOFTWARE.
 
 Nesturbator 0.1.55 uses revision `8e5eea24386821d6f9d64197fb11a2be4189f6ed`.
 The Nesturbator license and third-party notices above apply to this version.
-GabbaBoy 0.7.1 uses revision `8125c53e39102f98e68c29974dbc8e8fb6bebae6`.
 
 ## Genewhip 0.9.1 (optional development core)
 

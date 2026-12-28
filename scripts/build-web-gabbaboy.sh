@@ -7,14 +7,14 @@
 #
 #   scripts/build-web-gabbaboy.sh [output] [payload]
 #
-# output defaults to build/browser-player/gb. Writes libfuturo-gb.mjs and .wasm,
+# output defaults to build/gabbaboy-web. Writes libfuturo-gb.mjs and .wasm,
 # core.json (the manifest's core identity) and licenses/ into it. With a payload
 # folder, also attaches the module to that local development payload.
 # GABBABOY_SOURCE names an existing clean checkout of the pinned revision.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
-out=${1:-"$root/build/browser-player/gb"}
+out=${1:-"$root/build/gabbaboy-web"}
 payload=${2:-}
 readonly root payload
 readonly repository=https://github.com/szTheory/gabbaboy.git

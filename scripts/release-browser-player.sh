@@ -61,7 +61,7 @@ check_dist() {
     fi
   done
   [[ -f "$DIST/libfuturo-a7800.wasm" && -f "$DIST/libfuturo-nes.wasm" \
-    && -f "$DIST/libfuturo-ngpc.wasm" ]] \
+    && -f "$DIST/libfuturo-ngpc.wasm" && -f "$DIST/libfuturo-gb.wasm" ]] \
     || die "build/browser-player/dist is missing a core wasm; run scripts/play-web.sh --build-only first"
 }
 

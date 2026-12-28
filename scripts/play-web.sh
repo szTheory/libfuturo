@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Build the browser player and its pinned cores (Muhtari, Nesturbator and
-# GeoSatchel, pinned Emscripten), serve it on loopback and open it in Google
-# Chrome.
+# Build the browser player and its pinned cores (Muhtari, Nesturbator,
+# GeoSatchel and GabbaBoy, pinned Emscripten), serve it on loopback and open it
+# in Google Chrome.
 #   scripts/play-web.sh [--no-open | --build-only]
 set -euo pipefail
 
@@ -37,8 +37,8 @@ SOURCE_REVISION="$(git -C "$ROOT_DIR" rev-parse HEAD)"
 readonly SOURCE_REVISION
 mkdir -p "$WORK_DIR"
 
-# Remove only the container this run created. The third core's build removes
-# its own when it is told to stop.
+# Remove only the container this run created. The third and fourth cores' builds
+# remove their own when they are told to stop.
 client=''
 module_build=''
 cleanup() {
@@ -171,6 +171,14 @@ module_build=''
 cp "$NGPC_DIR/libfuturo-ngpc.mjs" "$NGPC_DIR/libfuturo-ngpc.wasm" "$WORK_DIR/dist/"
 # The Emscripten licence in NOTICE.md names its authors file.
 cp "$NGPC_DIR/licenses/emscripten/AUTHORS" "$WORK_DIR/dist/EMSCRIPTEN-AUTHORS.txt"
+
+# Fourth core: Game Boy and Game Boy Color, from GabbaBoy's public tag.
+GB_DIR="$WORK_DIR/gabbaboy"
+bash "$ROOT_DIR/scripts/build-web-gabbaboy.sh" "$GB_DIR" &
+module_build=$!
+wait "$module_build"
+module_build=''
+cp "$GB_DIR/libfuturo-gb.mjs" "$GB_DIR/libfuturo-gb.wasm" "$WORK_DIR/dist/"
 
 trap - EXIT INT TERM
 cleanup

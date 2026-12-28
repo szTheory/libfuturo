@@ -42,6 +42,8 @@ const ASSETS = [
   ["libfuturo-nes.wasm", "nes-wasm"],
   ["libfuturo-ngpc.mjs", "ngpc-module"],
   ["libfuturo-ngpc.wasm", "ngpc-wasm"],
+  ["libfuturo-gb.mjs", "gb-module"],
+  ["libfuturo-gb.wasm", "gb-wasm"],
   ["NOTICE.md", "notice"],
   ["EMSCRIPTEN-AUTHORS.txt", "notice-authors"],
   ["LICENSE", "license"],
@@ -65,6 +67,8 @@ const DEFAULT_CONFIGS = [
 // The third core is built from its own source pin by
 // scripts/build-web-geosatchel.sh, which writes its identity beside the module.
 const DEFAULT_NGPC = join(ROOT, "build/browser-player/geosatchel/core.json");
+// The fourth, for Game Boy and Game Boy Color, by scripts/build-web-gabbaboy.sh.
+const DEFAULT_GB = join(ROOT, "build/browser-player/gabbaboy/core.json");
 
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 const digestOf = file => sha256(readFileSync(file));
@@ -104,9 +108,10 @@ function moduleVersionOf(directory) {
 /**
  * Describe every file the release folder ships. `directory` is the built
  * folder (normally build/browser-player/dist); the core identities come from
- * the two generated package configs.
+ * the two generated package configs and the two core.json records.
  */
-export function buildManifest(directory, { configs = DEFAULT_CONFIGS, ngpc = DEFAULT_NGPC } = {}) {
+export function buildManifest(directory,
+  { configs = DEFAULT_CONFIGS, ngpc = DEFAULT_NGPC, gb = DEFAULT_GB } = {}) {
   const files = ASSETS.map(([name, role]) => {
     const file = join(directory, name);
     if (!existsSync(file)) throw new Error(`the release folder is missing ${name}`);
@@ -119,6 +124,9 @@ export function buildManifest(directory, { configs = DEFAULT_CONFIGS, ngpc = DEF
   if (!existsSync(ngpc)) throw new Error(`the Neo Geo Pocket Color core identity is missing: ${ngpc}`);
   const geosatchel = JSON.parse(readFileSync(ngpc, "utf8"));
   if (geosatchel.core !== "geosatchel") throw new Error("the Neo Geo Pocket Color core is not GeoSatchel");
+  if (!existsSync(gb)) throw new Error(`the Game Boy core identity is missing: ${gb}`);
+  const gabbaboy = JSON.parse(readFileSync(gb, "utf8"));
+  if (gabbaboy.core !== "gabbaboy") throw new Error("the Game Boy core is not GabbaBoy");
   return {
     format: FORMAT,
     moduleVersion: moduleVersionOf(directory),
@@ -128,6 +136,7 @@ export function buildManifest(directory, { configs = DEFAULT_CONFIGS, ngpc = DEF
       { ...a78, configurations: [...a78.configurations, ...A78_PLAY_CONFIGURATIONS] },
       nes,
       geosatchel,
+      gabbaboy,
     ],
   };
 }
