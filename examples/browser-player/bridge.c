@@ -27,8 +27,11 @@
 #define LFWEB_ADVANCE_FAILED (-1)
 
 /* Covers the 8192-byte NES save span and the 34816-byte 7800 SaveKey span,
-   the largest media extent either adapter exposes. */
+   the largest media extent either adapter exposes. A module whose core keeps a
+   larger save, such as a whole flash cartridge, sets its own at build time. */
+#ifndef LFWEB_MEDIA_CAPACITY
 #define LFWEB_MEDIA_CAPACITY (48U * 1024U)
+#endif
 #define LFWEB_MEDIA_IDENTITY_BYTES 40U
 /* Every profile and configuration id is far shorter than this. */
 #define LFWEB_ID_BYTES 48U
@@ -280,12 +283,22 @@ EMSCRIPTEN_KEEPALIVE uint32_t lfweb_fps_den(void) {
   return lfweb_profile.frame_rate_denominator;
 }
 
+/* LFWEB_SQUARE_PIXELS is for a core built against an earlier public header,
+   whose profile does not declare a pixel aspect. */
 EMSCRIPTEN_KEEPALIVE uint32_t lfweb_par_num(void) {
+#ifdef LFWEB_SQUARE_PIXELS
+  return 1U;
+#else
   return lfweb_profile.pixel_aspect_numerator;
+#endif
 }
 
 EMSCRIPTEN_KEEPALIVE uint32_t lfweb_par_den(void) {
+#ifdef LFWEB_SQUARE_PIXELS
+  return 1U;
+#else
   return lfweb_profile.pixel_aspect_denominator;
+#endif
 }
 
 EMSCRIPTEN_KEEPALIVE uint32_t lfweb_audio_rate(void) {
