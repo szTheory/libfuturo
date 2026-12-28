@@ -110,7 +110,7 @@ export const Rail = {
       expect(page.text("#game-label")).toBe("rail");
       expect([...page.document.querySelectorAll("#rail-meta span")].map(span => span.textContent))
         .toEqual(["Atari 7800", "NTSC", "SaveKey off", "No controller"]);
-      expect(page.document.querySelector("#file").accept).toBe(".nes,.a78,.bin,.gb,.gbc,.sms,.gg,.md,.gen,.ngc,.ngp");
+      expect(page.document.querySelector("#file").accept).toBe(".nes,.a78,.bin,.gb,.gbc,.sms,.gg,.md,.gen,.ngc,.ngp,.gnmv");
       expectNoPageScroll(page);
       expectFits(page);
     }

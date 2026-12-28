@@ -61,6 +61,8 @@ test("the vocabulary is exactly the v3 command, event and worker-message sets", 
   assert.equal(protocol.MEDIA_MAX_BYTES.nes, 8192);
   assert.equal(protocol.MAX_BYTES.ngpc, 4259856);
   assert.equal(protocol.MEDIA_MAX_BYTES.ngpc, 4211059);
+  assert.equal(protocol.MAX_BYTES.neogeo, 1057264);
+  assert.equal(protocol.MEDIA_MAX_BYTES.neogeo, undefined);
   assert.equal(protocol.SNAPSHOT_MAX_BYTES, 8 * 1024 * 1024);
   // The retired vocabulary is gone.
   for (const retired of ["tick", "tickDone", "audio"]) {

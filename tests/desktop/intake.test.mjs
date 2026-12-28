@@ -88,7 +88,7 @@ test("the intake module imports no Electron and pins the public constants", () =
   const source = fs.readFileSync(path.join(ELECTRON_DIR, "intake.cjs"), "utf8");
   assert.equal(/require\(\s*["']electron["']\s*\)/.test(source), false);
   assert.equal(MAX_BYTES, 64 * 1024 * 1024);
-  assert.deepEqual([...SUPPORTED_EXTENSIONS], [".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen", ".ngc", ".ngp"]);
+  assert.deepEqual([...SUPPORTED_EXTENSIONS], [".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen", ".ngc", ".ngp", ".gnmv"]);
   assert.deepEqual(
     [...INTAKE_REASONS].sort(),
     ["empty", "not-file", "too-large", "unreadable", "unsupported"],
@@ -499,7 +499,7 @@ test("openGameDialog pins the filter, openFile, dontAddToRecent and no multiSele
   assert.equal(options.title, "Open Game");
   assert.deepEqual(options.properties, ["openFile", "dontAddToRecent"]);
   assert.equal(options.properties.includes("multiSelections"), false);
-  assert.deepEqual(options.filters, [{ name: "Game files", extensions: ["nes", "a78", "bin", "gb", "gbc", "sms", "gg", "md", "gen", "ngc", "ngp"] }]);
+  assert.deepEqual(options.filters, [{ name: "Game files", extensions: ["nes", "a78", "bin", "gb", "gbc", "sms", "gg", "md", "gen", "ngc", "ngp", "gnmv"] }]);
   assert.deepEqual(opened, ["/tmp/input.nes"]);
 });
 

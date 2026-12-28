@@ -141,6 +141,20 @@ const CONSOLES = Object.freeze({
     <path fill="#ef5e53" d="M39 27h2v4h-2z"/>
     <path stroke="#14191f" stroke-width="3" stroke-linecap="round" d="M91 54h9"/>
     <path stroke="#14191f" stroke-width="2" d="M17 49h10m-10 4h10"/>`,
+  "system-neogeo": `
+    <path fill="#1a1e26" d="M7 40 18 26h84l11 14v25l-7 7H14l-7-7z"/>
+    <path fill="#4a515e" d="M7 40 18 24h84l11 16z"/>
+    <path fill="#2b313c" d="M7 40h106v24l-7 6H14l-7-6z"/>
+    <ellipse fill="#11141a" cx="32" cy="33" rx="12" ry="4.5"/>
+    <path stroke="#b9c1cb" stroke-width="4" d="M32 33V17"/>
+    <circle fill="#c4342f" cx="32" cy="14" r="10"/><circle fill="#f4837a" cx="29" cy="11" r="3"/>
+    <ellipse fill="#e2483f" cx="60" cy="35" rx="6" ry="4"/>
+    <ellipse fill="#f2c94c" cx="73" cy="31" rx="6" ry="4"/>
+    <ellipse fill="#54b97a" cx="87" cy="30" rx="6" ry="4"/>
+    <ellipse fill="#4c8fe0" cx="100" cy="33" rx="6" ry="4"/>
+    <path fill="#0f1217" d="M50 48h20v16H50z"/>
+    <path fill="#e2b84a" d="M59 51h2v10h-2z"/>
+    <path fill="#ef5e53" d="M16 48h8v3h-8z"/>`,
   "system-md": `
     <path fill="#1c2129" d="M7 27 18 11h84l11 16v31l-8 7H15l-8-7z"/>
     <path fill="#535b66" d="M7 27 18 11h84l11 16v25H7z"/>

@@ -92,6 +92,9 @@ async function boot() {
         ...(roles.has("ngpc-module") && roles.has("ngpc-wasm") ? {
           ngpc: { module: name("ngpc-module"), wasm: name("ngpc-wasm") },
         } : {}),
+        ...(roles.has("neogeo-module") && roles.has("neogeo-wasm") ? {
+          neogeo: { module: name("neogeo-module"), wasm: name("neogeo-wasm") },
+        } : {}),
         nes: { module: name("nes-module"), wasm: name("nes-wasm") },
         audioWorklet: name("audioWorklet"),
         saveRules: name("saves"),

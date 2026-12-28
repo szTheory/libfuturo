@@ -26,8 +26,8 @@ const ENTRY_REASON_COPY = Object.freeze({
   "too-large": "Too large",
   unreadable: "Can't read",
 });
-const SYSTEM_COPY = Object.freeze({ nes: "NES", a78: "Atari 7800", gb: "Game Boy", gbc: "Game Boy Color", sms: "Master System", gg: "Game Gear", md: "Mega Drive", ngpc: "Neo Geo Pocket Color" });
-const PLAYABLE = Object.freeze({ ".nes": "nes", ".a78": "a78", ".gb": "gb", ".gbc": "gbc", ".sms": "sms", ".gg": "gg", ".md": "md", ".gen": "md", ".ngc": "ngpc", ".ngp": "ngpc" });
+const SYSTEM_COPY = Object.freeze({ nes: "NES", a78: "Atari 7800", gb: "Game Boy", gbc: "Game Boy Color", sms: "Master System", gg: "Game Gear", md: "Mega Drive", ngpc: "Neo Geo Pocket Color", neogeo: "Neo Geo" });
+const PLAYABLE = Object.freeze({ ".nes": "nes", ".a78": "a78", ".gb": "gb", ".gbc": "gbc", ".sms": "sms", ".gg": "gg", ".md": "md", ".gen": "md", ".ngc": "ngpc", ".ngp": "ngpc", ".gnmv": "neogeo" });
 const MAX_ENTRIES = 500;
 const MAX_BYTES = 64 * 1024 * 1024;
 const MAX_ROOTS = 50;

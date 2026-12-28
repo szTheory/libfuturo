@@ -115,6 +115,20 @@ SYSTEMS.ngpc = {
     KeyZ: "a", Space: "a", KeyX: "b", Enter: "start" },
   pad: { 0: "a", 1: "b", 9: "start", 12: "up", 13: "down", 14: "left", 15: "right" },
 };
+// Neo Geo MVS (Glueyneo), for local development builds only. The content is one
+// GNMV version 3 bundle. Coin is the cabinet's coin slot. There is no battery
+// save, so no media cap.
+SYSTEMS.neogeo = {
+  glue: "libfuturo-neogeo.mjs", audioRate: 48000, magic: "GNMV", magicOffset: 0,
+  maxBytes: 1057264, resetBits: 0,
+  profiles: { ntsc: { profile: "glueyneo-mvs-v1", play: "glueyneo-mvs-v1-rgb24" } },
+  bits: { coin: 0x01, start: 0x02, up: 0x04, down: 0x08, left: 0x10, right: 0x20,
+    a: 0x40, b: 0x80, c: 0x100, d: 0x200 },
+  keys: { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+    KeyZ: "a", Space: "a", KeyX: "b", KeyC: "c", KeyV: "d", Enter: "start", ShiftRight: "coin" },
+  pad: { 0: "a", 1: "b", 2: "c", 3: "d", 8: "coin", 9: "start",
+    12: "up", 13: "down", 14: "left", 15: "right" },
+};
 SYSTEMS.bin = { ...SYSTEMS.a78, headerless: true, magic: null };
 const STICK = 0.5; // how far the left stick moves before it counts
 // The two 7800 difficulty switches are physical settings, not game state: they
@@ -158,6 +172,19 @@ const NGPC_REFUSALS = {
   "bad-bios": "the Color BIOS in FUTUROPLAYER_NGPC_BIOS is not a 65536-byte file",
   "bad-cart": "the Neo Geo Pocket Color cartridge is empty or over 4 MiB",
 };
+
+// The only Neo Geo content accepted: the provider's original Star Catch bundle,
+// as its receipt identifies it. The core loads altered region bytes, a changed
+// firmware byte included, as valid content, so identity is checked before load.
+const NEOGEO_BUNDLE_SHA256 = "1cc01df8332da743dbab7ee9bd9d1f6bd9ab812cdaa0ad11d3f11d281a1ca4d7";
+const NEOGEO_REFUSAL = "this local Neo Geo build plays only the unchanged Star Catch test game";
+
+// Size and GNMV version (big-endian, after the magic) first: neither needs a hash.
+async function isNeoGeoBundle(bytes, sha256Hex) {
+  if (bytes.length !== SYSTEMS.neogeo.maxBytes || !hasMagic(bytes, SYSTEMS.neogeo)) return false;
+  if (new DataView(bytes.buffer, bytes.byteOffset, 8).getUint32(4) !== 3) return false;
+  return await sha256Hex(bytes) === NEOGEO_BUNDLE_SHA256;
+}
 
 function unsupportedReason(bytes, system) {
   if ((system === "gb" || system === "gbc") && bytes[0x147] === 0x22) {
@@ -1828,12 +1855,13 @@ export function createPlayer(canvas, {
       const size = raw ? source.byteLength : source.size;
       const extension = raw ? null : String(source.name ?? "").split(".").pop().toLowerCase();
       const key = extension === "gen" ? "md"
-        : extension === "ngc" || extension === "ngp" ? "ngpc" : extension;
+        : extension === "ngc" || extension === "ngp" ? "ngpc"
+        : extension === "gnmv" ? "neogeo" : extension;
       if (!raw && !Object.hasOwn(SYSTEMS, key)) reject("failed", "unreadable");
       // A named file's system is known before its bytes are read, so refuse an
       // oversized one without reading it.
       if (!raw && size > SYSTEMS[key].maxBytes) {
-        reject("unsupported", "the file is too large");
+        reject("unsupported", key === "neogeo" ? NEOGEO_REFUSAL : "the file is too large");
       }
 
       let bytes;
@@ -1871,6 +1899,12 @@ export function createPlayer(canvas, {
           }
           bytes = packed.bytes;
         }
+      }
+      if (name === "neogeo") {
+        if (files && !files.neogeo) reject("unsupported", "the Neo Geo core is not installed");
+        const known = await isNeoGeoBundle(bytes, saveRules.sha256Hex);
+        if (!current()) return;
+        if (!known) reject("unsupported", NEOGEO_REFUSAL);
       }
       const headerless = Boolean(forcedHeaderless ?? table.headerless);
       if (!headerless && table.magic && !hasMagic(bytes, table)) reject("failed", "unreadable");
