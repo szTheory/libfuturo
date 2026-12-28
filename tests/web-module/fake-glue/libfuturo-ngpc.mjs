@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Stands in for the built GeoSatchel wasm glue. The save is the real layout:
 // "GSSV", version 1, flags, flash length, 16739 console bytes, then the flash,
-// which is the cartridge of the loaded "GSPK" package.
+// which is the cartridge of the loaded "GSPK" package. As in the real bridge,
+// the media generation a caller reads is the one seen by the last copy, so it
+// does not move until something copies.
 const CONSOLE_BYTES = 16739;
 const HEADER = 16;
 
@@ -61,6 +63,7 @@ export default async function create() {
       media.set(flash, HEADER + CONSOLE_BYTES);
       fake.media = media;
       fake.generation = 0;
+      fake.copied = 0;
       return 0;
     },
     _lfweb_advance: () => 800,
@@ -74,13 +77,17 @@ export default async function create() {
     _lfweb_par_num: () => 1,
     _lfweb_par_den: () => 1,
     _lfweb_media_copy: () => {
+      // A console that cannot be powered off makes the copy slow.
+      const until = performance.now() + (fake.copyDelayMs ?? 0);
+      while (performance.now() < until);
       fake.copies += 1;
+      fake.copied = fake.generation;
       HEAPU8.set(fake.media, MEDIA_POINTER);
       return 0;
     },
     _lfweb_media: () => MEDIA_POINTER,
     _lfweb_media_extent: () => fake.media.length,
-    _lfweb_media_generation: () => fake.generation,
+    _lfweb_media_generation: () => fake.copied,
     _lfweb_media_identity: () => strings.identity,
     _lfweb_media_import: (pointer, size) => {
       const bytes = HEAPU8.slice(pointer, pointer + size);

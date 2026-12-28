@@ -1185,11 +1185,17 @@ export function createPlayer(canvas, {
     clearTimeout(saveTimer);
     saveTimer = null;
     if (destroyed || state !== "playing" || !save || save.disabled) return;
+    // Copying a Neo Geo Pocket Color save powers off a copy of the console,
+    // which takes long when the game cannot be powered off, and the game waits
+    // for it. Space the copies out in proportion to what the last one cost.
+    const delay = save.onChangeOnly
+      ? Math.max(saveIntervalMs, Math.min(30000, (save.copyMs ?? 0) * 30))
+      : saveIntervalMs;
     saveTimer = setTimeout(() => {
       saveTimer = null;
       if (destroyed || state !== "playing") return;
       Promise.resolve(flushSave()).catch(() => {}).finally(scheduleSave);
-    }, saveIntervalMs);
+    }, delay);
   }
 
   function handleWriteError(session, error) {
@@ -1328,9 +1334,6 @@ export function createPlayer(canvas, {
   async function flushSave({ final = false } = {}) {
     const session = save;
     if (!session || !session.key || session.disabled || !host) return { skipped: true };
-    if (!final && session.onChangeOnly && session.mirror?.generation === session.baselineGeneration) {
-      return { skipped: true };
-    }
     let copied;
     if (loadPending > 0) {
       // A load is in flight and the worker may already hold its new core: an
@@ -1338,11 +1341,13 @@ export function createPlayer(canvas, {
       // the documented at-most-one-tick-stale mirror instead.
       copied = mirrorCopy(session);
     } else {
+      const started = performance.now();
       try {
         copied = await host.copyMedia({ mode: "exact" });
       } catch {
         return { skipped: true };
       }
+      session.copyMs = performance.now() - started;
     }
     // destroy() or a newer load may have run during the copy. Never write into
     // a session that is no longer live: the final write belongs to destroy, and
@@ -1356,6 +1361,11 @@ export function createPlayer(canvas, {
       identity: copied.identity,
       generation: copied.generation,
     };
+    // Only the copy says whether the generation moved: the module reports the
+    // one its last copy saw.
+    if (!final && session.onChangeOnly && copied.generation === session.baselineGeneration) {
+      return { skipped: true };
+    }
     if (session.write) {
       session.pending = copied;
       return session.write;

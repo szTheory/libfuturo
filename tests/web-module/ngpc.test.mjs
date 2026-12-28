@@ -62,7 +62,7 @@ function makeStore() {
   };
 }
 
-function open(store = makeStore()) {
+function open(store = makeStore(), { saveIntervalMs = 1e9 } = {}) {
   const page = installPage();
   globalThis.fakeNgpc = {};
   const held = new Set();
@@ -76,7 +76,7 @@ function open(store = makeStore()) {
       return { release: () => held.delete(name) };
     },
     legacyIndexedDB: null,
-    saveIntervalMs: 1e9,
+    saveIntervalMs,
   });
   return { page, player, store };
 }
@@ -87,8 +87,8 @@ async function play(session, mark, bios = 1) {
   return result;
 }
 
-// The guest changes something the core reports: the media generation moves and
-// the next frame publishes the new bytes.
+// The guest changes something the core reports. Like the real module, nothing
+// tells the player until it next copies the save.
 async function change(session, edit) {
   edit(fakeNgpc.media);
   fakeNgpc.generation += 1;
@@ -206,12 +206,12 @@ test("routine writes follow real changes and leaving writes the latest clock", a
   const written = () => session.store.writes.filter(write => write.key.kind === "battery").length;
   assert.equal(written(), 1);
 
-  // The clock ticks: the bytes differ, the generation does not move.
+  // The clock ticks: the bytes differ, the generation does not move. Nothing is
+  // written, and the save the player would export is still current.
   fakeNgpc.media[200] += 1;
-  const copies = fakeNgpc.copies;
   assert.deepEqual(await session.player.flushSave(), { skipped: true });
-  assert.equal(fakeNgpc.copies, copies, "a routine tick does not even copy the cartridge");
   assert.equal(written(), 1);
+  assert.equal(session.player.exportSave().bytes[200], 8);
 
   await session.player.drainSave();
   assert.equal(written(), 2);
@@ -219,6 +219,19 @@ test("routine writes follow real changes and leaving writes the latest clock", a
   assert.equal(row.payload[200], 8);
   assert.equal(rowsOf(session.store, "console")[0].payload[200], 8);
   session.player.destroy();
+});
+
+test("a slow copy is not repeated on every autosave interval", async () => {
+  const session = open(makeStore(), { saveIntervalMs: 20 });
+  await play(session, 2);
+  fakeNgpc.copyDelayMs = 40;
+  const before = fakeNgpc.copies;
+  // At a 20 ms interval this would copy about six times; a 40 ms copy puts the
+  // next one more than a second away.
+  await new Promise(resolve => setTimeout(resolve, 400));
+  const copies = fakeNgpc.copies - before;
+  session.player.destroy();
+  assert.ok(copies <= 2, `copied ${copies} times`);
 });
 
 test("without the desktop shell a cartridge is refused with where it can play", async () => {
