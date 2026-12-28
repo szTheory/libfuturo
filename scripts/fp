@@ -1,6 +1,12 @@
 #!/usr/bin/env node
 "use strict";
 
+// `fp run` lives in its own module and needs none of the player's library code.
+if (process.argv[2] === "run") {
+  import("./fp-run.mjs").then(run => run.main(process.argv.slice(3))).then(code => { process.exitCode = code; });
+  return;
+}
+
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
