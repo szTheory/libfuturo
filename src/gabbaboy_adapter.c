@@ -522,6 +522,7 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
     }
   }
 #endif
+#ifndef LF_WEB_BUILD
   candidate_snapshot_eligible =
       state->cgb_profile == 0 &&
       request->content_size_bytes == LF_GABBABOY_ROM_BYTES &&
@@ -530,8 +531,10 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
       candidate_info.ram_size_bytes == LF_GABBABOY_BATTERY_BYTES &&
       (candidate_info.flags & GBB_INFO_HAS_BATTERY) != 0U &&
       (candidate_info.flags & (GBB_INFO_HAS_RTC | GBB_INFO_HAS_RUMBLE)) == 0U;
-  // Battery-free web cartridges may run with the LCD disabled or with
-  // variable frame timing. Keep the strict diagnostic route separate.
+#endif
+  // Web cartridges may run with the LCD disabled or with variable frame
+  // timing, so the strict diagnostic route stays native. In the player only
+  // battery-free cartridges take snapshots.
   if (candidate_snapshot_eligible != 0
 #ifdef LF_WEB_BUILD
       || battery_extent_bytes == 0U
