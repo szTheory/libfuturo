@@ -13,7 +13,7 @@ FuturoPlayer plays NES, Atari 7800, Game Boy, Game Boy Color and Neo Geo Pocket 
 
 It opens `.nes`, `.a78`, headerless `.bin`, `.gb`, `.gbc`, `.ngc` and `.ngp` files; for a `.bin` it asks whether the cartridge is NTSC or PAL. It ships no games, no ROMs and no console firmware.
 
-Game Boy and Game Boy Color are in browser player 0.9.0; the desktop download below is older and does not include them yet. A few cartridge types are refused, listed in the [Game Boy guide](docs/gabbaboy-profile.md#in-the-player).
+A few Game Boy cartridge types are refused, listed in the [Game Boy guide](docs/gabbaboy-profile.md#in-the-player).
 
 Neo Geo Pocket Color needs your own Color BIOS, a file of 65,536 bytes. The desktop app asks for it the first time and keeps a private copy on your computer; File > Choose Neo Geo Pocket Color BIOS replaces it. The browser module cannot read one, so these games need the desktop app. A game's save belongs to the BIOS it was made with. On this system Enter is the Option button, and there are no save states or rewind.
 
@@ -33,11 +33,11 @@ This is a pre-release. What it does not do yet:
 
 ### Download and first run
 
-The current download is the [desktop-v0.3.0 pre-release](https://github.com/szTheory/libfuturo/releases/tag/desktop-v0.3.0). This is the player, not the SDK.
+The current download is the [desktop-v0.4.0 pre-release](https://github.com/szTheory/libfuturo/releases/tag/desktop-v0.4.0). This is the player, not the SDK.
 
-- **macOS, Apple silicon:** download `FuturoPlayer-0.3.0-arm64.dmg`. The build is ad-hoc signed and not notarized, so Gatekeeper refuses the first open. Try to open it once, then go to System Settings, Privacy and Security, find Security, click Open Anyway, and confirm Open.
-- **Windows, x64:** download `FuturoPlayer-0.3.0-x64.exe`. The installer is unsigned, so SmartScreen may warn. Choose More info, then Run anyway.
-- **Linux, amd64, tested on Ubuntu 24.04:** download `FuturoPlayer-0.3.0-amd64.deb`. It installs the app and its AppArmor profile.
+- **macOS, Apple silicon:** download `FuturoPlayer-0.4.0-arm64.dmg`. The build is ad-hoc signed and not notarized, so Gatekeeper refuses the first open. Try to open it once, then go to System Settings, Privacy and Security, find Security, click Open Anyway, and confirm Open.
+- **Windows, x64:** download `FuturoPlayer-0.4.0-x64.exe`. The installer is unsigned, so SmartScreen may warn. Choose More info, then Run anyway.
+- **Linux, amd64, tested on Ubuntu 24.04:** download `FuturoPlayer-0.4.0-amd64.deb`. It installs the app and its AppArmor profile.
 
 Updates are manual: download a newer desktop release and install it over this one. Signing and notarization are not in place yet.
 
