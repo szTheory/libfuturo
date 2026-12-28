@@ -34,8 +34,21 @@ System and Game Gear as one module, built by
 [`scripts/build-web-cogmaster.sh`](../scripts/build-web-cogmaster.sh) from
 Cogmaster v0.44.1 (`ce0bbf73fff659c30f5f651fee43f42b46245302`). The native
 packages keep their own v0.31.0 pin, and the installed-package sections of this
-guide describe that pin. In the player, Game Gear audio is averaged to mono,
-classified battery saves are kept, and save states are not offered.
+guide describe that pin. In the player, Game Gear audio is averaged to mono and
+neither system offers save states or rewind.
+
+Saves are kept for two cartridge kinds only, and only when the core's cartridge
+table recognizes the image:
+
+| System | Kept | Not kept yet |
+| --- | --- | --- |
+| Master System | 32 KiB battery RAM | 8 KiB battery RAM, the more common size |
+| Game Gear | 128-byte EEPROM | battery RAM of any size |
+
+For a cartridge whose save is not kept, the player says the game does not save
+your progress. A save made inside such a game is lost when you leave it. An
+image the table does not know, such as a modified or homebrew one, keeps no
+save either.
 
 ## Input mapping
 
