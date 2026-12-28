@@ -4,7 +4,9 @@
 const { setLocale, t } = require("./locale.cjs");
 
 const path = require("node:path");
-const { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } = require("electron");
+const { execFile } = require("node:child_process");
+const { promisify } = require("node:util");
+const { app, BrowserWindow, clipboard, dialog, ipcMain, nativeImage, protocol, session, shell } = require("electron");
 const { SCHEME, registerScheme, createHandler } = require("./protocol.cjs");
 const { applyProfilePaths, flagValue } = require("./identity.cjs");
 const { runSmoke, startSmokeWatchdog, SMOKE_STAGES, writeRejectedStageReceipt } = require("./smoke.cjs");
@@ -13,6 +15,7 @@ const { createMainWindow, installPermissionGuards, isAuthorizedEvent } = require
 const { installMenu, createFullscreenItem, buildHelpItems, buildGameItems,
   SAVE_STATE_ITEM_ID, RESTORE_STATE_ITEM_ID, RESET_ITEM_ID, PAUSE_ITEM_ID,
 } = require("./menu.cjs");
+const { createMetadata } = require("./metadata.cjs");
 const { createIntake, openGameDialog } = require("./intake.cjs");
 const {
   createRecents,
@@ -58,27 +61,58 @@ function attachDevController(win) {
     else if (child?.stdin.writable) child.stdin.write(value + "\n");
   };
   let sample = null;
+  let switch2 = null;
+  let bluetooth = null;
+  let scanStatus = "";
   const devices = new Map([
     ["switch", "Nintendo Switch Pro Controller"], ["xbox", "Xbox controller"],
+    ["switch2", "Nintendo Switch 2 Pro Controller"],
     ["dualsense", "DualSense"], ["dualshock", "DualShock"],
   ]);
   const send = () => {
     if (!win.isDestroyed() && win.webContents.getURL() === INDEX_URL) {
-      const input = sample && !win.isFocused() ? { ...sample, mask: 0, axes: [0, 0, 0, 0] } : sample;
+      const selected = switch2 ?? sample;
+      const input = selected && !win.isFocused() ? { ...selected, mask: 0, axes: [0, 0, 0, 0] } : selected;
       win.webContents.send("lf:switch-pro", input);
     }
   };
-  const receive = line => {
+  const receive = (line, wireless = false) => {
+    if (wireless && line === "vibration-failed") {
+      if (!win.isDestroyed()) win.webContents.send("lf:switch2-status", line);
+      return;
+    }
+    if (wireless && ["searching", "connecting", "denied", "failed"].includes(line)) {
+      scanStatus = line;
+      if (!win.isDestroyed()) win.webContents.send("lf:switch2-status", scanStatus);
+      return;
+    }
     const [type, ...values] = line.split(" ");
     const [mask, bound, battery, ...axes] = values.map(Number);
-    if (line === "-1") sample = null;
-    else if (devices.has(type) && Number.isInteger(mask) && mask >= 0 && mask <= 0x3ffff && (bound === 0 || bound === 1) &&
+    let next;
+    if (line === "-1") next = null;
+    else if (devices.has(type) && Number.isInteger(mask) && mask >= 0 && mask <= (wireless ? 0x1fffff : 0x3ffff) && (bound === 0 || bound === 1) &&
              Number.isInteger(battery) && battery >= -1 && battery <= 100 && axes.length === 4 &&
              axes.every(value => Number.isInteger(value) && Math.abs(value) <= 100)) {
-      sample = { id: devices.get(type), mask, homeBound: bound === 1, battery: battery < 0 ? null : battery, axes: axes.map(value => value / 100) };
+      next = { id: devices.get(type), mask, homeBound: bound === 1, battery: battery < 0 ? null : battery, axes: axes.map(value => value / 100) };
     } else return;
+    if (wireless) switch2 = next ? { ...next, transport: "bluetooth" } : null;
+    else sample = next;
     send();
   };
+  const python = process.env.LIBFUTURO_SWITCH2_PYTHON;
+  if (python) {
+    const { spawn } = require("node:child_process");
+    const { createInterface } = require("node:readline");
+    bluetooth = spawn(python, [path.join(__dirname, "../scripts/switch2-pro-dev.py")],
+      { stdio: ["pipe", "pipe", "inherit"] });
+    bluetooth.stdin.on("error", () => {});
+    createInterface({ input: bluetooth.stdout }).on("line", line => receive(line, true));
+    bluetooth.on("error", error => console.error("Switch 2 reader:", error.message));
+    bluetooth.on("close", () => {
+      receive("-1", true);
+      receive("failed", true);
+    });
+  }
   if (addon) {
     addon.start(receive);
   } else {
@@ -92,10 +126,12 @@ function attachDevController(win) {
   }
   let lastPulse = 0;
   const identify = event => {
-    if (!win.isFocused() || !sample || !isAuthorizedEvent(event, win) ||
+    if (!win.isFocused() || !(switch2 ?? sample) || !isAuthorizedEvent(event, win) ||
         Date.now() - lastPulse < 500) return;
     lastPulse = Date.now();
-    command("identify");
+    if (switch2) {
+      if (bluetooth?.stdin.writable) bluetooth.stdin.write("identify\n");
+    } else command("identify");
   };
   ipcMain.on("lf:identify-switch-pro", identify);
   const captureButtons = (event, active) => {
@@ -107,6 +143,8 @@ function attachDevController(win) {
     if (!isAuthorizedEvent(event, win)) return;
     // A reload can finish while the pad is idle and its sample is unchanged.
     command("refresh");
+    if (scanStatus) win.webContents.send("lf:switch2-status", scanStatus);
+    send();
   };
   ipcMain.on("lf:controller-ready", ready);
   const updateFocus = () => {
@@ -126,6 +164,7 @@ function attachDevController(win) {
     ipcMain.removeListener("lf:controller-ready", ready);
     addon?.stop();
     child?.kill();
+    bluetooth?.kill();
   });
 }
 
@@ -238,12 +277,14 @@ function run() {
   // after the smoke and gate branches, next to recents, so neither touches a
   // real home file.
   let home = null;
+  let enrich;
   const openGame = async filePath => {
     const result = await intake.openPath(filePath);
     if (result?.ok && recents) {
       try {
         recents.record({ path: filePath, name: result.name, size: result.size,
-          contentSha256: result.contentSha256 });
+          contentSha256: result.contentSha256, catalogHash: result.catalogHash });
+        void enrich?.pruneClips(recents.list().map(item => item.contentSha256)).catch(() => {});
       } catch {
         // Recents are best effort; a failed write must not block the game.
       }
@@ -439,7 +480,8 @@ function run() {
       if (app.dock && typeof app.dock.hide === "function") app.dock.hide();
       return openGateWindow();
     }
-    const locale = setLocale(app.getPreferredSystemLanguages?.()[0] ?? app.getLocale?.());
+    const language = app.getPreferredSystemLanguages?.()[0] ?? app.getLocale?.() ?? "en";
+    const locale = setLocale(language);
     const { win } = createMainWindow({ additionalArguments: ["--lf-locale=" + locale] });
     attachDevController(win);
     if (process.platform === "darwin") {
@@ -490,6 +532,42 @@ function run() {
     // The notices window keeps the app alive because that event fires only
     // after every window closes. Disposers live for the app lifetime.
     const gameLoaded = createGameLoadedTracker({ win });
+    ipcMain.handle("lf:device-battery", async event => {
+      if (!isAuthorizedEvent(event, win)) return null;
+      try {
+        if (process.platform === "linux") {
+          const { readdir, readFile } = require("node:fs/promises");
+          const base = "/sys/class/power_supply";
+          const battery = (await readdir(base)).find(name => /^BAT\d+$/.test(name));
+          if (!battery) return null;
+          const read = field => readFile(path.join(base, battery, field), "utf8");
+          const [capacity, status] = await Promise.all([read("capacity"), read("status")]);
+          return { charge: Number(capacity), plugged: /^(Charging|Full|Not charging)$/.test(status.trim()) };
+        }
+        if (process.platform !== "darwin") return null;
+        const { stdout } = await promisify(execFile)("/usr/bin/pmset", ["-g", "batt"], {
+          timeout: 2000, maxBuffer: 4096,
+        });
+        const match = stdout.match(/InternalBattery-\d+[^\n]*?\b(\d{1,3})%/);
+        if (!match || Number(match[1]) > 100) return null;
+        return { charge: Number(match[1]), plugged: stdout.includes("'AC Power'") };
+      } catch {
+        return null;
+      }
+    });
+    win.once("closed", () => ipcMain.removeHandler("lf:device-battery"));
+    ipcMain.handle("lf:copy-error", (event, text) => {
+      if (!isAuthorizedEvent(event, win) || typeof text !== "string" || !text || text.length > 2048) return false;
+      clipboard.writeText(text);
+      return true;
+    });
+    win.once("closed", () => ipcMain.removeHandler("lf:copy-error"));
+    ipcMain.handle("lf:quit-player", event => {
+      if (!isAuthorizedEvent(event, win) || !win.isFocused()) return false;
+      app.quit();
+      return true;
+    });
+    win.once("closed", () => ipcMain.removeHandler("lf:quit-player"));
     let savingScreenshot = false;
     ipcMain.handle("lf:save-screenshot", async (event, png) => {
       if (!isAuthorizedEvent(event, win) || !win.isFocused() || !gameLoaded.isGameLoaded() || savingScreenshot) return false;
@@ -547,9 +625,64 @@ function run() {
     // Recents: the page requests the list and opens by id through this
     // validated surface. The store is already built; the handlers need the
     // window ref, so they are installed before the first load.
+    enrich = createMetadata({
+        directory: path.join(app.getPath("userData"), "game-metadata"),
+        mediaDirectory: process.env.FUTUROPLAYER_MEDIA_DIRECTORY || path.join(app.getPath("home"), "ES-DE", "downloaded_media"),
+        screenScraper: {
+          developerId: process.env.FUTUROPLAYER_SCREENSCRAPER_ID,
+          developerPassword: process.env.FUTUROPLAYER_SCREENSCRAPER_PASSWORD,
+        },
+        resize: png => {
+          const image = nativeImage.createFromBuffer(png);
+          if (image.isEmpty()) return;
+          const { height } = image.getSize();
+          const thumbnail = height > 720 ? image.resize({ height: 720, quality: "best" }) : image;
+          return "data:image/jpeg;base64," + thumbnail.toJPEG(90).toString("base64");
+        },
+        language: language.toLowerCase().split(/[-_]/)[0],
+    });
+    ipcMain.handle("lf:discovery-art", async (event, id, details) => {
+      if (!isAuthorizedEvent(event, win)) return null;
+      const entry = home.metadataEntry(id);
+      if (!entry) return null;
+      return enrich.artwork(entry, details === true).catch(() => null);
+    });
+    ipcMain.handle("lf:sync-metadata", async (event, id) => {
+      if (!isAuthorizedEvent(event, win) || typeof id !== "string") return false;
+      const entry = recents.metadataEntries().find(item => item.id === id);
+      if (!entry?.contentSha256) return false;
+      await enrich([entry], item => {
+        if (!win.isDestroyed()) win.webContents.send("lf:recent-metadata", item);
+      });
+      return true;
+    });
+    ipcMain.handle("lf:read-preview-clip", async (event, key) => {
+      if (!isAuthorizedEvent(event, win) || !recents.metadataEntries().some(item => item.contentSha256 === key)) return;
+      return enrich.readClip(key);
+    });
+    ipcMain.handle("lf:preview-clip", async (event, key, bytes, startup) => {
+      if (!isAuthorizedEvent(event, win) || !recents.metadataEntries().some(item => item.contentSha256 === key)) return false;
+      return enrich.storeClip(key, bytes, startup === true);
+    });
+    ipcMain.handle("lf:clear-clips", async event => {
+      if (!isAuthorizedEvent(event, win)) return false;
+      try {
+        await enrich.pruneClips([]);
+        return true;
+      } catch { return false; }
+    });
+    win.once("closed", () => {
+      ipcMain.removeHandler("lf:discovery-art");
+      ipcMain.removeHandler("lf:sync-metadata");
+      ipcMain.removeHandler("lf:read-preview-clip");
+      ipcMain.removeHandler("lf:preview-clip");
+      ipcMain.removeHandler("lf:clear-clips");
+    });
+    void enrich.pruneClips(recents.list().map(item => item.contentSha256)).catch(() => {});
     createRecentsIpc({
       ipc: ipcMain,
       recents,
+      enrich,
       getWindow: () => winRef,
       isAuthorizedEvent,
       openPath: openGame,

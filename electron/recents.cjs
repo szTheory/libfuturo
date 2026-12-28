@@ -18,7 +18,7 @@ const RECENTS_FILE_NAME = "recents.json";
 const RECENTS_LIMIT = 50;
 const RECENTS_VERSION = 1;
 const NAME_MAX = 80;
-const SYSTEMS = new Set(["a78", "nes"]);
+const SYSTEMS = new Set(["a78", "nes", "gb", "gbc", "sms", "gg", "md"]);
 const OPEN_REASONS = Object.freeze(["missing", "changed"]);
 
 const STATE_CHANNEL = "lf:recents-state";
@@ -35,7 +35,9 @@ function displayName(name) {
 }
 
 function systemFor(name) {
-  return path.extname(String(name ?? "")).toLowerCase() === ".nes" ? "nes" : "a78";
+  const system = path.extname(String(name ?? "")).toLowerCase().slice(1);
+  if (system === "gen") return "md";
+  return SYSTEMS.has(system) ? system : "a78";
 }
 
 function idFor(filePath) {
@@ -90,7 +92,7 @@ function createRecents({
     try { writeEntries(file, entries); } catch { /* recents are best effort */ }
   };
 
-  function record({ path: filePath, name, size, contentSha256 } = {}) {
+  function record({ path: filePath, name, size, contentSha256, catalogHash } = {}) {
     if (typeof filePath !== "string" || filePath.length === 0) return null;
     const basename = typeof name === "string" && name ? name : path.basename(filePath);
     const entry = {
@@ -101,6 +103,7 @@ function createRecents({
       openedAt: now(),
       size: Number.isFinite(size) ? size : null,
       contentSha256,
+      catalogHash,
     };
     entries = [entry, ...load().filter(item => item.path !== filePath)].slice(0, limit);
     persist();
@@ -137,7 +140,7 @@ function createRecents({
     return { ok: true };
   }
 
-  return { record, list, open, find };
+  return { record, list, open, find, metadataEntries: () => load().slice(0, limit) };
 }
 
 /**
@@ -146,7 +149,7 @@ function createRecents({
  * open failure carry no path.
  */
 function createRecentsIpc({
-  ipc, recents, getWindow, isAuthorizedEvent, openPath,
+  ipc, recents, getWindow, isAuthorizedEvent, openPath, enrich,
 } = {}) {
   const windowNow = () => (typeof getWindow === "function" ? getWindow() : null);
   const send = (channel, payload) => {
@@ -157,9 +160,13 @@ function createRecentsIpc({
   const authorized = event => typeof isAuthorizedEvent === "function"
     && isAuthorizedEvent(event, windowNow());
 
+  const publish = () => {
+    send(STATE_CHANNEL, recents.list());
+    if (enrich) void enrich(recents.metadataEntries(), item => send("lf:recent-metadata", item));
+  };
   const onRequest = event => {
     if (!authorized(event)) return;
-    send(STATE_CHANNEL, recents.list());
+    publish();
   };
   const onOpen = async (event, payload) => {
     if (!authorized(event)) return;
@@ -171,7 +178,7 @@ function createRecentsIpc({
       send(STATUS_CHANNEL, { reason });
       return;
     }
-    send(STATE_CHANNEL, recents.list());
+    publish();
   };
 
   if (ipc && typeof ipc.on === "function") {

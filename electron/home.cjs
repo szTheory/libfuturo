@@ -36,7 +36,7 @@ const ID_LENGTH = 16;
 // The playable surface for this path. Intake also accepts .bin, but the region
 // prompt is not wired through the home listing, so a .bin entry is shown as
 // unsupported instead of opening into an ambiguous machine.
-const PLAYABLE_SYSTEMS = Object.freeze({ ".nes": "nes", ".a78": "a78" });
+const PLAYABLE_SYSTEMS = Object.freeze({ ".nes": "nes", ".a78": "a78", ".gb": "gb", ".gbc": "gbc", ".sms": "sms", ".gg": "gg", ".md": "md", ".gen": "md" });
 
 const HOME_REASONS = Object.freeze([
   "missing",
@@ -78,6 +78,18 @@ function displayName(value, fallback) {
 
 function isPlayableExtension(name) {
   return Object.prototype.hasOwnProperty.call(PLAYABLE_SYSTEMS, path.extname(name).toLowerCase());
+}
+
+// Markdown and Mega Drive cartridges share .md. Read only the console tag.
+async function isMegaDriveImage(file) {
+  const handle = await fsp.open(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW);
+  try {
+    const tag = Buffer.alloc(4);
+    await handle.read(tag, 0, tag.length, 0x100);
+    return tag.toString("ascii") === "SEGA";
+  } finally {
+    await handle.close();
+  }
 }
 
 function classifyFile(name, size) {
@@ -168,9 +180,10 @@ function createHome({
   const persist = () => {
     try {
       writeRoots(file, roots ?? []);
+      return true;
     } catch {
-      // Remembered folders are best effort; a failed write must not break a
-      // listing or a game.
+      roots = null;
+      return false;
     }
   };
 
@@ -191,6 +204,7 @@ function createHome({
   }
 
   function listRoots() {
+    roots = readRoots(file);
     return load().map(entry => ({ id: entry.id, name: entry.name }));
   }
 
@@ -219,7 +233,7 @@ function createHome({
     if (load().length >= maxRoots) return { ok: false, reason: "limit", roots: current };
     const root = { id, name: displayName(real, "Folder"), path: real };
     roots = [...load(), root];
-    persist();
+    if (!persist()) return { ok: false, reason: "unreadable", roots: listRoots() };
     return { ok: true, root: { id: root.id, name: root.name }, roots: listRoots() };
   }
 
@@ -229,7 +243,7 @@ function createHome({
     const before = load().length;
     roots = load().filter(entry => entry.id !== id);
     if (roots.length === before) return { ok: false, reason: "missing", roots: current };
-    persist();
+    if (!persist()) return { ok: false, reason: "unreadable", roots: listRoots() };
     return { ok: true, roots: listRoots() };
   }
 
@@ -357,6 +371,10 @@ function createHome({
         entry.size = info.size;
         entry.mtimeMs = info.mtimeMs;
         const classification = classifyFile(entry.rawName, info.size);
+        if (/\.md$/i.test(entry.rawName) && (info.size < 260 || !await isMegaDriveImage(entry.path))) {
+          entry.document = true;
+          return;
+        }
         entry.system = classification.system;
         entry.supported = classification.supported;
         entry.reason = classification.reason;
@@ -367,6 +385,7 @@ function createHome({
 
     const playable = [];
     for (const entry of candidates) {
+      if (entry.document) continue;
       const item = {
         id: entry.id,
         name: entry.name,
@@ -432,7 +451,42 @@ function createHome({
     return { ok: false, reason: result?.reason === "unsupported" ? "unsupported" : "unreadable" };
   }
 
-  return { addRoot, removeRoot, listRoots, list, openFile };
+  // A separate, temporary map keeps browsing permissions out of the game library.
+  const picker = new Map();
+  async function browse(id = null, add = false) {
+    if (id === null) {
+      picker.clear();
+      const base = await realpath(require("node:os").homedir());
+      picker.set(idFor(base), { path: base, parent: null, name: displayName(base, "Home") });
+      id = idFor(base);
+    }
+    const folder = picker.get(id);
+    if (!folder || await realpath(folder.path) !== folder.path) return { ok: false, reason: "missing" };
+    if (add) {
+      const result = await addRoot(folder.path);
+      return { ...result, added: result.ok };
+    }
+    const entries = [];
+    const items = await readdir(folder.path, { withFileTypes: true });
+    for (const entry of items.slice(0, maxScan)) {
+      if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name === "Library") continue;
+      const target = path.join(folder.path, entry.name);
+      const key = idFor(target);
+      const name = displayName(entry.name, "Folder");
+      picker.set(key, { path: target, name, parent: id });
+      entries.push({ id: key, name });
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    return { ok: true, id, parent: folder.parent, name: folder.name, entries: entries.slice(0, maxEntries) };
+  }
+
+  function metadataEntry(id) {
+    const entry = validId(id) ? map.get(id) : null;
+    if (!entry?.supported || entry.kind !== "file" || !load().some(root => root.id === entry.rootId)) return null;
+    return { name: entry.name.replace(/\.[^.]+$/, ""), system: entry.system };
+  }
+
+  return { addRoot, removeRoot, listRoots, list, openFile, browse, metadataEntry };
 }
 
 /**
@@ -489,6 +543,16 @@ function createHomeIpc({
       const folderId = hasFolder && validId(payload.folderId) ? payload.folderId : null;
       if (!rootId || (hasFolder && !folderId)) return { ok: false, reason: "missing" };
       return home.list(rootId, folderId);
+    },
+    "lf:home-browse": async (event, payload) => {
+      if (!authorized(event)) return { ok: false, reason: "missing" };
+      const { id, add } = payload ?? {};
+      if (!(validId(id) || (id === null && add === false))) return { ok: false, reason: "missing" };
+      try {
+        return await home.browse(id, add === true);
+      } catch {
+        return { ok: false, reason: "unreadable" };
+      }
     },
     [ADD_FOLDER_CHANNEL]: async event => {
       if (!authorized(event)) return { ok: false, reason: "missing", added: false, roots: [] };

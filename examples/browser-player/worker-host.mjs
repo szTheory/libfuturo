@@ -315,10 +315,11 @@ export function createWorkerHost({ workerUrl, protocol, onEvent, init, createWor
     });
   }
 
-  function importMedia(bytes) {
+  function importMedia(bytes, rtcSeconds) {
     // Post the payload without transferring it: the player still owns the array.
     return request("importMedia", {
       type: "importMedia",
+      ...(rtcSeconds ? { rtcSeconds } : {}),
       epoch: liveEpoch,
       bytes,
       advances: 0,

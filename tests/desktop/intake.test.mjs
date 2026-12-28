@@ -88,7 +88,7 @@ test("the intake module imports no Electron and pins the public constants", () =
   const source = fs.readFileSync(path.join(ELECTRON_DIR, "intake.cjs"), "utf8");
   assert.equal(/require\(\s*["']electron["']\s*\)/.test(source), false);
   assert.equal(MAX_BYTES, 64 * 1024 * 1024);
-  assert.deepEqual([...SUPPORTED_EXTENSIONS], [".nes", ".a78", ".bin"]);
+  assert.deepEqual([...SUPPORTED_EXTENSIONS], [".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen"]);
   assert.deepEqual(
     [...INTAKE_REASONS].sort(),
     ["empty", "not-file", "too-large", "unreadable", "unsupported"],
@@ -96,7 +96,7 @@ test("the intake module imports no Electron and pins the public constants", () =
 });
 
 test("isSupportedName is case-insensitive and rejects an unknown extension", () => {
-  for (const name of ["game.NES", "game.a78", "game.Bin"]) {
+  for (const name of ["game.NES", "game.a78", "game.Bin", "game.GB", "game.gbc", "game.sms", "game.gg", "game.md", "game.GEN"]) {
     assert.equal(isSupportedName(name), true, `${name} must be supported`);
   }
   for (const name of ["game.zip", "game.txt", "game", "", null, undefined]) {
@@ -499,7 +499,7 @@ test("openGameDialog pins the filter, openFile, dontAddToRecent and no multiSele
   assert.equal(options.title, "Open Game");
   assert.deepEqual(options.properties, ["openFile", "dontAddToRecent"]);
   assert.equal(options.properties.includes("multiSelections"), false);
-  assert.deepEqual(options.filters, [{ name: "Game files", extensions: ["nes", "a78", "bin"] }]);
+  assert.deepEqual(options.filters, [{ name: "Game files", extensions: ["nes", "a78", "bin", "gb", "gbc", "sms", "gg", "md", "gen"] }]);
   assert.deepEqual(opened, ["/tmp/input.nes"]);
 });
 

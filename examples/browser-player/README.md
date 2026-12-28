@@ -79,10 +79,13 @@ await player.load(file, { region: "auto", saveKey: false });
 
 | Method | What it does |
 |--------|--------------|
-| `load(source, options)` | Takes a `File` or `Uint8Array` and starts playing with sound. `options` is `{ region, saveKey, system, headerless }`: `region` is `auto` (default), `ntsc` or `pal`; `saveKey` attaches a SaveKey the header did not declare; `system` and `headerless` let a reload of retained bytes name the machine. Stops the current game first; the latest call wins. Call it from a user gesture, or sound may stay blocked. |
+| `load(source, options)` | Takes a `File` or `Uint8Array` and starts playing with sound. Set `startPaused: true` to wait for `resume()` before advancing the first frame. `region` is `auto` (default), `ntsc` or `pal`; `saveKey` attaches a SaveKey the header did not declare; `system` and `headerless` let a reload of retained bytes name the machine. Stops the current game first; the latest call wins. Call it from a user gesture, or sound may stay blocked. |
 | `pause()` | Pauses. The game stays paused across tab switches. |
+| `setFastForward(true/false)` | During play, run two guest frames per normal frame without audio, or resume normal timing. The catch-up limit still applies. Pausing clears fast-forward. |
 | `resume()` | Resumes, and retries blocked sound. Call it from a click. |
 | `reset()` | NES: power cycle, reloading the same cartridge bytes and restoring its save. 7800: holds the console's Reset switch for a few frames. Returns a promise. |
+| `captureState({ withFrame: true })` | Returns the snapshot and a copy of the latest video frame for a transient preview. The optional frame is separate from the snapshot bytes. |
+| `previewFrame(frame)` | Paints a captured frame while paused without changing the machine. Omit the frame to redraw the live picture. |
 | `setSwitch(name, pressed)` | 7800 console switches `pause`, `reset` and `select`; holds the bit while `pressed` is true. No-op for NES. |
 | `setDifficulty(side, a)` | 7800 left or right difficulty switch; `a` true is A, false is B (the default). No-op for NES. |
 | `setRegion(value)` | Reloads the 7800 cartridge as `auto`, `ntsc` or `pal`. No-op for NES. |

@@ -65,6 +65,18 @@ const expectNoPageScroll = page => {
 };
 
 // Empty state: the launcher column, the accepted file types and one action.
+async function closeFromHome(page) {
+  const doc = page.document;
+  doc.querySelector("#menu-launcher").click();
+  await waitFor(() => doc.activeElement?.hasAttribute("data-active-game"));
+  const win = doc.defaultView;
+  win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "x" }));
+  const dialog = doc.querySelector("#quit-screen");
+  expect(dialog.open).toBe(true);
+  dialog.querySelector(".quit-actions button:last-child").click();
+  await waitFor(() => !dialog.open && !doc.querySelector("[data-active-game]"));
+}
+
 export const NoGameLoaded = {
   tags: ["job:open-and-play-a-game"],
   render: () => mountPage().element,
@@ -75,7 +87,8 @@ export const NoGameLoaded = {
     expect(page.text("#status"))
       .toBe("");
     const input = page.document.querySelector("#file");
-    expect(input.accept).toBe(".nes,.a78,.bin");
+    expect(input.accept).toBe(".nes,.a78,.bin,.gb,.gbc,.sms,.gg,.md,.gen");
+    expect(page.text("#home-clock")).toMatch(/\d+:\d{2}/);
     expect(page.text('#home-open span:last-child')).toBe("Open a file…");
     expect(page.visible('#home-open')).toBe(true);
     expect(page.visible(".wordmark")).toBe(true);
@@ -108,15 +121,16 @@ export const GameLoaded = {
     expect(page.document.querySelector("#screen").getAttribute("aria-label"))
       .toBe("NES game screen");
     expect(page.visible(".rail")).toBe(true);
-    expect(page.box(".rail").height).toBe(40);
-    expect(page.text("#game-label")).toBe("NES");
+    expect(page.box("#pause").height).toBe(44);
+    expect(page.box("#quick-save").height).toBe(44);
+    expect(page.text("#game-label")).toBe("game");
     // The controller state is the quiet meta line for both systems.
     expect(page.document.querySelector("#rail-meta").hidden).toBe(false);
-    expect(page.text("#rail-meta")).toBe("No controller");
+    expect(page.text("#rail-meta")).toBe("NESNo controller");
     // The launcher leaves the layout; its status line stays for announcements.
     expect(page.document.querySelector(".launcher").classList.contains("is-hidden")).toBe(true);
-    expect(page.visible(".save-line")).toBe(true);
-    expect(page.visible("#save-options")).toBe(true);
+    expect(page.visible("#quick-shortcuts")).toBe(true);
+    expect(page.visible("#save-options")).toBe(false);
     expect(page.document.querySelector("#save-panel").hidden).toBe(true);
     expect(page.document.querySelector("#pause").disabled).toBe(false);
     expect(page.document.querySelector("#fullscreen").disabled).toBe(false);
@@ -126,6 +140,7 @@ export const GameLoaded = {
     // No hairline at all once a game runs: the picture is the window, and the
     // rail and deck float over it.
     const rules = [...page.document.querySelectorAll("*")].filter(element => {
+      if (!element.getClientRects().length) return false;
       const style = page.document.defaultView.getComputedStyle(element);
       return ["Top", "Right", "Bottom", "Left"].some(side => parseFloat(style[`border${side}Width`]) > 0
         && style[`border${side}Style`] !== "none"
@@ -171,14 +186,20 @@ export const ChromeStepsBack = {
     expect(page.document.body.dataset.chrome).toBe("shown");
     expect(page.document.activeElement).toBe(page.document.querySelector("#pause"));
 
-    // A paused game holds the chrome: there is nothing to get out of the way of.
-    page.document.querySelector("#pause").click();
+    const pause = page.document.querySelector("#pause");
+    pause.click();
     expect(page.document.body.dataset.chrome).toBe("shown");
-    expect(page.visible("#menu")).toBe(true);
+    expect(page.visible("#menu")).toBe(false);
+    expect(pause.getAttribute("aria-label")).toBe("Resume");
+    expect(pause.querySelector("svg").dataset.glyph).toBe("play");
+    pause.click();
+    await page.waitForPlaying();
+    expect(pause.getAttribute("aria-label")).toBe("Pause");
+    expect(page.visible("#menu")).toBe(false);
   },
 };
 
-// The rail Pause opens the menu, focuses Resume, and Escape returns to the
+// The quick Menu opens the menu, focuses Resume, and Escape returns to the
 // picture. Escape also opens the menu from a running game.
 export const PauseAndOpenMenu = {
   tags: ["job:pause-and-open-the-in-game-menu"],
@@ -190,13 +211,16 @@ export const PauseAndOpenMenu = {
     await page.waitForPlaying();
     const win = page.document.defaultView;
 
-    page.document.querySelector("#pause").click();
+    const frame = page.document.querySelector("#screen");
+    const before = frame.getBoundingClientRect().toJSON();
+    page.document.querySelector("#quick-menu").click();
     await waitMenu(page, true);
     expect(page.document.activeElement).toBe(page.document.querySelector("#menu-resume"));
-    // The pause screen names the game, marks its system, and shows the frame
-    // you will return to.
-    expect(page.document.querySelector("#menu-preview").getBoundingClientRect().width)
-      .toBeGreaterThan(0);
+    expect(page.text("#menu-action-name")).toBe("Resume");
+    expect(page.document.querySelectorAll(".menu-tiles [data-highlighted]")).toHaveLength(1);
+    expect(page.text("#pause-clock")).toMatch(/\d+:\d{2}/);
+    expect(frame.getBoundingClientRect().toJSON()).toEqual(before);
+    expect(page.document.querySelector(".menu-game canvas")).toBeNull();
     expect(page.document.querySelector("#menu-game-mark").dataset.system).toBe("nes");
     expect([...page.document.querySelectorAll("#menu-game-meta span")]
       .map(span => span.textContent)).toContain("NES");
@@ -213,11 +237,24 @@ export const PauseAndOpenMenu = {
       if (host.getBoundingClientRect().width === 0) continue;
       const box = glyph.getBoundingClientRect();
       // Menu tiles and the game's mark are the places a glyph runs larger.
-      const size = host.classList.contains("menu-mark")
-        ? 18
-        : (host.classList.contains("menu-row") ? 20 : 16);
+      const size = host.classList.contains("menu-mark") ? 24
+        : host.closest(".pause-utilities, .rail-controls, .quick-actions") || host.id === "menu-favorite" ? 22
+        : host.classList.contains("menu-row") ? 30 : 16;
       expect([box.width, box.height], `${host.id || host.className} glyph size`).toEqual([size, size]);
     }
+
+    const favorite = page.document.querySelector("#menu-favorite");
+    favorite.setAttribute("aria-pressed", "true");
+    favorite.dispatchEvent(new win.Event("pointerenter"));
+    expect(favorite.closest(".menu-heading").querySelector("h2").id).toBe("menu-title");
+    expect(win.getComputedStyle(favorite.querySelector("span")).opacity).toBe("1");
+    expect(page.text("#menu-action-name")).toBe("");
+    const star = win.getComputedStyle(favorite.querySelector("svg"));
+    expect(star.color).toBe(win.getComputedStyle(favorite).color);
+    expect(star.color).not.toBe(win.getComputedStyle(favorite).backgroundColor);
+    favorite.setAttribute("aria-pressed", "false");
+    favorite.dispatchEvent(new win.Event("pointerleave"));
+    expect(page.text("#menu-action-name")).toBe("Resume");
 
     win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Escape" }));
     await waitMenu(page, false);
@@ -229,11 +266,42 @@ export const PauseAndOpenMenu = {
     page.document.querySelector("#menu-resume").click();
     await waitMenu(page, false);
     expect(page.document.activeElement).toBe(page.document.querySelector("#screen"));
+    expect(frame.getBoundingClientRect().toJSON()).toEqual(before);
   },
 };
 
 // Return to launcher tears the running game down and builds a fresh player on
 // the next file choice.
+export const AudioAcrossGames = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    const doc = page.document;
+    const win = doc.defaultView;
+    const level = doc.querySelector("#volume-level");
+    const mute = doc.querySelector("#mute");
+    const launch = async salt => {
+      await page.selectFile("audio.nes", makeCartridge({ system: "nes", salt }));
+      await page.waitForPlaying();
+    };
+    await launch(51);
+    level.value = "37";
+    level.dispatchEvent(new win.Event("input"));
+    mute.click();
+    doc.querySelector("#quick-menu").click();
+    await waitMenu(page, true);
+    await closeFromHome(page);
+    await launch(52);
+    expect(mute.getAttribute("aria-pressed")).toBe("true");
+    expect(level.value).toBe("37");
+    mute.click();
+    expect(doc.querySelector("#menu-volume").style.getPropertyValue("--level")).toBe("37%");
+    level.value = "100";
+    level.dispatchEvent(new win.Event("input"));
+  },
+};
+
 export const ReturnToLauncher = {
   tags: ["job:quit-without-losing-progress"],
   render: () => mountPage().element,
@@ -242,34 +310,80 @@ export const ReturnToLauncher = {
     await page.ready;
     await page.selectFile("return.nes", makeCartridge({ system: "nes", salt: 92 }));
     await page.waitForPlaying();
-    page.document.querySelector("#pause").click();
+    page.document.querySelector("#quick-menu").click();
     await waitMenu(page, true);
     page.document.querySelector("#menu-launcher").click();
-    expect(page.document.querySelector("#pending").hidden).toBe(true);
-    await waitFor(() => page.document.body.dataset.mode === "launcher", {
-      message: "the launcher to return",
-    });
-    expect(page.text("#status"))
-      .toBe("");
-    expect(page.visible(".rail")).toBe(false);
-    expect(page.document.activeElement).toBe(page.document.querySelector("#file"));
-
-    // Quitting kept a state: the same game offers it back, clearly labelled.
-    await page.selectFile("return.nes", makeCartridge({ system: "nes", salt: 92 }));
+    expect(page.document.body.dataset.mode).toBe("launcher");
+    expect(page.document.querySelector("#home-resume")).toBeNull();
+    const active = page.document.querySelector("#recents li:first-child button");
+    expect(active.hasAttribute("data-active-game")).toBe(true);
+    expect(active.textContent).toContain("In progress");
+    expect(active.querySelector(".recents-meta").textContent).toBe("NES");
+    const badge = active.querySelector(".recents-paused");
+    expect(badge.querySelector("svg")).toBeNull();
+    expect(badge.getBoundingClientRect().bottom).toBeLessThan(active.querySelector(".recents-name").getBoundingClientRect().top);
+    active.dispatchEvent(new page.document.defaultView.MouseEvent("contextmenu", { bubbles: true }));
+    expect(page.text("#game-options .primary")).toBe("Resume");
+    page.document.querySelector('#game-options [data-view="controls"]').click();
+    expect(page.visible("#menu-view-controls")).toBe(true);
+    page.document.querySelector("#menu-controls-back").click();
+    page.document.querySelector("#menu-resume").click();
     await page.waitForPlaying();
-    page.document.querySelector("#pause").click();
+    expect(page.text("#game-label")).toBe("return");
+    page.document.querySelector("#quick-menu").click();
+    await waitMenu(page, true);
+    page.document.querySelector("#menu-launcher").click();
+    expect(page.document.body.dataset.mode).toBe("launcher");
+    expect(page.visible(".rail")).toBe(false);
+    await waitFor(() => page.document.activeElement?.hasAttribute("data-active-game"));
+    const win = page.document.defaultView;
+    const pad = { ...makePad(), id: "Nintendo Switch Pro Controller" };
+    const press = index => {
+      for (const pressed of [true, false]) {
+        pad.buttons[index].pressed = pressed;
+        win.dispatchEvent(new win.CustomEvent("lf:controller", { detail: pad }));
+      }
+    };
+    const dialog = page.document.querySelector("#quit-screen");
+    press(3);
+    expect(page.text("#quit-title")).toBe("Close return?");
+    expect(page.document.activeElement).toBe(dialog.querySelector('[data-action="cancel"]'));
+    press(0);
+    await waitFor(() => page.document.activeElement?.hasAttribute("data-active-game"));
+    press(3);
+    press(15);
+    press(1);
+    await waitFor(() => !dialog.open && !page.document.querySelector("[data-active-game]"));
+
+    // Reopening offers the compatible state before the first advance.
+    let restored = false;
+    page.document.defaultView.addEventListener("lf:event", event => {
+      if (event.detail.type === "state-restored") restored = true;
+    });
+    await page.selectFile("return.nes", makeCartridge({ system: "nes", salt: 92 }));
+    await waitFor(() => page.document.querySelector("#launch-state").open);
+    expect(page.document.activeElement.id).toBe("launch-resume");
+    expect(page.text("#launch-slot")).toBe("Autosave");
+    expect(page.text("#launch-time")).toMatch(/\d+:\d+/);
+    expect(page.document.querySelector("#launch-picture img")).toBeTruthy();
+    expect(restored).toBe(false);
+    press(1);
+    await page.waitForPlaying();
+    await waitFor(() => restored, { message: "restore on request" });
+    page.document.querySelector("#quick-menu").click();
     await waitMenu(page, true);
     page.document.querySelector("#menu-restore-state").click();
     await waitFor(
-      () => page.text(".state-restore") === "Restore state from when you quit",
+      () => page.document.querySelector(".state-restore")?.getAttribute("aria-label") === "Restore state from when you quit",
       { message: "the quit state row" },
     );
+    expect(page.text('.state-restore[data-slot="auto"] .state-auto')).toBe("Autosave");
 
     page.document.querySelector("#menu-resume").click();
     await waitMenu(page, false);
-    page.document.querySelector("#pause").click();
+    page.document.querySelector("#quick-menu").click();
     await waitMenu(page, true);
-    page.document.querySelector("#menu-launcher").click();
+    await closeFromHome(page);
     expect(page.document.querySelector("#pending").hidden).toBe(true);
     await waitFor(() => page.document.body.dataset.mode === "launcher", {
       message: "the launcher to return again",
@@ -278,7 +392,119 @@ export const ReturnToLauncher = {
     await page.selectFile("again.nes", makeCartridge({ system: "nes", salt: 93 }));
     await page.waitForPlaying();
     expect(page.document.body.dataset.mode).toBe("loaded");
-    expect(page.text("#game-label")).toBe("NES");
+    expect(page.text("#game-label")).toBe("again");
+    restored = false;
+    await page.selectFile("return.nes", makeCartridge({ system: "nes", salt: 92 }));
+    await waitFor(() => page.document.querySelector("#launch-state").open);
+    press(14);
+    expect(page.document.activeElement.id).toBe("launch-fresh");
+    press(1);
+    await page.waitForPlaying();
+    expect(restored).toBe(false);
+    expect(page.text("#game-label")).toBe("return");
+  },
+};
+
+export const PlaybackTransport = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("transport.nes", makeCartridge({ system: "nes", salt: 221 }));
+    await page.waitForPlaying();
+    const doc = page.document;
+    const rewind = doc.querySelector("#quick-rewind");
+    const forward = doc.querySelector("#quick-forward");
+    const key = (button, type) => button.dispatchEvent(new doc.defaultView.KeyboardEvent(type, {
+      key: " ", bubbles: true, cancelable: true,
+    }));
+    await waitFor(() => !rewind.disabled && page.counterRed() > 50);
+    const before = page.counterRed();
+    key(rewind, "keydown");
+    await waitFor(() => page.counterRed() < before - 12);
+    key(rewind, "keyup");
+    await page.waitForPlaying();
+    expect(page.counterRed()).toBeLessThan(before);
+    key(forward, "keydown");
+    expect(page.text("#rewind-note")).toContain("×2");
+    await waitFor(() => page.counterRed() > before);
+    key(forward, "keyup");
+    expect(page.visible("#rewind-note")).toBe(false);
+    expect(doc.activeElement.id).toBe("screen");
+    await page.selectFile("transport.a78", makeCartridge({ system: "a78", salt: 222 }));
+    await page.waitForPlaying();
+    await waitFor(() => rewind.hidden);
+    expect(forward.disabled).toBe(false);
+  },
+};
+
+export const KeyboardShortcutsDuringPlay = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    await page.selectFile("keys.nes", makeCartridge({ system: "nes", salt: 220 }));
+    await page.waitForPlaying();
+    const doc = page.document;
+    doc.querySelector("#quick-shortcuts").click();
+    await waitMenu(page, true);
+    expect(page.visible("#menu-controls-text")).toBe(true);
+    expect(page.text("#status")).toMatch(/^Paused/);
+    const press = key => doc.defaultView.dispatchEvent(new doc.defaultView.KeyboardEvent("keydown", { key }));
+    press("Escape");
+    press("Escape");
+    await page.waitForPlaying();
+    press("?");
+    await waitMenu(page, true);
+    expect(page.visible("#menu-controls-text")).toBe(true);
+  },
+};
+
+export const LaunchRecovery = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    const doc = page.document;
+    const win = doc.defaultView;
+    const load = () => page.selectFile("recovery.nes", makeCartridge({ system: "nes", salt: 218 }));
+    await load();
+    await page.waitForPlaying();
+    doc.querySelector("#quick-menu").click();
+    await waitMenu(page, true);
+    doc.querySelector("#menu-save-state").click();
+    await waitFor(() => page.text("#state-note").startsWith("State saved at "));
+    const db = await new Promise((resolve, reject) => {
+      const request = win.indexedDB.open("libfuturo-states");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const read = db.transaction("states").objectStore("states").getAll();
+    const [original] = await new Promise((resolve, reject) => {
+      read.onsuccess = () => resolve(read.result);
+      read.onerror = () => reject(read.error);
+    });
+    const bytes = new win.Uint8Array(original.bytes.length);
+    const digest = [...new Uint8Array(await win.crypto.subtle.digest("SHA-256", bytes))]
+      .map(byte => byte.toString(16).padStart(2, "0")).join("");
+    const tx = db.transaction("states", "readwrite");
+    const store = tx.objectStore("states");
+    store.put({ ...original, slot: "refused", capturedAt: "2098-01-01T00:00:00Z", bytes, digest });
+    store.put({ ...original, slot: "damaged", capturedAt: "2099-01-01T00:00:00Z", bytes });
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+    await load();
+    await waitFor(() => doc.querySelector("#launch-state").open);
+    expect(page.text("#launch-warning")).toBe("The latest state could not be loaded.");
+    doc.querySelector("#launch-resume").click();
+    await waitFor(() => page.text("#launch-warning") === "This state could not be restored.");
+    expect(page.text("#status")).toMatch(/^Paused/);
+    expect(doc.querySelector("#launch-state").open).toBe(true);
+    doc.querySelector("#launch-resume").click();
+    await page.waitForPlaying();
   },
 };
 
@@ -290,23 +516,31 @@ export const QuitWithoutSaveStates = {
     await page.ready;
     await page.selectFile("quit.a78", makeCartridge({ system: "a78", salt: 87 }));
     await page.waitForPlaying();
-    page.document.querySelector("#pause").click();
+    page.document.querySelector("#quick-menu").click();
     await waitMenu(page, true);
     page.document.querySelector("#menu-launcher").click();
-    await waitFor(() => page.visible("#menu-view-quit"), { message: "the in-menu warning" });
-    expect(page.visible("#pending")).toBe(false);
-    expect(page.visible("#menu-preview")).toBe(true);
-    expect(page.document.activeElement.id).toBe("menu-quit-back");
-    page.document.querySelector("#menu-quit-back").click();
-    expect(page.document.activeElement.id).toBe("menu-launcher");
-    page.document.querySelector("#menu-launcher").click();
-    await waitFor(() => page.visible("#menu-view-quit"), { message: "the warning to return" });
-    page.document.querySelector("#menu-quit-confirm").click();
+    await waitFor(() => page.document.activeElement?.hasAttribute("data-active-game"));
+    const win = page.document.defaultView;
+    win.dispatchEvent(new win.KeyboardEvent("keydown", { key: "x" }));
+    expect(page.text("#quit-title")).toBe("Close quit?");
+    expect(page.document.activeElement).toBe(page.document.querySelector('#quit-screen [data-action="cancel"]'));
+    page.document.querySelector('#quit-screen [data-action="cancel"]').click();
+    await waitFor(() => page.document.activeElement?.hasAttribute("data-active-game"));
+    await closeFromHome(page);
     await waitFor(() => page.document.body.dataset.mode === "launcher", { message: "the launcher" });
-    await waitFor(() => page.document.querySelector(".recents-preview")?.naturalWidth === 128, {
+    await waitFor(() => page.document.querySelector(".recents-preview")?.naturalWidth === 480, {
       message: "a pause screenshot for a game without save states",
     });
     expect(page.document.querySelector(".recents-meta span")).toBeNull();
+    await page.selectFile("first.a78", makeCartridge({ system: "a78", salt: 88 }));
+    await page.waitForPlaying();
+    page.document.querySelector("#quick-menu").click();
+    page.document.querySelector("#menu-launcher").click();
+    await waitFor(() => page.document.activeElement?.hasAttribute("data-active-game"));
+    await page.selectFile("second.nes", makeCartridge({ system: "nes", salt: 89 }));
+    await page.waitForPlaying();
+    expect(page.text("#game-label")).toBe("second");
+    expect(menuOpen(page)).toBe(false);
   },
 };
 
@@ -319,9 +553,9 @@ export const RecentsInBrowser = {
     await page.ready;
     await page.selectFile("recent.nes", makeCartridge({ system: "nes", salt: 211 }));
     await page.waitForPlaying();
-    page.document.querySelector("#pause").click();
+    page.document.querySelector("#quick-menu").click();
     await waitMenu(page, true);
-    page.document.querySelector("#menu-launcher").click();
+    await closeFromHome(page);
     expect(page.document.querySelector("#pending").hidden).toBe(true);
     await waitFor(() => page.document.body.dataset.mode === "launcher", {
       message: "the launcher to return",
@@ -332,11 +566,14 @@ export const RecentsInBrowser = {
     });
     expect(page.text("#recents-title")).toBe("Recently played");
     expect(page.text(".recents-name")).toBe("recent");
-    await waitFor(() => page.document.querySelector(".recents-preview")?.naturalWidth === 128, {
+    await waitFor(() => page.document.querySelector(".recents-preview")?.naturalWidth === 480, {
       message: "the quit-state screenshot",
     });
     expect(page.text(".recents-meta")).toContain("NES");
-    expect(page.text(".recents-meta span")).toBe("Save state");
+    expect(page.visible('.recents-state svg[data-glyph="save-state"]')).toBe(true);
+    expect(page.document.querySelector(".recents-state").title).toBe("Save state");
+    expect(page.text(".recents-state")).toBe("Saved");
+    expect(page.document.querySelector(".recents-item").getAttribute("aria-label")).toContain("save state available");
     expect(page.text("#recents-note"))
       .toBe("In the browser, choose the file again to play a recent game.");
 
@@ -367,11 +604,16 @@ export const Reset = {
     await page.waitForPicture();
     const before = page.counterRed();
 
-    page.document.querySelector("#pause").click();
+    page.document.querySelector("#quick-menu").click();
     await waitMenu(page, true);
-    page.document.querySelector("#menu-settings").click();
-    expect(page.visible("#reset")).toBe(true);
-    page.document.querySelector("#reset").click();
+    page.document.querySelector("#menu-reset").click();
+    expect(page.document.activeElement).toBe(page.document.querySelector('#reset-screen [data-action="cancel"]'));
+    expect(page.text("#reset-detail")).toBe("Unsaved progress will be lost.");
+    page.document.activeElement.click();
+    await waitFor(() => page.document.activeElement.id === "menu-reset");
+    expect(menuOpen(page)).toBe(true);
+    page.document.querySelector("#menu-reset").click();
+    page.document.querySelector('#reset-screen [data-action="confirm"]').click();
 
     await waitMenu(page, false);
     await waitFor(() => page.counterRed() !== before &&
@@ -393,11 +635,11 @@ export const SettingsAndControls = {
     await page.ready;
     await page.selectFile("settings.a78", makeCartridge({ system: "a78", salt: 213 }));
     await page.waitForPlaying();
-    page.document.querySelector("#pause").click();
+    page.document.querySelector("#quick-menu").click();
     await waitMenu(page, true);
 
     page.document.querySelector("#menu-settings").click();
-    expect(page.visible("#reset")).toBe(true);
+    expect(page.document.querySelector("#reset")).toBeNull();
     expect(page.visible("#sharp")).toBe(true);
     expect(page.visible("#region-group")).toBe(true);
     expect(page.visible("#savekey-group")).toBe(true);
@@ -453,16 +695,16 @@ export const RefusedLoad = {
       text => text.startsWith("This cartridge is not supported:"),
     );
     expect(status).toContain("this cartridge type is not supported");
-    expect(status).toContain("Choose another .nes, .a78 or .bin file.");
     expect(page.document.body.dataset.mode).toBe("refused");
     expect(page.visible("#refusal")).toBe(true);
-    expect(page.text("#refusal-text")).toContain("Choose another .nes, .a78 or .bin file.");
     expect(page.document.querySelector("#status").getAttribute("role")).toBe("alert");
     expect(page.document.querySelector("#status").classList.contains("error")).toBe(true);
     // The next action is in place and focused.
-    expect(page.visible("#refusal-choose")).toBe(true);
-    expect(page.document.activeElement).toBe(page.document.querySelector("#refusal-choose"));
+    expect(page.visible("#refusal-home")).toBe(true);
+    expect(page.document.activeElement).toBe(page.document.querySelector("#refusal-home"));
     expect(page.document.querySelector("#save-panel").hidden).toBe(true);
+    page.document.querySelector("#refusal-home").click();
+    expect(page.document.body.dataset.mode).toBe("launcher");
 
     // The previous game's save row was not deleted by the refusal.
     await page.selectFile("good.a78", good);
@@ -533,7 +775,7 @@ export const PalRegion = {
     await page.waitForPlaying();
     await page.waitForPicture();
 
-    page.document.querySelector("#pause").click();
+    page.document.querySelector("#quick-menu").click();
     page.document.querySelector("#menu-settings").click();
     expect(page.visible("#region-group")).toBe(true);
     const select = page.document.querySelector("#region");
@@ -559,7 +801,7 @@ export const SaveKeyOn = {
     await page.ready;
     await page.selectFile("savekey.a78", makeCartridge({ system: "a78", salt: 61 }));
     await page.waitForPlaying();
-    page.document.querySelector("#pause").click();
+    page.document.querySelector("#quick-menu").click();
     page.document.querySelector("#menu-settings").click();
     expect(page.visible("#savekey-group")).toBe(true);
     const checkbox = page.document.querySelector("#savekey");
@@ -625,11 +867,11 @@ export const ControllerConnected = {
     installGamepad(page, [makePad()]);
     await page.selectFile("pad.nes", makeCartridge({ system: "nes", salt: 201 }));
     await page.waitForPlaying();
-    await waitFor(() => page.text("#rail-meta") === "Controller", {
+    await waitFor(() => page.text("#rail-meta").endsWith("Controller"), {
       message: "the rail to show the controller",
     });
 
-    page.document.querySelector("#pause").click();
+    page.document.querySelector("#quick-menu").click();
     await waitMenu(page, true);
     expect(page.text("#menu-controller"))
       .toBe("Controller connected. Home opens this menu.");
@@ -657,11 +899,11 @@ export const ControllerDisconnected = {
     installGamepad(page, []);
     await page.selectFile("nopad.nes", makeCartridge({ system: "nes", salt: 202 }));
     await page.waitForPlaying();
-    await waitFor(() => page.text("#rail-meta") === "No controller", {
+    await waitFor(() => page.text("#rail-meta").endsWith("No controller"), {
       message: "the rail to show no controller",
     });
 
-    page.document.querySelector("#pause").click();
+    page.document.querySelector("#quick-menu").click();
     await waitMenu(page, true);
     expect(page.text("#menu-controller")).toBe("No controller connected.");
 
@@ -690,9 +932,10 @@ export const ControllerHomeOpensMenu = {
     expect(menuOpen(page)).toBe(false);
     pad.buttons[9].pressed = false;
     pad.buttons[16].pressed = true;
+    await new Promise(resolve => page.document.defaultView.requestAnimationFrame(resolve));
+    pad.buttons[16].pressed = false;
     await waitMenu(page, true);
     expect(page.document.activeElement).toBe(page.document.querySelector("#menu-resume"));
-    pad.buttons[16].pressed = false;
 
     pad.buttons[1].pressed = true;
     await waitMenu(page, false);
@@ -731,35 +974,176 @@ export const SwitchProMenu = {
     await page.waitForPlaying();
     send();
     expect(captureModes).toEqual([true]);
+    const body = page.document.body;
+    body.dispatchEvent(new win.PointerEvent("pointermove", { bubbles: true }));
+    expect(body.dataset.chrome).toBe("shown");
+    press(2);
+    expect(body.dataset.chrome).toBe("hidden");
+    expect(win.getComputedStyle(page.document.querySelector(".rail")).opacity).toBe("0");
+    expect(win.getComputedStyle(page.document.querySelector(".deck")).opacity).toBe("0");
+    body.dispatchEvent(new win.PointerEvent("pointermove", { bubbles: true }));
+    send();
+    expect(body.dataset.chrome).toBe("shown");
+    pad.buttons[20] = { pressed: false };
+    const mute = page.document.querySelector("#mute");
+    press(20);
+    expect(mute.getAttribute("aria-pressed")).toBe("true");
+    expect(page.document.querySelector("#volume-note").style.getPropertyValue("--level")).toBe("0%");
+    expect(page.document.querySelector("#volume-note [data-glyph=muted]")).toBeTruthy();
+    expect(page.text("#volume-note")).toBe("");
+    press(20);
+    expect(mute.getAttribute("aria-pressed")).toBe("false");
+    pad.buttons[20].pressed = true;
+    send();
+    press(14);
+    pad.buttons[20].pressed = false;
+    send();
+    expect(page.document.querySelector("#volume-level").value).toBe("99");
+    const volumeNote = page.document.querySelector("#volume-note");
+    expect(volumeNote.textContent).toBe("99%");
+    press(14);
+    expect(volumeNote.textContent).toBe("98%");
+    press(15);
+    expect(volumeNote.textContent).toBe("99%");
+    expect(volumeNote.style.getPropertyValue("--level")).toBe("99%");
+    expect(win.getComputedStyle(volumeNote, "::before").width).not.toBe("0px");
+    expect(mute.getAttribute("aria-pressed")).toBe("false");
+    pad.buttons[16].pressed = true;
+    send();
+    await waitFor(() => page.document.querySelector("#quick-panel").open);
+    pad.buttons[16].pressed = false;
+    send();
+    const quickVolume = page.document.querySelector("#quick-volume");
+    expect(page.document.activeElement).toBe(quickVolume);
+    const previewSound = page.document.querySelector("#preview-sound");
+    const previewSetting = previewSound.getAttribute("aria-checked");
+    press(20);
+    expect(quickVolume.value).toBe("0");
+    press(20);
+    expect(quickVolume.value).toBe("99");
+    expect(previewSound.getAttribute("aria-checked")).toBe(previewSetting);
+    expect(page.visible("#preview-note")).toBe(false);
+    press(1);
+    expect(quickVolume.value).toBe("0");
+    press(1);
+    expect(quickVolume.value).toBe("99");
+    pad.axes[0] = -.3;
+    send();
+    expect(quickVolume.value).toBe("98");
+    pad.axes[0] = 0;
+    send();
+    pad.axes[0] = -1;
+    send();
+    await waitFor(() => quickVolume.valueAsNumber < 90, { message: "accelerating volume" });
+    pad.axes[0] = 0;
+    send();
+    const stopped = quickVolume.value;
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(quickVolume.value).toBe(stopped);
+    press(0);
+    await page.waitForPlaying();
     pad.buttons[17].pressed = true;
     send();
+    send();
+    pad.buttons[17].pressed = false;
     send();
     await waitFor(() => page.visible("#screenshot-status"));
     expect(captures).toHaveLength(1);
     expect([...captures[0].slice(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
-    pad.buttons[17].pressed = false;
-    send();
     press(9);
     expect(menuOpen(page)).toBe(false);
     press(16);
     await waitMenu(page, true);
     expect(page.text("#menu-controller")).toBe("A Select · B Back · Home Menu");
+    const charge = page.document.querySelector("#pause-controller-battery");
+    expect(charge.hidden).toBe(true);
+    pad.battery = 72;
+    send();
+    expect(charge.textContent).toBe("72%");
+    pad.battery = 10;
+    send();
+    expect(charge.dataset.level).toBe("critical");
+    pad.battery = null;
+    send();
+    expect(charge.hidden).toBe(true);
+    page.document.querySelector("#menu-volume").click();
+    press(20);
+    expect(mute.getAttribute("aria-pressed")).toBe("true");
+    press(20);
+    expect(mute.getAttribute("aria-pressed")).toBe("false");
+    expect(previewSound.getAttribute("aria-checked")).toBe(previewSetting);
+    expect(page.visible("#preview-note")).toBe(false);
+    press(0);
+    page.document.querySelector("#menu-resume").focus();
+    press(9);
+    expect(page.document.querySelector("#game-options").open).toBe(true);
+    expect(page.text("#game-options-title")).toBe("Adventures of Lolo");
+    expect(page.text("#game-options .primary")).toBe("Resume");
+    press(0);
+    await waitFor(() => page.document.activeElement.id === "menu-resume");
+    expect(menuOpen(page)).toBe(true);
+    press(9);
+    page.document.querySelector('#game-options [data-view="controls"]').click();
+    expect(page.visible("#menu-view-controls")).toBe(true);
+    page.document.querySelector("#menu-controls-back").click();
+    const favorite = page.document.querySelector("#menu-favorite");
+    const initialFavorite = favorite.getAttribute("aria-pressed");
+    const focused = page.document.activeElement;
+    press(8);
+    expect(favorite.getAttribute("aria-pressed")).not.toBe(initialFavorite);
+    expect(page.document.activeElement).toBe(focused);
+    expect(menuOpen(page)).toBe(true);
+    press(8);
+    expect(favorite.getAttribute("aria-pressed")).toBe(initialFavorite);
     page.document.querySelector("#menu-controls").click();
     expect(page.text("#game-controls-title")).toBe("Adventures of Lolo");
     expect(page.text("#game-controls-map")).toContain("Magic shot or power");
+    expect(page.document.querySelector('#game-controls-map kbd[aria-label="Home"] svg[data-glyph="home"]')).toBeTruthy();
+    expect(page.document.querySelector('#game-controls-diagram [data-pad="16"] svg[data-glyph="home"]')).toBeTruthy();
     expect(page.document.querySelector('#game-controls-diagram [data-pad="1"]').hasAttribute("data-mapped")).toBe(true);
     expect(page.document.querySelector('#game-controls-diagram [data-pad="0"]').hasAttribute("data-mapped")).toBe(false);
     press(0);
     press(17);
-    expect(captures).toHaveLength(1);
+    await waitFor(() => captures.length === 2);
+    expect(menuOpen(page)).toBe(true);
+    page.document.querySelector("#menu-screenshot").click();
+    await waitFor(() => captures.length === 3);
+    expect(menuOpen(page)).toBe(true);
     press(16);
     await waitMenu(page, false);
     await page.waitForPlaying();
     expect(page.document.activeElement.id).toBe("screen");
     press(16);
     await waitMenu(page, true);
+    const tiles = page.document.querySelector("#menu-view-tiles .menu-tiles");
+    tiles.parentElement.style.maxWidth = "320px";
+    press(14);
+    expect(page.document.activeElement.id).toBe("menu-launcher");
+    press(15);
+    expect(page.document.activeElement.id).toBe("menu-resume");
+    press(15);
+    expect(page.document.activeElement.id).toBe("menu-save-state");
+    press(15);
+    expect(page.document.activeElement.id).toBe("menu-restore-state");
+    press(14);
+    expect(page.document.activeElement.id).toBe("menu-save-state");
+    press(14);
+    expect(page.document.activeElement.id).toBe("menu-resume");
+    press(14);
+    expect(page.document.activeElement.id).toBe("menu-launcher");
+    expect(tiles.scrollWidth).toBeLessThanOrEqual(tiles.clientWidth);
+    press(14);
+    expect(page.document.activeElement.id).toBe("menu-reset");
+    press(15);
+    expect(page.document.activeElement.id).toBe("menu-launcher");
+    press(15);
+    expect(page.document.activeElement.id).toBe("menu-resume");
+    expect(tiles.scrollLeft).toBe(0);
+    tiles.parentElement.style.maxWidth = "";
     press(15);
     press(15);
+    press(15);
+    expect(page.document.activeElement.id).toBe("menu-controls");
     press(15);
     expect(page.document.activeElement.id).toBe("menu-settings");
     press(1);
@@ -779,7 +1163,7 @@ export const SwitchProMenu = {
   },
 };
 
-// Phone width: the loaded page never scrolls at 390, the rail is 40 px, and
+// Phone width: the loaded page never scrolls at 390 and
 // every visible control stays inside the frame.
 export const Phone = {
   tags: ["job:open-and-play-a-game"],
@@ -790,7 +1174,7 @@ export const Phone = {
     await page.selectFile("phone.nes", makeCartridge({ system: "nes", salt: 81 }));
     await page.waitForPlaying();
     expectNoPageScroll(page);
-    expect(page.box(".rail").height).toBe(40);
+    expect(page.box("#pause").height).toBe(44);
     const viewport = page.document.documentElement.clientWidth;
     for (const button of page.visibleElements("button")) {
       const box = button.getBoundingClientRect();
@@ -816,8 +1200,8 @@ export const ExtremeName = {
     const overflow = page.horizontalOverflow();
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
     expect(page.text("h1")).toBe("FuturoPlayer");
-    expect(page.text("#game-label")).toBe("NES");
-    expect(page.document.body.textContent).not.toContain(name.slice(0, 40));
+    expect(page.text("#game-label")).toBe(name.slice(0, 80));
+    expect(page.document.body.textContent).not.toContain(name);
   },
 };
 
@@ -832,7 +1216,7 @@ export const SaveAndRestoreState = {
     await page.selectFile("state.nes", makeCartridge({ system: "nes", salt: 171 }));
     await page.waitForPlaying();
     await page.waitForPicture();
-    page.document.querySelector("#pause").click();
+    page.document.querySelector("#quick-menu").click();
     await waitMenu(page, true);
     // Pausing flushes the battery save asynchronously, before the state capture.
     await page.waitForText("#save", "Saved");
@@ -842,15 +1226,17 @@ export const SaveAndRestoreState = {
       () => /^State saved at /.test(page.document.querySelector("#state-note")?.textContent ?? ""),
       { message: "the saved-state confirmation" },
     );
-    expect(page.visibleElements(".state-restore")).toHaveLength(1);
+    expect(page.document.querySelector("#state-list").hidden).toBe(true);
+    page.document.querySelector("#menu-restore-state").click();
+    await waitFor(() => page.visibleElements(".state-restore").length === 1, { message: "saved state" });
     // A state never replaces the game's own save.
     expect(page.text("#save")).toBe(saveLine);
 
     page.document.querySelector("#menu-resume").click();
     await waitMenu(page, false);
-    page.document.querySelector("#pause").click();
+    page.document.querySelector("#quick-restore").click();
     await waitMenu(page, true);
-    page.document.querySelector("#menu-restore-state").click();
+    expect(page.visible("#menu-view-states")).toBe(true);
     await waitFor(
       () => page.visibleElements(".state-restore").length === 1,
       { message: "the saved state row" },
@@ -859,6 +1245,49 @@ export const SaveAndRestoreState = {
     await waitMenu(page, false);
     await page.waitForPlaying();
     expect(page.document.activeElement).toBe(page.document.querySelector("#screen"));
+  },
+};
+
+export const GripRewind = {
+  tags: ["job:save-and-restore-a-state", "job:connect-a-controller"],
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    const win = page.document.defaultView;
+    const pad = { ...makePad(), id: "Nintendo Switch 2 Pro Controller" };
+    const grip = (index, pressed) => {
+      pad.buttons[index] = { pressed };
+      win.dispatchEvent(new win.CustomEvent("lf:controller", { detail: pad }));
+    };
+    await page.selectFile("rewind.nes", makeCartridge({ system: "nes", salt: 172 }));
+    await page.waitForPlaying();
+    await page.waitForPicture();
+    grip(18, true);
+    expect(page.visible("#state-note")).toBe(false);
+    grip(18, false);
+    await waitFor(() => page.text("#state-note").startsWith("State saved at "));
+    grip(19, true);
+    expect(menuOpen(page)).toBe(false);
+    grip(19, false);
+    await waitFor(() => page.visibleElements(".state-restore").length === 1);
+    page.document.querySelector("#menu-resume").click();
+    await page.waitForPlaying();
+    await waitFor(() => page.counterRed() > 65);
+    const before = page.counterRed();
+    grip(19, true);
+    await waitFor(() => page.visible("#rewind-note"));
+    await waitFor(() => page.counterRed() < before - 12);
+    const preview = page.counterRed();
+    grip(19, false);
+    await page.waitForPlaying();
+    await waitFor(() => page.counterRed() !== preview);
+    expect(page.counterRed()).toBeLessThan(before);
+    expect(page.visible("#rewind-note")).toBe(false);
+    expect(menuOpen(page)).toBe(false);
+    grip(19, true);
+    win.dispatchEvent(new win.CustomEvent("lf:controller", { detail: null }));
+    expect(menuOpen(page)).toBe(false);
   },
 };
 

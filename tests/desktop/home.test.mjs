@@ -100,6 +100,25 @@ function fakeIpc() {
   };
 }
 
+test("the folder picker can add only a listed directory and never exposes its path", async t => {
+  const { base, root } = await fixture(t);
+  const home = createHome({
+    file: path.join(base, HOME_FILE_NAME),
+    realpath: target => fsp.realpath(target === os.homedir() ? base : target),
+  });
+  const first = await home.browse();
+  const folder = first.entries.find(entry => entry.name === "roms");
+  assert.ok(folder);
+  assert.equal(JSON.stringify(first).includes(base), false);
+  assert.deepEqual(home.listRoots(), []);
+  assert.equal((await home.browse(idOf(path.join(root, "Sub")), true)).ok, false);
+  const nested = await home.browse(folder.id);
+  assert.equal(nested.parent, first.id);
+  assert.equal(nested.entries.some(entry => entry.name === "Zelda.nes"), false);
+  assert.equal((await home.browse(folder.id, true)).added, true);
+  assert.deepEqual(home.listRoots(), [folder]);
+});
+
 test("a root is remembered, listed by name and id, and persists", async t => {
   const { base, root } = await fixture(t);
   const file = path.join(base, HOME_FILE_NAME);
@@ -136,6 +155,19 @@ test("a corrupt home file reads as no roots", async t => {
   const file = path.join(base, HOME_FILE_NAME);
   fs.writeFileSync(file, "not json");
   assert.deepEqual(createHome({ file }).listRoots(), []);
+});
+
+test("Markdown stays out of the game list while Mega Drive .md cartridges remain playable", async t => {
+  const { base, root } = await fixture(t);
+  const home = createHome({ file: path.join(base, HOME_FILE_NAME) });
+  const { root: added } = await home.addRoot(root);
+  const image = Buffer.alloc(1024);
+  image.write("SEGA", 0x100);
+  await fsp.writeFile(path.join(root, "Game.MD"), image);
+  await fsp.writeFile(path.join(root, "README.md"), "# Notes".repeat(100));
+  const { entries } = await home.list(added.id);
+  assert.deepEqual(entries.filter(entry => entry.system === "md").map(entry => entry.name), ["Game.MD"]);
+  assert.equal(entries.some(entry => entry.name === "README.md"), false);
 });
 
 test("the listing puts folders, then playable games, then unsupported entries first", async t => {

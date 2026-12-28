@@ -67,6 +67,21 @@ const tick = (host, nowMs, buttons = 0, audio = false) => host.tick({ nowMs, but
 const framesOf = events => events.filter(event => event.type === "frame");
 const audioOf = events => events.filter(event => event.type === "audio");
 
+test("fast-forward doubles advances, stays bounded and resumes normal audio on release", async () => {
+  const { host, events, fake } = openHost();
+  await load(host);
+  host.tick({ nowMs: 0, buttons: 1, audio: true, fastForward: true });
+  host.tick({ nowMs: FRAME_MS, buttons: 2, audio: true, fastForward: true });
+  assert.deepEqual(fake.frames, [1, 1, 2, 2]);
+  assert.equal(audioOf(events).length, 0);
+  assert.deepEqual(framesOf(events).map(frame => frame.advances), [2, 4]);
+  host.tick({ nowMs: 5 * FRAME_MS, buttons: 0, audio: true, fastForward: true });
+  assert.equal(fake.frames.length, 8);
+  tick(host, 6 * FRAME_MS, 0, true);
+  assert.equal(fake.frames.length, 9);
+  assert.equal(audioOf(events).length, 1);
+});
+
 test("60 ticks at 60 Hz emit one frame per tick with cumulative advances", async () => {
   const { host, events, fake } = openHost();
   const reply = await load(host);

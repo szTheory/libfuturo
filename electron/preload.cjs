@@ -16,14 +16,32 @@ ipcRenderer.on("lf:switch-pro", (_, sample) => {
     id: sample.id,
     homeBound: sample.homeBound,
     battery: sample.battery,
+    transport: sample.transport,
     mapping: "standard",
     axes: sample.axes,
-    buttons: Array.from({ length: 18 }, (_, index) => ({ pressed: Boolean(sample.mask & (1 << index)) })),
+    buttons: Array.from({ length: sample.id === "Nintendo Switch 2 Pro Controller" ? 21 : 18 },
+      (_, index) => ({ pressed: Boolean(sample.mask & (1 << index)) })),
   } : null;
   window.dispatchEvent(new CustomEvent("lf:controller", { detail }));
 });
+ipcRenderer.on("lf:switch2-status", (_, detail) => {
+  window.dispatchEvent(new CustomEvent("lf:switch2-status", { detail }));
+});
 window.addEventListener("lf:identify-switch-pro", () => ipcRenderer.send("lf:identify-switch-pro"));
 
+contextBridge.exposeInMainWorld("lfQuitPlayer", () => ipcRenderer.invoke("lf:quit-player"));
+if (process.platform === "darwin" || process.platform === "linux") {
+  contextBridge.exposeInMainWorld("lfDeviceBattery", () => ipcRenderer.invoke("lf:device-battery"));
+}
+contextBridge.exposeInMainWorld("lfCopyError", text => ipcRenderer.invoke("lf:copy-error", text));
+contextBridge.exposeInMainWorld("lfClearPreviewClips", () => ipcRenderer.invoke("lf:clear-clips"));
+contextBridge.exposeInMainWorld("lfReadPreviewClip", key => {
+  if (/^[a-f0-9]{64}$/.test(key)) return ipcRenderer.invoke("lf:read-preview-clip", key);
+});
+contextBridge.exposeInMainWorld("lfSavePreviewClip", (key, bytes, startup) => {
+  if (!/^[a-f0-9]{64}$/.test(key) || !(bytes instanceof Uint8Array) || bytes.byteLength > 24 * 1024 * 1024) return false;
+  return ipcRenderer.invoke("lf:preview-clip", key, bytes, startup === true);
+});
 contextBridge.exposeInMainWorld("lfSaveScreenshot", png => {
   if (!(png instanceof Uint8Array) || png.byteLength > 16 * 1024 * 1024) return false;
   return ipcRenderer.invoke("lf:save-screenshot", png);
@@ -85,7 +103,7 @@ function sanitizeIdentity(value) {
   return {
     contentSha256,
     size: Number.isSafeInteger(value.size) && value.size >= 0 ? value.size : null,
-    system: value.system === "nes" || value.system === "a78" ? value.system : null,
+    system: ["nes", "a78", "gb", "gbc", "sms", "gg", "md"].includes(value.system) ? value.system : null,
   };
 }
 
@@ -122,7 +140,7 @@ function sanitizeHostEvent(detail) {
   if (typeof detail.ok === "boolean") event.ok = detail.ok;
   if (typeof detail.code === "string" && detail.code.length <= 40) event.code = detail.code;
   if (typeof detail.slot === "string" && detail.slot.length <= 80) event.slot = detail.slot;
-  if (detail.system === "nes" || detail.system === "a78") event.system = detail.system;
+  if (["nes", "a78", "gb", "gbc", "sms", "gg", "md"].includes(detail.system)) event.system = detail.system;
   const identity = sanitizeIdentity(detail.identity);
   if (identity) event.identity = identity;
   const capabilities = sanitizeCapabilities(detail.capabilities);
@@ -146,9 +164,8 @@ const NOTICES_PATH = "/NOTICE.md";
 // <style> element. A constructed stylesheet appended to document.adoptedStyleSheets
 // applies the same rules with no CSP violation and re-runs on every page load.
 const FULLSCREEN_CSS = `
-html.desktop-fullscreen body > *:not(.screen) { display: none !important; }
-html.desktop-fullscreen, html.desktop-fullscreen body { overflow: hidden !important; background: #000 !important; }
-html.desktop-fullscreen .screen {
+html.desktop-fullscreen body[data-mode="loaded"] > :is(.rail, .deck) { display: none !important; }
+html.desktop-fullscreen body[data-mode="loaded"] .screen {
   position: fixed !important; inset: 0 !important; margin: 0 !important;
   padding: 0 !important; border: 0 !important; border-radius: 0 !important;
   min-width: 0 !important; min-height: 0 !important;
@@ -197,6 +214,7 @@ function installFullscreenStyles() {
 
 function applyFullscreenState(active) {
   document.documentElement.classList.toggle("desktop-fullscreen", Boolean(active));
+  window.dispatchEvent(new Event("lf:fullscreen-change"));
 }
 
 // The page's own #fullscreen button calls requestFullscreen(); intercept it in
@@ -204,19 +222,22 @@ function applyFullscreenState(active) {
 // so gameplay keys (Space included) keep reaching the game instead of the
 // button the page's control() wrapper would have focused.
 function interceptFullscreenClick(event) {
-  const button = event.target?.closest?.("#fullscreen");
+  const button = event.target?.closest?.("#fullscreen, #menu-fullscreen, #home-fullscreen");
   if (!button) return;
   event.preventDefault();
   event.stopImmediatePropagation();
   ipcRenderer.send(FULLSCREEN_TOGGLE_CHANNEL);
-  document.querySelector("#screen")?.focus();
+  if (button.id === "fullscreen") document.querySelector("#screen")?.focus();
 }
 
-// Esc exits native fullscreen. Do not preventDefault or stopPropagation: the
-// page also uses Escape to cancel its own pending prompts.
+// Let the page handle an open menu, dialog or subview before leaving fullscreen.
 function forwardEscape(event) {
-  if (event.key !== "Escape") return;
+  if (event.key !== "Escape" || event.defaultPrevented || event.repeat) return;
+  if (!document.documentElement.classList.contains("desktop-fullscreen")) return;
+  if (document.querySelector("dialog[open], #menu:not([hidden]), #pending:not([hidden]), #shortcuts:not([hidden]), #library-head:not([hidden]), .launcher-screen:not([hidden])")) return;
   ipcRenderer.send(FULLSCREEN_ESCAPE_CHANNEL);
+  event.preventDefault();
+  event.stopImmediatePropagation();
 }
 
 function installFullscreen() {
@@ -270,7 +291,8 @@ function reportGameLoaded() {
   // restores the true state.
   if (intakeStatus && text === intakeStatus.text) return;
   const mode = document.body?.dataset.mode;
-  const loaded = mode ? mode === "loaded" : GAME_LOADED_PREFIXES.some(prefix => text.startsWith(prefix));
+  const loaded = mode ? mode === "loaded" || document.body.hasAttribute("data-parked")
+    : GAME_LOADED_PREFIXES.some(prefix => text.startsWith(prefix));
   if (loaded === lastGameLoaded) return;
   lastGameLoaded = loaded;
   ipcRenderer.send(GAME_LOADED_CHANNEL, { loaded });
@@ -281,7 +303,7 @@ function observeGameLoaded() {
   if (!status) return;
   const observer = new MutationObserver(reportGameLoaded);
   observer.observe(status, { childList: true, characterData: true, subtree: true });
-  if (document.body) observer.observe(document.body, { attributes: true, attributeFilter: ["data-mode"] });
+  if (document.body) observer.observe(document.body, { attributes: true, attributeFilter: ["data-mode", "data-parked"] });
   reportGameLoaded();
 }
 
@@ -346,7 +368,7 @@ function announceReady() {
 // a folder or a path. "timeout" is the local no-ack branch, not an intake
 // reason; main never sends it.
 const INTAKE_COPY = Object.freeze({
-  unsupported: "That file type is not a game file. Choose a .nes, .a78 or .bin file.",
+  unsupported: "That file type is not a game file. Choose a .nes, .a78, .bin, .gb, .gbc, .sms, .gg, .md or .gen file.",
   "not-file": "That is not a game file. Choose a file, not a folder or device.",
   "too-large": "That game file is too large to open (over 64 MiB).",
   empty: "That game file is empty.",
@@ -509,7 +531,7 @@ async function injectFile({ name, bytes }) {
 // extension allow-list and the predicate's dotfile handling. The extension is
 // checked before arrayBuffer, so an unsupported drop is refused without reading.
 const MAX_BYTES = 64 * 1024 * 1024;
-const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin"]);
+const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen"]);
 
 // Match intake.cjs's isSupportedName, which uses path.extname: a single leading
 // dot with no other dot (".nes") has no extension and is unsupported, while
@@ -598,7 +620,7 @@ function installDragDrop() {
 // when its id and name are strings and its system is one of the two; any path
 // field is dropped, never forwarded. The page requests the list and opens by
 // id, so a path never enters the renderer.
-const RECENTS_SYSTEMS = Object.freeze(["a78", "nes"]);
+const RECENTS_SYSTEMS = Object.freeze(["a78", "nes", "gb", "gbc", "sms", "gg", "md"]);
 const RECENTS_MAX = 50;
 const RECENTS_STATUS_REASONS = new Set(["missing", "changed"]);
 
@@ -638,6 +660,29 @@ function installRecents() {
     // The marker is a convenience.
   }
   ipcRenderer.on(RECENTS_STATE_CHANNEL, (_event, list) => dispatchRecents(list));
+  contextBridge.exposeInMainWorld("lfSyncMetadata", id => {
+    if (!recentId({ id })) return Promise.resolve(false);
+    return ipcRenderer.invoke("lf:sync-metadata", id);
+  });
+  ipcRenderer.on("lf:recent-metadata", (_event, item) => {
+    const id = recentId(item);
+    if (!id || !/^[a-f0-9]{64}$/.test(item.contentSha256)) return;
+    const detail = { id, contentSha256: item.contentSha256 };
+    if (item.personal === true) detail.personal = true;
+    if (item.video instanceof Uint8Array && item.video.byteLength <= 24 * 1024 * 1024) {
+      detail.video = item.video;
+    }
+    for (const field of ["artwork", "titleArt", "screenshot"]) {
+      const image = item[field];
+      if (typeof image === "string" && image.length <= 512 * 1024
+          && /^data:image\/(?:png|jpeg);base64,/.test(image)) detail[field] = image;
+    }
+    if (typeof item.description === "string" && (item.source === undefined || item.source === "screenscraper")) {
+      detail.description = item.description.slice(0, 500);
+      detail.source = item.source;
+    }
+    window.dispatchEvent(new CustomEvent("lf:recent-metadata", { detail }));
+  });
   ipcRenderer.on(RECENTS_STATUS_CHANNEL, (_event, payload) => {
     const reason = payload && RECENTS_STATUS_REASONS.has(payload.reason) ? payload.reason : null;
     if (!reason) return;
@@ -669,7 +714,7 @@ function installRecents() {
 // operations: roots, list, addFolder, removeRoot and open. Every result is
 // rebuilt field by field, so a path field can never be forwarded.
 const HOME_KINDS = Object.freeze(["folder", "file"]);
-const HOME_SYSTEMS = Object.freeze(["nes", "a78"]);
+const HOME_SYSTEMS = Object.freeze(["nes", "a78", "gb", "gbc", "sms", "gg", "md"]);
 const HOME_REASONS = Object.freeze([
   "missing",
   "changed",
@@ -821,6 +866,18 @@ function installHome() {
       .then(sanitizeHomeListing, emptyListing);
   };
 
+  const browse = async (id = null, add = false) => {
+    if (id !== null && !homeId(id)) return emptyStatus();
+    const response = await invokeHome("lf:home-browse", { id, add: add === true });
+    if (add) return sanitizeHomeRootsResult(response);
+    const folder = sanitizeHomeRoot(response);
+    if (!folder || response.ok !== true || !Array.isArray(response.entries)) return emptyStatus();
+    return {
+      ...folder, ok: true, parent: homeId(response.parent),
+      entries: response.entries.slice(0, 500).map(sanitizeHomeRoot).filter(Boolean),
+    };
+  };
+
   const addFolder = () => invokeHome(HOME_ADD_FOLDER_CHANNEL)
     .then(sanitizeHomeRootsResult, emptyRootsResult);
 
@@ -837,8 +894,24 @@ function installHome() {
     return invokeHome(HOME_OPEN_CHANNEL, { id: target }).then(sanitizeHomeStatus, emptyStatus);
   };
 
+  const artwork = async (id, details = false) => {
+    if (!homeId(id)) return null;
+    const fields = await ipcRenderer.invoke("lf:discovery-art", id, details === true);
+    const images = {};
+    for (const key of ["artwork", "titleArt", "screenshot"]) {
+      const image = fields?.[key];
+      if (typeof image === "string" && image.length <= 512 * 1024 &&
+          /^data:image\/(?:png|jpeg);base64,/.test(image)) images[key] = image;
+    }
+    if (details && typeof fields?.description === "string" &&
+        (fields.source === undefined || fields.source === "screenscraper")) {
+      images.description = fields.description.slice(0, 500);
+      images.source = fields.source;
+    }
+    return images;
+  };
   contextBridge.exposeInMainWorld("lfHome", Object.freeze({
-    roots, list, addFolder, removeRoot, open,
+    roots, list, addFolder, removeRoot, open, browse, artwork,
   }));
 }
 
@@ -854,17 +927,17 @@ function installOpenIntake() {
   announceReady();
 }
 
-// Display preferences (WIN-10). The shipped 0.7.0 markup exposes mute only
-// through its label (#mute has no aria-pressed) and sharp through aria-pressed.
-// Observe both, send only the boolean transition (the page repaints the label on
-// every state emit), and apply stored values with one synthetic click each only
-// after both controls are enabled and only when a value differs.
+// Older payloads expose mute through the playback button alone.
 function preferenceControls() {
-  return { mute: document.querySelector("#mute"), sharp: document.querySelector("#sharp") };
+  const mute = document.querySelector("#start-muted") ?? document.querySelector("#mute");
+  return { mute, sharp: document.querySelector("#sharp") };
 }
 
 function isMuted() {
-  return preferenceControls().mute?.textContent.trim() === "Unmute";
+  const { mute } = preferenceControls();
+  return mute?.id === "start-muted"
+    ? mute.getAttribute("aria-checked") === "true"
+    : mute?.textContent.trim() === "Unmute";
 }
 
 function isSharp() {
@@ -900,7 +973,12 @@ function applyPreferences() {
   if (!pendingPreferences || preferencesApplied || !controlsEnabled()) return;
   preferencesApplied = true;
   const { mute, sharp } = preferenceControls();
-  if (pendingPreferences.muted !== isMuted()) mute.click();
+  // Import the old desktop preference once. Never toggle live audio on load.
+  if (mute.id === "start-muted") {
+    if (pendingPreferences.muted && !localStorage.getItem("lf:game-audio")) {
+      mute.setAttribute("aria-checked", "true");
+    }
+  } else if (pendingPreferences.muted !== isMuted()) mute.click();
   if (pendingPreferences.sharp !== isSharp()) sharp.click();
   // The page now reflects the resolved state; report it once.
   reportPreferences(true);
@@ -912,6 +990,7 @@ function installPreferences() {
   // MutationObserver passes (mutations, observer); wrap so `force` stays false.
   new MutationObserver(() => reportPreferences()).observe(mute, {
     childList: true, characterData: true, subtree: true,
+    attributes: true, attributeFilter: ["aria-checked"],
   });
   new MutationObserver(() => reportPreferences()).observe(sharp, {
     attributes: true, attributeFilter: ["aria-pressed"],

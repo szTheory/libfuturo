@@ -70,6 +70,39 @@ export const SYSTEMS = {
 };
 // A headerless 7800 image uses the same core and profile; only the header
 // read and the magic check are skipped.
+for (const name of ["gb", "gbc"]) {
+  const model = name === "gb" ? "dmg" : "cgb";
+  SYSTEMS[name] = {
+    ...SYSTEMS.nes, glue: "libfuturo-gb.mjs", maxBytes: 8 * 1024 * 1024, mediaMaxBytes: 32789,
+    magic: null, magicOffset: 0,
+    profiles: { ntsc: { profile: "gabbaboy-" + model + "-v1", play: "gabbaboy-" + model + "-default" } },
+  };
+}
+for (const name of ["sms", "gg"]) {
+  const gameGear = name === "gg";
+  SYSTEMS[name] = {
+    ...SYSTEMS.nes, glue: "libfuturo-sms.mjs", maxBytes: 1049088,
+    mediaMaxBytes: gameGear ? 128 : 32768, magic: null,
+    profiles: { ntsc: {
+      profile: "cogmaster-" + name + "-ntsc-v1",
+      play: gameGear ? "gg-export-ntsc-native-fm-off" : "sms2-export-ntsc-fm-off",
+    } },
+    bits: { ...SYSTEMS.nes.bits, start: 1 << 17, select: 0 },
+    // Sega puts Button 1 on the left and Button 2 on the right.
+    pad: { ...SYSTEMS.nes.pad, 0: "a", 1: "b" },
+  };
+}
+SYSTEMS.md = {
+  glue: "libfuturo-md.mjs", audioRate: 48000, magic: "SEGA", magicOffset: 0x100,
+  maxBytes: 4 * 1024 * 1024, mediaMaxBytes: 8192, resetBits: 0,
+  profiles: { ntsc: {
+    profile: "genewhip-ntsc-v1", play: "genewhip-va3-ntsc-u-linear", savekey: "genewhip-va3-ntsc-u-sram8k",
+  } },
+  bits: { up: 1, down: 2, left: 4, right: 8, b: 16, c: 32, a: 64, start: 128 },
+  keys: { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+    KeyZ: "a", KeyX: "b", KeyC: "c", Enter: "start" },
+  pad: { 2: "a", 0: "b", 1: "c", 9: "start", 12: "up", 13: "down", 14: "left", 15: "right" },
+};
 SYSTEMS.bin = { ...SYSTEMS.a78, headerless: true, magic: null };
 const STICK = 0.5; // how far the left stick moves before it counts
 // The two 7800 difficulty switches are physical settings, not game state: they
@@ -94,15 +127,23 @@ function playerError(code, detail) {
 const hasMagic = (bytes, system) => Boolean(system.magic) && [...system.magic].every(
   (letter, at) => bytes[system.magicOffset + at] === letter.charCodeAt(0));
 
-// The core refuses a NES PAL cartridge; this only names the reason. A NES
-// cartridge declares PAL in NES 2.0 byte 12 bits 0-1 or iNES 1 byte 9 bit 0.
-// Both 7800 formats now play, so a refusal there is the generic reason.
+// Legacy iNES has no reliable timing declaration. Prefer explicit NES 2.0
+// timing and use the region in a legacy filename when available.
+function nesRegion(bytes, name, choice) {
+  if ((bytes[7] & 0x0c) === 0x08) {
+    const timing = bytes[12] & 3;
+    if (timing === 0 || timing === 1) return timing === 1 ? "pal" : "ntsc";
+  }
+  if (choice === "ntsc" || choice === "pal") return choice;
+  return /\((?:Europe|PAL|Australia)\)/i.test(name ?? "") ? "pal" : "ntsc";
+}
+
 function unsupportedReason(bytes, system) {
-  if (system !== "nes") return "this cartridge type is not supported";
-  const pal = (bytes[7] & 0x0C) === 0x08
-    ? (bytes[12] & 0x03) !== 0
-    : (bytes[9] & 0x01) !== 0;
-  return pal ? "PAL cartridges are not supported" : "this cartridge type is not supported";
+  if ((system === "gb" || system === "gbc") && bytes[0x147] === 0x22) {
+    return "MBC7 (0x22) requires tilt controls and EEPROM support";
+  }
+  if (system === "gb" || system === "gbc") return "this Game Boy cartridge type is not supported";
+  return "this cartridge type is not supported";
 }
 
 // Core input bits for the held keys (KeyboardEvent.code values).
@@ -145,20 +186,30 @@ export function layout(boxW, boxH, srcW, srcH, parN, parD, sharp) {
   return { outW, outH: srcH * N, N };
 }
 
+// Fit the NES TV-safe area in physical pixels. Keep the complete frame for
+// state capture and replay, including the eight overscan pixels at the left, top and bottom.
+export function fitNesPicture(boxW, boxH, parN, parD) {
+  const aspect = 248 * parN / (224 * parD);
+  return {
+    outW: Math.max(1, Math.min(boxW, Math.round(boxH * aspect))),
+    outH: Math.max(1, Math.min(boxH, Math.round(boxW / aspect))),
+  };
+}
+
 // Area weights for stretching srcW columns to outW, in units of 1/outW of a
 // source pixel: output column i covers [i*srcW, (i+1)*srcW) and source column j
 // covers [j*outW, (j+1)*outW). Each output column's weights sum to srcW.
-export function columnTable(srcW, outW) {
+export function columnTable(srcW, outW, left = 0) {
   const taps = Math.ceil(srcW / outW) + 1; // source columns one column can touch
   const first = new Int32Array(outW);
   const weights = new Int32Array(outW * taps);
   for (let column = 0; column < outW; column += 1) {
     const start = column * srcW;
     const end = start + srcW;
-    first[column] = Math.floor(start / outW);
+    first[column] = left + Math.floor(start / outW);
     for (let tap = 0; tap < taps; tap += 1) {
-      const left = (first[column] + tap) * outW;
-      weights[column * taps + tap] = Math.max(0, Math.min(end, left + outW) - Math.max(start, left));
+      const edge = (first[column] - left + tap) * outW;
+      weights[column * taps + tap] = Math.max(0, Math.min(end, edge + outW) - Math.max(start, edge));
     }
   }
   return { srcW, outW, taps, first, weights };
@@ -171,14 +222,14 @@ export function resampleColumns(source, srcW, rows, table, out) {
   const { outW, taps, first, weights } = table;
   const words = new Uint32Array(source.buffer, source.byteOffset, srcW * rows);
   const outWords = new Uint32Array(out.buffer, out.byteOffset, outW * rows);
-  const half = srcW >> 1;
+  const half = table.srcW >> 1;
   for (let row = 0; row < rows; row += 1) {
     const line = row * srcW;
     let at = row * outW;
     for (let column = 0; column < outW; column += 1, at += 1) {
       const from = line + first[column];
       const base = column * taps;
-      if (weights[base] === srcW) {
+      if (weights[base] === table.srcW) {
         outWords[at] = words[from];
         continue;
       }
@@ -187,17 +238,20 @@ export function resampleColumns(source, srcW, rows, table, out) {
         for (let tap = 0; tap < taps && weights[base + tap] > 0; tap += 1) {
           sum += weights[base + tap] * source[(from + tap) * 4 + channel];
         }
-        out[at * 4 + channel] = (sum / srcW) | 0;
+        out[at * 4 + channel] = (sum / table.srcW) | 0;
       }
     }
   }
 }
 
 export function createPlayer(canvas, {
+  hosted = false,
+  cropNes = false,
   assetBase = "./",
   files = null,
   fallbackPad = () => null,
   selectPad = pads => pads,
+  filterPadBits = bits => bits,
   onState = () => {},
   onFrame = null,
   saveStore = null,
@@ -233,9 +287,11 @@ export function createPlayer(canvas, {
   let hostPromise = null;
   let pendingHost = null; // created but not yet ready; destroy() can terminate it
   let game = null; // the loaded cartridge's system name, or null
+  let currentCartridge;
   const keys = new Set(); // codes of the mapped keys held on the canvas
   let picture = null; // the last frame and how it is laid out
   let sharpPixels = false;
+  let fastForward = false;
   let frameRequest = 0;
   let pictureDirty = false; // a frame event arrived since the last draw
   // A paint has already happened since the current rAF callback. A new rAF
@@ -255,6 +311,7 @@ export function createPlayer(canvas, {
   let boxSize = null; // the parent's content box in device pixels, once observed
   let resetRequested = false; // a one-shot 7800 Reset on the next input
   let muted = false;
+  let volume = 1;
   let blurred = false; // the window lost focus and has not had it back
   let waking = null; // timer running while a resume() may still succeed
   let wakes = 0;
@@ -545,7 +602,7 @@ export function createPlayer(canvas, {
           sampleRate: AUDIO_RATE, latencyHint: "interactive",
         });
         const gain = context.createGain();
-        gain.gain.value = muted ? 0 : 1;
+        gain.gain.value = muted ? 0 : volume;
         gain.connect(context.destination);
         const opened = { context, gain, node: null, failed: false };
         context.onstatechange = () => {
@@ -681,14 +738,18 @@ export function createPlayer(canvas, {
     if (left !== placed.left || top !== placed.top) place();
   }
 
-  // Widens the last frame, then enlarges it by a whole number without smoothing.
-  function paint() {
-    const { frame: bytes, width, height, table, wide, outW, outH } = picture;
+  // Widen the last frame, then scale vertically without smoothing.
+  function paint(bytes = picture.frame) {
+    const { width, height, table, wide, outW, outH } = picture;
     if (!table) return; // not laid out: the canvas has had no box yet
     resampleColumns(bytes, width, height, table, wide.data);
     widening.putImageData(wide, 0, 0);
     drawing.imageSmoothingEnabled = false; // a canvas resize turns it back on
-    drawing.drawImage(widened, 0, 0, outW, outH);
+    if (picture.crop) {
+      drawing.drawImage(widened, 0, 8, outW, 224, 0, 0, outW, outH);
+    } else {
+      drawing.drawImage(widened, 0, 0, outW, outH);
+    }
   }
 
   // Sizes the canvas for the box, redraws and places it. Returns whether it
@@ -704,13 +765,16 @@ export function createPlayer(canvas, {
       size = { width: Math.floor(rect.width * scale), height: Math.floor(rect.height * scale) };
     }
     const { width, height, aspect } = picture;
-    const { outW, outH } = layout(
-      size.width, size.height, width, height, aspect.num, aspect.den, sharpPixels);
-    if (outW !== picture.outW || outH !== picture.outH) {
+    const crop = cropNes && game === "nes" && width === 256 && height === 240;
+    const { outW, outH } = crop
+      ? fitNesPicture(size.width, size.height, sharpPixels ? 1 : aspect.num, sharpPixels ? 1 : aspect.den)
+      : layout(size.width, size.height, width, height, aspect.num, aspect.den, sharpPixels);
+    if (outW !== picture.outW || outH !== picture.outH || crop !== picture.crop) {
       Object.assign(picture, {
         outW,
         outH,
-        table: columnTable(width, outW),
+        crop,
+        table: crop ? columnTable(248, outW, 8) : columnTable(width, outW),
         wide: widening.createImageData(outW, height),
       });
       canvas.width = outW;
@@ -772,6 +836,7 @@ export function createPlayer(canvas, {
   }
 
   function stopLoop() {
+    fastForward = false;
     if (frameRequest) cancelAnimationFrame(frameRequest);
     frameRequest = 0;
     host?.stop();
@@ -796,7 +861,7 @@ export function createPlayer(canvas, {
     stopLoop();
     flush();
     game = null;
-    setState("error", { code: "failed", detail });
+    setState("error", { code: "failed", detail, cartridge: currentCartridge });
   }
 
   function controllerBits() {
@@ -807,7 +872,8 @@ export function createPlayer(canvas, {
       // Blocked by the page's permissions; the keyboard still works.
     }
     const pad = fallbackPad();
-    return gamepadBits(selectPad(pad ? [...pads, pad] : pads), game);
+    const selected = selectPad(pad ? [...pads, pad] : pads);
+    return filterPadBits(gamepadBits(selected, game), selected[0], game);
   }
 
   // The combined mask both input routes post: the held keys, the pad bits cached
@@ -843,6 +909,16 @@ export function createPlayer(canvas, {
   // frame is also painted on arrival by handleEvent when no paint has happened
   // since the last rAF (D-08, amended); this loop coalesces a second frame in the
   // same display frame and repeats the previous picture when none completed.
+  function postInput(buttons, reset) {
+    host?.input({ buttons, audio: sinkReady(), reset, ...(fastForward ? { fastForward } : {}) });
+  }
+
+  function setFastForward(value) {
+    if (state !== "playing" || destroyed || fastForward === value) return;
+    fastForward = value;
+    postInput(inputMask());
+  }
+
   function frame() {
     frameRequest = 0;
     // A new rAF starts a new display frame: a paint is allowed again.
@@ -855,7 +931,7 @@ export function createPlayer(canvas, {
     // per advance (D-17). Only this route spends it.
     const reset = game === "a78" && resetRequested ? true : undefined;
     resetRequested = false;
-    host?.input({ buttons: inputMask(), audio: sinkReady(), reset });
+    postInput(inputMask(), reset);
     // A stopped event ran fail() inside the input; do not draw or reschedule.
     if (state !== "playing") return;
     // Present the latest completed frame; with none completed the canvas keeps
@@ -948,7 +1024,7 @@ export function createPlayer(canvas, {
     if (after !== before) {
       // The event-driven route: no reset (the refresh spends the one-shot), no
       // display timestamp, and no pad poll (D-01).
-      host?.input({ buttons: after, audio: sinkReady() });
+      postInput(after);
     }
   }
   function onKeyUp(event) {
@@ -962,7 +1038,7 @@ export function createPlayer(canvas, {
     event.preventDefault();
     if (!live) return;
     const after = inputMask();
-    if (after !== before) host?.input({ buttons: after, audio: sinkReady() });
+    if (after !== before) postInput(after);
   }
   // A canvas blur releases the main-thread key set and the cached pad bits, then
   // posts the console mask immediately; the game keeps playing, so only the
@@ -973,10 +1049,7 @@ export function createPlayer(canvas, {
     keys.clear();
     lastPadBits = 0;
     if (!posting()) return;
-    host?.input({
-      buttons: game === "a78" ? pendingButtons & DIFFICULTY_MASK : 0,
-      audio: sinkReady(),
-    });
+    postInput(game === "a78" ? pendingButtons & DIFFICULTY_MASK : 0);
   };
   if (!canvas.hasAttribute("tabindex")) canvas.setAttribute("tabindex", "0");
   canvas.addEventListener("keydown", onKeyDown);
@@ -1204,6 +1277,7 @@ export function createPlayer(canvas, {
   async function drainSave() {
     await flushSave().catch(() => {});
     while (save && save.write) await save.write.catch(() => {});
+    return saveStatus !== "error";
   }
 
   // The restore decision sits between a successful load and the first advance.
@@ -1347,7 +1421,10 @@ export function createPlayer(canvas, {
       }
       let imported;
       try {
-        imported = await host.importMedia(stored.payload);
+        const elapsed = Math.floor((Date.now() - Date.parse(stored.committedAt)) / 1000);
+        const rtcSeconds = copied.identity.endsWith("-rtc-v1") && elapsed > 0
+          ? Math.min(elapsed, 0xffffffff) : undefined;
+        imported = await host.importMedia(stored.payload, rtcSeconds);
       } catch {
         imported = { ok: false, status: 1 };
       }
@@ -1568,19 +1645,37 @@ export function createPlayer(canvas, {
   // machine and restores a caller-supplied snapshot. The page owns storage and
   // identity. A refused restore leaves the active machine untouched (the host
   // enforces that), so this never tears the game down on a bad state.
-  async function captureState() {
+  async function captureState({ withFrame = false } = {}) {
     if (destroyed || !host || !game) return { ok: false, code: "refused" };
     try {
-      return await host.captureSnapshot();
+      const result = await host.captureSnapshot();
+      if (withFrame && result.ok && picture) result.frame = picture.frame.slice();
+      return result;
     } catch {
       return { ok: false, code: "failed" };
     }
   }
 
-  async function restoreState(bytes) {
+  // Preview a checkpoint without advancing the core or changing its live frame.
+  function previewFrame(frame) {
+    if (state === "paused" && picture && (!frame || frame.byteLength === picture.frame.byteLength)) {
+      paint(frame);
+    }
+  }
+
+  async function restoreState(bytes, { frame } = {}) {
     if (destroyed || !host || !game) return { ok: false, code: "refused" };
     try {
-      return await host.restoreSnapshot(bytes);
+      const target = picture;
+      const result = await host.restoreSnapshot(bytes);
+      // A frame sent just before pause may still be queued. Never present that
+      // abandoned future when the display loop starts again.
+      if (result.ok && frame && target === picture && frame.byteLength === picture.frame.byteLength) {
+        picture.frame.set(frame);
+        pictureDirty = false;
+        paint();
+      }
+      return result;
     } catch {
       return { ok: false, code: "failed" };
     }
@@ -1646,10 +1741,12 @@ export function createPlayer(canvas, {
     saveKey: saveKeyOption,
     system: forcedSystem,
     headerless: forcedHeaderless,
+    startPaused = false,
   } = {}) {
     if (destroyed) return;
     const mine = ++generation;
     newestLoad = mine;
+    currentCartridge = undefined;
     const current = () => !destroyed && mine === generation;
     // Whether this load installed a save session. A host callback that throws
     // from the success tail must not disable it (WR-03).
@@ -1677,6 +1774,7 @@ export function createPlayer(canvas, {
       // rejects its own caller but cannot overwrite the newer load's state. Every
       // non-superseded failure has current() true, so its error state is set
       // exactly as before (D-04).
+      let cartridge;
       const reject = (code, detail) => {
         if (current()) {
           // A failed load has no save verdict: the previous game's must not
@@ -1685,7 +1783,7 @@ export function createPlayer(canvas, {
           saveState = null;
           saveStatus = "idle";
           saveNotice = null;
-          setState("error", { code, detail });
+          setState("error", { code, detail, cartridge });
         }
         throw playerError(code, detail);
       };
@@ -1693,7 +1791,7 @@ export function createPlayer(canvas, {
       if (!raw && typeof source?.arrayBuffer !== "function") reject("failed", "unreadable");
       // A blur the browser never paired with a focus must not hold this game.
       if (document.hasFocus()) blurred = false;
-      const output = openAudio();
+      const output = hosted ? null : openAudio();
       flush();
       setState("loading");
       // The save rules are a manifest-addressed module in a release folder and a
@@ -1707,7 +1805,8 @@ export function createPlayer(canvas, {
         }
       }
       const size = raw ? source.byteLength : source.size;
-      const key = raw ? null : String(source.name ?? "").split(".").pop().toLowerCase();
+      const extension = raw ? null : String(source.name ?? "").split(".").pop().toLowerCase();
+      const key = extension === "gen" ? "md" : extension;
       if (!raw && !Object.hasOwn(SYSTEMS, key)) reject("failed", "unreadable");
       // A named file's system is known before its bytes are read, so refuse an
       // oversized one without reading it.
@@ -1730,12 +1829,19 @@ export function createPlayer(canvas, {
       if (!current()) return;
       if (!table) reject("failed", "unreadable");
       const headerless = Boolean(forcedHeaderless ?? table.headerless);
-      if (!headerless && !hasMagic(bytes, table)) reject("failed", "unreadable");
+      if (!headerless && table.magic && !hasMagic(bytes, table)) reject("failed", "unreadable");
       // Each system caps content at its own core limit.
       if (size > table.maxBytes) reject("unsupported", "the file is too large");
       // A .bin and a .a78 are both the 7800 to the rest of the module.
-      const systemName = name === "bin" ? "a78" : name;
+      const systemName = name === "bin" ? "a78" : name === "gb" && bytes[0x143] === 0xc0 ? "gbc" : name;
       const system = SYSTEMS[systemName];
+      cartridge = { system: systemName, size };
+      currentCartridge = cartridge;
+      if ((systemName === "gb" || systemName === "gbc") && bytes.length >= 0x150) {
+        const hex = offset => "0x" + bytes[offset].toString(16).padStart(2, "0").toUpperCase();
+        cartridge.header = "CGB " + hex(0x143) + " · Type " + hex(0x147) +
+          " · ROM " + hex(0x148) + " · RAM " + hex(0x149);
+      }
 
       // Header facts. Only a .a78 with its magic has a header: byte 57 is the TV
       // byte and byte 58 the save byte. A headerless .bin never reads them.
@@ -1746,7 +1852,10 @@ export function createPlayer(canvas, {
 
       let regionName;
       let regionFrom;
-      if (systemName !== "a78") {
+      if (systemName === "nes" && !hosted) {
+        regionName = nesRegion(bytes, source.name, regionChoice);
+        regionFrom = null;
+      } else if (systemName !== "a78") {
         regionName = "ntsc";
         regionFrom = null;
       } else if (regionChoice === "ntsc" || regionChoice === "pal") {
@@ -1766,6 +1875,24 @@ export function createPlayer(canvas, {
       let device = null;
       let scores = null;
       let attached = false;
+      if (systemName === "md") {
+        // Genewhip currently boots only NTSC-U. An E declaration takes
+        // precedence over the U in EUROPE, just as in the core.
+        if (bytes[0x1f0] === 0x45 || bytes[0x1f0] === 0x65) {
+          cartridge.header = "Mega Drive · Europe (PAL)";
+          reject("unsupported", "Mega Drive PAL");
+        }
+        // Genewhip supports the 8 KiB, 16-bit SRAM profile. Do not silently
+        // discard a different cartridge's declared save layout.
+        attached = bytes[0x1b0] === 0x52 && bytes[0x1b1] === 0x41;
+        if (attached) {
+          const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+          if (bytes.length < 0x1bc || bytes[0x1b2] !== 0xe0 || bytes[0x1b3] !== 0x20 ||
+              view.getUint32(0x1b4) !== 0x200000 || view.getUint32(0x1b8) !== 0x201fff) {
+            reject("unsupported", "this cartridge type is not supported");
+          }
+        }
+      }
       if (systemName === "a78") {
         // A header declaration wins over the toggle.
         if (saveKeyDeclared) keyState = "declared";
@@ -1836,10 +1963,11 @@ export function createPlayer(canvas, {
           return;
         }
         if (reply.code === "limit") reject("unsupported", "the file is too large");
+        if (reply.detail === "PAL cartridges are not supported") reject("unsupported", reply.detail);
         if (reply.status === -1) reject("failed", "startup");
         // The adapter collapses cartridge refusals to one status, so a NES file
         // that matched the magic but was refused is an unsupported cartridge.
-        if (systemName === "nes" && reply.status !== 0) {
+        if (systemName !== "a78" && reply.status !== 0) {
           reject("unsupported", unsupportedReason(bytes, systemName));
         }
         if (reply.status === LF_UNSUPPORTED) {
@@ -1848,6 +1976,24 @@ export function createPlayer(canvas, {
         reject("failed", "unreadable");
       }
       cachedProvenance = reply.provenance;
+      // Hosted preflight retains the validated worker instance without advancing
+      // it or opening a save store. Only explicit resume starts the clock.
+      if (hosted) {
+        if (systemName !== "nes" || !reply.media || (!reply.media.ok && reply.media.status !== 2)) {
+          reject("unsupported", "hosted media");
+        }
+        const contentSha256 = await saveRules.sha256Hex(bytes);
+        if (!current()) return;
+        const persistentMedia = reply.media.ok;
+        present(systemName, reply.geometry);
+        setState("paused");
+        return {
+          system: systemName, contentSha256, persistentMedia, provenance: provenance(),
+          mediaExtent: persistentMedia ? reply.media.extent : 0,
+          copyMedia: () => activeHost.copyMedia({ mode: "exact" }),
+          importMedia: bytes => activeHost.importMedia(bytes),
+        };
+      }
       present(systemName, reply.geometry);
       region = regionName;
       regionSource = regionFrom;
@@ -1875,10 +2021,11 @@ export function createPlayer(canvas, {
       loadedHeaderless = headerless;
       loadedRegionChoice = regionChoice === "ntsc" || regionChoice === "pal"
         ? regionChoice
-        : (headerless ? regionName : undefined);
+        : (headerless || systemName === "nes" ? regionName : undefined);
       loadedSaveKey = attached;
       flush();
-      if (away()) halt("suspended");
+      if (startPaused) setState("paused");
+      else if (away()) halt("suspended");
       else start();
       return {
         system: systemName,
@@ -1936,6 +2083,7 @@ export function createPlayer(canvas, {
   // Also retries blocked sound, so call it from a click.
   function resume() {
     if (destroyed) return;
+    if (hosted && !audio) openAudio();
     blurred = false;
     // A failed node (or a worker-reported ring failure) is replaced, not
     // repaired: the context resumes in the gesture, then a new node and port
@@ -1954,7 +2102,7 @@ export function createPlayer(canvas, {
   // it for six frames (D-17).
   async function reset() {
     if (destroyed || !game) return;
-    if (game === "nes") {
+    if (game !== "a78") {
       await flushSave().catch(() => {});
       if (destroyed || !(loadedBytes instanceof Uint8Array)) return;
       return load(loadedBytes, {
@@ -2018,14 +2166,53 @@ export function createPlayer(canvas, {
   function setMuted(value) {
     if (destroyed || muted === Boolean(value)) return;
     muted = Boolean(value);
-    if (audio) audio.gain.gain.value = muted ? 0 : 1;
+    if (audio) {
+      audio.gain.gain.cancelScheduledValues?.(audio.context.currentTime);
+      audio.gain.gain.value = muted ? 0 : volume;
+    }
     emit();
+  }
+
+  function captureAudio({ measure = false } = {}) {
+    if (!audio?.context.createMediaStreamDestination) return null;
+    const output = audio.context.createMediaStreamDestination();
+    const gain = audio.gain;
+    gain.connect(output);
+    const analyser = measure ? audio.context.createAnalyser?.() : null;
+    if (analyser) {
+      analyser.fftSize = 256;
+      gain.connect(analyser);
+    }
+    return {
+      track: output.stream.getAudioTracks()[0],
+      analyser,
+      disconnect() {
+        gain.disconnect(output);
+        if (analyser) gain.disconnect(analyser);
+      },
+    };
+  }
+
+  function setVolume(level) {
+    if (destroyed || !Number.isFinite(level)) return;
+    volume = Math.min(1, Math.max(0, level));
+    if (audio && !muted) {
+      const gain = audio.gain.gain;
+      if (gain.setTargetAtTime) gain.setTargetAtTime(volume, audio.context.currentTime, .012);
+      else gain.value = volume;
+    }
   }
 
   // false: TV shape (the default). true: identical square blocks per game pixel.
   function setSharpPixels(value) {
     if (destroyed) return;
     sharpPixels = Boolean(value);
+    arrange();
+  }
+
+  function setNesCrop(value) {
+    if (destroyed) return;
+    cropNes = Boolean(value);
     arrange();
   }
 
@@ -2128,9 +2315,9 @@ export function createPlayer(canvas, {
   }
 
   return {
-    load, pause, resume, reset, destroy, setMuted, setSharpPixels,
+    load, pause, resume, reset, destroy, setMuted, setVolume, captureAudio, setSharpPixels, setNesCrop, setFastForward,
     setSwitch, setDifficulty, setRegion, setSaveKey,
-    flushSave, exportSave, inspectImport, importExtent, applyImport,
-    listHistory, restore, deleteSave, captureState, restoreState,
+    flushSave, drainSave, exportSave, inspectImport, importExtent, applyImport,
+    listHistory, restore, deleteSave, captureState, restoreState, previewFrame,
   };
 }

@@ -54,7 +54,7 @@ export const PrimaryAction = {
     const label = doc.querySelector("#home-open");
 
     expect(input.type).toBe("file");
-    expect(input.accept).toBe(".nes,.a78,.bin");
+    expect(input.accept).toBe(".nes,.a78,.bin,.gb,.gbc,.sms,.gg,.md,.gen");
     expect(input.getAttribute("aria-labelledby")).toBe(label.id);
     expect(input.tabIndex).toBe(-1);
     expect(label.textContent.trim()).toBe("Open a file…");
@@ -74,7 +74,7 @@ export const IconControl = {
     const button = page.document.querySelector("#pause");
 
     expect(button.disabled).toBe(false);
-    expect(button.getAttribute("aria-label")).toBe("Pause and open the menu");
+    expect(button.getAttribute("aria-label")).toBe("Pause");
     expect(button.querySelector("svg")).not.toBeNull();
     expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(32);
     expect(height(button)).toBeGreaterThanOrEqual(32);
@@ -139,6 +139,7 @@ export const SaveLine = {
     const doc = page.document;
     const save = doc.querySelector("#save");
     const options = doc.querySelector("#save-options");
+    options.hidden = false;
 
     expect(save.textContent).toBe("Saved");
     expect(save.getAttribute("role")).toBe("status");

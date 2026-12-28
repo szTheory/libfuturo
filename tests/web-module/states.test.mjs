@@ -120,15 +120,26 @@ test("recents use the newest state for the exact game and never guess by name", 
 test("the store keeps at most five states for one game", async () => {
   const indexedDB = makeIndexedDb();
   const store = createIndexedDbStateStore({ indexedDB });
-  for (let index = 0; index < STATE_MAX_COUNT + 2; index += 1) {
+  for (let index = 0; index < STATE_MAX_COUNT; index += 1) {
     await store.write(await record({
       capturedAt: `2026-12-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`,
     }));
   }
   const listed = await store.list(identity);
   assert.equal(listed.length, STATE_MAX_COUNT);
-  // The two oldest were pruned; the newest survive.
-  assert.equal(listed[0].capturedAt, `2026-12-${String(STATE_MAX_COUNT + 2).padStart(2, "0")}T00:00:00.000Z`);
+  assert.deepEqual(listed.map(entry => entry.position).sort(), [1, 2, 3, 4, 5]);
+  const kept = listed[1];
+  const replacement = await record({ capturedAt: "2026-12-07T00:00:00.000Z" });
+  await assert.rejects(store.write(replacement), { code: "full" });
+  assert.deepEqual(await store.list(identity), listed);
+  await store.write(replacement, { replaceSlot: listed[0].slot });
+  await assert.rejects(store.write(await record(), { replaceSlot: listed[0].slot }), { code: "conflict" });
+  assert.equal((await store.list(identity))[0].position, listed[0].position);
+  assert.equal(await store.read(stateKey(identity, listed[0].slot)), null);
+  await store.delete(stateKey(identity, replacement.slot));
+  await store.delete(stateKey(identity, listed[0].slot));
+  const remaining = await store.list(identity);
+  assert.equal(remaining.find(entry => entry.slot === kept.slot).position, kept.position);
 });
 
 test("the quit state never ages out of the five-slot cap", async () => {
@@ -137,7 +148,7 @@ test("the quit state never ages out of the five-slot cap", async () => {
   const quit = await record({ capturedAt: "2026-12-01T00:00:00.000Z" });
   quit.slot = "auto";
   await store.write(quit);
-  for (let index = 0; index < STATE_MAX_COUNT + 1; index += 1) {
+  for (let index = 0; index < STATE_MAX_COUNT; index += 1) {
     await store.write(await record({
       capturedAt: `2026-12-${String(index + 2).padStart(2, "0")}T00:00:00.000Z`,
     }));

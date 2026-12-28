@@ -18,7 +18,7 @@ const fsp = require("node:fs/promises");
 const path = require("node:path");
 
 const MAX_BYTES = 64 * 1024 * 1024;
-const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin"]);
+const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen"]);
 const INTAKE_REASONS = Object.freeze([
   "unsupported",
   "not-file",
@@ -169,7 +169,9 @@ function createIntake({ ipc, getWindow, isAuthorizedEvent, maxBytes = MAX_BYTES,
     // The size lets the recents store refuse a file that changed since it was
     // recorded without keeping a path in the page.
     const contentSha256 = createHash("sha256").update(result.bytes).digest("hex");
-    return { ok: true, name: result.name, size: result.bytes.length, contentSha256 };
+    // No-Intro catalog identity stays in main. SHA-256 remains the save identity.
+    const catalogHash = createHash("sha1").update(result.bytes).digest("hex");
+    return { ok: true, name: result.name, size: result.bytes.length, contentSha256, catalogHash };
   }
 
   return {
@@ -203,7 +205,7 @@ async function openGameDialog({ win, showOpenDialog, openPath } = {}) {
   const result = await showOpenDialog(win, {
     title: t("Open Game"),
     properties: ["openFile", "dontAddToRecent"],
-    filters: [{ name: t("Game files"), extensions: ["nes", "a78", "bin"] }],
+    filters: [{ name: t("Game files"), extensions: ["nes", "a78", "bin", "gb", "gbc", "sms", "gg", "md", "gen"] }],
   });
   if (!result || result.canceled || !Array.isArray(result.filePaths) || result.filePaths.length === 0) {
     return { opened: false };

@@ -76,6 +76,17 @@ async function boot() {
       importSizeMatches,
       files: {
         a78: { module: name("a78-module"), wasm: name("a78-wasm") },
+        ...(roles.has("gb-module") && roles.has("gb-wasm") ? {
+          gb: { module: name("gb-module"), wasm: name("gb-wasm") },
+          gbc: { module: name("gb-module"), wasm: name("gb-wasm") },
+        } : {}),
+        ...(roles.has("sms-module") && roles.has("sms-wasm") ? {
+          sms: { module: name("sms-module"), wasm: name("sms-wasm") },
+          gg: { module: name("sms-module"), wasm: name("sms-wasm") },
+        } : {}),
+        ...(roles.has("md-module") && roles.has("md-wasm") ? {
+          md: { module: name("md-module"), wasm: name("md-wasm") },
+        } : {}),
         nes: { module: name("nes-module"), wasm: name("nes-wasm") },
         audioWorklet: name("audioWorklet"),
         saveRules: name("saves"),

@@ -21,13 +21,13 @@ export function createPacer({ fpsNum, fpsDen }) {
     owed = frameMs / 2;
   }
 
-  function framesDue(nowMs) {
+  function framesDue(nowMs, fastForward = false) {
     if (last === null || nowMs - last > PACER_GAP_MS) {
       // A stall (or the first call) starts again with exactly one frame; the
       // elapsed time behind it is dropped, not replayed.
       reset();
       last = nowMs;
-      return 1;
+      return fastForward ? 2 : 1;
     }
     const delta = nowMs - last;
     if (delta <= 0) return 0;
@@ -36,7 +36,7 @@ export function createPacer({ fpsNum, fpsDen }) {
     const frames = Math.floor(owed / frameMs + 1e-9);
     // Subtract the uncapped count so the excess above the cap is dropped.
     owed -= frames * frameMs;
-    return Math.min(frames, MAX_FRAMES_PER_CALLBACK);
+    return Math.min(fastForward ? frames * 2 : frames, MAX_FRAMES_PER_CALLBACK);
   }
 
   // The next exact frame boundary after `nowMs`. It is called immediately after

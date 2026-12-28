@@ -109,6 +109,14 @@ test("the NES pad puts the bottom button on B and the right button on A", () => 
   assert.equal(gamepadBits([pad({ pressed: [2, 3, 4, 16] })], "nes"), 0);
 });
 
+test("Sega pads put Button 1 first, Button 2 on the right and Pause or Start on +", () => {
+  for (const system of ["sms", "gg"]) {
+    for (const [button, bit] of [[0, 1], [1, 2], [9, 1 << 17], [8, 0]]) {
+      assert.equal(gamepadBits([pad({ pressed: [button] })], system), bit, system + " button " + button);
+    }
+  }
+});
+
 test("the left stick is a joystick beyond half travel", () => {
   const stick = (x, y) => gamepadBits([pad({ axes: [x, y] })], "a78");
   assert.equal(stick(0.5, -0.5), 0);

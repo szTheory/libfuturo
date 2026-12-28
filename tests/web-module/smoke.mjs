@@ -623,11 +623,11 @@ async function pageChecks(url) {
 
   const rejected = [
     ["an unreadable file", "noise.a78", Buffer.alloc(4096, 7),
-      "This file is not a game that can be loaded. Choose another .nes, .a78 or .bin file."],
+      "This file is not a game that can be loaded. Choose another game file."],
     ["an oversize file", "huge.a78", Buffer.alloc(1048705),
-      "This cartridge is not supported: the file is too large. Choose another .nes, .a78 or .bin file."],
+      "This cartridge is not supported: the file is too large. Choose another game file."],
     ["an oversize NES file", "huge.nes", Buffer.alloc(64 * 1024 * 1024 + 1),
-      "This cartridge is not supported: the file is too large. Choose another .nes, .a78 or .bin file."],
+      "This cartridge is not supported: the file is too large. Choose another game file."],
   ];
   for (const [what, name, bytes, copy] of rejected) {
     await check(`${what} gives its reason, then a good file plays`, async () => {
@@ -674,7 +674,7 @@ async function pageChecks(url) {
     assert.equal(await page.evaluate("document.querySelector('#status').getAttribute('role')"), "alert");
     assert.ok((await disabled()).every(Boolean), "a control is enabled on an error");
   };
-  const palNesCopy = "This cartridge is not supported: PAL cartridges are not supported. Choose another .nes, .a78 or .bin file.";
+  const palNesCopy = "This cartridge is not supported: PAL cartridges are not supported. Choose another game file.";
 
   await check("a PAL iNES 1 NES file gives its reason",
     () => refuse("pal", "pal.nes", palNesCopy));
@@ -682,7 +682,7 @@ async function pageChecks(url) {
     () => refuse("palNes2", "pal-nes2.nes", palNesCopy));
   await check("an unsupported NES mapper gives its reason",
     () => refuse("unsupported", "unsupported.nes",
-      "This cartridge is not supported: this cartridge type is not supported. Choose another .nes, .a78 or .bin file."));
+      "This cartridge is not supported: this cartridge type is not supported. Choose another game file."));
 
   await check("a NES cartridge shows only Pause and Reset", async () => {
     await player.play(fixtures.nesInput, "nes");
@@ -1162,6 +1162,8 @@ async function saveJourneys(url) {
       assert.equal(reloading, "Reloading game...");
       await player.says(player.PLAYING.a78);
       assert.equal(await player.page.evaluate("document.querySelector('#savekey').checked"), true);
+      assert.equal(await player.page.evaluate("document.querySelector('#save-options').hidden"), false);
+      await player.page.evaluate("document.querySelector('#pause').click(); document.querySelector('#save-options').click()");
       assert.equal(await player.page.evaluate("document.querySelector('#save-panel').hidden"), false);
       assert.equal(await player.page.evaluate("document.querySelector('#export').disabled"), false);
       assert.deepEqual(player.errors, []);

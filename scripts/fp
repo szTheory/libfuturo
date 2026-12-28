@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+"use strict";
+
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { createHome, HOME_FILE_NAME, HOME_VERSION } = require("../electron/home.cjs");
+const { createMetadata } = require("../electron/metadata.cjs");
+const { createRecents, RECENTS_FILE_NAME } = require("../electron/recents.cjs");
+
+async function syncArtwork(profile, language, action) {
+  const library = createHome({ file: path.join(profile, HOME_FILE_NAME), maxEntries: 2000 });
+  const recents = action === "recents";
+  const queue = recents ? [] : library.listRoots().map(root => [root.id, null]);
+  const entries = recents ? createRecents({ file: path.join(profile, RECENTS_FILE_NAME) }).metadataEntries() : [];
+  for (const [root, folder] of queue) {
+    const listing = await library.list(root, folder);
+    if (!listing.ok) continue;
+    for (const entry of listing.entries) {
+      if (entry.kind === "folder") queue.push([root, entry.id]);
+      else if (entry.supported) entries.push(library.metadataEntry(entry.id));
+    }
+  }
+  let limited = false;
+  const service = createMetadata({
+    directory: path.join(profile, "game-metadata"),
+    language,
+    fetcher: async (url, options) => {
+      if (limited) throw new Error("Rate limited");
+      await new Promise(resolve => setTimeout(resolve, 500));
+      const response = await fetch(url, options);
+      if (response.status === 429 || response.status === 403) limited = true;
+      return response;
+    },
+  });
+  const summary = await service.backfill(entries.filter(Boolean), { covers: action === "covers", recents });
+  if (limited) process.exitCode = 1;
+  return { ...summary, limited };
+}
+
+async function run() {
+  const [resource, action, ...args] = process.argv.slice(2);
+  const profile = process.env.FP_PROFILE ?? path.join(os.homedir(), "Library", "Application Support", "LibFuturo Desktop");
+  const file = path.join(profile, HOME_FILE_NAME);
+  const home = createHome({ file });
+  if (resource === "artwork" && ["sync", "covers", "recents"].includes(action) && args.length <= 1) {
+    return syncArtwork(profile, args[0] ?? Intl.DateTimeFormat().resolvedOptions().locale.split("-")[0], action);
+  }
+  if (resource === "folders" && action === "list" && !args.length) return home.listRoots();
+  if (resource === "games" && action === "list" && args.length === 1) return home.list(args[0]);
+  if (resource === "folders" && action === "add" && args.length) {
+    const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (saved.version !== HOME_VERSION || !Array.isArray(saved.roots) || saved.roots.length !== home.listRoots().length) {
+      throw new Error("The profile contains unfamiliar folder records.");
+    }
+    const results = [];
+    for (const target of args) {
+      const { ok, reason, root } = await home.addRoot(path.resolve(target));
+      results.push({ ok, reason, root });
+      if (!ok && reason !== "duplicate") process.exitCode = 1;
+    }
+    return results;
+  }
+  throw new Error("Usage: fp folders list | fp folders add DIR... | fp games list ROOT_ID | fp artwork (sync|covers|recents) [language]");
+}
+
+run().then(result => {
+  if (result?.ok === false) process.exitCode = 1;
+  console.log(JSON.stringify(result, null, 2));
+}).catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

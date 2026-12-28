@@ -31,6 +31,10 @@ const ASSETS = new Map([
   ["/libfuturo-a7800.wasm", ["libfuturo-a7800.wasm", "application/wasm"]],
   ["/libfuturo-nes.mjs", ["libfuturo-nes.mjs", "text/javascript; charset=utf-8"]],
   ["/libfuturo-nes.wasm", ["libfuturo-nes.wasm", "application/wasm"]],
+  ["/libfuturo-sms.mjs", ["libfuturo-sms.mjs", "text/javascript; charset=utf-8"]],
+  ["/libfuturo-sms.wasm", ["libfuturo-sms.wasm", "application/wasm"]],
+  ["/libfuturo-gb.mjs", ["libfuturo-gb.mjs", "text/javascript; charset=utf-8"]],
+  ["/libfuturo-gb.wasm", ["libfuturo-gb.wasm", "application/wasm"]],
   ["/manifest.json", ["manifest.json", "application/json; charset=utf-8"]],
   ["/NOTICE.md", ["NOTICE.md", "text/markdown; charset=utf-8"]],
   ["/LICENSE", ["LICENSE", "text/plain; charset=utf-8"]],
@@ -50,7 +54,7 @@ const TYPES = new Map([
 
 const SECURITY_HEADERS = {
   "Cache-Control": "no-store",
-  "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",

@@ -360,6 +360,7 @@ export function createWorkerCore({
         // the documented staleness limit (D-04).
         buttons: latest.buttons | latched,
         audio: latest.audio,
+        fastForward: latest.fastForward,
         reset: resetFrames > 0 ? { bits: resetBits, frames: resetFrames } : undefined,
       });
     } catch {
@@ -654,7 +655,12 @@ export function createWorkerCore({
     // bitwise ops are exact for these masks; the latch is one integer.
     latched |= command.buttons & ~previousButtons;
     previousButtons = command.buttons;
-    latest = { buttons: command.buttons, reset: command.reset === true, audio: command.audio };
+    const fastForward = command.fastForward === true;
+    if (fastForward && !latest.fastForward) {
+      clearPending();
+      flushAudio();
+    }
+    latest = { buttons: command.buttons, reset: command.reset === true, audio: command.audio, fastForward };
     if (command.reset === true) resetFrames = RESET_HOLD_FRAMES;
     if (epoch > 0) startProducing();
   }
@@ -757,7 +763,7 @@ export function createWorkerCore({
     }
     let result;
     try {
-      result = host.importMedia(command.bytes);
+      result = host.importMedia(command.bytes, command.rtcSeconds);
     } catch {
       result = { ok: false, code: "failed" };
     }
