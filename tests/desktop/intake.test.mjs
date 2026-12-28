@@ -23,6 +23,7 @@ const {
   readGameFile,
   createIntake,
   openGameDialog,
+  payloadExtensions,
 } = require("../../electron/intake.cjs");
 
 const ELECTRON_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../electron");
@@ -102,6 +103,17 @@ test("isSupportedName is case-insensitive and rejects an unknown extension", () 
   for (const name of ["game.zip", "game.txt", "game", "", null, undefined]) {
     assert.equal(isSupportedName(name), false, `${name} must be rejected`);
   }
+});
+
+test("a release with the Game Boy core offers .gb and .gbc", async t => {
+  const dir = await tempDir(t);
+  const offered = async roles => {
+    await fsp.writeFile(path.join(dir, "manifest.json"),
+      JSON.stringify({ files: roles.map(role => ({ name: role, role })) }));
+    return payloadExtensions(dir);
+  };
+  assert.deepEqual(await offered(["nes-module", "gb-module"]), [".nes", ".gb", ".gbc"]);
+  assert.deepEqual(await offered(["nes-module"]), [".nes"]);
 });
 
 test("the preload drop policy matches the intake policy", () => {
