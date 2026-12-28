@@ -9,19 +9,21 @@ libfuturo is an open-source C interface between console emulator cores and the h
   <img src="docs/brand/futuroplayer-logo-on-light.svg" alt="FuturoPlayer" width="320">
 </picture>
 
-FuturoPlayer plays NES, Atari 7800 and Neo Geo Pocket Color games from files you already own, with battery saves, sound and fullscreen, a launcher with recently played games, controller support and save states on NES. The interface is available in English, French and German. The player engine also runs as a browser module you host yourself.
+FuturoPlayer plays NES, Atari 7800, Game Boy, Game Boy Color and Neo Geo Pocket Color games from files you already own, with battery saves, sound and fullscreen, a launcher with recently played games, controller support, and save states on NES and on Game Boy cartridges without a battery. The interface is available in English, French and German. The player engine also runs as a browser module you host yourself.
 
-It opens `.nes`, `.a78`, headerless `.bin`, `.ngc` and `.ngp` files; for a `.bin` it asks whether the cartridge is NTSC or PAL. It ships no games, no ROMs and no console firmware.
+It opens `.nes`, `.a78`, headerless `.bin`, `.gb`, `.gbc`, `.ngc` and `.ngp` files; for a `.bin` it asks whether the cartridge is NTSC or PAL. It ships no games, no ROMs and no console firmware.
+
+Game Boy and Game Boy Color are in browser player 0.9.0; the desktop download below is older and does not include them yet. A few cartridge types are refused, listed in the [Game Boy guide](docs/gabbaboy-profile.md#in-the-player).
 
 Neo Geo Pocket Color needs your own Color BIOS, a file of 65,536 bytes. The desktop app asks for it the first time and keeps a private copy on your computer; File > Choose Neo Geo Pocket Color BIOS replaces it. The browser module cannot read one, so these games need the desktop app. A game's save belongs to the BIOS it was made with. On this system Enter is the Option button, and there are no save states or rewind.
 
 Open a game with File > Open Game…, by dragging the file onto the window, by double-clicking a `.nes` or `.a78` file, or from the command line.
 
-Controls: arrows move. On NES, `Z` or `Space` is A and `X` is B. On Atari 7800, `Z` or `Space` is button 1 and `X` is button 2. `Enter` is Start on NES and Reset on Atari 7800. `Right Shift` is Select, and `P` pauses. `Escape` opens the in-game menu, as does the controller’s Home, Xbox or PS button when available. Start goes to the game. `Control`+`Command`+`F` toggles full screen. A standard game controller works.
+Controls: arrows move. On NES and Game Boy, `Z` or `Space` is A and `X` is B. On Atari 7800, `Z` or `Space` is button 1 and `X` is button 2. `Enter` is Start on NES and Game Boy, and Reset on Atari 7800. `Right Shift` is Select, and `P` pauses. `Escape` opens the in-game menu, as does the controller’s Home, Xbox or PS button when available. Start goes to the game. `Control`+`Command`+`F` toggles full screen. A standard game controller works.
 
 The launcher shows your four most recent games. Choose **More** for the full history, **My Folders** to manage your library, or **Open a file…** to browse your games. **Show FPS** in Settings and Game settings displays the frame rate during play. Open a game and the picture takes the whole window; the rail of controls and the save line float over it and step back after a couple of seconds, returning when you move the pointer or reach for a control with the keyboard.
 
-Saves are battery-backed game saves, kept in the app's profile folder between sessions (`~/Library/Application Support/LibFuturo Desktop` on macOS). NES games also take save states: open the in-game menu with the Pause button or `Escape`, then choose Save state or Restore state. A state is stored per game and is separate from the game's own battery save; it is restored only when you choose it. Atari 7800 save states are not available yet and the menu says so.
+Saves are battery-backed game saves, kept in the app's profile folder between sessions (`~/Library/Application Support/LibFuturo Desktop` on macOS). NES games, and Game Boy cartridges without a battery, also take save states: open the in-game menu with the Pause button or `Escape`, then choose Save state or Restore state. A state is stored per game and is separate from the game's own battery save; it is restored only when you choose it. Atari 7800 save states are not available yet and the menu says so.
 
 This is a pre-release. What it does not do yet:
 
@@ -43,7 +45,7 @@ Installing 0.2.3 over `LibFuturo Desktop.app` removes the retired bundle and lea
 
 To remove it, drag the app to the Trash on macOS, uninstall it from Settings on Windows, or remove the `libfuturo-desktop` package on Linux. Problems and questions go to [Issues](https://github.com/szTheory/libfuturo/issues).
 
-For the browser module, how to host it and what it does not do, see the [browser host guide](docs/browser-host.md).
+For the browser module, download it from the [v0.9.0 release](https://github.com/szTheory/libfuturo/releases/tag/v0.9.0); how to host it and what it does not do is in the [browser host guide](docs/browser-host.md). A host application with its own library can drive it in [hosted mode](docs/player-host-contract.md#hosted-mode-today-contract-version-2), NES only.
 
 ## Build and check
 
@@ -59,7 +61,7 @@ The synthetic profile is a conformance fixture; it does not emulate console hard
 
 The detailed [Muhtari profile guide](docs/muhtari-profile.md) records exact pins, measured scope and unsupported operations. The shared experimental source contract is in [docs/contract.md](docs/contract.md). The API is experimental. Source declarations may change; no stable binary or plugin ABI is promised.
 
-The SDK also builds Game Boy, Master System, Game Gear, Genesis, Atari 2600 and ColecoVision cores. The released desktop player does not offer those systems yet.
+The SDK also builds Master System, Game Gear, Genesis, Atari 2600 and ColecoVision cores. The released player does not offer those systems yet.
 
 ## Profiles and limits
 
