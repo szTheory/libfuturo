@@ -105,8 +105,8 @@ foreach(_producer_contract IN ITEMS
     "gabbaboy_source_mbc5_save_oracle_controls"
     "cgb_mbc5_api_revision=1"
     "cgb_mbc5_behavior_revision=3"
-    "cgb_mbc5_profile=gabbaboy-cgb-v1"
-    "cgb_mbc5_configuration=gabbaboy-cgb-default"
+    "cgb_mbc5_profile=gb-cgb-v1"
+    "cgb_mbc5_configuration=gb-cgb-default"
     "cgb_mbc5_fixture_bytes=32768"
     "cgb_mbc5_fixture_sha256=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808"
     "cgb_mbc5_fixture_builder_sha256"
@@ -438,9 +438,9 @@ function(gabbaboy_smoke_write_route root route)
     "source_worktree_fingerprint=sha256:${GABBABOY_EXPECTED_SOURCE_FINGERPRINT}\n"
     "core_origin=https://github.com/szTheory/gabbaboy.git\n"
     "core_version=0.5.0\ncore_revision=c2a32389046334deaa2b3004b0bf1e2268777510\n"
-    "profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n"
+    "profile=gb-dmg-v1\nconfiguration=gb-dmg-default\n"
     "fixture_bytes=32768\nfixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n"
-    "cgb_profile=gabbaboy-cgb-v1\ncgb_configuration=gabbaboy-cgb-default\n"
+    "cgb_profile=gb-cgb-v1\ncgb_configuration=gb-cgb-default\n"
     "cgb_fixture_bytes=32768\ncgb_fixture_sha256=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac\n"
     "compatibility_fixture_bytes=32768\ncompatibility_fixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n"
     "battery_fixture_bytes=32768\nbattery_fixture_sha256=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a\n"
@@ -462,7 +462,7 @@ function(gabbaboy_smoke_write_route root route)
     "mbc5_envelope_refusal_marker=gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass\n"
     "mbc5_failure_recovery_marker=gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass\n"
     "mbc5_oracle_marker=gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass\n"
-    "cgb_mbc5_api_revision=1\ncgb_mbc5_behavior_revision=3\ncgb_mbc5_profile=gabbaboy-cgb-v1\ncgb_mbc5_configuration=gabbaboy-cgb-default\n"
+    "cgb_mbc5_api_revision=1\ncgb_mbc5_behavior_revision=3\ncgb_mbc5_profile=gb-cgb-v1\ncgb_mbc5_configuration=gb-cgb-default\n"
     "cgb_mbc5_fixture_bytes=32768\ncgb_mbc5_fixture_sha256=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808\ncgb_mbc5_fixture_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h\n"
     "cgb_mbc5_fixture_builder_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h\ncgb_mbc5_fixture_builder_sha256=sha256:${_cgb_mbc5_builder_hash}\n"
     "cgb_mbc5_fixture_check_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_fixture_check.c\ncgb_mbc5_fixture_check_sha256=sha256:${_cgb_mbc5_fixture_check_hash}\n"
@@ -476,7 +476,7 @@ function(gabbaboy_smoke_write_route root route)
     "cgb_mbc5_envelope_refusal_marker=gabbaboy_source_cgb_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass\n"
     "cgb_mbc5_recovery_marker=gabbaboy_source_cgb_mbc5_save_recovery: processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass result=pass\n"
     "cgb_mbc5_oracle_marker=gabbaboy_source_cgb_mbc5_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failures=copy-import,replacement-matrix result=pass\n"
-    "cgb_mbc1_api_revision=1\ncgb_mbc1_behavior_revision=3\ncgb_mbc1_profile=gabbaboy-cgb-v1\ncgb_mbc1_configuration=gabbaboy-cgb-default\n"
+    "cgb_mbc1_api_revision=1\ncgb_mbc1_behavior_revision=3\ncgb_mbc1_profile=gb-cgb-v1\ncgb_mbc1_configuration=gb-cgb-default\n"
     "cgb_mbc1_fixture_bytes=32768\ncgb_mbc1_fixture_sha256=sha256:${_cgb_mbc1_fixture_hash}\ncgb_mbc1_fixture_ref=tests/installed-consumer/gabbaboy_cgb_mbc1_fixture.h\n"
     "cgb_mbc1_fixture_builder_ref=tests/installed-consumer/gabbaboy_cgb_mbc1_fixture.h\ncgb_mbc1_fixture_builder_sha256=sha256:${_cgb_mbc1_builder_hash}\ncgb_mbc1_fixture_builder_source_sha256=sha256:${_cgb_mbc1_builder_hash}\ncgb_mbc1_fixture_builder_artifact_ref=cgb-mbc1-fixture-builder.h\ncgb_mbc1_fixture_builder_artifact_sha256=sha256:${_cgb_mbc1_builder_hash}\n"
     "cgb_mbc1_fixture_check_ref=tests/installed-consumer/gabbaboy_cgb_mbc1_fixture_check.c\ncgb_mbc1_fixture_check_sha256=sha256:${_cgb_mbc1_fixture_check_hash}\ncgb_mbc1_fixture_check_source_sha256=sha256:${_cgb_mbc1_fixture_check_hash}\ncgb_mbc1_fixture_check_artifact_ref=cgb-mbc1-fixture-check.c\ncgb_mbc1_fixture_check_artifact_sha256=sha256:${_cgb_mbc1_fixture_check_hash}\n"
@@ -1006,12 +1006,12 @@ function(gabbaboy_smoke_expect_rejected name mutation)
   elseif(mutation STREQUAL "source-profile")
     set(_route source)
     set(_key profile)
-    set(_old gabbaboy-dmg-v1)
+    set(_old gb-dmg-v1)
     set(_new other-profile)
   elseif(mutation STREQUAL "installed-configuration")
     set(_route installed)
     set(_key configuration)
-    set(_old gabbaboy-dmg-default)
+    set(_old gb-dmg-default)
     set(_new gabbaboy-cgb)
   elseif(mutation STREQUAL "fixture-extent")
     set(_route source)
@@ -1026,7 +1026,7 @@ function(gabbaboy_smoke_expect_rejected name mutation)
   elseif(mutation STREQUAL "cgb-profile")
     set(_route source)
     set(_key cgb_profile)
-    set(_old gabbaboy-cgb-v1)
+    set(_old gb-cgb-v1)
     set(_new other-cgb-profile)
   elseif(mutation STREQUAL "cgb-fixture-digest")
     set(_route installed)
@@ -1077,7 +1077,7 @@ function(gabbaboy_smoke_expect_rejected name mutation)
   elseif(mutation STREQUAL "duplicate-key")
     set(_route source)
     set(_key profile)
-    set(_append "profile=gabbaboy-dmg-v1\n")
+    set(_append "profile=gb-dmg-v1\n")
   elseif(mutation STREQUAL "failed-status")
     set(_route installed)
     set(_key ctest_exit)

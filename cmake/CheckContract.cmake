@@ -132,9 +132,9 @@ require_text("docs/gabbaboy-profile.md" "API / behavior revision | 1 / 4"
 require_text("docs/gabbaboy-profile.md" "MBC5 type `0x1B`"
   "selected DMG MBC5 topology")
 foreach(_obligation IN ITEMS
-    "gabbaboy-cgb-v1"
+    "gb-cgb-v1"
     "CGB-CPU-E"
-    "gabbaboy-cgb-default"
+    "gb-cgb-default"
     "GabbaBoy v0.5.0"
     "native-CGB"
     "DMG-compatibility"
@@ -153,8 +153,8 @@ foreach(_obligation IN ITEMS
     "GabbaBoy CGB guide ${_obligation}")
 endforeach()
 foreach(_obligation IN ITEMS
-    "gabbaboy-cgb-v1"
-    "gabbaboy-cgb-default"
+    "gb-cgb-v1"
+    "gb-cgb-default"
     "CGB-CPU-E"
     "Not re-run on GabbaBoy v0.5.0"
     "native-CGB fixture"
@@ -258,7 +258,7 @@ require_text("tests/installed-consumer/relocate-consumer.sh"
 require_text("tests/installed-consumer/relocate-consumer.sh"
   "gabbaboy_cgb_mbc5_oracle.h"
   "installed macOS consumer CGB oracle staging")
-require_text("tests/gabbaboy_disabled.c" "gabbaboy-dmg-v1"
+require_text("tests/gabbaboy_disabled.c" "gb-dmg-v1"
   "default-off GabbaBoy profile refusal")
 require_text("cmake/ExpectGabbaBoyOracleFailure.cmake"
   "gabbaboy_oracle_mismatch: kind="
@@ -796,7 +796,7 @@ require_text("docs/contract.md"
   "[DMG MBC1 snapshot support record](support/gabbaboy-dmg-mbc1-snapshot.md)"
   "shared contract support link")
 foreach(_claim IN ITEMS
-    "gabbaboy-dmg-v1` / `gabbaboy-dmg-default"
+    "gb-dmg-v1` / `gb-dmg-default"
     "DMG MBC1 type `$03`"
     "32,768-byte ROM, 8,192-byte battery RAM"
     "SHA-256 `6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a`"

@@ -75,7 +75,7 @@ for (const name of ["gb", "gbc"]) {
   SYSTEMS[name] = {
     ...SYSTEMS.nes, glue: "libfuturo-gb.mjs", maxBytes: 8 * 1024 * 1024, mediaMaxBytes: 32789,
     magic: null, magicOffset: 0,
-    profiles: { ntsc: { profile: "gabbaboy-" + model + "-v1", play: "gabbaboy-" + model + "-default" } },
+    profiles: { ntsc: { profile: "gb-" + model + "-v1", play: "gb-" + model + "-default" } },
   };
 }
 for (const name of ["sms", "gg"]) {

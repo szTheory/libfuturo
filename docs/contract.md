@@ -273,7 +273,7 @@ targets, and architectures do not inherit either exception. This local
 consumer evidence does not qualify physical hardware or a browser runtime.
 
 The GabbaBoy battery-backed fresh-process exception is limited to the exact
-`gabbaboy-dmg-v1` / `gabbaboy-dmg-default` DMG MBC1 type `$03` route documented
+`gb-dmg-v1` / `gb-dmg-default` DMG MBC1 type `$03` route documented
 in the [DMG MBC1 snapshot support record](support/gabbaboy-dmg-mbc1-snapshot.md).
 It binds API/DMG behavior revisions 1/4, native state format/behavior 1/1,
 snapshot adapter API/behavior 1/5, the pinned GabbaBoy build, and the exact

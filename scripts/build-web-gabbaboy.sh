@@ -20,8 +20,8 @@ emcc -O3 -std=c17 -I/src/include -I/core/include -DLF_WEB_BUILD=1 -DLF_HAS_GABBA
   -DGBB_STATE_RELEASE_MAJOR=0 -DGBB_STATE_RELEASE_MINOR=7 -DGBB_STATE_RELEASE_PATCH=1 \
   '-DLF_GABBABOY_SOURCE_REVISION="8125c53e39102f98e68c29974dbc8e8fb6bebae6"' \
   '-DLF_GABBABOY_VERSION="0.7.1"' '-DLFWEB_CORE_VERSION="0.7.1"' \
-  '-DLFWEB_PROFILE_ID="gabbaboy-dmg-v1"' '-DLFWEB_CONFIGURATION_ID="gabbaboy-dmg-default"' \
-  '-DLF_BUILD_ID="web-gabbaboy-0.7.1-v1"' \
+  '-DLFWEB_PROFILE_ID="gb-dmg-v1"' '-DLFWEB_CONFIGURATION_ID="gb-dmg-default"' \
+  '-DLF_BUILD_ID="web-gb-0.7.1-v1"' \
   /src/src/{synthetic,gabbaboy_adapter,sha256}.c /core/src/core/gabbaboy.c \
   /src/examples/browser-player/bridge.c -sENVIRONMENT=web,node -sMODULARIZE=1 \
   -sEXPORT_ES6=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=262144 \

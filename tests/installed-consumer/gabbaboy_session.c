@@ -54,8 +54,8 @@
   ((size_t)SAVE_ENVELOPE_HEADER_BYTES + GABBABOY_BATTERY_EXTENT)
 #define SNAPSHOT_SAVE_EXPECTED_BYTES ((size_t)198386U)
 #define SNAPSHOT_SAVE_MAX_BYTES ((size_t)(1024U * 1024U))
-#define SAVE_HOST_PROFILE "gabbaboy-dmg-v1"
-#define SAVE_HOST_CONFIGURATION "gabbaboy-dmg-default"
+#define SAVE_HOST_PROFILE "gb-dmg-v1"
+#define SAVE_HOST_CONFIGURATION "gb-dmg-default"
 #define SAVE_HOST_MEDIA_ID "gabbaboy-dmg-mbc1-battery-v1"
 
 static const uint8_t k_save_envelope_magic[8] = {
@@ -145,8 +145,8 @@ static const save_route k_save_route_mbc5 = {
     0};
 
 static const save_route k_save_route_cgb_mbc5 = {
-    "gabbaboy-cgb-v1",
-    "gabbaboy-cgb-default",
+    "gb-cgb-v1",
+    "gb-cgb-default",
     LF_GABBABOY_CGB_MBC5_MEDIA_ID,
     LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT,
     LF_GABBABOY_CGB_MBC5_FIXTURE_ROM_BYTES,
@@ -156,8 +156,8 @@ static const save_route k_save_route_cgb_mbc5 = {
     1};
 
 static const save_route k_save_route_cgb_mbc1 = {
-    "gabbaboy-cgb-v1",
-    "gabbaboy-cgb-default",
+    "gb-cgb-v1",
+    "gb-cgb-default",
     LF_GABBABOY_CGB_MBC1_MEDIA_ID,
     LF_GABBABOY_CGB_MBC1_MEDIA_EXTENT,
     LF_GABBABOY_CGB_MBC1_FIXTURE_ROM_BYTES,
@@ -173,7 +173,7 @@ static int fail(const char *message) {
 
 static int profile_matches(const lf_profile *profile) {
   return profile->profile_id != NULL &&
-         strcmp(profile->profile_id, "gabbaboy-dmg-v1") == 0 &&
+         strcmp(profile->profile_id, "gb-dmg-v1") == 0 &&
          profile->core_id != NULL && strcmp(profile->core_id, "gabbaboy") == 0 &&
          profile->build_id != NULL && strncmp(profile->build_id, "sha256:", 7U) == 0 &&
          strlen(profile->build_id) == 71U &&
@@ -202,7 +202,7 @@ static int profile_matches(const lf_profile *profile) {
          profile->frame_rate_denominator == 4389U &&
          profile->effective_configuration_id != NULL &&
          strcmp(profile->effective_configuration_id,
-                "gabbaboy-dmg-default") == 0;
+                "gb-dmg-default") == 0;
 }
 
 static int capabilities_match(const char *profile_id,
@@ -239,7 +239,7 @@ static int capabilities_match(const char *profile_id,
   }
   value = 1U;
   const int snapshot_supported =
-      strcmp(profile_id, "gabbaboy-dmg-v1") == 0;
+      strcmp(profile_id, "gb-dmg-v1") == 0;
   const lf_status snapshot_status = lf_get_capability(
       profile_id, configuration_id, LF_CAP_SNAPSHOT, &value);
   if (snapshot_status !=
@@ -279,7 +279,7 @@ static void repair_header_checksum(uint8_t *rom);
 
 static int cgb_profile_matches(const lf_profile *profile) {
   return profile->profile_id != NULL &&
-         strcmp(profile->profile_id, "gabbaboy-cgb-v1") == 0 &&
+         strcmp(profile->profile_id, "gb-cgb-v1") == 0 &&
          profile->core_id != NULL && strcmp(profile->core_id, "gabbaboy") == 0 &&
          profile->build_id != NULL && strncmp(profile->build_id, "sha256:", 7U) == 0 &&
          strlen(profile->build_id) == 71U &&
@@ -308,7 +308,7 @@ static int cgb_profile_matches(const lf_profile *profile) {
          profile->frame_rate_denominator == 4389U &&
          profile->effective_configuration_id != NULL &&
          strcmp(profile->effective_configuration_id,
-                "gabbaboy-cgb-default") == 0;
+                "gb-cgb-default") == 0;
 }
 
 static int verify_cgb_session(void) {
@@ -319,13 +319,13 @@ static int verify_cgb_session(void) {
   lf_instance *instance = NULL;
   const size_t rom_size = lf_build_gabbaboy_cgb_fixture(rom, sizeof(rom));
   if (rom_size != sizeof(rom) ||
-      lf_get_profile("gabbaboy-cgb-v1", NULL, &profile) != LF_OK ||
+      lf_get_profile("gb-cgb-v1", NULL, &profile) != LF_OK ||
       !cgb_profile_matches(&profile) ||
-      !capabilities_match("gabbaboy-cgb-v1", NULL, 1)) {
+      !capabilities_match("gb-cgb-v1", NULL, 1)) {
     return fail("CGB profile metadata or capabilities differed from the selected contract");
   }
   const char *const build_id = profile.build_id;
-  if (lf_create("gabbaboy-cgb-v1", NULL, &instance) != LF_OK ||
+  if (lf_create("gb-cgb-v1", NULL, &instance) != LF_OK ||
       instance == NULL) {
     return fail("could not create the selected public CGB profile");
   }
@@ -339,7 +339,7 @@ static int verify_cgb_session(void) {
       load_result.loaded != 1U || load_result.content_size_bytes != rom_size ||
       load_result.effective_configuration_id == NULL ||
       strcmp(load_result.effective_configuration_id,
-             "gabbaboy-cgb-default") != 0) {
+             "gb-cgb-default") != 0) {
     (void)lf_destroy(&instance);
     return fail("generated CGB ROM did not load with its declared configuration");
   }
@@ -420,8 +420,8 @@ static int verify_cgb_session(void) {
     return fail("public CGB instance was not destroyed");
   }
   (void)printf(
-      "gabbaboy_cgb_source_session: source=%s profile=gabbaboy-cgb-v1 "
-      "configuration=gabbaboy-cgb-default interval=140448 "
+      "gabbaboy_cgb_source_session: source=%s profile=gb-cgb-v1 "
+      "configuration=gb-cgb-default interval=140448 "
       "fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac "
       "video=rgb24 input=A audio=stereo-s16 result=pass\n",
       LIBFUTURO_GABBABOY_SOURCE_REVISION);
@@ -442,12 +442,12 @@ static int open_cgb_session(const uint8_t *rom, size_t rom_size,
     return 0;
   }
   *out_instance = NULL;
-  if (lf_create("gabbaboy-cgb-v1", NULL, &instance) != LF_OK ||
+  if (lf_create("gb-cgb-v1", NULL, &instance) != LF_OK ||
       instance == NULL || lf_load(instance, &request, &result) != LF_OK ||
       result.loaded != 1U || result.content_size_bytes != rom_size ||
       result.effective_configuration_id == NULL ||
       strcmp(result.effective_configuration_id,
-             "gabbaboy-cgb-default") != 0) {
+             "gb-cgb-default") != 0) {
     (void)lf_destroy(&instance);
     return 0;
   }
@@ -487,7 +487,7 @@ static int verify_cgb_stop_compat(void) {
   const size_t rom_size = lf_build_gabbaboy_cgb_fixture(rom, sizeof(rom));
   if (rom_size != sizeof(rom) ||
       sizeof(stop_after_vblank_program) > rom_size - 0x0150U ||
-      lf_get_profile("gabbaboy-cgb-v1", NULL, &profile) != LF_OK ||
+      lf_get_profile("gb-cgb-v1", NULL, &profile) != LF_OK ||
       !cgb_profile_matches(&profile)) {
     return fail("CGB STOP compatibility fixture or profile revision differed");
   }
@@ -640,7 +640,7 @@ static int cgb_failed_load_preserves_state(lf_instance *instance,
          result.content_size_bytes == LF_GABBABOY_FIXTURE_ROM_BYTES &&
          result.effective_configuration_id != NULL &&
          strcmp(result.effective_configuration_id,
-                "gabbaboy-cgb-default") == 0;
+                "gb-cgb-default") == 0;
 }
 
 static int verify_cgb_refusals(void) {
@@ -1010,7 +1010,7 @@ static int open_session(const uint8_t *rom, size_t rom_size,
     return 0;
   }
   *out_instance = NULL;
-  if (lf_create("gabbaboy-dmg-v1", NULL, &instance) != LF_OK ||
+  if (lf_create("gb-dmg-v1", NULL, &instance) != LF_OK ||
       instance == NULL) {
     return 0;
   }
@@ -1037,14 +1037,14 @@ static int open_session_for_route(const save_route *route, const uint8_t *rom,
       .struct_size = sizeof(request),
       .content_data = rom,
       .content_size_bytes = rom_size,
-      .configuration_id = "gabbaboy-cgb-default",
+      .configuration_id = "gb-cgb-default",
   };
   lf_load_result result = {.struct_size = sizeof(result)};
-  if (lf_create("gabbaboy-cgb-v1", NULL, &instance) != LF_OK ||
+  if (lf_create("gb-cgb-v1", NULL, &instance) != LF_OK ||
       instance == NULL || lf_load(instance, &request, &result) != LF_OK ||
       result.loaded != 1U || result.content_size_bytes != rom_size ||
       result.effective_configuration_id == NULL ||
-      strcmp(result.effective_configuration_id, "gabbaboy-cgb-default") != 0) {
+      strcmp(result.effective_configuration_id, "gb-cgb-default") != 0) {
     (void)lf_destroy(&instance);
     return 0;
   }
@@ -1445,7 +1445,7 @@ static int failed_load_preserves_state(lf_instance *instance,
        (result.content_size_bytes != LF_GABBABOY_FIXTURE_ROM_BYTES ||
         result.effective_configuration_id == NULL ||
         strcmp(result.effective_configuration_id,
-               "gabbaboy-dmg-default") != 0)) ||
+               "gb-dmg-default") != 0)) ||
       (expected_loaded == 0U &&
        (result.content_size_bytes != 0U ||
         result.effective_configuration_id != NULL))) {
@@ -1581,7 +1581,7 @@ static int verify_refusals(void) {
   }
 
   lf_instance *unloaded = NULL;
-  if (lf_create("gabbaboy-dmg-v1", NULL, &unloaded) != LF_OK ||
+  if (lf_create("gb-dmg-v1", NULL, &unloaded) != LF_OK ||
       unloaded == NULL) {
     return fail("could not create unloaded profile instance");
   }
@@ -2606,17 +2606,17 @@ static int verify_snapshot_replay(void) {
   uint64_t generation_after_identical_restore = 0U;
   int okay = 1;
 
-  if (lf_get_capability("gabbaboy-dmg-v1", NULL, LF_CAP_SNAPSHOT,
+  if (lf_get_capability("gb-dmg-v1", NULL, LF_CAP_SNAPSHOT,
                         &snapshot_capability) != LF_OK ||
       snapshot_capability != 1U) {
     return fail("snapshot-replay assertion: DMG snapshot route was not advertised");
   }
   snapshot_capability = 0U;
-  if (lf_get_capability("gabbaboy-dmg-v1", "gabbaboy-dmg-default",
+  if (lf_get_capability("gb-dmg-v1", "gb-dmg-default",
                         LF_CAP_SNAPSHOT, &snapshot_capability) != LF_OK ||
       snapshot_capability != 1U ||
       lf_build_gabbaboy_battery_fixture(rom, sizeof(rom)) != sizeof(rom) ||
-      lf_create("gabbaboy-dmg-v1", NULL, &unloaded) != LF_OK ||
+      lf_create("gb-dmg-v1", NULL, &unloaded) != LF_OK ||
       unloaded == NULL) {
     (void)lf_destroy(&unloaded);
     return fail("snapshot-replay assertion: explicit route or fixture setup failed");
@@ -4825,15 +4825,15 @@ static int snapshot_test_unsupported_advance(
 static int snapshot_test_unsupported_routes(
     const uint8_t *selected_snapshot, size_t snapshot_bytes) {
   static const snapshot_test_unsupported_route routes[] = {
-      {"dmg-rom-only", "gabbaboy-dmg-v1", lf_build_gabbaboy_fixture,
+      {"dmg-rom-only", "gb-dmg-v1", lf_build_gabbaboy_fixture,
        NULL, 0U, 0, 0},
-      {"dmg-mbc5", "gabbaboy-dmg-v1", lf_build_gabbaboy_mbc5_fixture,
+      {"dmg-mbc5", "gb-dmg-v1", lf_build_gabbaboy_mbc5_fixture,
        LF_GABBABOY_MBC5_MEDIA_ID, LF_GABBABOY_MBC5_MEDIA_EXTENT, 0, 0},
-      {"cgb-native-rom-only", "gabbaboy-cgb-v1",
+      {"cgb-native-rom-only", "gb-cgb-v1",
        lf_build_gabbaboy_cgb_fixture, NULL, 0U, 1, 0},
-      {"cgb-compat-rom-only", "gabbaboy-cgb-v1",
+      {"cgb-compat-rom-only", "gb-cgb-v1",
        lf_build_gabbaboy_cgb_compat_fixture, NULL, 0U, 1, 1},
-      {"cgb-mbc5", "gabbaboy-cgb-v1",
+      {"cgb-mbc5", "gb-cgb-v1",
        lf_build_gabbaboy_cgb_mbc5_fixture,
        LF_GABBABOY_CGB_MBC5_MEDIA_ID,
        LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT, 1, 0},
@@ -4954,7 +4954,7 @@ static int snapshot_test_public_arguments(void) {
   int okay = lf_build_gabbaboy_snapshot_input_fixture(rom, sizeof(rom)) ==
                  sizeof(rom) &&
              open_session(rom, sizeof(rom), &selected) &&
-             lf_create("gabbaboy-dmg-v1", NULL, &unloaded) == LF_OK &&
+             lf_create("gb-dmg-v1", NULL, &unloaded) == LF_OK &&
              unloaded != NULL &&
              snapshot_test_capture(selected, source, sizeof(source));
   if (okay == 0) {
@@ -5128,12 +5128,12 @@ static int verify_battery_media(void) {
   lf_profile profile = {.struct_size = sizeof(profile)};
   lf_instance *writer = NULL;
   lf_instance *restorer = NULL;
-  if (lf_get_capability("gabbaboy-dmg-v1", NULL,
+  if (lf_get_capability("gb-dmg-v1", NULL,
                         LF_CAP_IN_MEMORY_MEDIA_COPY, &capability) != LF_OK ||
       capability != 1U) {
     return fail("battery-media assertion: DMG profile must advertise caller-owned media copy");
   }
-  if (lf_get_profile("gabbaboy-dmg-v1", NULL, &profile) != LF_OK ||
+  if (lf_get_profile("gb-dmg-v1", NULL, &profile) != LF_OK ||
       profile.behavior_revision != 4U || profile.media_extent_bytes != 0U) {
     return fail("battery-media assertion: content-dependent profile extent and revision differ");
   }
@@ -5259,11 +5259,11 @@ static int verify_cgb_mbc1_preflight(void) {
     return fail("CGB MBC1 preflight assertion: exact native fixture admission was refused");
   }
   const int profile_ok =
-      lf_get_profile("gabbaboy-cgb-v1", "gabbaboy-cgb-default", &profile) ==
+      lf_get_profile("gb-cgb-v1", "gb-cgb-default", &profile) ==
           LF_OK &&
       cgb_profile_matches(&profile) && profile.behavior_revision == 3U &&
       profile.media_extent_bytes == 0U &&
-      lf_get_capability("gabbaboy-cgb-v1", "gabbaboy-cgb-default",
+      lf_get_capability("gb-cgb-v1", "gb-cgb-default",
                         LF_CAP_IN_MEMORY_MEDIA_COPY, &capability) == LF_OK &&
       capability == 1U;
   const int media_ok = cgb_mbc1_copy_matches(instance, UINT8_C(0xFF), 0U,
@@ -5342,11 +5342,11 @@ static int verify_cgb_mbc5_preflight(void) {
     return fail("CGB MBC5 preflight assertion: exact native fixture admission was refused");
   }
   const int profile_ok =
-      lf_get_profile("gabbaboy-cgb-v1", "gabbaboy-cgb-default", &profile) ==
+      lf_get_profile("gb-cgb-v1", "gb-cgb-default", &profile) ==
           LF_OK &&
       profile.api_revision == 1U && profile.behavior_revision == 3U &&
       profile.media_extent_bytes == 0U &&
-      lf_get_capability("gabbaboy-cgb-v1", "gabbaboy-cgb-default",
+      lf_get_capability("gb-cgb-v1", "gb-cgb-default",
                         LF_CAP_IN_MEMORY_MEDIA_COPY, &capability) == LF_OK &&
       capability == 1U;
   const int media_ok = cgb_mbc5_copy_matches(instance, UINT8_C(0xFF), 0U,
@@ -5407,10 +5407,10 @@ static int verify_cgb_mbc5_media(void) {
 static int verify_mbc5_profile(void) {
   uint32_t capability = 0U;
   lf_profile profile = {.struct_size = sizeof(profile)};
-  if (lf_get_profile("gabbaboy-dmg-v1", "gabbaboy-dmg-default", &profile) !=
+  if (lf_get_profile("gb-dmg-v1", "gb-dmg-default", &profile) !=
           LF_OK ||
       !profile_matches(&profile) ||
-      lf_get_capability("gabbaboy-dmg-v1", "gabbaboy-dmg-default",
+      lf_get_capability("gb-dmg-v1", "gb-dmg-default",
                         LF_CAP_IN_MEMORY_MEDIA_COPY, &capability) != LF_OK ||
       capability != 1U) {
     return fail("MBC5 profile assertion: DMG profile, API/behavior revision, content-selected extent, or caller media-copy capability differed");
@@ -5599,7 +5599,7 @@ static int verify_mbc5_refusals(void) {
       !open_session(rom, sizeof(rom), &target) ||
       !open_session(rom, sizeof(rom), &control) ||
       !open_session(other_rom, sizeof(other_rom), &rom_only) ||
-      lf_create("gabbaboy-dmg-v1", NULL, &unloaded) != LF_OK ||
+      lf_create("gb-dmg-v1", NULL, &unloaded) != LF_OK ||
       !mbc5_copy_capacity(target, 0U) ||
       !mbc5_copy_capacity(target, LF_GABBABOY_MBC5_MEDIA_EXTENT - 1U) ||
       !mbc5_copy_capacity(target, LF_GABBABOY_MBC5_MEDIA_EXTENT) ||
@@ -5698,14 +5698,14 @@ static int cgb_mbc5_replacement_refuses_and_preserves(
       .struct_size = sizeof(request),
       .content_data = candidate,
       .content_size_bytes = test_case->content_size,
-      .configuration_id = "gabbaboy-cgb-default",
+      .configuration_id = "gb-cgb-default",
   };
   lf_load_result result = {.struct_size = sizeof(result)};
   const lf_status loaded_status = lf_load(target, &request, &result);
   if (loaded_status != test_case->expected_status || result.loaded != 1U ||
       result.content_size_bytes != rom_size ||
       result.effective_configuration_id == NULL ||
-      strcmp(result.effective_configuration_id, "gabbaboy-cgb-default") != 0 ||
+      strcmp(result.effective_configuration_id, "gb-cgb-default") != 0 ||
       !cgb_mbc5_copy_matches(target, before_progress, before_generation,
                              NULL)) {
     (void)fprintf(stderr,
@@ -5783,7 +5783,7 @@ static int verify_cgb_mbc5_admission(const char *failure_injection) {
                               &target) ||
       !open_session_for_route(&k_save_route_cgb_mbc5, rom, sizeof(rom),
                               &control) ||
-      lf_create("gabbaboy-cgb-v1", NULL, &unloaded) != LF_OK ||
+      lf_create("gb-cgb-v1", NULL, &unloaded) != LF_OK ||
       !cgb_mbc5_copy_matches(target, UINT8_C(0xFF), 0U, NULL) ||
       !cgb_mbc5_copy_matches(control, UINT8_C(0xFF), 0U, NULL)) {
     (void)lf_destroy(&target);
@@ -5890,7 +5890,7 @@ static int verify_cgb_mbc5_refusals(const char *failure_injection) {
                               &control) ||
       !open_session_for_route(&k_save_route_cgb_mbc5, rom, sizeof(rom),
                               &restorer) ||
-      lf_create("gabbaboy-cgb-v1", NULL, &unloaded) != LF_OK ||
+      lf_create("gb-cgb-v1", NULL, &unloaded) != LF_OK ||
       !cgb_mbc5_copy_capacity(
           target, 0U,
           failure_injection != NULL &&
@@ -6079,14 +6079,14 @@ static int cgb_mbc1_replacement_refuses_and_preserves(
       .struct_size = sizeof(request),
       .content_data = candidate,
       .content_size_bytes = test_case->content_size,
-      .configuration_id = "gabbaboy-cgb-default",
+      .configuration_id = "gb-cgb-default",
   };
   lf_load_result result = {.struct_size = sizeof(result)};
   const lf_status loaded_status = lf_load(target, &request, &result);
   if (loaded_status != test_case->expected_status || result.loaded != 1U ||
       result.content_size_bytes != rom_size ||
       result.effective_configuration_id == NULL ||
-      strcmp(result.effective_configuration_id, "gabbaboy-cgb-default") != 0 ||
+      strcmp(result.effective_configuration_id, "gb-cgb-default") != 0 ||
       !cgb_mbc1_copy_matches(target, before_progress, before_generation,
                              NULL)) {
     (void)fprintf(stderr,
@@ -6162,7 +6162,7 @@ static int verify_cgb_mbc1_admission(void) {
                               &target) ||
       !open_session_for_route(&k_save_route_cgb_mbc1, rom, sizeof(rom),
                               &control) ||
-      lf_create("gabbaboy-cgb-v1", NULL, &unloaded) != LF_OK ||
+      lf_create("gb-cgb-v1", NULL, &unloaded) != LF_OK ||
       !cgb_mbc1_copy_matches(target, UINT8_C(0xFF), 0U, NULL) ||
       !cgb_mbc1_copy_matches(control, UINT8_C(0xFF), 0U, NULL)) {
     (void)lf_destroy(&target);
@@ -6247,7 +6247,7 @@ static int verify_cgb_mbc1_refusals(void) {
                               &control) ||
       !open_session_for_route(&k_save_route_cgb_mbc1, rom, sizeof(rom),
                               &restorer) ||
-      lf_create("gabbaboy-cgb-v1", NULL, &unloaded) != LF_OK ||
+      lf_create("gb-cgb-v1", NULL, &unloaded) != LF_OK ||
       !cgb_mbc1_copy_capacity(target, 0U) ||
       !cgb_mbc1_copy_capacity(target,
                               LF_GABBABOY_CGB_MBC1_MEDIA_EXTENT - 1U) ||
@@ -6528,7 +6528,7 @@ static int battery_failed_replacement_preserves(
       result.content_size_bytes != LF_GABBABOY_FIXTURE_ROM_BYTES ||
       result.effective_configuration_id == NULL ||
       strcmp(result.effective_configuration_id,
-             "gabbaboy-dmg-default") != 0 ||
+             "gb-dmg-default") != 0 ||
       !battery_copy_matches(instance, NULL, expected_progress,
                             expected_generation, NULL)) {
     (void)fprintf(stderr,
@@ -6580,7 +6580,7 @@ static int verify_battery_copy_import_boundaries(int force_failure) {
   lf_instance *control = NULL;
   lf_instance *unloaded = NULL;
   lf_instance *rom_only_instance = NULL;
-  if (lf_get_capability("gabbaboy-dmg-v1", NULL,
+  if (lf_get_capability("gb-dmg-v1", NULL,
                         LF_CAP_IN_MEMORY_MEDIA_COPY, &capability) != LF_OK ||
       capability != 1U ||
       lf_build_gabbaboy_battery_fixture(battery_rom, sizeof(battery_rom)) !=
@@ -6588,7 +6588,7 @@ static int verify_battery_copy_import_boundaries(int force_failure) {
       lf_build_gabbaboy_fixture(rom_only, sizeof(rom_only)) != sizeof(rom_only) ||
       !open_session(battery_rom, sizeof(battery_rom), &target) ||
       !open_session(battery_rom, sizeof(battery_rom), &control) ||
-      lf_create("gabbaboy-dmg-v1", NULL, &unloaded) != LF_OK ||
+      lf_create("gb-dmg-v1", NULL, &unloaded) != LF_OK ||
       unloaded == NULL ||
       !open_session(rom_only, sizeof(rom_only), &rom_only_instance)) {
     (void)lf_destroy(&target);
@@ -6794,7 +6794,7 @@ static int verify_battery_replacement_matrix(void) {
           sizeof(battery_rom) ||
       !open_session(battery_rom, sizeof(battery_rom), &target) ||
       !open_session(battery_rom, sizeof(battery_rom), &control) ||
-      lf_create("gabbaboy-dmg-v1", NULL, &unloaded) != LF_OK ||
+      lf_create("gb-dmg-v1", NULL, &unloaded) != LF_OK ||
       unloaded == NULL) {
     (void)lf_destroy(&target);
     (void)lf_destroy(&control);
@@ -9000,25 +9000,25 @@ int main(int argc, char **argv) {
   if (rom_size != sizeof(rom)) {
     return fail("fixture construction failed");
   }
-  if (lf_get_profile("gabbaboy-dmg-v1", NULL, &profile) != LF_OK ||
+  if (lf_get_profile("gb-dmg-v1", NULL, &profile) != LF_OK ||
       !profile_matches(&profile) ||
-      !capabilities_match("gabbaboy-dmg-v1", NULL, 1)) {
+      !capabilities_match("gb-dmg-v1", NULL, 1)) {
     return fail("public profile or capability declaration differed from the measured route");
   }
   const char *const build_id = profile.build_id;
   profile.struct_size = sizeof(profile);
-  if (lf_get_profile("gabbaboy-dmg-v1", "unknown-configuration", &profile) !=
+  if (lf_get_profile("gb-dmg-v1", "unknown-configuration", &profile) !=
           LF_UNSUPPORTED ||
       profile.profile_id != NULL) {
     return fail("unsupported profile configuration was not refused");
   }
   profile.struct_size = sizeof(profile);
-  if (lf_get_profile("gabbaboy-cgb-v1", NULL, &profile) != LF_OK ||
+  if (lf_get_profile("gb-cgb-v1", NULL, &profile) != LF_OK ||
       !cgb_profile_matches(&profile) ||
-      !capabilities_match("gabbaboy-cgb-v1", NULL, 1)) {
+      !capabilities_match("gb-cgb-v1", NULL, 1)) {
     return fail("CGB profile selection or capability declaration differed");
   }
-  if (lf_create("gabbaboy-dmg-v1", NULL, &instance) != LF_OK ||
+  if (lf_create("gb-dmg-v1", NULL, &instance) != LF_OK ||
       instance == NULL) {
     return fail("could not create the selected public DMG profile");
   }
@@ -9033,7 +9033,7 @@ int main(int argc, char **argv) {
       load_result.loaded != 1U || load_result.content_size_bytes != rom_size ||
       load_result.effective_configuration_id == NULL ||
       strcmp(load_result.effective_configuration_id,
-             "gabbaboy-dmg-default") != 0) {
+             "gb-dmg-default") != 0) {
     (void)lf_destroy(&instance);
     return fail("generated ROM did not load with the declared configuration");
   }
@@ -9059,8 +9059,8 @@ int main(int argc, char **argv) {
     return fail("public instance was not destroyed");
   }
   (void)printf(
-      "gabbaboy_source_session: source=%s profile=gabbaboy-dmg-v1 "
-      "configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass\n",
+      "gabbaboy_source_session: source=%s profile=gb-dmg-v1 "
+      "configuration=gb-dmg-default interval=140448 audio=stereo-s16 result=pass\n",
       LIBFUTURO_GABBABOY_SOURCE_REVISION);
   (void)printf("gabbaboy_build_id: %s\n", build_id);
   return EXIT_SUCCESS;

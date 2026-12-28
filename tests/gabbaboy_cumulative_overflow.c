@@ -20,7 +20,7 @@ int main(void) {
   lf_instance *instance = NULL;
   const size_t rom_size = lf_build_gabbaboy_fixture(rom, sizeof(rom));
   if (rom_size != sizeof(rom) ||
-      lf_create("gabbaboy-dmg-v1", NULL, &instance) != LF_OK ||
+      lf_create("gb-dmg-v1", NULL, &instance) != LF_OK ||
       instance == NULL) {
     (void)fprintf(stderr, "gabbaboy_cumulative_overflow: setup failed\n");
     return EXIT_FAILURE;

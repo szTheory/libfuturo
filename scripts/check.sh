@@ -767,9 +767,9 @@ fi
   printf 'source_commit=%s\nsource_worktree_fingerprint=sha256:%s\n' \
     "$GABBABOY_EXPECTED_SOURCE_COMMIT" "$GABBABOY_EXPECTED_SOURCE_FINGERPRINT"
   printf 'core_origin=https://github.com/szTheory/gabbaboy.git\ncore_version=0.5.0\ncore_revision=c2a32389046334deaa2b3004b0bf1e2268777510\n'
-  printf 'profile=gabbaboy-dmg-v1\nconfiguration=gabbaboy-dmg-default\n'
+  printf 'profile=gb-dmg-v1\nconfiguration=gb-dmg-default\n'
   printf 'fixture_bytes=32768\nfixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n'
-  printf 'cgb_profile=gabbaboy-cgb-v1\ncgb_configuration=gabbaboy-cgb-default\n'
+  printf 'cgb_profile=gb-cgb-v1\ncgb_configuration=gb-cgb-default\n'
   printf 'cgb_fixture_bytes=32768\ncgb_fixture_sha256=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac\n'
   printf 'compatibility_fixture_bytes=32768\ncompatibility_fixture_sha256=sha256:50ba02df4b36f99ace5dd1d3201110560b26e9e10b89d796300162103b46f4db\n'
   printf 'battery_fixture_bytes=32768\nbattery_fixture_sha256=sha256:6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a\n'
@@ -793,7 +793,7 @@ fi
   printf 'mbc5_envelope_refusal_marker=gabbaboy_source_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass\n'
   printf 'mbc5_failure_recovery_marker=gabbaboy_source_mbc5_save_failure: pre-rename=failed previous-envelope=exact previous-ack=exact stage-cleanup=pass fresh-restore=pass result=pass\n'
   printf 'mbc5_oracle_marker=gabbaboy_source_mbc5_save_oracle_controls: literal=full-span wrong=progress,tail,identity ordinary-mismatch=1 result=pass\n'
-  printf 'cgb_mbc5_api_revision=1\ncgb_mbc5_behavior_revision=3\ncgb_mbc5_profile=gabbaboy-cgb-v1\ncgb_mbc5_configuration=gabbaboy-cgb-default\n'
+  printf 'cgb_mbc5_api_revision=1\ncgb_mbc5_behavior_revision=3\ncgb_mbc5_profile=gb-cgb-v1\ncgb_mbc5_configuration=gb-cgb-default\n'
   printf 'cgb_mbc5_fixture_bytes=32768\ncgb_mbc5_fixture_sha256=sha256:0ae72990f785d63a4f7723edcf6c7c3833c7ffb2c4d1cf72a60c75a393537808\ncgb_mbc5_fixture_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h\n'
   printf 'cgb_mbc5_fixture_builder_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h\ncgb_mbc5_fixture_builder_sha256=sha256:%s\n' \
     "$(gabbaboy_sha256 "$ROOT_DIR/tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h")"
@@ -810,7 +810,7 @@ fi
   printf 'cgb_mbc5_envelope_refusal_marker=gabbaboy_source_cgb_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass\n'
   printf 'cgb_mbc5_recovery_marker=gabbaboy_source_cgb_mbc5_save_recovery: processes=distinct previous-envelope=exact previous-ack=exact stage-cleanup=pass import-before-advance=pass result=pass\n'
   printf 'cgb_mbc5_oracle_marker=gabbaboy_source_cgb_mbc5_save_oracle_controls: positive=writer,restorer wrong=progress,tail,identity ordinary-mismatch=1 refusal-helper-failures=copy-import,replacement-matrix result=pass\n'
-  printf 'cgb_mbc1_api_revision=1\ncgb_mbc1_behavior_revision=3\ncgb_mbc1_profile=gabbaboy-cgb-v1\ncgb_mbc1_configuration=gabbaboy-cgb-default\n'
+  printf 'cgb_mbc1_api_revision=1\ncgb_mbc1_behavior_revision=3\ncgb_mbc1_profile=gb-cgb-v1\ncgb_mbc1_configuration=gb-cgb-default\n'
   printf 'cgb_mbc1_fixture_bytes=%s\ncgb_mbc1_fixture_sha256=sha256:%s\ncgb_mbc1_fixture_ref=tests/installed-consumer/gabbaboy_cgb_mbc1_fixture.h\n' \
     "$CGB_MBC1_FIXTURE_BYTES" "$CGB_MBC1_FIXTURE_SHA"
   printf 'cgb_mbc1_fixture_builder_ref=tests/installed-consumer/gabbaboy_cgb_mbc1_fixture.h\ncgb_mbc1_fixture_builder_sha256=sha256:%s\ncgb_mbc1_fixture_builder_source_sha256=sha256:%s\ncgb_mbc1_fixture_builder_artifact_ref=cgb-mbc1-fixture-builder.h\ncgb_mbc1_fixture_builder_artifact_sha256=sha256:%s\n' \
@@ -941,7 +941,7 @@ muhtari_guest_limit|muhtari_guest_limit: cumulative=UINT32_MAX exact one-over=re
 muhtari_test_seam_scope|muhtari_test_seam_scope: production=absent test=private result=pass
 muhtari_package_modes|muhtari_package_modes: default-off=consumer,artifacts,profile-unavailable core-target-conflicts=nesturbator,muhtari pipe-prefix=accepted override=exact-source-gate result=pass
 gabbaboy_feasibility|public_av source=c2a32389046334deaa2b3004b0bf1e2268777510
-gabbaboy_source_session|gabbaboy_source_session: source=c2a32389046334deaa2b3004b0bf1e2268777510 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass
+gabbaboy_source_session|gabbaboy_source_session: source=c2a32389046334deaa2b3004b0bf1e2268777510 profile=gb-dmg-v1 configuration=gb-dmg-default interval=140448 audio=stereo-s16 result=pass
 gabbaboy_source_snapshot_replay|gabbaboy_source_snapshot_replay: capability=default,null unloaded=invalid frame=2,3 restore=continuation stop-ceiling=restorable media-generation=changed-once,identical-stable result=pass
 gabbaboy_source_snapshot_capture|gabbaboy_source_snapshot_capture: size=198386 native=197874 preadvance=empty-and-imported-media-self-restore bounds=0,minus1,exact,plus1 zero-work=control-media-preserved caller-storage=overwritten result=pass
 gabbaboy_source_snapshot_refusals|gabbaboy_source_snapshot_refusals: vectors=46 status=exact checksum-repair=independent native-domain=GBBS-ram-enabled continuation=pre-frame,running,stopped media=full-span generation=receiver-local result=pass
@@ -959,7 +959,7 @@ gabbaboy_source_refusals|gabbaboy_source_refusals: loaded,unloaded,content,media
 gabbaboy_source_boundaries|gabbaboy_source_boundaries: work=0,1,2 audio=0,1606..1610 video=159,160,161 overflow=multiply,add result=pass
 gabbaboy_source_oracle_controls|gabbaboy_source_oracle_controls: detected dmg=shade,channel,count,progress cgb=channel,mode,count,progress mismatches normal-exit=0 wrong-exit=1
 gabbaboy_source_battery_oracle_controls|gabbaboy_source_battery_oracle_controls: route=source wrong=progress,tail,identity ordinary-mismatch=1
-gabbaboy_cgb_source_session|gabbaboy_cgb_source_session: source=c2a32389046334deaa2b3004b0bf1e2268777510 profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass
+gabbaboy_cgb_source_session|gabbaboy_cgb_source_session: source=c2a32389046334deaa2b3004b0bf1e2268777510 profile=gb-cgb-v1 configuration=gb-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass
 gabbaboy_cgb_source_stop_compat|gabbaboy_cgb_source_stop_compat: behavior=3 vblank-before-stop=zero-work buffers=unchanged result=pass
 gabbaboy_cgb_source_refusals|gabbaboy_cgb_source_refusals: modes=native,compat pgb,content,replacement,media,snapshot=pass result=pass
 gabbaboy_cgb_source_boundaries|gabbaboy_cgb_source_boundaries: video-stride=479,480 audio=1607,1608 extent=minus-one,exact overflow=multiply,add speed-switch=pass result=pass

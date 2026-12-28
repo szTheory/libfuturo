@@ -223,7 +223,7 @@ with open(report_path, "w", encoding="utf-8") as stream:
     stream.write("\n")
 PY
 sha256sum "$consumer" | awk "{print \$1}" > /run/output/consumer.sha256
-printf "relocated_consumer: source=c2a32389046334deaa2b3004b0bf1e2268777510 profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default tests=7 result=pass\\n"
+printf "relocated_consumer: source=c2a32389046334deaa2b3004b0bf1e2268777510 profile=gb-dmg-v1 configuration=gb-dmg-default tests=7 result=pass\\n"
 ' sh "$checkout_path" "$source_build_root" "$original_stage_root" \
     > "$output_root/driver.stdout" 2> "$output_root/driver.stderr"; then
     :

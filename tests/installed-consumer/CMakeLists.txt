@@ -729,7 +729,7 @@ if(EXPECTED_GABBABOY_ENABLED)
     COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>")
   set_tests_properties(gabbaboy_installed_session PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_session: source=${EXPECTED_GABBABOY_SOURCE_REVISION} profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
+      "gabbaboy_source_session: source=${EXPECTED_GABBABOY_SOURCE_REVISION} profile=gb-dmg-v1 configuration=gb-dmg-default interval=140448 audio=stereo-s16 result=pass"
     TIMEOUT 30)
   add_test(NAME gabbaboy_installed_battery_media
     COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --battery-media)
@@ -764,7 +764,7 @@ if(EXPECTED_GABBABOY_ENABLED)
     COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-session)
   set_tests_properties(gabbaboy_installed_cgb_session PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_cgb_source_session: source=${EXPECTED_GABBABOY_SOURCE_REVISION} profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass"
+      "gabbaboy_cgb_source_session: source=${EXPECTED_GABBABOY_SOURCE_REVISION} profile=gb-cgb-v1 configuration=gb-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass"
     TIMEOUT 30)
   add_test(NAME gabbaboy_installed_cgb_refusals
     COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-refusals)
@@ -1046,7 +1046,7 @@ if(EXPECTED_GABBABOY_ENABLED)
     COMMAND "$<TARGET_FILE:gabbaboy_installed_link_check>")
   set_tests_properties(gabbaboy_installed_unsanitized_link PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_session: source=${EXPECTED_GABBABOY_SOURCE_REVISION} profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
+      "gabbaboy_source_session: source=${EXPECTED_GABBABOY_SOURCE_REVISION} profile=gb-dmg-v1 configuration=gb-dmg-default interval=140448 audio=stereo-s16 result=pass"
     TIMEOUT 30)
 endif()
 

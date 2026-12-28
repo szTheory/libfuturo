@@ -53,7 +53,7 @@ To qualify the separate browser package and host, run [`./scripts/check-browser-
 
 The C examples are [`examples/synthetic/main.c`](examples/synthetic/main.c) and [`examples/muhtari/main.c`](examples/muhtari/main.c). They use the public SDK header at [`include/libfuturo/libfuturo.h`](include/libfuturo/libfuturo.h). The synthetic profile rules, formats, ownership, errors and literal session are in [`docs/synthetic-profile.md`](docs/synthetic-profile.md).
 
-The public C examples cover the deterministic `synthetic-v1` profile and real-core profiles: Nesturbator for NES and optional Muhtari API 7 `muhtari-ntsc-v1` plus API 8 `muhtari-ntsc-v2` and explicitly selected `muhtari-pal-v1` Atari 7800 sessions, and optional GabbaBoy `gabbaboy-dmg-v1` DMG sessions.
+The public C examples cover the deterministic `synthetic-v1` profile and real-core profiles: Nesturbator for NES and optional Muhtari API 7 `muhtari-ntsc-v1` plus API 8 `muhtari-ntsc-v2` and explicitly selected `muhtari-pal-v1` Atari 7800 sessions, and optional GabbaBoy `gb-dmg-v1` DMG sessions.
 
 The synthetic profile is a conformance fixture; it does not emulate console hardware or qualify hardware accuracy. Muhtari remains disabled in the base SDK unless a consumer opts in. GabbaBoy also remains disabled in the base SDK unless a consumer opts in.
 

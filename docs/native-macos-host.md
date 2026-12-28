@@ -3,7 +3,7 @@
 
 The LibFuturo player is a local macOS arm64 app built from the installed
 `libfuturo` package. It opens caller-selected local A78 files and DMG cartridges
-through the `muhtari-ntsc-v1` and `gabbaboy-dmg-v1` profiles. The ordinary app
+through the `muhtari-ntsc-v1` and `gb-dmg-v1` profiles. The ordinary app
 also opens Master System, Game Gear, and Genesis cartridges through three
 additional profiles. Its AppKit picker and optional command-line file request
 use the same bounded reader. CGB-only content is not supported. The app keeps
@@ -12,7 +12,7 @@ selected ROM contents and private paths out of the bundle and diagnostics.
 | System | File suffix | Profile |
 | --- | --- | --- |
 | Atari 7800 | `.a78` | `muhtari-ntsc-v1` |
-| Game Boy | `.gb`, `.gbc` | `gabbaboy-dmg-v1` |
+| Game Boy | `.gb`, `.gbc` | `gb-dmg-v1` |
 | Master System | `.sms` | `cogmaster-sms-ntsc-v1` |
 | Game Gear | `.gg` | `cogmaster-gg-ntsc-v1` |
 | Genesis | `.md`, `.gen`, `.bin` | `genewhip-ntsc-v1` |
@@ -391,8 +391,8 @@ real-time delivery. Each positive call receives host-owned capacity for up to
 
 The A78 route provides no persistent game saves.
 
-The selected DMG route uses the `gabbaboy-dmg-v1` profile and the
-`gabbaboy-dmg-default` configuration. It stores the cartridge's 8 KiB MBC1
+The selected DMG route uses the `gb-dmg-v1` profile and the
+`gb-dmg-default` configuration. It stores the cartridge's 8 KiB MBC1
 battery-backed RAM in the user's Application Support folder. Reopening the same
 profile, configuration, and cartridge bytes restores that RAM. The player
 saves it on orderly window close, application quit, or cartridge replacement.

@@ -124,8 +124,8 @@ check_docs() {
   ' "$DOC_PATH" | tr '\n' ' ')"
   [[ -n "$dmg_save_paragraph" ]] ||
     fail "product documentation is missing its selected DMG save paragraph"
-  require_dmg_save_text "$dmg_save_paragraph" '`gabbaboy-dmg-v1` profile'
-  require_dmg_save_text "$dmg_save_paragraph" '`gabbaboy-dmg-default` configuration'
+  require_dmg_save_text "$dmg_save_paragraph" '`gb-dmg-v1` profile'
+  require_dmg_save_text "$dmg_save_paragraph" '`gb-dmg-default` configuration'
   require_dmg_save_text "$dmg_save_paragraph" '8 KiB MBC1'
   require_dmg_save_text "$dmg_save_paragraph" 'Application Support folder'
   require_dmg_save_text "$dmg_save_paragraph" 'same profile, configuration, and cartridge bytes'

@@ -60,8 +60,8 @@ static NSMutableData *patterned_data(NSUInteger length, uint8_t multiplier,
 }
 
 static NSData *legacy_dmg_golden_record(NSData *content, NSData *payload) {
-  NSString *profile = @"gabbaboy-dmg-v1";
-  NSString *configuration = @"gabbaboy-dmg-default";
+  NSString *profile = @"gb-dmg-v1";
+  NSString *configuration = @"gb-dmg-default";
   NSData *profileData = [profile dataUsingEncoding:NSUTF8StringEncoding];
   NSData *configurationData = [configuration dataUsingEncoding:NSUTF8StringEncoding];
   NSData *mediaData = [LFHostBatterySaveMediaIdentity
@@ -99,8 +99,8 @@ static int verify_legacy_dmg_golden(LFHostBatterySaveStore *store,
   NSMutableData *payload = patterned_data(LFHostBatterySaveDMGExtent, 13U, 5U);
   NSError *error = nil;
   LFHostBatterySaveIdentity *identity = [[LFHostBatterySaveIdentity alloc]
-      initWithProfileID:@"gabbaboy-dmg-v1"
-      configurationID:@"gabbaboy-dmg-default"
+      initWithProfileID:@"gb-dmg-v1"
+      configurationID:@"gb-dmg-default"
       contentBytes:content
       mediaIdentity:LFHostBatterySaveMediaIdentity
       mediaExtent:LFHostBatterySaveDMGExtent
@@ -223,8 +223,8 @@ static int run_core_wave_save_store(void) {
   valid = valid && invalid == nil && invalidError != nil;
   invalidError = nil;
   invalid = [[LFHostBatterySaveIdentity alloc]
-      initWithProfileID:@"gabbaboy-dmg-v1"
-      configurationID:@"gabbaboy-dmg-default"
+      initWithProfileID:@"gb-dmg-v1"
+      configurationID:@"gb-dmg-default"
       contentBytes:content
       mediaIdentity:LFHostBatterySaveMediaIdentity
       mediaExtent:LFHostBatterySaveDMGExtent - 1U
@@ -537,8 +537,8 @@ static int run_legacy_dmg_battery_save_tests(void) {
 
   NSError *error = nil;
   LFHostBatterySaveIdentity *identity = [[LFHostBatterySaveIdentity alloc]
-      initWithProfileID:@"gabbaboy-dmg-v1"
-      configurationID:@"gabbaboy-dmg-default"
+      initWithProfileID:@"gb-dmg-v1"
+      configurationID:@"gb-dmg-default"
       contentBytes:content
       mediaIdentity:LFHostBatterySaveMediaIdentity
       mediaExtent:LFHostBatterySaveDMGExtent
@@ -704,8 +704,8 @@ static int run_legacy_dmg_battery_save_tests(void) {
   ((uint8_t *)differentContent.mutableBytes)[differentContent.length - 1U] ^= 1U;
   LFHostBatterySaveIdentity *differentIdentity =
       [[LFHostBatterySaveIdentity alloc]
-          initWithProfileID:@"gabbaboy-dmg-v1"
-          configurationID:@"gabbaboy-dmg-default"
+          initWithProfileID:@"gb-dmg-v1"
+          configurationID:@"gb-dmg-default"
           contentBytes:differentContent
           mediaIdentity:LFHostBatterySaveMediaIdentity
           mediaExtent:LFHostBatterySaveDMGExtent

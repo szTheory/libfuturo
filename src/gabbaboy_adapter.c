@@ -93,10 +93,10 @@ enum {
 static const uint8_t k_gabbaboy_snapshot_magic[8] = {
     'L', 'F', 'G', 'B', 'S', 'N', 'P', 0U};
 
-static const char k_dmg_profile_id[] = "gabbaboy-dmg-v1";
-static const char k_dmg_configuration_id[] = "gabbaboy-dmg-default";
-static const char k_cgb_profile_id[] = "gabbaboy-cgb-v1";
-static const char k_cgb_configuration_id[] = "gabbaboy-cgb-default";
+static const char k_dmg_profile_id[] = "gb-dmg-v1";
+static const char k_dmg_configuration_id[] = "gb-dmg-default";
+static const char k_cgb_profile_id[] = "gb-cgb-v1";
+static const char k_cgb_configuration_id[] = "gb-cgb-default";
 static const char k_dmg_battery_identity[] = "gabbaboy-dmg-mbc1-battery-v1";
 static const char k_dmg_mbc5_battery_identity[] =
     "gabbaboy-dmg-mbc5-battery-v1";
@@ -105,8 +105,8 @@ static const char k_cgb_mbc1_battery_identity[] =
 static const char k_cgb_mbc5_battery_identity[] =
     "gabbaboy-cgb-mbc5-battery-v1";
 static const char k_core_id[] = "gabbaboy";
-static const char k_dmg_options_id[] = "gabbaboy-dmg-options-none-v1";
-static const char k_cgb_options_id[] = "gabbaboy-cgb-options-none-v1";
+static const char k_dmg_options_id[] = "gb-dmg-options-none-v1";
+static const char k_cgb_options_id[] = "gb-cgb-options-none-v1";
 
 typedef union lf_gabbaboy_frame {
   uint8_t index8[LF_GABBABOY_VIDEO_EXTENT];

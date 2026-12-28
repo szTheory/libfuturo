@@ -61,8 +61,8 @@ static const ProfileRoute kA78Route = {
 };
 
 static const ProfileRoute kDmgRoute = {
-    .profile_id = "gabbaboy-dmg-v1",
-    .configuration_id = "gabbaboy-dmg-default",
+    .profile_id = "gb-dmg-v1",
+    .configuration_id = "gb-dmg-default",
     .core_id = "gabbaboy",
     .api_revision = 1U,
     .behavior_revision = 4U,

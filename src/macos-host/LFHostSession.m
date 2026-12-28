@@ -345,8 +345,8 @@ static NSString *lf_session_sha256(NSData *bytes) {
 static NSUInteger lf_battery_save_extent_for_profile(
     LFHostProfileKind kind, NSString *profileID, NSString *configurationID) {
   if (kind == LFHostProfileKindDMG &&
-      [profileID isEqualToString:@"gabbaboy-dmg-v1"] &&
-      [configurationID isEqualToString:@"gabbaboy-dmg-default"]) {
+      [profileID isEqualToString:@"gb-dmg-v1"] &&
+      [configurationID isEqualToString:@"gb-dmg-default"]) {
     return LFHostBatterySaveDMGExtent;
   }
   if (kind == LFHostProfileKindSMS &&
@@ -920,7 +920,7 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
     case LFHostProfileKindNES:
       return @"nesturbator-ntsc-v1";
     case LFHostProfileKindDMG:
-      return @"gabbaboy-dmg-v1";
+      return @"gb-dmg-v1";
     case LFHostProfileKindPAL:
       return @"muhtari-pal-v1";
     case LFHostProfileKindA78:
@@ -1304,10 +1304,10 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
 #if defined(LF_HOST_DUAL_PROFILE)
   const BOOL isDMG = _selectedProfileKind == LFHostProfileKindDMG;
   const char *expectedProfileID =
-      isDMG ? "gabbaboy-dmg-v1" : "muhtari-ntsc-v1";
+      isDMG ? "gb-dmg-v1" : "muhtari-ntsc-v1";
   const char *expectedCoreID = isDMG ? "gabbaboy" : "muhtari";
   const char *expectedConfigurationID =
-      isDMG ? "gabbaboy-dmg-default" : "muhtari-ntsc-joystick-default";
+      isDMG ? "gb-dmg-default" : "muhtari-ntsc-joystick-default";
   const uint32_t expectedInputMask = isDMG ? UINT32_C(0x000000FF)
                                            : UINT32_C(0x0003F3F3);
   const uint32_t expectedHeight = isDMG ? 144U : 242U;
@@ -2462,8 +2462,8 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
     } else
 #endif
     if (self->_selectedProfileKind == LFHostProfileKindDMG) {
-      profileID = "gabbaboy-dmg-v1";
-      configurationID = "gabbaboy-dmg-default";
+      profileID = "gb-dmg-v1";
+      configurationID = "gb-dmg-default";
     } else if (self->_selectedProfileKind == LFHostProfileKindPAL) {
       profileID = "muhtari-pal-v1";
       configurationID = "muhtari-pal-joystick-default";

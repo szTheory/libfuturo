@@ -1,6 +1,6 @@
 # LibFuturo Player for Ubuntu
 
-The Linux reference player opens local Atari 7800 and DMG Game Boy content through the installed LibFuturo SDK. The selected environment is Ubuntu 24.04 LTS on x86_64, with SDL 3.4.20. The selected SDK profiles are Muhtari `muhtari-ntsc-v1` with `muhtari-ntsc-joystick-default` and GabbaBoy `gabbaboy-dmg-v1` with `gabbaboy-dmg-default`. Content must pass its profile's loader. CGB-only games are outside the supported profiles.
+The Linux reference player opens local Atari 7800 and DMG Game Boy content through the installed LibFuturo SDK. The selected environment is Ubuntu 24.04 LTS on x86_64, with SDL 3.4.20. The selected SDK profiles are Muhtari `muhtari-ntsc-v1` with `muhtari-ntsc-joystick-default` and GabbaBoy `gb-dmg-v1` with `gb-dmg-default`. Content must pass its profile's loader. CGB-only games are outside the supported profiles.
 
 Build the standalone target in `src/linux-player` with CMake. Set
 `LIBFUTURO_PACKAGE_PREFIX` to the installed SDK with both exact profiles,

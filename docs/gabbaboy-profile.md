@@ -1,15 +1,15 @@
 # GabbaBoy DMG profile
 
 This guide is specific to the DMG-CPU-B profile. The separately selected
-`gabbaboy-cgb-v1` CGB-CPU-E profile and its evidence limits are recorded in the
+`gb-cgb-v1` CGB-CPU-E profile and its evidence limits are recorded in the
 [CGB support record](support/gabbaboy-cgb-v1.md).
 
 ## Separate CGB-CPU-E profile
 
-`gabbaboy-cgb-v1` selects the pinned GabbaBoy v0.5.0 CGB-CPU-E software model
+`gb-cgb-v1` selects the pinned GabbaBoy v0.5.0 CGB-CPU-E software model
 at source commit
 [`c2a32389046334deaa2b3004b0bf1e2268777510`](https://github.com/szTheory/gabbaboy/tree/c2a32389046334deaa2b3004b0bf1e2268777510).
-Its sole configuration is `gabbaboy-cgb-default`. The profile remains
+Its sole configuration is `gb-cgb-default`. The profile remains
 optional and default-off; the ROM header selects native CGB or DMG-compatibility
 mode without a host mode switch.
 
@@ -36,10 +36,10 @@ perceptual accuracy, browser support, another platform, hosted qualification,
 or release qualification. It adds no public API, ABI, or enum change and does
 not change the pinned dependency.
 
-`gabbaboy-dmg-v1` is an optional, default-off native profile built from
+`gb-dmg-v1` is an optional, default-off native profile built from
 GabbaBoy v0.5.0 source commit
 `c2a32389046334deaa2b3004b0bf1e2268777510`. It selects only the upstream
-DMG-CPU-B software model. `gabbaboy-dmg-default` is its sole configuration.
+DMG-CPU-B software model. `gb-dmg-default` is its sole configuration.
 The public source consumer and relocated installed-consumer route both use the
 same generated ROM and literal output oracle. Current qualification is local
 macOS arm64 only.
@@ -69,7 +69,7 @@ target_link_libraries(my_host PRIVATE libfuturo::libfuturo)
 ```
 
 Pass `-DCMAKE_PREFIX_PATH="$PWD/install-gabbaboy"` when configuring that
-consumer. Query `gabbaboy-dmg-v1` with `gabbaboy-dmg-default`; the installed
+consumer. Query `gb-dmg-v1` with `gb-dmg-default`; the installed
 package reports the selected version and full source commit. The install
 contains the static core, public header, CMake package files, upstream `LICENSE`
 and `THIRD_PARTY_NOTICES.md` under `share/licenses/gabbaboy/`. It excludes the
@@ -133,7 +133,7 @@ exposes an 8,192-byte caller-owned span through `lf_copy_media` and
 
 Snapshot support is opt-in and remains disabled by default with
 `LIBFUTURO_ENABLE_GABBABOY`. It is declared by API revision 1 and DMG behavior
-revision 4 for `gabbaboy-dmg-v1` / `gabbaboy-dmg-default`; instance operations
+revision 4 for `gb-dmg-v1` / `gb-dmg-default`; instance operations
 accept only a loaded DMG MBC1 type `$03` cartridge with a 32 KiB ROM, exactly
 8 KiB of battery RAM, no RTC, and no rumble. ROM-only, MBC5, CGB, and other
 loaded topologies remain unsupported. Capture uses caller-owned storage and

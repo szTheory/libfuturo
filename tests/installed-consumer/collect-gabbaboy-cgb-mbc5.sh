@@ -196,7 +196,7 @@ focused_report="$evidence_root/installed-cgb-mbc5-preflight.report"
     "$source_commit" "$source_worktree" "$(uname -s)" "$(uname -m)"
   printf 'core_origin=%s\ncore_version=%s\ncore_revision=%s\n' \
     "$(report_field core_origin)" "$(report_field core_version)" "$(report_field core_revision)"
-  printf 'api_revision=1\nbehavior_revision=3\nprofile=gabbaboy-cgb-v1\nconfiguration=gabbaboy-cgb-default\n'
+  printf 'api_revision=1\nbehavior_revision=3\nprofile=gb-cgb-v1\nconfiguration=gb-cgb-default\n'
   printf 'fixture_bytes=32768\nfixture_sha256=sha256:%s\nmedia_identity=gabbaboy-cgb-mbc5-battery-v1\nmedia_extent=8192\n' "$fixture_sha"
   printf 'fixture_builder_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h\nfixture_builder_sha256=sha256:%s\n' "$builder_sha"
   printf 'fixture_oracle_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h\nfixture_oracle_sha256=sha256:%s\n' "$oracle_sha"

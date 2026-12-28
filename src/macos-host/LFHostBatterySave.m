@@ -177,8 +177,8 @@ static BOOL lf_identity_tuple_is_allowed(NSString *profileID,
                                         NSString *configurationID,
                                         NSString *mediaIdentity,
                                         NSUInteger mediaExtent) {
-  if ([profileID isEqualToString:@"gabbaboy-dmg-v1"] &&
-      [configurationID isEqualToString:@"gabbaboy-dmg-default"] &&
+  if ([profileID isEqualToString:@"gb-dmg-v1"] &&
+      [configurationID isEqualToString:@"gb-dmg-default"] &&
       [mediaIdentity isEqualToString:LFHostBatterySaveMediaIdentity] &&
       mediaExtent == LFHostBatterySaveDMGExtent) {
     return YES;
@@ -596,8 +596,8 @@ static BOOL lf_restore_prior_record(NSURL *rootURL, NSURL *recordURL,
   NSData *contentDigest = lf_digest(contentBytes);
   NSData *mediaIdentityData = [mediaIdentity dataUsingEncoding:NSUTF8StringEncoding];
   const BOOL isLegacyDMG =
-      [profileID isEqualToString:@"gabbaboy-dmg-v1"] &&
-      [configurationID isEqualToString:@"gabbaboy-dmg-default"] &&
+      [profileID isEqualToString:@"gb-dmg-v1"] &&
+      [configurationID isEqualToString:@"gb-dmg-default"] &&
       [mediaIdentity isEqualToString:LFHostBatterySaveMediaIdentity] &&
       mediaExtent == LFHostBatterySaveDMGExtent;
   NSData *keyDigest = isLegacyDMG

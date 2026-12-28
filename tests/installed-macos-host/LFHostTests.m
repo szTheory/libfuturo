@@ -2052,8 +2052,8 @@ static BOOL run_dmg_battery_session_persistence(NSString *path) {
   NSURL *rootURL = [NSURL fileURLWithPath:
       [NSString stringWithUTF8String:scratchBytes] isDirectory:YES];
   LFHostBatterySaveIdentity *identity = [[LFHostBatterySaveIdentity alloc]
-      initWithProfileID:@"gabbaboy-dmg-v1"
-      configurationID:@"gabbaboy-dmg-default"
+      initWithProfileID:@"gb-dmg-v1"
+      configurationID:@"gb-dmg-default"
       contentBytes:contentBytes
       mediaIdentity:LFHostBatterySaveMediaIdentity
       mediaExtent:LFHostBatterySaveDMGExtent
@@ -2334,8 +2334,8 @@ static int run_dmg_battery_restart_stage(NSString *stage,
   NSURL *rootURL = [NSURL fileURLWithPath:saveRootPath isDirectory:YES];
   LFHostBatterySaveIdentity *identity = contentBytes.length == 32768U
       ? [[LFHostBatterySaveIdentity alloc]
-            initWithProfileID:@"gabbaboy-dmg-v1"
-            configurationID:@"gabbaboy-dmg-default"
+            initWithProfileID:@"gb-dmg-v1"
+            configurationID:@"gb-dmg-default"
             contentBytes:contentBytes
             mediaIdentity:LFHostBatterySaveMediaIdentity
             mediaExtent:LFHostBatterySaveDMGExtent
@@ -3104,7 +3104,7 @@ static int run_dmg_profile_session(const char *batteryArgument,
                       cgbRefused && malformedRefused &&
                       wrongChannelsRejected && oddSampleCountRejected;
   (void)copyError;
-  (void)printf("host_dmg_session: profiles=muhtari-ntsc-v1,gabbaboy-dmg-v1 a78=%s battery=%s dmg=%s extension=%s stop=%s cgb=%s malformed=%s metadata=%s result=%s\n",
+  (void)printf("host_dmg_session: profiles=muhtari-ntsc-v1,gb-dmg-v1 a78=%s battery=%s dmg=%s extension=%s stop=%s cgb=%s malformed=%s metadata=%s result=%s\n",
                a78Opened ? "pass" : "fail",
                batteryOpened ? "pass" : "fail",
                audioOpened ? "pass" : "fail",
