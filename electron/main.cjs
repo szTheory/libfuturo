@@ -37,7 +37,7 @@ const {
   focusWindow,
 } = require("./single-instance.cjs");
 const { attachFullscreen } = require("./fullscreen.cjs");
-const { installAbout, readPlayerVersion } = require("./about.cjs");
+const { installAbout, readPlayerVersion, hostArgument } = require("./about.cjs");
 const { createNoticesOpener } = require("./notices.cjs");
 const { attachDownloads, saveScreenshot } = require("./downloads.cjs");
 const { attachPreferenceIpc, PREFS_FILE_NAME } = require("./preferences.cjs");
@@ -505,7 +505,13 @@ function run() {
     const languageFile = path.join(app.getPath("userData"), "language.json");
     let chosenLanguage = readLanguageChoice(languageFile);
     if (chosenLanguage) setLocale(chosenLanguage);
-    const { win } = createMainWindow({ additionalArguments: ["--lf-locale=" + locale] });
+    const host = hostArgument({
+      appVersion: app.getVersion(),
+      platform: process.platform,
+      systemVersion: process.getSystemVersion(),
+      arch: process.arch,
+    });
+    const { win } = createMainWindow({ additionalArguments: ["--lf-locale=" + locale, host] });
     attachDevController(win);
     if (process.platform === "darwin") {
       ipcMain.on("lf:controller-settings", event => {

@@ -10,6 +10,9 @@
 const { contextBridge, ipcRenderer } = require("electron");
 const language = process.argv?.find(arg => /^--lf-locale=(fr|de|en)$/.test(arg));
 if (language) contextBridge.exposeInMainWorld("lfLocale", language.slice(12));
+// App and OS versions for the player's copyable error report.
+const host = process.argv?.find(arg => arg.startsWith("--lf-host="));
+if (host) contextBridge.exposeInMainWorld("lfHost", JSON.parse(decodeURIComponent(host.slice(10))));
 
 ipcRenderer.on("lf:switch-pro", (_, sample) => {
   const detail = sample ? {

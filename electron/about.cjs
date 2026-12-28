@@ -46,6 +46,22 @@ function buildAboutOptions({ appVersion, playerVersion }) {
   };
 }
 
+const OS_NAMES = { darwin: "macOS", win32: "Windows", linux: "Linux" };
+
+/**
+ * The renderer switch carrying this installation's parts of the player's error
+ * report: the app version, and the OS version and architecture. Only the numeric
+ * OS version is kept, so a custom kernel suffix cannot carry a user or host name.
+ */
+function hostArgument({ appVersion, platform, systemVersion, arch }) {
+  const version = /^\d+(\.\d+)*/.exec(systemVersion ?? "")?.[0];
+  const host = {
+    app: `${ABOUT_NAME} ${appVersion}`,
+    os: [OS_NAMES[platform] ?? platform, version, arch].filter(Boolean).join(" "),
+  };
+  return `--lf-host=${encodeURIComponent(JSON.stringify(host))}`;
+}
+
 /**
  * Install the native About panel options at ready. Returns the options that
  * were set so the gate can record the real mapping instead of recomputing it.
@@ -64,5 +80,6 @@ module.exports = {
   COPYRIGHT,
   readPlayerVersion,
   buildAboutOptions,
+  hostArgument,
   installAbout,
 };
