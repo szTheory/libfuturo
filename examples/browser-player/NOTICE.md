@@ -470,10 +470,10 @@ installed package. If a downstream distribution includes the DABG ROM, this
 project requires that it carry the same notice. This repository has not edited
 or otherwise changed any downstream distribution.
 
-## GeoSatchel 0.23.0
+## GeoSatchel 0.23.1
 
-The Neo Geo Pocket Color core is GeoSatchel 0.23.0, source revision
-`22268a976540f96ee785eb190efd67f043a61379`, from
+The Neo Geo Pocket Color core is GeoSatchel 0.23.1, source revision
+`4af406df89ce94f452360de1f8052b84606d5432`, from
 <https://github.com/szTheory/geosatchel>, licensed under the Apache License,
 Version 2.0. The complete text of that licence ships as `LICENSE`. The module is
 compiled with GeoSatchel's LibFuturo profile against the LibFuturo public header

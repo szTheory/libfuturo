@@ -21,7 +21,7 @@ const plugins = {
     behaviorRevision: 4, profiles: ["gabbaboy-dmg-v1", "gabbaboy-cgb-v1"], configurations: ["gabbaboy-dmg-default", "gabbaboy-cgb-default"]},
   sms: {core: "cogmaster", version: "0.31.0", sourceRevision: "4c744bd956cce682c0b96d853e50c04f3868eec6",
     behaviorRevision: 1, profiles: ["cogmaster-sms-ntsc-v1", "cogmaster-gg-ntsc-v1"], configurations: ["sms2-export-ntsc-fm-off", "gg-export-ntsc-native-fm-off"]},
-  ngpc: {core: "geosatchel", version: "0.23.0", sourceRevision: "22268a976540f96ee785eb190efd67f043a61379",
+  ngpc: {core: "geosatchel", version: "0.23.1", sourceRevision: "4af406df89ce94f452360de1f8052b84606d5432",
     behaviorRevision: 2, profiles: ["geosatchel-ngpc-diagnostic-v1"], configurations: ["ngpc-package-boot"]},
   neogeo: {core: "glueyneo", version: "0.7.0", sourceRevision: "dc81ada49db5f1b1c850e10953e0f543a6127408",
     behaviorRevision: 1, profiles: ["glueyneo-mvs-v1"], configurations: ["glueyneo-mvs-v1-rgb24"]},

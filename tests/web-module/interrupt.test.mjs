@@ -30,7 +30,7 @@ esac
 const GIT = `#!/usr/bin/env bash
 case " $* " in
   *" clone "*) mkdir -p "\${@: -1}" ;;
-  *" rev-parse "*) echo 22268a976540f96ee785eb190efd67f043a61379 ;;
+  *" rev-parse "*) echo 4af406df89ce94f452360de1f8052b84606d5432 ;;
 esac
 `;
 

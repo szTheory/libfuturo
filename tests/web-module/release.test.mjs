@@ -68,8 +68,8 @@ test("the shipped manifest covers every file with a matching digest", async t =>
   assert.deepEqual(nes.profiles, ["nesturbator-ntsc-v1"]);
   assert.deepEqual(nes.configurations, ["nesturbator-default"]);
   assert.equal(ngpc.core, "geosatchel");
-  assert.equal(ngpc.version, "0.23.0");
-  assert.equal(ngpc.sourceRevision, "22268a976540f96ee785eb190efd67f043a61379");
+  assert.equal(ngpc.version, "0.23.1");
+  assert.equal(ngpc.sourceRevision, "4af406df89ce94f452360de1f8052b84606d5432");
   assert.equal(ngpc.behaviorRevision, 2);
   assert.deepEqual(ngpc.profiles, ["geosatchel-ngpc-diagnostic-v1"]);
   assert.deepEqual(ngpc.configurations, ["ngpc-package-boot"]);

@@ -24,7 +24,7 @@ export default async function create() {
   };
   const strings = {
     core: writeString("geosatchel"),
-    version: writeString("0.23.0"),
+    version: writeString("0.23.1"),
     build: writeString("libfuturo-test-build"),
     profile: writeString("geosatchel-ngpc-diagnostic-v1"),
     configuration: writeString("ngpc-package-boot"),

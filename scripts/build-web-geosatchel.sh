@@ -15,12 +15,12 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 out=${1:-"$root/build/geosatchel-web"}
 readonly root
 readonly repository=https://github.com/szTheory/geosatchel.git
-readonly tag=v0.23.0
-readonly pin=22268a976540f96ee785eb190efd67f043a61379
-readonly version=0.23.0
+readonly tag=v0.23.1
+readonly pin=4af406df89ce94f452360de1f8052b84606d5432
+readonly version=0.23.1
 readonly profile=geosatchel-ngpc-diagnostic-v1
 readonly configuration=ngpc-package-boot
-readonly build_id=web-geosatchel-0.23.0-v1
+readonly build_id=web-geosatchel-0.23.1-v1
 readonly image='emscripten/emsdk:7.0.0@sha256:6bd7aef93408b10bf7b36642cb7c91119b302f720b9ec2d20439f73cf07fe894'
 readonly platform=linux/amd64
 readonly container="libfuturo-web-geosatchel-$$"
