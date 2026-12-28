@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// End-to-end check of the local Neo Geo Pocket Color support in Electron. Run
-// scripts/prepare-ngpc-dev.sh first: this uses the candidate's own test
-// cartridges and boot firmware from .local/ngpc/rc1. Windows appear on screen.
-// Every run has its own temporary profile, and only processes started here are
-// terminated. Set NGPC_CHECK_SHOTS to a directory to keep screenshots.
+// End-to-end check of Neo Geo Pocket Color support in Electron. It uses
+// GeoSatchel's authored test cartridges and boot firmware. By default both come
+// from scripts/prepare-ngpc-dev.sh; NGPC_CHECK_PAYLOAD (a built player folder)
+// and NGPC_CHECK_FIXTURES point it at a release build instead. Windows appear
+// on screen. Every run has its own temporary profile, and only processes
+// started here are terminated. Set NGPC_CHECK_SHOTS to keep screenshots.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -18,11 +19,17 @@ import { check, focus, root, runCheck, saveStatesOff, text, until, withApp as la
 const require = createRequire(path.join(root, "package.json"));
 const { packageNgpc } = require("./electron/ngpc.cjs");
 
-const fixtures = path.join(root, ".local/ngpc/rc1/fixtures");
-const payload = path.join(root, ".local/ngpc/player");
+const fixtures = path.resolve(process.env.NGPC_CHECK_FIXTURES
+  || path.join(root, ".local/ngpc/rc1/fixtures"));
+const payload = path.resolve(process.env.NGPC_CHECK_PAYLOAD || path.join(root, ".local/ngpc/player"));
 const bios = path.join(fixtures, "geosatchel-boot.bios");
 const bootGame = path.join(fixtures, "boot-witness.ngc");
 const progressGame = path.join(fixtures, "progress-witness.ngc");
+// Never played in this check, so it has no save of its own.
+const freshGame = path.join(fixtures, "progress-8mbit-witness.ngc");
+// The one test program pair that reports a console state to carry over.
+const otherBios = path.join(fixtures, "console-witness.bios");
+const consoleGame = path.join(fixtures, "console-witness.ngc");
 const nesGame = path.join(root, "build/browser-player/fixtures/input.nes");
 const shots = process.env.NGPC_CHECK_SHOTS;
 
@@ -30,6 +37,13 @@ const shots = process.env.NGPC_CHECK_SHOTS;
 // analyser on every worklet node so the check can see the samples it plays.
 function initScript() {
   try { localStorage.setItem("lf:language", "en"); } catch { /* Opaque origin. */ }
+  // Record the size of every save handed to the core.
+  window.__imports = [];
+  const post = window.Worker.prototype.postMessage;
+  window.Worker.prototype.postMessage = function (message, ...rest) {
+    if (message?.type === "importMedia") window.__imports.push(message.bytes?.byteLength ?? 0);
+    return post.call(this, message, ...rest);
+  };
   const Worklet = window.AudioWorkletNode;
   if (!Worklet) return;
   window.__analysers = [];
@@ -71,8 +85,8 @@ const withApp = ({ appData, biosPath = bios, playerDir = payload }, run) => laun
 
 // Opens a cartridge and waits until exactly that BIOS and cartridge package is
 // the loaded, running game.
-async function play({ app, page, open }, file) {
-  const packed = await packageNgpc(fs.readFileSync(file), bios);
+async function play({ app, page, open }, file, firmware = bios) {
+  const packed = await packageNgpc(fs.readFileSync(file), firmware);
   const digest = createHash("sha256").update(packed.bytes).digest("hex");
   await focus(app);
   await open(file);
@@ -141,9 +155,28 @@ async function writeProgress(session) {
   await page.keyboard.down("KeyZ");
   check("A records progress", await until(async () => await corner(page) === 255, 5000));
   await page.keyboard.up("KeyZ");
-  check("game save is written", await until(async () => await text(page, "#save") === "Saved"),
-    await text(page, "#save"));
+  check("game save is written during play", await until(async () => await text(page, "#save") === "Saved"),
+    `"${await text(page, "#save")}"`);
   await shot(page, "progress");
+}
+
+// A cartridge with no save starts from the console as it was last saved under
+// this BIOS: the whole cartridge and the console state reach the core.
+async function seedNewCartridge(temp) {
+  await withApp({ appData: path.join(temp, "seeded"), biosPath: otherBios }, async session => {
+    const { page } = session;
+    if (!check("the console cartridge plays", await play(session, consoleGame, otherBios),
+      await text(page, "#status"))) return;
+    await sleep(2500); // long enough for the console clock to move on
+    await page.evaluate(() => { window.__imports = []; });
+    if (!check("a never-played cartridge starts", await play(session, freshGame, otherBios),
+      await text(page, "#status"))) return;
+    const expected = fs.statSync(freshGame).size + 16755;
+    const imports = await page.evaluate(() => window.__imports);
+    check("it is seeded with the console state before play", imports.join() === String(expected),
+      `[${imports.join()}], expected ${expected}`);
+    check("no other game's progress comes with it", await until(async () => await corner(page) === 0));
+  });
 }
 
 async function restoreProgress(session) {
@@ -156,15 +189,89 @@ async function restoreProgress(session) {
     await until(async () => await corner(page) === 255, 5000), await text(page, "#save"));
 }
 
-// A refused NGPC file says why, and the player goes on to play something else.
-async function refusal(temp, name, options, reason) {
-  await withApp({ appData: path.join(temp, name), ...options }, async ({ app, page, open }) => {
+// Stands in for the native file dialogs: the next open dialog answers with
+// `file`, or is cancelled, and every call is counted.
+const answerDialogs = (app, file) => app.evaluate(({ dialog }, chosen) => {
+  globalThis.openDialogs ??= 0;
+  globalThis.messageBoxes ??= [];
+  dialog.showOpenDialog = async () => {
+    globalThis.openDialogs += 1;
+    return chosen ? { canceled: false, filePaths: [chosen] } : { canceled: true, filePaths: [] };
+  };
+  dialog.showMessageBox = async (...args) => {
+    globalThis.messageBoxes.push(args.at(-1).message);
+    return { response: 0 };
+  };
+}, file);
+const openDialogs = app => app.evaluate(() => globalThis.openDialogs);
+const storedBios = async app => path.join(
+  await app.evaluate(({ app }) => app.getPath("userData")), "ngpc-color-bios.bin");
+
+const NEEDS_BIOS = "Neo Geo Pocket Color needs your own Color BIOS file (65536 bytes).";
+const BAD_BIOS = "Neo Geo Pocket Color needs a 65536-byte Color BIOS, and that file is not one.";
+
+// Without the development variable the app asks for the BIOS itself, keeps a
+// private copy and does not ask again.
+async function chooseBios(temp, shortBios) {
+  const appData = path.join(temp, "chosen");
+  await withApp({ appData, biosPath: null }, async session => {
+    const { app, page, open } = session;
     const status = () => text(page, "#status");
+    const retry = () => page.evaluate(() => document.querySelector("#refusal-retry").click());
+    await answerDialogs(app, null);
     await focus(app);
     await open(progressGame);
-    const refused = `This cartridge is not supported: ${reason}.`;
+    check("cancelling the BIOS dialog refuses with what is needed",
+      await until(async () => await status() === NEEDS_BIOS), await status());
+    check("the dialog was shown once", await openDialogs(app) === 1, String(await openDialogs(app)));
+    check("the refusal offers Try again",
+      await page.evaluate(() => document.querySelector("#refusal-retry").checkVisibility()));
+    await shot(page, "needs-bios");
+
+    await answerDialogs(app, shortBios);
+    await retry();
+    check("a wrong file is refused as not a Color BIOS",
+      await until(async () => await status() === BAD_BIOS), await status());
+    check("a wrong file is not kept", !fs.existsSync(await storedBios(app)));
+
+    await answerDialogs(app, bios);
+    await retry();
+    check("choosing the BIOS plays the game",
+      await until(async () => await status() === "Playing Neo Geo Pocket Color."), await status());
+    const copy = await storedBios(app);
+    check("a private copy is kept", fs.existsSync(copy)
+      && fs.readFileSync(copy).equals(fs.readFileSync(bios))
+      && (fs.statSync(copy).mode & 0o777) === 0o600);
+  });
+  await withApp({ appData, biosPath: null }, async session => {
+    const { app, page } = session;
+    await answerDialogs(app, null);
+    check("after relaunch the game plays with the kept BIOS",
+      await play(session, progressGame), await text(page, "#status"));
+    check("and no dialog is shown", await openDialogs(app) === 0, String(await openDialogs(app)));
+
+    await answerDialogs(app, otherBios);
+    await app.evaluate(({ Menu }) => {
+      Menu.getApplicationMenu().getMenuItemById("file-choose-ngpc-bios").click();
+    });
+    const copy = await storedBios(app);
+    check("the File menu replaces the kept BIOS",
+      await until(() => fs.readFileSync(copy).equals(fs.readFileSync(otherBios))));
+    check("and says so", await until(async () => (await app.evaluate(
+      () => globalThis.messageBoxes)).includes("Color BIOS saved")));
+  });
+}
+
+// A refused NGPC file says why, and the player goes on to play something else.
+async function refusal(temp, name, options, message) {
+  await withApp({ appData: path.join(temp, name), ...options }, async ({ app, page, open }) => {
+    const status = () => text(page, "#status");
+    await answerDialogs(app, null);
+    await focus(app);
+    await open(progressGame);
     check(`${name}: ngpc is refused with its reason`,
-      await until(async () => await status() === refused), await status());
+      await until(async () => await status() === message), await status());
+    check(`${name}: no dialog is shown`, await openDialogs(app) === 0);
     await shot(page, name);
     await focus(app);
     await open(nesGame);
@@ -189,7 +296,8 @@ function payloadWithoutNgpc(temp) {
 }
 
 async function main() {
-  for (const file of [bios, bootGame, progressGame, nesGame, path.join(payload, "manifest.json")]) {
+  for (const file of [bios, otherBios, consoleGame, bootGame, progressGame, freshGame, nesGame,
+    path.join(payload, "manifest.json")]) {
     if (!fs.existsSync(file)) throw new Error("run scripts/prepare-ngpc-dev.sh first");
   }
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "lf-ngpc-check-"));
@@ -200,14 +308,13 @@ async function main() {
       await writeProgress(session);
     });
     await withApp({ appData }, restoreProgress);
-    await refusal(temp, "no-bios", { biosPath: null },
-      "Neo Geo Pocket Color needs your 65536-byte Color BIOS; set FUTUROPLAYER_NGPC_BIOS");
+    await seedNewCartridge(temp);
     const shortBios = path.join(temp, "short.bios");
     fs.writeFileSync(shortBios, Buffer.alloc(1000, 7));
-    await refusal(temp, "bad-bios", { biosPath: shortBios },
-      "the Color BIOS in FUTUROPLAYER_NGPC_BIOS is not a 65536-byte file");
+    await chooseBios(temp, shortBios);
+    await refusal(temp, "bad-override", { biosPath: shortBios }, BAD_BIOS);
     await refusal(temp, "not-installed", { playerDir: payloadWithoutNgpc(temp) },
-      "the Neo Geo Pocket Color core is not installed");
+      "This cartridge is not supported: the Neo Geo Pocket Color core is not installed.");
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }
