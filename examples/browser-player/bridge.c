@@ -283,8 +283,8 @@ EMSCRIPTEN_KEEPALIVE uint32_t lfweb_fps_den(void) {
   return lfweb_profile.frame_rate_denominator;
 }
 
-/* LFWEB_SQUARE_PIXELS is for a core built against an earlier public header,
-   whose profile does not declare a pixel aspect. */
+/* LFWEB_SQUARE_PIXELS is for a module whose profile does not declare a pixel
+   aspect. */
 EMSCRIPTEN_KEEPALIVE uint32_t lfweb_par_num(void) {
 #ifdef LFWEB_SQUARE_PIXELS
   return 1U;
