@@ -19,7 +19,7 @@ const plugins = {
     behaviorRevision: 1, profiles: ["genewhip-ntsc-v1"], configurations: ["genewhip-va3-ntsc-u-linear", "genewhip-va3-ntsc-u-sram8k"]},
   gb: {core: "gabbaboy", version: "0.7.1", sourceRevision: "8125c53e39102f98e68c29974dbc8e8fb6bebae6", buildId: "web-gb-0.7.1-v1",
     behaviorRevision: 4, profiles: ["gb-dmg-v1", "gb-cgb-v1"], configurations: ["gb-dmg-default", "gb-cgb-default"]},
-  sms: {core: "cogmaster", version: "0.31.0", sourceRevision: "4c744bd956cce682c0b96d853e50c04f3868eec6",
+  sms: {core: "cogmaster", version: "0.44.1", sourceRevision: "ce0bbf73fff659c30f5f651fee43f42b46245302",
     behaviorRevision: 1, profiles: ["cogmaster-sms-ntsc-v1", "cogmaster-gg-ntsc-v1"], configurations: ["sms2-export-ntsc-fm-off", "gg-export-ntsc-native-fm-off"]},
   ngpc: {core: "geosatchel", version: "0.23.1", sourceRevision: "4af406df89ce94f452360de1f8052b84606d5432",
     behaviorRevision: 2, profiles: ["geosatchel-ngpc-diagnostic-v1"], configurations: ["ngpc-package-boot"]},
