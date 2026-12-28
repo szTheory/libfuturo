@@ -84,7 +84,7 @@ for (const name of ["sms", "gg"]) {
     ...SYSTEMS.nes, glue: "libfuturo-sms.mjs", maxBytes: 1049088,
     mediaMaxBytes: gameGear ? 128 : 32768, magic: null,
     profiles: { ntsc: {
-      profile: "cogmaster-" + name + "-ntsc-v1",
+      profile: name + "-ntsc-v1",
       play: gameGear ? "gg-export-ntsc-native-fm-off" : "sms2-export-ntsc-fm-off",
     } },
     bits: { ...SYSTEMS.nes.bits, start: 1 << 17, select: 0 },

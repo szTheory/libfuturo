@@ -140,10 +140,10 @@ typedef struct {
 } CoreWaveSaveTuple;
 
 static const CoreWaveSaveTuple kCoreWaveSaveTuples[] = {
-    {"cogmaster-sms-ntsc-v1", "sms2-export-ntsc-fm-off",
-     "cogmaster-sms-sega-sram-v1", 32768U},
-    {"cogmaster-gg-ntsc-v1", "gg-export-ntsc-native-fm-off",
-     "cogmaster-gg-sega-eeprom-v1", 128U},
+    {"sms-ntsc-v1", "sms2-export-ntsc-fm-off",
+     "sms-sega-sram-v1", 32768U},
+    {"gg-ntsc-v1", "gg-export-ntsc-native-fm-off",
+     "gg-sega-eeprom-v1", 128U},
     {"genewhip-ntsc-v1", "genewhip-va3-ntsc-u-sram8k",
      "genewhip-sram8k-v1", 8192U},
 };
@@ -196,19 +196,19 @@ static int run_core_wave_save_store(void) {
   }
   NSError *invalidError = nil;
   LFHostBatterySaveIdentity *invalid = [[LFHostBatterySaveIdentity alloc]
-      initWithProfileID:@"cogmaster-sms-ntsc-v1"
+      initWithProfileID:@"sms-ntsc-v1"
       configurationID:@"sms2-export-ntsc-fm-off"
       contentBytes:content
-      mediaIdentity:@"cogmaster-gg-sega-eeprom-v1"
+      mediaIdentity:@"gg-sega-eeprom-v1"
       mediaExtent:32768U
       error:&invalidError];
   valid = valid && invalid == nil && invalidError != nil;
   invalidError = nil;
   invalid = [[LFHostBatterySaveIdentity alloc]
-      initWithProfileID:@"cogmaster-gg-ntsc-v1"
+      initWithProfileID:@"gg-ntsc-v1"
       configurationID:@"gg-export-ntsc-native-fm-on"
       contentBytes:content
-      mediaIdentity:@"cogmaster-gg-sega-eeprom-v1"
+      mediaIdentity:@"gg-sega-eeprom-v1"
       mediaExtent:128U
       error:&invalidError];
   valid = valid && invalid == nil && invalidError != nil;
@@ -232,10 +232,10 @@ static int run_core_wave_save_store(void) {
   valid = valid && invalid == nil && invalidError != nil;
   invalidError = nil;
   invalid = [[LFHostBatterySaveIdentity alloc]
-      initWithProfileID:@"cogmaster-sms-pal-v1"
+      initWithProfileID:@"sms-pal-v1"
       configurationID:@"sms2-export-ntsc-fm-off"
       contentBytes:content
-      mediaIdentity:@"cogmaster-sms-sega-sram-v1"
+      mediaIdentity:@"sms-sega-sram-v1"
       mediaExtent:32768U
       error:&invalidError];
   valid = valid && invalid == nil && invalidError != nil;

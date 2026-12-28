@@ -60,16 +60,16 @@
 #define LF_COGMASTER_BATTERY_BYTES ((size_t)32768U)
 #define LF_COGMASTER_GG_EEPROM_BYTES ((size_t)128U)
 
-static const char k_cogmaster_sms_profile_id[] = "cogmaster-sms-ntsc-v1";
+static const char k_cogmaster_sms_profile_id[] = "sms-ntsc-v1";
 static const char k_cogmaster_sms_configuration_id[] =
     "sms2-export-ntsc-fm-off";
-static const char k_cogmaster_gg_profile_id[] = "cogmaster-gg-ntsc-v1";
+static const char k_cogmaster_gg_profile_id[] = "gg-ntsc-v1";
 static const char k_cogmaster_gg_configuration_id[] =
     "gg-export-ntsc-native-fm-off";
 static const char k_cogmaster_battery_identity[] =
-    "cogmaster-sms-sega-sram-v1";
+    "sms-sega-sram-v1";
 static const char k_cogmaster_gg_eeprom_identity[] =
-    "cogmaster-gg-sega-eeprom-v1";
+    "gg-sega-eeprom-v1";
 static const char k_cogmaster_core_id[] = "cogmaster";
 
 typedef struct lf_cogmaster_profile_spec {

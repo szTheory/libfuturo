@@ -119,8 +119,8 @@ function script(name, lines) {
 function identity(report, system, config, size) {
   assert.equal(report.core.coreId, "cogmaster");
   assert.equal(report.core.coreVersion, "0.44.1");
-  assert.equal(report.core.buildId, "web-cogmaster-0.44.1-v1");
-  assert.equal(report.core.profileId, `cogmaster-${system}-ntsc-v1`);
+  assert.equal(report.core.buildId, "web-sms-0.44.1-v1");
+  assert.equal(report.core.profileId, `${system}-ntsc-v1`);
   assert.equal(report.core.configurationId, config);
   assert.deepEqual([report.geometry.width, report.geometry.height], size);
   assert.deepEqual(report.fps, { num: 1640625, den: 27379 });
@@ -177,7 +177,7 @@ function sizeRefusals(system, rom) {
   const other = system === "sms" ? "gg" : "sms";
   const wrong = { sms: "gg-export-ntsc-native-fm-off", gg: "sms2-export-ntsc-fm-off" }[system];
   results.push(refused(system, rom, /refused its profile and configuration: LF_UNSUPPORTED/,
-    "--profile", `cogmaster-${system}-ntsc-v1`, "--config", wrong));
+    "--profile", `${system}-ntsc-v1`, "--config", wrong));
   console.log(`${system} refused ${results.length} bad loads (empty, short, oversize x2, ${other} configuration)`);
 }
 
@@ -235,7 +235,7 @@ function checkSms() {
   const unknown = run("sms", join(work, "unknown-mapper.sms"), "--frames", "10");
   assert.equal(unknown.battery.status, "unsupported", "unclassified cartridge RAM is not saved");
   const battery = join(consumer, "fixtures/cogmaster-v0.22.0-battery.sms");
-  batteryRoundTrip("sms", battery, "cogmaster-sms-sega-sram-v1", 32768,
+  batteryRoundTrip("sms", battery, "sms-sega-sram-v1", 32768,
     counter => Buffer.from([0xa5, 0x5a, counter]));
   saveRefusals("sms", battery, 32768);
   sizeRefusals("sms", plain);
@@ -284,7 +284,7 @@ function checkGg() {
   console.log(`gg input: ${presses.length} controls reach the guest and release on the next frame`);
 
   const eeprom = join(consumer, "fixtures/cogmaster-v0.22.0-eeprom.gg");
-  batteryRoundTrip("gg", eeprom, "cogmaster-gg-sega-eeprom-v1", 128,
+  batteryRoundTrip("gg", eeprom, "gg-sega-eeprom-v1", 128,
     counter => Buffer.from([0x34, 0x12, counter, 0x00]));
   saveRefusals("gg", eeprom, 128);
   sizeRefusals("gg", plain);

@@ -24,8 +24,8 @@ emcc -O3 -std=c17 -I/src/include -I/core/include -I/out/build/generated -DLF_WEB
   -DLF_COGMASTER_PIN_LIBRARY_MAJOR=0 -DLF_COGMASTER_PIN_LIBRARY_MINOR=44 -DLF_COGMASTER_PIN_LIBRARY_PATCH=1 \
   -DLF_COGMASTER_PIN_API_VERSION=26 -DLF_COGMASTER_PIN_ABI_VERSION=1 \
   -DLF_COGMASTER_PIN_BEHAVIOUR_REVISION=34 -DLF_COGMASTER_PIN_STATE_VERSION=20 \
-  '-DLFWEB_CORE_VERSION="0.44.1"' '-DLFWEB_PROFILE_ID="cogmaster-sms-ntsc-v1"' \
-  '-DLFWEB_CONFIGURATION_ID="sms2-export-ntsc-fm-off"' '-DLF_BUILD_ID="web-cogmaster-0.44.1-v1"' \
+  '-DLFWEB_CORE_VERSION="0.44.1"' '-DLFWEB_PROFILE_ID="sms-ntsc-v1"' \
+  '-DLFWEB_CONFIGURATION_ID="sms2-export-ntsc-fm-off"' '-DLF_BUILD_ID="web-sms-0.44.1-v1"' \
   /src/src/{synthetic,cogmaster_adapter,sha256}.c /src/examples/browser-player/bridge.c /out/build/libcogmaster.a \
   -sENVIRONMENT=web,node -sMODULARIZE=1 -sEXPORT_ES6=1 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=262144 \
   -sEXPORTED_FUNCTIONS=_main,_malloc,_free \

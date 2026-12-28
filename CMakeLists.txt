@@ -1276,7 +1276,7 @@ function(lf_compute_build_fingerprint target_name result_var)
 
   if("src/cogmaster_adapter.c" IN_LIST _source_labels)
     lf_build_fingerprint_record(_records "selection/cogmaster"
-      "enabled;tag=${LF_COGMASTER_TAG};commit=${LF_COGMASTER_COMMIT};archive=${_cogmaster_archive_sha256};installed-library=${_cogmaster_library_sha256};receipt=${LIBFUTURO_COGMASTER_RECEIPT_SHA256};license=${LF_COGMASTER_LICENSE_SHA256};notices=${LF_COGMASTER_THIRD_PARTY_NOTICES_SHA256};library=${LF_COGMASTER_LIBRARY_VERSION};api=${LF_COGMASTER_API_VERSION};abi=${LF_COGMASTER_ABI_VERSION};behaviour=${LF_COGMASTER_BEHAVIOUR_REVISION};state=${LF_COGMASTER_STATE_VERSION};profile=cogmaster-sms-ntsc-v1;configuration=sms2-export-ntsc-fm-off;profile=cogmaster-gg-ntsc-v1;configuration=gg-export-ntsc-native-fm-off;adapter-api=1;adapter-behavior=1")
+      "enabled;tag=${LF_COGMASTER_TAG};commit=${LF_COGMASTER_COMMIT};archive=${_cogmaster_archive_sha256};installed-library=${_cogmaster_library_sha256};receipt=${LIBFUTURO_COGMASTER_RECEIPT_SHA256};license=${LF_COGMASTER_LICENSE_SHA256};notices=${LF_COGMASTER_THIRD_PARTY_NOTICES_SHA256};library=${LF_COGMASTER_LIBRARY_VERSION};api=${LF_COGMASTER_API_VERSION};abi=${LF_COGMASTER_ABI_VERSION};behaviour=${LF_COGMASTER_BEHAVIOUR_REVISION};state=${LF_COGMASTER_STATE_VERSION};profile=sms-ntsc-v1;configuration=sms2-export-ntsc-fm-off;profile=gg-ntsc-v1;configuration=gg-export-ntsc-native-fm-off;adapter-api=1;adapter-behavior=1")
   else()
     lf_build_fingerprint_record(_records "selection/cogmaster" "omitted")
   endif()

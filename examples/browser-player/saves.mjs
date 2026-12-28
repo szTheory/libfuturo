@@ -19,7 +19,7 @@ export const ACCEPTED_FORMATS = {
   a78: ["muhtari-battery-v1"],
   md: ["genewhip-sram8k-v1"],
   nes: ["nesturbator-save-ram-v1"],
-  sms: ["cogmaster-sms-sega-sram-v1"], gg: ["cogmaster-gg-sega-eeprom-v1"],
+  sms: ["sms-sega-sram-v1"], gg: ["gg-sega-eeprom-v1"],
   ngpc: ["geosatchel-ngpc-save-v1"],
   gb: ["gb-dmg-mbc1-battery-v1", "gb-dmg-mbc5-battery-v1",
     "gb-dmg-mbc2-battery-v1", "gb-dmg-mbc3-battery-v1", "gb-dmg-mbc3-rtc-v1"],

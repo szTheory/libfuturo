@@ -992,7 +992,7 @@ core_pins|core_pins: pins=cogmaster,genewhip formats=checked receipt=cogmaster-b
 core_pins_controls|core_pins_controls: controls=13 tag,commit,digest=rejected cores=cogmaster,genewhip malformed=observed,pinned receipt=tuple,commit,digest result=pass
 core_notices|core_notices: staged-install=cogmaster,genewhip files=5 digests=pinned anchors=mit,emu2413,bsd3-ymfm controls=2 result=pass
 cogmaster_version_mismatch|cogmaster_sms_reference: version mismatch rejected before core create
-cogmaster_gg_source|cogmaster_gg: profile=cogmaster-gg-ntsc-v1 crop=160x144 stereo=start-guest result=pass
+cogmaster_gg_source|cogmaster_gg: profile=gg-ntsc-v1 crop=160x144 stereo=start-guest result=pass
 cogmaster_gg_reference|cogmaster_gg_reference: fixture bytes=16384 cart=6/11/1 info crop=160x144 field=256x192 audio=2 rom_sha256=7356da171996c9eead717a4b8e77ee51499e8c64780ba42bbf7cc8e1538c03b1
 cogmaster_battery_reference|cogmaster_battery_reference: fixture_bytes=65536 sha256=bebe7dd486c9e0f4c903d0f2b83ddba312b5bf8c1ef1d199d372e50f4845c7fb sha1=d9f9fbc463a136cdd5349da772abd0b4347787cb board=2 persistence=2 geometry=1 extent=32768
 cogmaster_battery_contract|cogmaster_battery_contract: classified-copy-import=pass unknown-media-refusal=pass guard-and-continuation=pass
@@ -1010,7 +1010,7 @@ cogmaster_sms_source|cogmaster_sms: frames=14 video=256x192 audio=11214 samples 
 cogmaster_sms_reference|cogmaster_sms_reference: frames=14 display=1 audio=11214 pixels=(000f,00f0)
 cogmaster_sms_oracle_controls|cogmaster_sms: video,PCM,input oracle mutations isolated result=pass
 cogmaster_sms_relocated|cogmaster_sms_relocated: source=public consumer=relocated denial=verified mutations=complete result=pass
-cogmaster_sms_relocated|cogmaster_gg_installed: package=relocated profile=cogmaster-gg-ntsc-v1 crop=160x144 stereo=interleaved Start=guest oracle=pass denial=verified result=pass
+cogmaster_sms_relocated|cogmaster_gg_installed: package=relocated profile=gg-ntsc-v1 crop=160x144 stereo=interleaved Start=guest oracle=pass denial=verified result=pass
 cogmaster_sms_relocated|cogmaster_gg_eeprom: verified 128-byte EEPROM fresh=1 restored=2 disabled-write=preserved result=pass
 cogmaster_sms_relocated|cogmaster_battery_installed: package=relocated fixture=cogmaster-v0.22.0-battery.sms bytes=65536 sram=32768 children=5 unique-pids=pass failed-replacement=97-byte prior=preserved recovery=pass denial=verified result=pass
 nesturbator_load_allocations|nesturbator_load_corpus: source=2338608ab184f040620a30d17756f5e06a42d4e3 profile=nesturbator-ntsc-v1 recipe=lf-load-matrix-1 mode=allocations layout_count=21 observed_ordinals=complete histories=unloaded,loaded ownership-balanced=true assertion-complete=true result=pass

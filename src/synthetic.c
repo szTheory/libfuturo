@@ -50,8 +50,8 @@ static const char k_gabbaboy_profile_id[] = "gb-dmg-v1";
 static const char k_gabbaboy_cgb_profile_id[] = "gb-cgb-v1";
 #endif
 #if defined(LF_HAS_COGMASTER)
-static const char k_cogmaster_sms_profile_id[] = "cogmaster-sms-ntsc-v1";
-static const char k_cogmaster_gg_profile_id[] = "cogmaster-gg-ntsc-v1";
+static const char k_cogmaster_sms_profile_id[] = "sms-ntsc-v1";
+static const char k_cogmaster_gg_profile_id[] = "gg-ntsc-v1";
 #endif
 #if defined(LF_HAS_GENEWHIP)
 static const char k_genewhip_profile_id[] = "genewhip-ntsc-v1";

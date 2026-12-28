@@ -2,7 +2,7 @@
 
 LibFuturo exposes one narrowly qualified Cogmaster configuration:
 
-- Profile: `cogmaster-sms-ntsc-v1`
+- Profile: `sms-ntsc-v1`
 - Configuration: `sms2-export-ntsc-fm-off`
 - Machine: SMS II, export region, NTSC video, FM audio expansion disabled
 - Input sampling: once at the start of each frame advance
@@ -97,7 +97,7 @@ The pinned inputs are recorded in
 
 ## Game Gear profile
 
-The second qualified configuration is `cogmaster-gg-ntsc-v1`, with default
+The second qualified configuration is `gg-ntsc-v1`, with default
 configuration `gg-export-ntsc-native-fm-off`. It selects the export NTSC Game
 Gear mode with native FM disabled. The public image is RGB24 at 160 × 144,
 cropped from field coordinates (48, 24) in a 256 × 192 field. Input is sampled
@@ -121,7 +121,7 @@ SDK.
 ## Qualified SMS battery media
 
 For the classified Sega battery board in the SMS II profile, the public media
-identity is `cogmaster-sms-sega-sram-v1` and its exact extent is 32,768 bytes.
+identity is `sms-sega-sram-v1` and its exact extent is 32,768 bytes.
 The adapter exposes it only when both the pinned core's probe and live battery
 report identify the supported board and exact extent. An unclassified image
 and unsupported persistence geometry return `LF_UNSUPPORTED` for media copy
@@ -185,7 +185,7 @@ runner removes and verifies removal of its unique scratch directory.
 For Game Gear, the adapter exposes persistent media only when the pinned
 Cogmaster classifier confirms a Sega EEPROM with supported battery geometry
 and an exact 128-byte live extent. The stable public identity is
-`cogmaster-gg-sega-eeprom-v1`. Unclassified cartridges, other boards,
+`gg-sega-eeprom-v1`. Unclassified cartridges, other boards,
 unsupported geometry, and unexpected extents return `LF_UNSUPPORTED` for
 media copy or import. The profile-level media capability query remains
 available before load. `lf_profile.media_extent_bytes` is always zero for this
