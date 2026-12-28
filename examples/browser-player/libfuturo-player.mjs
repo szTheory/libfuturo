@@ -177,6 +177,9 @@ const NGPC_REFUSALS = {
 // The package the shell builds: a 16-byte header, the Color BIOS, the cartridge.
 const NGPC_BIOS_AT = 16;
 const NGPC_CART_AT = NGPC_BIOS_AT + 65536;
+// GeoSatchel 0.23.1 loads only these cartridge sizes, but its adapter answers
+// every refusal with LF_UNSUPPORTED, so the size is checked here to name it.
+const NGPC_CART_SIZES = [0x80000, 0x100000, 0x200000, 0x400000];
 
 // The only Neo Geo content accepted: the provider's original Star Catch bundle,
 // as its receipt identifies it. The core loads altered region bytes, a changed
@@ -191,7 +194,11 @@ async function isNeoGeoBundle(bytes, sha256Hex) {
   return await sha256Hex(bytes) === NEOGEO_BUNDLE_SHA256;
 }
 
-function unsupportedReason(bytes, system) {
+function unsupportedReason(bytes, system, status) {
+  if (system === "ngpc" && status === LF_UNSUPPORTED
+      && !NGPC_CART_SIZES.includes(bytes.length - NGPC_CART_AT)) {
+    return "its size must be 512 KiB or 1, 2 or 4 MiB";
+  }
   if ((system === "gb" || system === "gbc") && bytes[0x147] === 0x22) {
     return "MBC7 (0x22) requires tilt controls and EEPROM support";
   }
@@ -2147,10 +2154,10 @@ export function createPlayer(canvas, {
         // The adapter collapses cartridge refusals to one status, so a NES file
         // that matched the magic but was refused is an unsupported cartridge.
         if (systemName !== "a78" && reply.status !== 0) {
-          reject("unsupported", unsupportedReason(bytes, systemName));
+          reject("unsupported", unsupportedReason(bytes, systemName, reply.status));
         }
         if (reply.status === LF_UNSUPPORTED) {
-          reject("unsupported", unsupportedReason(bytes, systemName));
+          reject("unsupported", unsupportedReason(bytes, systemName, reply.status));
         }
         reject("failed", "unreadable");
       }
