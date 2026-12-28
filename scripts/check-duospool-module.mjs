@@ -164,7 +164,7 @@ function checkRefusals() {
     return path;
   };
   const K = 1024;
-  const accepted = [384, 512, 768, 1024];
+  const accepted = [128, 384, 512, 768, 1024];
   for (const size of accepted) load(config, sized(size * K), "--frames", "30", "--no-state");
   console.log(`accepted ${accepted.join(", ")} KiB padded copies of the card`);
   refused(config, sized(0), /content file is empty/);
