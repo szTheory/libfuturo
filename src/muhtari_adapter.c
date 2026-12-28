@@ -1266,14 +1266,21 @@ static lf_status get_snapshot_native_size(lf_muhtari_state *state,
   if (!state->loaded) {
     return LF_INVALID_ARGUMENT;
   }
+#ifdef LF_WEB_BUILD
+  if (state->configuration == LF_MUHTARI_CONFIGURATION_PLAY) {
+    battery = (muhtari_battery_info){.size = sizeof(battery)};
+    if (muhtari_get_battery(state->core, &battery) != MUHTARI_STATUS_OK ||
+        battery.bytes != 0U || battery.data != NULL) return LF_UNSUPPORTED;
+  } else
+#endif
   if (state->configuration !=
           LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC ||
       !state->qualified_snapshot_route) {
     return LF_UNSUPPORTED;
   }
-  status = get_battery_span(state, &battery);
-  if (status != LF_OK) {
-    return status;
+  if (state->configuration == LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC) {
+    status = get_battery_span(state, &battery);
+    if (status != LF_OK) return status;
   }
   state_bytes = muhtari_state_size(state->core);
   if (state_bytes == 0U) {
@@ -1326,11 +1333,11 @@ static int snapshot_build_header(
           k_libfuturo_build_id) ||
       !snapshot_write_identity(
           header + LF_MUHTARI_SNAPSHOT_PROFILE_ID_OFFSET,
-          LF_MUHTARI_SNAPSHOT_PROFILE_ID_BYTES, k_profile_id) ||
+          LF_MUHTARI_SNAPSHOT_PROFILE_ID_BYTES, profile_id_for(state->profile)) ||
       !snapshot_write_identity(
           header + LF_MUHTARI_SNAPSHOT_CONFIGURATION_ID_OFFSET,
           LF_MUHTARI_SNAPSHOT_CONFIGURATION_ID_BYTES,
-          k_battery_configuration_id) ||
+          configuration_id_for(state->profile, state->configuration)) ||
       !snapshot_write_identity(
           header + LF_MUHTARI_SNAPSHOT_OPTIONS_ID_OFFSET,
           LF_MUHTARI_SNAPSHOT_OPTIONS_ID_BYTES, k_options_id)) {
@@ -1492,11 +1499,11 @@ lf_status lf_muhtari_restore_snapshot(lf_muhtari_state *state,
           k_libfuturo_build_id) ||
       !snapshot_identity_matches(
           source + LF_MUHTARI_SNAPSHOT_PROFILE_ID_OFFSET,
-          LF_MUHTARI_SNAPSHOT_PROFILE_ID_BYTES, k_profile_id) ||
+          LF_MUHTARI_SNAPSHOT_PROFILE_ID_BYTES, profile_id_for(state->profile)) ||
       !snapshot_identity_matches(
           source + LF_MUHTARI_SNAPSHOT_CONFIGURATION_ID_OFFSET,
           LF_MUHTARI_SNAPSHOT_CONFIGURATION_ID_BYTES,
-          k_battery_configuration_id) ||
+          configuration_id_for(state->profile, state->configuration)) ||
       !snapshot_identity_matches(
           source + LF_MUHTARI_SNAPSHOT_OPTIONS_ID_OFFSET,
           LF_MUHTARI_SNAPSHOT_OPTIONS_ID_BYTES, k_options_id) ||

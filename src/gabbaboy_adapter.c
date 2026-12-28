@@ -30,6 +30,11 @@
 #define LF_GABBABOY_VIDEO_EXTENT \
   ((size_t)LF_GABBABOY_VIDEO_WIDTH * (size_t)LF_GABBABOY_VIDEO_HEIGHT)
 #define LF_GABBABOY_ROM_BYTES ((size_t)32768U)
+#ifdef LF_WEB_BUILD
+#define LF_GABBABOY_CONTENT_LIMIT ((size_t)8U * 1024U * 1024U)
+#else
+#define LF_GABBABOY_CONTENT_LIMIT LF_GABBABOY_ROM_BYTES
+#endif
 #define LF_GABBABOY_BATTERY_BYTES ((size_t)8192U)
 #define LF_GABBABOY_MAX_NATIVE_TIME (UINT64_C(1) << 62U)
 #define LF_GABBABOY_INPUT_MASK UINT32_C(0xFF)
@@ -38,7 +43,9 @@
 #define LF_GABBABOY_MAX_SNAPSHOT_BYTES (1024U * 1024U)
 #define LF_GABBABOY_SNAPSHOT_CHECKSUM_BYTES 32U
 #define LF_GABBABOY_SNAPSHOT_NATIVE_STATE_FORMAT 2U
+#ifndef LF_GABBABOY_SNAPSHOT_NATIVE_BEHAVIOR
 #define LF_GABBABOY_SNAPSHOT_NATIVE_BEHAVIOR 2U
+#endif
 #define LF_GABBABOY_SNAPSHOT_ADAPTER_API 1U
 #define LF_GABBABOY_SNAPSHOT_ADAPTER_BEHAVIOR 5U
 #define LF_GABBABOY_SNAPSHOT_FLAG_POSITIVE_ADVANCE 1U
@@ -99,6 +106,7 @@ static const char k_cgb_mbc5_battery_identity[] =
     "gabbaboy-cgb-mbc5-battery-v1";
 static const char k_core_id[] = "gabbaboy";
 static const char k_dmg_options_id[] = "gabbaboy-dmg-options-none-v1";
+static const char k_cgb_options_id[] = "gabbaboy-cgb-options-none-v1";
 
 typedef union lf_gabbaboy_frame {
   uint8_t index8[LF_GABBABOY_VIDEO_EXTENT];
@@ -210,14 +218,39 @@ static int info_is_unloaded(const gbb_info *info, int cgb_profile) {
          info->rom_size_bytes == 0U && info->ram_size_bytes == 0U;
 }
 
+static int supported_battery_extent(size_t bytes) {
+#ifdef LF_WEB_BUILD
+  if (bytes == 512U || bytes == 32768U || bytes == GBB_RTC_BLOCK_SIZE ||
+      bytes == 8192U + GBB_RTC_BLOCK_SIZE || bytes == 32768U + GBB_RTC_BLOCK_SIZE) return 1;
+#endif
+  return bytes == LF_GABBABOY_BATTERY_BYTES;
+}
+
 static int info_is_selected_rom(const gbb_info *info, int cgb_profile) {
   if (info == NULL ||
       info->profile != (uint32_t)(cgb_profile != 0 ? GBB_PROFILE_CGB_CPU_E
                                                    : GBB_PROFILE_DMG_CPU_B) ||
       (info->flags & GBB_INFO_HAS_ROM) == 0U ||
-      (info->flags & (GBB_INFO_HAS_RTC | GBB_INFO_HAS_RUMBLE)) != 0U) {
+      (info->flags & GBB_INFO_HAS_RUMBLE) != 0U) {
     return 0;
   }
+#ifdef LF_WEB_BUILD
+  // The core validates bank counts, ROM size and RAM layout in gbb_probe_rom.
+  if (cgb_profile == 0 ? info->mode != GBB_MODE_DMG :
+      (info->mode != GBB_MODE_CGB && info->mode != GBB_MODE_CGB_DMG_COMPAT)) {
+    return 0;
+  }
+  switch (info->cartridge_type) {
+    case 0x00U: case 0x01U: case 0x02U: case 0x05U: case 0x11U: case 0x12U:
+    case 0x19U: case 0x1AU:
+      return (info->flags & GBB_INFO_HAS_BATTERY) == 0U;
+    case 0x03U: case 0x06U: case 0x0FU: case 0x10U: case 0x13U: case 0x1BU:
+      return (info->flags & GBB_INFO_HAS_BATTERY) != 0U &&
+             supported_battery_extent((size_t)info->ram_size_bytes +
+                 ((info->flags & GBB_INFO_HAS_RTC) ? GBB_RTC_BLOCK_SIZE : 0U));
+    default: return 0;
+  }
+#else
   if (cgb_profile == 0) {
     const int dmg_mode = info->mode == (uint32_t)GBB_MODE_DMG &&
                          info->cgb_flag == 0U &&
@@ -258,6 +291,7 @@ static int info_is_selected_rom(const gbb_info *info, int cgb_profile) {
       info->ram_size_bytes == LF_GABBABOY_BATTERY_BYTES &&
       (info->flags & GBB_INFO_HAS_BATTERY) != 0U;
   return cgb_rom_only || cgb_mbc5_battery || cgb_mbc1_battery;
+#endif
 }
 
 lf_status lf_gabbaboy_validate_configuration(const char *profile_id,
@@ -319,7 +353,7 @@ lf_status lf_gabbaboy_query_profile(const char *profile_id,
                                      : 1U),
       .max_audio_samples_per_call = LF_GABBABOY_MAX_AUDIO_SAMPLES,
       .media_extent_bytes = 0U,
-      .max_content_bytes = LF_GABBABOY_ROM_BYTES,
+      .max_content_bytes = LF_GABBABOY_CONTENT_LIMIT,
       .effective_configuration_id = cgb_profile != 0
                                         ? k_cgb_configuration_id
                                         : k_dmg_configuration_id,
@@ -418,7 +452,7 @@ lf_status lf_gabbaboy_create(const char *profile_id,
 static void fill_load_result(const lf_gabbaboy_state *state,
                              lf_load_result *out) {
   out->loaded = state != NULL && state->loaded != 0 ? 1U : 0U;
-  out->content_size_bytes = out->loaded != 0U ? LF_GABBABOY_ROM_BYTES : 0U;
+  out->content_size_bytes = out->loaded != 0U ? state->content_size_bytes : 0U;
   out->effective_configuration_id =
       out->loaded != 0U
           ? (state->cgb_profile != 0 ? k_cgb_configuration_id
@@ -456,7 +490,7 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
   if (status != LF_OK) {
     return status;
   }
-  if (request->content_size_bytes > LF_GABBABOY_ROM_BYTES) {
+  if (request->content_size_bytes > LF_GABBABOY_CONTENT_LIMIT) {
     return LF_LIMIT_EXCEEDED;
   }
   core_error = gbb_probe_rom(state->cgb_profile != 0 ? GBB_PROFILE_CGB_CPU_E
@@ -474,13 +508,20 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
                        candidate_content_digest)) {
     return LF_INVALID_ARGUMENT;
   }
+#ifdef LF_WEB_BUILD
+  if ((candidate_info.flags & GBB_INFO_HAS_BATTERY) != 0U) {
+    battery_extent_bytes = (size_t)candidate_info.ram_size_bytes +
+        ((candidate_info.flags & GBB_INFO_HAS_RTC) ? GBB_RTC_BLOCK_SIZE : 0U);
+  }
+#else
   if (candidate_info.cartridge_type == 0x03U ||
       candidate_info.cartridge_type == 0x1BU) {
     battery_extent_bytes = (size_t)candidate_info.ram_size_bytes;
-    if (battery_extent_bytes != LF_GABBABOY_BATTERY_BYTES) {
+    if (!supported_battery_extent(battery_extent_bytes)) {
       return LF_UNSUPPORTED;
     }
   }
+#endif
   candidate_snapshot_eligible =
       state->cgb_profile == 0 &&
       request->content_size_bytes == LF_GABBABOY_ROM_BYTES &&
@@ -489,15 +530,21 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
       candidate_info.ram_size_bytes == LF_GABBABOY_BATTERY_BYTES &&
       (candidate_info.flags & GBB_INFO_HAS_BATTERY) != 0U &&
       (candidate_info.flags & (GBB_INFO_HAS_RTC | GBB_INFO_HAS_RUMBLE)) == 0U;
-  if (candidate_snapshot_eligible != 0) {
+  // Battery-free web cartridges may run with the LCD disabled or with
+  // variable frame timing. Keep the strict diagnostic route separate.
+  if (candidate_snapshot_eligible != 0
+#ifdef LF_WEB_BUILD
+      || battery_extent_bytes == 0U
+#endif
+      ) {
     candidate_snapshot_rom =
         (uint8_t *)state->allocate(state->allocator_context,
-                                   LF_GABBABOY_ROM_BYTES);
+                                   request->content_size_bytes);
     if (candidate_snapshot_rom == NULL) {
       return LF_RESOURCE_EXHAUSTED;
     }
     memcpy(candidate_snapshot_rom, request->content_data,
-           LF_GABBABOY_ROM_BYTES);
+           request->content_size_bytes);
   }
 
   /* gbb_probe_rom runs the same content validation as gbb_load_rom without
@@ -533,6 +580,18 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
                         ? k_cgb_mbc5_battery_identity
                         : k_dmg_mbc5_battery_identity)
                  : NULL);
+#ifdef LF_WEB_BUILD
+  if (candidate_info.cartridge_type == 0x06U) {
+    state->battery_identity = state->cgb_profile ? "gabbaboy-cgb-mbc2-battery-v1"
+                                                 : "gabbaboy-dmg-mbc2-battery-v1";
+  } else if (candidate_info.cartridge_type == 0x13U) {
+    state->battery_identity = state->cgb_profile ? "gabbaboy-cgb-mbc3-battery-v1"
+                                                 : "gabbaboy-dmg-mbc3-battery-v1";
+  } else if ((candidate_info.flags & GBB_INFO_HAS_RTC) != 0U) {
+    state->battery_identity = state->cgb_profile ? "gabbaboy-cgb-mbc3-rtc-v1"
+                                                 : "gabbaboy-dmg-mbc3-rtc-v1";
+  }
+#endif
   state->content_size_bytes = request->content_size_bytes;
   memcpy(state->content_digest, candidate_content_digest,
          sizeof(state->content_digest));
@@ -584,7 +643,7 @@ lf_status lf_gabbaboy_copy_media(lf_gabbaboy_state *state,
   if (state->loaded == 0) {
     return LF_INVALID_ARGUMENT;
   }
-  if (state->battery_extent_bytes != LF_GABBABOY_BATTERY_BYTES ||
+  if (!supported_battery_extent(state->battery_extent_bytes) ||
       state->battery_identity == NULL) {
     return LF_UNSUPPORTED;
   }
@@ -634,7 +693,7 @@ lf_status lf_gabbaboy_import_media(lf_gabbaboy_state *state,
   if (state->loaded == 0) {
     return LF_INVALID_ARGUMENT;
   }
-  if (state->battery_extent_bytes != LF_GABBABOY_BATTERY_BYTES ||
+  if (!supported_battery_extent(state->battery_extent_bytes) ||
       state->battery_identity == NULL) {
     return LF_UNSUPPORTED;
   }
@@ -649,6 +708,13 @@ lf_status lf_gabbaboy_import_media(lf_gabbaboy_state *state,
   }
   return map_core_error(gbb_import_battery(state->core, source, extent_bytes));
 }
+
+#ifdef LF_WEB_BUILD
+lf_status lf_gabbaboy_catch_up(lf_gabbaboy_state *state, uint32_t seconds) {
+  if (!state || !state->loaded || state->positive_advance_started) return LF_INVALID_ARGUMENT;
+  return map_core_error(gbb_rtc_catch_up(state->core, seconds));
+}
+#endif
 
 static void snapshot_put_u32(uint8_t output[4], uint32_t value) {
   for (size_t index = 0U; index < 4U; ++index) {
@@ -788,10 +854,7 @@ static lf_status get_snapshot_native_size(lf_gabbaboy_state *state,
   if (state->loaded == 0) {
     return LF_INVALID_ARGUMENT;
   }
-  if (state->snapshot_eligible == 0 || state->cgb_profile != 0 ||
-      state->content_size_bytes != LF_GABBABOY_ROM_BYTES ||
-      state->battery_extent_bytes != LF_GABBABOY_BATTERY_BYTES ||
-      state->battery_identity != k_dmg_battery_identity) {
+  if (state->snapshot_rom == NULL) {
     return LF_UNSUPPORTED;
   }
   core_error = gbb_state_size(state->core, &queried_native_bytes);
@@ -875,14 +938,14 @@ static int snapshot_build_header(const lf_gabbaboy_state *state,
           LF_GABBABOY_SNAPSHOT_SOURCE_BYTES, LF_GABBABOY_SOURCE_REVISION) ||
       !snapshot_write_identity(header + LF_GABBABOY_SNAPSHOT_PROFILE_OFFSET,
                                LF_GABBABOY_SNAPSHOT_PROFILE_BYTES,
-                               k_dmg_profile_id) ||
+                               state->cgb_profile ? k_cgb_profile_id : k_dmg_profile_id) ||
       !snapshot_write_identity(
           header + LF_GABBABOY_SNAPSHOT_CONFIGURATION_OFFSET,
           LF_GABBABOY_SNAPSHOT_CONFIGURATION_BYTES,
-          k_dmg_configuration_id) ||
+          state->cgb_profile ? k_cgb_configuration_id : k_dmg_configuration_id) ||
       !snapshot_write_identity(header + LF_GABBABOY_SNAPSHOT_OPTIONS_OFFSET,
                                LF_GABBABOY_SNAPSHOT_OPTIONS_BYTES,
-                               k_dmg_options_id)) {
+                               state->cgb_profile ? k_cgb_options_id : k_dmg_options_id)) {
     return 0;
   }
   snapshot_put_u64(header + LF_GABBABOY_SNAPSHOT_CONTENT_SIZE_OFFSET,
@@ -912,7 +975,7 @@ static int snapshot_build_header(const lf_gabbaboy_state *state,
   return 1;
 }
 
-static int snapshot_continuation_is_valid(uint64_t cumulative_frames,
+static int snapshot_continuation_is_valid(int strict, uint64_t cumulative_frames,
                                           uint64_t instruction_debt,
                                           uint64_t last_frame_generation,
                                           uint64_t last_frame_completion,
@@ -933,10 +996,10 @@ static int snapshot_continuation_is_valid(uint64_t cumulative_frames,
       stopped_wait > LF_GABBABOY_MAX_NATIVE_TIME ||
       (has_frame &&
        (cumulative_frames == 0U ||
-        last_frame_generation != cumulative_frames ||
+        (strict && last_frame_generation != cumulative_frames) ||
         last_frame_completion == 0U)) ||
       (!has_frame &&
-       (cumulative_frames != 0U || last_frame_generation != 0U ||
+       ((strict && cumulative_frames != 0U) || last_frame_generation != 0U ||
         last_frame_completion != 0U)) ||
       (!positive_advance &&
        (cumulative_frames != 0U || instruction_debt != 0U ||
@@ -1016,7 +1079,8 @@ static lf_status snapshot_validate_native_timing(
       native_payload == NULL || native_bytes == 0U) {
     return LF_INVALID_ARGUMENT;
   }
-  core_error = gbb_create(GBB_PROFILE_DMG_CPU_B, &candidate);
+  core_error = gbb_create(state->cgb_profile ? GBB_PROFILE_CGB_CPU_E : GBB_PROFILE_DMG_CPU_B,
+                          &candidate);
   if (core_error != GBB_OK) {
     return map_core_error(core_error);
   }
@@ -1027,7 +1091,7 @@ static lf_status snapshot_validate_native_timing(
     goto cleanup;
   }
   core_error = gbb_load_rom(candidate, state->snapshot_rom,
-                            LF_GABBABOY_ROM_BYTES);
+                            state->content_size_bytes);
   if (core_error != GBB_OK) {
     status = map_core_error(core_error);
     goto cleanup;
@@ -1051,7 +1115,8 @@ static lf_status snapshot_validate_native_timing(
     status = map_snapshot_load_error(core_error);
     goto cleanup;
   }
-  if ((flags & LF_GABBABOY_SNAPSHOT_FLAG_POSITIVE_ADVANCE) == 0U) {
+  if ((flags & LF_GABBABOY_SNAPSHOT_FLAG_POSITIVE_ADVANCE) == 0U &&
+      state->battery_extent_bytes != 0U) {
     snapshot_battery = (uint8_t *)state->allocate(
         state->allocator_context, state->battery_extent_bytes);
     if (snapshot_battery == NULL) {
@@ -1139,9 +1204,13 @@ static lf_status snapshot_validate_native_timing(
       (uint64_t)expected_native_clock_delta != encoded_native_clock_delta) {
     goto cleanup;
   }
-  core_error = gbb_copy_frame(candidate, candidate_video->index8,
-                              sizeof(candidate_video->index8),
-                              LF_GABBABOY_VIDEO_WIDTH, &frame_info);
+  core_error = state->cgb_profile
+      ? gbb_copy_frame_rgb555(candidate, candidate_video->rgb555,
+                              sizeof(candidate_video->rgb555),
+                              LF_GABBABOY_VIDEO_WIDTH * sizeof(uint16_t), &frame_info)
+      : gbb_copy_frame(candidate, candidate_video->index8,
+                       sizeof(candidate_video->index8),
+                       LF_GABBABOY_VIDEO_WIDTH, &frame_info);
   if (has_frame != 0) {
     if (core_error != GBB_OK ||
         frame_info.width != LF_GABBABOY_VIDEO_WIDTH ||
@@ -1373,10 +1442,7 @@ lf_status lf_gabbaboy_restore_snapshot(lf_gabbaboy_state *state,
   if (state->loaded == 0) {
     return LF_INVALID_ARGUMENT;
   }
-  if (state->snapshot_eligible == 0 || state->cgb_profile != 0 ||
-      state->content_size_bytes != LF_GABBABOY_ROM_BYTES ||
-      state->battery_extent_bytes != LF_GABBABOY_BATTERY_BYTES ||
-      state->battery_identity != k_dmg_battery_identity) {
+  if (state->snapshot_rom == NULL) {
     return LF_UNSUPPORTED;
   }
   if (extent_bytes > (size_t)LF_GABBABOY_MAX_SNAPSHOT_BYTES) {
@@ -1433,7 +1499,6 @@ lf_status lf_gabbaboy_restore_snapshot(lf_gabbaboy_state *state,
       encoded_native_bytes != expected_native_bytes ||
       encoded_total_bytes - (size_t)LF_GABBABOY_SNAPSHOT_HEADER_BYTES !=
           encoded_native_bytes ||
-      content_size_u64 != (uint64_t)LF_GABBABOY_ROM_BYTES ||
       content_size_u64 != (uint64_t)state->content_size_bytes ||
       snapshot_get_u32(source + LF_GABBABOY_SNAPSHOT_NATIVE_FORMAT_OFFSET) !=
           LF_GABBABOY_SNAPSHOT_NATIVE_STATE_FORMAT ||
@@ -1457,19 +1522,19 @@ lf_status lf_gabbaboy_restore_snapshot(lf_gabbaboy_state *state,
           LF_GABBABOY_SOURCE_REVISION) ||
       !snapshot_identity_matches(source + LF_GABBABOY_SNAPSHOT_PROFILE_OFFSET,
                                  LF_GABBABOY_SNAPSHOT_PROFILE_BYTES,
-                                 k_dmg_profile_id) ||
+                                 state->cgb_profile ? k_cgb_profile_id : k_dmg_profile_id) ||
       !snapshot_identity_matches(
           source + LF_GABBABOY_SNAPSHOT_CONFIGURATION_OFFSET,
           LF_GABBABOY_SNAPSHOT_CONFIGURATION_BYTES,
-          k_dmg_configuration_id) ||
+          state->cgb_profile ? k_cgb_configuration_id : k_dmg_configuration_id) ||
       !snapshot_identity_matches(source + LF_GABBABOY_SNAPSHOT_OPTIONS_OFFSET,
                                  LF_GABBABOY_SNAPSHOT_OPTIONS_BYTES,
-                                 k_dmg_options_id) ||
+                                 state->cgb_profile ? k_cgb_options_id : k_dmg_options_id) ||
       memcmp(source + LF_GABBABOY_SNAPSHOT_CONTENT_DIGEST_OFFSET,
              state->content_digest, sizeof(state->content_digest)) != 0 ||
       !snapshot_reserved_bytes_are_zero(source) ||
       !snapshot_continuation_is_valid(
-          cumulative_frames, instruction_debt, last_frame_generation,
+          state->snapshot_eligible, cumulative_frames, instruction_debt, last_frame_generation,
           last_frame_completion, stopped_wait, pending_buttons,
           delivered_buttons, flags)) {
     return LF_INVALID_ARGUMENT;
@@ -1716,6 +1781,31 @@ lf_status lf_gabbaboy_advance(lf_gabbaboy_state *state,
                               state->native_audio,
                               (size_t)LF_GABBABOY_MAX_NATIVE_AUDIO_FRAMES,
                               &audio_frame_count);
+#ifdef LF_WEB_BUILD
+  // HALT waits for a guest interrupt. GabbaBoy can return immediately
+  // after executing HALT, before consuming the rest of the interval.
+  while (core_result.reason == GBB_STOP_HALTED_IDLE &&
+         core_result.consumed_half_dots < native_request &&
+         audio_frame_count < LF_GABBABOY_MAX_NATIVE_AUDIO_FRAMES) {
+    size_t produced = 0;
+    gbb_run_result rest = gbb_run_audio(
+        state->core, native_request - core_result.consumed_half_dots,
+        state->native_audio + audio_frame_count,
+        LF_GABBABOY_MAX_NATIVE_AUDIO_FRAMES - audio_frame_count, &produced);
+    if (rest.consumed_half_dots > native_request - core_result.consumed_half_dots ||
+        produced > LF_GABBABOY_MAX_NATIVE_AUDIO_FRAMES - audio_frame_count) {
+      return LF_UNSUPPORTED;
+    }
+    audio_frame_count += produced;
+    core_result.consumed_half_dots += rest.consumed_half_dots;
+    core_result.reason = rest.reason;
+    if (rest.consumed_half_dots == 0) break;
+  }
+  if (core_result.reason == GBB_STOP_HALTED_IDLE &&
+      native_request - core_result.consumed_half_dots < LF_GABBABOY_MAX_INSTRUCTION_HALF_DOTS) {
+    core_result.reason = GBB_STOP_BUDGET;
+  }
+#endif
   if (core_result.consumed_half_dots > native_request ||
       audio_frame_count > (size_t)LF_GABBABOY_MAX_NATIVE_AUDIO_FRAMES) {
     return LF_UNSUPPORTED;
@@ -1836,17 +1926,35 @@ lf_status lf_gabbaboy_advance(lf_gabbaboy_state *state,
                                 sizeof(state->native_video->index8),
                                 (size_t)LF_GABBABOY_VIDEO_WIDTH, &frame_info);
   }
+#ifdef LF_WEB_BUILD
+  // A host interval is a fixed audio/time budget. Games can disable the
+  // LCD during setup, shifting VBlank or skipping it altogether. Keep the
+  // latest complete image (black until the first one) across those intervals.
+  const int variable_lcd = !state->snapshot_eligible;
+  if (variable_lcd && core_error == GBB_FRAME_NOT_READY && !state->has_frame) {
+    frame_info.width = LF_GABBABOY_VIDEO_WIDTH;
+    frame_info.height = LF_GABBABOY_VIDEO_HEIGHT;
+    core_error = GBB_OK;
+  }
+#else
+  const int variable_lcd = 0;
+#endif
   if (core_error != GBB_OK) {
     return core_error == GBB_FRAME_NOT_READY ? LF_UNSUPPORTED
                                               : map_core_error(core_error);
   }
   if (frame_info.width != LF_GABBABOY_VIDEO_WIDTH ||
       frame_info.height != LF_GABBABOY_VIDEO_HEIGHT ||
-      frame_info.generation == 0U ||
+      (!variable_lcd && frame_info.generation == 0U) ||
       (state->cgb_profile != 0 && !rgb555_frame_is_valid(state))) {
     return LF_UNSUPPORTED;
   }
-  if (state->has_frame != 0) {
+  if (variable_lcd) {
+    if (frame_info.generation < state->last_frame_generation ||
+        frame_info.completion_half_dots < state->last_frame_completion_half_dots) {
+      return LF_UNSUPPORTED;
+    }
+  } else if (state->has_frame != 0) {
     if (frame_info.generation != state->last_frame_generation + 1U ||
         state->stopped_wait_half_dots >
             UINT64_MAX - LF_GABBABOY_FRAME_HALF_DOTS) {
@@ -1873,7 +1981,7 @@ lf_status lf_gabbaboy_advance(lf_gabbaboy_state *state,
   state->last_frame_generation = frame_info.generation;
   state->last_frame_completion_half_dots = frame_info.completion_half_dots;
   state->stopped_wait_half_dots = 0U;
-  state->has_frame = 1;
+  state->has_frame = frame_info.generation != 0U;
   state->stopped = 0;
   state->cumulative_frames += 1U;
   out->actual_units = 1U;

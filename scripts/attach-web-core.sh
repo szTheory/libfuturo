@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Attach the optional core to a local development payload only.
+if [[ -n "${2:-}" ]]; then
+  node --input-type=module - "$1" "$2" "$3" <<'NODE'
+import { readFileSync, writeFileSync, renameSync } from "node:fs";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
+const [source, target, system] = process.argv.slice(2);
+const path = join(target, "manifest.json");
+const manifest = JSON.parse(readFileSync(path));
+const plugins = {
+  a78: {core: "muhtari", version: "0.18.2", sourceRevision: "9a16023de2c5445653d877c4af3ca4ed051c451b",
+    apiRevision: 8, behaviorRevision: 9, profiles: ["muhtari-ntsc-v2", "muhtari-pal-v1"],
+    configurations: ["muhtari-ntsc-play", "muhtari-pal-play", "muhtari-ntsc-play-savekey", "muhtari-pal-play-savekey"]},
+  nes: {core: "nesturbator", version: "0.1.55", sourceRevision: "8e5eea24386821d6f9d64197fb11a2be4189f6ed",
+    behaviorRevision: 31, profiles: ["nesturbator-ntsc-v1", "nesturbator-pal-v1"], configurations: ["nesturbator-default"]},
+  md: {core: "genewhip", version: "0.9.1", sourceRevision: "079aabf344f2ee8124144ca47478fea3ab577e04",
+    behaviorRevision: 1, profiles: ["genewhip-ntsc-v1"], configurations: ["genewhip-va3-ntsc-u-linear", "genewhip-va3-ntsc-u-sram8k"]},
+  gb: {core: "gabbaboy", version: "0.7.1", sourceRevision: "8125c53e39102f98e68c29974dbc8e8fb6bebae6",
+    behaviorRevision: 4, profiles: ["gabbaboy-dmg-v1", "gabbaboy-cgb-v1"], configurations: ["gabbaboy-dmg-default", "gabbaboy-cgb-default"]},
+  sms: {core: "cogmaster", version: "0.31.0", sourceRevision: "4c744bd956cce682c0b96d853e50c04f3868eec6",
+    behaviorRevision: 1, profiles: ["cogmaster-sms-ntsc-v1", "cogmaster-gg-ntsc-v1"], configurations: ["sms2-export-ntsc-fm-off", "gg-export-ntsc-native-fm-off"]},
+};
+const plugin = plugins[system];
+if (!plugin) throw new Error("Unknown local core");
+manifest.cores = manifest.cores.filter(entry => entry.core !== plugin.core);
+manifest.cores.push({ apiRevision: 1, abiRevision: 1, ...plugin, buildId: "web-" + plugin.core + "-" + plugin.version + "-v1" });
+manifest.files = manifest.files.filter(file => ![system + "-module", system + "-wasm"].includes(file.role));
+for (const [ext, role] of [["mjs", system + "-module"], ["wasm", system + "-wasm"]]) {
+  const name = "libfuturo-" + (system === "a78" ? "a7800" : system) + "." + ext;
+  const data = readFileSync(join(source, name));
+  writeFileSync(join(target, name), data);
+  manifest.files.push({ name, role, bytes: data.length, sha256: createHash("sha256").update(data).digest("hex") });
+}
+writeFileSync(path + ".tmp", JSON.stringify(manifest, null, 2) + "\n");
+renameSync(path + ".tmp", path);
+NODE
+fi

@@ -33,6 +33,9 @@ static const char k_synthetic_media_identity[] = "synthetic-media-v1";
 static const char k_synthetic_configuration_id[] = "synthetic-default";
 #if !defined(LF_WEB_BUILD) || defined(LF_HAS_NESTURBATOR)
 static const char k_nesturbator_profile_id[] = "nesturbator-ntsc-v1";
+#ifdef LF_WEB_NES_REGIONS
+static const char k_nesturbator_pal_profile_id[] = "nesturbator-pal-v1";
+#endif
 #endif
 #if defined(LF_HAS_MUHTARI)
 #if LF_MUHTARI_API_REVISION == 8
@@ -487,12 +490,11 @@ static const char k_nesturbator_configuration_id[] = "nesturbator-default";
 static lf_status nesturbator_query_profile(const char *profile_id,
                                            const char *configuration_id,
                                            lf_profile *out) {
-  (void)profile_id;
   if (configuration_id != NULL &&
       strcmp(configuration_id, k_nesturbator_configuration_id) != 0) {
     return LF_UNSUPPORTED;
   }
-  return lf_nesturbator_query_profile(out);
+  return lf_nesturbator_query_profile(profile_id, out);
 }
 
 static lf_status nesturbator_capability(const char *profile_id,
@@ -507,7 +509,8 @@ static lf_status nesturbator_capability(const char *profile_id,
 static lf_status nesturbator_create(const char *profile_id,
                                     lf_instance *instance) {
   (void)profile_id;
-  return lf_nesturbator_create(instance->allocate, instance->deallocate,
+  return lf_nesturbator_create(instance->descriptor->profile_id,
+                               instance->allocate, instance->deallocate,
                                instance->allocator_context,
                                &instance->nesturbator);
 }
@@ -612,6 +615,12 @@ static lf_status muhtari_capability(const char *profile_id,
       return LF_UNSUPPORTED;
     case LF_CAP_SNAPSHOT:
 #if LF_MUHTARI_API_REVISION == 8
+#ifdef LF_WEB_BUILD
+      if (muhtari_configuration == LF_MUHTARI_CONFIGURATION_PLAY) {
+        *supported = 1U;
+        return LF_OK;
+      }
+#endif
       if (muhtari_profile == LF_MUHTARI_PROFILE_NTSC &&
           muhtari_configuration ==
           LF_MUHTARI_CONFIGURATION_BATTERY_DIAGNOSTIC) {
@@ -726,11 +735,16 @@ static lf_status gabbaboy_capability(const char *profile_id,
       }
       return LF_UNSUPPORTED;
     case LF_CAP_SNAPSHOT:
+#ifdef LF_WEB_BUILD
+      *supported = 1U;
+      return LF_OK;
+#else
       if (strcmp(profile_id, k_gabbaboy_profile_id) == 0) {
         *supported = 1U;
         return LF_OK;
       }
       return LF_UNSUPPORTED;
+#endif
     case LF_CAP_HARDWARE_VIDEO:
     case LF_CAP_CONCURRENT_USE:
       return LF_UNSUPPORTED;
@@ -921,6 +935,21 @@ static lf_status genewhip_import_media(lf_instance *instance,
   return lf_genewhip_import_media(instance->genewhip, identity, source,
                                   extent_bytes);
 }
+#ifdef LF_WEB_BUILD
+static lf_status genewhip_snapshot_size(lf_instance *instance, size_t *size) {
+  return lf_genewhip_snapshot_size(instance->genewhip, size);
+}
+
+static lf_status genewhip_capture_snapshot(lf_instance *instance, uint8_t *data,
+                                          size_t capacity) {
+  return lf_genewhip_capture_snapshot(instance->genewhip, data, capacity);
+}
+
+static lf_status genewhip_restore_snapshot(lf_instance *instance, const uint8_t *data,
+                                          size_t length) {
+  return lf_genewhip_restore_snapshot(instance->genewhip, data, length);
+}
+#endif
 #endif
 
 #if defined(LF_HAS_COGMASTER)
@@ -946,7 +975,13 @@ static lf_status cogmaster_sms_capability(
         return LF_OK;
       }
       return LF_UNSUPPORTED;
+#ifdef LF_WEB_BUILD
     case LF_CAP_SNAPSHOT:
+      *supported = 1U;
+      return LF_OK;
+#else
+    case LF_CAP_SNAPSHOT:
+#endif
     case LF_CAP_HARDWARE_VIDEO:
     case LF_CAP_CONCURRENT_USE:
       return LF_UNSUPPORTED;
@@ -999,6 +1034,21 @@ static lf_status cogmaster_sms_import_media(lf_instance *instance,
   return lf_cogmaster_import_media(instance->cogmaster, identity, source,
                                    extent_bytes);
 }
+#ifdef LF_WEB_BUILD
+static lf_status cogmaster_snapshot_size(lf_instance *instance, size_t *size) {
+  return lf_cogmaster_snapshot_size(instance->cogmaster, size);
+}
+
+static lf_status cogmaster_capture_snapshot(lf_instance *instance, uint8_t *data,
+                                          size_t capacity) {
+  return lf_cogmaster_capture_snapshot(instance->cogmaster, data, capacity);
+}
+
+static lf_status cogmaster_restore_snapshot(lf_instance *instance, const uint8_t *data,
+                                          size_t length) {
+  return lf_cogmaster_restore_snapshot(instance->cogmaster, data, length);
+}
+#endif
 #endif
 
 /* The profile table. Each row is compiled under the guard its profile id
@@ -1034,6 +1084,24 @@ static const lf_profile_descriptor k_profile_descriptors[] = {
         .capture_snapshot = nesturbator_capture_snapshot,
         .restore_snapshot = nesturbator_restore_snapshot,
     },
+#ifdef LF_WEB_NES_REGIONS
+    {
+        .profile_id = k_nesturbator_pal_profile_id,
+        .owner_kind = LF_OWNER_NESTURBATOR,
+        .query_profile = nesturbator_query_profile,
+        .capability = nesturbator_capability,
+        .create = nesturbator_create,
+        .release = nesturbator_release,
+        .set_input = nesturbator_set_input,
+        .load = nesturbator_load,
+        .advance = nesturbator_advance,
+        .copy_media = nesturbator_copy_media,
+        .import_media = nesturbator_import_media,
+        .snapshot_size = nesturbator_snapshot_size,
+        .capture_snapshot = nesturbator_capture_snapshot,
+        .restore_snapshot = nesturbator_restore_snapshot,
+    },
+#endif
 #endif
 #if defined(LF_HAS_MUHTARI)
     {
@@ -1120,6 +1188,11 @@ static const lf_profile_descriptor k_profile_descriptors[] = {
         .advance = cogmaster_sms_advance,
         .copy_media = cogmaster_sms_copy_media,
         .import_media = cogmaster_sms_import_media,
+#ifdef LF_WEB_BUILD
+        .snapshot_size = cogmaster_snapshot_size,
+        .capture_snapshot = cogmaster_capture_snapshot,
+        .restore_snapshot = cogmaster_restore_snapshot,
+#endif
     },
     {
         .profile_id = k_cogmaster_gg_profile_id,
@@ -1133,6 +1206,11 @@ static const lf_profile_descriptor k_profile_descriptors[] = {
         .advance = cogmaster_sms_advance,
         .copy_media = cogmaster_sms_copy_media,
         .import_media = cogmaster_sms_import_media,
+#ifdef LF_WEB_BUILD
+        .snapshot_size = cogmaster_snapshot_size,
+        .capture_snapshot = cogmaster_capture_snapshot,
+        .restore_snapshot = cogmaster_restore_snapshot,
+#endif
     },
 #endif
 #if defined(LF_HAS_GENEWHIP)
@@ -1148,6 +1226,11 @@ static const lf_profile_descriptor k_profile_descriptors[] = {
         .advance = genewhip_advance,
         .copy_media = genewhip_copy_media,
         .import_media = genewhip_import_media,
+#ifdef LF_WEB_BUILD
+        .snapshot_size = genewhip_snapshot_size,
+        .capture_snapshot = genewhip_capture_snapshot,
+        .restore_snapshot = genewhip_restore_snapshot,
+#endif
     },
 #endif
 #if defined(LF_HAS_TWENTYSIXHUNDO)
@@ -1206,7 +1289,7 @@ lf_status lf_get_profile(const char *profile_id, const char *configuration_id,
   if (descriptor == NULL) {
     return LF_INVALID_ARGUMENT;
   }
-  return descriptor->query_profile(profile_id, configuration_id, out);
+  return descriptor->query_profile(descriptor->profile_id, configuration_id, out);
 }
 
 lf_status lf_get_capability(const char *profile_id,
@@ -1348,6 +1431,13 @@ lf_status lf_import_media(lf_instance *instance, const char *identity,
   return instance->descriptor->import_media(instance, identity, source,
                                             extent_bytes);
 }
+
+#if defined(LF_WEB_BUILD) && defined(LF_HAS_GABBABOY)
+lf_status lf_web_rtc_catch_up(lf_instance *instance, uint32_t seconds) {
+  if (!instance || instance->descriptor->owner_kind != LF_OWNER_GABBABOY) return LF_UNSUPPORTED;
+  return lf_gabbaboy_catch_up(instance->gabbaboy, seconds);
+}
+#endif
 
 lf_status lf_get_snapshot_size(lf_instance *instance,
                                size_t *required_bytes) {
