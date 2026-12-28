@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Hosted mode: a host application drives hosted.html?hosted=1. NES only. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FuturoPlayer</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="hosted.css">
+  <script type="module" src="hosted.mjs"></script>
+</head>
+<body>
+  <canvas tabindex="0" aria-label="Game screen" hidden></canvas>
+</body>
+</html>
