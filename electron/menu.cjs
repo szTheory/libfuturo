@@ -21,6 +21,7 @@ const { reloadPlayer } = require("./window.cjs");
 const RELOAD_ITEM_ID = "view-reload-player";
 const FULLSCREEN_ITEM_ID = "view-toggle-fullscreen";
 const OPEN_GAME_ITEM_ID = "file-open-game";
+const CHOOSE_BIOS_ITEM_ID = "file-choose-ngpc-bios";
 const SAVE_STATE_ITEM_ID = "game-save-state";
 const RESTORE_STATE_ITEM_ID = "game-restore-state";
 const RESET_ITEM_ID = "game-reset";
@@ -106,10 +107,13 @@ function buildHelpItems({ openNotices, showUpdates = null, showShortcuts = null 
  * item never adds a recent-documents entry (the dialog passes
  * dontAddToRecent), and CmdOrCtrl+O is not a gameplay key.
  */
-function fileSubmenu(openGame) {
+function fileSubmenu(openGame, chooseBios) {
   if (typeof openGame !== "function") return [{ role: "close" }];
   return [
     { id: OPEN_GAME_ITEM_ID, label: t("Open Game…"), accelerator: "CmdOrCtrl+O", click: openGame },
+    ...(typeof chooseBios === "function"
+      ? [{ id: CHOOSE_BIOS_ITEM_ID, label: t("Choose Neo Geo Pocket Color BIOS…"), click: () => chooseBios() }]
+      : []),
     { type: "separator" },
     { role: "close" },
   ];
@@ -122,7 +126,7 @@ function fileSubmenu(openGame) {
  * top-level menu only when non-empty; the order on darwin is appMenu, File,
  * Edit, View, Window, Help.
  */
-function buildMenuTemplate({ isPackaged, win, fullscreenItem = null, help = [], openGame = null, game = [] }) {
+function buildMenuTemplate({ isPackaged, win, fullscreenItem = null, help = [], openGame = null, chooseBios = null, game = [] }) {
   const view = [];
   if (fullscreenItem) {
     view.push(fullscreenItem, { type: "separator" });
@@ -139,7 +143,7 @@ function buildMenuTemplate({ isPackaged, win, fullscreenItem = null, help = [], 
 
   const template = [
     ...(process.platform === "darwin" ? [{ role: "appMenu" }] : []),
-    { label: t("File"), submenu: fileSubmenu(openGame) },
+    { label: t("File"), submenu: fileSubmenu(openGame, chooseBios) },
     ...(Array.isArray(game) && game.length > 0 ? [{ label: t("Game"), submenu: game }] : []),
     { role: "editMenu" },
     { label: t("View"), submenu: view },
@@ -156,9 +160,9 @@ function buildMenuTemplate({ isPackaged, win, fullscreenItem = null, help = [], 
  * fullscreen MenuItem (resolved by id, never the template object) or null when
  * no slot was supplied.
  */
-function installMenu({ isPackaged, win, fullscreenItem = null, help = [], openGame = null, game = [] }) {
+function installMenu({ isPackaged, win, fullscreenItem = null, help = [], openGame = null, chooseBios = null, game = [] }) {
   const menu = Menu.buildFromTemplate(
-    buildMenuTemplate({ isPackaged, win, fullscreenItem, help, openGame, game }),
+    buildMenuTemplate({ isPackaged, win, fullscreenItem, help, openGame, chooseBios, game }),
   );
   Menu.setApplicationMenu(menu);
   return {
@@ -171,6 +175,7 @@ module.exports = {
   RELOAD_ITEM_ID,
   FULLSCREEN_ITEM_ID,
   OPEN_GAME_ITEM_ID,
+  CHOOSE_BIOS_ITEM_ID,
   SAVE_STATE_ITEM_ID,
   RESTORE_STATE_ITEM_ID,
   RESET_ITEM_ID,

@@ -16,8 +16,8 @@ const { installMenu, createFullscreenItem, buildHelpItems, buildGameItems,
   SAVE_STATE_ITEM_ID, RESTORE_STATE_ITEM_ID, RESET_ITEM_ID, PAUSE_ITEM_ID,
 } = require("./menu.cjs");
 const { createMetadata } = require("./metadata.cjs");
-const { createIntake, openGameDialog } = require("./intake.cjs");
-const { packageNgpc } = require("./ngpc.cjs");
+const { createIntake, openGameDialog, payloadExtensions } = require("./intake.cjs");
+const { BIOS_FILE_NAME, createNgpc } = require("./ngpc.cjs");
 const {
   createRecents,
   createRecentsIpc,
@@ -521,8 +521,10 @@ function run() {
     recents = createRecents({
       file: path.join(app.getPath("userData"), RECENTS_FILE_NAME),
     });
+    const extensions = payloadExtensions(payloadRoot());
     home = createHome({
       file: path.join(app.getPath("userData"), HOME_FILE_NAME),
+      extensions,
     });
     // Assign the ref before the first load so the preload's lf:open-ready and
     // the queued command-line/open-file path can find the window.
@@ -538,7 +540,38 @@ function run() {
       win,
       showOpenDialog: (target, options) => dialog.showOpenDialog(target, options),
       openPath: target => openGame(target),
+      extensions,
     });
+    // Neo Geo Pocket Color boots the user's own Color BIOS, which the app keeps
+    // a private copy of. A development build may instead read one from
+    // FUTUROPLAYER_NGPC_BIOS. None ships with the app.
+    const ngpc = createNgpc({
+      file: path.join(app.getPath("userData"), BIOS_FILE_NAME),
+      override: app.isPackaged ? null : process.env.FUTUROPLAYER_NGPC_BIOS,
+      chooseFile: async () => {
+        const result = await dialog.showOpenDialog(win, {
+          title: t("Choose your Color BIOS"),
+          message: t("Choose your Neo Geo Pocket Color BIOS (65536 bytes). FuturoPlayer keeps a private copy on this computer."),
+          properties: ["openFile", "dontAddToRecent"],
+        });
+        return result.canceled ? null : result.filePaths?.[0] ?? null;
+      },
+    });
+    const chooseBios = async () => {
+      const result = await ngpc.choose();
+      if (result.ok) {
+        await dialog.showMessageBox(win, {
+          message: t("Color BIOS saved"),
+          detail: t("It is used the next time you open a Neo Geo Pocket Color game."),
+        });
+      } else if (result.reason === "bad-bios") {
+        await dialog.showMessageBox(win, {
+          type: "error",
+          message: t("That file is not a Color BIOS"),
+          detail: t("A Neo Geo Pocket Color BIOS is exactly 65536 bytes."),
+        });
+      }
+    };
     // Export durability: the page's blob download is routed through a native
     // save dialog. The handler must exist before the page can export, so it is
     // installed after the window and before the first load.
@@ -585,12 +618,10 @@ function run() {
       return true;
     });
     win.once("closed", () => ipcMain.removeHandler("lf:copy-error"));
-    // Neo Geo Pocket Color boots the user's own Color BIOS. Only development
-    // builds read it, and only from this setting; the page sends cartridge
-    // bytes and never sees or chooses the path.
+    // The page sends cartridge bytes and never sees or chooses the BIOS path.
     ipcMain.handle("lf:ngpc-package", (event, cart) => {
       if (!isAuthorizedEvent(event, win)) return { ok: false, reason: "no-bios" };
-      return packageNgpc(cart, app.isPackaged ? null : process.env.FUTUROPLAYER_NGPC_BIOS);
+      return ngpc.pack(cart);
     });
     win.once("closed", () => ipcMain.removeHandler("lf:ngpc-package"));
     ipcMain.handle("lf:quit-player", event => {
@@ -648,6 +679,7 @@ function run() {
         fullscreenItem: createFullscreenItem({ win }),
         help,
         openGame: openGameDialogAction,
+        chooseBios: extensions.includes(".ngc") ? chooseBios : null,
         game: buildGameItems({ sendCommand: sendGameCommand }),
       });
       gameMenu = installed.menu;

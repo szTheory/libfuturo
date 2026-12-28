@@ -12,6 +12,16 @@ const french = {
   "Keyboard Shortcuts": "Raccourcis clavier",
   "Licence Notices": "Licences",
   "Open Game…": "Ouvrir un jeu…",
+  "Choose Neo Geo Pocket Color BIOS…": "Choisir le BIOS Neo Geo Pocket Color…",
+  "Choose your Color BIOS": "Choisissez votre BIOS couleur",
+  "Choose your Neo Geo Pocket Color BIOS (65536 bytes). FuturoPlayer keeps a private copy on this computer.":
+    "Choisissez votre BIOS Neo Geo Pocket Color (65536 octets). FuturoPlayer en conserve une copie privée sur cet ordinateur.",
+  "Color BIOS saved": "BIOS couleur enregistré",
+  "It is used the next time you open a Neo Geo Pocket Color game.":
+    "Il sera utilisé à la prochaine ouverture d’un jeu Neo Geo Pocket Color.",
+  "That file is not a Color BIOS": "Ce fichier n’est pas un BIOS couleur",
+  "A Neo Geo Pocket Color BIOS is exactly 65536 bytes.":
+    "Un BIOS Neo Geo Pocket Color fait exactement 65536 octets.",
   "Reload Player": "Recharger le lecteur",
   File: "Fichier",
   Game: "Jeu",
@@ -41,6 +51,16 @@ const german = {
   "Keyboard Shortcuts": "Tastenkürzel",
   "Licence Notices": "Lizenzhinweise",
   "Open Game…": "Spiel öffnen …",
+  "Choose Neo Geo Pocket Color BIOS…": "Neo-Geo-Pocket-Color-BIOS auswählen …",
+  "Choose your Color BIOS": "Color-BIOS auswählen",
+  "Choose your Neo Geo Pocket Color BIOS (65536 bytes). FuturoPlayer keeps a private copy on this computer.":
+    "Wähle dein Neo-Geo-Pocket-Color-BIOS (65536 Byte). FuturoPlayer behält eine private Kopie auf diesem Computer.",
+  "Color BIOS saved": "Color-BIOS gespeichert",
+  "It is used the next time you open a Neo Geo Pocket Color game.":
+    "Es wird beim nächsten Öffnen eines Neo-Geo-Pocket-Color-Spiels verwendet.",
+  "That file is not a Color BIOS": "Diese Datei ist kein Color-BIOS",
+  "A Neo Geo Pocket Color BIOS is exactly 65536 bytes.":
+    "Ein Neo-Geo-Pocket-Color-BIOS ist genau 65536 Byte groß.",
   "Reload Player": "Player neu laden",
   "File": "Datei",
   "Game": "Spiel",

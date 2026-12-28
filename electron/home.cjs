@@ -76,8 +76,11 @@ function displayName(value, fallback) {
   return clean || fallback;
 }
 
-function isPlayableExtension(name) {
-  return Object.prototype.hasOwnProperty.call(PLAYABLE_SYSTEMS, path.extname(name).toLowerCase());
+// `extensions` is what this payload has a core for; null offers every one.
+function isPlayableExtension(name, extensions = null) {
+  const extension = path.extname(name).toLowerCase();
+  return Object.prototype.hasOwnProperty.call(PLAYABLE_SYSTEMS, extension)
+    && (!extensions || extensions.includes(extension));
 }
 
 // Markdown and Mega Drive cartridges share .md. Read only the console tag.
@@ -160,6 +163,7 @@ function createHome({
   maxScan = MAX_SCAN,
   maxRoots = MAX_ROOTS,
   maxMap = MAX_MAP,
+  extensions = null,
   stat = fsp.stat,
   lstat = fsp.lstat,
   realpath = fsp.realpath,
@@ -339,7 +343,7 @@ function createHome({
         breadcrumb: null,
       };
       remember(entry);
-      if (isPlayableExtension(dirent.name)) {
+      if (isPlayableExtension(dirent.name, extensions)) {
         candidates.push(entry);
       } else {
         other.push({ id, name, kind: "file", system: null, supported: false, reason: "unsupported" });
