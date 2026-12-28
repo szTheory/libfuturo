@@ -116,6 +116,13 @@ test("a release with the Game Boy core offers .gb and .gbc", async t => {
   assert.deepEqual(await offered(["nes-module"]), [".nes"]);
 });
 
+test("a release with the Cogmaster core offers .sms and .gg", async t => {
+  const dir = await tempDir(t);
+  await fsp.writeFile(path.join(dir, "manifest.json"),
+    JSON.stringify({ files: ["nes-module", "sms-module"].map(role => ({ name: role, role })) }));
+  assert.deepEqual(payloadExtensions(dir), [".nes", ".sms", ".gg"]);
+});
+
 test("the preload drop policy matches the intake policy", () => {
   // The preload cannot import the intake (a sandboxed preload may require only
   // "electron"), so its copy is evaluated from source here and pinned equal.

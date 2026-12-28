@@ -46,7 +46,7 @@ test("the shipped manifest covers every file with a matching digest", async t =>
   }
 
   // The pinned core identities, including the four play configurations.
-  const [a78, nes, ngpc, gb] = manifest.cores;
+  const [a78, nes, ngpc, gb, sms] = manifest.cores;
   assert.equal(a78.core, "muhtari");
   assert.equal(a78.version, "0.18.2");
   assert.equal(a78.sourceRevision, "9a16023de2c5445653d877c4af3ca4ed051c451b");
@@ -80,6 +80,13 @@ test("the shipped manifest covers every file with a matching digest", async t =>
   assert.equal(gb.buildId, "web-gb-0.7.1-v1");
   assert.deepEqual(gb.profiles, ["gb-dmg-v1", "gb-cgb-v1"]);
   assert.deepEqual(gb.configurations, ["gb-dmg-default", "gb-cgb-default"]);
+  assert.equal(sms.core, "cogmaster");
+  assert.equal(sms.version, "0.44.1");
+  assert.equal(sms.sourceRevision, "ce0bbf73fff659c30f5f651fee43f42b46245302");
+  assert.equal(sms.behaviorRevision, 1);
+  assert.equal(sms.buildId, "web-sms-0.44.1-v1");
+  assert.deepEqual(sms.profiles, ["sms-ntsc-v1", "gg-ntsc-v1"]);
+  assert.deepEqual(sms.configurations, ["sms2-export-ntsc-fm-off", "gg-export-ntsc-native-fm-off"]);
 
   // Exactly one file carries the worker role; boot.mjs resolves it by role.
   const workers = manifest.files.filter(file => file.role === "worker");
@@ -93,8 +100,8 @@ test("the shipped manifest covers every file with a matching digest", async t =>
 test("the release ships its notices and a meta CSP", async t => {
   if (!existsSync(MANIFEST)) return t.skip(MISSING);
   const notice = await readFile(join(DIST, "NOTICE.md"), "utf8");
-  for (const name of ["libfuturo", "Muhtari", "Nesturbator", "GeoSatchel", "GabbaBoy", "Emscripten",
-    "musl", "compiler-rt", "palette"]) {
+  for (const name of ["libfuturo", "Muhtari", "Nesturbator", "GeoSatchel", "GabbaBoy", "Cogmaster",
+    "emu2413", "TMS9918A", "Emscripten", "musl", "compiler-rt", "palette"]) {
     assert.match(notice, new RegExp(name, "i"), name);
   }
   const license = await readFile(join(DIST, "LICENSE"), "utf8");
