@@ -491,7 +491,7 @@ function run() {
     }
     // The native About panel reads the shell version at ready and the bundled
     // player version from the staged payload manifest.
-    installAbout({ app, payloadRoot: payloadRoot() });
+    installAbout({ app });
     // The Phase 25 --gate observation path is kept intact for the probe; the
     // Phase 26 harness has its own entry and never calls run().
     if (gate) {

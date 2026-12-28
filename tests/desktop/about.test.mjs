@@ -44,23 +44,15 @@ test("readPlayerVersion returns null for a non-string or empty moduleVersion", t
   }
 });
 
-test("buildAboutOptions maps the five measured fields", () => {
-  assert.deepEqual(buildAboutOptions({ appVersion: "0.1.0", playerVersion: "0.6.1" }), {
+test("the About panel shows one version, the app's", () => {
+  assert.deepEqual(buildAboutOptions({ appVersion: "0.1.0" }), {
     applicationName: "FuturoPlayer",
     applicationVersion: "0.1.0",
-    version: "0.6.1",
-    credits: "Bundled browser player 0.6.1",
+    version: "",
     copyright: "Apache-2.0",
   });
   assert.equal(ABOUT_NAME, "FuturoPlayer");
   assert.equal(COPYRIGHT, "Apache-2.0");
-});
-
-test("a null player version yields unknown in version and credits", () => {
-  const options = buildAboutOptions({ appVersion: "0.1.0", playerVersion: null });
-  assert.equal(options.version, "unknown");
-  assert.equal(options.credits, "Bundled browser player unknown");
-  assert.equal(options.applicationVersion, "0.1.0");
 });
 
 test("installAbout sets the built options and returns them", t => {
@@ -73,7 +65,7 @@ test("installAbout sets the built options and returns them", t => {
   };
   const returned = installAbout({ app, payloadRoot: dir });
   assert.deepEqual(calls, [returned]);
-  assert.deepEqual(returned, buildAboutOptions({ appVersion: "0.0.0", playerVersion: "0.6.1" }));
+  assert.deepEqual(returned, buildAboutOptions({ appVersion: "0.0.0" }));
 });
 
 // The preload's own lines, run against a fake bridge.

@@ -113,8 +113,7 @@ test("about-menu accepts the placeholder or a real shell version but not a malfo
       options: {
         applicationName: "FuturoPlayer",
         applicationVersion,
-        version: "0.8.0",
-        credits: "Bundled browser player 0.8.0",
+        version: "",
         copyright: "Apache-2.0",
       },
       appVersion: applicationVersion,

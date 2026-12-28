@@ -31,17 +31,15 @@ function readPlayerVersion(payloadRoot) {
 }
 
 /**
- * Map the measured About panel fields: applicationName is the panel title,
- * applicationVersion renders before the parenthesized version, version holds
- * the bundled player version, credits labels it, copyright is the licence.
+ * The About panel shows one version, the app's. The empty `version` stops macOS
+ * printing a second one in parentheses. The bundled player version stays in the
+ * payload manifest.
  */
-function buildAboutOptions({ appVersion, playerVersion }) {
-  const player = playerVersion ?? UNKNOWN_VERSION;
+function buildAboutOptions({ appVersion }) {
   return {
     applicationName: ABOUT_NAME,
     applicationVersion: appVersion,
-    version: player,
-    credits: `${t("Bundled browser player")} ${player}`,
+    version: "",
     copyright: COPYRIGHT,
   };
 }
@@ -66,11 +64,8 @@ function hostArgument({ appVersion, platform, systemVersion, arch }) {
  * Install the native About panel options at ready. Returns the options that
  * were set so the gate can record the real mapping instead of recomputing it.
  */
-function installAbout({ app, payloadRoot }) {
-  const options = buildAboutOptions({
-    appVersion: app.getVersion(),
-    playerVersion: readPlayerVersion(payloadRoot),
-  });
+function installAbout({ app }) {
+  const options = buildAboutOptions({ appVersion: app.getVersion() });
   app.setAboutPanelOptions(options);
   return options;
 }
