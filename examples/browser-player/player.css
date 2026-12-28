@@ -2344,6 +2344,7 @@ html:fullscreen .screen { width: 100vw !important; height: 100vh !important; }
 }
 #menu-view-tiles .menu-row::before { inset: 0; }
 #menu-view-tiles .menu-row > svg { width: 30px; height: 30px; color: inherit; }
+#menu-view-tiles .menu-row[aria-disabled="true"]:not([data-highlighted]) { color: var(--faint); }
 #menu-view-tiles .menu-row[data-highlighted] {
   background: var(--accent);
   color: var(--accent-ink);

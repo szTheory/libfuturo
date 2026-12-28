@@ -87,7 +87,7 @@ export const NoGameLoaded = {
     expect(page.text("#status"))
       .toBe("");
     const input = page.document.querySelector("#file");
-    expect(input.accept).toBe(".nes,.a78,.bin,.gb,.gbc,.sms,.gg,.md,.gen");
+    expect(input.accept).toBe(".nes,.a78,.bin,.gb,.gbc,.sms,.gg,.md,.gen,.ngc,.ngp");
     expect(page.text("#home-clock")).toMatch(/\d+:\d{2}/);
     expect(page.text('#home-open span:last-child')).toBe("Open a file…");
     expect(page.visible('#home-open')).toBe(true);

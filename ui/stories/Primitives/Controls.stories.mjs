@@ -54,7 +54,7 @@ export const PrimaryAction = {
     const label = doc.querySelector("#home-open");
 
     expect(input.type).toBe("file");
-    expect(input.accept).toBe(".nes,.a78,.bin,.gb,.gbc,.sms,.gg,.md,.gen");
+    expect(input.accept).toBe(".nes,.a78,.bin,.gb,.gbc,.sms,.gg,.md,.gen,.ngc,.ngp");
     expect(input.getAttribute("aria-labelledby")).toBe(label.id);
     expect(input.tabIndex).toBe(-1);
     expect(label.textContent.trim()).toBe("Open a file…");

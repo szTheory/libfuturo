@@ -130,6 +130,17 @@ const CONSOLES = Object.freeze({
     <path fill="#71cf91" d="M48 55h4v3h-4z"/>
     <path fill="#4ca2ed" d="M53 55h4v3h-4z"/>
     <path stroke="#14191f" stroke-width="2" d="M94 18h11M93 53h14m-14 4h14m-14 4h12"/>`,
+  "system-ngpc": `
+    <rect x="9" y="8" width="102" height="62" rx="15" fill="#1d3f4b"/>
+    <rect x="9" y="6" width="102" height="60" rx="15" fill="#3f8196"/>
+    <rect x="36" y="11" width="48" height="47" rx="5" fill="#171b23"/>
+    <path fill="#637889" d="M43 16h34v33H43z"/>
+    <path fill="#b5cbd9" d="M44 17h32v31H44z"/>
+    <circle fill="#191e27" cx="22" cy="33" r="9"/><circle fill="#8b96a1" cx="22" cy="31" r="5.5"/>
+    <circle fill="#191e27" cx="94" cy="37" r="5.5"/><circle fill="#191e27" cx="103" cy="26" r="5.5"/>
+    <path fill="#ef5e53" d="M39 27h2v4h-2z"/>
+    <path stroke="#14191f" stroke-width="3" stroke-linecap="round" d="M91 54h9"/>
+    <path stroke="#14191f" stroke-width="2" d="M17 49h10m-10 4h10"/>`,
   "system-md": `
     <path fill="#1c2129" d="M7 27 18 11h84l11 16v31l-8 7H15l-8-7z"/>
     <path fill="#535b66" d="M7 27 18 11h84l11 16v25H7z"/>

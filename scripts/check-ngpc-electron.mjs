@@ -24,6 +24,7 @@ const payload = path.join(root, ".local/ngpc/player");
 const bios = path.join(fixtures, "geosatchel-boot.bios");
 const bootGame = path.join(fixtures, "boot-witness.ngc");
 const progressGame = path.join(fixtures, "progress-witness.ngc");
+const nesGame = path.join(root, "build/browser-player/fixtures/input.nes");
 const WAIT_MS = 20000;
 const shots = process.env.NGPC_CHECK_SHOTS;
 
@@ -145,9 +146,58 @@ async function play({ app, page, open }, file) {
     && /^Playing/.test(document.querySelector("#status")?.textContent ?? ""), digest));
 }
 
+// The module reports save states unsupported: nothing may offer them.
+async function saveStatesOff({ app, page }) {
+  check("in-game save state and restore are marked unavailable", await until(() => page.evaluate(() =>
+    ["#menu-save-state", "#menu-restore-state"]
+      .every(id => document.querySelector(id).getAttribute("aria-disabled") === "true"))));
+  check("quick save, quick restore and rewind are not offered", await page.evaluate(() =>
+    document.querySelector(".quick-actions").classList.contains("no-states")
+    && !document.querySelector("#quick-save").checkVisibility()
+    && !document.querySelector("#quick-restore").checkVisibility()
+    && !document.querySelector("#quick-rewind").checkVisibility()));
+  const enabled = await app.evaluate(({ Menu }) => ["game-save-state", "game-restore-state"]
+    .map(id => Menu.getApplicationMenu()?.getMenuItemById(id)?.enabled));
+  check("system menu save state and restore are disabled",
+    enabled.every(value => value === false), String(enabled));
+}
+
+async function controlsGuide({ page }) {
+  await page.evaluate(() => document.querySelector("#quick-menu").click());
+  const focused = () => page.evaluate(() => document.activeElement?.id);
+  await page.evaluate(() => document.querySelector("#menu-resume").focus());
+  for (let step = 0; step < 3; step += 1) await page.keyboard.press("ArrowRight");
+  check("the keyboard moves past the unavailable tiles", await focused() === "menu-controls", await focused());
+  await page.evaluate(() => document.querySelector("#menu-resume").focus());
+  check("unavailable tiles are drawn dimmed", await until(() => page.evaluate(() => {
+    const color = id => getComputedStyle(document.querySelector(id)).color;
+    return color("#menu-save-state") !== color("#menu-controls")
+      && color("#menu-restore-state") !== color("#menu-controls");
+  })));
+  await shot(page, "menu");
+  await page.evaluate(() => document.querySelector("#menu-restore-state").click());
+  check("restore says why and opens nothing",
+    await until(async () => (await text(page, "#save-warning")).includes("support save states"))
+    && await page.evaluate(() => document.querySelector("#menu-view-tiles").checkVisibility()),
+    await text(page, "#save-warning"));
+  await page.evaluate(() => document.querySelector("#dismiss-save-warning").click());
+  await page.evaluate(() => document.querySelector("#menu-controls").click());
+  const guide = await until(() => page.evaluate(() => [...document.querySelectorAll(
+    "#game-controls-map dd")].map(item => item.textContent).join("|")));
+  check("controls guide lists Move, A, B and Option without Select",
+    /^Move\|A\|B\|Option\|/.test(guide ?? "") && !guide.includes("Select"), String(guide));
+  check("keyboard help names Enter as Option",
+    (await text(page, "#menu-controls-text")).includes("Enter: Option."));
+  await shot(page, "controls");
+}
+
 async function videoInputAndAudio(session) {
   const { page } = session;
   if (!check("boot cartridge plays", await play(session, bootGame), await text(page, "#status"))) return;
+  check("the status names the system",
+    await text(page, "#status") === "Playing Neo Geo Pocket Color.", await text(page, "#status"));
+  check("the rail names the system",
+    (await text(page, "#rail-meta")).includes("Neo Geo Pocket Color"), await text(page, "#rail-meta"));
   check("audio is not silent", await until(() => heard(page)));
   await sleep(1000);
   const idle = await picture(page);
@@ -161,6 +211,8 @@ async function videoInputAndAudio(session) {
     await until(async () => idle !== await picture(page), 5000));
   await page.keyboard.up("ArrowRight");
   await page.keyboard.up("KeyZ");
+  await saveStatesOff(session);
+  await controlsGuide(session);
 }
 
 async function writeProgress(session) {
@@ -178,13 +230,48 @@ async function writeProgress(session) {
 
 async function restoreProgress(session) {
   const { page } = session;
+  check("the home screen lists a recent ngpc game", await until(() => page.evaluate(() =>
+    Boolean(document.querySelector('.recents-item[data-game-system="ngpc"]')))));
+  await shot(page, "home");
   if (!check("progress cartridge reopens", await play(session, progressGame), await text(page, "#status"))) return;
   check("progress is restored after relaunch without input",
     await until(async () => await corner(page) === 255, 5000), await text(page, "#save"));
 }
 
+// A refused NGPC file says why, and the player goes on to play something else.
+async function refusal(temp, name, options, reason) {
+  await withApp({ appData: path.join(temp, name), ...options }, async ({ app, page, open }) => {
+    const status = () => text(page, "#status");
+    await focus(app);
+    await open(progressGame);
+    const refused = `This cartridge is not supported: ${reason}.`;
+    check(`${name}: ngpc is refused with its reason`,
+      await until(async () => await status() === refused), await status());
+    await shot(page, name);
+    await focus(app);
+    await open(nesGame);
+    check(`${name}: another system still plays`,
+      await until(async () => await status() === "Playing your NES game."), await status());
+  });
+}
+
+// The same payload with the ngpc module taken out.
+function payloadWithoutNgpc(temp) {
+  const copy = path.join(temp, "bare-payload");
+  fs.cpSync(payload, copy, { recursive: true });
+  const manifestPath = path.join(copy, "manifest.json");
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  for (const file of manifest.files.filter(entry => entry.role.startsWith("ngpc-"))) {
+    fs.rmSync(path.join(copy, file.name));
+  }
+  manifest.files = manifest.files.filter(entry => !entry.role.startsWith("ngpc-"));
+  manifest.cores = manifest.cores.filter(entry => entry.core !== "geosatchel");
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+  return copy;
+}
+
 async function main() {
-  for (const file of [bios, bootGame, progressGame, path.join(payload, "manifest.json")]) {
+  for (const file of [bios, bootGame, progressGame, nesGame, path.join(payload, "manifest.json")]) {
     if (!fs.existsSync(file)) throw new Error("run scripts/prepare-ngpc-dev.sh first");
   }
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "lf-ngpc-check-"));
@@ -195,6 +282,14 @@ async function main() {
       await writeProgress(session);
     });
     await withApp({ appData }, restoreProgress);
+    await refusal(temp, "no-bios", { biosPath: null },
+      "Neo Geo Pocket Color needs your 65536-byte Color BIOS; set FUTUROPLAYER_NGPC_BIOS");
+    const shortBios = path.join(temp, "short.bios");
+    fs.writeFileSync(shortBios, Buffer.alloc(1000, 7));
+    await refusal(temp, "bad-bios", { biosPath: shortBios },
+      "the Color BIOS in FUTUROPLAYER_NGPC_BIOS is not a 65536-byte file");
+    await refusal(temp, "not-installed", { playerDir: payloadWithoutNgpc(temp) },
+      "the Neo Geo Pocket Color core is not installed");
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }

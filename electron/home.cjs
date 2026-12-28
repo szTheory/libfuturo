@@ -36,7 +36,7 @@ const ID_LENGTH = 16;
 // The playable surface for this path. Intake also accepts .bin, but the region
 // prompt is not wired through the home listing, so a .bin entry is shown as
 // unsupported instead of opening into an ambiguous machine.
-const PLAYABLE_SYSTEMS = Object.freeze({ ".nes": "nes", ".a78": "a78", ".gb": "gb", ".gbc": "gbc", ".sms": "sms", ".gg": "gg", ".md": "md", ".gen": "md" });
+const PLAYABLE_SYSTEMS = Object.freeze({ ".nes": "nes", ".a78": "a78", ".gb": "gb", ".gbc": "gbc", ".sms": "sms", ".gg": "gg", ".md": "md", ".gen": "md", ".ngc": "ngpc", ".ngp": "ngpc" });
 
 const HOME_REASONS = Object.freeze([
   "missing",
