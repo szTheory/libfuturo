@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// Headless check of the local Cogmaster (Master System and Game Gear) web
-// module, driven through `scripts/fp run`.
-//   node scripts/check-cogmaster-module.mjs [build output folder]
+// Headless check of the Cogmaster (Master System and Game Gear) web module,
+// driven through `scripts/fp run`.
+//   scripts/build-web-cogmaster.sh && node scripts/check-cogmaster-module.mjs [build output folder]
 // Uses the repository's generated test ROMs and native oracle digests from
 // tests/installed-consumer. Needs a host C compiler (CC, default cc).
 import assert from "node:assert/strict";
@@ -116,12 +116,23 @@ function script(name, lines) {
   return path;
 }
 
+// The identity the release manifest records, held to what the module reports.
 function identity(report, system, config, size) {
-  assert.equal(report.core.coreId, "cogmaster");
-  assert.equal(report.core.coreVersion, "0.44.1");
-  assert.equal(report.core.buildId, "web-sms-0.44.1-v1");
-  assert.equal(report.core.profileId, `${system}-ntsc-v1`);
-  assert.equal(report.core.configurationId, config);
+  const core = JSON.parse(readFileSync(join(out, "core.json"), "utf8"));
+  assert.deepEqual([core.core, core.version, core.sourceRevision, core.buildId],
+    ["cogmaster", "0.44.1", "ce0bbf73fff659c30f5f651fee43f42b46245302", "web-sms-0.44.1-v1"]);
+  const profile = { sms: 0, gg: 1 }[system];
+  assert.equal(core.profiles[profile], `${system}-ntsc-v1`);
+  assert.equal(core.configurations[profile], config);
+  assert.deepEqual(report.core, {
+    coreId: core.core,
+    coreVersion: core.version,
+    buildId: core.buildId,
+    profileId: core.profiles[profile],
+    configurationId: core.configurations[profile],
+    apiRevision: core.apiRevision,
+    behaviourRevision: core.behaviorRevision,
+  }, system);
   assert.deepEqual([report.geometry.width, report.geometry.height], size);
   assert.deepEqual(report.fps, { num: 1640625, den: 27379 });
   assert.equal(report.audioRate, 48000);
