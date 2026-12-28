@@ -470,10 +470,22 @@ installed package. If a downstream distribution includes the DABG ROM, this
 project requires that it carry the same notice. This repository has not edited
 or otherwise changed any downstream distribution.
 
+## GeoSatchel 0.23.0
+
+The Neo Geo Pocket Color core is GeoSatchel 0.23.0, source revision
+`22268a976540f96ee785eb190efd67f043a61379`, from
+<https://github.com/szTheory/geosatchel>, licensed under the Apache License,
+Version 2.0. The complete text of that licence ships as `LICENSE`. The module is
+compiled with GeoSatchel's LibFuturo profile against the LibFuturo public header
+of revision `ee59aae281ff2d21a157c5aa2377197994fec559`. No console firmware and
+no game ships with the player: Neo Geo Pocket Color games start only with a BIOS
+file that the user supplies.
+
 ## Emscripten
 
 The player is built with Emscripten, which offers the MIT licence and the
-University of Illinois/NCSA Open Source License.
+University of Illinois/NCSA Open Source License. The AUTHORS file named in the
+licence below ships beside this notice as `EMSCRIPTEN-AUTHORS.txt`.
 
 ```text
 Emscripten is available under 2 licenses, the MIT license and the

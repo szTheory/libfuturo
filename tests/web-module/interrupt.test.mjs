@@ -26,12 +26,24 @@ case "$1" in
 esac
 `;
 
-async function interrupt(script, signal) {
+// The third core's build fetches its source first; this stands in for git.
+const GIT = `#!/usr/bin/env bash
+case " $* " in
+  *" clone "*) mkdir -p "\${@: -1}" ;;
+  *" rev-parse "*) echo 22268a976540f96ee785eb190efd67f043a61379 ;;
+esac
+`;
+
+async function interrupt(script, signal, args = dir => ["--build-only"]) {
   const dir = await mkdtemp(join(tmpdir(), "libfuturo-interrupt-"));
   await writeFile(join(dir, "docker"), DOCKER);
   await chmod(join(dir, "docker"), 0o755);
+  if (script.includes("geosatchel")) {
+    await writeFile(join(dir, "git"), GIT);
+    await chmod(join(dir, "git"), 0o755);
+  }
   // Its own process group, which is what Ctrl-C in a terminal signals.
-  const child = spawn("bash", [join(ROOT, script), ...(script.startsWith("scripts/") ? ["--build-only"] : [])], {
+  const child = spawn("bash", [join(ROOT, script), ...args(dir)], {
     detached: true,
     stdio: "ignore",
     env: { ...process.env, FAKE_DIR: dir, PATH: `${dir}${delimiter}${process.env.PATH}` },
@@ -58,4 +70,6 @@ async function interrupt(script, signal) {
 for (const signal of ["SIGINT", "SIGTERM"]) {
   test(`${signal} stops scripts/play-web.sh and removes its container`,
     () => interrupt("scripts/play-web.sh", signal));
+  test(`${signal} stops scripts/build-web-geosatchel.sh and removes its container`,
+    () => interrupt("scripts/build-web-geosatchel.sh", signal, dir => [join(dir, "out")]));
 }

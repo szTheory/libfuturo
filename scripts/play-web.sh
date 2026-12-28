@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Build the browser player (Muhtari 0.18.2, pinned Emscripten), serve it on
-# loopback and open it in Google Chrome.
+# Build the browser player and its pinned cores (Muhtari, Nesturbator and
+# GeoSatchel, pinned Emscripten), serve it on loopback and open it in Google
+# Chrome.
 #   scripts/play-web.sh [--no-open | --build-only]
 set -euo pipefail
 
@@ -36,11 +37,18 @@ SOURCE_REVISION="$(git -C "$ROOT_DIR" rev-parse HEAD)"
 readonly SOURCE_REVISION
 mkdir -p "$WORK_DIR"
 
-# Remove only the container this run created.
+# Remove only the container this run created. The third core's build removes
+# its own when it is told to stop.
 client=''
+module_build=''
 cleanup() {
   if [[ -n "$client" ]]; then kill -KILL "$client" 2>/dev/null || true; fi
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  if [[ -n "$module_build" ]]; then
+    kill -TERM "$module_build" 2>/dev/null || true
+    wait "$module_build" 2>/dev/null || true
+    module_build=''
+  fi
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -153,10 +161,21 @@ docker run --rm --init --name "$CONTAINER" \
 client=$!
 wait "$client"
 client=''
+
+# Third core: Neo Geo Pocket Color, from GeoSatchel's public tag.
+NGPC_DIR="$WORK_DIR/geosatchel"
+bash "$ROOT_DIR/scripts/build-web-geosatchel.sh" "$NGPC_DIR" &
+module_build=$!
+wait "$module_build"
+module_build=''
+cp "$NGPC_DIR/libfuturo-ngpc.mjs" "$NGPC_DIR/libfuturo-ngpc.wasm" "$WORK_DIR/dist/"
+# The Emscripten licence in NOTICE.md names its authors file.
+cp "$NGPC_DIR/licenses/emscripten/AUTHORS" "$WORK_DIR/dist/EMSCRIPTEN-AUTHORS.txt"
+
 trap - EXIT INT TERM
 cleanup
 
-# The manifest runs on the host after both builds: the container has no Node,
+# The manifest runs on the host after the builds: the container has no Node,
 # and the manifest names every shipped file with its digest and core identity.
 node "$ROOT_DIR/examples/browser-player/make-manifest.mjs" --dir "$WORK_DIR/dist"
 

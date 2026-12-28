@@ -40,7 +40,10 @@ const ASSETS = [
   ["libfuturo-a7800.wasm", "a78-wasm"],
   ["libfuturo-nes.mjs", "nes-module"],
   ["libfuturo-nes.wasm", "nes-wasm"],
+  ["libfuturo-ngpc.mjs", "ngpc-module"],
+  ["libfuturo-ngpc.wasm", "ngpc-wasm"],
   ["NOTICE.md", "notice"],
+  ["EMSCRIPTEN-AUTHORS.txt", "notice-authors"],
   ["LICENSE", "license"],
 ];
 
@@ -58,6 +61,10 @@ const DEFAULT_CONFIGS = [
   join(ROOT, "build/browser-player/lib/libfuturo_webConfig.cmake"),
   join(ROOT, "build/browser-player/lib-nes/libfuturo_webConfig.cmake"),
 ];
+
+// The third core is built from its own source pin by
+// scripts/build-web-geosatchel.sh, which writes its identity beside the module.
+const DEFAULT_NGPC = join(ROOT, "build/browser-player/geosatchel/core.json");
 
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 const digestOf = file => sha256(readFileSync(file));
@@ -99,7 +106,7 @@ function moduleVersionOf(directory) {
  * folder (normally build/browser-player/dist); the core identities come from
  * the two generated package configs.
  */
-export function buildManifest(directory, { configs = DEFAULT_CONFIGS } = {}) {
+export function buildManifest(directory, { configs = DEFAULT_CONFIGS, ngpc = DEFAULT_NGPC } = {}) {
   const files = ASSETS.map(([name, role]) => {
     const file = join(directory, name);
     if (!existsSync(file)) throw new Error(`the release folder is missing ${name}`);
@@ -109,6 +116,9 @@ export function buildManifest(directory, { configs = DEFAULT_CONFIGS } = {}) {
   if (a78.core !== "muhtari" || nes.core !== "nesturbator") {
     throw new Error("the package configs are not the shipped Muhtari and Nesturbator pair");
   }
+  if (!existsSync(ngpc)) throw new Error(`the Neo Geo Pocket Color core identity is missing: ${ngpc}`);
+  const geosatchel = JSON.parse(readFileSync(ngpc, "utf8"));
+  if (geosatchel.core !== "geosatchel") throw new Error("the Neo Geo Pocket Color core is not GeoSatchel");
   return {
     format: FORMAT,
     moduleVersion: moduleVersionOf(directory),
@@ -117,6 +127,7 @@ export function buildManifest(directory, { configs = DEFAULT_CONFIGS } = {}) {
     cores: [
       { ...a78, configurations: [...a78.configurations, ...A78_PLAY_CONFIGURATIONS] },
       nes,
+      geosatchel,
     ],
   };
 }

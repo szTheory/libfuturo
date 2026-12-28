@@ -1,0 +1,53 @@
+name: Neo Geo Pocket Color module
+
+# The player release carries a third core, built from GeoSatchel's public tag.
+# This proves a clean hosted runner can build it and that it behaves as the
+# player expects, with GeoSatchel's authored test programs. No firmware or games.
+
+on:
+  pull_request:
+    paths:
+      - "examples/browser-player/**"
+      - "include/**"
+      - "scripts/build-web-geosatchel.sh"
+      - "scripts/check-ngpc-module.mjs"
+      - "scripts/fp"
+      - "scripts/fp-run.mjs"
+      - ".github/workflows/ngpc-module.yml"
+  push:
+    branches: [main]
+    paths:
+      - "examples/browser-player/**"
+      - "include/**"
+      - "scripts/build-web-geosatchel.sh"
+      - "scripts/check-ngpc-module.mjs"
+      - "scripts/fp"
+      - "scripts/fp-run.mjs"
+      - ".github/workflows/ngpc-module.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ngpc-module:
+    name: Build and check the Neo Geo Pocket Color module
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Set up Node.js
+        uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6 # v4.0.4
+        with:
+          node-version: 22.12.0
+      - name: Build the module from the public GeoSatchel tag
+        run: bash scripts/build-web-geosatchel.sh build/geosatchel-web
+      - name: Check the built module headlessly
+        run: node scripts/check-ngpc-module.mjs build/geosatchel-web
