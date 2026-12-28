@@ -5,7 +5,7 @@
 // and lets this module import the save rules at load time.
 
 const AUDIO_RATE = 48000; // both supported cores produce 48 kHz mono
-const MODULE_VERSION = "0.8.0"; // the LibFuturo browser module, recorded as provenance
+const MODULE_VERSION = "0.9.0"; // the LibFuturo browser module, recorded as provenance
 const AUDIO_WAKE_MS = 250; // a resume() still pending after this has failed
 // The teardown bound for the final exact copy and shutdown: a wedged worker
 // cannot hang destroy() past this window (D-05).
@@ -75,7 +75,7 @@ for (const name of ["gb", "gbc"]) {
   SYSTEMS[name] = {
     ...SYSTEMS.nes, glue: "libfuturo-gb.mjs", maxBytes: 8 * 1024 * 1024, mediaMaxBytes: 32789,
     magic: null, magicOffset: 0,
-    profiles: { ntsc: { profile: "gabbaboy-" + model + "-v1", play: "gabbaboy-" + model + "-default" } },
+    profiles: { ntsc: { profile: "gb-" + model + "-v1", play: "gb-" + model + "-default" } },
   };
 }
 for (const name of ["sms", "gg"]) {
@@ -177,6 +177,9 @@ const NGPC_REFUSALS = {
 // The package the shell builds: a 16-byte header, the Color BIOS, the cartridge.
 const NGPC_BIOS_AT = 16;
 const NGPC_CART_AT = NGPC_BIOS_AT + 65536;
+// GeoSatchel 0.23.1 loads only these cartridge sizes, but its adapter answers
+// every refusal with LF_UNSUPPORTED, so the size is checked here to name it.
+const NGPC_CART_SIZES = [0x80000, 0x100000, 0x200000, 0x400000];
 
 // The only Neo Geo content accepted: the provider's original Star Catch bundle,
 // as its receipt identifies it. The core loads altered region bytes, a changed
@@ -191,12 +194,38 @@ async function isNeoGeoBundle(bytes, sha256Hex) {
   return await sha256Hex(bytes) === NEOGEO_BUNDLE_SHA256;
 }
 
-function unsupportedReason(bytes, system) {
+function unsupportedReason(bytes, system, status) {
+  if (system === "ngpc" && status === LF_UNSUPPORTED
+      && !NGPC_CART_SIZES.includes(bytes.length - NGPC_CART_AT)) {
+    return "its size must be 512 KiB or 1, 2 or 4 MiB";
+  }
   if ((system === "gb" || system === "gbc") && bytes[0x147] === 0x22) {
     return "MBC7 (0x22) requires tilt controls and EEPROM support";
   }
   if (system === "gb" || system === "gbc") return "this Game Boy cartridge type is not supported";
   return "this cartridge type is not supported";
+}
+
+// The core behind each system id and file extension. Lower-cased, a name is the
+// core's id in the release manifest.
+const CORE_NAMES = {
+  a78: "Muhtari", bin: "Muhtari", nes: "Nesturbator",
+  gb: "GabbaBoy", gbc: "GabbaBoy", sms: "Cogmaster", gg: "Cogmaster",
+  md: "Genewhip", gen: "Genewhip",
+  ngpc: "GeoSatchel", ngc: "GeoSatchel", ngp: "GeoSatchel",
+  neogeo: "GlueyNeo", gnmv: "GlueyNeo",
+};
+
+// The text "Copy error" puts on the clipboard. The last line identifies the
+// installation: host parts come from the desktop shell and the core build from
+// the release manifest. A part that is not known is left out.
+export function refusalReport({ text, details = [], code, detail, system, cores, host }) {
+  const name = Object.hasOwn(CORE_NAMES, system) ? CORE_NAMES[system] : null;
+  const build = name && cores?.find(core => core?.core === name.toLowerCase())?.buildId;
+  const diagnostic = [host?.app, build && `${name} ${build}`, host?.os].filter(Boolean).join(" · ");
+  // An "unsupported" sentence already gives its reason, in the player's language.
+  return [text, ...details, code, code === "unsupported" ? null : detail, diagnostic]
+    .filter(Boolean).join("\n");
 }
 
 // Core input bits for the held keys (KeyboardEvent.code values).
@@ -2147,10 +2176,10 @@ export function createPlayer(canvas, {
         // The adapter collapses cartridge refusals to one status, so a NES file
         // that matched the magic but was refused is an unsupported cartridge.
         if (systemName !== "a78" && reply.status !== 0) {
-          reject("unsupported", unsupportedReason(bytes, systemName));
+          reject("unsupported", unsupportedReason(bytes, systemName, reply.status));
         }
         if (reply.status === LF_UNSUPPORTED) {
-          reject("unsupported", unsupportedReason(bytes, systemName));
+          reject("unsupported", unsupportedReason(bytes, systemName, reply.status));
         }
         reject("failed", "unreadable");
       }

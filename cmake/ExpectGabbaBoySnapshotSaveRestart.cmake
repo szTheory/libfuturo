@@ -256,8 +256,8 @@ foreach(field IN ITEMS fixture snapshot r2-payload r3-payload r2-envelope
 endforeach()
 string(LENGTH "${producer_build}" producer_build_length)
 if(NOT producer_fixture STREQUAL snapshot_save_fixture_digest OR
-   NOT producer_profile STREQUAL "gabbaboy-dmg-v1" OR
-   NOT producer_configuration STREQUAL "gabbaboy-dmg-default" OR
+   NOT producer_profile STREQUAL "gb-dmg-v1" OR
+   NOT producer_configuration STREQUAL "gb-dmg-default" OR
    NOT producer_build MATCHES "^sha256:[0-9a-f]+$" OR
    NOT producer_build_length EQUAL 71 OR
    producer_r2_payload STREQUAL producer_r3_payload OR

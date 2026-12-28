@@ -11,7 +11,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { buildManifest, copyDigested, FORMAT } from "../../examples/browser-player/make-manifest.mjs";
-import { createStaticServer } from "../../examples/browser-player/serve.mjs";
+import { createPlayerServer, createStaticServer } from "../../examples/browser-player/serve.mjs";
 import { ROOT } from "./fixtures.mjs";
 
 const DIST = join(ROOT, "build/browser-player/dist");
@@ -46,7 +46,7 @@ test("the shipped manifest covers every file with a matching digest", async t =>
   }
 
   // The pinned core identities, including the four play configurations.
-  const [a78, nes, ngpc] = manifest.cores;
+  const [a78, nes, ngpc, gb] = manifest.cores;
   assert.equal(a78.core, "muhtari");
   assert.equal(a78.version, "0.18.2");
   assert.equal(a78.sourceRevision, "9a16023de2c5445653d877c4af3ca4ed051c451b");
@@ -73,6 +73,13 @@ test("the shipped manifest covers every file with a matching digest", async t =>
   assert.equal(ngpc.behaviorRevision, 2);
   assert.deepEqual(ngpc.profiles, ["geosatchel-ngpc-diagnostic-v1"]);
   assert.deepEqual(ngpc.configurations, ["ngpc-package-boot"]);
+  assert.equal(gb.core, "gabbaboy");
+  assert.equal(gb.version, "0.7.1");
+  assert.equal(gb.sourceRevision, "8125c53e39102f98e68c29974dbc8e8fb6bebae6");
+  assert.equal(gb.behaviorRevision, 4);
+  assert.equal(gb.buildId, "web-gb-0.7.1-v1");
+  assert.deepEqual(gb.profiles, ["gb-dmg-v1", "gb-cgb-v1"]);
+  assert.deepEqual(gb.configurations, ["gb-dmg-default", "gb-cgb-default"]);
 
   // Exactly one file carries the worker role; boot.mjs resolves it by role.
   const workers = manifest.files.filter(file => file.role === "worker");
@@ -86,8 +93,8 @@ test("the shipped manifest covers every file with a matching digest", async t =>
 test("the release ships its notices and a meta CSP", async t => {
   if (!existsSync(MANIFEST)) return t.skip(MISSING);
   const notice = await readFile(join(DIST, "NOTICE.md"), "utf8");
-  for (const name of ["libfuturo", "Muhtari", "Nesturbator", "GeoSatchel", "Emscripten", "musl",
-    "compiler-rt", "palette"]) {
+  for (const name of ["libfuturo", "Muhtari", "Nesturbator", "GeoSatchel", "GabbaBoy", "Emscripten",
+    "musl", "compiler-rt", "palette"]) {
     assert.match(notice, new RegExp(name, "i"), name);
   }
   const license = await readFile(join(DIST, "LICENSE"), "utf8");
@@ -107,6 +114,60 @@ test("the release ships its notices and a meta CSP", async t => {
   assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/);
   assert.doesNotMatch(html, /<style/);
   assert.doesNotMatch(html, /style="/);
+});
+
+test("the release ships hosted mode: a page, its script and its stylesheet", async t => {
+  if (!existsSync(MANIFEST)) return t.skip(MISSING);
+  const manifest = await readManifest();
+  for (const [name, role] of [
+    ["hosted.html", "entry"], ["hosted.mjs", "hosted"], ["hosted.css", "entry"],
+  ]) {
+    const file = manifest.files.find(entry => entry.name === name);
+    assert.ok(file, `${name} is not in the manifest`);
+    assert.equal(file.role, role, name);
+    assert.equal(file.sha256, digest(await readFile(join(DIST, name))), name);
+  }
+  // boot.mjs takes the stylesheet by role, so hosted.css must not claim it.
+  assert.deepEqual(manifest.files.filter(file => file.role === "css").map(file => file.name),
+    ["player.css"]);
+
+  // The hosted page carries the player page's policy, before anything it loads.
+  const policy = html => /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1];
+  const html = await readFile(join(DIST, "hosted.html"), "utf8");
+  assert.equal(policy(html), policy(await readFile(join(DIST, "index.html"), "utf8")));
+  assert.ok(html.indexOf("Content-Security-Policy") < html.indexOf("<link"));
+  assert.ok(html.indexOf("Content-Security-Policy") < html.indexOf("<script"));
+  assert.match(html, /<script type="module" src="hosted\.mjs"><\/script>/);
+  assert.match(html, /<link rel="stylesheet" href="hosted\.css">/);
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/);
+  assert.doesNotMatch(html, /<style|style="/);
+
+  // Hosted mode is NES only and says so to its host.
+  const script = await readFile(join(DIST, "hosted.mjs"), "utf8");
+  assert.match(script, /contractVersion: 2/);
+  assert.match(script, /systems: \["nes"\]/);
+});
+
+test("both servers take the hosted query and no other", async t => {
+  if (!existsSync(MANIFEST)) return t.skip(MISSING);
+  for (const [create, refused] of [[createStaticServer, 400], [createPlayerServer, 404]]) {
+    const server = await create({ root: DIST, port: 0 });
+    try {
+      const base = `http://127.0.0.1:${server.address().port}`;
+      for (const [route, status] of [
+        ["/hosted.html?hosted=1", 200], ["/hosted.html", 200], ["/hosted.mjs", 200],
+        ["/hosted.css", 200], ["/hosted.html?hosted=2", refused],
+        ["/hosted.html?hosted=1&x=1", refused], ["/index.html?hosted=1", refused],
+      ]) {
+        const response = await fetch(`${base}${route}`);
+        assert.equal(response.status, status, `${create.name} ${route}`);
+        await response.arrayBuffer();
+      }
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise(resolve => server.close(resolve));
+    }
+  }
 });
 
 test("every file the manifest names is served", async t => {
@@ -177,12 +238,12 @@ test("a clean copy with digested names resolves every file", async t => {
     const original = await readManifest();
     const copied = await copyDigested(DIST, directory);
 
-    // The entry trio keeps its names; every other file is renamed by digest.
+    // Files a page names directly keep their names; the rest are renamed by digest.
     assert.equal(copied.entry, "index.html");
     copied.files.forEach((file, index) => {
       const originalFile = original.files[index];
       assert.equal(file.role, originalFile.role);
-      if (file.role === "entry") {
+      if (file.role === "entry" || file.role === "hosted") {
         assert.equal(file.name, originalFile.name);
       } else {
         assert.ok(file.name.includes(file.sha256.slice(0, 16)), file.name);

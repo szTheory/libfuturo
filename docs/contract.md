@@ -184,7 +184,7 @@ digest, effective-configuration, identity, and exact-extent validation, and a
 game with no SaveKey device returns `LF_UNSUPPORTED`.
 
 For the selected GabbaBoy DMG MBC1 type `$03` cartridge, `lf_copy_media`
-returns the complete 8,192-byte `gabbaboy-dmg-mbc1-battery-v1` span as an
+returns the complete 8,192-byte `gb-dmg-mbc1-battery-v1` span as an
 independent caller-owned copy. The profile advertises in-memory media copy,
 while its profile-level extent is zero because the loaded cartridge selects
 the span; a ROM-only load still refuses media operations. The host validates
@@ -273,7 +273,7 @@ targets, and architectures do not inherit either exception. This local
 consumer evidence does not qualify physical hardware or a browser runtime.
 
 The GabbaBoy battery-backed fresh-process exception is limited to the exact
-`gabbaboy-dmg-v1` / `gabbaboy-dmg-default` DMG MBC1 type `$03` route documented
+`gb-dmg-v1` / `gb-dmg-default` DMG MBC1 type `$03` route documented
 in the [DMG MBC1 snapshot support record](support/gabbaboy-dmg-mbc1-snapshot.md).
 It binds API/DMG behavior revisions 1/4, native state format/behavior 1/1,
 snapshot adapter API/behavior 1/5, the pinned GabbaBoy build, and the exact

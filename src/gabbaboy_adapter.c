@@ -93,20 +93,20 @@ enum {
 static const uint8_t k_gabbaboy_snapshot_magic[8] = {
     'L', 'F', 'G', 'B', 'S', 'N', 'P', 0U};
 
-static const char k_dmg_profile_id[] = "gabbaboy-dmg-v1";
-static const char k_dmg_configuration_id[] = "gabbaboy-dmg-default";
-static const char k_cgb_profile_id[] = "gabbaboy-cgb-v1";
-static const char k_cgb_configuration_id[] = "gabbaboy-cgb-default";
-static const char k_dmg_battery_identity[] = "gabbaboy-dmg-mbc1-battery-v1";
+static const char k_dmg_profile_id[] = "gb-dmg-v1";
+static const char k_dmg_configuration_id[] = "gb-dmg-default";
+static const char k_cgb_profile_id[] = "gb-cgb-v1";
+static const char k_cgb_configuration_id[] = "gb-cgb-default";
+static const char k_dmg_battery_identity[] = "gb-dmg-mbc1-battery-v1";
 static const char k_dmg_mbc5_battery_identity[] =
-    "gabbaboy-dmg-mbc5-battery-v1";
+    "gb-dmg-mbc5-battery-v1";
 static const char k_cgb_mbc1_battery_identity[] =
-    "gabbaboy-cgb-mbc1-battery-v1";
+    "gb-cgb-mbc1-battery-v1";
 static const char k_cgb_mbc5_battery_identity[] =
-    "gabbaboy-cgb-mbc5-battery-v1";
+    "gb-cgb-mbc5-battery-v1";
 static const char k_core_id[] = "gabbaboy";
-static const char k_dmg_options_id[] = "gabbaboy-dmg-options-none-v1";
-static const char k_cgb_options_id[] = "gabbaboy-cgb-options-none-v1";
+static const char k_dmg_options_id[] = "gb-dmg-options-none-v1";
+static const char k_cgb_options_id[] = "gb-cgb-options-none-v1";
 
 typedef union lf_gabbaboy_frame {
   uint8_t index8[LF_GABBABOY_VIDEO_EXTENT];
@@ -522,6 +522,7 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
     }
   }
 #endif
+#ifndef LF_WEB_BUILD
   candidate_snapshot_eligible =
       state->cgb_profile == 0 &&
       request->content_size_bytes == LF_GABBABOY_ROM_BYTES &&
@@ -530,8 +531,10 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
       candidate_info.ram_size_bytes == LF_GABBABOY_BATTERY_BYTES &&
       (candidate_info.flags & GBB_INFO_HAS_BATTERY) != 0U &&
       (candidate_info.flags & (GBB_INFO_HAS_RTC | GBB_INFO_HAS_RUMBLE)) == 0U;
-  // Battery-free web cartridges may run with the LCD disabled or with
-  // variable frame timing. Keep the strict diagnostic route separate.
+#endif
+  // Web cartridges may run with the LCD disabled or with variable frame
+  // timing, so the strict diagnostic route stays native. In the player only
+  // battery-free cartridges take snapshots.
   if (candidate_snapshot_eligible != 0
 #ifdef LF_WEB_BUILD
       || battery_extent_bytes == 0U
@@ -582,14 +585,14 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
                  : NULL);
 #ifdef LF_WEB_BUILD
   if (candidate_info.cartridge_type == 0x06U) {
-    state->battery_identity = state->cgb_profile ? "gabbaboy-cgb-mbc2-battery-v1"
-                                                 : "gabbaboy-dmg-mbc2-battery-v1";
+    state->battery_identity = state->cgb_profile ? "gb-cgb-mbc2-battery-v1"
+                                                 : "gb-dmg-mbc2-battery-v1";
   } else if (candidate_info.cartridge_type == 0x13U) {
-    state->battery_identity = state->cgb_profile ? "gabbaboy-cgb-mbc3-battery-v1"
-                                                 : "gabbaboy-dmg-mbc3-battery-v1";
+    state->battery_identity = state->cgb_profile ? "gb-cgb-mbc3-battery-v1"
+                                                 : "gb-dmg-mbc3-battery-v1";
   } else if ((candidate_info.flags & GBB_INFO_HAS_RTC) != 0U) {
-    state->battery_identity = state->cgb_profile ? "gabbaboy-cgb-mbc3-rtc-v1"
-                                                 : "gabbaboy-dmg-mbc3-rtc-v1";
+    state->battery_identity = state->cgb_profile ? "gb-cgb-mbc3-rtc-v1"
+                                                 : "gb-dmg-mbc3-rtc-v1";
   }
 #endif
   state->content_size_bytes = request->content_size_bytes;

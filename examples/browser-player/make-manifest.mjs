@@ -12,13 +12,17 @@ import { fileURLToPath } from "node:url";
 export const FORMAT = "libfuturo-web-release-v1";
 export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
-// Every shipped file and its role. boot.mjs reads the manifest to learn each
-// name, so a clean copy may rename everything except the files whose names the
-// entry HTML references directly: index.html, boot.mjs and the two ink-only
-// logos. manifest.json itself is never listed.
+// Every shipped file and its role. boot.mjs and hosted.mjs read the manifest to
+// learn each name, so a clean copy may rename everything except the files whose
+// names an HTML page references directly: the two pages, their scripts and
+// hosted.css, and the two ink-only logos. manifest.json itself is never listed.
 const ASSETS = [
   ["index.html", "entry"],
   ["boot.mjs", "entry"],
+  // Hosted mode: the page a host application drives, as hosted.html?hosted=1.
+  ["hosted.html", "entry"],
+  ["hosted.mjs", "hosted"],
+  ["hosted.css", "entry"],
   ["futuroplayer-logo-one-color-white.svg", "entry"],
   ["futuroplayer-symbol-one-color-white.svg", "entry"],
   ["page.mjs", "page"],
@@ -42,6 +46,8 @@ const ASSETS = [
   ["libfuturo-nes.wasm", "nes-wasm"],
   ["libfuturo-ngpc.mjs", "ngpc-module"],
   ["libfuturo-ngpc.wasm", "ngpc-wasm"],
+  ["libfuturo-gb.mjs", "gb-module"],
+  ["libfuturo-gb.wasm", "gb-wasm"],
   ["NOTICE.md", "notice"],
   ["EMSCRIPTEN-AUTHORS.txt", "notice-authors"],
   ["LICENSE", "license"],
@@ -65,6 +71,8 @@ const DEFAULT_CONFIGS = [
 // The third core is built from its own source pin by
 // scripts/build-web-geosatchel.sh, which writes its identity beside the module.
 const DEFAULT_NGPC = join(ROOT, "build/browser-player/geosatchel/core.json");
+// The fourth, for Game Boy and Game Boy Color, by scripts/build-web-gabbaboy.sh.
+const DEFAULT_GB = join(ROOT, "build/browser-player/gabbaboy/core.json");
 
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 const digestOf = file => sha256(readFileSync(file));
@@ -104,9 +112,10 @@ function moduleVersionOf(directory) {
 /**
  * Describe every file the release folder ships. `directory` is the built
  * folder (normally build/browser-player/dist); the core identities come from
- * the two generated package configs.
+ * the two generated package configs and the two core.json records.
  */
-export function buildManifest(directory, { configs = DEFAULT_CONFIGS, ngpc = DEFAULT_NGPC } = {}) {
+export function buildManifest(directory,
+  { configs = DEFAULT_CONFIGS, ngpc = DEFAULT_NGPC, gb = DEFAULT_GB } = {}) {
   const files = ASSETS.map(([name, role]) => {
     const file = join(directory, name);
     if (!existsSync(file)) throw new Error(`the release folder is missing ${name}`);
@@ -119,6 +128,9 @@ export function buildManifest(directory, { configs = DEFAULT_CONFIGS, ngpc = DEF
   if (!existsSync(ngpc)) throw new Error(`the Neo Geo Pocket Color core identity is missing: ${ngpc}`);
   const geosatchel = JSON.parse(readFileSync(ngpc, "utf8"));
   if (geosatchel.core !== "geosatchel") throw new Error("the Neo Geo Pocket Color core is not GeoSatchel");
+  if (!existsSync(gb)) throw new Error(`the Game Boy core identity is missing: ${gb}`);
+  const gabbaboy = JSON.parse(readFileSync(gb, "utf8"));
+  if (gabbaboy.core !== "gabbaboy") throw new Error("the Game Boy core is not GabbaBoy");
   return {
     format: FORMAT,
     moduleVersion: moduleVersionOf(directory),
@@ -128,6 +140,7 @@ export function buildManifest(directory, { configs = DEFAULT_CONFIGS, ngpc = DEF
       { ...a78, configurations: [...a78.configurations, ...A78_PLAY_CONFIGURATIONS] },
       nes,
       geosatchel,
+      gabbaboy,
     ],
   };
 }
@@ -142,6 +155,9 @@ export function writeManifest(directory, manifest) {
   return manifest;
 }
 
+// Roles whose files an HTML page names directly, so a digested copy keeps them.
+const FIXED_NAME_ROLES = new Set(["entry", "hosted"]);
+
 function digestedName(file) {
   const dot = file.name.lastIndexOf(".");
   const stem = dot > 0 ? file.name.slice(0, dot) : file.name;
@@ -150,15 +166,15 @@ function digestedName(file) {
 }
 
 /**
- * Copy a release folder into `destination`, renaming every non-entry file by
- * its digest and rewriting the manifest. The content is untouched, so every
+ * Copy a release folder into `destination`, renaming every file no page names
+ * directly by its digest and rewriting the manifest. The content is untouched, so every
  * digest still matches; only the names change.
  */
 export function copyDigested(source, destination) {
   const manifest = JSON.parse(readFileSync(join(source, "manifest.json"), "utf8"));
   mkdirSync(destination, { recursive: true });
   const renamed = manifest.files.map(file => {
-    const name = file.role === "entry" ? file.name : digestedName(file);
+    const name = FIXED_NAME_ROLES.has(file.role) ? file.name : digestedName(file);
     copyFileSync(join(source, file.name), join(destination, name));
     return { ...file, name };
   });

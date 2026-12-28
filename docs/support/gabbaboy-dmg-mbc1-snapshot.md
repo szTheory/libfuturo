@@ -10,7 +10,7 @@ describe a Playstead runtime integration or a general Game Boy snapshot format.
 
 | Property | Qualified value |
 |---|---|
-| Core profile / configuration | `gabbaboy-dmg-v1` / `gabbaboy-dmg-default` |
+| Core profile / configuration | `gb-dmg-v1` / `gb-dmg-default` |
 | Loaded cartridge | DMG MBC1 type `$03`, 32,768-byte ROM, 8,192-byte battery RAM, no RTC or rumble |
 | Media identity | `mbc1-battery-ram-v1` |
 | Generated fixture | Project-authored, 32,768 bytes, SHA-256 `6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a` |

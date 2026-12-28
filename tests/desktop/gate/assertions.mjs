@@ -232,7 +232,7 @@ const PATH_SEPARATOR = /[\\/]/;
 
 // WIN-07 lifecycle constants. The payload is pinned, so the manifest version is
 // asserted literally; a payload bump must update this deliberately.
-const PLAYER_VERSION = "0.8.0";
+const PLAYER_VERSION = "0.9.0";
 // The shell version is app.getVersion() (package.json). Until the packaging
 // phase stamps a real version it is this recorded placeholder. Accept either a
 // real semver or the known placeholder so a stale value is explicit, never a
@@ -1271,10 +1271,8 @@ export function evaluateLifecycleReceipt({
         applicationVersionMatchesApp: true,
         applicationVersionRealOrPlaceholder: true,
         manifestVersion: PLAYER_VERSION,
-        versionMatchesManifest: true,
-        creditsHasPlayer: true,
+        singleVersion: true,
         applicationName: "FuturoPlayer",
-        credits: `Bundled browser player ${PLAYER_VERSION}`,
         copyright: "Apache-2.0",
       },
       {
@@ -1285,11 +1283,8 @@ export function evaluateLifecycleReceipt({
           options.applicationVersion === about.appVersion,
         applicationVersionRealOrPlaceholder: isShellVersionRealOrPlaceholder(options.applicationVersion),
         manifestVersion,
-        versionMatchesManifest: manifestVersion !== null && options.version === manifestVersion,
-        creditsHasPlayer:
-          manifestVersion !== null && credits !== null && credits.includes(manifestVersion),
+        singleVersion: options.version === "" && credits === null,
         applicationName: options.applicationName ?? null,
-        credits,
         copyright: options.copyright ?? null,
       },
     ),

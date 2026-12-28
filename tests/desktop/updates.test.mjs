@@ -51,20 +51,14 @@ test("isAllowedReleaseUrl rejects scheme, host, credentials, port, sibling paths
   }
 });
 
-test("buildUpdateMessage names both versions and states the manual path", () => {
-  const { message, detail } = buildUpdateMessage({ appVersion: "0.1.0", playerVersion: "0.6.1" });
+test("buildUpdateMessage names one version and states the manual path", () => {
+  const { message, detail } = buildUpdateMessage({ appVersion: "0.1.0" });
   assert.equal(message, "FuturoPlayer 0.1.0");
-  assert.match(detail, /Bundled browser player 0\.6\.1/);
+  assert.doesNotMatch(detail, /browser player/i);
   assert.match(detail, /Updates are manual/i);
   assert.match(detail, /download the new version and replace the app/i);
   assert.match(detail, /no automatic update check/i);
   assert.doesNotMatch(`${message} ${detail}`, /up to date/i);
-});
-
-test("buildUpdateMessage renders unknown for a missing manifest, never null", () => {
-  const { message, detail } = buildUpdateMessage({ appVersion: "0.1.0", playerVersion: null });
-  assert.match(detail, /Bundled browser player unknown/);
-  assert.doesNotMatch(`${message} ${detail}`, /null/);
 });
 
 test("showUpdateDialog contains a rejected message box", async () => {

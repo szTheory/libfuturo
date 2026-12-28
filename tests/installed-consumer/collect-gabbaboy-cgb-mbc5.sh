@@ -125,7 +125,7 @@ fi
 
 for marker in \
     'gabbaboy_source_cgb_mbc5_preflight: profile=api1/behavior3 native=80/1B/00/02 media=8192 result=pass' \
-    'gabbaboy_source_cgb_mbc5_media: identity=gabbaboy-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass' \
+    'gabbaboy_source_cgb_mbc5_media: identity=gb-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass' \
     'gabbaboy_source_cgb_mbc5_admission: accepted=80/1B/00/02 rejected=neighboring-topology,compatibility active=preserved result=pass' \
     'gabbaboy_source_cgb_mbc5_refusals: copy=0,8191,8192,8193 import=identity,extent,timing preservation=media,generation,outputs,continuation result=pass' \
     'gabbaboy_source_cgb_mbc5_save_envelope_refusals: mutations=magic,version,truncated,trailing,oversize,payload-digest,content,profile,configuration,media,extent imports=zero previous=exact result=pass' \
@@ -196,8 +196,8 @@ focused_report="$evidence_root/installed-cgb-mbc5-preflight.report"
     "$source_commit" "$source_worktree" "$(uname -s)" "$(uname -m)"
   printf 'core_origin=%s\ncore_version=%s\ncore_revision=%s\n' \
     "$(report_field core_origin)" "$(report_field core_version)" "$(report_field core_revision)"
-  printf 'api_revision=1\nbehavior_revision=3\nprofile=gabbaboy-cgb-v1\nconfiguration=gabbaboy-cgb-default\n'
-  printf 'fixture_bytes=32768\nfixture_sha256=sha256:%s\nmedia_identity=gabbaboy-cgb-mbc5-battery-v1\nmedia_extent=8192\n' "$fixture_sha"
+  printf 'api_revision=1\nbehavior_revision=3\nprofile=gb-cgb-v1\nconfiguration=gb-cgb-default\n'
+  printf 'fixture_bytes=32768\nfixture_sha256=sha256:%s\nmedia_identity=gb-cgb-mbc5-battery-v1\nmedia_extent=8192\n' "$fixture_sha"
   printf 'fixture_builder_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_fixture.h\nfixture_builder_sha256=sha256:%s\n' "$builder_sha"
   printf 'fixture_oracle_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_oracle.h\nfixture_oracle_sha256=sha256:%s\n' "$oracle_sha"
   printf 'fixture_check_ref=tests/installed-consumer/gabbaboy_cgb_mbc5_fixture_check.c\nfixture_check_sha256=sha256:%s\n' "$fixture_check_sha"

@@ -39,18 +39,13 @@ function isAllowedReleaseUrl(value) {
 }
 
 /**
- * The message box copy: the shell version in the message, the bundled player
- * version in the detail, and the manual-update statement. There is deliberately
+ * The message box copy: the app version and the manual-update statement. There is deliberately
  * no "up to date" branch because no check is performed.
  */
-function buildUpdateMessage({ appVersion, playerVersion }) {
-  // Mirror about.cjs: a missing or invalid payload manifest reads as "unknown",
-  // never the string "null".
-  const player = playerVersion ?? "unknown";
+function buildUpdateMessage({ appVersion }) {
   return {
     message: `FuturoPlayer ${appVersion}`,
-    detail: `${t("Bundled browser player")} ${player}\n\n` +
-      t("Updates are manual: download the new version and replace the app. There is no automatic update check."),
+    detail: t("Updates are manual: download the new version and replace the app. There is no automatic update check."),
   };
 }
 
@@ -72,7 +67,7 @@ async function showUpdateDialog({
     ({ response } = await dialog.showMessageBox(win, {
       type: "info",
       title: t("Check for Updates"),
-      ...buildUpdateMessage({ appVersion, playerVersion }),
+      ...buildUpdateMessage({ appVersion }),
       buttons: [t("Open Releases Page"), t("Close")],
       defaultId: 0,
       cancelId: 1,

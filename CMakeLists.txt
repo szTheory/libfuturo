@@ -1226,7 +1226,7 @@ function(lf_compute_build_fingerprint target_name result_var)
 
   if("src/gabbaboy_adapter.c" IN_LIST _source_labels)
     lf_build_fingerprint_record(_records "selection/gabbaboy"
-      "enabled;version=${_gabbaboy_verified_version};source=${_gabbaboy_verified_revision};profile=gabbaboy-dmg-v1;configuration=gabbaboy-dmg-default;adapter-api=1;adapter-behavior=1")
+      "enabled;version=${_gabbaboy_verified_version};source=${_gabbaboy_verified_revision};profile=gb-dmg-v1;configuration=gb-dmg-default;adapter-api=1;adapter-behavior=1")
     get_target_property(_gabbaboy_target_sources gabbaboy_core SOURCES)
     get_target_property(_gabbaboy_source_dir gabbaboy_core SOURCE_DIR)
     set(_gabbaboy_fingerprint_files
@@ -2152,7 +2152,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_source_session PROPERTIES
     LABELS "gabbaboy-profile"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_session: source=${_gabbaboy_verified_revision} profile=gabbaboy-dmg-v1 configuration=gabbaboy-dmg-default interval=140448 audio=stereo-s16 result=pass"
+      "gabbaboy_source_session: source=${_gabbaboy_verified_revision} profile=gb-dmg-v1 configuration=gb-dmg-default interval=140448 audio=stereo-s16 result=pass"
     TIMEOUT 30)
   add_required_consumer_test(gabbaboy_source_snapshot_replay
     gabbaboy_source_consumer --snapshot-replay)
@@ -2218,7 +2218,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_source_mbc5_media PROPERTIES
     LABELS "gabbaboy-profile"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed\\+1 result=pass"
+      "gabbaboy_source_mbc5_media: identity=gb-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed\\+1 result=pass"
     TIMEOUT 30)
   add_required_consumer_test(gabbaboy_source_mbc5_refusals
     gabbaboy_source_consumer --mbc5-refusals)
@@ -2328,7 +2328,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_source_cgb_mbc5_media PROPERTIES
     LABELS "gabbaboy-profile"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_cgb_mbc5_media: identity=gabbaboy-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed\\+1 result=pass"
+      "gabbaboy_source_cgb_mbc5_media: identity=gb-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed\\+1 result=pass"
     TIMEOUT 30)
   add_required_consumer_test(gabbaboy_source_cgb_mbc5_admission
     gabbaboy_source_consumer --cgb-mbc5-admission)
@@ -2356,7 +2356,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_source_cgb_mbc1_media PROPERTIES
     LABELS "gabbaboy-profile"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_cgb_mbc1_media: identity=gabbaboy-cgb-mbc1-battery-v1 extent=8192 generation=0,1,2,3 import=changed\\+1 identical=stable ownership=isolated result=pass"
+      "gabbaboy_source_cgb_mbc1_media: identity=gb-cgb-mbc1-battery-v1 extent=8192 generation=0,1,2,3 import=changed\\+1 identical=stable ownership=isolated result=pass"
     TIMEOUT 45)
   add_required_consumer_test(gabbaboy_source_cgb_mbc1_admission
     gabbaboy_source_consumer --cgb-mbc1-admission)
@@ -2487,7 +2487,7 @@ if(LIBFUTURO_ENABLE_GABBABOY)
   set_tests_properties(gabbaboy_cgb_source_session PROPERTIES
     LABELS "gabbaboy-profile"
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_cgb_source_session: source=${_gabbaboy_verified_revision} profile=gabbaboy-cgb-v1 configuration=gabbaboy-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass"
+      "gabbaboy_cgb_source_session: source=${_gabbaboy_verified_revision} profile=gb-cgb-v1 configuration=gb-cgb-default interval=140448 fixture=sha256:ed9bb56b9b761a48de26f7bd52d53401de28f35d3bcb894d6168ce919857c4ac video=rgb24 input=A audio=stereo-s16 result=pass"
     TIMEOUT 30)
   add_required_consumer_test(gabbaboy_cgb_source_stop_compat
     gabbaboy_source_consumer --cgb-stop-compat)

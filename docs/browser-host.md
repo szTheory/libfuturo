@@ -285,11 +285,12 @@ machine-snapshot workflow; this section describes the shipped player only.
 
 ## Shipped player and release folder
 
-The shipped player is one JavaScript interface for NES and Atari 7800. The page
+The shipped player is one JavaScript interface for NES, Atari 7800, Game Boy,
+Game Boy Color and Neo Geo Pocket Color. The page
 never displays the chosen file's name, path or bytes; it names the detected
 system and keeps the export filename local to the download.
 
-`scripts/play-web.sh --build-only` builds both cores and writes a release folder
+`scripts/play-web.sh --build-only` builds the cores and writes a release folder
 to `build/browser-player/dist`. The folder is fixed `index.html`, fixed
 `boot.mjs` and a `manifest.json` that names every other asset with its SHA-256
 and the pinned core identities. `boot.mjs` fetches the manifest and dynamically
@@ -300,6 +301,11 @@ page carries its own strict meta content security policy; it needs no npm, no
 Emscripten and no special server headers. `NOTICE.md` and the Apache-2.0
 `LICENSE` ship in the folder, and the browser Settings licence link resolves to
 `NOTICE.md`.
+
+The folder also carries `hosted.html`, `hosted.css` and `hosted.mjs` for a host
+application that brings its own library and menu. Open `hosted.html?hosted=1`;
+it is NES only, and its commands and events are described in
+[the player host contract](player-host-contract.md#hosted-mode-today-contract-version-2).
 
 The release test checks that the manifest covers every shipped file with a
 matching digest, that the core identities match the pins, and that a clean

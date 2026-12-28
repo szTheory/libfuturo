@@ -4,7 +4,7 @@
 // file's name or path. boot.mjs imports this module and calls start() with the
 // player module, the save-size check and the manifest names, so nothing is
 // imported statically.
-export function start({ createPlayer, createRecents, createStateStore, createHome, stateRules, importSizeMatches, files, icons = null, locale, systems }) {
+export function start({ createPlayer, createRecents, createStateStore, createHome, stateRules, importSizeMatches, files, icons = null, locale, systems, report }) {
 const { t, localize } = locale;
 localize(document);
 const find = selector => document.querySelector(selector);
@@ -3015,7 +3015,11 @@ function show(update) {
       } else if (update.detail?.startsWith("MBC7 ")) {
         refusalText.textContent = t("This game needs a tilt sensor and EEPROM save memory. FuturoPlayer doesn’t support this cartridge yet.");
       }
-      refusalReport = [refusalText.textContent, ...details, update.code, update.detail].filter(Boolean).join("\n");
+      refusalReport = report({
+        text: refusalText.textContent, details, code: update.code, detail: update.detail,
+        // A load can fail before the cartridge is read; the extension still names its core.
+        system: info?.system ?? name.split(".").pop().toLowerCase(),
+      });
       if (window.lfControllerReady) console.warn("[FuturoPlayer] load refused", update.code, update.detail,
         info?.system, info?.size, info?.header);
     }

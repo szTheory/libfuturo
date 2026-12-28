@@ -17,13 +17,13 @@ int main(void) {
   lf_instance *base_instance = NULL;
   uint32_t supported = UINT32_MAX;
 
-  if (lf_get_profile("gabbaboy-dmg-v1", NULL, &optional_profile) !=
+  if (lf_get_profile("gb-dmg-v1", NULL, &optional_profile) !=
           LF_INVALID_ARGUMENT ||
       optional_profile.profile_id != NULL ||
-      lf_get_capability("gabbaboy-dmg-v1", NULL, LF_CAP_AUDIO, &supported) !=
+      lf_get_capability("gb-dmg-v1", NULL, LF_CAP_AUDIO, &supported) !=
           LF_INVALID_ARGUMENT ||
       supported != 0U ||
-      lf_create("gabbaboy-dmg-v1", NULL, &optional_instance) !=
+      lf_create("gb-dmg-v1", NULL, &optional_instance) !=
           LF_INVALID_ARGUMENT ||
       optional_instance != NULL) {
     (void)lf_destroy(&optional_instance);

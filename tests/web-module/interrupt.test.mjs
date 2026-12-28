@@ -26,11 +26,16 @@ case "$1" in
 esac
 `;
 
-// The third core's build fetches its source first; this stands in for git.
-const GIT = `#!/usr/bin/env bash
+// The third and fourth cores' builds fetch their source first; this stands in
+// for git and reports the pinned revision.
+const PINS = {
+  "scripts/build-web-geosatchel.sh": "4af406df89ce94f452360de1f8052b84606d5432",
+  "scripts/build-web-gabbaboy.sh": "8125c53e39102f98e68c29974dbc8e8fb6bebae6",
+};
+const git = pin => `#!/usr/bin/env bash
 case " $* " in
   *" clone "*) mkdir -p "\${@: -1}" ;;
-  *" rev-parse "*) echo 4af406df89ce94f452360de1f8052b84606d5432 ;;
+  *" rev-parse "*) echo ${pin} ;;
 esac
 `;
 
@@ -38,8 +43,8 @@ async function interrupt(script, signal, args = dir => ["--build-only"]) {
   const dir = await mkdtemp(join(tmpdir(), "libfuturo-interrupt-"));
   await writeFile(join(dir, "docker"), DOCKER);
   await chmod(join(dir, "docker"), 0o755);
-  if (script.includes("geosatchel")) {
-    await writeFile(join(dir, "git"), GIT);
+  if (Object.hasOwn(PINS, script)) {
+    await writeFile(join(dir, "git"), git(PINS[script]));
     await chmod(join(dir, "git"), 0o755);
   }
   // Its own process group, which is what Ctrl-C in a terminal signals.
@@ -70,6 +75,8 @@ async function interrupt(script, signal, args = dir => ["--build-only"]) {
 for (const signal of ["SIGINT", "SIGTERM"]) {
   test(`${signal} stops scripts/play-web.sh and removes its container`,
     () => interrupt("scripts/play-web.sh", signal));
-  test(`${signal} stops scripts/build-web-geosatchel.sh and removes its container`,
-    () => interrupt("scripts/build-web-geosatchel.sh", signal, dir => [join(dir, "out")]));
+  for (const script of Object.keys(PINS)) {
+    test(`${signal} stops ${script} and removes its container`,
+      () => interrupt(script, signal, dir => [join(dir, "out")]));
+  }
 }

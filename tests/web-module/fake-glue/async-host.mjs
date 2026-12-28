@@ -160,6 +160,14 @@ export function createWorkerHost({ protocol, onEvent, init }) {
     return later(() => inner.importMedia(bytes));
   }
 
+  function captureSnapshot() {
+    return later(() => inner.captureSnapshot());
+  }
+
+  function restoreSnapshot(bytes) {
+    return later(() => inner.restoreSnapshot(bytes));
+  }
+
   function stop() {
     calls.push("stop");
     inner.stop();
@@ -191,6 +199,6 @@ export function createWorkerHost({ protocol, onEvent, init }) {
   return {
     ready: Promise.resolve(),
     load, input, attachAudio, flush, audioFailed,
-    copyMedia, importMedia, stop, release, shutdown, terminate, close,
+    copyMedia, importMedia, captureSnapshot, restoreSnapshot, stop, release, shutdown, terminate, close,
   };
 }

@@ -35,7 +35,6 @@ const french = {
   "Check for Updates": "Rechercher des mises à jour",
   "Open Releases Page": "Voir les versions",
   Close: "Fermer",
-  "Bundled browser player": "Lecteur web intégré",
   "Updates are manual: download the new version and replace the app. There is no automatic update check.":
     "Pour mettre à jour FuturoPlayer, téléchargez la nouvelle version et remplacez l’application. La recherche de mises à jour est manuelle.",
 };
@@ -74,7 +73,6 @@ const german = {
   "Check for Updates": "Nach Updates suchen",
   "Open Releases Page": "Versionen ansehen",
   "Close": "Schließen",
-  "Bundled browser player": "Integrierter Browser-Player",
   "Updates are manual: download the new version and replace the app. There is no automatic update check.": "Updates erfolgen manuell: Lade die neue Version herunter und ersetze die App. Es gibt keine automatische Update-Suche.",
 };
 

@@ -1,15 +1,59 @@
 # GabbaBoy DMG profile
 
 This guide is specific to the DMG-CPU-B profile. The separately selected
-`gabbaboy-cgb-v1` CGB-CPU-E profile and its evidence limits are recorded in the
+`gb-cgb-v1` CGB-CPU-E profile and its evidence limits are recorded in the
 [CGB support record](support/gabbaboy-cgb-v1.md).
+
+## Identifier names
+
+Profile, configuration and save-format identifiers start with `gb-`: they name
+the machine, so a later change of core does not strand stored saves. `core_id`
+still reports `gabbaboy`, the core that runs them. Development builds before the
+first player release used `gabbaboy-*` identifiers, and nothing reads those any
+more:
+
+- A browser or desktop battery save in a `gabbaboy-*` format is refused and left
+  unchanged, and saving stays off for that game until the player deletes it.
+- Browser and desktop save states made under the old identifiers are still
+  listed for their game, marked as incompatible, and cannot be restored. They
+  keep their slots until the player replaces or deletes them.
+- The native macOS player names a battery file from the profile and
+  configuration, so it starts such a game without the earlier file and leaves
+  that file on disk.
+
+## In the player
+
+The browser player's release build and the desktop app built on it carry Game
+Boy and Game Boy Color as one module, built by
+[`scripts/build-web-gabbaboy.sh`](../scripts/build-web-gabbaboy.sh) from GabbaBoy
+v0.7.1 (`8125c53e39102f98e68c29974dbc8e8fb6bebae6`). The native and hosted
+packages keep their own v0.5.0 pin, and the limits in the rest of this guide
+describe those, not the player.
+
+The player opens `.gb` and `.gbc`. A cartridge whose header byte `$143` is `$C0`
+runs as Game Boy Color under either name. Cartridge types, from header byte
+`$147`:
+
+| Types | In the player |
+|---|---|
+| `$00`, `$01`, `$02`, `$05`, `$11`, `$12`, `$19`, `$1A` | Play; nothing to save |
+| `$03`, `$06`, `$0F`, `$10`, `$13`, `$1B` | Play, with a battery save of up to 32 KiB of RAM, plus the clock where there is one |
+| Anything else, or 64 or 128 KiB of battery RAM | Refused. MBC6, MBC7 and rumble cartridges are among them |
+
+Save states and rewind are offered only for cartridges without a battery.
+
+[`scripts/check-gb-module.mjs`](../scripts/check-gb-module.mjs) and
+[`tests/web-module/gb.test.mjs`](../tests/web-module/gb.test.mjs) check the built
+module with project-authored cartridges.
+[`scripts/check-gb-electron.mjs`](../scripts/check-gb-electron.mjs) does the same
+in Electron; it opens windows and is run by hand.
 
 ## Separate CGB-CPU-E profile
 
-`gabbaboy-cgb-v1` selects the pinned GabbaBoy v0.5.0 CGB-CPU-E software model
+`gb-cgb-v1` selects the pinned GabbaBoy v0.5.0 CGB-CPU-E software model
 at source commit
 [`c2a32389046334deaa2b3004b0bf1e2268777510`](https://github.com/szTheory/gabbaboy/tree/c2a32389046334deaa2b3004b0bf1e2268777510).
-Its sole configuration is `gabbaboy-cgb-default`. The profile remains
+Its sole configuration is `gb-cgb-default`. The profile remains
 optional and default-off; the ROM header selects native CGB or DMG-compatibility
 mode without a host mode switch.
 
@@ -22,8 +66,8 @@ installed consumers on local macOS arm64; see the
 
 The profile reports API revision 1 and behavior revision 3. Its battery-backed
 behavior covers two exact tuples: native CGB MBC5 `$80/$1B/$00/$02` and native CGB MBC1 `$80/$03/$00/$02`, each with a 32 KiB ROM and exactly 8 KiB of RAM. Their media
-identities are `gabbaboy-cgb-mbc5-battery-v1` and
-`gabbaboy-cgb-mbc1-battery-v1`; the profile-level media extent remains zero
+identities are `gb-cgb-mbc5-battery-v1` and
+`gb-cgb-mbc1-battery-v1`; the profile-level media extent remains zero
 because the loaded cartridge selects the span. The Phase 7 CGB MBC1 qualification record contains the result and exact tested identities:
 [CGB MBC1 qualification record](support/gabbaboy-cgb-qualification.md#phase-7-cgb-mbc1-persistence).
 See the [CGB support record](support/gabbaboy-cgb-v1.md) for host ownership,
@@ -36,10 +80,10 @@ perceptual accuracy, browser support, another platform, hosted qualification,
 or release qualification. It adds no public API, ABI, or enum change and does
 not change the pinned dependency.
 
-`gabbaboy-dmg-v1` is an optional, default-off native profile built from
+`gb-dmg-v1` is an optional, default-off native profile built from
 GabbaBoy v0.5.0 source commit
 `c2a32389046334deaa2b3004b0bf1e2268777510`. It selects only the upstream
-DMG-CPU-B software model. `gabbaboy-dmg-default` is its sole configuration.
+DMG-CPU-B software model. `gb-dmg-default` is its sole configuration.
 The public source consumer and relocated installed-consumer route both use the
 same generated ROM and literal output oracle. Current qualification is local
 macOS arm64 only.
@@ -69,7 +113,7 @@ target_link_libraries(my_host PRIVATE libfuturo::libfuturo)
 ```
 
 Pass `-DCMAKE_PREFIX_PATH="$PWD/install-gabbaboy"` when configuring that
-consumer. Query `gabbaboy-dmg-v1` with `gabbaboy-dmg-default`; the installed
+consumer. Query `gb-dmg-v1` with `gb-dmg-default`; the installed
 package reports the selected version and full source commit. The install
 contains the static core, public header, CMake package files, upstream `LICENSE`
 and `THIRD_PARTY_NOTICES.md` under `share/licenses/gabbaboy/`. It excludes the
@@ -133,7 +177,7 @@ exposes an 8,192-byte caller-owned span through `lf_copy_media` and
 
 Snapshot support is opt-in and remains disabled by default with
 `LIBFUTURO_ENABLE_GABBABOY`. It is declared by API revision 1 and DMG behavior
-revision 4 for `gabbaboy-dmg-v1` / `gabbaboy-dmg-default`; instance operations
+revision 4 for `gb-dmg-v1` / `gb-dmg-default`; instance operations
 accept only a loaded DMG MBC1 type `$03` cartridge with a 32 KiB ROM, exactly
 8 KiB of battery RAM, no RTC, and no rumble. ROM-only, MBC5, CGB, and other
 loaded topologies remain unsupported. Capture uses caller-owned storage and
@@ -215,9 +259,9 @@ The DMG profile accepts its 32 KiB ROM-only cartridge and two battery-backed
 exceptions:
 
 - MBC1 type `0x03`, ROM-size code `0x00`, RAM-size code `0x02` (8,192 bytes),
-  with identity `gabbaboy-dmg-mbc1-battery-v1`.
+  with identity `gb-dmg-mbc1-battery-v1`.
 - MBC5 type `0x1B`, ROM-size code `0x00`, RAM-size code `0x02` (8,192 bytes),
-  with identity `gabbaboy-dmg-mbc5-battery-v1`.
+  with identity `gb-dmg-mbc5-battery-v1`.
 
 Other mapper, RAM, battery, RTC, rumble, or CGB topologies are outside this
 DMG profile and return `LF_UNSUPPORTED`; the separately selected CGB profile

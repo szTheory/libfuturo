@@ -112,7 +112,7 @@ media_output=$("$consumer" --cgb-mbc5-media 2>&1) || {
   fail_stage 'public CGB MBC5 media check failed'
 }
 printf '%s\n' "$media_output"
-grep -Fq 'gabbaboy_source_cgb_mbc5_media: identity=gabbaboy-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass' <<<"$media_output" ||
+grep -Fq 'gabbaboy_source_cgb_mbc5_media: identity=gb-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass' <<<"$media_output" ||
   fail_stage 'public CGB MBC5 media marker was missing'
 
 if [[ "$mode" == --source ]]; then
@@ -129,7 +129,7 @@ writer_output=$("$consumer" --cgb-mbc5-save-writer "$save_dir" 2>&1) || {
   fail_stage 'CGB MBC5 save writer exited unsuccessfully'
 }
 printf '%s\n' "$writer_output"
-grep -Fq 'gabbaboy_source_cgb_mbc5_save_writer: media=gabbaboy-cgb-mbc5-battery-v1 generation=2 payload=exact idempotent=byte-identical result=pass' <<<"$writer_output" ||
+grep -Fq 'gabbaboy_source_cgb_mbc5_save_writer: media=gb-cgb-mbc5-battery-v1 generation=2 payload=exact idempotent=byte-identical result=pass' <<<"$writer_output" ||
   fail_stage 'CGB MBC5 writer marker was missing'
 writer_pid=$(sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' <<<"$writer_output" | tail -n 1)
 [[ -n "$writer_pid" ]] || fail_stage 'CGB MBC5 writer process id was missing'

@@ -58,8 +58,8 @@ EXPECTED = {
         },
     },
     "dmg": {
-        "profile": "gabbaboy-dmg-v1",
-        "configuration": "gabbaboy-dmg-default",
+        "profile": "gb-dmg-v1",
+        "configuration": "gb-dmg-default",
         "core_origin": "https://github.com/szTheory/gabbaboy.git",
         "core_version": "0.5.0",
         "core_revision": "c2a32389046334deaa2b3004b0bf1e2268777510",
@@ -351,7 +351,7 @@ def route_record(root: pathlib.Path, evidence: pathlib.Path, name: str) -> dict:
         require(battery_marker in source_log and battery_marker in installed_log,
                 "DMG exact battery extent/checkpoint evidence is missing from a source or relocated run")
         media = {"copy": "supported", "import": "supported",
-                 "identity": "gabbaboy-dmg-mbc1-battery-v1",
+                 "identity": "gb-dmg-mbc1-battery-v1",
                  "fixture_bytes": 32768, "battery_extent_bytes": 8192,
                  "scope": "the selected generated cartridge only"}
 
@@ -572,7 +572,7 @@ def reject_mutations(report: dict, root: pathlib.Path, evidence: pathlib.Path) -
         "package": lambda item: item["profiles"]["dmg"]["package_metadata"].update(manifest_sha256="2" * 64),
         "source": lambda item: item["profiles"]["a78"].update(source_commit="3" * 40),
         "source_fingerprint": mutate_source_fingerprint,
-        "profile": lambda item: item["profiles"]["dmg"].update(profile="gabbaboy-cgb-v1"),
+        "profile": lambda item: item["profiles"]["dmg"].update(profile="gb-cgb-v1"),
         "preflight_target": lambda item: item["profiles"]["dmg"]["preflight"].update(target_arch="arm64"),
         "report_execution": lambda item: item["target"].update(execution="unknown"),
         "result": lambda item: item["profiles"]["dmg"]["routes"]["relocated"].update(status="failed"),

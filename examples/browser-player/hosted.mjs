@@ -1,6 +1,28 @@
 // SPDX-License-Identifier: Apache-2.0
 // Dedicated, same-window host. No launcher, automatic restore or library access.
-import { createPlayer, gamepadBits, SYSTEMS } from "./libfuturo-player.mjs";
+// Hosted mode is NES only.
+
+// The release manifest names every sibling by role, as it does for boot.mjs, so
+// a copy with digest-renamed files and a rewritten manifest runs unchanged.
+const manifest = await fetch("./manifest.json", { cache: "no-store" }).then(response => response.json());
+const roles = new Map(manifest.files.map(file => [file.role, file.name]));
+const named = role => {
+  const found = roles.get(role);
+  if (!found) throw new Error(`the manifest has no ${role} file`);
+  return found;
+};
+const { createPlayer, gamepadBits, SYSTEMS } = await import(
+  new URL(named("player"), document.baseURI).href);
+const files = {
+  nes: { module: named("nes-module"), wasm: named("nes-wasm") },
+  audioWorklet: named("audioWorklet"),
+  saveRules: named("saves"),
+  pacing: named("pacing"),
+  coreProtocol: named("core-protocol"),
+  host: named("host"),
+  worker: named("worker"),
+  workerHost: named("worker-host"),
+};
 
 const commands = ["preflight", "load", "set-menu-mode", "status", "identity", "pause", "resume", "end",
   "export-save", "import-save", "flush-save"];
@@ -81,6 +103,7 @@ async function preflight(bytes) {
   }
   session.player = createPlayer(canvas, {
     hosted: true,
+    files,
     selectPad: pads => blockedPad ? [] : pads,
   });
   const loaded = await session.player.load(bytes, { system: "nes" });
@@ -241,7 +264,6 @@ window.addEventListener("lf:command", event => {
 });
 
 if (location.search === "?hosted=1" && isSecureContext) {
-  const manifest = await fetch("./manifest.json").then(response => response.json());
   pollPad();
   emit("ready", {
     moduleVersion: manifest.moduleVersion,

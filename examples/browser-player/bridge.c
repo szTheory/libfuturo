@@ -239,7 +239,7 @@ EMSCRIPTEN_KEEPALIVE int lfweb_advance(uint32_t buttons) {
            table, and one is not invented here; PAL colours are an
            approximation, not accurate output. */
         static const uint32_t dmg[] = {0xe0f8d0, 0x88c070, 0x346856, 0x081820};
-        const uint32_t color = strcmp(lfweb_profile_id_cache, "gabbaboy-dmg-v1") == 0
+        const uint32_t color = strcmp(lfweb_profile_id_cache, "gb-dmg-v1") == 0
             ? dmg[row[x] & 3U] : lfweb_warm_ntsc_palette[row[x]];
         out[x * 4U] = (uint8_t)(color >> 16U);
         out[x * 4U + 1U] = (uint8_t)(color >> 8U);
@@ -283,8 +283,8 @@ EMSCRIPTEN_KEEPALIVE uint32_t lfweb_fps_den(void) {
   return lfweb_profile.frame_rate_denominator;
 }
 
-/* LFWEB_SQUARE_PIXELS is for a core built against an earlier public header,
-   whose profile does not declare a pixel aspect. */
+/* LFWEB_SQUARE_PIXELS is for a module whose profile does not declare a pixel
+   aspect. */
 EMSCRIPTEN_KEEPALIVE uint32_t lfweb_par_num(void) {
 #ifdef LFWEB_SQUARE_PIXELS
   return 1U;

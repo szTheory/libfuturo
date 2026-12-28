@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #define LF_GABBABOY_MBC5_MEDIA_EXTENT 8192U
-#define LF_GABBABOY_MBC5_MEDIA_ID "gabbaboy-dmg-mbc5-battery-v1"
+#define LF_GABBABOY_MBC5_MEDIA_ID "gb-dmg-mbc5-battery-v1"
 
 /* Independent literal expectation: only byte zero changes in the generated
  * diagnostic; the rest of the caller-owned battery span remains $FF. */

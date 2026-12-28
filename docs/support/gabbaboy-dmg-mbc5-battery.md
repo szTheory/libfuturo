@@ -3,7 +3,7 @@
 > Historical results, measured on the pin named below. Not re-run on GabbaBoy v0.5.0
 > (`c2a3238`); see [core pins](../core-pins.md) for the current pin.
 
-`gabbaboy-dmg-v1` keeps API revision 1 and uses behavior revision 3 for the
+`gb-dmg-v1` keeps API revision 1 and uses behavior revision 3 for the
 selected MBC5 battery-media behavior. The profile remains optional and
 default-off. This record covers one generated DMG cartridge through LibFuturo's
 existing public consumer boundary.
@@ -31,7 +31,7 @@ remain with the linked core package.
 ## Host-owned save flow
 
 The selected cartridge exposes media identity
-`gabbaboy-dmg-mbc5-battery-v1` and exactly 8,192 bytes. `lf_copy_media`
+`gb-dmg-mbc5-battery-v1` and exactly 8,192 bytes. `lf_copy_media`
 returns an independent copy in storage owned by the caller. LibFuturo does not
 own a save file, envelope, durable revision, replacement operation, or
 acknowledgment.

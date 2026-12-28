@@ -46,8 +46,8 @@ static const char k_muhtari_ntsc_profile_id[] = "muhtari-ntsc-v1";
 #endif
 #endif
 #if defined(LF_HAS_GABBABOY)
-static const char k_gabbaboy_profile_id[] = "gabbaboy-dmg-v1";
-static const char k_gabbaboy_cgb_profile_id[] = "gabbaboy-cgb-v1";
+static const char k_gabbaboy_profile_id[] = "gb-dmg-v1";
+static const char k_gabbaboy_cgb_profile_id[] = "gb-cgb-v1";
 #endif
 #if defined(LF_HAS_COGMASTER)
 static const char k_cogmaster_sms_profile_id[] = "cogmaster-sms-ntsc-v1";

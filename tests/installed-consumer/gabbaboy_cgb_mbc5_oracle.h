@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #define LF_GABBABOY_CGB_MBC5_MEDIA_EXTENT 8192U
-#define LF_GABBABOY_CGB_MBC5_MEDIA_ID "gabbaboy-cgb-mbc5-battery-v1"
+#define LF_GABBABOY_CGB_MBC5_MEDIA_ID "gb-cgb-mbc5-battery-v1"
 
 /* Independent literal expectation: only byte zero contains guest progress;
  * every other byte in the caller-owned battery span remains erased ($FF). */

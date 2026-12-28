@@ -135,7 +135,7 @@ media_output=$("$consumer" --cgb-mbc1-media 2>&1) || {
   fail_stage 'public CGB MBC1 media check failed'
 }
 printf '%s\n' "$media_output"
-grep -Fq 'gabbaboy_source_cgb_mbc1_media: identity=gabbaboy-cgb-mbc1-battery-v1 extent=8192 generation=0,1,2,3 import=changed+1 identical=stable ownership=isolated result=pass' <<<"$media_output" ||
+grep -Fq 'gabbaboy_source_cgb_mbc1_media: identity=gb-cgb-mbc1-battery-v1 extent=8192 generation=0,1,2,3 import=changed+1 identical=stable ownership=isolated result=pass' <<<"$media_output" ||
   fail_stage 'public CGB MBC1 media marker was missing'
 
 if [[ "$mode" == --source ]]; then

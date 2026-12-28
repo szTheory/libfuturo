@@ -55,13 +55,13 @@ check_dist() {
   for name in \
     libfuturo-player.mjs audio-worklet.mjs page.mjs index.html \
     home.mjs locale.mjs icons.mjs recents.mjs states.mjs core-worker.mjs core-protocol.mjs worker-host.mjs in-process-host.mjs \
-    pacing.mjs saves.mjs boot.mjs player.css; do
+    pacing.mjs saves.mjs boot.mjs player.css hosted.html hosted.mjs hosted.css; do
     if ! cmp -s "$ROOT_DIR/examples/browser-player/$name" "$DIST/$name"; then
       die "build/browser-player/dist is stale or missing ($name); run scripts/play-web.sh --build-only first"
     fi
   done
   [[ -f "$DIST/libfuturo-a7800.wasm" && -f "$DIST/libfuturo-nes.wasm" \
-    && -f "$DIST/libfuturo-ngpc.wasm" ]] \
+    && -f "$DIST/libfuturo-ngpc.wasm" && -f "$DIST/libfuturo-gb.wasm" ]] \
     || die "build/browser-player/dist is missing a core wasm; run scripts/play-web.sh --build-only first"
 }
 

@@ -3,11 +3,11 @@
 > Historical results, measured on the pin named below. Not re-run on GabbaBoy v0.5.0
 > (`c2a3238`); see [core pins](../core-pins.md) for the current pin.
 
-`gabbaboy-cgb-v1` selects GabbaBoy v0.3.0's CGB-CPU-E software model at
+`gb-cgb-v1` selects GabbaBoy v0.3.0's CGB-CPU-E software model at
 source commit
 [`a3f3390451f9a893aa47475f15a722ada86daaa6`](https://github.com/szTheory/gabbaboy/tree/a3f3390451f9a893aa47475f15a722ada86daaa6).
-Its only configuration is `gabbaboy-cgb-default`. The profile is optional and
-default-off, and coexists with the separate [`gabbaboy-dmg-v1` profile](../gabbaboy-profile.md).
+Its only configuration is `gb-cgb-default`. The profile is optional and
+default-off, and coexists with the separate [`gb-dmg-v1` profile](../gabbaboy-profile.md).
 It uses the existing public API without adding API, ABI, or enum changes, and
 does not change the dependency pin.
 
@@ -32,7 +32,7 @@ topologies.
 | Modes | Native CGB when selected by the header, or DMG compatibility when selected by the header; unsupported modes and cartridge features are refused |
 | Video | 160×144 `LF_VIDEO_RGB24`; minimum row stride 480 bytes; red, green, blue byte order |
 | Color conversion | Each RGB555 channel expands independently as `(c << 3) | (c >> 2)`; no rounding |
-| Battery media | Native CGB MBC5 `$80/$1B/$00/$02` uses identity `gabbaboy-cgb-mbc5-battery-v1`; native CGB MBC1 `$80/$03/$00/$02` uses identity `gabbaboy-cgb-mbc1-battery-v1`; each selects 8,192 bytes |
+| Battery media | Native CGB MBC5 `$80/$1B/$00/$02` uses identity `gb-cgb-mbc5-battery-v1`; native CGB MBC1 `$80/$03/$00/$02` uses identity `gb-cgb-mbc1-battery-v1`; each selects 8,192 bytes |
 
 The host owns palette presentation. The RGB24 mapping does not claim perceived
 color or display accuracy.
@@ -41,7 +41,7 @@ color or display accuracy.
 
 Only a native CGB cartridge with `$143=$80`, `$147=$1B`, `$148=$00`, and
 `$149=$02` is selected. This is a 32 KiB ROM with exactly 8 KiB of
-battery-backed RAM. The media identity `gabbaboy-cgb-mbc5-battery-v1` is
+battery-backed RAM. The media identity `gb-cgb-mbc5-battery-v1` is
 separate from the DMG MBC5 identity. The profile's `media_extent_bytes` remains
 zero; the loaded cartridge selects its 8,192-byte caller-owned media span.
 
@@ -58,7 +58,7 @@ format or a crash/power-loss durability guarantee.
 Only a native CGB image with `$143=$80`, `$147=$03`, `$148=$00`, and
 `$149=$02` is selected. This is a 32 KiB MBC1 ROM with exactly 8 KiB of
 battery-backed RAM, no RTC, and no rumble. The identity
-`gabbaboy-cgb-mbc1-battery-v1` is distinct from both DMG MBC1 and CGB MBC5.
+`gb-cgb-mbc1-battery-v1` is distinct from both DMG MBC1 and CGB MBC5.
 The profile-level `media_extent_bytes` remains zero; the loaded cartridge
 selects the 8,192-byte span. Other MBC1 banks, geometries, and feature
 combinations are outside this selection.

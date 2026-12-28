@@ -132,9 +132,9 @@ require_text("docs/gabbaboy-profile.md" "API / behavior revision | 1 / 4"
 require_text("docs/gabbaboy-profile.md" "MBC5 type `0x1B`"
   "selected DMG MBC5 topology")
 foreach(_obligation IN ITEMS
-    "gabbaboy-cgb-v1"
+    "gb-cgb-v1"
     "CGB-CPU-E"
-    "gabbaboy-cgb-default"
+    "gb-cgb-default"
     "GabbaBoy v0.5.0"
     "native-CGB"
     "DMG-compatibility"
@@ -142,9 +142,9 @@ foreach(_obligation IN ITEMS
     "(c << 3) | (c >> 2)"
     "API revision 1 and behavior revision 3"
     "native CGB MBC5 `\$80/\$1B/\$00/\$02`"
-    "gabbaboy-cgb-mbc5-battery-v1"
+    "gb-cgb-mbc5-battery-v1"
     "native CGB MBC1 `\$80/\$03/\$00/\$02`"
-    "gabbaboy-cgb-mbc1-battery-v1"
+    "gb-cgb-mbc1-battery-v1"
     "Phase 7 CGB MBC1 qualification record"
     "8 KiB of RAM"
     "profile-level media extent remains"
@@ -153,8 +153,8 @@ foreach(_obligation IN ITEMS
     "GabbaBoy CGB guide ${_obligation}")
 endforeach()
 foreach(_obligation IN ITEMS
-    "gabbaboy-cgb-v1"
-    "gabbaboy-cgb-default"
+    "gb-cgb-v1"
+    "gb-cgb-default"
     "CGB-CPU-E"
     "Not re-run on GabbaBoy v0.5.0"
     "native-CGB fixture"
@@ -168,9 +168,9 @@ foreach(_obligation IN ITEMS
     "\$147=\$1B"
     "\$148=\$00"
     "\$149=\$02"
-    "gabbaboy-cgb-mbc5-battery-v1"
+    "gb-cgb-mbc5-battery-v1"
     "\$147=\$03"
-    "gabbaboy-cgb-mbc1-battery-v1"
+    "gb-cgb-mbc1-battery-v1"
     "exactly 8 KiB of"
     "pre-rename step"
     "650f7d8d7782862ea07db1bcdf0c4c48ca72c096051af3d8ef51f266473d4fc2"
@@ -224,7 +224,7 @@ foreach(_obligation IN ITEMS
     "1949dde433d855ace0eb4c3b51f46b024f7c770b20cee77cc623e0ba30729b5b"
     "936e0eee5c72f4e74fef69a0bf7866193f3c1478755e52e6e9dde79f17cc9d9d"
     "literal progress checkpoints 0, 1, 2, and 3"
-    "gabbaboy-cgb-mbc1-battery-v1"
+    "gb-cgb-mbc1-battery-v1"
     "local macOS arm64")
   require_text("tests/fixtures/gabbaboy/README.md" "${_obligation}"
     "CGB MBC1 fixture provenance ${_obligation}")
@@ -238,7 +238,7 @@ foreach(_obligation IN ITEMS
     "preserved compatibility route ${_obligation}")
 endforeach()
 foreach(_obligation IN ITEMS
-    "gabbaboy-dmg-mbc5-battery-v1"
+    "gb-dmg-mbc5-battery-v1"
     "32 KiB"
     "Apache-2.0"
     "before any positive guest advancement"
@@ -258,7 +258,7 @@ require_text("tests/installed-consumer/relocate-consumer.sh"
 require_text("tests/installed-consumer/relocate-consumer.sh"
   "gabbaboy_cgb_mbc5_oracle.h"
   "installed macOS consumer CGB oracle staging")
-require_text("tests/gabbaboy_disabled.c" "gabbaboy-dmg-v1"
+require_text("tests/gabbaboy_disabled.c" "gb-dmg-v1"
   "default-off GabbaBoy profile refusal")
 require_text("cmake/ExpectGabbaBoyOracleFailure.cmake"
   "gabbaboy_oracle_mismatch: kind="
@@ -796,7 +796,7 @@ require_text("docs/contract.md"
   "[DMG MBC1 snapshot support record](support/gabbaboy-dmg-mbc1-snapshot.md)"
   "shared contract support link")
 foreach(_claim IN ITEMS
-    "gabbaboy-dmg-v1` / `gabbaboy-dmg-default"
+    "gb-dmg-v1` / `gb-dmg-default"
     "DMG MBC1 type `$03`"
     "32,768-byte ROM, 8,192-byte battery RAM"
     "SHA-256 `6a390ee39a3a8d72d84d924241332e6308aebe32a3b34d489ec44e8ddeb85c1a`"

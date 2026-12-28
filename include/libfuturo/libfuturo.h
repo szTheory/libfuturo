@@ -85,10 +85,10 @@ typedef struct lf_create_options {
 
 typedef struct lf_input {
   size_t struct_size;
-  /* synthetic-v1 uses bits 0-1. gabbaboy-dmg-v1 and nesturbator-ntsc-v1 use
+  /* synthetic-v1 uses bits 0-1. gb-dmg-v1 and nesturbator-ntsc-v1 use
      bits 0-7 for port 0 (A, B, Select, Start, Up, Down, Left, Right).
      nesturbator-ntsc-v1 also uses bits 8-15 for port 1 in the same order;
-     gabbaboy-dmg-v1 is single-player. API 7 muhtari-ntsc-v1 uses bits 0-1
+     gb-dmg-v1 is single-player. API 7 muhtari-ntsc-v1 uses bits 0-1
      for port 0 Button 1/right and Button 2/left, bits 4-7 for its directions,
      bits 8-9 for port 1 Button 1/right and Button 2/left, bits 12-15 for its
      directions, bit 16 for the global console Reset switch, and bit 17 for

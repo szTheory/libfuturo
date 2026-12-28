@@ -62,7 +62,7 @@ async function boot() {
     const { createRecents } = await load(name("recents"));
     const { createHome } = await load(name("home"));
     const icons = await load(name("icons"));
-    const { createPlayer, SYSTEMS } = await load(name("player"));
+    const { createPlayer, SYSTEMS, refusalReport } = await load(name("player"));
     const { importSizeMatches } = await load(name("saves"));
     const states = await load(name("states"));
     await stylesReady;
@@ -70,6 +70,8 @@ async function boot() {
       locale,
       createPlayer,
       systems: SYSTEMS,
+      // The desktop shell sets lfHost; a plain browser reports only the core build.
+      report: fields => refusalReport({ ...fields, cores: manifest.cores, host: window.lfHost }),
       createRecents,
       createHome,
       icons,

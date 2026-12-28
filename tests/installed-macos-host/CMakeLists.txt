@@ -1018,7 +1018,7 @@ if(BUILD_TESTING)
         "${DMG_AUDIO_FIXTURE_PATH}")
     set_tests_properties(host_dmg_session PROPERTIES
       PASS_REGULAR_EXPRESSION
-        "host_dmg_session: profiles=muhtari-ntsc-v1,gabbaboy-dmg-v1 a78=pass battery=pass dmg=pass extension=pass stop=pass cgb=pass malformed=pass metadata=channels,odd-samples-rejected result=pass"
+        "host_dmg_session: profiles=muhtari-ntsc-v1,gb-dmg-v1 a78=pass battery=pass dmg=pass extension=pass stop=pass cgb=pass malformed=pass metadata=channels,odd-samples-rejected result=pass"
       TIMEOUT 45)
     add_test(NAME host_dmg_audio COMMAND "$<TARGET_FILE:host_audio>" --dmg)
     set_tests_properties(host_dmg_audio PROPERTIES
