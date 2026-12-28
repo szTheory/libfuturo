@@ -8,7 +8,7 @@
 // limited sandboxed process object.
 
 const { contextBridge, ipcRenderer } = require("electron");
-const language = process.argv?.find(arg => /^--lf-locale=(fr|en)$/.test(arg));
+const language = process.argv?.find(arg => /^--lf-locale=(fr|de|en)$/.test(arg));
 if (language) contextBridge.exposeInMainWorld("lfLocale", language.slice(12));
 
 ipcRenderer.on("lf:switch-pro", (_, sample) => {
@@ -28,6 +28,7 @@ ipcRenderer.on("lf:switch2-status", (_, detail) => {
   window.dispatchEvent(new CustomEvent("lf:switch2-status", { detail }));
 });
 window.addEventListener("lf:identify-switch-pro", () => ipcRenderer.send("lf:identify-switch-pro"));
+window.addEventListener("lf:language", event => ipcRenderer.send("lf:language", String(event.detail)));
 
 contextBridge.exposeInMainWorld("lfQuitPlayer", () => ipcRenderer.invoke("lf:quit-player"));
 if (process.platform === "darwin" || process.platform === "linux") {

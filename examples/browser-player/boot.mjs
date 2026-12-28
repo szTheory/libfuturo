@@ -55,7 +55,9 @@ async function boot() {
     notices.href = new URL(name("notice"), base).href;
     notices.hidden = document.documentElement.dataset.shell === "desktop";
     const { createLocale } = await load(name("locale"));
-    locale = createLocale(window.lfLocale ?? navigator.language);
+    let language;
+    try { language = localStorage.getItem("lf:language"); } catch { /* Session only. */ }
+    locale = createLocale(language || (window.lfLocale ?? navigator.language));
     const page = await load(name("page"));
     const { createRecents } = await load(name("recents"));
     const { createHome } = await load(name("home"));

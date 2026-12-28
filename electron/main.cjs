@@ -199,6 +199,19 @@ async function openGateWindow() {
   }
 }
 
+function readLanguageChoice(file) {
+  try {
+    const { language } = JSON.parse(require("node:fs").readFileSync(file, "utf8"));
+    return ["en", "fr", "de"].includes(language) ? language : null;
+  } catch { return null; }
+}
+
+function writeLanguageChoice(file, language) {
+  try {
+    require("node:fs").writeFileSync(file, JSON.stringify({ language }));
+  } catch (error) { console.error("Language choice:", error.message); }
+}
+
 /**
  * Production boot. Order matters: the scheme is registered before ready, the
  * frozen profile paths are applied before the single-instance lock (the lock is
@@ -482,6 +495,11 @@ function run() {
     }
     const language = app.getPreferredSystemLanguages?.()[0] ?? app.getLocale?.() ?? "en";
     const locale = setLocale(language);
+    // A language picked in the player overrides the system one for the shell's
+    // menus and dialogs. The page keeps its own copy of the choice.
+    const languageFile = path.join(app.getPath("userData"), "language.json");
+    let chosenLanguage = readLanguageChoice(languageFile);
+    if (chosenLanguage) setLocale(chosenLanguage);
     const { win } = createMainWindow({ additionalArguments: ["--lf-locale=" + locale] });
     attachDevController(win);
     if (process.platform === "darwin") {
@@ -594,7 +612,6 @@ function run() {
     // (resolved by id, never the template object); attachFullscreen observes
     // the native events from the first transition. Help reuses the same notices
     // opener, so there is one notices window for both entry points.
-    const fullscreenTemplate = createFullscreenItem({ win });
     // Check for Updates… states the manual update path and opens only the
     // validated desktop releases page; there is no network check.
     const showUpdates = () => showUpdateDialog({
@@ -604,24 +621,38 @@ function run() {
       appVersion: app.getVersion(),
       playerVersion: readPlayerVersion(payloadRoot()),
     });
-    const help = buildHelpItems({
-      openNotices: () => notices.open(),
-      showUpdates,
-      showShortcuts: () => sendGameCommand("shortcuts"),
-    });
-    const installed = installMenu({
-      isPackaged: app.isPackaged,
-      win,
-      fullscreenItem: fullscreenTemplate,
-      help,
-      openGame: openGameDialogAction,
-      game: buildGameItems({ sendCommand: sendGameCommand }),
-    });
-    gameMenu = installed.menu;
-    applyGameMenuState();
+    let detachFullscreen = null;
+    const buildAppMenu = () => {
+      detachFullscreen?.();
+      const help = buildHelpItems({
+        openNotices: () => notices.open(),
+        showUpdates,
+        showShortcuts: () => sendGameCommand("shortcuts"),
+      });
+      const installed = installMenu({
+        isPackaged: app.isPackaged,
+        win,
+        fullscreenItem: createFullscreenItem({ win }),
+        help,
+        openGame: openGameDialogAction,
+        game: buildGameItems({ sendCommand: sendGameCommand }),
+      });
+      gameMenu = installed.menu;
+      applyGameMenuState();
+      detachFullscreen = attachFullscreen(win, { menuItem: installed.fullscreenItem });
+      if (installed.fullscreenItem) installed.fullscreenItem.checked = win.isFullScreen();
+    };
+    buildAppMenu();
     attachGameMenuIpc();
-    const { fullscreenItem } = installed;
-    attachFullscreen(win, { menuItem: fullscreenItem });
+    ipcMain.on("lf:language", (event, value) => {
+      if (!isAuthorizedEvent(event, win) || !["system", "en", "fr", "de"].includes(value)) return;
+      const next = value === "system" ? null : value;
+      if (next === chosenLanguage) return;
+      chosenLanguage = next;
+      writeLanguageChoice(languageFile, next);
+      setLocale(next ?? language);
+      buildAppMenu();
+    });
     // Recents: the page requests the list and opens by id through this
     // validated surface. The store is already built; the handlers need the
     // window ref, so they are installed before the first load.
@@ -639,7 +670,7 @@ function run() {
           const thumbnail = height > 720 ? image.resize({ height: 720, quality: "best" }) : image;
           return "data:image/jpeg;base64," + thumbnail.toJPEG(90).toString("base64");
         },
-        language: language.toLowerCase().split(/[-_]/)[0],
+        language: chosenLanguage ?? language.toLowerCase().split(/[-_]/)[0],
     });
     ipcMain.handle("lf:discovery-art", async (event, id, details) => {
       if (!isAuthorizedEvent(event, win)) return null;

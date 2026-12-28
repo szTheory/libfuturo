@@ -1640,7 +1640,7 @@ function renderRecents() {
           badge.title = t("Save state");
           const camera = glyph("save-state");
           if (camera) badge.append(camera);
-          badge.append(document.documentElement.lang === "fr" ? "Sauvé" : "Saved");
+          badge.append({ fr: "Sauvé", de: "Gespeichert" }[document.documentElement.lang] ?? "Saved");
           button.append(badge);
           button.setAttribute("aria-label", button.getAttribute("aria-label") + t(", save state available"));
         }
@@ -5219,11 +5219,41 @@ try {
     });
   }
   applyClock();
+  const languages = [...find("#language").querySelectorAll("[data-language]")];
+  let languageChoice = "system";
+  try { languageChoice = localStorage.getItem("lf:language") || "system"; } catch { /* Session only. */ }
+  if (!languages.some(button => button.dataset.language === languageChoice)) languageChoice = "system";
+  // The desktop shell owns the system menu and native dialogs; tell it too.
+  const announceLanguage = () =>
+    window.dispatchEvent(new CustomEvent("lf:language", { detail: languageChoice }));
+  function applyLanguage() {
+    // Changing language reloads the page, which would discard an open game.
+    const locked = isLoaded();
+    find("#language-hint").hidden = !locked;
+    for (const button of languages) {
+      button.setAttribute("aria-pressed", String(button.dataset.language === languageChoice));
+      button.setAttribute("aria-disabled", String(locked));
+    }
+  }
+  for (const button of languages) {
+    button.addEventListener("click", () => {
+      if (isLoaded() || button.dataset.language === languageChoice) return;
+      languageChoice = button.dataset.language;
+      try {
+        if (languageChoice === "system") localStorage.removeItem("lf:language");
+        else localStorage.setItem("lf:language", languageChoice);
+      } catch { return; }
+      announceLanguage();
+      window.location.reload();
+    });
+  }
+  applyLanguage();
+  announceLanguage();
   const selected = group => group.find(button => button.getAttribute("aria-pressed") === "true");
   function navigateSettings(action) {
     const active = document.activeElement;
-    const group = [themes, clocks].find(items => items.includes(active));
-    const rows = [selected(themes), selected(clocks), ...settingsButtons, settingsDone];
+    const group = [themes, clocks, languages].find(items => items.includes(active));
+    const rows = [selected(themes), selected(clocks), selected(languages), ...settingsButtons, settingsDone];
     const index = rows.indexOf(group ? selected(group) : active);
     if (action === "back") return settingsDone.click();
     if (group && (action === "left" || action === "right")) {
@@ -5623,6 +5653,7 @@ try {
   function openLauncherScreen(state) {
     if (!controllerTest.hidden || !launcherSettings.hidden) return;
     window.history.pushState(state, "");
+    if (state.launcherSettings) applyLanguage();
     showLauncherScreen(state);
   }
   discoverButton.addEventListener("click", () => openLauncherScreen({ discover: true }));

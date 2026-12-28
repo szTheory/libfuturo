@@ -3279,7 +3279,7 @@ body[data-controller-input] #game-options .game-actions .button:focus > svg { co
   }
 }
 
-:is(#appearance, #clock-format) {
+:is(#appearance, #clock-format, #language) {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3298,7 +3298,8 @@ body[data-controller-input] #game-options .game-actions .button:focus > svg { co
 }
 .theme-options .button { min-height: 38px; font-size: 15px; font-weight: 600; }
 .theme-options .button > svg { color: inherit; }
-#clock-format .theme-options { grid-template-columns: repeat(2, 1fr); }
+:is(#clock-format, #language) .theme-options { grid-template-columns: repeat(2, 1fr); }
+#language .button[aria-disabled="true"] { opacity: 0.55; }
 .menu-head > :is(.menu-back, #settings-done, #captures-done, #library-done) { margin-left: auto; }
 .menu-head .menu-back { background: var(--surface); color: var(--ink); }
 .theme-options .button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
@@ -3308,12 +3309,12 @@ body[data-pad-navigation] #launcher-settings .theme-options .button:focus {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-#launcher-settings :is(#appearance, #clock-format):has(:focus-visible) > strong,
-body[data-pad-navigation] #launcher-settings :is(#appearance, #clock-format):focus-within > strong {
+#launcher-settings :is(#appearance, #clock-format, #language):has(:focus-visible) > strong,
+body[data-pad-navigation] #launcher-settings :is(#appearance, #clock-format, #language):focus-within > strong {
   color: var(--accent);
 }
 @media (max-width: 560px) {
-  :is(#appearance, #clock-format) { flex-direction: column; align-items: stretch; padding: 16px; }
+  :is(#appearance, #clock-format, #language) { flex-direction: column; align-items: stretch; padding: 16px; }
   .theme-options .button { padding-inline: 6px; }
 }
 
