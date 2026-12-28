@@ -11,7 +11,7 @@ export default async function create() {
   const fake = globalThis.fakeNgpc;
   fake.imports ??= [];
   fake.copies ??= 0;
-  const HEAPU8 = new Uint8Array(1 << 19);
+  const HEAPU8 = new Uint8Array(1 << 20); // room for a 512 KiB package
   const MEDIA_POINTER = 1 << 18;
   const encoder = new TextEncoder();
   let nextString = 32000;
@@ -54,6 +54,8 @@ export default async function create() {
     _lfweb_create: () => 0,
     _lfweb_destroy: () => {},
     _lfweb_load: (pointer, size) => {
+      // The real module answers any refused package with one status.
+      if (fake.loadStatus) return fake.loadStatus;
       const flash = HEAPU8.slice(pointer + HEADER + 65536, pointer + size);
       const media = new Uint8Array(HEADER + CONSOLE_BYTES + flash.length);
       media.set(encoder.encode("GSSV"));
