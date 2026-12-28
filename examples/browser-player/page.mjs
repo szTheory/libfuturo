@@ -9,6 +9,9 @@ const { t, localize } = locale;
 localize(document);
 const find = selector => document.querySelector(selector);
 const input = find("#file");
+// Systems whose core only some builds include, by the extensions they open.
+const OPTIONAL_EXTENSIONS = { ".gb": "gb", ".gbc": "gbc", ".sms": "sms", ".gg": "gg", ".md": "md",
+  ".gen": "md", ".ngc": "ngpc", ".ngp": "ngpc", ".gnmv": "neogeo" };
 const status = find("#status");
 const launcher = find(".launcher");
 const stage = find(".stage");
@@ -805,6 +808,13 @@ let stateIdentity = null;
 let stateItems = [];
 let stateListOpen = false;
 
+// The picker offers only what this build has a core for.
+if (files) {
+  input.accept = input.accept.split(",")
+    .filter(extension => !OPTIONAL_EXTENSIONS[extension] || files[OPTIONAL_EXTENSIONS[extension]])
+    .join(",");
+}
+
 // The home surface is optional: a page built without the module keeps the
 // single file picker. It owns only names, opaque ids and enums; the page never
 // receives a path.
@@ -861,7 +871,10 @@ function message({ state, code, detail, audioBlocked, system }) {
   // The idle launcher says nothing: the file action is right there.
   if (state !== "error") return "";
   if (code === "unsupported") {
-    return t`This cartridge is not supported: ${t(detail)}.`;
+    // A missing BIOS or shell says nothing about the cartridge.
+    return detail?.startsWith("Neo Geo Pocket Color ")
+      ? `${t(detail)}.`
+      : t`This cartridge is not supported: ${t(detail)}.`;
   }
   if (detail === "startup") return t("The player could not start. Reload the page.");
   if (detail === "stopped") {
@@ -2991,7 +3004,9 @@ function show(update) {
       title.hidden = !title.textContent;
       platform.textContent = info ? systemLabelOf(info.system) : "";
       platform.hidden = !platform.textContent;
-      refusalRetry.hidden = update.detail !== "stopped" || !retryGame;
+      // Trying again asks the desktop shell for the Color BIOS again.
+      const biosRefused = Boolean(window.lfNgpcPackage) && update.detail?.startsWith("Neo Geo Pocket Color needs");
+      refusalRetry.hidden = (update.detail !== "stopped" && !biosRefused) || !retryGame;
       refusalHome.classList.toggle("primary", refusalRetry.hidden);
       if (update.detail === "stopped") {
         refusalText.textContent = t("The game opened, then stopped unexpectedly.");

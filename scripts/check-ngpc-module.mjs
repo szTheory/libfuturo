@@ -15,6 +15,7 @@ import * as protocol from "../examples/browser-player/core-protocol.mjs";
 import { createInProcessHost } from "../examples/browser-player/in-process-host.mjs";
 import { SYSTEMS } from "../examples/browser-player/libfuturo-player.mjs";
 import { createPacer } from "../examples/browser-player/pacing.mjs";
+import { ngpcConsole, ngpcSeed } from "../examples/browser-player/saves.mjs";
 
 const require = createRequire(import.meta.url);
 const { packageNgpc } = require("../electron/ngpc.cjs");
@@ -126,12 +127,32 @@ async function checkSaveRoundTrip() {
   third.host.close();
 }
 
+// A cartridge with no save starts from the console state saved under the same
+// BIOS: the player's own seed, imported by the real core before the first frame.
+async function checkConsoleSeed() {
+  const bios = "console-witness.bios";
+  const first = await boot(await packaged("console-witness.ngc", bios));
+  first.run(120);
+  const record = ngpcConsole(first.host.copyMedia().bytes);
+  assert.ok(record, "the save carries a console state");
+  first.host.close();
+
+  const cartridge = fs.readFileSync(fixture("progress-witness.ngc"));
+  const second = await boot(await packaged("progress-witness.ngc", bios));
+  const seed = ngpcSeed(record, cartridge);
+  assert.equal(second.host.importMedia(seed).status, 0, "the seed imports before the first frame");
+  const copied = second.host.copyMedia().bytes;
+  assert.deepEqual(Buffer.from(copied), Buffer.from(seed), "the console state and new cartridge are held");
+  second.host.close();
+}
+
 async function main() {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), "lf-ngpc-module-"));
   try {
     await checkReport(temp);
     await checkExtents();
     await checkSaveRoundTrip();
+    await checkConsoleSeed();
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });
   }

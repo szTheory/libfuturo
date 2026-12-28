@@ -77,6 +77,44 @@ export function saveKey(namespace, contentSha256) {
   return { namespace, contentSha256, kind: "battery", slot: "0" };
 }
 
+// A GeoSatchel save is "GSSV", uint32le version 1, flags (bit 0: the console
+// state is valid) and the flash length, then the console state, then the whole
+// flash cartridge. The console state holds the console's own settings and
+// clock, so it is the same machine whichever cartridge wrote it.
+const NGPC_HEADER_BYTES = 16;
+const NGPC_CONSOLE_BYTES = 16739;
+export const NGPC_CONSOLE_SAVE_BYTES = NGPC_HEADER_BYTES + NGPC_CONSOLE_BYTES;
+export const NGPC_CONSOLE_FORMAT = "geosatchel-ngpc-console-v1";
+
+// The newest console state of one Color BIOS, keyed by the BIOS digest.
+export function consoleKey(namespace, biosSha256) {
+  return { namespace, contentSha256: biosSha256, kind: "console", slot: "0" };
+}
+
+// The header and console state of a save, or null when it carries no console
+// state or is not a version this player knows.
+export function ngpcConsole(save) {
+  if (!(save instanceof Uint8Array) || save.length < NGPC_CONSOLE_SAVE_BYTES ||
+      String.fromCharCode(...save.subarray(0, 4)) !== "GSSV") {
+    return null;
+  }
+  const view = new DataView(save.buffer, save.byteOffset, NGPC_HEADER_BYTES);
+  if (view.getUint32(4, true) !== 1 || (view.getUint32(8, true) & 1) === 0) return null;
+  return save.slice(0, NGPC_CONSOLE_SAVE_BYTES);
+}
+
+// A first save for a cartridge that has none: the stored console state with
+// this cartridge as its flash, so the console skips first-time setup.
+export function ngpcSeed(console_, cartridge) {
+  const state = ngpcConsole(console_);
+  if (!state || !(cartridge instanceof Uint8Array) || cartridge.length === 0) return null;
+  const seed = new Uint8Array(NGPC_CONSOLE_SAVE_BYTES + cartridge.length);
+  seed.set(state);
+  new DataView(seed.buffer).setUint32(12, cartridge.length, true);
+  seed.set(cartridge, NGPC_CONSOLE_SAVE_BYTES);
+  return seed;
+}
+
 // Different games (different content hashes) never share a write lock.
 export function saveLockName(key) {
   return `libfuturo-save:${key.namespace}:${key.contentSha256}:${key.kind}:${key.slot}`;

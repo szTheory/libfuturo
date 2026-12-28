@@ -168,10 +168,15 @@ function nesRegion(bytes, name, choice) {
 // no shell bridge has no BIOS, so it reads as "no-bios". The page translates
 // these strings.
 const NGPC_REFUSALS = {
-  "no-bios": "Neo Geo Pocket Color needs your 65536-byte Color BIOS; set FUTUROPLAYER_NGPC_BIOS",
-  "bad-bios": "the Color BIOS in FUTUROPLAYER_NGPC_BIOS is not a 65536-byte file",
+  "no-bios": "Neo Geo Pocket Color needs your own Color BIOS file (65536 bytes)",
+  "bad-bios": "Neo Geo Pocket Color needs a 65536-byte Color BIOS, and that file is not one",
   "bad-cart": "the Neo Geo Pocket Color cartridge is empty or over 4 MiB",
+  // Only the desktop shell can read a BIOS file and keep it.
+  "no-shell": "Neo Geo Pocket Color games need the FuturoPlayer desktop app",
 };
+// The package the shell builds: a 16-byte header, the Color BIOS, the cartridge.
+const NGPC_BIOS_AT = 16;
+const NGPC_CART_AT = NGPC_BIOS_AT + 65536;
 
 // The only Neo Geo content accepted: the provider's original Star Catch bundle,
 // as its receipt identifies it. The core loads altered region bytes, a changed
@@ -1038,7 +1043,7 @@ export function createPlayer(canvas, {
   }
   const onBlur = () => { keys.clear(); blurred = true; presence(); };
   const onFocus = () => { blurred = false; presence(); };
-  const onPageHide = () => { void flushSave(); }; // best effort, never the only save
+  const onPageHide = () => { void flushSave({ final: true }); }; // best effort, never the only save
   // The device list is optional (some hosts and the fake page omit it): resolve
   // it once at construction, and a device change only runs the guarded recovery.
   let mediaDevices = null;
@@ -1238,6 +1243,7 @@ export function createPlayer(canvas, {
       session.saveFormat = record.saveFormat;
       session.baselineBytes = Uint8Array.from(copied.bytes);
       session.baselineGeneration = copied.generation;
+      await rememberConsole(session, copied.bytes);
       if (!destroyed && !session.disabled) {
         setSave({ saveStatus: "saved", saveNotice: null });
       }
@@ -1278,12 +1284,53 @@ export function createPlayer(canvas, {
     };
   }
 
+  // The newest console state of this BIOS, for cartridges that have no save yet.
+  // It is a convenience: failing to keep it never affects the game's own save.
+  async function rememberConsole(session, bytes) {
+    const state = session.consoleKey && saveRules.ngpcConsole(bytes);
+    if (!state) return;
+    try {
+      const previous = await session.store.read(session.consoleKey);
+      const record = await saveRules.createSaveRecord({
+        key: session.consoleKey,
+        payload: state,
+        saveFormat: saveRules.NGPC_CONSOLE_FORMAT,
+        extentBytes: state.length,
+        provenance: provenance(),
+        committedAt: new Date().toISOString(),
+      });
+      await session.store.write(session.consoleKey, record, previous?.revision ?? null);
+    } catch { /* The next save tries again. */ }
+  }
+
+  async function consoleSeed(session, cartridge) {
+    try {
+      const record = await session.store.read(session.consoleKey);
+      if (record?.saveFormat !== saveRules.NGPC_CONSOLE_FORMAT || !(record.payload instanceof Uint8Array)
+          || await saveRules.sha256Hex(record.payload) !== record.payloadDigest) {
+        return null;
+      }
+      return saveRules.ngpcSeed(record.payload, cartridge);
+    } catch {
+      return null;
+    }
+  }
+
   // Awaits the exact copy, updates the mirror, then commits only when the bytes
   // changed. A write in flight coalesces the newer copy instead of stacking a
   // second write (D-17).
-  async function flushSave() {
+  //
+  // A Neo Geo Pocket Color save carries the console clock, which ticks without
+  // the player doing anything, and is the size of the whole cartridge. The
+  // core's media generation moves only for real changes, so routine writes
+  // follow it; `final` (leaving the game) writes the latest bytes, clock
+  // included.
+  async function flushSave({ final = false } = {}) {
     const session = save;
     if (!session || !session.key || session.disabled || !host) return { skipped: true };
+    if (!final && session.onChangeOnly && session.mirror?.generation === session.baselineGeneration) {
+      return { skipped: true };
+    }
     let copied;
     if (loadPending > 0) {
       // A load is in flight and the worker may already hold its new core: an
@@ -1323,7 +1370,7 @@ export function createPlayer(canvas, {
 
   // Used when leaving a game: lets a coalesced copy land before the lock goes.
   async function drainSave() {
-    await flushSave().catch(() => {});
+    await flushSave({ final: true }).catch(() => {});
     while (save && save.write) await save.write.catch(() => {});
     return saveStatus !== "error";
   }
@@ -1331,7 +1378,7 @@ export function createPlayer(canvas, {
   // The restore decision sits between a successful load and the first advance.
   // It uses the load reply's media snapshot instead of a second copy round trip;
   // only a reply without one falls back to an exact copy (D-17).
-  async function decideSave({ contentSha256, system, mine, media }) {
+  async function decideSave({ contentSha256, system, mine, media, content }) {
     // The load that owns this decision. A newer load bumps `generation`, so a
     // superseded load must not install a session or touch shared save state.
     const current = () => !destroyed && mine === generation;
@@ -1370,8 +1417,14 @@ export function createPlayer(canvas, {
     }
     const key = saveRules.saveKey(saveNamespace, contentSha256);
     const lockName = saveRules.saveLockName(key);
+    const ngpc = system === "ngpc" && content?.length > NGPC_CART_AT;
+    const consoleKey = ngpc ? saveRules.consoleKey(saveNamespace,
+      await saveRules.sha256Hex(content.subarray(NGPC_BIOS_AT, NGPC_CART_AT))) : null;
+    if (!current()) return null;
     const session = {
       key, lockName, contentSha256, store, lock: null,
+      consoleKey,
+      onChangeOnly: ngpc,
       saveFormat: copied.identity,
       extent: copied.extent,
       record: null,
@@ -1497,6 +1550,34 @@ export function createPlayer(canvas, {
       saveStatus = "idle";
       saveNotice = null;
       return session;
+    }
+
+    // A Neo Geo Pocket Color cartridge with no save starts from the console as it
+    // was last saved under this BIOS, so the firmware does not ask for first-time
+    // setup again. An existing save is never touched; a refused seed changes
+    // nothing and the game starts fresh.
+    if (consoleKey) {
+      const seed = await consoleSeed(session, content.subarray(NGPC_CART_AT));
+      if (!current()) return abandon();
+      if (seed && seed.length === session.extent) {
+        let imported;
+        try {
+          imported = await host.importMedia(seed);
+        } catch {
+          imported = { ok: false, status: 1 };
+        }
+        if (!current()) return abandon();
+        if (imported.status === 0) {
+          session.baselineBytes = seed;
+          session.baselineGeneration = imported.generation;
+          session.mirror = {
+            bytes: Uint8Array.from(seed),
+            extent: session.extent,
+            identity: session.saveFormat,
+            generation: imported.generation,
+          };
+        }
+      }
     }
 
     // D-05: the 7800 alone can have an old row; the refusals above are final.
@@ -1886,9 +1967,12 @@ export function createPlayer(canvas, {
           reject("unsupported", "the Neo Geo Pocket Color core is not installed");
         }
         if (!hasMagic(bytes, table)) {
+          if (typeof globalThis.lfNgpcPackage !== "function") {
+            reject("unsupported", NGPC_REFUSALS["no-shell"]);
+          }
           let packed;
           try {
-            packed = await globalThis.lfNgpcPackage?.(bytes);
+            packed = await globalThis.lfNgpcPackage(bytes);
           } catch {
             if (current()) reject("failed", "unreadable");
             return;
@@ -1979,6 +2063,13 @@ export function createPlayer(canvas, {
         attached = keyState !== "off";
         device = attached ? "savekey" : (hscDeclared ? "hsc" : null);
         scores = hscDeclared ? "unsupported" : null;
+      }
+
+      // A release ships only some cores; say so instead of failing to start one.
+      // Every build has the NES and 7800; Neo Geo and NGPC are refused above.
+      // What the header alone can refuse, such as a PAL cartridge, keeps its own reason.
+      if (files && !files[systemName] && ["gb", "gbc", "sms", "gg", "md"].includes(systemName)) {
+        reject("unsupported", "this version of the player does not include that system");
       }
 
       const descriptor = {
@@ -2086,7 +2177,7 @@ export function createPlayer(canvas, {
       try {
         contentSha256 = await saveRules.sha256Hex(bytes);
         installed = (await decideSave({
-          contentSha256, system: systemName, mine, media: reply.media,
+          contentSha256, system: systemName, mine, media: reply.media, content: bytes,
         })) !== null;
       } catch {
         saveState = "unavailable";
