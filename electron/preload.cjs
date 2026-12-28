@@ -35,6 +35,11 @@ if (process.platform === "darwin" || process.platform === "linux") {
   contextBridge.exposeInMainWorld("lfDeviceBattery", () => ipcRenderer.invoke("lf:device-battery"));
 }
 contextBridge.exposeInMainWorld("lfCopyError", text => ipcRenderer.invoke("lf:copy-error", text));
+// Cartridge bytes out, a GSPK package (BIOS and cartridge) back.
+contextBridge.exposeInMainWorld("lfNgpcPackage", bytes => {
+  if (!(bytes instanceof Uint8Array)) return { ok: false, reason: "bad-cart" };
+  return ipcRenderer.invoke("lf:ngpc-package", bytes);
+});
 contextBridge.exposeInMainWorld("lfClearPreviewClips", () => ipcRenderer.invoke("lf:clear-clips"));
 contextBridge.exposeInMainWorld("lfReadPreviewClip", key => {
   if (/^[a-f0-9]{64}$/.test(key)) return ipcRenderer.invoke("lf:read-preview-clip", key);
@@ -532,7 +537,7 @@ async function injectFile({ name, bytes }) {
 // extension allow-list and the predicate's dotfile handling. The extension is
 // checked before arrayBuffer, so an unsupported drop is refused without reading.
 const MAX_BYTES = 64 * 1024 * 1024;
-const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen"]);
+const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen", ".ngc", ".ngp"]);
 
 // Match intake.cjs's isSupportedName, which uses path.extname: a single leading
 // dot with no other dot (".nes") has no extension and is unsupported, while

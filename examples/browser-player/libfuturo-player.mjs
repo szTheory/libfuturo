@@ -103,6 +103,18 @@ SYSTEMS.md = {
     KeyZ: "a", KeyX: "b", KeyC: "c", Enter: "start" },
   pad: { 2: "a", 0: "b", 1: "c", 9: "start", 12: "up", 13: "down", 14: "left", 15: "right" },
 };
+// Neo Geo Pocket Color. The content is one package holding the user's Color
+// BIOS and the cartridge (magic "GSPK"); the desktop shell builds it. The
+// console's Option button is `start`.
+SYSTEMS.ngpc = {
+  glue: "libfuturo-ngpc.mjs", audioRate: 48000, magic: "GSPK", magicOffset: 0,
+  maxBytes: 4259856, mediaMaxBytes: 4211059, resetBits: 0,
+  profiles: { ntsc: { profile: "geosatchel-ngpc-diagnostic-v1", play: "ngpc-package-boot" } },
+  bits: { up: 1, down: 2, left: 4, right: 8, a: 16, b: 32, start: 64 },
+  keys: { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right",
+    KeyZ: "a", Space: "a", KeyX: "b", Enter: "start" },
+  pad: { 0: "a", 1: "b", 9: "start", 12: "up", 13: "down", 14: "left", 15: "right" },
+};
 SYSTEMS.bin = { ...SYSTEMS.a78, headerless: true, magic: null };
 const STICK = 0.5; // how far the left stick moves before it counts
 // The two 7800 difficulty switches are physical settings, not game state: they
@@ -137,6 +149,15 @@ function nesRegion(bytes, name, choice) {
   if (choice === "ntsc" || choice === "pal") return choice;
   return /\((?:Europe|PAL|Australia)\)/i.test(name ?? "") ? "pal" : "ntsc";
 }
+
+// Why the shell could not build a Neo Geo Pocket Color package. A player with
+// no shell bridge has no BIOS, so it reads as "no-bios". The page translates
+// these strings.
+const NGPC_REFUSALS = {
+  "no-bios": "Neo Geo Pocket Color needs your 65536-byte Color BIOS; set FUTUROPLAYER_NGPC_BIOS",
+  "bad-bios": "the Color BIOS in FUTUROPLAYER_NGPC_BIOS is not a 65536-byte file",
+  "bad-cart": "the Neo Geo Pocket Color cartridge is empty or over 4 MiB",
+};
 
 function unsupportedReason(bytes, system) {
   if ((system === "gb" || system === "gbc") && bytes[0x147] === 0x22) {
@@ -1806,7 +1827,8 @@ export function createPlayer(canvas, {
       }
       const size = raw ? source.byteLength : source.size;
       const extension = raw ? null : String(source.name ?? "").split(".").pop().toLowerCase();
-      const key = extension === "gen" ? "md" : extension;
+      const key = extension === "gen" ? "md"
+        : extension === "ngc" || extension === "ngp" ? "ngpc" : extension;
       if (!raw && !Object.hasOwn(SYSTEMS, key)) reject("failed", "unreadable");
       // A named file's system is known before its bytes are read, so refuse an
       // oversized one without reading it.
@@ -1828,6 +1850,28 @@ export function createPlayer(canvas, {
       const table = name ? SYSTEMS[name] : null;
       if (!current()) return;
       if (!table) reject("failed", "unreadable");
+      // A Neo Geo Pocket Color cartridge boots as one package with the user's
+      // Color BIOS. The package is what gets retained, so a reload passes it
+      // through unwrapped and saves belong to that exact BIOS and cartridge.
+      if (name === "ngpc") {
+        if (files && !files.ngpc) {
+          reject("unsupported", "the Neo Geo Pocket Color core is not installed");
+        }
+        if (!hasMagic(bytes, table)) {
+          let packed;
+          try {
+            packed = await globalThis.lfNgpcPackage?.(bytes);
+          } catch {
+            if (current()) reject("failed", "unreadable");
+            return;
+          }
+          if (!current()) return;
+          if (!packed?.ok) {
+            reject("unsupported", NGPC_REFUSALS[packed?.reason] ?? NGPC_REFUSALS["no-bios"]);
+          }
+          bytes = packed.bytes;
+        }
+      }
       const headerless = Boolean(forcedHeaderless ?? table.headerless);
       if (!headerless && table.magic && !hasMagic(bytes, table)) reject("failed", "unreadable");
       // Each system caps content at its own core limit.

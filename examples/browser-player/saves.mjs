@@ -20,6 +20,7 @@ export const ACCEPTED_FORMATS = {
   md: ["genewhip-sram8k-v1"],
   nes: ["nesturbator-save-ram-v1"],
   sms: ["cogmaster-sms-sega-sram-v1"], gg: ["cogmaster-gg-sega-eeprom-v1"],
+  ngpc: ["geosatchel-ngpc-save-v1"],
   gb: ["gabbaboy-dmg-mbc1-battery-v1", "gabbaboy-dmg-mbc5-battery-v1",
     "gabbaboy-dmg-mbc2-battery-v1", "gabbaboy-dmg-mbc3-battery-v1", "gabbaboy-dmg-mbc3-rtc-v1"],
   gbc: ["gabbaboy-cgb-mbc1-battery-v1", "gabbaboy-cgb-mbc5-battery-v1",

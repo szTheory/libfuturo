@@ -89,6 +89,9 @@ async function boot() {
         ...(roles.has("md-module") && roles.has("md-wasm") ? {
           md: { module: name("md-module"), wasm: name("md-wasm") },
         } : {}),
+        ...(roles.has("ngpc-module") && roles.has("ngpc-wasm") ? {
+          ngpc: { module: name("ngpc-module"), wasm: name("ngpc-wasm") },
+        } : {}),
         nes: { module: name("nes-module"), wasm: name("nes-wasm") },
         audioWorklet: name("audioWorklet"),
         saveRules: name("saves"),

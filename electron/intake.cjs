@@ -18,7 +18,7 @@ const fsp = require("node:fs/promises");
 const path = require("node:path");
 
 const MAX_BYTES = 64 * 1024 * 1024;
-const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen"]);
+const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen", ".ngc", ".ngp"]);
 const INTAKE_REASONS = Object.freeze([
   "unsupported",
   "not-file",
@@ -205,7 +205,7 @@ async function openGameDialog({ win, showOpenDialog, openPath } = {}) {
   const result = await showOpenDialog(win, {
     title: t("Open Game"),
     properties: ["openFile", "dontAddToRecent"],
-    filters: [{ name: t("Game files"), extensions: ["nes", "a78", "bin", "gb", "gbc", "sms", "gg", "md", "gen"] }],
+    filters: [{ name: t("Game files"), extensions: ["nes", "a78", "bin", "gb", "gbc", "sms", "gg", "md", "gen", "ngc", "ngp"] }],
   });
   if (!result || result.canceled || !Array.isArray(result.filePaths) || result.filePaths.length === 0) {
     return { opened: false };

@@ -17,6 +17,7 @@ const { installMenu, createFullscreenItem, buildHelpItems, buildGameItems,
 } = require("./menu.cjs");
 const { createMetadata } = require("./metadata.cjs");
 const { createIntake, openGameDialog } = require("./intake.cjs");
+const { packageNgpc } = require("./ngpc.cjs");
 const {
   createRecents,
   createRecentsIpc,
@@ -169,8 +170,12 @@ function attachDevController(win) {
 }
 
 function payloadRoot() {
-  return app.isPackaged
-    ? path.join(process.resourcesPath, "player")
+  if (app.isPackaged) return path.join(process.resourcesPath, "player");
+  // A development launcher may serve a local payload, for example one with an
+  // unreleased core attached. The release folder stays untouched.
+  const devPayload = process.env.FUTUROPLAYER_DEV_PAYLOAD;
+  return devPayload
+    ? path.resolve(devPayload)
     : path.join(__dirname, "..", "build", "browser-player", "dist");
 }
 
@@ -580,6 +585,14 @@ function run() {
       return true;
     });
     win.once("closed", () => ipcMain.removeHandler("lf:copy-error"));
+    // Neo Geo Pocket Color boots the user's own Color BIOS. Only development
+    // builds read it, and only from this setting; the page sends cartridge
+    // bytes and never sees or chooses the path.
+    ipcMain.handle("lf:ngpc-package", (event, cart) => {
+      if (!isAuthorizedEvent(event, win)) return { ok: false, reason: "no-bios" };
+      return packageNgpc(cart, app.isPackaged ? null : process.env.FUTUROPLAYER_NGPC_BIOS);
+    });
+    win.once("closed", () => ipcMain.removeHandler("lf:ngpc-package"));
     ipcMain.handle("lf:quit-player", event => {
       if (!isAuthorizedEvent(event, win) || !win.isFocused()) return false;
       app.quit();

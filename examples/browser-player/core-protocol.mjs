@@ -30,6 +30,8 @@ export const MAX_BYTES = Object.freeze({
   a78: 1048704,
   gb: 8 * 1024 * 1024, gbc: 8 * 1024 * 1024, sms: 1049088, gg: 1049088,
   md: 4 * 1024 * 1024,
+  // A GSPK package: 16-byte header, 64 KiB Color BIOS and up to a 4 MiB cart.
+  ngpc: 4259856,
   nes: 64 * 1024 * 1024,
 });
 
@@ -38,6 +40,7 @@ export const MAX_BYTES = Object.freeze({
 export const MEDIA_MAX_BYTES = Object.freeze({
   a78: 34816,
   md: 8192, nes: 8192, gb: 32789, gbc: 32789, sms: 32768, gg: 128,
+  ngpc: 4211059, // a 4 MiB cart plus 16755 bytes
 });
 
 // A save-state snapshot is bounded before it crosses the worker boundary or is
