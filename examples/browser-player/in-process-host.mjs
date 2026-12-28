@@ -36,13 +36,14 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     return pointer;
   }
 
-  // Creates the core for a region and SaveKey choice. A NES cartridge passes
-  // no ids and keeps the bridge's compile-time default.
+  // NTSC NES keeps the bridge default, including on the pinned hosted build.
   function createCore(module, descriptor, regionName, attached) {
     let profilePointer = 0;
     let configurationPointer = 0;
     try {
-      if (descriptor.name === "a78") {
+      if (descriptor.name === "nes" && regionName === "pal") {
+        profilePointer = writeString(module, "nesturbator-pal-v1");
+      } else if (descriptor.profiles) {
         const entry = descriptor.profiles?.[regionName];
         if (!entry) throw new Error("unknown region");
         profilePointer = writeString(module, entry.profile);
@@ -152,6 +153,9 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     let status;
     try {
       status = createCore(module, descriptor, region, attached);
+      if (status !== 0 && descriptor.name === "nes" && region === "pal") {
+        return { ok: false, code: "unsupported", detail: "PAL cartridges are not supported", status };
+      }
       if (status !== 0 || module._lfweb_audio_rate() !== descriptor.audioRate) {
         throw new Error("core profile mismatch");
       }
@@ -197,12 +201,12 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
   // `reset` is the player's remaining console-switch hold: the first `frames`
   // advances in this tick carry `bits`, the rest do not. Without it, `buttons`
   // is forwarded unchanged, so every other bit still reaches every advance.
-  function tick({ nowMs, buttons, audio, reset } = {}) {
+  function tick({ nowMs, buttons, audio, reset, fastForward = false } = {}) {
     if (closed || !core) return;
     // A tick after stop() starts fresh: the pacer was reset, so this is one frame.
     let frames;
     try {
-      frames = pacer ? pacer.framesDue(nowMs) : 0;
+      frames = pacer ? pacer.framesDue(nowMs, fastForward) : 0;
     } catch {
       return;
     }
@@ -222,7 +226,7 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
         if (samples < 0) throw new Error("halted");
         // A silent frame still counts as an advance for the import guard.
         advances += 1;
-        if (samples > 0 && audio) {
+        if (samples > 0 && audio && !fastForward) {
           // Views are re-read each call (memory can grow) and the copy is owned
           // by the receiver.
           const start = core._lfweb_audio() / 2;
@@ -301,7 +305,7 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     };
   }
 
-  function importMedia(bytes) {
+  function importMedia(bytes, rtcSeconds) {
     if (!core || !(bytes instanceof Uint8Array)) {
       return { ok: false, status: 1, code: "failed", epoch };
     }
@@ -332,7 +336,10 @@ export function createInProcessHost({ createPacer, protocol, loadGlue, onEvent }
     if (!pointer) return { ok: false, status: 1, generation, code: "failed", epoch };
     try {
       core.HEAPU8.set(bytes, pointer); // re-read after _malloc: memory can grow
-      const status = core._lfweb_media_import(pointer, bytes.length);
+      let status = core._lfweb_media_import(pointer, bytes.length);
+      if (status === 0 && rtcSeconds && bridgeText("_lfweb_media_identity").endsWith("-rtc-v1")) {
+        status = core._lfweb_rtc_catch_up(rtcSeconds);
+      }
       const reply = { ok: status === 0, status, generation: core._lfweb_media_generation(), epoch };
       if (status !== 0) {
         reply.code = "refused";

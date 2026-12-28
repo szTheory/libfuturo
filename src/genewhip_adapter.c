@@ -320,6 +320,10 @@ lf_status lf_genewhip_query_profile(const char *profile_id,
       .effective_configuration_id = LF_GENEWHIP_CONFIGURATION_ID,
       .frame_rate_numerator = (uint32_t)GW_MASTER_HZ,
       .frame_rate_denominator = GW_FIELD_TICKS,
+#ifdef LF_WEB_BUILD
+      .pixel_aspect_numerator = 14U,
+      .pixel_aspect_denominator = 15U,
+#endif
   };
   if (configuration_enables_sram(configuration_id)) {
     out->media_extent_bytes = LF_GENEWHIP_SRAM_EXTENT;
@@ -358,6 +362,13 @@ lf_status lf_genewhip_capability(const char *profile_id,
       }
       return LF_UNSUPPORTED;
     case LF_CAP_SNAPSHOT:
+#ifdef LF_WEB_BUILD
+      if (!configuration_enables_sram(configuration_id)) {
+        *supported = 1U;
+        return LF_OK;
+      }
+#endif
+      return LF_UNSUPPORTED;
     case LF_CAP_HARDWARE_VIDEO:
     case LF_CAP_CONCURRENT_USE:
       return LF_UNSUPPORTED;
@@ -594,7 +605,13 @@ static int field_matches_expected(const gw_video_field *field,
       (size_t)field->pitch_bytes >
           SIZE_MAX / (size_t)LF_GENEWHIP_VIDEO_HEIGHT ||
       (field->pitch_bytes & (uint32_t)(sizeof(uint32_t) - 1U)) != 0U ||
-      field->dropped != 0U || field->flags != 0U || field->sequence != expected_sequence ||
+      field->dropped != 0U ||
+#ifdef GW_VIDEO_FIELD_FLAG_ODD
+      field->flags != ((expected_sequence & 1U) ? GW_VIDEO_FIELD_FLAG_ODD : 0U) ||
+#else
+      field->flags != 0U ||
+#endif
+      field->sequence != expected_sequence ||
       expected_sequence >
           (UINT64_MAX - (uint64_t)GW_ACTIVE_LINES * (uint64_t)GW_LINE_TICKS) /
               (uint64_t)GW_FIELD_TICKS) {
@@ -966,3 +983,49 @@ lf_status lf_genewhip_import_media(lf_genewhip_state *state,
   memcpy(state->accepted_sram, source, LF_GENEWHIP_SRAM_EXTENT);
   return LF_OK;
 }
+
+
+#ifdef LF_WEB_BUILD
+/* The provider checks ROM, configuration, version and checksum before mutation.
+   Keep battery-backed cartridges on their independent save path. */
+lf_status lf_genewhip_snapshot_size(lf_genewhip_state *state, size_t *size) {
+  uint32_t bytes = 0;
+  if (!state || !size || !state->loaded) return LF_INVALID_ARGUMENT;
+  if (state->sram_enabled || state->poisoned) return LF_UNSUPPORTED;
+  if (gw_get_state_size(state->machine, &bytes) != GW_OK) return LF_UNSUPPORTED;
+  *size = bytes;
+  return LF_OK;
+}
+
+lf_status lf_genewhip_capture_snapshot(lf_genewhip_state *state,
+                                       uint8_t *data, size_t capacity) {
+  size_t size = 0;
+  lf_status status = lf_genewhip_snapshot_size(state, &size);
+  if (status != LF_OK) return status;
+  if (!data) return LF_INVALID_ARGUMENT;
+  if (capacity < size) return LF_BUFFER_TOO_SMALL;
+  gw_state_result result = {.struct_size = sizeof(result), .version = GW_API_VERSION};
+  return map_genewhip_status(gw_get_state_data(state->machine, data, size, &result));
+}
+
+lf_status lf_genewhip_restore_snapshot(lf_genewhip_state *state,
+                                       const uint8_t *data, size_t length) {
+  size_t size = 0;
+  lf_status status = lf_genewhip_snapshot_size(state, &size);
+  if (status != LF_OK) return status;
+  if (!data || size != length) return LF_INVALID_ARGUMENT;
+  gw_state_load_result result = {.struct_size = sizeof(result), .version = GW_API_VERSION};
+  if (gw_set_state_data(state->machine, data, length, &result) != GW_OK) {
+    return LF_INVALID_ARGUMENT;
+  }
+  state->current_tick = result.emulated_tick;
+  state->next_field_sequence = result.emulated_tick < GW_ACTIVE_LINES * GW_LINE_TICKS
+      ? 0U : result.emulated_field_sequence + 1U;
+  state->cumulative_fields = state->next_field_sequence;
+  state->next_audio_first_index = result.audio_first_index;
+  // Re-submit both ports, including releases, after restoring guest input.
+  state->scheduled_buttons = ~state->pending_buttons;
+  state->halted = 0;
+  return LF_OK;
+}
+#endif

@@ -55,7 +55,9 @@ async function boot() {
     notices.href = new URL(name("notice"), base).href;
     notices.hidden = document.documentElement.dataset.shell === "desktop";
     const { createLocale } = await load(name("locale"));
-    locale = createLocale(window.lfLocale ?? navigator.language);
+    let language;
+    try { language = localStorage.getItem("lf:language"); } catch { /* Session only. */ }
+    locale = createLocale(language || (window.lfLocale ?? navigator.language));
     const page = await load(name("page"));
     const { createRecents } = await load(name("recents"));
     const { createHome } = await load(name("home"));
@@ -76,6 +78,23 @@ async function boot() {
       importSizeMatches,
       files: {
         a78: { module: name("a78-module"), wasm: name("a78-wasm") },
+        ...(roles.has("gb-module") && roles.has("gb-wasm") ? {
+          gb: { module: name("gb-module"), wasm: name("gb-wasm") },
+          gbc: { module: name("gb-module"), wasm: name("gb-wasm") },
+        } : {}),
+        ...(roles.has("sms-module") && roles.has("sms-wasm") ? {
+          sms: { module: name("sms-module"), wasm: name("sms-wasm") },
+          gg: { module: name("sms-module"), wasm: name("sms-wasm") },
+        } : {}),
+        ...(roles.has("md-module") && roles.has("md-wasm") ? {
+          md: { module: name("md-module"), wasm: name("md-wasm") },
+        } : {}),
+        ...(roles.has("ngpc-module") && roles.has("ngpc-wasm") ? {
+          ngpc: { module: name("ngpc-module"), wasm: name("ngpc-wasm") },
+        } : {}),
+        ...(roles.has("neogeo-module") && roles.has("neogeo-wasm") ? {
+          neogeo: { module: name("neogeo-module"), wasm: name("neogeo-wasm") },
+        } : {}),
         nes: { module: name("nes-module"), wasm: name("nes-wasm") },
         audioWorklet: name("audioWorklet"),
         saveRules: name("saves"),

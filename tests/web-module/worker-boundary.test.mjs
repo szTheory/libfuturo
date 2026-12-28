@@ -48,14 +48,19 @@ test("no shipped module starts a Blob worker or a shared-memory path", async () 
     const text = await read(name);
     assert.ok(!text.includes("SharedArrayBuffer"), `${name} uses SharedArrayBuffer`);
     assert.ok(!text.includes("Atomics"), `${name} uses Atomics`);
-    assert.ok(!text.includes("blob:"), `${name} names a blob: URL`);
+    const code = name === "serve.mjs" ? text.replace("media-src 'self' blob:;", "") : text;
+    assert.ok(!code.includes("blob:"), `${name} names a blob: URL`);
     if (name === "page.mjs") {
-      // The page creates one object URL, for the save download. It is never used
-      // to start the worker; that route is the manifest URL above.
-      assert.equal((text.match(/URL\.createObjectURL/g) ?? []).length, 1,
-        "page.mjs creates an object URL outside the save download");
+      // Only the save download, muted preview and capture viewer use object URLs. The worker
+      // remains bound to the manifest URL above.
+      assert.equal((text.match(/URL\.createObjectURL/g) ?? []).length, 3,
+        "page.mjs creates an unexpected object URL");
+      assert.match(text, /video\.src = URL\.createObjectURL\(new Blob\(\[clip\], \{ type \}\)\)/);
+      assert.match(text, /URL\.revokeObjectURL\(video\.src\)/);
       assert.match(text, /URL\.createObjectURL\(blob\)/, "the save download object URL moved");
       assert.match(text, /URL\.revokeObjectURL\(url\)/, "the save download object URL is not revoked");
+      assert.match(text, /captureUrl = URL\.createObjectURL\(media\)/);
+      assert.match(text, /URL\.revokeObjectURL\(captureUrl\)/);
     } else {
       assert.ok(!text.includes("createObjectURL"), `${name} creates an object URL`);
     }
@@ -95,7 +100,7 @@ test("the player keeps no audio sample and no transferred port on the main threa
   assert.ok(!text.includes("host?.tick"), "the player still ticks the host");
 });
 
-test("the page CSP is unchanged with no worker-src and no inline script or style", async () => {
+test("the page CSP permits media previews with no worker-src and no inline script or style", async () => {
   // A same-origin module worker is permitted without a worker-src directive:
   // worker-src falls back to child-src, then script-src, then default-src, and
   // `script-src 'self'` already allows the digest-renamed worker. Only one of
@@ -105,7 +110,7 @@ test("the page CSP is unchanged with no worker-src and no inline script or style
   // worker directive, so the chain reaches default-src. None is true here.
   const html = await read("index.html");
   const expected = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "
-    + "style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+    + "style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; "
     + "object-src 'none'; base-uri 'none'; form-action 'none'";
   assert.ok(html.includes(`content="${expected}"`), "the meta CSP is not byte-identical");
   assert.doesNotMatch(html, /worker-src/, "a worker-src directive appeared");

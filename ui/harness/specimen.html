@@ -53,7 +53,7 @@
     <section class="specimen-group" id="primitive-primary-action" data-primitive="primary-action">
       <h2>Open a file</h2>
       <p class="specimen-note">The file browser tool and its hidden input.</p>
-      <input id="file" aria-labelledby="home-open" tabindex="-1" type="file" accept=".nes,.a78,.bin">
+      <input id="file" aria-labelledby="home-open" tabindex="-1" type="file" accept=".nes,.a78,.bin,.gb,.gbc,.sms,.gg,.md,.gen,.ngc,.ngp,.gnmv">
       <button id="home-open" type="button" class="home-tool">
         <span data-icon="cartridge" aria-hidden="true"></span>
         <span>Open a file…</span>
@@ -63,7 +63,7 @@
     <section class="specimen-group" id="primitive-icon-control" data-primitive="icon-control">
       <h2>Icon control</h2>
       <p class="specimen-note">A 44 by 44 icon button; the icon is decorative.</p>
-      <button id="pause" type="button" class="button icon" aria-label="Pause and open the menu">
+      <button id="pause" type="button" class="button icon" aria-label="Pause">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6v12M15 6v12"/></svg>
       </button>
     </section>
@@ -79,7 +79,7 @@
       <p class="specimen-note">One sentence, then the Game save disclosure.</p>
       <div class="save-line">
         <p id="save" role="status" aria-live="polite"></p>
-        <button id="save-options" type="button" class="button compact" aria-expanded="false" aria-controls="save-panel" data-icon="chevron-down">Game save</button>
+        <button id="save-options" type="button" class="button" aria-expanded="false" aria-controls="save-panel" data-icon="game-save" hidden>Game save</button>
       </div>
     </section>
 
@@ -133,7 +133,7 @@
       <h2>Checkbox with label and hint</h2>
       <p class="specimen-note">SaveKey: the checkbox and its 44 px label, with the default explained.</p>
       <div id="savekey-group" class="settings-row setting-control" hidden>
-        <span data-icon="bookmark" aria-hidden="true"></span>
+        <span data-icon="game-save" aria-hidden="true"></span>
         <div>
           <label for="savekey" class="label">SaveKey</label>
           <span id="savekey-hint" class="meta"></span>

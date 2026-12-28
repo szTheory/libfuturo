@@ -28,6 +28,12 @@ export const ERROR_CODES = Object.freeze([
 // Per-system cartridge caps, unchanged from the player's pre-refactor limits.
 export const MAX_BYTES = Object.freeze({
   a78: 1048704,
+  gb: 8 * 1024 * 1024, gbc: 8 * 1024 * 1024, sms: 1049088, gg: 1049088,
+  md: 4 * 1024 * 1024,
+  // A GSPK package: 16-byte header, 64 KiB Color BIOS and up to a 4 MiB cart.
+  ngpc: 4259856,
+  // The Glueyneo Star Catch bundle exactly; no other Neo Geo content is accepted.
+  neogeo: 1057264,
   nes: 64 * 1024 * 1024,
 });
 
@@ -35,7 +41,8 @@ export const MAX_BYTES = Object.freeze({
 // covers the 32768-byte SaveKey-only game, so it is not 32768 (D-10).
 export const MEDIA_MAX_BYTES = Object.freeze({
   a78: 34816,
-  nes: 8192,
+  md: 8192, nes: 8192, gb: 32789, gbc: 32789, sms: 32768, gg: 128,
+  ngpc: 4211059, // a 4 MiB cart plus 16755 bytes
 });
 
 // A save-state snapshot is bounded before it crosses the worker boundary or is
@@ -148,6 +155,7 @@ export function isValidCommand(message, { epoch, mediaMaxBytes } = {}) {
       // No `nowMs`: the worker's own clock drives production (D-09/D-16).
       return Number.isInteger(message.buttons)
         && typeof message.audio === "boolean"
+        && (message.fastForward === undefined || typeof message.fastForward === "boolean")
         && (message.reset === undefined || typeof message.reset === "boolean");
     case "audioFailed":
       return typeof message.reason === "string" && message.reason.length > 0;
@@ -158,6 +166,7 @@ export function isValidCommand(message, { epoch, mediaMaxBytes } = {}) {
       return message.mode === "mirror" || message.mode === "exact";
     case "importMedia":
       return isTypedArray(message.bytes)
+        && (message.rtcSeconds === undefined || (Number.isInteger(message.rtcSeconds) && message.rtcSeconds >= 0 && message.rtcSeconds <= 0xffffffff))
         && canImportMedia(message.advances)
         && !(Number.isInteger(mediaMaxBytes) && message.bytes.length > mediaMaxBytes);
     case "snapshot-capture":
@@ -269,6 +278,7 @@ export function commandRejection(message, { epoch, advances, mediaMaxBytes } = {
     case "input":
       return Number.isInteger(message.buttons)
         && typeof message.audio === "boolean"
+        && (message.fastForward === undefined || typeof message.fastForward === "boolean")
         && (message.reset === undefined || typeof message.reset === "boolean")
         ? null : "protocol";
     case "audioFailed":
@@ -280,6 +290,7 @@ export function commandRejection(message, { epoch, advances, mediaMaxBytes } = {
       return message.mode === "mirror" || message.mode === "exact" ? null : "protocol";
     case "importMedia":
       if (!isTypedArray(message.bytes)) return "protocol";
+      if (message.rtcSeconds !== undefined && (!Number.isInteger(message.rtcSeconds) || message.rtcSeconds < 0 || message.rtcSeconds > 0xffffffff)) return "protocol";
       // The media cap is checked before the advance rule so an oversized
       // payload never reaches an allocation (D-10).
       if (Number.isInteger(mediaMaxBytes) && message.bytes.length > mediaMaxBytes) return "limit";

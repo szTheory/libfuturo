@@ -22,7 +22,11 @@
 #define LF_NESTURBATOR_VIDEO_HEIGHT 240U
 #define LF_NESTURBATOR_VIDEO_BYTES_PER_PIXEL 3U
 #define LF_NESTURBATOR_AUDIO_RATE 48000U
+#ifdef LF_WEB_NES_REGIONS
+#define LF_NESTURBATOR_MAX_AUDIO_SAMPLES 960U
+#else
 #define LF_NESTURBATOR_MAX_AUDIO_SAMPLES 799U
+#endif
 #define LF_NESTURBATOR_MAX_CONTENT_BYTES (64U * 1024U * 1024U)
 #define LF_NESTURBATOR_MAX_SNAPSHOT_BYTES (128U * 1024U * 1024U)
 #define LF_NESTURBATOR_NATIVE_PALETTE_ENTRIES 512U
@@ -74,7 +78,11 @@ enum {
 static const uint8_t k_snapshot_magic[8] = {'L', 'F', 'S', 'N', 'A', 'P', '2', 0};
 static _Atomic uint64_t g_next_instance_sequence = 1U;
 
-static const char k_profile_id[] = "nesturbator-ntsc-v1";
+#ifdef LF_WEB_NES_REGIONS
+static int is_pal_profile(const char *profile_id) {
+  return strcmp(profile_id, "nesturbator-pal-v1") == 0;
+}
+#endif
 static const char k_media_identity[] = "nesturbator-save-ram-v1";
 static const char k_core_id[] = "nesturbator";
 static const char k_configuration_id[] = "nesturbator-default";
@@ -125,6 +133,7 @@ struct lf_nesturbator_state {
   lf_deallocate_fn deallocate;
   void *allocator_context;
   nesturbator *core;
+  const char *profile_id;
   uint16_t *native_video;
   int16_t *native_audio;
   uint32_t palette[LF_NESTURBATOR_NATIVE_PALETTE_ENTRIES];
@@ -161,10 +170,10 @@ static int checked_video_extent(size_t stride, size_t width, size_t height,
   return 1;
 }
 
-static void fill_profile(lf_profile *out) {
+static void fill_profile(const char *profile_id, lf_profile *out) {
   *out = (lf_profile){
       .struct_size = sizeof(*out),
-      .profile_id = k_profile_id,
+      .profile_id = profile_id,
       .core_id = k_core_id,
       .build_id = k_build_id,
       .api_revision = NESTURBATOR_ABI_VERSION,
@@ -203,6 +212,14 @@ static void fill_profile(lf_profile *out) {
       .frame_rate_denominator = 0U,
 #endif
   };
+#ifdef LF_WEB_NES_REGIONS
+  if (is_pal_profile(profile_id)) {
+    out->frame_rate_numerator = 322445U;
+    out->frame_rate_denominator = 6448U;
+    out->pixel_aspect_numerator = 9440000U;
+    out->pixel_aspect_denominator = 6384411U;
+  }
+#endif
 }
 
 static void fill_run_metadata(lf_run_result *out) {
@@ -300,11 +317,11 @@ static int is_qualified_battery_snapshot_content(const uint8_t *content,
   return 1;
 }
 
-lf_status lf_nesturbator_query_profile(lf_profile *out) {
+lf_status lf_nesturbator_query_profile(const char *profile_id, lf_profile *out) {
   if (out == NULL || out->struct_size != sizeof(*out)) {
     return LF_INVALID_ARGUMENT;
   }
-  fill_profile(out);
+  fill_profile(profile_id, out);
   return LF_OK;
 }
 
@@ -334,7 +351,8 @@ void lf_nesturbator_destroy(lf_nesturbator_state **owned) {
   deallocate(allocator_context, state);
 }
 
-lf_status lf_nesturbator_create(lf_allocate_fn allocate,
+lf_status lf_nesturbator_create(const char *profile_id,
+                                lf_allocate_fn allocate,
                                 lf_deallocate_fn deallocate,
                                 void *allocator_context,
                                 lf_nesturbator_state **out) {
@@ -354,6 +372,7 @@ lf_status lf_nesturbator_create(lf_allocate_fn allocate,
   }
   memset(state, 0, sizeof(*state));
   initialize_instance_identity(state->instance_identity);
+  state->profile_id = profile_id;
   state->allocate = allocate;
   state->deallocate = deallocate;
   state->allocator_context = allocator_context;
@@ -436,8 +455,15 @@ lf_status lf_nesturbator_load(lf_nesturbator_state *state,
   qualified_battery_snapshot_route = is_qualified_battery_snapshot_content(
       request->content_data, request->content_size_bytes);
 
+#ifdef LF_WEB_NES_REGIONS
+  core_status = nesturbator_load_cartridge_region(
+      state->core, request->content_data, request->content_size_bytes,
+      is_pal_profile(state->profile_id) ? NESTURBATOR_REGION_PREFERENCE_PAL
+                                        : NESTURBATOR_REGION_PREFERENCE_NTSC);
+#else
   core_status = nesturbator_load_cartridge(state->core, request->content_data,
                                             request->content_size_bytes);
+#endif
   if (core_status != NESTURBATOR_OK) {
     return map_core_status(core_status);
   }
@@ -776,7 +802,7 @@ static int snapshot_build_header(const lf_nesturbator_state *state,
           k_libfuturo_build_id) ||
       !snapshot_write_identity(
           header + LF_SNAPSHOT_PROFILE_ID_OFFSET,
-          LF_NESTURBATOR_SNAPSHOT_PROFILE_ID_BYTES, k_profile_id) ||
+          LF_NESTURBATOR_SNAPSHOT_PROFILE_ID_BYTES, state->profile_id) ||
       !snapshot_write_identity(
           header + LF_SNAPSHOT_CONFIGURATION_ID_OFFSET,
           LF_NESTURBATOR_SNAPSHOT_CONFIGURATION_ID_BYTES,
@@ -990,7 +1016,7 @@ lf_status lf_nesturbator_restore_snapshot(lf_nesturbator_state *state,
           k_libfuturo_build_id) ||
       !snapshot_identity_matches(
           source + LF_SNAPSHOT_PROFILE_ID_OFFSET,
-          LF_NESTURBATOR_SNAPSHOT_PROFILE_ID_BYTES, k_profile_id) ||
+          LF_NESTURBATOR_SNAPSHOT_PROFILE_ID_BYTES, state->profile_id) ||
       !snapshot_identity_matches(
           source + LF_SNAPSHOT_CONFIGURATION_ID_OFFSET,
           LF_NESTURBATOR_SNAPSHOT_CONFIGURATION_ID_BYTES,

@@ -6,7 +6,7 @@
 // frame-ancestors suffix that a meta element cannot carry. Keep the prefix
 // relation intact: the shipped page must remain the first policy.
 const SHIPPED_META_CSP =
-  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
 
 const CSP = `${SHIPPED_META_CSP}; frame-ancestors 'none'`;
 

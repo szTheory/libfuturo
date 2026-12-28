@@ -85,7 +85,7 @@ const expectNoPageScroll = page => {
 };
 
 const openMenu = async page => {
-  page.document.querySelector("#pause").click();
+  page.document.querySelector("#quick-menu").click();
   await waitFor(
     () => page.document.querySelector("#menu").classList.contains("is-open"),
     { message: "the menu to open" },
@@ -106,10 +106,10 @@ export const Rail = {
     }
 
     for (const page of [phone, laptop]) {
-      expect(page.box(".rail").height).toBe(40);
-      expect(page.text("#game-label")).toBe("Atari 7800");
+      expect(page.box("#pause").height).toBe(44);
+      expect(page.text("#game-label")).toBe("rail");
       expect([...page.document.querySelectorAll("#rail-meta span")].map(span => span.textContent))
-        .toEqual(["NTSC", "SaveKey off", "No controller"]);
+        .toEqual(["Atari 7800", "NTSC", "SaveKey off", "No controller"]);
       expect(page.document.querySelector("#file").accept).toBe(".nes,.a78,.bin");
       expectNoPageScroll(page);
       expectFits(page);
@@ -133,7 +133,7 @@ export const GameSettings = {
 
     for (const page of [phone, laptop]) {
       for (const selector of [
-        "#sharp", "#reset", "#select", "#left-difficulty", "#right-difficulty",
+        "#sharp", "#select", "#left-difficulty", "#right-difficulty",
         "#region", "#savekey",
       ]) {
         expect(page.visible(selector)).toBe(true);
@@ -182,12 +182,11 @@ export const Status = {
       const node = page.document.querySelector("#status");
       expect(node.getAttribute("role")).toBe("alert");
       expect(node.classList.contains("error")).toBe(true);
-      expect(status).toContain("Choose another .nes, .a78 or .bin file.");
       // The cause and the next action wrap anywhere; nothing is truncated.
       expect(page.document.defaultView.getComputedStyle(node).overflowWrap).toBe("anywhere");
       // The refusal sits where the picture would be.
       expect(page.visible("#refusal")).toBe(true);
-      expect(page.visible("#refusal-choose")).toBe(true);
+      expect(page.visible("#refusal-home")).toBe(true);
       expectFits(page);
     }
   },
@@ -208,8 +207,10 @@ export const GameFrame = {
 
       const screen = page.box(".screen");
       const viewport = page.document.documentElement.clientWidth;
-      // The frame hugs the picture's fitted aspect (NES TV shape 293/240).
-      expect(Math.abs(screen.width / screen.height - 293 / 240)).toBeLessThan(0.05);
+      // The NES renderer fits the image inside the available stage.
+      expect(screen.width).toBe(viewport);
+      expect(page.box("#screen").width).toBeLessThanOrEqual(screen.width);
+      expect(page.box("#screen").height).toBeLessThanOrEqual(screen.height);
       expect(screen.width).toBeLessThanOrEqual(viewport);
       expect(screen.height).toBeGreaterThanOrEqual(242);
       expect(page.visible("#screen")).toBe(true);
@@ -218,10 +219,7 @@ export const GameFrame = {
       expectFits(page);
     }
 
-    // On the laptop the frame is a bezel around the picture, not a band across
-    // the page: it is far narrower than the window.
-    const laptopViewport = laptop.document.documentElement.clientWidth;
-    expect(laptop.box(".screen").width).toBeLessThan(laptopViewport - 100);
+    expect(laptop.box("#screen").width).toBeLessThan(laptop.box(".screen").width);
   },
 };
 
@@ -240,7 +238,8 @@ export const Deck = {
     }
 
     for (const page of [phone, laptop]) {
-      expect(page.visible("#save")).toBe(true);
+      page.document.querySelector("#quick-menu").click();
+      await waitFor(() => page.visible("#save-options"), { message: "game save" });
       expect(page.visible("#save-options")).toBe(true);
       expect(page.document.querySelector("#save-options").getAttribute("aria-expanded"))
         .toBe("false");

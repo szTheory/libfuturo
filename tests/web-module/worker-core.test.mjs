@@ -472,6 +472,26 @@ test("a malformed attachAudio answers ok:false by id", async () => {
   assert.equal(attached.ok, false);
 });
 
+test("fast-forward flushes once, suppresses accelerated audio and releases at normal speed", async () => {
+  const { core, sent, clock, runDue } = openCore();
+  await init(core);
+  await load(core);
+  const port = fakePort();
+  await core.receive({ type: "attachAudio", id: 51, epoch: 1, port });
+  await start(core, clock, runDue, { audio: true });
+  await advance(core, clock, runDue, FRAME_MS, { audio: true });
+  const sentBefore = port.sent.length;
+  for (const tick of [2, 3]) {
+    await advance(core, clock, runDue, tick * FRAME_MS, { audio: true, fastForward: true });
+    const frame = messagesOf(sent, "frame").at(-1).message;
+    await core.receive({ type: "release", buffer: frame.pixels.buffer, slot: frame.slot, pool: frame.pool });
+  }
+  assert.deepEqual(port.sent.slice(sentBefore).map(entry => entry.message), [{ flush: true }]);
+  await advance(core, clock, runDue, 4 * FRAME_MS, { audio: true });
+  assert.deepEqual(messagesOf(sent, "frame").map(entry => entry.message.advances), [1, 3, 5, 6]);
+  assert.equal(port.sent.slice(sentBefore + 1).reduce((n, entry) => n + entry.message.samples.length, 0), 800);
+});
+
 test("flush is forwarded to the attached port", async () => {
   const { core } = openCore();
   await init(core);

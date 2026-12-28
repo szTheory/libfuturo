@@ -15,8 +15,8 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly ROOT_DIR
-readonly PINNED_SHA256="c99c66f31c756fc5d02e767f04786c623f8f266ba4fb4f0f5814c9ac95a13f1e"
-readonly PINNED_VERSION="0.7.4"
+readonly PINNED_SHA256="c099c82f5025f3fd5f4d9c4e5eff875e6b9f35b98eae72ebadb5f31e3bb4b650"
+readonly PINNED_VERSION="0.8.0"
 readonly RELEASE_URL="https://github.com/szTheory/libfuturo/releases/download/v${PINNED_VERSION}/libfuturo-browser-player-v${PINNED_VERSION}.zip"
 
 ARCHIVE="$ROOT_DIR/build/browser-player/libfuturo-browser-player-v${PINNED_VERSION}.zip"

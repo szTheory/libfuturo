@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Save-state storage and identity rules. A state is explicit, per game, and
-// bound to the build and profile that captured it. It is never auto-loaded and
-// it never replaces or mutates the game's own save. Named exports only: the page
+// bound to the build and profile that captured it. The player chooses when to
+// restore it. It never replaces the game's own save. Named exports only: the page
 // injects a store, so a host can replace IndexedDB without changing the rules.
 //
 // The store interface is exactly list(identity), read(key), write(record) and
@@ -13,8 +13,8 @@ export const STATE_DATABASE_VERSION = 1;
 export const STATE_STORE = "states";
 // The bridge and the protocol carry the same 8 MiB bound.
 export const STATE_MAX_BYTES = 8 * 1024 * 1024;
-// A small collection keeps the menu readable and storage bounded; the oldest
-// state is dropped when a new one would exceed the count.
+// Five manual slots plus a reserved automatic state. Replacing a manual
+// state requires the exact previous slot identifier.
 export const STATE_MAX_COUNT = 5;
 
 const STATE_KEY_PATH = [
@@ -250,13 +250,16 @@ export function createIndexedDbStateStore({
 
   // Return only the newest preview for each recent game. A legacy state can
   // still advertise its presence without a picture.
-  async function recentPreviews(items) {
+  async function recentPreviews(items, { highlights = false } = {}) {
     const records = (await readRecords()).sort(newestFirst);
     return items.map(item => {
       if (!item.contentSha256) return null;
-      const record = records.find(entry => entry?.namespace === namespace &&
+      const matches = records.filter(entry => entry?.namespace === namespace &&
         entry.contentSha256 === item.contentSha256 && entry.system === item.system);
-      return record ? { preview: record.preview } : null;
+      if (!matches.length) return null;
+      const result = { preview: matches[0].preview };
+      if (highlights) result.highlights = matches.slice(0, 5).map(entry => entry.preview);
+      return result;
     });
   }
 
@@ -264,9 +267,9 @@ export function createIndexedDbStateStore({
     await requestValue(objectStore.delete(key));
   }
 
-  // One write and its prune share a transaction, so a concurrent reader never
-  // sees a game over its count.
-  async function write(record) {
+  // Replacements must name the exact revision the player confirmed. Check
+  // inside the write transaction so another window cannot race the prompt.
+  async function write(record, { replaceSlot } = {}) {
     if (!record || typeof record.slot !== "string") {
       throw Object.assign(new Error("no state record to write"), { code: "refused" });
     }
@@ -283,17 +286,40 @@ export function createIndexedDbStateStore({
       const done = transactionDone(transaction);
       const objectStore = transaction.objectStore(STATE_STORE);
       try {
-        await requestValue(objectStore.put(record));
         const records = await requestValue(objectStore.getAll());
         const same = (Array.isArray(records) ? records : [])
           .filter(entry => sameGame(entry, identity))
           .sort(newestFirst);
-        // The quit state is the one the player did not have to remember, so it
-        // never ages out; only manual states keep the five-slot cap.
-        const pruneable = same.filter(entry => entry.slot !== "auto");
-        for (const extra of pruneable.slice(STATE_MAX_COUNT)) {
-          await removeKey(objectStore, stateKey(extra, extra.slot));
+        const retained = same.filter(entry => entry.slot !== "auto");
+        if (record.slot === "auto") {
+          await requestValue(objectStore.put(record));
+          await done;
+          return { saved: true, slot: record.slot };
         }
+        if (replaceSlot !== undefined) {
+          const index = retained.findIndex(entry => entry.slot === replaceSlot);
+          if (index < 0) throw Object.assign(new Error("The selected state changed"), { code: "conflict" });
+          const [previous] = retained.splice(index, 1);
+          record.position = previous.position;
+          await removeKey(objectStore, stateKey(previous, previous.slot));
+        }
+        if (retained.length >= STATE_MAX_COUNT) {
+          throw Object.assign(new Error("All manual slots are occupied"), { code: "full" });
+        }
+        retained.unshift(record);
+        const free = new Set(Array.from({ length: STATE_MAX_COUNT }, (_, index) => index + 1));
+        const unnumbered = [];
+        for (const entry of retained) {
+          if (!free.delete(entry.position)) unnumbered.push(entry);
+        }
+        // Preserve existing positions, including across deletion. Assign old
+        // records and new captures inside the same transaction.
+        for (const entry of unnumbered.reverse()) {
+          entry.position = free.values().next().value;
+          free.delete(entry.position);
+          await requestValue(objectStore.put(entry));
+        }
+        if (!unnumbered.includes(record)) await requestValue(objectStore.put(record));
         await done;
       } catch (error) {
         try { transaction.abort(); } catch { /* already finished */ }

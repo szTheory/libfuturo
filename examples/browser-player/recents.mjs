@@ -94,7 +94,7 @@ export function createRecents({ indexedDB = globalThis.indexedDB } = {}) {
 
   async function record({ fileName, name, system, contentSha256, openedAt = Date.now() } = {}) {
     const label = typeof name === "string" && name ? name : displayName(fileName);
-    const machine = system === "nes" ? "nes" : "a78";
+    const machine = ["nes", "gb", "gbc", "sms", "gg", "ngpc", "neogeo"].includes(system) ? system : "a78";
     try {
       const db = await database();
       const transaction = db.transaction(STORE, "readwrite");
@@ -124,13 +124,14 @@ export function createRecents({ indexedDB = globalThis.indexedDB } = {}) {
 
   // The desktop shell owns its history. Both hosts can keep a bounded
   // thumbnail cache here, keyed by game content rather than filename.
-  async function savePreview(contentSha256, preview) {
-    if (!contentSha256 || !preview || preview.length > 128 * 1024) return;
+  async function savePreview(contentSha256, preview, { fallback = false } = {}) {
+    if (!contentSha256 || !preview || preview.length > 512 * 1024) return;
     const db = await database();
     const transaction = db.transaction(PREVIEWS, "readwrite");
     const done = transactionDone(transaction);
     const store = transaction.objectStore(PREVIEWS);
-    store.put({ contentSha256, preview, capturedAt: Date.now() });
+    if (fallback && await requestValue(store.get(contentSha256))) return;
+    store.put({ contentSha256, preview, capturedAt: Date.now(), fallback });
     const count = await requestValue(store.count());
     if (count > MAX_RECENTS) {
       const entries = await requestValue(store.getAll());
@@ -146,7 +147,7 @@ export function createRecents({ indexedDB = globalThis.indexedDB } = {}) {
     const done = transactionDone(transaction);
     const entries = await requestValue(transaction.objectStore(PREVIEWS).getAll());
     await done;
-    return new Map(entries.map(entry => [entry.contentSha256, entry.preview]));
+    return new Map(entries.map(entry => [entry.contentSha256, entry.fallback ? { fallback: entry.preview } : entry.preview]));
   }
 
   async function clear() {
@@ -162,5 +163,123 @@ export function createRecents({ indexedDB = globalThis.indexedDB } = {}) {
     }
   }
 
-  return { list, record, clear, savePreview, previews };
+  // Captures have their own lifetime. Clearing recents or hover previews
+  // must never remove a player's screenshots or recordings.
+  async function captureStore(mode, operation) {
+    const request = indexedDB.open("libfuturo-captures", 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      db.createObjectStore("items", { autoIncrement: true });
+      db.createObjectStore("media");
+    };
+    const db = await requestValue(request);
+    try {
+      const tx = db.transaction(["items", "media"], mode);
+      const done = transactionDone(tx);
+      const result = await operation(tx.objectStore("items"), tx.objectStore("media"));
+      await done;
+      return result;
+    } finally {
+      db.close();
+    }
+  }
+
+  function saveCapture(item, blob) {
+    return captureStore("readwrite", async (items, media) => {
+      const key = await requestValue(items.add(item));
+      await requestValue(media.add(blob, key));
+    });
+  }
+
+  function captures() {
+    return captureStore("readonly", async items => {
+      const [keys, entries] = await Promise.all([
+        requestValue(items.getAllKeys()), requestValue(items.getAll()),
+      ]);
+      return entries.map((entry, i) => ({ ...entry, key: keys[i] })).reverse();
+    });
+  }
+
+  function captureMedia(key) {
+    return captureStore("readonly", (_, media) => requestValue(media.get(key)));
+  }
+
+  function favoriteCapture(key, favorite) {
+    return captureStore("readwrite", async items => {
+      const item = await requestValue(items.get(key));
+      if (!item) throw new Error("Missing capture");
+      await requestValue(items.put({ ...item, favorite }, key));
+    });
+  }
+
+  function deleteCapture(key) {
+    return captureStore("readwrite", (items, media) => Promise.all([
+      requestValue(items.delete(key)), requestValue(media.delete(key)),
+    ]));
+  }
+
+  return { list, record, clear, savePreview, previews, encodePreview, saveCapture, captures, captureMedia,
+    favoriteCapture, deleteCapture };
+}
+
+// A single silent VP8 track with one cluster. The sampled frames are already
+// ordered at 100 ms intervals. Encode only after pause or for the startup clip.
+export async function encodePreview(frames) {
+  const blocks = [];
+  let failed = false;
+  const encoder = new VideoEncoder({
+    error: () => { failed = true; },
+    output(chunk) {
+      const block = new Uint8Array(chunk.byteLength + 4);
+      const ms = Math.round(chunk.timestamp / 1000);
+      block.set([0x81, ms >> 8, ms & 255, chunk.type === "key" ? 0x80 : 0]);
+      chunk.copyTo(block.subarray(4));
+      blocks.push(block);
+    },
+  });
+  try {
+    encoder.configure({ codec: "vp8", width: 320, height: 240, framerate: 10, bitrate: 300000 });
+    for (const [index, image] of frames.entries()) {
+      const frame = new VideoFrame(image, { timestamp: index * 100000, duration: 100000 });
+      try { encoder.encode(frame, { keyFrame: index === 0 }); }
+      finally { frame.close(); }
+    }
+    await encoder.flush();
+  } finally {
+    if (encoder.state !== "closed") encoder.close();
+  }
+  if (failed || blocks.length !== frames.length) throw new Error("Incomplete preview");
+  // EBML IDs are fixed here. A four-byte VINT accommodates every bounded
+  // payload, including the video track and the entire segment.
+  const element = (id, ...parts) => {
+    const size = parts.reduce((sum, part) => sum + part.length, 0);
+    const bytes = new Uint8Array(id.length + 4 + size);
+    bytes.set(id);
+    new DataView(bytes.buffer).setUint32(id.length, 0x10000000 + size);
+    let offset = id.length + 4;
+    for (const part of parts) {
+      bytes.set(part, offset);
+      offset += part.length;
+    }
+    return bytes;
+  };
+  const header = element([0x1a, 0x45, 0xdf, 0xa3],
+    [0x42, 0x86, 0x81, 1, 0x42, 0xf7, 0x81, 1, 0x42, 0xf2, 0x81, 4, 0x42, 0xf3, 0x81, 8],
+    [0x42, 0x82, 0x84, 119, 101, 98, 109, 0x42, 0x87, 0x81, 2, 0x42, 0x85, 0x81, 2]);
+  const duration = new Uint8Array(8);
+  new DataView(duration.buffer).setFloat64(0, frames.length * 100);
+  const info = element([0x15, 0x49, 0xa9, 0x66],
+    [0x2a, 0xd7, 0xb1, 0x83, 0x0f, 0x42, 0x40],
+    element([0x44, 0x89], duration));
+  const tracks = element([0x16, 0x54, 0xae, 0x6b], element([0xae],
+    [0xd7, 0x81, 1, 0x73, 0xc5, 0x81, 1, 0x83, 0x81, 1, 0x86, 0x85, 86, 95, 86, 80, 56],
+    [0x23, 0xe3, 0x83, 0x84, 0x05, 0xf5, 0xe1, 0x00],
+    element([0xe0], [0xb0, 0x82, 1, 64, 0xba, 0x81, 240])));
+  const cluster = element([0x1f, 0x43, 0xb6, 0x75], [0xe7, 0x81, 0],
+    ...blocks.map(block => element([0xa3], block)));
+  const segment = element([0x18, 0x53, 0x80, 0x67], info, tracks, cluster);
+  const result = new Uint8Array(header.length + segment.length);
+  result.set(header);
+  result.set(segment, header.length);
+  return result;
 }

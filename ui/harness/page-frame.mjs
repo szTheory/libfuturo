@@ -144,7 +144,10 @@ export function mountPage({
   const iframe = document.createElement("iframe");
   iframe.id = "story-player-frame";
   iframe.title = "FuturoPlayer page";
-  iframe.setAttribute("allow", "autoplay; fullscreen");
+  // A real controller on the developer's machine must not race the fixture pads.
+  const permissions = globalThis.__vitest_browser_runner__
+    ? "autoplay; fullscreen; gamepad 'none'" : "autoplay; fullscreen";
+  iframe.setAttribute("allow", permissions);
   iframe.style.cssText =
     "display:block;width:100%;height:100%;border:0;background:#0B0F13";
   host.append(iframe);

@@ -38,8 +38,9 @@ typedef enum lf_muhtari_configuration {
 } lf_muhtari_configuration;
 
 #if !defined(LF_WEB_BUILD) || defined(LF_HAS_NESTURBATOR)
-lf_status lf_nesturbator_query_profile(lf_profile *out);
-lf_status lf_nesturbator_create(lf_allocate_fn allocate,
+lf_status lf_nesturbator_query_profile(const char *profile_id, lf_profile *out);
+lf_status lf_nesturbator_create(const char *profile_id,
+                                lf_allocate_fn allocate,
                                 lf_deallocate_fn deallocate,
                                 void *allocator_context,
                                 lf_nesturbator_state **out);
@@ -137,6 +138,9 @@ lf_status lf_gabbaboy_copy_media(lf_gabbaboy_state *state,
                                  uint8_t *destination,
                                  size_t capacity_bytes,
                                  lf_media_info *out);
+#ifdef LF_WEB_BUILD
+lf_status lf_gabbaboy_catch_up(lf_gabbaboy_state *state, uint32_t seconds);
+#endif
 lf_status lf_gabbaboy_import_media(lf_gabbaboy_state *state,
                                    const char *identity,
                                    const uint8_t *source,
@@ -185,6 +189,11 @@ lf_status lf_cogmaster_import_media(lf_cogmaster_state *state,
                                     const char *identity,
                                     const uint8_t *source,
                                     size_t extent_bytes);
+#ifdef LF_WEB_BUILD
+lf_status lf_cogmaster_snapshot_size(lf_cogmaster_state *state, size_t *size);
+lf_status lf_cogmaster_capture_snapshot(lf_cogmaster_state *state, uint8_t *data, size_t capacity);
+lf_status lf_cogmaster_restore_snapshot(lf_cogmaster_state *state, const uint8_t *data, size_t length);
+#endif
 #endif
 
 #if defined(LF_HAS_GENEWHIP)
@@ -215,6 +224,11 @@ lf_status lf_genewhip_import_media(lf_genewhip_state *state,
                                    const char *identity,
                                    const uint8_t *source,
                                    size_t extent_bytes);
+#ifdef LF_WEB_BUILD
+lf_status lf_genewhip_snapshot_size(lf_genewhip_state *state, size_t *size);
+lf_status lf_genewhip_capture_snapshot(lf_genewhip_state *state, uint8_t *data, size_t capacity);
+lf_status lf_genewhip_restore_snapshot(lf_genewhip_state *state, const uint8_t *data, size_t length);
+#endif
 #if defined(LF_GENEWHIP_TEST_OUTPUT_FAULTS)
 enum {
   LF_GENEWHIP_TEST_FAULT_NONE = 0U,

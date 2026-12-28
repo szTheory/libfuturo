@@ -485,6 +485,17 @@ test("a load reports the system, region, save device, SaveKey, high score and ge
   player.destroy();
 });
 
+test("a European Mega Drive cartridge is identified before NTSC playback", async () => {
+  const { player } = open();
+  const bytes = new Uint8Array(1024);
+  bytes.set(new TextEncoder().encode("SEGA"), 0x100);
+  bytes.set(new TextEncoder().encode("EUROPE"), 0x1f0);
+  await assert.rejects(player.load(asFile("Game.md", bytes)), {
+    code: "unsupported", detail: "Mega Drive PAL",
+  });
+  player.destroy();
+});
+
 test("a PAL cartridge selects the PAL play configuration", async () => {
   const { player } = open();
   const result = await player.load(palCartridge());
@@ -908,6 +919,22 @@ async function seededRow(content, payload, saveFormat, extent,
   });
 }
 
+test("NES timing follows the NES 2.0 header or the legacy region tag", async () => {
+  const { player } = open();
+  const bytes = nesCartridge();
+  const file = () => asFile("Game (Europe).nes", bytes);
+  try {
+    assert.equal((await player.load(file())).region, "pal");
+    assert.equal(fakeCore.profile, "nesturbator-pal-v1");
+    bytes[7] = 8;
+    assert.equal((await player.load(file())).region, "ntsc");
+    bytes[12] = 1;
+    assert.equal((await player.load(asFile("Game.nes", bytes))).region, "pal");
+  } finally {
+    player.destroy();
+  }
+});
+
 test("a NES battery game stores 8192 bytes under its own format and provenance", async () => {
   const store = makeStore();
   const locks = makeLocks();
@@ -971,7 +998,7 @@ test("the first committed record carries the bridge provenance", async () => {
     configurationId: "muhtari-ntsc-play",
     apiRevision: 8,
     behaviourRevision: 9,
-    moduleVersion: "0.7.4",
+    moduleVersion: "0.8.0",
   });
   assert.equal(record.saveFormat, "muhtari-battery-v1");
   assert.equal(record.extentBytes, A78_EXTENT);

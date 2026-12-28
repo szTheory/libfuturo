@@ -119,7 +119,10 @@ export const UnsupportedRow = {
     expect(row.querySelector(".home-row-meta").textContent).toBe("Not a game");
     expect(row.getAttribute("aria-disabled")).toBe("true");
     expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
-    expect(page.document.defaultView.getComputedStyle(row).color).toBe("rgb(125, 141, 153)");
+    const faint = page.document.defaultView.getComputedStyle(row).getPropertyValue("--faint").trim();
+    expect(page.document.defaultView.getComputedStyle(row).color).toBe(
+      faint === "#607183" ? "rgb(96, 113, 131)" : "rgb(125, 141, 153)",
+    );
   },
 };
 

@@ -27,8 +27,11 @@
 #define LFWEB_ADVANCE_FAILED (-1)
 
 /* Covers the 8192-byte NES save span and the 34816-byte 7800 SaveKey span,
-   the largest media extent either adapter exposes. */
+   the largest media extent either adapter exposes. A module whose core keeps a
+   larger save, such as a whole flash cartridge, sets its own at build time. */
+#ifndef LFWEB_MEDIA_CAPACITY
 #define LFWEB_MEDIA_CAPACITY (48U * 1024U)
+#endif
 #define LFWEB_MEDIA_IDENTITY_BYTES 40U
 /* Every profile and configuration id is far shorter than this. */
 #define LFWEB_ID_BYTES 48U
@@ -130,7 +133,7 @@ EMSCRIPTEN_KEEPALIVE int lfweb_create(const char *profile_id,
       lfweb_profile.video_bytes_per_pixel !=
           (lfweb_profile.video_format == LF_VIDEO_INDEX8 ? 1U : 3U) ||
       lfweb_profile.audio_encoding != LF_AUDIO_S16_NATIVE ||
-      lfweb_profile.audio_channels != 1U ||
+      (lfweb_profile.audio_channels != 1U && lfweb_profile.audio_channels != 2U) ||
       lfweb_profile.audio_rate_denominator != 1U ||
       lfweb_profile.frame_rate_numerator == 0U ||
       lfweb_profile.frame_rate_denominator == 0U) {
@@ -235,7 +238,9 @@ EMSCRIPTEN_KEEPALIVE int lfweb_advance(uint32_t buttons) {
            PAL profile is drawn with NTSC hues. The core does not expose a PAL
            table, and one is not invented here; PAL colours are an
            approximation, not accurate output. */
-        const uint32_t color = lfweb_warm_ntsc_palette[row[x]];
+        static const uint32_t dmg[] = {0xe0f8d0, 0x88c070, 0x346856, 0x081820};
+        const uint32_t color = strcmp(lfweb_profile_id_cache, "gabbaboy-dmg-v1") == 0
+            ? dmg[row[x] & 3U] : lfweb_warm_ntsc_palette[row[x]];
         out[x * 4U] = (uint8_t)(color >> 16U);
         out[x * 4U + 1U] = (uint8_t)(color >> 8U);
         out[x * 4U + 2U] = (uint8_t)color;
@@ -246,6 +251,14 @@ EMSCRIPTEN_KEEPALIVE int lfweb_advance(uint32_t buttons) {
       }
       out[x * 4U + 3U] = UINT8_C(0xFF);
     }
+  }
+  // The existing worklet consumes mono frames. Average each stereo pair
+  // without overflowing int16_t or doubling the playback rate.
+  if (lfweb_profile.audio_channels == 2U) {
+    for (size_t i = 0; i < result.audio_produced_samples / 2U; ++i) {
+      lfweb_samples[i] = (int16_t)((lfweb_samples[2U * i] + lfweb_samples[2U * i + 1U]) / 2);
+    }
+    return (int)(result.audio_produced_samples / 2U);
   }
   return (int)result.audio_produced_samples;
 }
@@ -270,12 +283,22 @@ EMSCRIPTEN_KEEPALIVE uint32_t lfweb_fps_den(void) {
   return lfweb_profile.frame_rate_denominator;
 }
 
+/* LFWEB_SQUARE_PIXELS is for a core built against an earlier public header,
+   whose profile does not declare a pixel aspect. */
 EMSCRIPTEN_KEEPALIVE uint32_t lfweb_par_num(void) {
+#ifdef LFWEB_SQUARE_PIXELS
+  return 1U;
+#else
   return lfweb_profile.pixel_aspect_numerator;
+#endif
 }
 
 EMSCRIPTEN_KEEPALIVE uint32_t lfweb_par_den(void) {
+#ifdef LFWEB_SQUARE_PIXELS
+  return 1U;
+#else
   return lfweb_profile.pixel_aspect_denominator;
+#endif
 }
 
 EMSCRIPTEN_KEEPALIVE uint32_t lfweb_audio_rate(void) {
@@ -338,6 +361,13 @@ EMSCRIPTEN_KEEPALIVE int lfweb_media_import(const uint8_t *source, size_t size) 
   return (int)lf_import_media(lfweb_instance, lfweb_media_identity_cache, source,
                               size);
 }
+
+#if defined(LF_WEB_BUILD) && defined(LF_HAS_GABBABOY)
+extern lf_status lf_web_rtc_catch_up(lf_instance *, uint32_t);
+EMSCRIPTEN_KEEPALIVE int lfweb_rtc_catch_up(uint32_t seconds) {
+  return (int)lf_web_rtc_catch_up(lfweb_instance, seconds);
+}
+#endif
 
 /* The snapshot API. `lfweb_snapshot_size` returns the required byte count, or a
    negative lf_status on failure (sizes are always positive, so the sign is the

@@ -75,7 +75,7 @@ const openHome = async (canvasElement, fixture) => {
 
 const showFolders = async page => {
   page.document.querySelector("#home-folders").click();
-  await waitFor(() => page.visible("#folders-view"));
+  await waitFor(() => page.visible("#folders-view") && page.visible("#library-done"));
 };
 
 const rowCount = (page, selector) => page.document.querySelectorAll(selector).length;
@@ -103,6 +103,109 @@ const makePad = () => ({
 });
 
 // The folder browser offers Add folder when there are no remembered folders.
+export const DiscoverRefresh = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const fixture = standardFixture();
+    const page = await openHome(canvasElement, fixture);
+    const doc = page.document;
+    const cards = "#recents [data-game-system]";
+    await waitFor(() => page.visible("#discover-games"));
+    doc.querySelector("#discover-games").click();
+    await waitRows(page, cards, 3);
+    doc.querySelector("#library-done").click();
+    await waitFor(() => !page.visible("#library-done"));
+    delete fixture.listings["r1:"];
+    doc.querySelector("#discover-games").click();
+    await waitFor(() => page.visible("#library-done") && !page.visible("#discovery-status"));
+    expect(rowCount(page, cards)).toBe(3);
+    doc.querySelector("#library-done").click();
+    await waitFor(() => !page.visible("#library-done"));
+    fixture.listings["r1:"] = listing({ root: ROOT, breadcrumb: [ROOT], entries: [GAME_NES] });
+    doc.querySelector("#discover-games").click();
+    await waitRows(page, cards, 1);
+    expect(doc.querySelector(cards).title).toBe(GAME_NES.name);
+  },
+};
+
+export const DiscoverBySystem = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const entries = [GAME_NES, ...Array.from({ length: 40 }, (_, index) => ({
+      ...GAME_NES, id: "color-" + index, name: "Color " + index + ".gbc", system: "gbc",
+    }))];
+    const fixture = standardFixture({
+      listings: { "r1:": listing({ root: ROOT, breadcrumb: [ROOT], entries }) },
+    });
+    const page = await openHome(canvasElement, fixture);
+    const doc = page.document;
+    const canvas = doc.createElement("canvas");
+    const titleArt = canvas.toDataURL();
+    canvas.getContext("2d").fillRect(0, 0, 20, 20);
+    const artwork = canvas.toDataURL();
+    fixture.bridge.artwork = async (_id, details) => details ? { artwork, titleArt } : { titleArt };
+    const filter = '#recents-filters [data-system="gbc"]';
+    const cards = "#recents [data-game-system]";
+    await waitFor(() => page.visible("#discover-games"));
+    doc.querySelector("#discover-games").click();
+    await waitFor(() => doc.querySelector(filter)?.querySelector("span")?.textContent === "40");
+    const slots = rowCount(page, cards);
+    doc.querySelector(filter).click();
+    const selected = doc.querySelector(filter);
+    expect(doc.defaultView.getComputedStyle(selected.querySelector("svg")).color)
+      .toBe(doc.defaultView.getComputedStyle(selected).color);
+    expect(doc.querySelector('#recents-filters [data-system="bin"]')).toBeNull();
+    await waitFor(() => doc.querySelector(cards + " .recents-preview")?.src === artwork,
+      { message: "the cover to replace the provisional title screen" });
+    expect(doc.querySelector(cards + " .game-box img").src).toBe(artwork);
+    for (const action of ["#shuffle-picks", null]) {
+      expect(doc.querySelector(filter).getAttribute("aria-pressed")).toBe("true");
+      expect(rowCount(page, cards + '[data-game-system="gbc"]')).toBe(slots);
+      if (action) doc.querySelector(action).click();
+    }
+  },
+};
+
+export const WrappedDiscoveryFilters = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const entries = [GAME_NES, { ...GAME_NES, id: "md", system: "md", name: "Game.md" }];
+    const page = await openHome(canvasElement, standardFixture({
+      listings: { "r1:": listing({ root: ROOT, breadcrumb: [ROOT], entries }) },
+    }));
+    const doc = page.document;
+    const win = doc.defaultView;
+    await waitFor(() => page.visible("#discover-games"));
+    doc.querySelector("#discover-games").click();
+    const filters = doc.querySelector("#recents-filters");
+    await waitFor(() => filters.querySelector('[data-system="md"]:enabled'));
+    filters.style.width = "550px";
+    const md = filters.querySelector('[data-system="md"]');
+    expect(md.textContent).toBe("Mega Drive1");
+    expect(md.querySelector('[data-glyph="system-md"]')).toBeTruthy();
+    const pad = { ...makePad(), id: "Nintendo Switch Pro Controller" };
+    const press = index => {
+      for (const pressed of [true, false]) {
+        pad.buttons[index].pressed = pressed;
+        win.dispatchEvent(new win.CustomEvent("lf:controller", { detail: pad }));
+      }
+    };
+    const above = filters.querySelector('[data-system="nes"]');
+    expect(md.offsetTop).toBeGreaterThan(above.offsetTop);
+    above.focus();
+    press(13);
+    expect(doc.activeElement).toBe(md);
+    press(12);
+    expect(doc.activeElement.offsetTop).toBe(above.offsetTop);
+    press(13);
+    press(1);
+    expect(filters.querySelector('[data-system="md"]').getAttribute("aria-pressed")).toBe("true");
+    press(16);
+    await waitFor(() => !page.visible("#library-done"));
+    expect(doc.activeElement).toBe(doc.querySelector("#discover-games"));
+  },
+};
+
 export const NoFolders = {
   tags: ["job:add-a-folder", "job:browse-and-open-a-game"],
   render: () => mountPage().element,
@@ -125,7 +228,7 @@ export const NoFolders = {
     expect(page.text("#home-controller-text")).toBe("No controller");
     expect(page.document.querySelector("#home-controller").dataset.connected).toBe("false");
     expect(page.document.querySelector(".controller-off svg")?.dataset.glyph).toBe("launcher-controller-off");
-    expect(amberPrimaries(page)).toHaveLength(1);
+    expect(amberPrimaries(page)).toHaveLength(0);
     expect(page.document.body.textContent).not.toContain(HOME_PATH);
   },
 };
@@ -198,25 +301,25 @@ export const OneRoot = {
       expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
     }
     // A folder, a game and a file the page cannot open each carry their own
-    // glyph at 16 px, so the kind is read before the name.
+    // glyph, with extra room for the illustrated consoles.
     expect(rows.map(row => row.querySelector(":scope > svg")?.dataset.glyph ?? "missing"))
       .toEqual(["folder", "system-nes", "system-a78", "file"]);
     for (const row of [...rows, ...roots]) {
       const glyph = row.querySelector(":scope > svg");
       expect(glyph).toBeTruthy();
-      expect(glyph.getBoundingClientRect().width).toBe(16);
+      expect(glyph.getBoundingClientRect().width).toBe(glyph.dataset.glyph.startsWith("system-") ? 30 : 16);
     }
     expect(page.document.body.textContent).not.toContain(HOME_PATH);
     // The home carries no decorative rules: folders, files and the games panel
-    // are separated by tone and space. The only bordered element is the game
-    // frame, which is not shown until a game loads.
+    // are separated by tone and space. Check only elements that render.
     const rules = [...page.document.querySelectorAll("*")].filter(element => {
+      if (!element.getClientRects().length) return false;
       const style = page.document.defaultView.getComputedStyle(element);
       return ["Top", "Right", "Bottom", "Left"].some(side => parseFloat(style[`border${side}Width`]) > 0
         && style[`border${side}Style`] !== "none"
         && style[`border${side}Color`] !== "rgba(0, 0, 0, 0)");
     });
-    expect(rules.map(element => element.id || element.className)).toEqual(["screen"]);
+    expect(rules.map(element => element.id || element.className)).toEqual([]);
   },
 };
 
@@ -351,7 +454,7 @@ export const OpenWithKeyboard = {
       const row = page.document.querySelector('#home-files [data-entry-id="g1"]');
       row.focus();
       expect(page.document.querySelector("#home-play")).toBeNull();
-      expect(amberPrimaries(page)).toEqual([page.document.querySelector("#library-done")]);
+      expect(amberPrimaries(page)).toHaveLength(0);
       row.click();
       const status = await page.waitForPlaying();
       expect(status).toMatch(/^Playing/);
@@ -586,15 +689,18 @@ export const KeyboardFocus = {
     expect(page.document.activeElement.tabIndex).toBe(0);
     expect(fileRows[0].tabIndex).toBe(-1);
     press("ArrowRight");
-    await waitFor(
-      () => page.document.querySelector("#home-roots").contains(page.document.activeElement),
-      { message: "ArrowRight to move to the folders column" },
-    );
-    expect(page.document.activeElement.tabIndex).toBe(0);
+    expect(page.document.activeElement.id).toBe("library-done");
+    press("ArrowDown");
     press("ArrowLeft");
     await waitFor(
+      () => page.document.querySelector("#home-roots").contains(page.document.activeElement),
+      { message: "ArrowLeft to move to the folders column" },
+    );
+    expect(page.document.activeElement.tabIndex).toBe(0);
+    press("ArrowRight");
+    await waitFor(
       () => page.document.querySelector("#home-files").contains(page.document.activeElement),
-      { message: "ArrowLeft to return to the game list" },
+      { message: "ArrowRight to return to the game list" },
     );
 
     const trusted = await page.pressTab();
@@ -828,7 +934,9 @@ export const LongFolder = {
       reason: null,
     }));
     const fixture = createHomeFixture({
-      roots: [ROOT],
+      roots: [ROOT, ...Array.from({ length: 24 }, (_, index) => ({
+        id: "folder-" + index, name: "Folder " + index,
+      }))],
       listings: { "r1:": listing({ root: ROOT, breadcrumb: [ROOT], entries }) },
     });
     const page = await openHome(canvasElement, fixture);
@@ -836,6 +944,13 @@ export const LongFolder = {
     await waitRows(page, "#home-files .home-row", entries.length);
 
     const list = page.document.querySelector("#home-files");
+    const roots = page.document.querySelector("#home-roots");
+    const viewport = page.document.defaultView.innerHeight;
+    expect(roots.clientHeight).toBeGreaterThan(viewport * 0.4);
+    expect(roots.scrollHeight).toBeGreaterThan(roots.clientHeight);
+    expect(roots.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport - 28);
+    expect(list.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport - 28);
+    expect(Math.abs(roots.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom)).toBeLessThan(2);
     const panel = page.document.querySelector(".home-main");
     const style = page.document.defaultView.getComputedStyle(list);
     expect(style.overflowY).toBe("auto");
@@ -846,6 +961,52 @@ export const LongFolder = {
     list.scrollTop = 400;
     expect(list.scrollTop).toBeGreaterThan(0);
     expect(page.document.querySelector("#home-breadcrumb").getBoundingClientRect().top).toBe(path);
+    page.document.body.dataset.controllerInput = "";
+    list.querySelector(".home-row").focus();
+    const track = list.nextElementSibling;
+    await waitFor(() => !track.hidden && page.document.defaultView.getComputedStyle(track).visibility === "visible");
+    list.scrollTop = list.scrollHeight;
+    await waitFor(() => parseFloat(track.style.getPropertyValue("--thumb-offset")) > 0);
+    expect(parseFloat(track.style.getPropertyValue("--thumb-height"))).toBeLessThan(track.clientHeight);
+
+    const win = page.document.defaultView;
+    const pad = makePad();
+    const send = () => win.dispatchEvent(new win.CustomEvent("lf:controller", { detail: pad }));
+    const tap = index => {
+      pad.buttons[index].pressed = true;
+      send();
+      pad.buttons[index].pressed = false;
+      send();
+    };
+    const rows = [...list.querySelectorAll(".home-row")];
+    const centered = () => {
+      const row = page.document.activeElement.getBoundingClientRect();
+      const viewport = list.getBoundingClientRect();
+      return Math.abs(row.top + row.height / 2 - viewport.top - viewport.height / 2) < 2;
+    };
+    list.scrollTop = 0;
+    send();
+    tap(13);
+    expect(list.scrollTop).toBe(0);
+    const matchMedia = win.matchMedia;
+    try {
+      win.matchMedia = query => query.includes("prefers-reduced-motion") ? { matches: false } : matchMedia.call(win, query);
+      tap(5);
+      const firstPage = rows.indexOf(page.document.activeElement);
+      expect(firstPage).toBeGreaterThan(2);
+      expect(list.scrollTop).toBe(0);
+      await waitFor(() => list.scrollTop > 0);
+      tap(13);
+      tap(12);
+      expect(page.document.activeElement).toBe(rows[firstPage]);
+      await waitFor(centered, { message: "the selected row to settle in the middle" });
+      tap(4);
+      await waitFor(() => list.scrollTop === 0);
+    } finally {
+      win.matchMedia = matchMedia;
+    }
+    tap(5);
+    expect(centered()).toBe(true);
   },
 };
 
@@ -885,7 +1046,7 @@ export const NoticeCard = {
     status.classList.add("error");
     expect(style(info).display).toBe("none");
     expect(style(alert).display).not.toBe("none");
-    expect(style(status).color).toBe("rgb(255, 143, 133)");
+    expect(style(status).color).toBe(page.document.documentElement.dataset.theme === "light" ? "rgb(177, 58, 50)" : "rgb(255, 143, 133)");
   },
 };
 
@@ -991,6 +1152,155 @@ export const MacHomeSetup = {
   },
 };
 
+export const CaptureGallery = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = await openHome(canvasElement, standardFixture());
+    const doc = page.document;
+    const win = doc.defaultView;
+    const moduleUrl = new URL("./recents.mjs", doc.baseURI).href;
+    const store = (await import(/* @vite-ignore */ moduleUrl)).createRecents();
+    const existing = new Set((await store.captures()).map(entry => entry.key));
+    const canvas = doc.createElement("canvas");
+    const context = canvas.getContext("2d");
+    const stream = canvas.captureStream(15);
+    const recorder = new win.MediaRecorder(stream);
+    const clip = new Promise(resolve => { recorder.ondataavailable = event => resolve(event.data); });
+    recorder.start();
+    context.fillRect(0, 0, 40, 40);
+    await new Promise(resolve => setTimeout(resolve, 120));
+    context.fillRect(40, 0, 40, 40);
+    await new Promise(resolve => setTimeout(resolve, 120));
+    recorder.stop();
+    stream.getTracks().forEach(track => track.stop());
+    const image = await new Promise(resolve => canvas.toBlob(resolve));
+    const item = { name: "Gallery", created: Date.now(), preview: canvas.toDataURL() };
+    const pad = { ...makePad(), id: "Nintendo Switch Pro Controller" };
+    const tap = index => {
+      for (const pressed of [true, false]) {
+        pad.buttons[index].pressed = pressed;
+        win.dispatchEvent(new win.CustomEvent("lf:controller", { detail: pad }));
+      }
+    };
+    const cards = "#captures-grid button";
+    try {
+      await store.saveCapture({ ...item, video: true }, await clip);
+      await store.saveCapture({ ...item, video: false }, image);
+      doc.querySelector("#home-captures").click();
+      await waitRows(page, cards, 2 + existing.size);
+      tap(1);
+      await waitFor(() => doc.querySelector("#capture-picture img")?.naturalWidth);
+      tap(8);
+      await waitFor(() => doc.querySelector("#capture-favorite").getAttribute("aria-pressed") === "true");
+      tap(15);
+      await waitFor(() => doc.querySelector("#capture-picture video")?.readyState >= 2);
+      const video = doc.querySelector("#capture-picture video");
+      pad.buttons[20] = { pressed: false };
+      const muted = video.muted;
+      tap(20);
+      expect(video.muted).toBe(!muted);
+      // A decoded frame can arrive before autoplay starts, or after the short
+      // fixture has ended. Establish playback before testing the pause input.
+      if (video.paused) await video.play();
+      tap(1);
+      expect(video.paused).toBe(true);
+      tap(4);
+      await waitFor(() => doc.querySelector("#capture-picture img")?.naturalWidth);
+      expect(video.isConnected).toBe(false);
+      tap(3);
+      expect(doc.querySelector("#delete-capture").open).toBe(true);
+      tap(0);
+      expect(doc.querySelector("#delete-capture").open).toBe(false);
+      tap(0);
+      expect(doc.activeElement).toBe(doc.querySelector(cards));
+      doc.querySelector('[data-filter="favorites"]').click();
+      await waitFor(() => doc.querySelector(cards)?.hasAttribute("data-favorite"));
+      expect(doc.querySelector(cards).hasAttribute("data-favorite")).toBe(true);
+      tap(1);
+      tap(3);
+      tap(15);
+      tap(1);
+      await waitFor(() => !doc.querySelector("#delete-capture").open);
+      const remaining = (await store.captures()).filter(entry => !existing.has(entry.key));
+      expect(remaining.length).toBe(1);
+      expect(remaining[0].video).toBe(true);
+      expect(await store.captureMedia(remaining[0].key)).toBeTruthy();
+    } finally {
+      for (const capture of await store.captures()) {
+        if (!existing.has(capture.key) && capture.created === item.created) await store.deleteCapture(capture.key);
+      }
+    }
+  },
+};
+
+export const PreviewMute = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = await openHome(canvasElement, standardFixture());
+    const doc = page.document;
+    const win = doc.defaultView;
+    const pad = { ...makePad(), id: "Nintendo Switch Pro Controller" };
+    pad.buttons[20] = { pressed: false };
+    const send = () => win.dispatchEvent(new win.CustomEvent("lf:controller", { detail: pad }));
+    send();
+    const canvas = doc.createElement("canvas");
+    const context = canvas.getContext("2d");
+    const stream = canvas.captureStream(15);
+    const recorder = new win.MediaRecorder(stream);
+    const clip = new Promise(resolve => {
+      recorder.ondataavailable = event => resolve(event.data.arrayBuffer());
+    });
+    recorder.start();
+    context.fillRect(0, 0, 40, 40);
+    await new Promise(resolve => setTimeout(resolve, 120));
+    context.fillRect(40, 0, 40, 40);
+    await new Promise(resolve => setTimeout(resolve, 120));
+    recorder.stop();
+    stream.getTracks().forEach(track => track.stop());
+    win.dispatchEvent(new win.CustomEvent("lf:recents", {
+      detail: [{ name: "Preview", system: "nes", id: "clip", artwork: canvas.toDataURL(), video: new win.Uint8Array(await clip) }],
+    }));
+    await waitFor(() => doc.querySelector(".game-box img")?.naturalWidth, { message: "loaded cover" });
+    const matchMedia = win.matchMedia;
+    try {
+      // The test browser defaults to reduced motion, which disables autoplay.
+      win.matchMedia = query => query.includes("prefers-reduced-motion") ? { matches: false } : matchMedia.call(win, query);
+      doc.querySelector(".recents-item").dispatchEvent(new win.Event("pointerleave"));
+      doc.querySelector(".recents-item").dispatchEvent(new win.Event("pointerenter"));
+    } finally {
+      win.matchMedia = matchMedia;
+    }
+    await waitFor(() => doc.querySelector(".recents-video.playing"), { timeout: 2000, message: "decoded preview" });
+    const video = doc.querySelector(".recents-video");
+    expect(video.readyState).toBeGreaterThanOrEqual(2);
+    const cover = doc.querySelector(".recents-item .cover-art");
+    expect(win.getComputedStyle(cover).visibility).toBe("hidden");
+    win.dispatchEvent(new win.CustomEvent("lf:recent-metadata", {
+      detail: { id: "clip", video: new win.Uint8Array([1, 2, 3]) },
+    }));
+    expect(doc.querySelector(".recents-video")).toBe(video);
+    const original = video.muted;
+    pad.buttons[20].pressed = true;
+    send();
+    send();
+    expect(video.muted).toBe(!original);
+    expect(page.text("#preview-note")).toBe(video.muted ? "Preview sound off" : "Preview sound on");
+    expect(doc.querySelector("#preview-sound").getAttribute("aria-checked")).toBe(String(!video.muted));
+    pad.buttons[20].pressed = false;
+    send();
+    pad.buttons[20].pressed = true;
+    send();
+    expect(video.muted).toBe(original);
+    expect(doc.querySelector(".recents-video")).toBe(video);
+    doc.querySelector(".recents-item").dispatchEvent(new win.Event("pointerleave"));
+    expect(video.paused).toBe(true);
+    await waitFor(() => !video.isConnected);
+    expect(win.getComputedStyle(cover).visibility).toBe("visible");
+    expect(doc.querySelector(".recents-item .game-box img").src).toBe(canvas.toDataURL());
+
+  },
+};
+
 export const RecentGames = {
   tags: ["job:resume-a-recent-game", "job:use-a-controller-in-the-home"],
   render: () => mountPage().element,
@@ -1011,21 +1321,64 @@ export const RecentGames = {
       pad.buttons[index].pressed = false;
       await new Promise(resolve => setTimeout(resolve, 45));
     };
-    await waitFor(() => doc.activeElement === cards[0]);
+    await waitFor(() => doc.activeElement === cards[0], { message: "initial favorite card" });
     expect(page.visibleElements(".recents-item")).toHaveLength(5);
+    const discover = doc.querySelector("#discover-games");
+    expect(discover.getBoundingClientRect().top).toBeGreaterThan(cards.at(-1).getBoundingClientRect().bottom);
+    await tap(13, doc.querySelector("#home-folders"));
+    const folderTool = doc.querySelector("#home-folders");
+    expect(win.getComputedStyle(folderTool.lastElementChild).opacity).toBe("1");
+    expect(win.getComputedStyle(doc.querySelector("#home-open").lastElementChild).opacity).toBe("0");
+    await tap(12, cards[0]);
+    await tap(14, cards.at(-1));
+    await tap(15, cards[0]);
     for (const card of cards.slice(1, 4)) await tap(15, card);
     await tap(15, cards.at(-1));
+    await tap(13, discover);
+    await tap(12, cards.at(-1));
     await tap(1, cards[0]);
     expect(page.visibleElements(".recents-item")).toHaveLength(7);
     expect(page.visible("#library-done")).toBe(true);
+    expect(doc.querySelector('#recents-filters [data-system="nes"] svg')).toBeTruthy();
+    const columns = cards.filter(card => card.offsetTop === cards[0].offsetTop).length;
+    if (columns < 7) {
+      pad.buttons[5].pressed = true;
+      await waitFor(() => doc.activeElement.offsetTop > cards[0].offsetTop, { message: "page down in All games" });
+      pad.buttons[5].pressed = false;
+      await new Promise(resolve => setTimeout(resolve, 45));
+      await tap(4, cards[0]);
+    }
+    const favorites = doc.querySelector('#recents-filters [data-system="favorites"]');
+    expect(favorites.disabled).toBe(true);
+    pad.buttons[8].pressed = true;
+    await waitFor(() => !doc.querySelector('#recents-filters [data-system="favorites"]').disabled, { message: "favorite filter enabled" });
+    pad.buttons[8].pressed = false;
+    await tap(12, doc.querySelector('#recents-filters [data-system="all"]'));
+    await tap(15, doc.querySelector('#recents-filters [data-system="favorites"]'));
+    doc.activeElement.click();
+    expect(page.visibleElements(".recents-item")).toEqual([cards[0]]);
+    await tap(13, cards[0]);
+    pad.buttons[8].pressed = true;
+    await waitFor(() => !page.visibleElements(".recents-item").length, { message: "empty favorites" });
+    expect(doc.activeElement.dataset.system).toBe("favorites");
+    pad.buttons[8].pressed = false;
+    await new Promise(resolve => setTimeout(resolve, 45));
+    await tap(14, doc.querySelector('#recents-filters [data-system="all"]'));
+    doc.activeElement.click();
+    expect(doc.querySelector('#recents-filters [data-system="nes"]').textContent).toBe("NES7");
+    expect(doc.querySelector('#recents-filters [data-system="gb"]').disabled).toBe(true);
+    await tap(12, doc.querySelector("#library-done"));
+    await tap(13, cards[0]);
     await tap(0, cards.at(-1));
+    await tap(13, discover);
     await tap(13, doc.querySelector("#home-folders"));
+    await tap(12, discover);
     await tap(12, cards.at(-1));
     await tap(14, cards[3]);
     let opened = "";
     win.addEventListener("lf:open-recent", event => { opened = event.detail.id; });
     pad.buttons[1].pressed = true;
-    await waitFor(() => opened === "3");
+    await waitFor(() => opened === "3", { message: "opening the fourth game" });
     pad.buttons[1].pressed = false;
   },
 };
@@ -1052,22 +1405,58 @@ export const LauncherSettings = {
     await waitFor(() => page.visible("#folders-view"));
     expect(page.visible("#browse-files")).toBe(true);
     await press(14, ".home-row.root");
-    await press(12, "browse-files");
+    await press(12, "library-done");
+    await press(14, "home-remove-folder");
+    await press(14, "home-add-folder");
+    await press(14, "browse-files");
     await press(15, "home-add-folder");
     await press(15, "home-remove-folder");
     await press(1, "home-open");
     await press(15, "home-folders");
     await press(15, "home-controller");
+    if (page.visible("#home-captures")) await press(15, "home-captures");
     await press(15, "home-settings");
     await press(0, "start-muted");
     expect(page.visible("#launcher-settings")).toBe(true);
     expect(page.visible("#settings-done kbd")).toBe(true);
     expect(page.text("#settings-done kbd")).toBe("B");
+    const win = page.document.defaultView;
+    win.dispatchEvent(new win.PointerEvent("pointermove", { clientX: 120, clientY: 60 }));
+    expect(page.visible("#settings-done kbd")).toBe(false);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(page.visible("#settings-done kbd")).toBe(false);
     expect(page.visible(".launcher")).toBe(false);
+    await press(12, ".theme-options [data-clock][aria-pressed=true]");
+    const clock = page.document.activeElement;
+    const checkSelectedFocus = button => {
+      const style = win.getComputedStyle(button);
+      expect(style.outlineStyle).toBe("solid");
+      expect(parseFloat(style.outlineOffset)).toBeGreaterThan(0);
+      expect(win.getComputedStyle(button.closest('[role="group"]').querySelector("strong")).color)
+        .toBe(style.outlineColor);
+    };
+    checkSelectedFocus(clock);
+    const otherClock = clock.nextElementSibling ?? clock.previousElementSibling;
+    await press(clock.nextElementSibling ? 15 : 14, ".theme-options [data-clock][aria-pressed=false]");
+    expect(page.document.activeElement).toBe(otherClock);
+    pad.buttons[0].pressed = true;
+    await waitFor(() => otherClock.getAttribute("aria-pressed") === "true");
+    pad.buttons[0].pressed = false;
+    await new Promise(resolve => setTimeout(resolve, 80));
+    await press(12, ".theme-options [data-theme][aria-pressed=true]");
+    checkSelectedFocus(page.document.activeElement);
+    expect(win.getComputedStyle(otherClock).outlineStyle).toBe("none");
     await press(12, "settings-done");
+    expect(page.visible("#settings-done kbd")).toBe(true);
+    await press(13, ".theme-options [data-theme][aria-pressed=true]");
+    await press(13, ".theme-options [data-clock][aria-pressed=true]");
+    expect(page.document.activeElement).toBe(otherClock);
+    clock.click();
     await press(13, "start-muted");
     await press(15, "settings-done");
-    await press(14, "start-muted");
+    await press(14, ".theme-options [data-theme][aria-pressed=true]");
+    await press(13, ".theme-options [data-clock][aria-pressed=true]");
+    await press(13, "start-muted");
     const muted = page.document.querySelector("#start-muted");
     const sharp = page.document.querySelector("#start-sharp");
     muted.click();
@@ -1083,5 +1472,248 @@ export const LauncherSettings = {
     expect(muted.getAttribute("aria-checked")).toBe("true");
     page.document.querySelector("#settings-done").click();
     await waitFor(() => page.visible(".launcher"));
+  },
+};
+
+
+export const LauncherQuit = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    const doc = page.document;
+    const win = doc.defaultView;
+    let quits = 0;
+    win.lfQuitPlayer = async () => { quits++; return true; };
+    const quit = doc.querySelector("#home-quit");
+    quit.hidden = false;
+    const pad = makePad();
+    installGamepad(page, [pad]);
+    await page.waitForText("#home-controller-text", "Controller connected");
+    const press = async (index, selector) => {
+      pad.buttons[index].pressed = true;
+      await waitFor(() => doc.activeElement.matches(selector), { message: "focus " + selector });
+      pad.buttons[index].pressed = false;
+      await new Promise(resolve => setTimeout(resolve, 60));
+    };
+    doc.querySelector("#home-settings").focus();
+    if (page.visible("#home-fullscreen")) await press(15, "#home-fullscreen");
+    await press(15, "#home-quit");
+    await press(0, '#quit-screen [data-action="cancel"]');
+    const screen = doc.querySelector("#quit-screen");
+    expect(screen.open).toBe(true);
+    const bounds = screen.getBoundingClientRect();
+    expect(bounds.width).toBeLessThan(win.innerWidth);
+    expect(bounds.height).toBeLessThan(win.innerHeight);
+    expect(bounds.left + bounds.width / 2).toBeCloseTo(win.innerWidth / 2, 0);
+    expect(bounds.top + bounds.height / 2).toBeCloseTo(win.innerHeight / 2, 0);
+    expect(doc.querySelector("#quit-detail").hidden).toBe(true);
+    await press(1, "#home-quit");
+    expect(screen.open).toBe(false);
+    expect(quits).toBe(0);
+    await press(0, '[data-action="cancel"]');
+    await press(15, '[data-action="confirm"]');
+    await press(0, "#home-quit");
+    expect(quits).toBe(1);
+  },
+};
+
+
+export const GameOptions = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = await openHome(canvasElement, standardFixture());
+    const doc = page.document;
+    const win = doc.defaultView;
+    const games = [
+      { name: "Asteroids", id: "first", system: "a78" },
+      { name: "Adventure Island", id: "second", system: "nes", description: "A second game with a longer description." },
+    ];
+    win.dispatchEvent(new win.CustomEvent("lf:recents", { detail: games }));
+    const pad = { ...makePad(), id: "Nintendo Switch Pro Controller" };
+    installGamepad(page, [pad]);
+    const [first, second] = doc.querySelectorAll(".recents-item");
+    const dialog = doc.querySelector("#game-options");
+    await waitFor(() => doc.activeElement === first);
+    second.dispatchEvent(new win.PointerEvent("pointermove", { bubbles: true }));
+    pad.buttons[9].pressed = true;
+    await waitFor(() => dialog.open);
+    pad.buttons[9].pressed = false;
+    expect(page.text("#game-options-title")).toBe("Adventure Island");
+    expect(page.text(".game-description")).toBe(games[1].description);
+    expect(doc.activeElement).toBe(dialog.querySelector(".primary"));
+    const highlight = win.getComputedStyle(doc.activeElement).backgroundColor;
+    const move = async (index, selector) => {
+      pad.buttons[index].pressed = true;
+      await waitFor(() => doc.activeElement === dialog.querySelector(selector));
+      for (const button of dialog.querySelectorAll(".game-actions button")) {
+        expect(win.getComputedStyle(button).backgroundColor === highlight).toBe(button === doc.activeElement);
+      }
+      pad.buttons[index].pressed = false;
+      await new Promise(resolve => setTimeout(resolve, 45));
+    };
+    await move(13, '[data-view="controls"]');
+    doc.activeElement.click();
+    expect(page.visible("#game-controls-map")).toBe(true);
+    doc.querySelector(".game-detail-back").click();
+    await move(13, '[data-view="settings"]');
+    doc.activeElement.click();
+    const restore = dialog.querySelector('[data-pref="restore"]');
+    expect(restore.getAttribute("aria-checked")).toBe("true");
+    restore.click();
+    expect(restore.getAttribute("aria-checked")).toBe("false");
+    doc.querySelector(".game-detail-back").click();
+    await move(13, ".primary");
+    await move(12, "#game-favorite");
+    doc.activeElement.click();
+    expect(second.hasAttribute("data-favorite")).toBe(true);
+    await move(13, ".primary");
+    await move(13, '[data-view="controls"]');
+    pad.buttons[0].pressed = true;
+    await waitFor(() => !dialog.open);
+    pad.buttons[0].pressed = false;
+    expect(doc.activeElement).toBe(second);
+    pad.buttons[8].pressed = true;
+    await waitFor(() => !second.hasAttribute("data-favorite"));
+    pad.buttons[8].pressed = false;
+    second.dispatchEvent(new win.MouseEvent("contextmenu", { bubbles: true }));
+    expect(dialog.open).toBe(true);
+    const canvas = doc.createElement("canvas");
+    const context = canvas.getContext("2d");
+    const artwork = canvas.toDataURL();
+    context.fillRect(0, 0, 20, 20);
+    const titleArt = canvas.toDataURL();
+    win.dispatchEvent(new win.CustomEvent("lf:recent-metadata", {
+      detail: { ...games[1], artwork, titleArt },
+    }));
+    const art = dialog.querySelector(".game-art");
+    await waitFor(() => !art.disabled);
+    expect(art.querySelector("img").src).toBe(artwork);
+    expect(art.querySelector(".game-box")).toBeTruthy();
+    dialog.querySelector('[data-step="1"]').click();
+    expect(art.querySelector("img").src).toBe(titleArt);
+    expect(art.querySelector(".game-box")).toBeNull();
+    dialog.querySelector('[data-step="-1"]').click();
+    expect(art.querySelector("img").src).toBe(artwork);
+    art.click();
+    pad.buttons[15].pressed = true;
+    await waitFor(() => art.querySelector("img").src === titleArt);
+    pad.buttons[15].pressed = false;
+    await new Promise(resolve => setTimeout(resolve, 45));
+    pad.buttons[14].pressed = true;
+    await waitFor(() => art.querySelector("img").src === artwork);
+    pad.buttons[14].pressed = false;
+  },
+};
+
+export const LauncherPosition = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    const doc = page.document;
+    const win = doc.defaultView;
+    const games = Array.from({ length: 40 }, (_, i) => ({
+      name: "Game " + i, id: "x" + i, system: i % 2 ? "nes" : "gbc",
+    }));
+    win.dispatchEvent(new win.CustomEvent("lf:recents", { detail: games }));
+    doc.querySelector("#recents-more button").click();
+    const filter = '#recents-filters [data-system="nes"]';
+    doc.querySelector(filter).click();
+    const card = doc.querySelector('[data-recent-id="x23"]');
+    card.focus();
+    card.scrollIntoView({ block: "center" });
+    const list = doc.querySelector("#recents-list");
+    const offset = list.scrollTop;
+    const checkPosition = () => {
+      expect(doc.activeElement.dataset.recentId).toBe("x23");
+      expect(doc.querySelector(filter).getAttribute("aria-pressed")).toBe("true");
+      expect(list.scrollTop).toBe(offset);
+    };
+    const options = card.parentElement.querySelector(".card-options");
+    options.click();
+    expect(doc.querySelector("#game-options").open).toBe(true);
+    doc.querySelector("#game-options").close();
+    await waitFor(() => doc.activeElement === card);
+    checkPosition();
+    const press = key => card.dispatchEvent(new win.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    press("f");
+    expect(card.hasAttribute("data-favorite")).toBe(true);
+    press("f");
+    expect(card.hasAttribute("data-favorite")).toBe(false);
+    press("+");
+    expect(doc.querySelector("#game-options").open).toBe(true);
+    doc.querySelector("#game-options").close();
+    await waitFor(() => doc.activeElement === card);
+    card.dispatchEvent(new win.MouseEvent("contextmenu", { bubbles: true }));
+    doc.querySelector("#game-options").close();
+    await waitFor(() => doc.activeElement === card);
+    checkPosition();
+    card.click();
+    await page.selectFile("bad.nes", new Uint8Array(32));
+    await waitFor(() => page.visible("#refusal-home"));
+    doc.querySelector("#refusal-home").click();
+    await waitFor(() => doc.activeElement?.dataset.recentId === "x23");
+    checkPosition();
+  },
+};
+
+export const RecentMetadata = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    const doc = page.document;
+    const win = doc.defaultView;
+    const item = { id: "one", name: "Example", system: "nes", contentSha256: "a".repeat(64) };
+    const emit = (type, detail) => win.dispatchEvent(new win.CustomEvent(type, { detail }));
+    emit("lf:recents", [item]);
+    const card = doc.querySelector(".recents-item");
+    expect(card.querySelector(".generated-cover strong").textContent).toBe("Example");
+    card.focus();
+    const before = card.getBoundingClientRect().top;
+    emit("lf:recent-metadata", { ...item, contentSha256: "b".repeat(64), description: "Stale" });
+    expect(doc.querySelector("#recent-details").hidden).toBe(true);
+    emit("lf:recent-metadata", { ...item, description: "A puzzle game.", source: "https://en.wikipedia.org/?curid=1" });
+    expect(page.text("#recent-description")).toBe("A puzzle game.");
+    expect(doc.querySelector("#recent-details").hidden).toBe(true);
+    await waitFor(() => !doc.querySelector("#recent-details").hidden);
+    expect(card.hasAttribute("data-preview")).toBe(true);
+    expect(card.getBoundingClientRect().top).toBe(before);
+    expect(doc.activeElement).toBe(card);
+    win.lfSyncMetadata = async id => id === item.id;
+    card.dispatchEvent(new win.MouseEvent("contextmenu", { bubbles: true }));
+    const sync = doc.querySelector("#sync-metadata");
+    expect(sync.textContent).toBe("Info synced · Check for video");
+    sync.click();
+    await waitFor(() => sync.textContent === "No video found · Retry");
+    doc.querySelector("#game-options").close();
+    doc.querySelector("#home-settings").focus();
+    expect(doc.querySelector("#recent-details").hidden).toBe(true);
+    expect(card.hasAttribute("data-preview")).toBe(false);
+  },
+};
+
+
+export const Appearance = {
+  render: () => mountPage().element,
+  async play({ canvasElement }) {
+    const page = harnessFor(canvasElement);
+    await page.ready;
+    const doc = page.document;
+    const win = doc.defaultView;
+    doc.querySelector("#home-settings").click();
+    await waitFor(() => page.visible("#appearance"));
+    const select = mode => doc.querySelector('#appearance [data-theme="' + mode + '"]').click();
+    try {
+      select("light");
+      expect(doc.documentElement.dataset.theme).toBe("light");
+      select("dark");
+      expect(doc.documentElement.dataset.theme).toBe("dark");
+      expect(win.localStorage.getItem("lf:appearance")).toBe("dark");
+    } finally {
+      select("system");
+    }
+    expect(doc.documentElement.dataset.theme).toBe(win.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
   },
 };

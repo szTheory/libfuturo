@@ -3,8 +3,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { columnTable, layout, resampleColumns }
+import { columnTable, fitNesPicture, layout, resampleColumns }
   from "../../examples/browser-player/libfuturo-player.mjs";
+
+test("NES overscan crop fits the visible 248×224 picture at TV or square pixel proportions", () => {
+  assert.deepEqual(fitNesPicture(1280, 760, 8, 7), { outW: 962, outH: 760 });
+  assert.deepEqual(fitNesPicture(390, 760, 8, 7), { outW: 390, outH: 308 });
+  assert.deepEqual(fitNesPicture(1280, 760, 1, 1), { outW: 841, outH: 760 });
+});
+
+test("NES crop skips the first eight columns on every row and keeps the right edge", () => {
+  const source = new Uint8Array(256 * 2 * 4);
+  source.fill(255, 8 * 4, 256 * 4);
+  source.fill(120, 264 * 4);
+  const output = new Uint8Array(248 * 2 * 4);
+  resampleColumns(source, 256, 2, columnTable(248, 248, 8), output);
+  assert.ok(output.subarray(0, 248 * 4).every(value => value === 255));
+  assert.ok(output.subarray(248 * 4).every(value => value === 120));
+});
 
 const SYSTEMS = [
   { name: "7800", srcW: 320, srcH: 242, parN: 6, parD: 7 },

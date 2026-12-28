@@ -11,23 +11,24 @@ where FuturoPlayer differs, the divergence is recorded rather than hidden.
 | Term | Definition | Avoid | In code | Decided |
 |---|---|---|---|---|
 | **Game** | One release of a title, as a single file FuturoPlayer can load. Two regional releases of the same title are two games. | `ROM`, `software` | `the File or byte array passed to player.load(); system names the machine, not the game` | Yes |
-| **Game file** | The file the player chooses: a .nes, .a78 or headerless .bin. The home lists the file's display name; its path never reaches the page. | `ROM`, `binary` | `File; a home entry carries a display name and an opaque id` | Yes |
+| **Game file** | The file the player chooses, such as a .nes, .a78 or headerless .bin. FuturoPlayer shows its display name. | `ROM`, `binary` | `File; a home entry carries a display name and an opaque id` | Yes |
 | **Game save** | Progress saved by the game itself, including a battery save or SaveKey. FuturoPlayer keeps one game save per game. | `savegame`, `save slot`, `battery file` | `the save store in saves.mjs; saveState is fresh, restored or none` | Yes |
-| **Save state** | A captured moment of a running game that can be restored later. It is explicit, belongs to one game and one build, and is never loaded on its own. It is not the game's own save. | `snapshot`, `savestate` | `states.mjs; createStateRecord, stateCompatibility and createIndexedDbStateStore; the host's captureSnapshot and restoreSnapshot` | Yes |
+| **Save state** | A captured moment of a running game that can be restored later. It belongs to a specific game, core build and configuration. | `snapshot`, `savestate` | `states.mjs; createStateRecord, stateCompatibility and createIndexedDbStateStore; the host's captureSnapshot and restoreSnapshot` | Yes |
 | **Recently played** | Games ordered by when the player last started them. It describes activity, not a separate kind of save. | `last played`, `play history` | `electron/recents.cjs and recents.mjs; window.lfHome and the lf:recents events` | Yes |
-| **In-game menu** | The controls available during play for pausing, saving a state and returning to the launcher. | `pause menu`, `overlay` | `not implemented yet; the page owns it (Phase 42)` | Open |
-| **Launcher** | The part of FuturoPlayer used before play: choose a game, see recently played games, manage saves and start playing. The whole page is the launcher. | `frontend`, `dashboard` | `the examples/browser-player page; libfuturo-player.mjs owns playback` | Yes |
+| **Quick controls** | The temporary controls around the game picture that can appear while play continues. | `overlay` | `The rail and deck shown by showChrome in page.mjs` | Yes |
+| **In-game menu** | The controls for a paused game. Open them with Escape, Pause or the controller’s Home button. | `pause menu`, `overlay` | `page.mjs owns the menu through openMenu and closeMenu` | Yes |
+| **Launcher** | The screen for choosing a game, browsing recent games and opening My Folders, Controllers or Settings. | `frontend`, `dashboard` | `the examples/browser-player page; libfuturo-player.mjs owns playback` | Yes |
 | **Player** | The person playing. FuturoPlayer is the product, not the person, so the two are never the same noun in copy. | `client`, `customer` | `player in code is the playback object, not the person; rename copy before code if this collides` | Yes |
 | **Core** | The emulation library inside FuturoPlayer that runs a game. The player ships a core for each system. | `engine`, `plugin` | `libfuturo-nes.wasm and libfuturo-a7800.wasm; the manifest pins each identity` | Yes |
 | **Controller** | A standard game controller connected to the machine. The first one connected works alongside the keyboard. | `gamepad`, `joypad` | `the gamepad API in libfuturo-player.mjs` | Yes |
 | **Region** | The television standard a game was made for: NTSC or PAL. The wrong region runs at the wrong speed and can corrupt a game save. | `territory`, `locale` | `region is ntsc or pal; regionSource is header, selected or prompt` | Yes |
 | **SaveKey** | An Atari 7800 device that stores high scores and some game progress. A cartridge can declare it; the player can attach it for a game that saves without declaring it. | `high-score cartridge` | `saveKey is declared, attached or off; saveDevice is savekey, hsc or null` | Yes |
-| **Progress** | What the player has done in a game and wants to keep: a game save or a save state. Storage is best effort, so only the last moment can be lost. | `save data`, `data loss` | `no single field; the save store and future states carry it` | Yes |
-| **Full screen** | The picture filling the display, with the browser's chrome hidden. The page calls the action Full screen. | `theater mode` | `requestFullscreen() on the game frame` | Yes |
+| **Progress** | What the player has achieved in a game. A game save records progress, while a save state captures the machine at a moment in time. | `save data`, `data loss` | `Game saves in saves.mjs and separate machine states in states.mjs` | Yes |
+| **Full screen** | The picture filling the display, with the browser controls hidden. The page calls the action Full screen. | `theater mode` | `requestFullscreen() on the game frame` | Yes |
 | **Sharp pixels** | A picture mode with no blending between game pixels. TV shape is the default; Sharp pixels is about 17% wider. | `pixel perfect`, `nearest neighbour` | `setSharpPixels(boolean); aria-pressed on the toolbar button` | Yes |
-| **Folder** | A folder the player added to the home. FuturoPlayer remembers the folder, lists its games and never shows its path. | `directory`, `root` | `the roots store in electron/home.cjs; window.lfHome.roots` | Yes |
-| **Home** | The default surface before a game: remembered folders, the games in the selected folder, recently played games and the input status. | `dashboard`, `start screen` | `examples/browser-player/home.mjs and window.lfHome` | Yes |
-| **Unsupported file** | A file the home lists but cannot play, because it is not a .nes or .a78 game or it is empty, too large or unreadable. It stays visible with its reason. | `invalid file`, `bad file` | `entry.supported is false and entry.reason names why` | Yes |
+| **Folder** | A folder the player added to My Folders. FuturoPlayer remembers the folder, lists its games and never shows its path. | `directory`, `root` | `the roots store in electron/home.cjs; window.lfHome.roots` | Yes |
+| **Home** | The controller button that opens the in-game menu during play. | `Home screen` | `The home action in page.mjs` | Yes |
+| **Unsupported file** | A file My Folders lists but cannot play, because it is not a .nes or .a78 game or it is empty, too large or unreadable. It stays visible with its reason. | `invalid file`, `bad file` | `entry.supported is false and entry.reason names why` | Yes |
 
 ### Game file
 
@@ -39,13 +40,11 @@ where FuturoPlayer differs, the divergence is recorded rather than hidden.
 
 ### Recently played
 
-**Divergence**: Borrowed from Playstead. FuturoPlayer keeps five local entries with no account or library; a browser entry reopens the picker because a page cannot reopen a file it no longer holds.
+**Divergence**: Borrowed from Playstead. FuturoPlayer keeps up to 50 local entries with no account or library; a browser entry reopens the picker because a page cannot reopen a file it no longer holds.
 
 ### In-game menu
 
-**Divergence**: Borrowed from Playstead. Playstead's menu also changes controls and returns to a library; FuturoPlayer's returns to the launcher and has no library.
-
-**Open**: Whether the menu is a panel, a sheet or a full-screen pause surface; the Phase 41 design decides.
+**Divergence**: Playstead returns to its library. FuturoPlayer returns to its launcher.
 
 ### Launcher
 
@@ -62,10 +61,6 @@ where FuturoPlayer differs, the divergence is recorded rather than hidden.
 ### Folder
 
 **Divergence**: Playstead scans a library and calls these library folders. FuturoPlayer remembers only the folders the player adds and keeps no library index.
-
-### Home
-
-**Divergence**: Playstead's home is a library. FuturoPlayer's home is a folder browser with no library management.
 
 ### Unsupported file
 

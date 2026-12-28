@@ -11,6 +11,7 @@ import { test } from "node:test";
 import { iconNames } from "../../examples/browser-player/icons.mjs";
 import { entryGlyphName, systemGlyphName } from "../../examples/browser-player/home.mjs";
 
+const consoles = ["nes", "a78", "gb", "gbc", "sms", "gg", "md", "ngpc", "neogeo"];
 const here = import.meta.dirname;
 const playerDir = path.join(here, "..", "..", "examples", "browser-player");
 const read = file => fs.readFileSync(path.join(playerDir, file), "utf8");
@@ -56,8 +57,8 @@ test("a row's glyph follows what the entry is", () => {
 });
 
 test("each known system has its own mark", () => {
-  const mapped = ["nes", "a78", "snes"].map(systemGlyphName);
-  assert.deepEqual(mapped, ["system-nes", "system-a78", "cartridge"]);
+  const mapped = [...consoles, "snes"].map(systemGlyphName);
+  assert.deepEqual(mapped, [...consoles.map(system => "system-" + system), "cartridge"]);
   for (const name of mapped) {
     assert.ok(iconNames.includes(name), `a system maps to "${name}", which has no glyph`);
   }
@@ -70,14 +71,18 @@ test("the specimen only names glyphs the page names", () => {
 });
 
 test("the icon set carries no glyph the page never uses", () => {
+  // These controls choose their glyph from the current input or playback state.
+  const dynamic = ["bluetooth", "usb", "muted", "windowed", "dpad"];
+  const page = read("page.mjs");
+  for (const name of dynamic) assert.ok(page.includes('"' + name + '"'));
   const used = new Set([
+    ...dynamic,
     ...namedIn(pageHtml),
     ...askedAtRuntime,
     entryGlyphName({ kind: "folder" }),
     entryGlyphName({ kind: "file", supported: true }),
     entryGlyphName({ kind: "file", supported: false }),
-    systemGlyphName("nes"),
-    systemGlyphName("a78"),
+    ...consoles.map(systemGlyphName),
   ]);
   assert.deepEqual(
     iconNames.filter(name => !used.has(name)),

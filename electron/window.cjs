@@ -221,6 +221,7 @@ function createMainWindow({
       nodeIntegration: false,
       webSecurity: true,
       webviewTag: false,
+      autoplayPolicy: "no-user-gesture-required",
       preload: path.join(__dirname, "preload.cjs"),
       additionalArguments,
       backgroundThrottling,

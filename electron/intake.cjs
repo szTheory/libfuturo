@@ -18,7 +18,12 @@ const fsp = require("node:fs/promises");
 const path = require("node:path");
 
 const MAX_BYTES = 64 * 1024 * 1024;
-const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin"]);
+const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen", ".ngc", ".ngp", ".gnmv"]);
+// The core each extension needs. A release ships only some cores, and files of
+// the others are not offered as games.
+const EXTENSION_CORE = Object.freeze({ ".nes": "nes", ".a78": "a78", ".bin": "a78",
+  ".gb": "gb", ".gbc": "gb", ".sms": "sms", ".gg": "sms", ".md": "md", ".gen": "md",
+  ".ngc": "ngpc", ".ngp": "ngpc", ".gnmv": "neogeo" });
 const INTAKE_REASONS = Object.freeze([
   "unsupported",
   "not-file",
@@ -38,6 +43,22 @@ const DEDUPE_MS = 100;
 function isSupportedName(name) {
   if (typeof name !== "string" || name.length === 0) return false;
   return SUPPORTED_EXTENSIONS.includes(path.extname(name).toLowerCase());
+}
+
+/**
+ * The extensions the release folder at `root` has a core for. A folder without a
+ * readable manifest, such as an unbuilt development tree, keeps them all.
+ */
+function payloadExtensions(root) {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf8"));
+    const roles = new Set(manifest.files.map(file => file.role));
+    const playable = SUPPORTED_EXTENSIONS.filter(
+      extension => roles.has(EXTENSION_CORE[extension] + "-module"));
+    return playable.length > 0 ? playable : SUPPORTED_EXTENSIONS;
+  } catch {
+    return SUPPORTED_EXTENSIONS;
+  }
 }
 
 /**
@@ -169,7 +190,9 @@ function createIntake({ ipc, getWindow, isAuthorizedEvent, maxBytes = MAX_BYTES,
     // The size lets the recents store refuse a file that changed since it was
     // recorded without keeping a path in the page.
     const contentSha256 = createHash("sha256").update(result.bytes).digest("hex");
-    return { ok: true, name: result.name, size: result.bytes.length, contentSha256 };
+    // No-Intro catalog identity stays in main. SHA-256 remains the save identity.
+    const catalogHash = createHash("sha1").update(result.bytes).digest("hex");
+    return { ok: true, name: result.name, size: result.bytes.length, contentSha256, catalogHash };
   }
 
   return {
@@ -199,11 +222,11 @@ function createIntake({ ipc, getWindow, isAuthorizedEvent, maxBytes = MAX_BYTES,
  * The native dialog. A canceled dialog changes nothing. The filter mirrors the
  * intake allow-list, and dontAddToRecent keeps the OS recent list empty.
  */
-async function openGameDialog({ win, showOpenDialog, openPath } = {}) {
+async function openGameDialog({ win, showOpenDialog, openPath, extensions = SUPPORTED_EXTENSIONS } = {}) {
   const result = await showOpenDialog(win, {
     title: t("Open Game"),
     properties: ["openFile", "dontAddToRecent"],
-    filters: [{ name: t("Game files"), extensions: ["nes", "a78", "bin"] }],
+    filters: [{ name: t("Game files"), extensions: extensions.map(extension => extension.slice(1)) }],
   });
   if (!result || result.canceled || !Array.isArray(result.filePaths) || result.filePaths.length === 0) {
     return { opened: false };
@@ -225,6 +248,7 @@ module.exports = {
   STATUS_CHANNEL,
   DEDUPE_MS,
   isSupportedName,
+  payloadExtensions,
   readGameFile,
   createIntake,
   openGameDialog,
