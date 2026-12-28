@@ -21,6 +21,33 @@ more:
   configuration, so it starts such a game without the earlier file and leaves
   that file on disk.
 
+## In the player
+
+The browser player's release build and the desktop app built on it carry Game
+Boy and Game Boy Color as one module, built by
+[`scripts/build-web-gabbaboy.sh`](../scripts/build-web-gabbaboy.sh) from GabbaBoy
+v0.7.1 (`8125c53e39102f98e68c29974dbc8e8fb6bebae6`). The native and hosted
+packages keep their own v0.5.0 pin, and the limits in the rest of this guide
+describe those, not the player.
+
+The player opens `.gb` and `.gbc`. A cartridge whose header byte `$143` is `$C0`
+runs as Game Boy Color under either name. Cartridge types, from header byte
+`$147`:
+
+| Types | In the player |
+|---|---|
+| `$00`, `$01`, `$02`, `$05`, `$11`, `$12`, `$19`, `$1A` | Play; nothing to save |
+| `$03`, `$06`, `$0F`, `$10`, `$13`, `$1B` | Play, with a battery save of up to 32 KiB of RAM, plus the clock where there is one |
+| Anything else, or 64 or 128 KiB of battery RAM | Refused. MBC6, MBC7 and rumble cartridges are among them |
+
+Save states and rewind are offered only for cartridges without a battery.
+
+[`scripts/check-gb-module.mjs`](../scripts/check-gb-module.mjs) and
+[`tests/web-module/gb.test.mjs`](../tests/web-module/gb.test.mjs) check the built
+module with project-authored cartridges.
+[`scripts/check-gb-electron.mjs`](../scripts/check-gb-electron.mjs) does the same
+in Electron; it opens windows and is run by hand.
+
 ## Separate CGB-CPU-E profile
 
 `gb-cgb-v1` selects the pinned GabbaBoy v0.5.0 CGB-CPU-E software model
