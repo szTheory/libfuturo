@@ -31,7 +31,7 @@ remain with the linked core package.
 ## Host-owned save flow
 
 The selected cartridge exposes media identity
-`gabbaboy-dmg-mbc5-battery-v1` and exactly 8,192 bytes. `lf_copy_media`
+`gb-dmg-mbc5-battery-v1` and exactly 8,192 bytes. `lf_copy_media`
 returns an independent copy in storage owned by the caller. LibFuturo does not
 own a save file, envelope, durable revision, replacement operation, or
 acknowledgment.

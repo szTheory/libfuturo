@@ -56,7 +56,7 @@
 #define SNAPSHOT_SAVE_MAX_BYTES ((size_t)(1024U * 1024U))
 #define SAVE_HOST_PROFILE "gb-dmg-v1"
 #define SAVE_HOST_CONFIGURATION "gb-dmg-default"
-#define SAVE_HOST_MEDIA_ID "gabbaboy-dmg-mbc1-battery-v1"
+#define SAVE_HOST_MEDIA_ID "gb-dmg-mbc1-battery-v1"
 
 static const uint8_t k_save_envelope_magic[8] = {
     (uint8_t)'L', (uint8_t)'F', (uint8_t)'G', (uint8_t)'B',
@@ -5323,7 +5323,7 @@ static int verify_cgb_mbc1_media(void) {
     return fail("CGB MBC1 media assertion: import generation or continuation differed");
   }
   (void)lf_destroy(&restorer);
-  (void)puts("gabbaboy_source_cgb_mbc1_media: identity=gabbaboy-cgb-mbc1-battery-v1 extent=8192 generation=0,1,2,3 import=changed+1 identical=stable ownership=isolated result=pass");
+  (void)puts("gabbaboy_source_cgb_mbc1_media: identity=gb-cgb-mbc1-battery-v1 extent=8192 generation=0,1,2,3 import=changed+1 identical=stable ownership=isolated result=pass");
   return EXIT_SUCCESS;
 }
 
@@ -5400,7 +5400,7 @@ static int verify_cgb_mbc5_media(void) {
     return fail("CGB MBC5 media assertion: import generation or continuation differed");
   }
   (void)lf_destroy(&restorer);
-  (void)puts("gabbaboy_source_cgb_mbc5_media: identity=gabbaboy-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass");
+  (void)puts("gabbaboy_source_cgb_mbc5_media: identity=gb-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass");
   return EXIT_SUCCESS;
 }
 
@@ -5456,7 +5456,7 @@ static int verify_mbc5_media(void) {
     return fail("MBC5 media assertion: changed import was not visible before advance and continued to the next checkpoint");
   }
   (void)lf_destroy(&restorer);
-  (void)puts("gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass");
+  (void)puts("gabbaboy_source_mbc5_media: identity=gb-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed+1 result=pass");
   return EXIT_SUCCESS;
 }
 
@@ -5611,7 +5611,7 @@ static int verify_mbc5_refusals(void) {
     return fail("MBC5 refusal assertion: setup or copy-capacity/sentinel checks failed");
   }
   memset(payload, 0x5A, sizeof(payload));
-  int okay = lf_import_media(target, "gabbaboy-dmg-mbc1-battery-v1",
+  int okay = lf_import_media(target, "gb-dmg-mbc1-battery-v1",
                              payload, sizeof(payload)) == LF_UNSUPPORTED &&
              mbc5_copy_matches(target, UINT8_C(0xFF), 0U, NULL) &&
              lf_import_media(target, LF_GABBABOY_MBC5_MEDIA_ID, payload,
@@ -6904,7 +6904,7 @@ static int run_wrong_battery_oracle(const char *kind) {
   } else if (strcmp(kind, "progress") == 0) {
     mismatch = !lf_gabbaboy_battery_matches(media, sizeof(media), 0x00U);
   } else if (strcmp(kind, "identity") == 0) {
-    mismatch = strcmp(info.identity, "gabbaboy-dmg-mbc1-battery-v2") != 0;
+    mismatch = strcmp(info.identity, "gb-dmg-mbc1-battery-v2") != 0;
   } else {
     (void)lf_destroy(&instance);
     return fail("unknown deliberate battery oracle mutation");
@@ -6941,7 +6941,7 @@ static int run_wrong_mbc5_save_oracle(const char *kind) {
         media, sizeof(media), UINT8_C(0));
   } else if (strcmp(kind, "identity") == 0) {
     mismatch = strcmp(info.identity,
-                      "gabbaboy-dmg-mbc5-battery-v2") != 0;
+                      "gb-dmg-mbc5-battery-v2") != 0;
   } else {
     (void)lf_destroy(&instance);
     return fail("unknown deliberate MBC5 save oracle mutation");

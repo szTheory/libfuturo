@@ -351,7 +351,7 @@ def route_record(root: pathlib.Path, evidence: pathlib.Path, name: str) -> dict:
         require(battery_marker in source_log and battery_marker in installed_log,
                 "DMG exact battery extent/checkpoint evidence is missing from a source or relocated run")
         media = {"copy": "supported", "import": "supported",
-                 "identity": "gabbaboy-dmg-mbc1-battery-v1",
+                 "identity": "gb-dmg-mbc1-battery-v1",
                  "fixture_bytes": 32768, "battery_extent_bytes": 8192,
                  "scope": "the selected generated cartridge only"}
 

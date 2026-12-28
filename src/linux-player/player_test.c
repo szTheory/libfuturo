@@ -117,7 +117,7 @@ static void expect_battery(const Player *player, uint8_t progress)
     lf_media_info info = {.struct_size = sizeof(info)};
     require(lf_copy_media(player->session.instance, data, sizeof(data), &info) == LF_OK &&
             info.extent_bytes == sizeof(data) && info.identity &&
-            strcmp(info.identity, "gabbaboy-dmg-mbc1-battery-v1") == 0,
+            strcmp(info.identity, "gb-dmg-mbc1-battery-v1") == 0,
             "could not copy the generated fixture's battery RAM");
     require(data[0] == progress, "unexpected battery progress byte");
     for (size_t offset = 1; offset < sizeof(data); ++offset)

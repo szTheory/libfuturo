@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #define LF_GABBABOY_CGB_MBC1_MEDIA_EXTENT 8192U
-#define LF_GABBABOY_CGB_MBC1_MEDIA_ID "gabbaboy-cgb-mbc1-battery-v1"
+#define LF_GABBABOY_CGB_MBC1_MEDIA_ID "gb-cgb-mbc1-battery-v1"
 
 /* The generated guest initializes erased battery RAM to zero, then increments
  * byte zero once per VBlank. Every other byte remains erased. */

@@ -14,7 +14,7 @@
 
 const NSUInteger LFHostBatterySaveDMGExtent = 8192U;
 NSString *const LFHostBatterySaveMediaIdentity =
-    @"gabbaboy-dmg-mbc1-battery-v1";
+    @"gb-dmg-mbc1-battery-v1";
 
 NSString *const LFHostBatterySaveErrorDomain =
     @"org.libfuturo.player.battery-save";

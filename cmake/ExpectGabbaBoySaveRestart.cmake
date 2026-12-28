@@ -24,7 +24,7 @@ if(GABBABOY_SAVE_TEST_PROFILE STREQUAL "cgb-mbc1")
   set(save_failed_writer_command --cgb-mbc1-save-failed-writer)
   set(save_refusals_command --cgb-mbc1-save-envelope-refusals)
   set(save_writer_marker
-    "gabbaboy_source_cgb_mbc1_save_writer: media=gabbaboy-cgb-mbc1-battery-v1 generation=2 payload=exact idempotent=byte-identical")
+    "gabbaboy_source_cgb_mbc1_save_writer: media=gb-cgb-mbc1-battery-v1 generation=2 payload=exact idempotent=byte-identical")
   set(save_restorer_marker
     "gabbaboy_source_cgb_mbc1_save_restorer: imported=1 continuation=2 import-before-advance=pass retained-record=byte-identical")
   set(save_refusals_marker
@@ -39,7 +39,7 @@ elseif(GABBABOY_SAVE_TEST_PROFILE STREQUAL "cgb-mbc5")
   set(save_failed_writer_command --cgb-mbc5-save-failed-writer)
   set(save_refusals_command --cgb-mbc5-save-envelope-refusals)
   set(save_writer_marker
-    "gabbaboy_source_cgb_mbc5_save_writer: media=gabbaboy-cgb-mbc5-battery-v1 generation=2 payload=exact idempotent=byte-identical result=pass")
+    "gabbaboy_source_cgb_mbc5_save_writer: media=gb-cgb-mbc5-battery-v1 generation=2 payload=exact idempotent=byte-identical result=pass")
   set(save_restorer_marker
     "gabbaboy_source_cgb_mbc5_save_restorer: imported=1 continuation=2 import-before-advance=pass result=pass")
   set(save_refusals_marker
@@ -54,7 +54,7 @@ elseif(GABBABOY_SAVE_TEST_PROFILE STREQUAL "mbc5")
   set(save_failed_writer_command --mbc5-save-failed-writer)
   set(save_refusals_command --mbc5-save-envelope-refusals)
   set(save_writer_marker
-    "gabbaboy_source_mbc5_save_writer: media=gabbaboy-dmg-mbc5-battery-v1 generation=2 payload=exact idempotent=byte-identical result=pass")
+    "gabbaboy_source_mbc5_save_writer: media=gb-dmg-mbc5-battery-v1 generation=2 payload=exact idempotent=byte-identical result=pass")
   set(save_restorer_marker
     "gabbaboy_source_mbc5_save_restorer: imported=1 continuation=2 import-before-advance=pass result=pass")
   set(save_refusals_marker

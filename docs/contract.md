@@ -184,7 +184,7 @@ digest, effective-configuration, identity, and exact-extent validation, and a
 game with no SaveKey device returns `LF_UNSUPPORTED`.
 
 For the selected GabbaBoy DMG MBC1 type `$03` cartridge, `lf_copy_media`
-returns the complete 8,192-byte `gabbaboy-dmg-mbc1-battery-v1` span as an
+returns the complete 8,192-byte `gb-dmg-mbc1-battery-v1` span as an
 independent caller-owned copy. The profile advertises in-memory media copy,
 while its profile-level extent is zero because the loaded cartridge selects
 the span; a ROM-only load still refuses media operations. The host validates

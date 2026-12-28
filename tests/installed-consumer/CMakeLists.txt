@@ -820,7 +820,7 @@ if(EXPECTED_GABBABOY_ENABLED)
     COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --mbc5-media)
   set_tests_properties(gabbaboy_installed_mbc5_media PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_mbc5_media: identity=gabbaboy-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed\\+1 result=pass"
+      "gabbaboy_source_mbc5_media: identity=gb-dmg-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed\\+1 result=pass"
     TIMEOUT 30)
   add_test(NAME gabbaboy_installed_mbc5_refusals
     COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --mbc5-refusals)
@@ -910,7 +910,7 @@ if(EXPECTED_GABBABOY_ENABLED)
     COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-mbc5-media)
   set_tests_properties(gabbaboy_installed_cgb_mbc5_media PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_cgb_mbc5_media: identity=gabbaboy-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed\\+1 result=pass"
+      "gabbaboy_source_cgb_mbc5_media: identity=gb-cgb-mbc5-battery-v1 extent=8192 generation=0,1,2 import=changed\\+1 result=pass"
     TIMEOUT 30)
   add_test(NAME gabbaboy_installed_cgb_mbc5_admission
     COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-mbc5-admission)
@@ -975,7 +975,7 @@ if(EXPECTED_GABBABOY_ENABLED)
     COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-mbc1-media)
   set_tests_properties(gabbaboy_installed_cgb_mbc1_media PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "gabbaboy_source_cgb_mbc1_media: identity=gabbaboy-cgb-mbc1-battery-v1 extent=8192 generation=0,1,2,3 import=changed\\+1 identical=stable ownership=isolated result=pass"
+      "gabbaboy_source_cgb_mbc1_media: identity=gb-cgb-mbc1-battery-v1 extent=8192 generation=0,1,2,3 import=changed\\+1 identical=stable ownership=isolated result=pass"
     TIMEOUT 45)
   add_test(NAME gabbaboy_installed_cgb_mbc1_admission
     COMMAND "$<TARGET_FILE:gabbaboy_installed_consumer>" --cgb-mbc1-admission)

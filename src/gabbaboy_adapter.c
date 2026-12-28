@@ -97,13 +97,13 @@ static const char k_dmg_profile_id[] = "gb-dmg-v1";
 static const char k_dmg_configuration_id[] = "gb-dmg-default";
 static const char k_cgb_profile_id[] = "gb-cgb-v1";
 static const char k_cgb_configuration_id[] = "gb-cgb-default";
-static const char k_dmg_battery_identity[] = "gabbaboy-dmg-mbc1-battery-v1";
+static const char k_dmg_battery_identity[] = "gb-dmg-mbc1-battery-v1";
 static const char k_dmg_mbc5_battery_identity[] =
-    "gabbaboy-dmg-mbc5-battery-v1";
+    "gb-dmg-mbc5-battery-v1";
 static const char k_cgb_mbc1_battery_identity[] =
-    "gabbaboy-cgb-mbc1-battery-v1";
+    "gb-cgb-mbc1-battery-v1";
 static const char k_cgb_mbc5_battery_identity[] =
-    "gabbaboy-cgb-mbc5-battery-v1";
+    "gb-cgb-mbc5-battery-v1";
 static const char k_core_id[] = "gabbaboy";
 static const char k_dmg_options_id[] = "gb-dmg-options-none-v1";
 static const char k_cgb_options_id[] = "gb-cgb-options-none-v1";
@@ -582,14 +582,14 @@ lf_status lf_gabbaboy_load(lf_gabbaboy_state *state,
                  : NULL);
 #ifdef LF_WEB_BUILD
   if (candidate_info.cartridge_type == 0x06U) {
-    state->battery_identity = state->cgb_profile ? "gabbaboy-cgb-mbc2-battery-v1"
-                                                 : "gabbaboy-dmg-mbc2-battery-v1";
+    state->battery_identity = state->cgb_profile ? "gb-cgb-mbc2-battery-v1"
+                                                 : "gb-dmg-mbc2-battery-v1";
   } else if (candidate_info.cartridge_type == 0x13U) {
-    state->battery_identity = state->cgb_profile ? "gabbaboy-cgb-mbc3-battery-v1"
-                                                 : "gabbaboy-dmg-mbc3-battery-v1";
+    state->battery_identity = state->cgb_profile ? "gb-cgb-mbc3-battery-v1"
+                                                 : "gb-dmg-mbc3-battery-v1";
   } else if ((candidate_info.flags & GBB_INFO_HAS_RTC) != 0U) {
-    state->battery_identity = state->cgb_profile ? "gabbaboy-cgb-mbc3-rtc-v1"
-                                                 : "gabbaboy-dmg-mbc3-rtc-v1";
+    state->battery_identity = state->cgb_profile ? "gb-cgb-mbc3-rtc-v1"
+                                                 : "gb-dmg-mbc3-rtc-v1";
   }
 #endif
   state->content_size_bytes = request->content_size_bytes;
