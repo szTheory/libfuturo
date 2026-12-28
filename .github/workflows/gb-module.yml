@@ -1,0 +1,75 @@
+name: Game Boy module
+
+# The player release carries a fourth core, built from GabbaBoy's public tag.
+# This proves a clean hosted runner can build it and that it behaves as the
+# player expects, with project-authored cartridges. No firmware or games.
+
+on:
+  pull_request:
+    paths:
+      - "examples/browser-player/**"
+      - "include/**"
+      - "src/gabbaboy_adapter.c"
+      - "src/libfuturo_internal.h"
+      - "src/sha256.*"
+      - "src/synthetic.c"
+      - "scripts/build-web-gabbaboy.sh"
+      - "scripts/check-gb-module.mjs"
+      - "scripts/lib/gb-fixtures.mjs"
+      - "scripts/fp"
+      - "scripts/fp-run.mjs"
+      - "tests/web-module/gb.test.mjs"
+      - "tests/web-module/fake-dom.mjs"
+      - "tests/web-module/fake-glue/**"
+      - "tests/web-module/fixtures.mjs"
+      - ".github/workflows/gb-module.yml"
+  push:
+    branches: [main]
+    paths:
+      - "examples/browser-player/**"
+      - "include/**"
+      - "src/gabbaboy_adapter.c"
+      - "src/libfuturo_internal.h"
+      - "src/sha256.*"
+      - "src/synthetic.c"
+      - "scripts/build-web-gabbaboy.sh"
+      - "scripts/check-gb-module.mjs"
+      - "scripts/lib/gb-fixtures.mjs"
+      - "scripts/fp"
+      - "scripts/fp-run.mjs"
+      - "tests/web-module/gb.test.mjs"
+      - "tests/web-module/fake-dom.mjs"
+      - "tests/web-module/fake-glue/**"
+      - "tests/web-module/fixtures.mjs"
+      - ".github/workflows/gb-module.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gb-module:
+    name: Build and check the Game Boy module
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Set up Node.js
+        uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6 # v4.0.4
+        with:
+          node-version: 22.12.0
+      - name: Build the module from the public GabbaBoy tag
+        run: bash scripts/build-web-gabbaboy.sh build/gabbaboy-web
+      - name: Check the built module headlessly
+        run: node scripts/check-gb-module.mjs build/gabbaboy-web
+      - name: Check saves and refusals in the player
+        env:
+          LF_GB_MODULE: build/gabbaboy-web
+        run: node --test --test-timeout=120000 --test-force-exit tests/web-module/gb.test.mjs
