@@ -9,6 +9,11 @@ import { fileURLToPath } from "node:url";
 const ASSETS = new Map([
   ["/", ["index.html", "text/html; charset=utf-8"]],
   ["/index.html", ["index.html", "text/html; charset=utf-8"]],
+  // Hosted mode is selected by this exact query; no other query is served.
+  ["/hosted.html", ["hosted.html", "text/html; charset=utf-8"]],
+  ["/hosted.html?hosted=1", ["hosted.html", "text/html; charset=utf-8"]],
+  ["/hosted.mjs", ["hosted.mjs", "text/javascript; charset=utf-8"]],
+  ["/hosted.css", ["hosted.css", "text/css; charset=utf-8"]],
   ["/boot.mjs", ["boot.mjs", "text/javascript; charset=utf-8"]],
   ["/page.mjs", ["page.mjs", "text/javascript; charset=utf-8"]],
   ["/recents.mjs", ["recents.mjs", "text/javascript; charset=utf-8"]],
@@ -230,7 +235,8 @@ export async function createStaticServer({ root, port = 0, headers = true } = {}
       sendText(response, 405, "Method not allowed\n", { Allow: "GET, HEAD" }, security);
       return;
     }
-    const raw = request.url ?? "";
+    // Hosted mode is selected by this exact query; no other query is served.
+    const raw = request.url === "/hosted.html?hosted=1" ? "/hosted.html" : request.url ?? "";
     // Reject encoded separators and null bytes before decoding, then reject
     // dot segments, backslashes and a query string.
     if (!raw.startsWith("/") || raw.includes("?") || raw.includes("\\") ||

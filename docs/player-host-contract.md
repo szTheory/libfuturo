@@ -197,12 +197,58 @@ filesystem path, user name, device or team id.
 ## Two modes
 
 - **Full app** (today): launcher, folders, recents, file picker, in-game menu.
-- **Hosted mode** (new): no launcher, recents, folders, picker or favourites.
-  The host supplies the game, owns identity, custody and navigation, and
-  derives Continue and most-played from the session events. The page keeps the
-  picture, the in-game menu, save and state handling, and the input mapping.
+- **Hosted mode** (NES only so far): no launcher, recents, folders, picker or
+  favourites. The host supplies the game, owns identity, custody and
+  navigation. See [what ships today](#hosted-mode-today-contract-version-2).
 
-The mode is a boot option, not a build: one payload serves both.
+The mode is a boot choice, not a build: one payload serves both.
+
+## Hosted mode today (contract version 2)
+
+This section is **today**, from browser player 0.9.0. It is NES only: every
+other system is refused at preflight. It has no save states and draws no menu
+of its own.
+
+The release folder carries `hosted.html`, `hosted.css` and `hosted.mjs`, all
+listed in `manifest.json` with their SHA-256. Serve the folder from a secure
+context (HTTPS, loopback or a secure custom scheme) and open
+`hosted.html?hosted=1`. Listen for `lf:event` before navigating. The page
+announces `ready` with `contractVersion`, `moduleVersion` and `capabilities`
+(`systems`, `menuModes`, `persistentSaveTransfer`, `maxBytes` of 16 MiB and the
+command list). Treat a missing `ready` or another version as a failure.
+
+A command is an `lf:command` event whose `detail` is
+`{ contractVersion: 2, id, command, args: { sessionId, … }, idempotencyKey? }`.
+Each gets one `lf:event` of type `reply` with the same `id`, the `sessionId`, a
+`sequence` that rises by one per session, `ok`, and on failure a `code`. A
+session starts with `preflight` under a new `sessionId`; an ID is never reused
+in the same document.
+
+| Command | Arguments, and what a success returns |
+| --- | --- |
+| `preflight` | `bytes` (`Uint8Array`) → `identity` (`contentSha256`, `size`, `system`) and `persistentMedia`. Nothing runs. |
+| `load` | `identity` → `state: "paused"` |
+| `set-menu-mode` | `mode: "host"`, while paused and before the first `resume` |
+| `resume`, `pause` | `state` |
+| `status`, `identity` | `state`, or `identity` |
+| `export-save` | while paused → `identity`, `bytes`, `saveSha256` |
+| `import-save` | `identity`, `bytes`, `saveSha256`, before the first `resume` |
+| `flush-save` | while paused, with `idempotencyKey` → `result`: `confirmed` or `unchanged` |
+| `end` | → `state: "ended"`; refused with `unflushed-save` while the game save is not acknowledged |
+
+Only an 8 KiB battery save is accepted; other layouts are refused with
+`unsupported-media`. For a changed save, `flush-save` first emits
+`save-proposal` (`id`, `idempotencyKey`, `identity`, `bytes`, `saveSha256`).
+The host stores it and answers with an `lf:save-ack` event whose `detail` is
+`{ contractVersion: 2, id, sessionId, idempotencyKey, saveSha256, ok }`. With no
+answer in 30 seconds the reply is `ok: false`, `code: "ack-timeout"`.
+
+`Escape` and the controller's Home button pause the game and emit
+`menu-intent` (`source: "keyboard"` or `"controller"`); the host draws the menu
+and sends `resume` or `end`.
+
+[`scripts/check-hosted-page.mjs`](../scripts/check-hosted-page.mjs) plays the
+host against a built release folder in headless Chrome.
 
 ## Custody
 

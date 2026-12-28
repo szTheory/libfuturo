@@ -12,13 +12,17 @@ import { fileURLToPath } from "node:url";
 export const FORMAT = "libfuturo-web-release-v1";
 export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
-// Every shipped file and its role. boot.mjs reads the manifest to learn each
-// name, so a clean copy may rename everything except the files whose names the
-// entry HTML references directly: index.html, boot.mjs and the two ink-only
-// logos. manifest.json itself is never listed.
+// Every shipped file and its role. boot.mjs and hosted.mjs read the manifest to
+// learn each name, so a clean copy may rename everything except the files whose
+// names an HTML page references directly: the two pages, their scripts and
+// hosted.css, and the two ink-only logos. manifest.json itself is never listed.
 const ASSETS = [
   ["index.html", "entry"],
   ["boot.mjs", "entry"],
+  // Hosted mode: the page a host application drives, as hosted.html?hosted=1.
+  ["hosted.html", "entry"],
+  ["hosted.mjs", "hosted"],
+  ["hosted.css", "entry"],
   ["futuroplayer-logo-one-color-white.svg", "entry"],
   ["futuroplayer-symbol-one-color-white.svg", "entry"],
   ["page.mjs", "page"],
@@ -159,6 +163,9 @@ export function writeManifest(directory, manifest) {
   return manifest;
 }
 
+// Roles whose files an HTML page names directly, so a digested copy keeps them.
+const FIXED_NAME_ROLES = new Set(["entry", "hosted"]);
+
 function digestedName(file) {
   const dot = file.name.lastIndexOf(".");
   const stem = dot > 0 ? file.name.slice(0, dot) : file.name;
@@ -167,15 +174,15 @@ function digestedName(file) {
 }
 
 /**
- * Copy a release folder into `destination`, renaming every non-entry file by
- * its digest and rewriting the manifest. The content is untouched, so every
+ * Copy a release folder into `destination`, renaming every file no page names
+ * directly by its digest and rewriting the manifest. The content is untouched, so every
  * digest still matches; only the names change.
  */
 export function copyDigested(source, destination) {
   const manifest = JSON.parse(readFileSync(join(source, "manifest.json"), "utf8"));
   mkdirSync(destination, { recursive: true });
   const renamed = manifest.files.map(file => {
-    const name = file.role === "entry" ? file.name : digestedName(file);
+    const name = FIXED_NAME_ROLES.has(file.role) ? file.name : digestedName(file);
     copyFileSync(join(source, file.name), join(destination, name));
     return { ...file, name };
   });

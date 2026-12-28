@@ -19,12 +19,9 @@ function add(name, role, data) {
   writeFileSync(join(output, name), data, { flag: "wx" });
   files.push({ name, role, bytes: data.length, sha256: digest(data) });
 }
-add("index.html", "entry", Buffer.from(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>FuturoPlayer</title>
-<link rel="stylesheet" href="hosted.css"><script type="module" src="hosted.mjs"></script>
-</head><body><canvas tabindex="0" aria-label="Game screen" hidden></canvas></body></html>
-`));
-add("hosted.css", "css", Buffer.from("body { margin: 0; height: 100vh; background: black; overflow: hidden; }\n"));
+// The fixture opens the release's hosted page under the name index.html.
+add("index.html", "entry", readFileSync(new URL("hosted.html", source)));
+add("hosted.css", "css", readFileSync(new URL("hosted.css", source)));
 for (const [name, role] of [
   ["hosted.mjs", "hosted"], ["libfuturo-player.mjs", "player"], ["saves.mjs", "saves"],
   ["core-protocol.mjs", "core-protocol"], ["pacing.mjs", "pacing"], ["core-worker.mjs", "worker"],

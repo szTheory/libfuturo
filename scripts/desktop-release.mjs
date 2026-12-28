@@ -11,12 +11,12 @@
 // against each artifact's own receipt.
 
 /** The published version and tag. The namespace must stay desktop-v*. */
-export const VERSION = "0.3.0";
+export const VERSION = "0.4.0";
 export const TAG = `desktop-v${VERSION}`;
 export const RELEASE_TITLE = `FuturoPlayer ${VERSION}`;
 
 /** The browser release that must stay Latest after the desktop pre-release. */
-export const LATEST_BROWSER_TAG = "v0.8.0";
+export const LATEST_BROWSER_TAG = "v0.9.0";
 
 /** The repository the release belongs to. */
 export const REPOSITORY = "szTheory/libfuturo";
@@ -139,10 +139,9 @@ export function renderNotes({ version, digests, runId, headSha }) {
 
 FuturoPlayer bundles browser player ${LATEST_BROWSER_TAG} in Electron.
 
-- Neo Geo Pocket Color games play with your own 65,536-byte Color BIOS. The app asks for it once and keeps a private copy on this computer; File > Choose Neo Geo Pocket Color BIOS replaces it. Games keep their saves, and a new game starts from your console settings. This system has no save states or rewind. No BIOS and no games are included.
-- Fast-forward while you play, and rewind on systems with save states.
-- Recent games can show a short gameplay preview recorded on this computer. Settings can turn it off or clear it.
-- The interface is available in English, French and German.
+- Game Boy and Game Boy Color games play, from .gb and .gbc files. Cartridges with up to 32 KiB of battery RAM keep their saves; cartridges without a battery have save states and rewind. MBC6, MBC7 and rumble cartridges are refused. No boot ROM and no games are included.
+- Copy error adds the app version, core build, operating system and architecture, so a report says what refused the file.
+- Home is now the last item in the pause menu, and About shows one version number.
 
 The packaged player uses the browser Gamepad API. The experimental macOS
 controller reader used in development is separate. Home, Capture, battery
