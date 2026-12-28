@@ -206,6 +206,28 @@ function unsupportedReason(bytes, system, status) {
   return "this cartridge type is not supported";
 }
 
+// The core behind each system id and file extension. Lower-cased, a name is the
+// core's id in the release manifest.
+const CORE_NAMES = {
+  a78: "Muhtari", bin: "Muhtari", nes: "Nesturbator",
+  gb: "GabbaBoy", gbc: "GabbaBoy", sms: "Cogmaster", gg: "Cogmaster",
+  md: "Genewhip", gen: "Genewhip",
+  ngpc: "GeoSatchel", ngc: "GeoSatchel", ngp: "GeoSatchel",
+  neogeo: "GlueyNeo", gnmv: "GlueyNeo",
+};
+
+// The text "Copy error" puts on the clipboard. The last line identifies the
+// installation: host parts come from the desktop shell and the core build from
+// the release manifest. A part that is not known is left out.
+export function refusalReport({ text, details = [], code, detail, system, cores, host }) {
+  const name = Object.hasOwn(CORE_NAMES, system) ? CORE_NAMES[system] : null;
+  const build = name && cores?.find(core => core?.core === name.toLowerCase())?.buildId;
+  const diagnostic = [host?.app, build && `${name} ${build}`, host?.os].filter(Boolean).join(" · ");
+  // An "unsupported" sentence already gives its reason, in the player's language.
+  return [text, ...details, code, code === "unsupported" ? null : detail, diagnostic]
+    .filter(Boolean).join("\n");
+}
+
 // Core input bits for the held keys (KeyboardEvent.code values).
 export function keyboardBits(codes, system) {
   const { bits, keys } = SYSTEMS[system];
