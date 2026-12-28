@@ -908,36 +908,3 @@ lf_status lf_cogmaster_import_media(lf_cogmaster_state *state,
   return map_cogmaster_status(
       cogmaster_import_battery(state->core, source, extent_bytes));
 }
-
-#ifdef LF_WEB_BUILD
-lf_status lf_cogmaster_snapshot_size(lf_cogmaster_state *state, size_t *size) {
-  if (!state || !size || !state->loaded) return LF_INVALID_ARGUMENT;
-  if (state->battery_media_available) return LF_UNSUPPORTED;
-  *size = state->rollback_size_bytes;
-  return LF_OK;
-}
-
-lf_status lf_cogmaster_capture_snapshot(lf_cogmaster_state *state,
-                                        uint8_t *data, size_t capacity) {
-  size_t size = 0;
-  lf_status status = lf_cogmaster_snapshot_size(state, &size);
-  if (status != LF_OK) return status;
-  if (!data) return LF_INVALID_ARGUMENT;
-  if (capacity < size) return LF_BUFFER_TOO_SMALL;
-  return map_cogmaster_status(cogmaster_state_save(state->core, data, size));
-}
-
-lf_status lf_cogmaster_restore_snapshot(lf_cogmaster_state *state,
-                                        const uint8_t *data, size_t length) {
-  size_t size = 0;
-  lf_status status = lf_cogmaster_snapshot_size(state, &size);
-  if (status != LF_OK) return status;
-  if (!data || size != length) return LF_INVALID_ARGUMENT;
-  status = map_cogmaster_status(cogmaster_state_load(state->core, data, length));
-  if (status != LF_OK) return status;
-  state->delivered_buttons = 0U;
-  state->pending_buttons = 0U;
-  state->positive_advance_started = 1;
-  return LF_OK;
-}
-#endif

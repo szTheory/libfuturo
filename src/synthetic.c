@@ -975,13 +975,7 @@ static lf_status cogmaster_sms_capability(
         return LF_OK;
       }
       return LF_UNSUPPORTED;
-#ifdef LF_WEB_BUILD
     case LF_CAP_SNAPSHOT:
-      *supported = 1U;
-      return LF_OK;
-#else
-    case LF_CAP_SNAPSHOT:
-#endif
     case LF_CAP_HARDWARE_VIDEO:
     case LF_CAP_CONCURRENT_USE:
       return LF_UNSUPPORTED;
@@ -1034,21 +1028,6 @@ static lf_status cogmaster_sms_import_media(lf_instance *instance,
   return lf_cogmaster_import_media(instance->cogmaster, identity, source,
                                    extent_bytes);
 }
-#ifdef LF_WEB_BUILD
-static lf_status cogmaster_snapshot_size(lf_instance *instance, size_t *size) {
-  return lf_cogmaster_snapshot_size(instance->cogmaster, size);
-}
-
-static lf_status cogmaster_capture_snapshot(lf_instance *instance, uint8_t *data,
-                                          size_t capacity) {
-  return lf_cogmaster_capture_snapshot(instance->cogmaster, data, capacity);
-}
-
-static lf_status cogmaster_restore_snapshot(lf_instance *instance, const uint8_t *data,
-                                          size_t length) {
-  return lf_cogmaster_restore_snapshot(instance->cogmaster, data, length);
-}
-#endif
 #endif
 
 /* The profile table. Each row is compiled under the guard its profile id
@@ -1188,11 +1167,6 @@ static const lf_profile_descriptor k_profile_descriptors[] = {
         .advance = cogmaster_sms_advance,
         .copy_media = cogmaster_sms_copy_media,
         .import_media = cogmaster_sms_import_media,
-#ifdef LF_WEB_BUILD
-        .snapshot_size = cogmaster_snapshot_size,
-        .capture_snapshot = cogmaster_capture_snapshot,
-        .restore_snapshot = cogmaster_restore_snapshot,
-#endif
     },
     {
         .profile_id = k_cogmaster_gg_profile_id,
@@ -1206,11 +1180,6 @@ static const lf_profile_descriptor k_profile_descriptors[] = {
         .advance = cogmaster_sms_advance,
         .copy_media = cogmaster_sms_copy_media,
         .import_media = cogmaster_sms_import_media,
-#ifdef LF_WEB_BUILD
-        .snapshot_size = cogmaster_snapshot_size,
-        .capture_snapshot = cogmaster_capture_snapshot,
-        .restore_snapshot = cogmaster_restore_snapshot,
-#endif
     },
 #endif
 #if defined(LF_HAS_GENEWHIP)
