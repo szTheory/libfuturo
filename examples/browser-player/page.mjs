@@ -2726,7 +2726,7 @@ async function restoreStateNow(record, opener) {
   }
   let restored;
   try {
-    restored = await player.restoreState(record.bytes);
+    restored = await rules.restoreAcrossBuilds(player, record.bytes);
   } catch {
     restored = { ok: false, code: "failed" };
   }
@@ -4541,7 +4541,7 @@ async function newestCompatibleState() {
 async function hostRestoreNewest(record = null) {
   record ??= await newestCompatibleState();
   if (!record) return { ok: false, code: "unavailable" };
-  const restored = await player.restoreState(record.bytes).catch(() => ({ ok: false }));
+  const restored = await stateRules.restoreAcrossBuilds(player, record.bytes).catch(() => ({ ok: false }));
   if (!restored?.ok) return { ok: false, code: "refused" };
   clearRewind(snapshotSupport === true);
   hostEvent("state-restored", { slot: record.slot, fingerprint: stateFingerprint() });

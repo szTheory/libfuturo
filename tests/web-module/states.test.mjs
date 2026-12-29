@@ -2,6 +2,7 @@
 // Save-state rules and storage: identity binding, explicit deletion, the
 // bounded count, and a corrupted record refused before any restore.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -12,6 +13,7 @@ import {
   stateKey,
   validateStateRecord,
 } from "../../examples/browser-player/states.mjs";
+import { migrateState } from "../../examples/browser-player/states.mjs";
 import { makeIndexedDb } from "./fake-indexeddb.mjs";
 
 const identity = {
@@ -54,8 +56,10 @@ test("a foreign game, build or profile is refused with its own reason", async ()
     stateCompatibility(created, { ...identity, system: "nes" }).reason,
     "game");
   assert.equal(
-    stateCompatibility(created, { ...identity, buildId: "build-two" }).reason,
+    stateCompatibility({ ...created, system: "gb" }, { ...identity, system: "gb", buildId: "build-two" }).reason,
     "build");
+  // NES and 7800 states from another build are offered; restore decides.
+  assert.equal(stateCompatibility(created, { ...identity, buildId: "build-two" }).ok, true);
   assert.equal(
     stateCompatibility(created, { ...identity, profileId: "muhtari-pal-v2" }).reason,
     "profile");
@@ -163,4 +167,30 @@ test("the quit state never ages out of the five-slot cap", async () => {
 test("an unavailable IndexedDB is a named refusal, not a crash", async () => {
   const store = createIndexedDbStateStore({ indexedDB: undefined });
   await assert.rejects(store.list(identity), error => error.code === "unavailable");
+});
+
+test("only a snapshot of the same game, profile and core is carried over", async () => {
+  for (const [file, core] of [["state-nesturbator-0.1.38.bin", 44], ["state-muhtari-0.9.0.bin", 44]]) {
+    const old = new Uint8Array(readFileSync(new URL(`fixtures/${file}`, import.meta.url)));
+    // The same core built from another commit: only that stamp differs.
+    const current = Uint8Array.from(old);
+    current[115] ^= 1;
+    const carried = await migrateState(old, current);
+    assert.equal(carried?.[115], current[115], file);
+    // Another game, profile or unknown core is left alone.
+    for (const at of [284, 188, core + 20]) {
+      const other = Uint8Array.from(current);
+      other[at] ^= 1;
+      assert.equal(await migrateState(old, other), null, `${file} at ${at}`);
+    }
+    assert.equal(await migrateState(old, current.subarray(1)), null);
+  }
+});
+
+test("a new quit state replaces the one an earlier build wrote", async () => {
+  const store = createIndexedDbStateStore({ indexedDB: makeIndexedDb(), namespace: "libfuturo" });
+  await store.write({ ...await record(), slot: "auto" });
+  const next = { ...identity, buildId: "build-two" };
+  await store.write({ ...await record({ identity: next }), slot: "auto" });
+  assert.deepEqual((await store.list(next)).map(entry => entry.buildId), ["build-two"]);
 });
