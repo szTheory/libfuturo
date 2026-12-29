@@ -15,7 +15,7 @@ const plugins = {
     configurations: ["muhtari-ntsc-play", "muhtari-pal-play", "muhtari-ntsc-play-savekey", "muhtari-pal-play-savekey"]},
   nes: {core: "nesturbator", version: "0.1.55", sourceRevision: "8e5eea24386821d6f9d64197fb11a2be4189f6ed",
     behaviorRevision: 31, profiles: ["nesturbator-ntsc-v1", "nesturbator-pal-v1"], configurations: ["nesturbator-default"]},
-  md: {core: "genewhip", version: "0.9.1", sourceRevision: "079aabf344f2ee8124144ca47478fea3ab577e04",
+  md: {core: "genewhip", version: "0.9.1", sourceRevision: "079aabf344f2ee8124144ca47478fea3ab577e04", buildId: "web-genewhip-0.9.1-v1",
     behaviorRevision: 1, profiles: ["genewhip-ntsc-v1"], configurations: ["genewhip-va3-ntsc-u-linear", "genewhip-va3-ntsc-u-sram8k"]},
   gb: {core: "gabbaboy", version: "0.7.1", sourceRevision: "8125c53e39102f98e68c29974dbc8e8fb6bebae6", buildId: "web-gb-0.7.1-v1",
     behaviorRevision: 4, profiles: ["gb-dmg-v1", "gb-cgb-v1"], configurations: ["gb-dmg-default", "gb-cgb-default"]},

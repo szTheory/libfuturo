@@ -50,6 +50,8 @@ const ASSETS = [
   ["libfuturo-gb.wasm", "gb-wasm"],
   ["libfuturo-sms.mjs", "sms-module"],
   ["libfuturo-sms.wasm", "sms-wasm"],
+  ["libfuturo-md.mjs", "md-module"],
+  ["libfuturo-md.wasm", "md-wasm"],
   // The PC Engine module is DuoSpool's published provider; it imports the last
   // two by name, so they keep their names in a renamed copy.
   ["libfuturo-pce.mjs", "pce-module"],
@@ -86,6 +88,9 @@ const DEFAULT_SMS = join(ROOT, "build/browser-player/cogmaster/core.json");
 
 // The sixth, for TurboGrafx-16 and PC Engine, by scripts/build-web-duospool.sh.
 const DEFAULT_PCE = join(ROOT, "build/browser-player/duospool/core.json");
+
+// The seventh, for Mega Drive / Genesis, by scripts/build-web-genewhip.sh.
+const DEFAULT_MD = join(ROOT, "build/browser-player/genewhip/core.json");
 
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 const digestOf = file => sha256(readFileSync(file));
@@ -129,7 +134,7 @@ function moduleVersionOf(directory) {
  */
 export function buildManifest(directory,
   { configs = DEFAULT_CONFIGS, ngpc = DEFAULT_NGPC, gb = DEFAULT_GB, sms = DEFAULT_SMS,
-    pce = DEFAULT_PCE } = {}) {
+    pce = DEFAULT_PCE, md = DEFAULT_MD } = {}) {
   const files = ASSETS.map(([name, role]) => {
     const file = join(directory, name);
     if (!existsSync(file)) throw new Error(`the release folder is missing ${name}`);
@@ -151,6 +156,9 @@ export function buildManifest(directory,
   if (!existsSync(pce)) throw new Error(`the PC Engine core identity is missing: ${pce}`);
   const duospool = JSON.parse(readFileSync(pce, "utf8"));
   if (duospool.core !== "duospool") throw new Error("the PC Engine core is not DuoSpool");
+  if (!existsSync(md)) throw new Error(`the Mega Drive core identity is missing: ${md}`);
+  const genewhip = JSON.parse(readFileSync(md, "utf8"));
+  if (genewhip.core !== "genewhip") throw new Error("the Mega Drive core is not Genewhip");
   return {
     format: FORMAT,
     moduleVersion: moduleVersionOf(directory),
@@ -163,6 +171,7 @@ export function buildManifest(directory,
       gabbaboy,
       cogmaster,
       duospool,
+      genewhip,
     ],
   };
 }

@@ -9,13 +9,15 @@ libfuturo is an open-source C interface between console emulator cores and the h
   <img src="docs/brand/futuroplayer-logo-on-light.svg" alt="FuturoPlayer" width="320">
 </picture>
 
-FuturoPlayer plays NES, Atari 7800, Game Boy, Game Boy Color, Master System, Game Gear, TurboGrafx-16 / PC Engine and Neo Geo Pocket Color games from files you already own, with battery saves, sound and fullscreen, a launcher with recently played games, controller support, and save states on NES and on Game Boy cartridges without a battery. The interface is available in English, French and German. The player engine also runs as a browser module you host yourself.
+FuturoPlayer plays NES, Atari 7800, Game Boy, Game Boy Color, Master System, Game Gear, Mega Drive / Genesis, TurboGrafx-16 / PC Engine and Neo Geo Pocket Color games from files you already own, with battery saves, sound and fullscreen, a launcher with recently played games, controller support, and save states on NES, and on Game Boy and Mega Drive cartridges without a battery. The interface is available in English, French and German. The player engine also runs as a browser module you host yourself.
 
-It opens `.nes`, `.a78`, headerless `.bin`, `.gb`, `.gbc`, `.sms`, `.gg`, `.pce`, `.ngc` and `.ngp` files; for a `.bin` it asks whether the cartridge is NTSC or PAL. It ships no games, no ROMs and no console firmware.
+It opens `.nes`, `.a78`, headerless `.bin`, `.gb`, `.gbc`, `.sms`, `.gg`, `.md`, `.gen`, `.pce`, `.ngc` and `.ngp` files; for a `.bin` it asks whether the cartridge is NTSC or PAL. It ships no games, no ROMs and no console firmware.
 
 A few Game Boy cartridge types are refused, listed in the [Game Boy guide](docs/gabbaboy-profile.md#in-the-player).
 
 Master System and Game Gear are in browser player 0.10.0; the desktop download below is older and does not include them yet. Many of their cartridges do not keep saves yet. A Master System save is kept only for a cartridge with 32 KiB of save RAM, not the more common 8 KiB. A Game Gear save is kept only for a cartridge that saves to an EEPROM chip, not to battery RAM. Neither system has save states, so when the player says a game doesn’t save your progress, it is gone when you leave the game. Details are in the [Master System and Game Gear guide](docs/cogmaster-profile.md#in-the-player).
+
+Mega Drive / Genesis support covers NTSC cartridges up to 4 MiB as raw `.md` or `.gen` files. European (PAL) cartridges are refused. Battery saves work for the plain 8 KiB, 16-bit SRAM layout; cartridges that declare another save layout are refused, and cartridges with a battery offer no save states. It is an early core: expect some games not to run correctly. It is not yet in a released desktop or browser download.
 
 TurboGrafx-16 and PC Engine support covers HuCard games of 128, 256, 384, 512, 768 or 1024 KiB, as raw `.pce` files without a copier header; there is no CD support. It keeps no saves and no save states, so progress is lost when you leave the game, and one session stops after about four and a half hours. A file named `(Japan)` or `(J)` runs as a PC Engine, any other as a TurboGrafx-16. The module needs WebAssembly memory64: the desktop app has it, as do current Chrome and Firefox; Safari does not. It is not yet in a released desktop or browser download.
 

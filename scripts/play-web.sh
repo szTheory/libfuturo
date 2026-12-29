@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the browser player and its pinned cores (Muhtari, Nesturbator,
 # GeoSatchel, GabbaBoy and Cogmaster, pinned Emscripten), add DuoSpool's
-# published PC Engine provider, serve it on loopback
+# published PC Engine provider and Genewhip, serve it on loopback
 # and open it in Google Chrome.
 #   scripts/play-web.sh [--no-open | --build-only]
 set -euo pipefail
@@ -196,6 +196,11 @@ PCE_DIR="$WORK_DIR/duospool"
 bash "$ROOT_DIR/scripts/build-web-duospool.sh" "$PCE_DIR"
 cp "$PCE_DIR/libfuturo-pce.mjs" "$PCE_DIR/libfuturo-pce.wasm" \
   "$PCE_DIR/candidate.mjs" "$PCE_DIR/facade.mjs" "$WORK_DIR/dist/"
+
+# Seventh core: Mega Drive / Genesis, built from Genewhip's public tag.
+MD_DIR="$WORK_DIR/genewhip"
+bash "$ROOT_DIR/scripts/build-web-genewhip.sh" "$MD_DIR"
+cp "$MD_DIR/libfuturo-md.mjs" "$MD_DIR/libfuturo-md.wasm" "$WORK_DIR/dist/"
 
 trap - EXIT INT TERM
 cleanup
