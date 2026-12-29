@@ -97,6 +97,73 @@ export async function createStateRecord({ identity, bytes, capturedAt } = {}) {
 
 // The synchronous identity verdict a list can show without hashing every row.
 // It names the first mismatch so the page can say what differs.
+const CARRIED_SYSTEMS = ["nes", "a78"];
+// Nesturbator 0.1.38 wrote native format 13. The layout of every board it could
+// run is the same in format 16; only the version number and checksum differ.
+const NES_0_1_38 = "nesturbator-19556cf174d65aee0793b61d188b3ae3e6a25ba3";
+// Offsets in the adapter snapshot headers (src/*_adapter.c).
+const SNAPSHOT_HEADER = {
+  388: { mustMatch: [[0, 32], [36, 4], [188, 128], [356, 8]] }, // Nesturbator
+  416: { mustMatch: [[0, 108], [188, 128], [356, 8], [412, 4]] }, // Muhtari
+};
+
+const u32 = (bytes, at) => new DataView(bytes.buffer, bytes.byteOffset).getUint32(at, true);
+
+function crc32(bytes, skipFrom, skipLength) {
+  let crc = 0xffffffff;
+  for (let index = 0; index < bytes.length; index++) {
+    if (index >= skipFrom && index < skipFrom + skipLength) continue;
+    crc ^= bytes[index];
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+// Restamp a snapshot from an earlier build with the running build's identity,
+// taken from a snapshot of the same game captured now. Null when the two are not
+// the same game, profile and compatible core.
+export async function migrateState(old, current) {
+  if (!(old instanceof Uint8Array) || !(current instanceof Uint8Array)
+      || old.length !== current.length || old.length < 388) return null;
+  const headerBytes = u32(current, 12);
+  const layout = SNAPSHOT_HEADER[headerBytes];
+  if (!layout || u32(old, 12) !== headerBytes) return null;
+  const same = (from, length) =>
+    old.subarray(from, from + length).every((byte, index) => byte === current[from + index]);
+  if (!layout.mustMatch.every(([from, length]) => same(from, length))) return null;
+  const out = Uint8Array.from(old);
+  if (headerBytes === 388) {
+    if (!same(44, 64)) { // another core build
+      const core = new TextDecoder().decode(old.subarray(44, 108)).replace(/\0+$/, "");
+      if (core !== NES_0_1_38 || u32(old, 32) !== 13 || u32(current, 32) !== 16) return null;
+    } else if (!same(32, 4) || !same(40, 4)) return null;
+    out.set(current.subarray(32, 36), 32);
+    out.set(current.subarray(40, 188), 40);
+    // The native state follows: version at 8, checksum at 28.
+    const native = out.subarray(headerBytes);
+    const nativeView = new DataView(out.buffer, headerBytes);
+    nativeView.setUint16(8, u32(current, 32), true);
+    nativeView.setUint32(28, crc32(native, 28, 4), true);
+  } else {
+    out.set(current.subarray(108, 188), 108);
+    out.fill(0, 380, 412);
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", out.slice(0, headerBytes));
+    out.set(new Uint8Array(digest), 380);
+  }
+  return out;
+}
+
+// Restore a stored state, carrying it over from an earlier build if the running
+// core refuses it as it is. A refused restore leaves the game untouched.
+export async function restoreAcrossBuilds(player, bytes) {
+  const direct = await player.restoreState(bytes);
+  if (direct?.ok) return direct;
+  const current = await player.captureState();
+  if (!current?.ok) return direct;
+  const carried = await migrateState(bytes, current.bytes);
+  return carried ? player.restoreState(carried) : direct;
+}
+
 export function stateCompatibility(record, identity) {
   if (!record || typeof record !== "object" || !identity) {
     return { ok: false, reason: "payload" };
@@ -106,11 +173,15 @@ export function stateCompatibility(record, identity) {
       || record.system !== identity.system) {
     return { ok: false, reason: "game" };
   }
-  if (record.buildId !== identity.buildId) {
+  // NES and Atari 7800 states made by another build are offered: the snapshot
+  // names its core, and restoreAcrossBuilds decides from the bytes.
+  const otherProfile = record.profileId !== identity.profileId
+    || record.configurationId !== identity.configurationId;
+  if (record.buildId !== identity.buildId
+      && (otherProfile || !CARRIED_SYSTEMS.includes(record.system))) {
     return { ok: false, reason: "build" };
   }
-  if (record.profileId !== identity.profileId
-      || record.configurationId !== identity.configurationId) {
+  if (otherProfile) {
     return { ok: false, reason: "profile" };
   }
   if (!Number.isInteger(record.extentBytes) || record.extentBytes <= 0
@@ -292,6 +363,12 @@ export function createIndexedDbStateStore({
           .sort(newestFirst);
         const retained = same.filter(entry => entry.slot !== "auto");
         if (record.slot === "auto") {
+          for (const entry of same) {
+            if (entry.slot === "auto" && entry.buildId !== record.buildId
+                && entry.profileId === record.profileId && entry.configurationId === record.configurationId) {
+              await removeKey(objectStore, stateKey(entry, entry.slot));
+            }
+          }
           await requestValue(objectStore.put(record));
           await done;
           return { saved: true, slot: record.slot };

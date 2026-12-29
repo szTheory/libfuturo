@@ -11,6 +11,7 @@ import { pathToFileURL } from "node:url";
 
 import { createPlayer } from "../../examples/browser-player/libfuturo-player.mjs";
 import { createSaveRecord, saveKey, sha256Hex } from "../../examples/browser-player/saves.mjs";
+import { restoreAcrossBuilds } from "../../examples/browser-player/states.mjs";
 import { installPage, settle } from "./fake-dom.mjs";
 import { ROOT, buildFixtures } from "./fixtures.mjs";
 
@@ -114,4 +115,29 @@ test("an MMC1 battery save from Nesturbator 0.1.38 continues", { skip }, async (
   assert.equal(fresh.state, "fresh");
   assert.equal(restored.saved.length, golden.length);
   assert.equal(restored.saved[0], fresh.saved[0] + golden[0]);
+});
+
+// Snapshots the 0.9.0 release captured from the generated cartridges.
+test("save states from the 0.9.0 release load in this build", { skip }, async () => {
+  for (const [rom, state, name] of [
+    ["nesInput", "state-nesturbator-0.1.38.bin", "game.nes"],
+    ["input", "state-muhtari-0.9.0.bin", "game.a78"],
+  ]) {
+    const old = new Uint8Array(readFileSync(join(ROOT, "tests/web-module/fixtures", state)));
+    const { player } = open();
+    try {
+      const content = fixture(rom);
+      await player.load(asFile(name, content));
+      await settle();
+      assert.equal((await player.restoreState(old)).ok, false, `${state}: refused as it is`);
+      assert.equal((await restoreAcrossBuilds(player, old)).ok, true, state);
+      const now = (await player.captureState()).bytes;
+      // Past the headers the machine is the one that was saved.
+      const header = new DataView(old.buffer).getUint32(12, true);
+      const from = header === 388 ? header + 64 : header;
+      assert.deepEqual(now.subarray(from), old.subarray(from), state);
+    } finally {
+      player.destroy();
+    }
+  }
 });

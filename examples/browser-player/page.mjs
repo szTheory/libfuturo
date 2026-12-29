@@ -2726,13 +2726,14 @@ async function restoreStateNow(record, opener) {
   }
   let restored;
   try {
-    restored = await player.restoreState(record.bytes);
+    restored = await rules.restoreAcrossBuilds(player, record.bytes);
   } catch {
     restored = { ok: false, code: "failed" };
   }
   if (identity !== stateIdentity) return;
   if (!restored?.ok) {
-    showStateNote(t("The state could not be restored. You can keep playing."), true);
+    showStateNote(record.buildId !== identity.buildId ? STATE_REFUSAL_COPY.build
+      : t("The state could not be restored. You can keep playing."), true);
     opener?.focus();
     return;
   }
@@ -2747,7 +2748,7 @@ async function deleteStateNow(record) {
   const identity = stateIdentity;
   const position = stateItems.indexOf(record);
   try {
-    await stateStore.delete(stateRules.stateKey(identity, record.slot));
+    await stateStore.delete(stateRules.stateKey(record, record.slot));
   } catch {
     if (identity !== stateIdentity) return;
     showStateNote(t("The state could not be deleted."), true);
@@ -4541,7 +4542,7 @@ async function newestCompatibleState() {
 async function hostRestoreNewest(record = null) {
   record ??= await newestCompatibleState();
   if (!record) return { ok: false, code: "unavailable" };
-  const restored = await player.restoreState(record.bytes).catch(() => ({ ok: false }));
+  const restored = await stateRules.restoreAcrossBuilds(player, record.bytes).catch(() => ({ ok: false }));
   if (!restored?.ok) return { ok: false, code: "refused" };
   clearRewind(snapshotSupport === true);
   hostEvent("state-restored", { slot: record.slot, fingerprint: stateFingerprint() });
