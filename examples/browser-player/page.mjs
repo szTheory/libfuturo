@@ -521,6 +521,8 @@ function hideVolumeSoon(delay = 1000) {
 function setPreviewSound(enabled) {
   previewSound = enabled;
   find("#preview-sound").setAttribute("aria-checked", String(enabled));
+  attractSoundLabel();
+  attractSound(attractItem);
   if (previewVideo) previewVideo.muted = !enabled;
   try { localStorage.setItem("lf:preview-sound", String(enabled)); } catch { /* Session only. */ }
 }
@@ -3261,7 +3263,8 @@ function currentGameItem() {
 }
 
 function updateRailArt(item) {
-  const source = item?.artwork || item?.titleArt;
+  // A game just started from its page has its box before recents knows it.
+  const source = item?.artwork || item?.titleArt || launchArt;
   if (!source) {
     railArt.hidden = true;
     railArt.removeAttribute("src");
@@ -3599,7 +3602,7 @@ function updateGalleryCount() {
 
 function renderGalleryThumbs() {
   const strip = gameOptions.querySelector(".game-thumbs");
-  strip.hidden = galleryMedia.length < 2;
+  strip.hidden = galleryMedia.length < (gameOptions.hasAttribute("data-live") ? 1 : 2);
   const focusedIndex = [...strip.children].indexOf(document.activeElement);
   strip.replaceChildren(...(strip.hidden ? [] : galleryMedia.map((entry, index) => {
     const thumb = document.createElement("button");
@@ -3765,9 +3768,9 @@ const attractShape = ratio => gameOptions.style.setProperty("--preview-ratio", S
 const attractScreen = find("#preview-screen");
 // The running preview fills the window; the same input, or Back, returns.
 const attractFull = on => attractStage.toggleAttribute("data-full", on);
-find("#preview-sound").addEventListener("click", event => {
+find("#attract-sound").addEventListener("click", event => {
   event.stopPropagation();
-  attractToggleSound();
+  setPreviewSound(!previewSound);
 });
 attractStage.addEventListener("click", () => {
   if (!find("#preview-still").hidden) return gameArt.click();
@@ -3778,6 +3781,7 @@ new MutationObserver(() => {
 }).observe(attractScreen, { attributes: true, attributeFilter: ["width", "height"] });
 // Set while Play loads the previewed game behind the still running preview.
 let attractCarry = null;
+let launchArt = null;
 
 function attractClose() {
   attractStop();
@@ -3787,7 +3791,8 @@ function attractClose() {
 // The preview stays on screen, with sound, until the real game is ready.
 function attractPlay() {
   if (attractCarry) return;
-  attractCarry = { source: attractPlayer, loaded: attractLoaded, id: attractId, file: attractFile };
+  const picked = cardMedia.get(optionTarget)?.item;
+  attractCarry = { art: picked?.artwork ?? picked?.titleArt ?? null, source: attractPlayer, loaded: attractLoaded, id: attractId, file: attractFile };
   void openChosenFile(attractFile);
 }
 
@@ -3802,6 +3807,7 @@ function attractStop() {
   delete attractStage.dataset.loading;
   attractFull(false);
   gameOptions.removeAttribute("data-live");
+  updateGalleryCount();
 }
 
 // The preview is quiet whenever nobody can be listening: the window is in the
@@ -3809,15 +3815,12 @@ function attractStop() {
 const ATTRACT_IDLE_MS = 3 * 60 * 1000;
 let attractIdleTimer = 0;
 let attractIdle = false;
-let attractMuted = false;
-try { attractMuted = localStorage.getItem("lf:preview-muted") === "true"; } catch { /* Session only. */ }
-
 function attractSound(item) {
   if (!attractPlayer) return;
   const volume = volumeLevel.valueAsNumber;
   const chosen = gamePreferences(item?.name ?? "").muted === true;
   attractPlayer.setVolume(volume / 100);
-  attractPlayer.setMuted(attractMuted || attractIdle || chosen || volume === 0 ||
+  attractPlayer.setMuted(!previewSound || attractIdle || chosen || volume === 0 ||
     find("#start-muted").getAttribute("aria-checked") === "true");
 }
 
@@ -3844,19 +3847,12 @@ for (const type of ["blur", "focus"]) window.addEventListener(type, () => attrac
 document.addEventListener("visibilitychange", attractAttention);
 for (const type of ["pointerdown", "pointermove", "keydown"]) window.addEventListener(type, attractAwake, { passive: true, capture: true });
 
-function attractToggleSound() {
-  attractMuted = !attractMuted;
-  try { localStorage.setItem("lf:preview-muted", String(attractMuted)); } catch { /* Session only. */ }
-  attractSound(attractItem);
-  attractSoundLabel();
-}
-
+// The speaker on the preview is the same "Preview sound" switch as in Settings.
 function attractSoundLabel() {
-  const button = find("#preview-sound");
-  button.dataset.muted = String(attractMuted);
-  button.setAttribute("aria-label", t(attractMuted ? "Turn preview sound on" : "Turn preview sound off"));
+  const button = find("#attract-sound");
+  button.setAttribute("aria-label", t(previewSound ? "Turn preview sound off" : "Turn preview sound on"));
   button.title = button.getAttribute("aria-label");
-  button.replaceChildren(glyph(attractMuted ? "muted" : "volume") ?? (attractMuted ? "×" : "♪"));
+  button.replaceChildren(glyph(previewSound ? "volume" : "muted") ?? (previewSound ? "♪" : "×"));
 }
 
 async function attractSaveLock(name) {
@@ -3876,6 +3872,7 @@ function attractQueue(item) {
   attractStage.dataset.loading = "";
   attractShape(ATTRACT_RATIOS[item.system] ?? 4 / 3);
   gameOptions.setAttribute("data-live", "");
+  updateGalleryCount();
   attractTimer = setTimeout(async () => {
     const game = await window.lfPreview(item.id).catch(() => null);
     if (run !== attractRun) return;
@@ -4106,6 +4103,11 @@ function navigateGameOptions(action) {
       return;
     }
   }
+  if (gameOptions.hasAttribute("data-spotlight") && (action === "pageUp" || action === "pageDown")) {
+    if (zoomed) return;
+    return showSpotlight(spotlight.index + (action === "pageUp" ? -1 : 1));
+  }
+  if (action === "pageUp" || action === "pageDown") return;
   if (!zoomed && gameOptions.hasAttribute("data-spotlight") && (action === "left" || action === "right")) {
     showSpotlight(spotlight.index + (action === "left" ? -1 : 1));
     return;
@@ -4596,6 +4598,7 @@ function handleHostCommand(event) {
 async function startLoad(file, options) {
   const carry = attractCarry?.file === file ? attractCarry : null;
   if (!carry) attractClose();
+  launchArt = carry?.art ?? null;
   if (quitting || launchState.open) return attractClose();
   if (parked) {
     quitting = true;
@@ -4959,6 +4962,9 @@ try {
     } else if (event.key.startsWith("Arrow")) {
       event.preventDefault();
       navigateGameOptions(event.key.slice(5).toLowerCase());
+    } else if (event.key === "PageUp" || event.key === "PageDown") {
+      event.preventDefault();
+      navigateGameOptions(event.key === "PageUp" ? "pageUp" : "pageDown");
     }
   });
   find(".home-status").addEventListener("focusin", () => describeRecent(null));
@@ -6389,7 +6395,7 @@ try {
     const down = index => Boolean(pad?.buttons?.[index]?.pressed);
     const [x = 0, y = 0] = pad?.axes ?? [];
     const folderList = !find("#folders-view").hidden && !find("#folder-picker").open;
-    const paging = !captureViewer.hidden || folderList || (document.body.dataset.mode === "launcher" && recentsList.classList.contains("all-games"));
+    const paging = !captureViewer.hidden || folderList || gameOptions.hasAttribute("data-spotlight") && gameOptions.open || (document.body.dataset.mode === "launcher" && recentsList.classList.contains("all-games"));
     const quick = actionsFor(pad);
     const actions = {
       home: down(16),
