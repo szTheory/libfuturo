@@ -1032,7 +1032,7 @@ body:not([data-controller-input]) :is(
 }
 .recents-list:not(.all-games) li:nth-child(n+5):not(#recents-more) { display: none; }
 .recents-list:not(.all-games) { display: flex; }
-.recents-list:not(.all-games) li:not(#recents-more) { flex: 0 0 max(182px, calc((100% - 144px) / 4)); }
+.recents-list:not(.all-games) li:not(#recents-more) { flex: 0 1 max(182px, calc((100% - 144px) / 4)); min-width: 120px; }
 #recents-more { flex: 0 0 80px; }
 .recents-list.all-games {
   grid-auto-flow: row;
@@ -3207,7 +3207,8 @@ body[data-controller-input] .game-gallery:focus-within .gallery-step {
 .game-facts[hidden] { display: none; }
 .game-facts li { padding: 3px 10px; border: 1px solid var(--muted); border-radius: 999px; color: var(--muted); font-size: 13px; }
 .game-description { color: var(--ink); max-width: 60ch; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.6; }
-.game-description[data-empty] { color: var(--muted); }
+/* Nothing is said about a game nothing is known about. */
+.game-description[data-empty] { display: none; }
 .game-actions { max-width: 340px; gap: 2px; margin-top: 30px; }
 .game-actions .button { height: 42px; font-size: 15px; }
 .game-actions .button:not(.primary, :focus, :hover, :focus-visible) { background: transparent; }
