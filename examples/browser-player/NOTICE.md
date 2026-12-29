@@ -904,6 +904,20 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE
 SOFTWARE.
 ```
 
+## AweBird and Metis IPL
+
+The WonderSwan and WonderSwan Color module is built from AweBird source
+revision `f21b44715eefa70d473332cb307a0a04d80ff63b`, from
+<https://github.com/szTheory/awebird>. Copyright (c) 2026 The AweBird Authors,
+Apache-2.0; the licence text is in the LICENSE file beside this notice.
+
+The module contains the Metis IPL boot firmware for both console models, built
+from <https://github.com/asiekierka/metis-ipl> revision
+`2eb5a7c1d25d903e529236b463d48c3a4c761d97`. Its author dedicated it to the
+public domain under CC0 1.0
+(<https://creativecommons.org/publicdomain/zero/1.0/>). It is an independent
+replacement: no Bandai firmware and no game ships with the player.
+
 ## Emscripten
 
 The player is built with Emscripten, which offers the MIT licence and the

@@ -129,6 +129,22 @@ const CONSOLES = Object.freeze({
     <circle fill="#3a3d45" cx="91" cy="35" r="4"/>
     <path fill="#22252c" d="M26 50h8v5h-8zm12 0h8v5h-8z"/>
     <path fill="#e0a43a" d="M84 51h10v3H84z"/>`,
+  "system-ws": `
+    <rect x="14" y="16" width="92" height="50" rx="10" fill="#d9d6cd"/>
+    <rect x="40" y="23" width="52" height="34" rx="3" fill="#2b2e35"/>
+    <path fill="#9cab84" d="M45 27h42v26H45z"/>
+    <path fill="#22252c" d="M23 24h6v5h-6zm0 14h6v5h-6zm-6-7h5v5h-5zm12 0h5v5h-5z"/>
+    <path fill="#22252c" d="M23 49h6v4h-6zm0 8h6v4h-6zm-6-4h5v4h-5zm12 0h5v4h-5z"/>
+    <circle fill="#3a3d45" cx="99" cy="40" r="4"/>
+    <circle fill="#3a3d45" cx="96" cy="52" r="4"/>`,
+  "system-wsc": `
+    <rect x="14" y="16" width="92" height="50" rx="10" fill="#8d93b8"/>
+    <rect x="40" y="23" width="52" height="34" rx="3" fill="#2b2e35"/>
+    <path fill="#7fc3c9" d="M45 27h42v26H45z"/>
+    <path fill="#22252c" d="M23 24h6v5h-6zm0 14h6v5h-6zm-6-7h5v5h-5zm12 0h5v5h-5z"/>
+    <path fill="#22252c" d="M23 49h6v4h-6zm0 8h6v4h-6zm-6-4h5v4h-5zm12 0h5v4h-5z"/>
+    <circle fill="#3a3d45" cx="99" cy="40" r="4"/>
+    <circle fill="#3a3d45" cx="96" cy="52" r="4"/>`,
   "system-gg": `
     <rect x="4" y="8" width="112" height="62" rx="16" fill="#171a21"/>
     <rect x="4" y="6" width="112" height="60" rx="16" fill="#464d58"/>

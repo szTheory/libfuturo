@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { iconNames } from "../../examples/browser-player/icons.mjs";
 import { entryGlyphName, systemGlyphName } from "../../examples/browser-player/home.mjs";
 
-const consoles = ["nes", "a78", "gb", "gbc", "sms", "gg", "md", "pce", "ngpc", "neogeo"];
+const consoles = ["nes", "a78", "gb", "gbc", "sms", "gg", "md", "pce", "ws", "wsc", "ngpc", "neogeo"];
 const here = import.meta.dirname;
 const playerDir = path.join(here, "..", "..", "examples", "browser-player");
 const read = file => fs.readFileSync(path.join(playerDir, file), "utf8");

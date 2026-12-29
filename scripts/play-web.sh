@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the browser player and its pinned cores (Muhtari, Nesturbator,
 # GeoSatchel, GabbaBoy and Cogmaster, pinned Emscripten), add DuoSpool's
-# published PC Engine provider and Genewhip, serve it on loopback
+# published PC Engine provider, Genewhip and AweBird, serve it on loopback
 # and open it in Google Chrome.
 #   scripts/play-web.sh [--no-open | --build-only]
 set -euo pipefail
@@ -201,6 +201,11 @@ cp "$PCE_DIR/libfuturo-pce.mjs" "$PCE_DIR/libfuturo-pce.wasm" \
 MD_DIR="$WORK_DIR/genewhip"
 bash "$ROOT_DIR/scripts/build-web-genewhip.sh" "$MD_DIR"
 cp "$MD_DIR/libfuturo-md.mjs" "$MD_DIR/libfuturo-md.wasm" "$WORK_DIR/dist/"
+
+# Eighth core: WonderSwan and Color, AweBird with the CC0 Metis boot firmware.
+WS_DIR="$WORK_DIR/awebird"
+bash "$ROOT_DIR/scripts/build-web-awebird.sh" "$WS_DIR"
+cp "$WS_DIR/libfuturo-ws.mjs" "$WS_DIR/libfuturo-ws.wasm" "$WORK_DIR/dist/"
 
 trap - EXIT INT TERM
 cleanup

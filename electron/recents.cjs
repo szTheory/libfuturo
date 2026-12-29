@@ -18,7 +18,7 @@ const RECENTS_FILE_NAME = "recents.json";
 const RECENTS_LIMIT = 50;
 const RECENTS_VERSION = 1;
 const NAME_MAX = 80;
-const SYSTEMS = new Set(["a78", "nes", "gb", "gbc", "sms", "gg", "md", "pce", "ngpc", "neogeo"]);
+const SYSTEMS = new Set(["a78", "nes", "gb", "gbc", "sms", "gg", "md", "pce", "ws", "wsc", "ngpc", "neogeo"]);
 const OPEN_REASONS = Object.freeze(["missing", "changed"]);
 
 const STATE_CHANNEL = "lf:recents-state";

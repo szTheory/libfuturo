@@ -9,9 +9,9 @@ libfuturo is an open-source C interface between console emulator cores and the h
   <img src="docs/brand/futuroplayer-logo-on-light.svg" alt="FuturoPlayer" width="320">
 </picture>
 
-FuturoPlayer plays NES, Atari 7800, Game Boy, Game Boy Color, Master System, Game Gear, Mega Drive / Genesis, TurboGrafx-16 / PC Engine and Neo Geo Pocket Color games from files you already own, with battery saves, sound and fullscreen, a launcher with recently played games, controller support, and save states on NES, and on Game Boy and Mega Drive cartridges without a battery. The interface is available in English, French and German. The player engine also runs as a browser module you host yourself.
+FuturoPlayer plays NES, Atari 7800, Game Boy, Game Boy Color, Master System, Game Gear, Mega Drive / Genesis, TurboGrafx-16 / PC Engine, WonderSwan / WonderSwan Color and Neo Geo Pocket Color games from files you already own, with battery saves, sound and fullscreen, a launcher with recently played games, controller support, and save states on NES, and on Game Boy and Mega Drive cartridges without a battery. The interface is available in English, French and German. The player engine also runs as a browser module you host yourself.
 
-It opens `.nes`, `.a78`, headerless `.bin`, `.gb`, `.gbc`, `.sms`, `.gg`, `.md`, `.gen`, `.pce`, `.ngc` and `.ngp` files; for a `.bin` it asks whether the cartridge is NTSC or PAL. It ships no games, no ROMs and no console firmware.
+It opens `.nes`, `.a78`, headerless `.bin`, `.gb`, `.gbc`, `.sms`, `.gg`, `.md`, `.gen`, `.pce`, `.ws`, `.wsc`, `.ngc` and `.ngp` files; for a `.bin` it asks whether the cartridge is NTSC or PAL. It ships no games, no ROMs and no console firmware.
 
 A few Game Boy cartridge types are refused, listed in the [Game Boy guide](docs/gabbaboy-profile.md#in-the-player).
 
@@ -20,6 +20,8 @@ Master System and Game Gear are in browser player 0.10.0; the desktop download b
 Mega Drive / Genesis support covers NTSC cartridges up to 4 MiB as raw `.md` or `.gen` files. European (PAL) cartridges are refused. Battery saves work for the plain 8 KiB, 16-bit SRAM layout; cartridges that declare another save layout are refused, and cartridges with a battery offer no save states. It is an early core: expect some games not to run correctly. It is not yet in a released desktop or browser download.
 
 TurboGrafx-16 and PC Engine support covers HuCard games of 128, 256, 384, 512, 768 or 1024 KiB, as raw `.pce` files without a copier header; there is no CD support. It keeps no saves and no save states, so progress is lost when you leave the game, and one session stops after about four and a half hours. A file named `(Japan)` or `(J)` runs as a PC Engine, any other as a TurboGrafx-16. The module needs WebAssembly memory64: the desktop app has it, as do current Chrome and Firefox; Safari does not. It is not yet in a released desktop or browser download.
+
+WonderSwan and WonderSwan Color support covers cartridges up to 16 MiB with no save memory or 8 or 32 KiB of battery SRAM; cartridges that save to EEPROM, which includes many retail games, are refused. There are no save states, and games played with the console held upright are shown sideways. The arrows and d-pad are the X pad; W, A, S, D and the right stick are the Y pad. No Bandai firmware is needed: the module carries the CC0 [Metis IPL](https://github.com/asiekierka/metis-ipl) replacement. It is an early core, and it is not yet in a released desktop or browser download.
 
 Neo Geo Pocket Color needs your own Color BIOS, a file of 65,536 bytes. The desktop app asks for it the first time and keeps a private copy on your computer; File > Choose Neo Geo Pocket Color BIOS replaces it. The browser module cannot read one, so these games need the desktop app. A game's save belongs to the BIOS it was made with. On this system Enter is the Option button, and there are no save states or rewind.
 
@@ -83,4 +85,4 @@ The canonical gate is [`./scripts/check.sh`](scripts/check.sh); prerequisites an
 
 libfuturo is Apache-2.0; see [LICENSE](LICENSE).
 
-Cogmaster, Genewhip, GabbaBoy, Muhtari and Nesturbator are MIT licensed. DuoSpool, twentysixhundo and ColecoLoco are Apache-2.0, and ColecoLoco's Z80 is also zlib. Several cores carry their own third-party notices. The [`notices/`](notices) directory holds the Cogmaster and Genewhip texts only. The others stay in their upstream sources, and the Atari 2600 and ColecoVision notices install with the SDK. No BIOS or commercial ROMs are included. Console names are descriptive; there is no affiliation with or endorsement by their owners.
+Cogmaster, Genewhip, GabbaBoy, Muhtari and Nesturbator are MIT licensed. AweBird, DuoSpool, twentysixhundo and ColecoLoco are Apache-2.0, and ColecoLoco's Z80 is also zlib. Several cores carry their own third-party notices. The [`notices/`](notices) directory holds the Cogmaster and Genewhip texts only. The others stay in their upstream sources, and the Atari 2600 and ColecoVision notices install with the SDK. No BIOS or commercial ROMs are included. Console names are descriptive; there is no affiliation with or endorsement by their owners.

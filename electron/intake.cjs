@@ -18,11 +18,11 @@ const fsp = require("node:fs/promises");
 const path = require("node:path");
 
 const MAX_BYTES = 64 * 1024 * 1024;
-const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen", ".pce", ".ngc", ".ngp", ".gnmv"]);
+const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen", ".pce", ".ws", ".wsc", ".ngc", ".ngp", ".gnmv"]);
 // The core each extension needs. A release ships only some cores, and files of
 // the others are not offered as games.
 const EXTENSION_CORE = Object.freeze({ ".nes": "nes", ".a78": "a78", ".bin": "a78",
-  ".gb": "gb", ".gbc": "gb", ".sms": "sms", ".gg": "sms", ".md": "md", ".gen": "md", ".pce": "pce",
+  ".gb": "gb", ".gbc": "gb", ".sms": "sms", ".gg": "sms", ".md": "md", ".gen": "md", ".pce": "pce", ".ws": "ws", ".wsc": "ws",
   ".ngc": "ngpc", ".ngp": "ngpc", ".gnmv": "neogeo" });
 const INTAKE_REASONS = Object.freeze([
   "unsupported",

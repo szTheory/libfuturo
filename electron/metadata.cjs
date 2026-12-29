@@ -6,9 +6,9 @@ const path = require("node:path");
 const { createHash } = require("node:crypto");
 const { gameCopy } = require("./game-copy.cjs");
 
-const SYSTEMS = { nes: "Nintendo - Nintendo Entertainment System", a78: "Atari - 7800", gb: "Nintendo - Game Boy", gbc: "Nintendo - Game Boy Color", sms: "Sega - Master System - Mark III", gg: "Sega - Game Gear", pce: "NEC - PC Engine - TurboGrafx 16", md: "Sega - Mega Drive - Genesis" };
+const SYSTEMS = { nes: "Nintendo - Nintendo Entertainment System", a78: "Atari - 7800", gb: "Nintendo - Game Boy", gbc: "Nintendo - Game Boy Color", sms: "Sega - Master System - Mark III", gg: "Sega - Game Gear", pce: "NEC - PC Engine - TurboGrafx 16", ws: "Bandai - WonderSwan", wsc: "Bandai - WonderSwan Color", md: "Sega - Mega Drive - Genesis" };
 const VIDEO_LIMIT = 24 * 1024 * 1024;
-const SCREEN_SCRAPER_IDS = { nes: 3, a78: 41, gb: 9, gbc: 10, sms: 2, gg: 21, md: 1, pce: 31 };
+const SCREEN_SCRAPER_IDS = { nes: 3, a78: 41, gb: 9, gbc: 10, sms: 2, gg: 21, md: 1, pce: 31, ws: 45, wsc: 46 };
 const WEEK = 7 * 86400000;
 const LIMIT = 5;
 const AGENT = "FuturoPlayer/0.4.0 (https://github.com/szTheory/libfuturo)";

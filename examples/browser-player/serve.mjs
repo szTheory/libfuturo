@@ -42,6 +42,8 @@ const ASSETS = new Map([
   ["/libfuturo-gb.wasm", ["libfuturo-gb.wasm", "application/wasm"]],
   ["/libfuturo-md.mjs", ["libfuturo-md.mjs", "text/javascript; charset=utf-8"]],
   ["/libfuturo-md.wasm", ["libfuturo-md.wasm", "application/wasm"]],
+  ["/libfuturo-ws.mjs", ["libfuturo-ws.mjs", "text/javascript; charset=utf-8"]],
+  ["/libfuturo-ws.wasm", ["libfuturo-ws.wasm", "application/wasm"]],
   ["/libfuturo-pce.mjs", ["libfuturo-pce.mjs", "text/javascript; charset=utf-8"]],
   ["/libfuturo-pce.wasm", ["libfuturo-pce.wasm", "application/wasm"]],
   ["/candidate.mjs", ["candidate.mjs", "text/javascript; charset=utf-8"]],

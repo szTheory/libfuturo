@@ -51,7 +51,7 @@ test("every system and extension finds its core in the manifest", () => {
   const attach = readFileSync(new URL("../../scripts/attach-web-core.sh", import.meta.url), "utf8");
   const ids = new Map([...attach.matchAll(/^  (\w+): \{core: "(\w+)"/gm)].map(m => [m[1], m[2]]));
   const all = [...ids.values()].map(core => ({ core, buildId: `web-${core}` }));
-  const alias = { bin: "a78", gb: "gb", gbc: "gb", gg: "sms", gen: "md", ngc: "ngpc", ngp: "ngpc", gnmv: "neogeo" };
+  const alias = { bin: "a78", gb: "gb", gbc: "gb", gg: "sms", wsc: "ws", gen: "md", ngc: "ngpc", ngp: "ngpc", gnmv: "neogeo" };
   for (const system of new Set([...Object.keys(SYSTEMS), ...Object.keys(alias)])) {
     const core = ids.get(alias[system] ?? system);
     assert.ok(core, system);

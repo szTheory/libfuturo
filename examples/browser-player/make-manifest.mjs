@@ -52,6 +52,8 @@ const ASSETS = [
   ["libfuturo-sms.wasm", "sms-wasm"],
   ["libfuturo-md.mjs", "md-module"],
   ["libfuturo-md.wasm", "md-wasm"],
+  ["libfuturo-ws.mjs", "ws-module"],
+  ["libfuturo-ws.wasm", "ws-wasm"],
   // The PC Engine module is DuoSpool's published provider; it imports the last
   // two by name, so they keep their names in a renamed copy.
   ["libfuturo-pce.mjs", "pce-module"],
@@ -91,6 +93,9 @@ const DEFAULT_PCE = join(ROOT, "build/browser-player/duospool/core.json");
 
 // The seventh, for Mega Drive / Genesis, by scripts/build-web-genewhip.sh.
 const DEFAULT_MD = join(ROOT, "build/browser-player/genewhip/core.json");
+
+// The eighth, for WonderSwan and Color, by scripts/build-web-awebird.sh.
+const DEFAULT_WS = join(ROOT, "build/browser-player/awebird/core.json");
 
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 const digestOf = file => sha256(readFileSync(file));
@@ -134,7 +139,7 @@ function moduleVersionOf(directory) {
  */
 export function buildManifest(directory,
   { configs = DEFAULT_CONFIGS, ngpc = DEFAULT_NGPC, gb = DEFAULT_GB, sms = DEFAULT_SMS,
-    pce = DEFAULT_PCE, md = DEFAULT_MD } = {}) {
+    pce = DEFAULT_PCE, md = DEFAULT_MD, ws = DEFAULT_WS } = {}) {
   const files = ASSETS.map(([name, role]) => {
     const file = join(directory, name);
     if (!existsSync(file)) throw new Error(`the release folder is missing ${name}`);
@@ -159,6 +164,9 @@ export function buildManifest(directory,
   if (!existsSync(md)) throw new Error(`the Mega Drive core identity is missing: ${md}`);
   const genewhip = JSON.parse(readFileSync(md, "utf8"));
   if (genewhip.core !== "genewhip") throw new Error("the Mega Drive core is not Genewhip");
+  if (!existsSync(ws)) throw new Error(`the WonderSwan core identity is missing: ${ws}`);
+  const awebird = JSON.parse(readFileSync(ws, "utf8"));
+  if (awebird.core !== "awebird") throw new Error("the WonderSwan core is not AweBird");
   return {
     format: FORMAT,
     moduleVersion: moduleVersionOf(directory),
@@ -172,6 +180,7 @@ export function buildManifest(directory,
       cogmaster,
       duospool,
       genewhip,
+      awebird,
     ],
   };
 }
