@@ -3712,3 +3712,7 @@ body #game-options .game-actions #game-favorite:is(:focus, :focus-visible) > svg
 #attract-sound > svg { width: 20px; height: 20px; }
 #attract-sound:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #preview-stage[data-loading] #attract-sound, #preview-stage[data-still] #attract-sound { display: none; }
+/* Short windows show whole rows of smaller tiles rather than one cut row. */
+@media (max-height: 700px) {
+  .recents-list.all-games { grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); }
+}
