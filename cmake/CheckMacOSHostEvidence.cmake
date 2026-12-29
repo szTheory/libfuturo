@@ -1018,7 +1018,7 @@ function(macos_host_core_wave_report_proof report artifact_root output_proof out
     return()
   endif()
   file(READ "${_artifact_path_core_wave_ctest_log}" _log)
-  if(NOT _log MATCHES "host_sms_admission: profile=cogmaster-sms-ntsc-v1 .*result=pass" OR
+  if(NOT _log MATCHES "host_sms_admission: profile=sms-ntsc-v1 .*result=pass" OR
      NOT _log MATCHES "host_core_wave_save_store: tuples=sms,gg,genesis exact-extent=pass .*result=pass" OR
      NOT _log MATCHES "host_core_wave_input: session=SMS,GameGear,Genesis .*result=pass" OR
      NOT _log MATCHES "host_core_wave_presentation: session=SMS,GameGear,Genesis .*result=pass" OR
@@ -1183,7 +1183,7 @@ function(macos_host_control_report root output_report)
   set(_core_wave_inventory_tests "")
   set(_core_wave_junit_cases "")
   string(CONCAT _core_wave_log
-    "1: host_sms_admission: profile=cogmaster-sms-ntsc-v1 suffix=case-insensitive rgb24=oracle pcm=mono-48000-oracle bounded=pass wrong-family=refused result=pass\n"
+    "1: host_sms_admission: profile=sms-ntsc-v1 suffix=case-insensitive rgb24=oracle pcm=mono-48000-oracle bounded=pass wrong-family=refused result=pass\n"
     "2: host_core_wave_save_store: tuples=sms,gg,genesis exact-extent=pass crc=bound prior-record=preserved result=pass\n"
     "3: host_core_wave_input: session=SMS,GameGear,Genesis guest-output=oracle rgb24=verified pcm=stereo-mono-48k scaler=native,H32-centered host-pause=independent reset=SMS-one-frame result=pass\n"
     "4: host_core_wave_presentation: session=SMS,GameGear,Genesis guest-output=oracle rgb24=verified pcm=stereo-mono-48k scaler=native,H32-centered host-pause=independent reset=SMS-one-frame result=pass\n"

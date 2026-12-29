@@ -189,11 +189,6 @@ lf_status lf_cogmaster_import_media(lf_cogmaster_state *state,
                                     const char *identity,
                                     const uint8_t *source,
                                     size_t extent_bytes);
-#ifdef LF_WEB_BUILD
-lf_status lf_cogmaster_snapshot_size(lf_cogmaster_state *state, size_t *size);
-lf_status lf_cogmaster_capture_snapshot(lf_cogmaster_state *state, uint8_t *data, size_t capacity);
-lf_status lf_cogmaster_restore_snapshot(lf_cogmaster_state *state, const uint8_t *data, size_t length);
-#endif
 #endif
 
 #if defined(LF_HAS_GENEWHIP)

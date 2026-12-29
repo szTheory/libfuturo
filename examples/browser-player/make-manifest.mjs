@@ -48,6 +48,18 @@ const ASSETS = [
   ["libfuturo-ngpc.wasm", "ngpc-wasm"],
   ["libfuturo-gb.mjs", "gb-module"],
   ["libfuturo-gb.wasm", "gb-wasm"],
+  ["libfuturo-sms.mjs", "sms-module"],
+  ["libfuturo-sms.wasm", "sms-wasm"],
+  ["libfuturo-md.mjs", "md-module"],
+  ["libfuturo-md.wasm", "md-wasm"],
+  ["libfuturo-ws.mjs", "ws-module"],
+  ["libfuturo-ws.wasm", "ws-wasm"],
+  // The PC Engine module is DuoSpool's published provider; it imports the last
+  // two by name, so they keep their names in a renamed copy.
+  ["libfuturo-pce.mjs", "pce-module"],
+  ["libfuturo-pce.wasm", "pce-wasm"],
+  ["candidate.mjs", "pce-candidate"],
+  ["facade.mjs", "pce-facade"],
   ["NOTICE.md", "notice"],
   ["EMSCRIPTEN-AUTHORS.txt", "notice-authors"],
   ["LICENSE", "license"],
@@ -73,6 +85,17 @@ const DEFAULT_CONFIGS = [
 const DEFAULT_NGPC = join(ROOT, "build/browser-player/geosatchel/core.json");
 // The fourth, for Game Boy and Game Boy Color, by scripts/build-web-gabbaboy.sh.
 const DEFAULT_GB = join(ROOT, "build/browser-player/gabbaboy/core.json");
+// The fifth, for Master System and Game Gear, by scripts/build-web-cogmaster.sh.
+const DEFAULT_SMS = join(ROOT, "build/browser-player/cogmaster/core.json");
+
+// The sixth, for TurboGrafx-16 and PC Engine, by scripts/build-web-duospool.sh.
+const DEFAULT_PCE = join(ROOT, "build/browser-player/duospool/core.json");
+
+// The seventh, for Mega Drive / Genesis, by scripts/build-web-genewhip.sh.
+const DEFAULT_MD = join(ROOT, "build/browser-player/genewhip/core.json");
+
+// The eighth, for WonderSwan and Color, by scripts/build-web-awebird.sh.
+const DEFAULT_WS = join(ROOT, "build/browser-player/awebird/core.json");
 
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 const digestOf = file => sha256(readFileSync(file));
@@ -112,10 +135,11 @@ function moduleVersionOf(directory) {
 /**
  * Describe every file the release folder ships. `directory` is the built
  * folder (normally build/browser-player/dist); the core identities come from
- * the two generated package configs and the two core.json records.
+ * the two generated package configs and the three core.json records.
  */
 export function buildManifest(directory,
-  { configs = DEFAULT_CONFIGS, ngpc = DEFAULT_NGPC, gb = DEFAULT_GB } = {}) {
+  { configs = DEFAULT_CONFIGS, ngpc = DEFAULT_NGPC, gb = DEFAULT_GB, sms = DEFAULT_SMS,
+    pce = DEFAULT_PCE, md = DEFAULT_MD, ws = DEFAULT_WS } = {}) {
   const files = ASSETS.map(([name, role]) => {
     const file = join(directory, name);
     if (!existsSync(file)) throw new Error(`the release folder is missing ${name}`);
@@ -131,6 +155,18 @@ export function buildManifest(directory,
   if (!existsSync(gb)) throw new Error(`the Game Boy core identity is missing: ${gb}`);
   const gabbaboy = JSON.parse(readFileSync(gb, "utf8"));
   if (gabbaboy.core !== "gabbaboy") throw new Error("the Game Boy core is not GabbaBoy");
+  if (!existsSync(sms)) throw new Error(`the Master System core identity is missing: ${sms}`);
+  const cogmaster = JSON.parse(readFileSync(sms, "utf8"));
+  if (cogmaster.core !== "cogmaster") throw new Error("the Master System core is not Cogmaster");
+  if (!existsSync(pce)) throw new Error(`the PC Engine core identity is missing: ${pce}`);
+  const duospool = JSON.parse(readFileSync(pce, "utf8"));
+  if (duospool.core !== "duospool") throw new Error("the PC Engine core is not DuoSpool");
+  if (!existsSync(md)) throw new Error(`the Mega Drive core identity is missing: ${md}`);
+  const genewhip = JSON.parse(readFileSync(md, "utf8"));
+  if (genewhip.core !== "genewhip") throw new Error("the Mega Drive core is not Genewhip");
+  if (!existsSync(ws)) throw new Error(`the WonderSwan core identity is missing: ${ws}`);
+  const awebird = JSON.parse(readFileSync(ws, "utf8"));
+  if (awebird.core !== "awebird") throw new Error("the WonderSwan core is not AweBird");
   return {
     format: FORMAT,
     moduleVersion: moduleVersionOf(directory),
@@ -141,6 +177,10 @@ export function buildManifest(directory,
       nes,
       geosatchel,
       gabbaboy,
+      cogmaster,
+      duospool,
+      genewhip,
+      awebird,
     ],
   };
 }
@@ -156,7 +196,7 @@ export function writeManifest(directory, manifest) {
 }
 
 // Roles whose files an HTML page names directly, so a digested copy keeps them.
-const FIXED_NAME_ROLES = new Set(["entry", "hosted"]);
+const FIXED_NAME_ROLES = new Set(["entry", "hosted", "pce-candidate", "pce-facade"]);
 
 function digestedName(file) {
   const dot = file.name.lastIndexOf(".");

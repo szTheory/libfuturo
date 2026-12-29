@@ -5,7 +5,7 @@
 // and lets this module import the save rules at load time.
 
 const AUDIO_RATE = 48000; // both supported cores produce 48 kHz mono
-const MODULE_VERSION = "0.9.0"; // the LibFuturo browser module, recorded as provenance
+const MODULE_VERSION = "0.10.0"; // the LibFuturo browser module, recorded as provenance
 const AUDIO_WAKE_MS = 250; // a resume() still pending after this has failed
 // The teardown bound for the final exact copy and shutdown: a wedged worker
 // cannot hang destroy() past this window (D-05).
@@ -84,7 +84,7 @@ for (const name of ["sms", "gg"]) {
     ...SYSTEMS.nes, glue: "libfuturo-sms.mjs", maxBytes: 1049088,
     mediaMaxBytes: gameGear ? 128 : 32768, magic: null,
     profiles: { ntsc: {
-      profile: "cogmaster-" + name + "-ntsc-v1",
+      profile: name + "-ntsc-v1",
       play: gameGear ? "gg-export-ntsc-native-fm-off" : "sms2-export-ntsc-fm-off",
     } },
     bits: { ...SYSTEMS.nes.bits, start: 1 << 17, select: 0 },
@@ -103,6 +103,37 @@ SYSTEMS.md = {
     KeyZ: "a", KeyX: "b", KeyC: "c", Enter: "start" },
   pad: { 2: "a", 0: "b", 1: "c", 9: "start", 12: "up", 13: "down", 14: "left", 15: "right" },
 };
+// TurboGrafx-16 and PC Engine HuCards (DuoSpool). One card format for both
+// consoles; the pad's second button is the left one, as on the real pad. No
+// saves and no save states.
+SYSTEMS.pce = {
+  ...SYSTEMS.nes, glue: "libfuturo-pce.mjs", magic: null, maxBytes: 1024 * 1024,
+  mediaMaxBytes: 0,
+  profiles: { ntsc: { profile: "duospool-pce-hucard-2btn-v1", play: "duospool-hucard-default" } },
+  bits: { a: 1, b: 2, select: 4, start: 8, up: 16, right: 32, down: 64, left: 128 },
+};
+// The console a card was made for is not in the card, so a file named as
+// Japanese runs on a PC Engine and any other on a TurboGrafx-16.
+const PC_ENGINE_PROFILES = { ntsc: {
+  profile: "duospool-pce-hucard-2btn-v1", play: "duospool-hucard-pc-engine",
+} };
+const PCE_CARD_KIB = [128, 256, 384, 512, 768, 1024];
+// WonderSwan and WonderSwan Color (AweBird, with the CC0 Metis boot firmware
+// inside the module). The console has two four-way pads: the X pad takes the
+// arrows and the d-pad, the Y pad takes W, D, S, A and the right stick. A game
+// held upright is shown unrotated.
+for (const name of ["ws", "wsc"]) {
+  SYSTEMS[name] = {
+    ...SYSTEMS.nes, glue: "libfuturo-ws.mjs", magic: null,
+    maxBytes: 16 * 1024 * 1024, mediaMaxBytes: 32768,
+    profiles: { ntsc: { profile: name + "-v1", play: name + "-default" } },
+    bits: { y1: 1, y2: 2, y3: 4, y4: 8, up: 16, right: 32, down: 64, left: 128,
+      start: 0x200, a: 0x400, b: 0x800, select: 0 },
+    keys: { ...SYSTEMS.nes.keys, KeyW: "y1", KeyD: "y2", KeyS: "y3", KeyA: "y4" },
+    // A is the right-hand button on the console.
+    pad: { 0: "b", 1: "a", 9: "start", 12: "up", 13: "down", 14: "left", 15: "right" },
+  };
+}
 // Neo Geo Pocket Color. The content is one package holding the user's Color
 // BIOS and the cartridge (magic "GSPK"); the desktop shell builds it. The
 // console's Option button is `start`.
@@ -212,6 +243,8 @@ const CORE_NAMES = {
   a78: "Muhtari", bin: "Muhtari", nes: "Nesturbator",
   gb: "GabbaBoy", gbc: "GabbaBoy", sms: "Cogmaster", gg: "Cogmaster",
   md: "Genewhip", gen: "Genewhip",
+  pce: "DuoSpool",
+  ws: "AweBird", wsc: "AweBird",
   ngpc: "GeoSatchel", ngc: "GeoSatchel", ngp: "GeoSatchel",
   neogeo: "GlueyNeo", gnmv: "GlueyNeo",
 };
@@ -251,6 +284,14 @@ export function gamepadBits(pads, system) {
   if (x > STICK) held |= bits.right;
   if (y < -STICK) held |= bits.up;
   if (y > STICK) held |= bits.down;
+  // A console with a second direction pad takes it from the right stick.
+  if (bits.y1 !== undefined) {
+    const [, , u = 0, v = 0] = pad.axes;
+    if (v < -STICK) held |= bits.y1;
+    if (u > STICK) held |= bits.y2;
+    if (v > STICK) held |= bits.y3;
+    if (u < -STICK) held |= bits.y4;
+  }
   return held;
 }
 
@@ -415,6 +456,7 @@ export function createPlayer(canvas, {
   let loadedSystem = null; // "a78" or "nes", the canonical system
   let loadedHeaderless = false;
   let loadedRegionChoice; // the region option to reuse on a reload
+  let pcEngineCard = false; // kept for a reload of the same HuCard's bytes
   let loadedSaveKey = false; // whether SaveKey was attached on the last load
   let pendingButtons = 0; // console-switch bits the page is holding
   // The pad bits cached from the last refresh: the key handler posts the
@@ -614,6 +656,7 @@ export function createPlayer(canvas, {
       case "stopped": {
         cachedProvenance = null;
         fail("stopped");
+        retireHost();
         return;
       }
     }
@@ -915,6 +958,18 @@ export function createPlayer(canvas, {
     watchRatio();
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
+  }
+
+  // A crashed core takes its worker and audio path with it: the next load starts
+  // both afresh instead of reusing anything the failure touched.
+  function retireHost() {
+    host?.terminate();
+    host?.close();
+    host = null;
+    hostPromise = null;
+    pendingHost = null;
+    audio?.context.close().catch(() => {});
+    audio = null;
   }
 
   function stopLoop() {
@@ -2029,6 +2084,10 @@ export function createPlayer(canvas, {
         if (!current()) return;
         if (!known) reject("unsupported", NEOGEO_REFUSAL);
       }
+      // The module answers a wrong card size as a limit, so name the sizes here.
+      if (name === "pce" && size <= table.maxBytes && !PCE_CARD_KIB.includes(size / 1024)) {
+        reject("unsupported", "its size must be 128, 256, 384, 512, 768 or 1024 KiB");
+      }
       const headerless = Boolean(forcedHeaderless ?? table.headerless);
       if (!headerless && table.magic && !hasMagic(bytes, table)) reject("failed", "unreadable");
       // Each system caps content at its own core limit.
@@ -2107,14 +2166,15 @@ export function createPlayer(canvas, {
       // A release ships only some cores; say so instead of failing to start one.
       // Every build has the NES and 7800; Neo Geo and NGPC are refused above.
       // What the header alone can refuse, such as a PAL cartridge, keeps its own reason.
-      if (files && !files[systemName] && ["gb", "gbc", "sms", "gg", "md"].includes(systemName)) {
+      if (files && !files[systemName] && ["gb", "gbc", "sms", "gg", "md", "pce", "ws", "wsc"].includes(systemName)) {
         reject("unsupported", "this version of the player does not include that system");
       }
 
+      if (systemName === "pce" && !raw) pcEngineCard = /\((?:J|Japan)\)/i.test(source.name ?? "");
       const descriptor = {
         name: systemName,
         glue: system.glue,
-        profiles: system.profiles,
+        profiles: systemName === "pce" && pcEngineCard ? PC_ENGINE_PROFILES : system.profiles,
         audioRate: system.audioRate,
         maxBytes: system.maxBytes,
         mediaMaxBytes: system.mediaMaxBytes,
@@ -2249,6 +2309,8 @@ export function createPlayer(canvas, {
         saveState,
         saveStatus,
         saveNotice,
+        // False only when the core says this cartridge keeps nothing of its own.
+        persistentMedia: attached || !(reply.media?.ok === false && reply.media.status === 2),
       };
     } catch (error) {
       // The failure path mirrors the success order: the old worker's exact
@@ -2273,7 +2335,8 @@ export function createPlayer(canvas, {
     picture = {
       width,
       height,
-      aspect: num > 0 && den > 0 ? { num, den } : { num: 1, den: 1 },
+      // DuoSpool declares no pixel shape; a 256-wide TV picture is 8:7.
+      aspect: num > 0 && den > 0 ? { num, den } : name === "pce" ? { num: 8, den: 7 } : { num: 1, den: 1 },
       frame: new Uint8Array(width * height * 4),
       outW: 0,
       outH: 0,

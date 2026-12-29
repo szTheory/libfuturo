@@ -89,7 +89,7 @@ test("the intake module imports no Electron and pins the public constants", () =
   const source = fs.readFileSync(path.join(ELECTRON_DIR, "intake.cjs"), "utf8");
   assert.equal(/require\(\s*["']electron["']\s*\)/.test(source), false);
   assert.equal(MAX_BYTES, 64 * 1024 * 1024);
-  assert.deepEqual([...SUPPORTED_EXTENSIONS], [".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen", ".ngc", ".ngp", ".gnmv"]);
+  assert.deepEqual([...SUPPORTED_EXTENSIONS], [".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen", ".pce", ".ws", ".wsc", ".ngc", ".ngp", ".gnmv"]);
   assert.deepEqual(
     [...INTAKE_REASONS].sort(),
     ["empty", "not-file", "too-large", "unreadable", "unsupported"],
@@ -114,6 +114,13 @@ test("a release with the Game Boy core offers .gb and .gbc", async t => {
   };
   assert.deepEqual(await offered(["nes-module", "gb-module"]), [".nes", ".gb", ".gbc"]);
   assert.deepEqual(await offered(["nes-module"]), [".nes"]);
+});
+
+test("a release with the Cogmaster core offers .sms and .gg", async t => {
+  const dir = await tempDir(t);
+  await fsp.writeFile(path.join(dir, "manifest.json"),
+    JSON.stringify({ files: ["nes-module", "sms-module"].map(role => ({ name: role, role })) }));
+  assert.deepEqual(payloadExtensions(dir), [".nes", ".sms", ".gg"]);
 });
 
 test("the preload drop policy matches the intake policy", () => {
@@ -511,7 +518,7 @@ test("openGameDialog pins the filter, openFile, dontAddToRecent and no multiSele
   assert.equal(options.title, "Open Game");
   assert.deepEqual(options.properties, ["openFile", "dontAddToRecent"]);
   assert.equal(options.properties.includes("multiSelections"), false);
-  assert.deepEqual(options.filters, [{ name: "Game files", extensions: ["nes", "a78", "bin", "gb", "gbc", "sms", "gg", "md", "gen", "ngc", "ngp", "gnmv"] }]);
+  assert.deepEqual(options.filters, [{ name: "Game files", extensions: ["nes", "a78", "bin", "gb", "gbc", "sms", "gg", "md", "gen", "pce", "ws", "wsc", "ngc", "ngp", "gnmv"] }]);
   assert.deepEqual(opened, ["/tmp/input.nes"]);
 });
 

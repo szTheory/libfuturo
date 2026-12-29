@@ -46,7 +46,7 @@ test("the shipped manifest covers every file with a matching digest", async t =>
   }
 
   // The pinned core identities, including the four play configurations.
-  const [a78, nes, ngpc, gb] = manifest.cores;
+  const [a78, nes, ngpc, gb, sms, pce, md, ws] = manifest.cores;
   assert.equal(a78.core, "muhtari");
   assert.equal(a78.version, "0.18.2");
   assert.equal(a78.sourceRevision, "9a16023de2c5445653d877c4af3ca4ed051c451b");
@@ -61,12 +61,12 @@ test("the shipped manifest covers every file with a matching digest", async t =>
     assert.ok(a78.configurations.includes(id), id);
   }
   assert.equal(nes.core, "nesturbator");
-  assert.equal(nes.version, "0.1.38");
-  assert.equal(nes.sourceRevision, "19556cf174d65aee0793b61d188b3ae3e6a25ba3");
+  assert.equal(nes.version, "0.1.55");
+  assert.equal(nes.sourceRevision, "8e5eea24386821d6f9d64197fb11a2be4189f6ed");
   assert.equal(nes.apiRevision, 1);
-  assert.equal(nes.behaviorRevision, 26);
-  assert.deepEqual(nes.profiles, ["nesturbator-ntsc-v1"]);
-  assert.deepEqual(nes.configurations, ["nesturbator-default"]);
+  assert.equal(nes.behaviorRevision, 31);
+  assert.deepEqual(nes.profiles, ["nesturbator-ntsc-v1", "nesturbator-pal-v1"]);
+  assert.deepEqual(nes.configurations, ["nesturbator-default", "nesturbator-default"]);
   assert.equal(ngpc.core, "geosatchel");
   assert.equal(ngpc.version, "0.23.1");
   assert.equal(ngpc.sourceRevision, "4af406df89ce94f452360de1f8052b84606d5432");
@@ -80,6 +80,31 @@ test("the shipped manifest covers every file with a matching digest", async t =>
   assert.equal(gb.buildId, "web-gb-0.7.1-v1");
   assert.deepEqual(gb.profiles, ["gb-dmg-v1", "gb-cgb-v1"]);
   assert.deepEqual(gb.configurations, ["gb-dmg-default", "gb-cgb-default"]);
+  assert.equal(sms.core, "cogmaster");
+  assert.equal(sms.version, "0.44.1");
+  assert.equal(sms.sourceRevision, "ce0bbf73fff659c30f5f651fee43f42b46245302");
+  assert.equal(sms.behaviorRevision, 1);
+  assert.equal(sms.buildId, "web-sms-0.44.1-v1");
+  assert.deepEqual(sms.profiles, ["sms-ntsc-v1", "gg-ntsc-v1"]);
+  assert.deepEqual(sms.configurations, ["sms2-export-ntsc-fm-off", "gg-export-ntsc-native-fm-off"]);
+
+  assert.equal(pce.core, "duospool");
+  assert.equal(pce.version, "v1.24-preview.2");
+  assert.equal(pce.sourceRevision, "19beeed9e7dda6fa48be9b0bbf682ccf59c95b4d");
+  assert.deepEqual(pce.profiles, ["duospool-pce-hucard-2btn-v1"]);
+  assert.deepEqual(pce.configurations, ["duospool-hucard-default", "duospool-hucard-pc-engine"]);
+
+  assert.equal(md.core, "genewhip");
+  assert.equal(md.version, "0.9.1");
+  assert.equal(md.sourceRevision, "079aabf344f2ee8124144ca47478fea3ab577e04");
+  assert.deepEqual(md.profiles, ["genewhip-ntsc-v1"]);
+  assert.deepEqual(md.configurations, ["genewhip-va3-ntsc-u-linear", "genewhip-va3-ntsc-u-sram8k"]);
+
+  assert.equal(ws.core, "awebird");
+  assert.equal(ws.version, "1.13.0");
+  assert.equal(ws.sourceRevision, "f21b44715eefa70d473332cb307a0a04d80ff63b");
+  assert.deepEqual(ws.profiles, ["ws-v1", "wsc-v1"]);
+  assert.deepEqual(ws.configurations, ["ws-default", "wsc-default"]);
 
   // Exactly one file carries the worker role; boot.mjs resolves it by role.
   const workers = manifest.files.filter(file => file.role === "worker");
@@ -93,8 +118,8 @@ test("the shipped manifest covers every file with a matching digest", async t =>
 test("the release ships its notices and a meta CSP", async t => {
   if (!existsSync(MANIFEST)) return t.skip(MISSING);
   const notice = await readFile(join(DIST, "NOTICE.md"), "utf8");
-  for (const name of ["libfuturo", "Muhtari", "Nesturbator", "GeoSatchel", "GabbaBoy", "Emscripten",
-    "musl", "compiler-rt", "palette"]) {
+  for (const name of ["libfuturo", "Muhtari", "Nesturbator", "GeoSatchel", "GabbaBoy", "Cogmaster",
+    "DuoSpool", "LLVM", "Genewhip", "ymfm", "AweBird", "Metis IPL", "emu2413", "TMS9918A", "Emscripten", "musl", "compiler-rt", "palette"]) {
     assert.match(notice, new RegExp(name, "i"), name);
   }
   const license = await readFile(join(DIST, "LICENSE"), "utf8");
@@ -243,7 +268,8 @@ test("a clean copy with digested names resolves every file", async t => {
     copied.files.forEach((file, index) => {
       const originalFile = original.files[index];
       assert.equal(file.role, originalFile.role);
-      if (file.role === "entry" || file.role === "hosted") {
+      // The PC Engine module imports its two parts by name, so those stay too.
+      if (["entry", "hosted", "pce-candidate", "pce-facade"].includes(file.role)) {
         assert.equal(file.name, originalFile.name);
       } else {
         assert.ok(file.name.includes(file.sha256.slice(0, 16)), file.name);

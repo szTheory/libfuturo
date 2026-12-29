@@ -9,21 +9,29 @@ libfuturo is an open-source C interface between console emulator cores and the h
   <img src="docs/brand/futuroplayer-logo-on-light.svg" alt="FuturoPlayer" width="320">
 </picture>
 
-FuturoPlayer plays NES, Atari 7800, Game Boy, Game Boy Color and Neo Geo Pocket Color games from files you already own, with battery saves, sound and fullscreen, a launcher with recently played games, controller support, and save states on NES and on Game Boy cartridges without a battery. The interface is available in English, French and German. The player engine also runs as a browser module you host yourself.
+FuturoPlayer plays NES, Atari 7800, Game Boy, Game Boy Color, Master System, Game Gear, Mega Drive / Genesis, TurboGrafx-16 / PC Engine, WonderSwan / WonderSwan Color and Neo Geo Pocket Color games from files you already own, with battery saves, sound and fullscreen, a launcher with recently played games, controller support, and save states on NES, and on Game Boy and Mega Drive cartridges without a battery. The interface is available in English, French and German. The player engine also runs as a browser module you host yourself.
 
-It opens `.nes`, `.a78`, headerless `.bin`, `.gb`, `.gbc`, `.ngc` and `.ngp` files; for a `.bin` it asks whether the cartridge is NTSC or PAL. It ships no games, no ROMs and no console firmware.
+It opens `.nes`, `.a78`, headerless `.bin`, `.gb`, `.gbc`, `.sms`, `.gg`, `.md`, `.gen`, `.pce`, `.ws`, `.wsc`, `.ngc` and `.ngp` files; for a `.bin` it asks whether the cartridge is NTSC or PAL. It ships no games, no ROMs and no console firmware.
 
 A few Game Boy cartridge types are refused, listed in the [Game Boy guide](docs/gabbaboy-profile.md#in-the-player).
+
+Master System and Game Gear are in browser player 0.10.0; the desktop download below is older and does not include them yet. Many of their cartridges do not keep saves yet. A Master System save is kept only for a cartridge with 32 KiB of save RAM, not the more common 8 KiB. A Game Gear save is kept only for a cartridge that saves to an EEPROM chip, not to battery RAM. Neither system has save states, so when the player says a game doesn’t save your progress, it is gone when you leave the game. Details are in the [Master System and Game Gear guide](docs/cogmaster-profile.md#in-the-player).
+
+Mega Drive / Genesis support covers NTSC cartridges up to 4 MiB as raw `.md` or `.gen` files. European (PAL) cartridges are refused. Battery saves work for the plain 8 KiB, 16-bit SRAM layout; cartridges that declare another save layout are refused, and cartridges with a battery offer no save states. It is an early core: expect some games not to run correctly. It is not yet in a released desktop or browser download.
+
+TurboGrafx-16 and PC Engine support covers HuCard games of 128, 256, 384, 512, 768 or 1024 KiB, as raw `.pce` files without a copier header; there is no CD support. It keeps no saves and no save states, so progress is lost when you leave the game, and one session stops after about four and a half hours. A file named `(Japan)` or `(J)` runs as a PC Engine, any other as a TurboGrafx-16. The module needs WebAssembly memory64: the desktop app has it, as do current Chrome and Firefox; Safari does not. It is not yet in a released desktop or browser download.
+
+WonderSwan and WonderSwan Color support covers cartridges up to 16 MiB with no save memory or 8 or 32 KiB of battery SRAM; cartridges that save to EEPROM, which includes many retail games, are refused. There are no save states, and games played with the console held upright are shown sideways. The arrows and d-pad are the X pad; W, A, S, D and the right stick are the Y pad. No Bandai firmware is needed: the module carries the CC0 [Metis IPL](https://github.com/asiekierka/metis-ipl) replacement. It is an early core, and it is not yet in a released desktop or browser download.
 
 Neo Geo Pocket Color needs your own Color BIOS, a file of 65,536 bytes. The desktop app asks for it the first time and keeps a private copy on your computer; File > Choose Neo Geo Pocket Color BIOS replaces it. The browser module cannot read one, so these games need the desktop app. A game's save belongs to the BIOS it was made with. On this system Enter is the Option button, and there are no save states or rewind.
 
 Open a game with File > Open Game…, by dragging the file onto the window, by double-clicking a `.nes` or `.a78` file, or from the command line.
 
-Controls: arrows move. On NES and Game Boy, `Z` or `Space` is A and `X` is B. On Atari 7800, `Z` or `Space` is button 1 and `X` is button 2. `Enter` is Start on NES and Game Boy, and Reset on Atari 7800. `Right Shift` is Select, and `P` pauses. `Escape` opens the in-game menu, as does the controller’s Home, Xbox or PS button when available. Start goes to the game. `Control`+`Command`+`F` toggles full screen. A standard game controller works.
+Controls: arrows move. On NES and Game Boy, `Z` or `Space` is A and `X` is B. On Atari 7800, Master System and Game Gear, `Z` or `Space` is button 1 and `X` is button 2. On Mega Drive, `Z`, `X` and `C` are A, B and C. On PC Engine, `Z` or `Space` is I and `X` is II. On WonderSwan, the arrows are the X pad, `W`, `A`, `S`, `D` the Y pad, `Z` or `Space` A and `X` B. `Enter` is Start on NES, Game Boy and Game Gear, Pause on Master System, and Reset on Atari 7800. `Right Shift` is Select, and `P` pauses. `Escape` opens the in-game menu, as does the controller’s Home, Xbox or PS button when available. Start goes to the game. `Control`+`Command`+`F` toggles full screen. A standard game controller works.
 
 The launcher shows your four most recent games. Choose **More** for the full history, **My Folders** to manage your library, or **Open a file…** to browse your games. **Show FPS** in Settings and Game settings displays the frame rate during play. Open a game and the picture takes the whole window; the rail of controls and the save line float over it and step back after a couple of seconds, returning when you move the pointer or reach for a control with the keyboard.
 
-Saves are battery-backed game saves, kept in the app's profile folder between sessions (`~/Library/Application Support/LibFuturo Desktop` on macOS). NES games, and Game Boy cartridges without a battery, also take save states: open the in-game menu with the Pause button or `Escape`, then choose Save state or Restore state. A state is stored per game and is separate from the game's own battery save; it is restored only when you choose it. Atari 7800 save states are not available yet and the menu says so.
+Saves are battery-backed game saves, kept in the app's profile folder between sessions (`~/Library/Application Support/LibFuturo Desktop` on macOS). NES games, and Game Boy cartridges without a battery, also take save states: open the in-game menu with the Pause button or `Escape`, then choose Save state or Restore state. A state is stored per game and is separate from the game's own battery save; it is restored only when you choose it. Mega Drive cartridges without a battery take save states too. Atari 7800, Master System, Game Gear, PC Engine and WonderSwan save states are not available yet and the menu says so.
 
 This is a pre-release. What it does not do yet:
 
@@ -45,7 +53,7 @@ Installing 0.2.3 over `LibFuturo Desktop.app` removes the retired bundle and lea
 
 To remove it, drag the app to the Trash on macOS, uninstall it from Settings on Windows, or remove the `libfuturo-desktop` package on Linux. Problems and questions go to [Issues](https://github.com/szTheory/libfuturo/issues).
 
-For the browser module, download it from the [v0.9.0 release](https://github.com/szTheory/libfuturo/releases/tag/v0.9.0); how to host it and what it does not do is in the [browser host guide](docs/browser-host.md). A host application with its own library can drive it in [hosted mode](docs/player-host-contract.md#hosted-mode-today-contract-version-2), NES only.
+For the browser module, download it from the [v0.10.0 release](https://github.com/szTheory/libfuturo/releases/tag/v0.10.0); how to host it and what it does not do is in the [browser host guide](docs/browser-host.md). A host application with its own library can drive it in [hosted mode](docs/player-host-contract.md#hosted-mode-today-contract-version-2), NES only.
 
 ## Build and check
 
@@ -61,7 +69,7 @@ The synthetic profile is a conformance fixture; it does not emulate console hard
 
 The detailed [Muhtari profile guide](docs/muhtari-profile.md) records exact pins, measured scope and unsupported operations. The shared experimental source contract is in [docs/contract.md](docs/contract.md). The API is experimental. Source declarations may change; no stable binary or plugin ABI is promised.
 
-The SDK also builds Master System, Game Gear, Genesis, Atari 2600 and ColecoVision cores. The released player does not offer those systems yet.
+The SDK also builds Genesis, Atari 2600 and ColecoVision cores. The released player does not offer those systems yet.
 
 ## Profiles and limits
 
@@ -77,4 +85,4 @@ The canonical gate is [`./scripts/check.sh`](scripts/check.sh); prerequisites an
 
 libfuturo is Apache-2.0; see [LICENSE](LICENSE).
 
-Cogmaster, Genewhip, GabbaBoy, Muhtari and Nesturbator are MIT licensed. twentysixhundo and ColecoLoco are Apache-2.0, and ColecoLoco's Z80 is also zlib. Several cores carry their own third-party notices. The [`notices/`](notices) directory holds the Cogmaster and Genewhip texts only. The others stay in their upstream sources, and the Atari 2600 and ColecoVision notices install with the SDK. No BIOS or commercial ROMs are included. Console names are descriptive; there is no affiliation with or endorsement by their owners.
+Cogmaster, Genewhip, GabbaBoy, Muhtari and Nesturbator are MIT licensed. AweBird, DuoSpool, twentysixhundo and ColecoLoco are Apache-2.0, and ColecoLoco's Z80 is also zlib. Several cores carry their own third-party notices. The [`notices/`](notices) directory holds the Cogmaster and Genewhip texts only. The others stay in their upstream sources, and the Atari 2600 and ColecoVision notices install with the SDK. No BIOS or commercial ROMs are included. Console names are descriptive; there is no affiliation with or endorsement by their owners.

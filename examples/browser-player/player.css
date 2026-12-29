@@ -1032,7 +1032,7 @@ body:not([data-controller-input]) :is(
 }
 .recents-list:not(.all-games) li:nth-child(n+5):not(#recents-more) { display: none; }
 .recents-list:not(.all-games) { display: flex; }
-.recents-list:not(.all-games) li:not(#recents-more) { flex: 0 0 max(182px, calc((100% - 144px) / 4)); }
+.recents-list:not(.all-games) li:not(#recents-more) { flex: 0 1 max(182px, calc((100% - 144px) / 4)); min-width: 120px; }
 #recents-more { flex: 0 0 80px; }
 .recents-list.all-games {
   grid-auto-flow: row;
@@ -1303,6 +1303,77 @@ body[data-controller-input] .card-options { visibility: hidden; }
   text-overflow: ellipsis;
 }
 .button.recents-item { position: relative; container-type: inline-size; }
+
+/* Game tiles: each box or cartridge floats, centred, at the largest size its
+   shape allows. Nothing is drawn behind it. The selected one rises and names
+   itself. */
+.recents-list li:not(#recents-more) .recents-item { aspect-ratio: 3 / 4; }
+.recents-list li:not(#recents-more) .recents-item,
+.recents-list li:not(#recents-more) .recents-item:is(:hover, :focus, :focus-visible),
+body[data-pad-navigation] .recents-list li:not(#recents-more) .recents-item:focus { background: transparent; outline: none; }
+.recents-list li:not(#recents-more) .recents-item > :is(.cover-art, .recents-thumb, .recents-preview, .recents-video) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.recents-list li:not(#recents-more) .recents-item > .cover-art { background: none; clip-path: none; place-items: center; }
+.recents-list li:not(#recents-more) .recents-item > :is(img.recents-preview, .recents-video) { object-fit: contain; object-position: center; background: none; }
+.recents-list li:not(#recents-more) .recents-item .game-box > .recents-preview { background: none; }
+.recents-list li:not(#recents-more) .recents-item .game-box::before,
+.recents-list li:not(#recents-more) .recents-item .game-box::after { display: none; }
+.recents-list li:not(#recents-more) .recents-item .game-box > :is(.recents-preview, span, strong),
+.recents-list li:not(#recents-more) .recents-item > img.recents-preview { border-radius: 8px; }
+/* drop-shadow follows the picture's own outline, so a cut-out cartridge casts a
+   cartridge-shaped shadow. */
+.recents-list li:not(#recents-more) .recents-item .game-box { box-shadow: none; transform: none; filter: drop-shadow(0 14px 14px #000b); }
+.recents-list li:not(#recents-more) .recents-item:is(:hover, :focus, :focus-visible, [data-preview]) .game-box { filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 24px 20px #000c); }
+.recents-list li:not(#recents-more) .recents-item > :is(.recents-name, .recents-info) {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  max-width: calc(100% - 16px);
+  z-index: 1;
+  border-radius: 999px;
+  background: #0b0f13eb;
+  color: #fff;
+  box-shadow: 0 4px 12px #0007;
+  opacity: 0;
+}
+.recents-list li:not(#recents-more) .recents-item > .recents-name { bottom: 6px; display: flex; align-items: center; gap: 8px; width: max-content; padding: 6px 14px 6px 10px; font-size: 15px; }
+.recents-list li:not(#recents-more) .recents-item > .recents-name svg { flex: none; width: 32px; height: 20px; }
+.recents-list li:not(#recents-more) .recents-item > .recents-name span { overflow: hidden; text-overflow: ellipsis; }
+.recents-list li:not(#recents-more) .recents-item > .recents-info { display: none; }
+.recents-list li:not(#recents-more) .recents-item:is(:hover, :focus, :focus-visible, [data-preview]) > .recents-name { opacity: 1; }
+.recents-list li:not(#recents-more) .recents-paused { top: 50%; }
+/* Tile marks share one look: favorite and saved state sit together at the top
+   left, the options button mirrors them at the top right. */
+.recents-list li:not(#recents-more) .recents-item .recents-state {
+  position: absolute;
+  inset: 12px auto auto 12px;
+  z-index: 2;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #0b0f13e8;
+  color: var(--accent);
+  pointer-events: none;
+}
+.recents-list li:not(#recents-more) .recents-item[data-favorite] .recents-state { left: 50px; }
+.recents-list li:not(#recents-more) .recents-item > .favorite-star { color: var(--accent); }
+.recents-list li:not(#recents-more) .recents-item:has(.recents-state) > .recents-name { padding-right: 14px; }
+.recents-list li:not(#recents-more) > .card-options { inset: 12px 12px auto auto; width: 32px; height: 32px; }
+.recents-list li:not(#recents-more) > .card-options > svg { width: 18px; height: 18px; }
+@media (prefers-reduced-motion: no-preference) {
+  .recents-list li:not(#recents-more) .recents-item > :is(.recents-name, .recents-info) { transition: opacity 120ms var(--ease-out); }
+  .recents-list li:not(#recents-more) .recents-item > :is(.cover-art, img.recents-preview, .recents-video) { transition: translate 180ms var(--ease-out), scale 180ms var(--ease-out), opacity 120ms var(--ease-out); }
+  .recents-list li:not(#recents-more) .recents-item:is(:hover, :focus, :focus-visible, [data-preview]) > :is(.cover-art, img.recents-preview, .recents-video) { translate: 0 -8px; scale: 1.05; }
+  .recents-list li:not(#recents-more) .recents-item:is(:hover, :focus, :focus-visible, [data-preview]) .game-box { animation: tile-float 2.6s ease-in-out infinite alternate; }
+  @keyframes tile-float { from { translate: 0 0; } to { translate: 0 -6px; } }
+}
 .recents-paused {
   position: absolute;
   top: 37.5cqw;
@@ -1951,6 +2022,35 @@ body[data-canvas-focus="keyboard"] .screen:has(canvas:focus-visible) {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+}
+/* The pause header reads like the game page: the box floating, then console,
+   name, tags and summary. */
+.menu-sheet .menu-game-id .menu-game-mark {
+  width: clamp(96px, 13vw, 200px);
+  height: clamp(120px, 26vh, 270px);
+  background: none;
+  border-radius: 0;
+  overflow: visible;
+}
+.menu-game-id .menu-game-mark img { object-position: top center; filter: drop-shadow(0 14px 18px #000c); }
+.menu-game-id .menu-identity { display: flex; flex-direction: column; align-items: flex-start; }
+.menu-identity > .menu-meta { order: -1; margin: 0 0 6px; }
+.menu-game-id .menu-meta, .menu-game-id .menu-meta .menu-game-meta {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.menu-identity > .menu-heading { align-self: stretch; }
+.menu-game-meta > svg { width: 48px; height: 32px; margin-right: 10px; vertical-align: middle; }
+.menu-game-id .menu-heading .menu-title { min-width: 0; overflow: visible; white-space: normal; text-wrap: balance; line-height: 1.1; letter-spacing: -.035em; }
+#menu-facts { margin: 10px 0 0; }
+.menu-game-id #menu-description { margin-top: 12px; max-width: 60ch; font-size: clamp(15px, 1.2vw, 18px); line-height: 1.55; -webkit-line-clamp: 4; }
+@media (max-width: 760px), (max-height: 540px) {
+  .menu-sheet .menu-game-id .menu-game-mark { width: 84px; height: 108px; }
+  #menu-facts { display: none; }
+  .menu-game-id #menu-description { display: none; }
 }
 #menu-options {
   margin: 4px 0 0 -12px;
@@ -3070,6 +3170,50 @@ body[data-controller-input] .game-gallery:focus-within .gallery-step {
   border-radius: 10px;
 }
 .game-actions .button > svg { width: 22px; height: 22px; }
+/* The game page reads as a catalogue entry: the box, then who it is, what it
+   is, and what you can do. */
+.game-options-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.game-art:not([aria-pressed="true"]) { aspect-ratio: 1; max-height: 62vh; background: none; }
+.game-art:not([aria-pressed="true"]) .game-box { box-shadow: none; filter: drop-shadow(0 18px 22px #000b); }
+.game-art:not([aria-pressed="true"]) .game-box::before,
+.game-art:not([aria-pressed="true"]) .game-box::after { display: none; }
+.game-art .game-box > .recents-preview { background: none; border-radius: 8px; }
+.game-art:not([aria-pressed="true"]) .cover-art { background: none; }
+.gallery-step { top: calc(50% - 40px); }
+.game-thumbs { display: flex; justify-content: center; gap: 10px; margin-top: 18px; }
+.game-thumbs[hidden] { display: none; }
+.game-thumb {
+  width: 76px;
+  height: 60px;
+  padding: 4px;
+  display: grid;
+  place-items: center;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  opacity: .65;
+  cursor: pointer;
+}
+.game-thumb img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.game-thumb svg { width: 24px; height: 24px; }
+.game-thumb[aria-current="true"] { opacity: 1; border-color: var(--accent); }
+.game-thumb:is(:hover, :focus-visible) { opacity: 1; }
+.game-options-layout:has(.game-art[aria-pressed="true"]) .game-thumbs { display: none; }
+.game-platform { font-size: 14px; letter-spacing: .08em; text-transform: uppercase; gap: 10px; }
+.game-platform > svg { width: 48px; height: 32px; }
+#game-options-title { margin: 10px 0 14px; text-wrap: balance; }
+.game-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; padding: 0; list-style: none; }
+.game-facts[hidden] { display: none; }
+.game-facts li { padding: 3px 10px; border: 1px solid var(--muted); border-radius: 999px; color: var(--muted); font-size: 13px; }
+.game-description { color: var(--ink); max-width: 60ch; font-size: clamp(16px, 1.3vw, 19px); line-height: 1.6; }
+/* Nothing is said about a game nothing is known about. */
+.game-description[data-empty] { display: none; }
+.game-actions { max-width: 340px; gap: 2px; margin-top: 30px; }
+.game-actions .button { height: 42px; font-size: 15px; }
+.game-actions .button:not(.primary, :focus, :hover, :focus-visible) { background: transparent; }
+.game-actions .button.primary { height: 54px; margin-bottom: 10px; font-size: 18px; }
+
 .game-detail { width: min(100%, 1080px); }
 .game-detail .menu-head { display: flex; justify-content: space-between; gap: 20px; align-items: center; margin-bottom: 32px; }
 .game-detail .menu-title { font-size: clamp(24px, 3vw, 36px); margin-top: 8px; line-height: 1.2; }
@@ -3459,3 +3603,117 @@ body[data-controller-input] .file-scroll:focus-within > :is(#home-files, #picker
 @media (max-width: 699px) {
   .home-main .file-scroll { flex: auto; }
 }
+
+#library-art { display: grid; gap: 8px; }
+#library-art[hidden] { display: none; }
+#library-art-progress { width: 100%; height: 8px; accent-color: var(--accent); }
+#library-art .meta { font-variant-numeric: tabular-nums; }
+
+#game-options-title[data-loading]::after {
+  content: "";
+  display: inline-block;
+  width: .5em;
+  height: .5em;
+  margin-left: .35em;
+  border: .07em solid var(--muted);
+  border-top-color: transparent;
+  border-radius: 50%;
+  vertical-align: .08em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #game-options-title[data-loading]::after { animation: title-spin .8s linear infinite; }
+  @keyframes title-spin { to { rotate: 1turn; } }
+}
+
+/* Discovery is its own screen: move through games from the edges, act on the
+   one in front of you in a single row. */
+#spotlight-head { grid-column: 1 / -1; margin: 0; font-size: 14px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+#spotlight-head[hidden] { display: none; }
+#game-options[data-spotlight] { padding-inline: clamp(76px, 8vw, 132px); }
+#game-options[data-spotlight] .game-options-layout { grid-template-rows: auto auto; }
+#game-options[data-spotlight] .game-options-back { position: fixed; top: 24px; right: 28px; }
+#game-options[data-spotlight] #spotlight-head { grid-column: 1 / -1; }
+#game-options[data-spotlight] .game-actions { display: flex; align-items: center; gap: 12px; max-width: none; }
+#game-options[data-spotlight] .game-actions > .button[data-view] { display: none; }
+#game-options[data-spotlight] .game-actions > .button.primary { justify-content: center; min-width: 220px; margin: 0; }
+#game-options[data-spotlight] :is(#spotlight-previous, #spotlight-next):not([hidden]) {
+  position: fixed;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 3;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 0;
+  gap: 0;
+}
+#game-options[data-spotlight] #spotlight-previous { left: 20px; }
+#game-options[data-spotlight] #spotlight-next { right: 20px; }
+#game-options[data-spotlight] :is(#spotlight-previous, #spotlight-next) > svg { width: 26px; height: 26px; }
+#spotlight-next > svg { rotate: 180deg; }
+
+/* One set of arrows at a time: thumbnails pick pictures on the page, picture
+   arrows appear only full screen, where the game arrows step aside. */
+.game-options-layout:not(:has(.game-art[aria-pressed="true"])) .gallery-step { display: none; }
+#game-options[data-spotlight]:has(.game-art[aria-pressed="true"]) :is(#spotlight-previous, #spotlight-next, #spotlight-head) { visibility: hidden; }
+
+/* Discovery reads top to bottom: Play, a quiet Favorite, then the pictures. */
+#game-options[data-spotlight] .game-actions { flex-direction: column; align-items: flex-start; gap: 6px; }
+#game-options[data-spotlight] .game-actions > .button.primary { width: 260px; }
+#game-options[data-spotlight] #game-favorite { width: 260px; justify-content: center; height: 40px; }
+
+/* Favorite shows focus in its colour alone: no ring, no fill. */
+body #game-options .game-actions #game-favorite:is(:focus, :focus-visible) { outline: none; background: transparent; color: var(--accent); }
+body #game-options .game-actions #game-favorite:is(:focus, :focus-visible) > svg { color: var(--accent); }
+
+/* No Favorite in discovery: down goes straight from Play to the pictures. */
+#game-options[data-spotlight] .game-actions > #game-favorite { display: none; }
+/* Six language choices wrap onto more than one row. */
+#language .theme-options { flex-wrap: wrap; }
+
+/* Attract mode: the running game takes the picture area, its box sits over the
+   top left corner. */
+/* As tall as a 4:3 frame of the column, or as wide as the column, whichever is
+   reached first. */
+#preview-stage { position: relative; width: min(100%, calc(75% * var(--preview-ratio, 1.333))); aspect-ratio: var(--preview-ratio, 1.333); margin-inline: auto; overflow: hidden; border-radius: 14px; }
+#preview-screen { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+#preview-stage[hidden] { display: none; }
+#game-options:not([data-live]) #preview-stage { position: absolute; visibility: hidden; }
+#game-options[data-live] .game-art:not([aria-pressed="true"]) {
+  position: absolute;
+  top: -28px;
+  left: calc((100% - min(100%, 75% * var(--preview-ratio, 1.333))) / 2 - 28px);
+  z-index: 2;
+  width: 30%;
+  aspect-ratio: 3 / 4;
+}
+#game-options[data-live] .game-art:not([aria-pressed="true"]) .game-art-count { display: none; }
+
+/* Skeleton while the preview starts. */
+#preview-stage[data-loading] { background: linear-gradient(100deg, #12171d 40%, #222a34 50%, #12171d 60%) 0 0 / 300% 100%; animation: preview-shimmer 1.4s linear infinite; }
+#preview-stage[data-loading] canvas { visibility: hidden; }
+@keyframes preview-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { #preview-stage[data-loading] { animation: none; } }
+/* Over the live picture only the box itself casts a shadow, not its frame. */
+#game-options[data-live] .game-art:not([aria-pressed="true"]) { border: 0; background: none; box-shadow: none; }
+#game-options[data-live] .game-art:not([aria-pressed="true"]) img { filter: drop-shadow(0 6px 10px rgb(0 0 0 / .55)); }
+#game-options[data-live] .game-art:not([aria-pressed="true"]) .game-box { filter: none; }
+#preview-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; cursor: zoom-in; }
+#preview-still[hidden] { display: none; }
+#preview-stage[data-still] canvas { visibility: hidden; }
+#preview-stage { cursor: zoom-in; }
+#preview-stage[data-loading] { cursor: default; }
+#preview-stage[data-full] { position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; background: #000; cursor: zoom-out; }
+#preview-stage[data-full] canvas { object-fit: contain; }
+#attract-sound { position: absolute; right: 10px; bottom: 10px; z-index: 3; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgb(0 0 0 / .6); color: #fff; cursor: pointer; }
+#attract-sound > svg { width: 20px; height: 20px; }
+#attract-sound:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#preview-stage[data-loading] #attract-sound, #preview-stage[data-still] #attract-sound { display: none; }
+/* Short windows show whole rows of smaller tiles rather than one cut row. */
+@media (max-height: 700px) {
+  .recents-list.all-games { grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); }
+}
+#game-options .game-actions .button { text-align: start; }

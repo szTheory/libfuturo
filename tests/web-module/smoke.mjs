@@ -674,12 +674,13 @@ async function pageChecks(url) {
     assert.equal(await page.evaluate("document.querySelector('#status').getAttribute('role')"), "alert");
     assert.ok((await disabled()).every(Boolean), "a control is enabled on an error");
   };
-  const palNesCopy = "This cartridge is not supported: PAL cartridges are not supported. Choose another game file.";
+  await check("a PAL NES 2.0 file plays", async () => {
+    const path = join(scratch, "pal-nes2.nes");
+    await writeFile(path, await readFile(fixtures.palNes2));
+    await player.choose(path);
+    await player.says(player.PLAYING.nes);
+  });
 
-  await check("a PAL iNES 1 NES file gives its reason",
-    () => refuse("pal", "pal.nes", palNesCopy));
-  await check("a PAL NES 2.0 file gives its reason",
-    () => refuse("palNes2", "pal-nes2.nes", palNesCopy));
   await check("an unsupported NES mapper gives its reason",
     () => refuse("unsupported", "unsupported.nes",
       "This cartridge is not supported: this cartridge type is not supported. Choose another game file."));

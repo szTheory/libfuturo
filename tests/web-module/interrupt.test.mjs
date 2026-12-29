@@ -26,11 +26,12 @@ case "$1" in
 esac
 `;
 
-// The third and fourth cores' builds fetch their source first; this stands in
-// for git and reports the pinned revision.
+// The third, fourth and fifth cores' builds fetch their source first; this
+// stands in for git and reports the pinned revision.
 const PINS = {
   "scripts/build-web-geosatchel.sh": "4af406df89ce94f452360de1f8052b84606d5432",
   "scripts/build-web-gabbaboy.sh": "8125c53e39102f98e68c29974dbc8e8fb6bebae6",
+  "scripts/build-web-cogmaster.sh": "ce0bbf73fff659c30f5f651fee43f42b46245302",
 };
 const git = pin => `#!/usr/bin/env bash
 case " $* " in

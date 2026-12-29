@@ -1,0 +1,66 @@
+name: WonderSwan module
+
+# The player release carries AweBird's WonderSwan and Color module, built from a
+# pinned public commit with the CC0 Metis boot firmware inside. This proves a
+# clean hosted runner can build it and that it behaves as the player expects,
+# with authored cartridges. No Bandai firmware or games.
+
+on:
+  pull_request:
+    paths:
+      - "examples/browser-player/**"
+      - "scripts/build-web-awebird.sh"
+      - "include/**"
+      - "scripts/check-awebird-module.mjs"
+      - "scripts/fp"
+      - "scripts/fp-run.mjs"
+      - "tests/web-module/ws.test.mjs"
+      - "tests/web-module/fake-dom.mjs"
+      - "tests/web-module/fake-glue/**"
+      - "tests/web-module/fixtures.mjs"
+      - ".github/workflows/ws-module.yml"
+  push:
+    branches: [main]
+    paths:
+      - "examples/browser-player/**"
+      - "scripts/build-web-awebird.sh"
+      - "include/**"
+      - "scripts/check-awebird-module.mjs"
+      - "scripts/fp"
+      - "scripts/fp-run.mjs"
+      - "tests/web-module/ws.test.mjs"
+      - "tests/web-module/fake-dom.mjs"
+      - "tests/web-module/fake-glue/**"
+      - "tests/web-module/fixtures.mjs"
+      - ".github/workflows/ws-module.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ws-module:
+    name: Build and check the WonderSwan module
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Set up Node.js
+        uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6 # v4.0.4
+        with:
+          node-version: 22.12.0
+      - name: Build the module from the pinned public sources
+        run: bash scripts/build-web-awebird.sh build/awebird-web
+      - name: Check the built module headlessly
+        run: node scripts/check-awebird-module.mjs build/awebird-web
+      - name: Check play and refusals in the player
+        env:
+          LF_WS_MODULE: build/awebird-web
+        run: node --test --test-timeout=120000 --test-force-exit tests/web-module/ws.test.mjs

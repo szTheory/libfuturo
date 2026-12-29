@@ -1,7 +1,7 @@
 # LibFuturo browser player
 
 Plays your own NES `.nes` and Atari 7800 `.a78` or headerless `.bin` files in
-desktop Chrome. The 7800 plays NTSC and PAL; NES PAL cartridges are refused.
+desktop Chrome. The 7800 and the NES play NTSC and PAL.
 PAL 7800 games are drawn with the warm NTSC palette, so their colours are an
 approximation, not accurate PAL output.
 
@@ -126,7 +126,6 @@ await player.load(file, { region: "auto", saveKey: false });
 | `code` | `detail` | When |
 |--------|----------|------|
 | `insecure-context` | a sentence | `createPlayer` outside HTTPS or localhost |
-| `unsupported` | `PAL cartridges are not supported` | A PAL NES cartridge |
 | `unsupported` | `the file is too large` | Over 1,048,704 bytes for `.a78`/`.bin`, or 64 MiB for `.nes` |
 | `unsupported` | `this cartridge type is not supported` | The core refuses the cartridge |
 | `failed` | `unreadable` | Not a `.nes`, `.a78` or `.bin` game that can be loaded |

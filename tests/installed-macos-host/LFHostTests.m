@@ -4136,7 +4136,7 @@ static int run_sms_admission(const char *dmgFixtureArgument) {
                     wrongFamilyRefused);
       return EXIT_FAILURE;
     }
-    (void)puts("host_sms_admission: profile=cogmaster-sms-ntsc-v1 "
+    (void)puts("host_sms_admission: profile=sms-ntsc-v1 "
                "suffix=case-insensitive rgb24=oracle pcm=mono-48000-oracle "
                "bounded=pass wrong-family=refused result=pass");
     return EXIT_SUCCESS;
@@ -5383,24 +5383,24 @@ static int run_core_wave_save_restart(NSString *ggFixturePath,
       LFHostSessionErrorContentChanged);
   const BOOL ggFresh = run_core_wave_save_phase(
       ggFixturePath, ggBytes, NO, LFCoreWaveSavePayloadGameGear,
-      @"cogmaster-gg-ntsc-v1", @"gg-export-ntsc-native-fm-off",
-      @"cogmaster-gg-sega-eeprom-v1", 128U, ggRoot, 0U, 1U, NO);
+      @"gg-ntsc-v1", @"gg-export-ntsc-native-fm-off",
+      @"gg-sega-eeprom-v1", 128U, ggRoot, 0U, 1U, NO);
   const BOOL ggFailedUpdate = ggFresh && run_core_wave_save_phase(
       ggFixturePath, ggBytes, NO, LFCoreWaveSavePayloadGameGear,
-      @"cogmaster-gg-ntsc-v1", @"gg-export-ntsc-native-fm-off",
-      @"cogmaster-gg-sega-eeprom-v1", 128U, ggRoot, 1U, 2U, YES);
+      @"gg-ntsc-v1", @"gg-export-ntsc-native-fm-off",
+      @"gg-sega-eeprom-v1", 128U, ggRoot, 1U, 2U, YES);
   const BOOL ggRecovered = ggFailedUpdate && run_core_wave_save_phase(
       ggFixturePath, ggBytes, NO, LFCoreWaveSavePayloadGameGear,
-      @"cogmaster-gg-ntsc-v1", @"gg-export-ntsc-native-fm-off",
-      @"cogmaster-gg-sega-eeprom-v1", 128U, ggRoot, 1U, 2U, NO);
+      @"gg-ntsc-v1", @"gg-export-ntsc-native-fm-off",
+      @"gg-sega-eeprom-v1", 128U, ggRoot, 1U, 2U, NO);
   const BOOL smsFirst = run_core_wave_save_phase(
       smsFixturePath, smsBytes, NO, LFCoreWaveSavePayloadSMS,
-      @"cogmaster-sms-ntsc-v1", @"sms2-export-ntsc-fm-off",
-      @"cogmaster-sms-sega-sram-v1", 32768U, smsRoot, 0U, 1U, NO);
+      @"sms-ntsc-v1", @"sms2-export-ntsc-fm-off",
+      @"sms-sega-sram-v1", 32768U, smsRoot, 0U, 1U, NO);
   const BOOL smsRestored = smsFirst && run_core_wave_save_phase(
       smsFixturePath, smsBytes, NO, LFCoreWaveSavePayloadSMS,
-      @"cogmaster-sms-ntsc-v1", @"sms2-export-ntsc-fm-off",
-      @"cogmaster-sms-sega-sram-v1", 32768U, smsRoot, 1U, 2U, NO);
+      @"sms-ntsc-v1", @"sms2-export-ntsc-fm-off",
+      @"sms-sega-sram-v1", 32768U, smsRoot, 1U, 2U, NO);
   const BOOL genesisFirst = genesisWritten && run_core_wave_save_phase(
       genesisPath, genesisBytes, YES, LFCoreWaveSavePayloadGenesis,
       @"genewhip-ntsc-v1", @"genewhip-va3-ntsc-u-sram8k",
@@ -5483,13 +5483,13 @@ static int run_core_wave_save_golden(BOOL writing, NSString *golden,
     if (ready && [name isEqualToString:@"gg"]) {
       passed = run_core_wave_save_phase(
           ggFixturePath, ggBytes, NO, LFCoreWaveSavePayloadGameGear,
-          @"cogmaster-gg-ntsc-v1", @"gg-export-ntsc-native-fm-off",
-          @"cogmaster-gg-sega-eeprom-v1", 128U, rootURL, prior, next, NO);
+          @"gg-ntsc-v1", @"gg-export-ntsc-native-fm-off",
+          @"gg-sega-eeprom-v1", 128U, rootURL, prior, next, NO);
     } else if (ready && [name isEqualToString:@"sms"]) {
       passed = run_core_wave_save_phase(
           smsFixturePath, smsBytes, NO, LFCoreWaveSavePayloadSMS,
-          @"cogmaster-sms-ntsc-v1", @"sms2-export-ntsc-fm-off",
-          @"cogmaster-sms-sega-sram-v1", 32768U, rootURL, prior, next, NO);
+          @"sms-ntsc-v1", @"sms2-export-ntsc-fm-off",
+          @"sms-sega-sram-v1", 32768U, rootURL, prior, next, NO);
     } else if (ready) {
       passed = run_core_wave_save_phase(
           genesisPath, genesisBytes, YES, LFCoreWaveSavePayloadGenesis,

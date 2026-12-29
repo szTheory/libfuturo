@@ -24,6 +24,10 @@ Limits:
 - No hardware accuracy, broad game compatibility, stable ABI, or browser or
   Linux support for the new systems (Master System, Game Gear, Genesis, Atari
   2600, ColecoVision) is claimed.
+- The released browser player includes Master System and Game Gear, built from a
+  newer Cogmaster pin than the profile above. That is a play route with its own
+  limits, in the [Cogmaster guide](cogmaster-profile.md#in-the-player), not a
+  qualification of this profile in a browser.
 - Cores are trusted libraries that run in the host process.
 
 The synthetic profile is a conformance fixture; it does not emulate console

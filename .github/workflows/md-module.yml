@@ -1,0 +1,76 @@
+name: Mega Drive module
+
+# The player release carries Genewhip's module for Mega Drive and Genesis, built
+# from its public tag. This proves a clean hosted runner can build it, that its
+# pictures match the native core's, and that it behaves as the player expects,
+# with generated cartridges. No firmware or games.
+
+on:
+  pull_request:
+    paths:
+      - "examples/browser-player/**"
+      - "include/**"
+      - "src/genewhip_adapter.c"
+      - "src/libfuturo_internal.h"
+      - "src/sha256.*"
+      - "src/synthetic.c"
+      - "scripts/build-web-genewhip.sh"
+      - "scripts/check-genewhip-module.mjs"
+      - "scripts/fp"
+      - "scripts/fp-run.mjs"
+      - "tests/installed-consumer/genewhip_*"
+      - "tests/web-module/md.test.mjs"
+      - "tests/web-module/fake-dom.mjs"
+      - "tests/web-module/fake-glue/**"
+      - "tests/web-module/fixtures.mjs"
+      - ".github/workflows/md-module.yml"
+  push:
+    branches: [main]
+    paths:
+      - "examples/browser-player/**"
+      - "include/**"
+      - "src/genewhip_adapter.c"
+      - "src/libfuturo_internal.h"
+      - "src/sha256.*"
+      - "src/synthetic.c"
+      - "scripts/build-web-genewhip.sh"
+      - "scripts/check-genewhip-module.mjs"
+      - "scripts/fp"
+      - "scripts/fp-run.mjs"
+      - "tests/installed-consumer/genewhip_*"
+      - "tests/web-module/md.test.mjs"
+      - "tests/web-module/fake-dom.mjs"
+      - "tests/web-module/fake-glue/**"
+      - "tests/web-module/fixtures.mjs"
+      - ".github/workflows/md-module.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  md-module:
+    name: Build and check the Mega Drive module
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Set up Node.js
+        uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6 # v4.0.4
+        with:
+          node-version: 22.12.0
+      - name: Build the module from the public Genewhip tag
+        run: bash scripts/build-web-genewhip.sh build/genewhip-web
+      - name: Check the built module headlessly
+        run: node scripts/check-genewhip-module.mjs build/genewhip-web
+      - name: Check saves and refusals in the player
+        env:
+          LF_MD_MODULE: build/genewhip-web
+        run: node --test --test-timeout=120000 --test-force-exit tests/web-module/md.test.mjs

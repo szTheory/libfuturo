@@ -60,16 +60,16 @@
 #define LF_COGMASTER_BATTERY_BYTES ((size_t)32768U)
 #define LF_COGMASTER_GG_EEPROM_BYTES ((size_t)128U)
 
-static const char k_cogmaster_sms_profile_id[] = "cogmaster-sms-ntsc-v1";
+static const char k_cogmaster_sms_profile_id[] = "sms-ntsc-v1";
 static const char k_cogmaster_sms_configuration_id[] =
     "sms2-export-ntsc-fm-off";
-static const char k_cogmaster_gg_profile_id[] = "cogmaster-gg-ntsc-v1";
+static const char k_cogmaster_gg_profile_id[] = "gg-ntsc-v1";
 static const char k_cogmaster_gg_configuration_id[] =
     "gg-export-ntsc-native-fm-off";
 static const char k_cogmaster_battery_identity[] =
-    "cogmaster-sms-sega-sram-v1";
+    "sms-sega-sram-v1";
 static const char k_cogmaster_gg_eeprom_identity[] =
-    "cogmaster-gg-sega-eeprom-v1";
+    "gg-sega-eeprom-v1";
 static const char k_cogmaster_core_id[] = "cogmaster";
 
 typedef struct lf_cogmaster_profile_spec {
@@ -908,36 +908,3 @@ lf_status lf_cogmaster_import_media(lf_cogmaster_state *state,
   return map_cogmaster_status(
       cogmaster_import_battery(state->core, source, extent_bytes));
 }
-
-#ifdef LF_WEB_BUILD
-lf_status lf_cogmaster_snapshot_size(lf_cogmaster_state *state, size_t *size) {
-  if (!state || !size || !state->loaded) return LF_INVALID_ARGUMENT;
-  if (state->battery_media_available) return LF_UNSUPPORTED;
-  *size = state->rollback_size_bytes;
-  return LF_OK;
-}
-
-lf_status lf_cogmaster_capture_snapshot(lf_cogmaster_state *state,
-                                        uint8_t *data, size_t capacity) {
-  size_t size = 0;
-  lf_status status = lf_cogmaster_snapshot_size(state, &size);
-  if (status != LF_OK) return status;
-  if (!data) return LF_INVALID_ARGUMENT;
-  if (capacity < size) return LF_BUFFER_TOO_SMALL;
-  return map_cogmaster_status(cogmaster_state_save(state->core, data, size));
-}
-
-lf_status lf_cogmaster_restore_snapshot(lf_cogmaster_state *state,
-                                        const uint8_t *data, size_t length) {
-  size_t size = 0;
-  lf_status status = lf_cogmaster_snapshot_size(state, &size);
-  if (status != LF_OK) return status;
-  if (!data || size != length) return LF_INVALID_ARGUMENT;
-  status = map_cogmaster_status(cogmaster_state_load(state->core, data, length));
-  if (status != LF_OK) return status;
-  state->delivered_buttons = 0U;
-  state->pending_buttons = 0U;
-  state->positive_advance_started = 1;
-  return LF_OK;
-}
-#endif

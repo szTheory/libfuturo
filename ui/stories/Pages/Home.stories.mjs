@@ -1547,7 +1547,9 @@ export const GameOptions = {
       pad.buttons[index].pressed = true;
       await waitFor(() => doc.activeElement === dialog.querySelector(selector));
       for (const button of dialog.querySelectorAll(".game-actions button")) {
-        expect(win.getComputedStyle(button).backgroundColor === highlight).toBe(button === doc.activeElement);
+        // Favorite shows focus in its text colour, not with a fill.
+        expect(win.getComputedStyle(button).backgroundColor === highlight)
+          .toBe(button === doc.activeElement && button.id !== "game-favorite");
       }
       pad.buttons[index].pressed = false;
       await new Promise(resolve => setTimeout(resolve, 45));

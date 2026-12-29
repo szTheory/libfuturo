@@ -20,10 +20,10 @@
 #define COGMASTER_BATTERY_BYTES ((size_t)32768U)
 #define COGMASTER_BATTERY_VIDEO_BYTES ((size_t)256U * 192U * 3U)
 #define COGMASTER_BATTERY_AUDIO_SAMPLES ((size_t)802U)
-#define COGMASTER_BATTERY_ID "cogmaster-sms-sega-sram-v1"
-#define COGMASTER_BATTERY_PROFILE "cogmaster-sms-ntsc-v1"
+#define COGMASTER_BATTERY_ID "sms-sega-sram-v1"
+#define COGMASTER_BATTERY_PROFILE "sms-ntsc-v1"
 #define COGMASTER_BATTERY_CONFIGURATION "sms2-export-ntsc-fm-off"
-#define COGMASTER_GG_PROFILE "cogmaster-gg-ntsc-v1"
+#define COGMASTER_GG_PROFILE "gg-ntsc-v1"
 #define COGMASTER_GG_CONFIGURATION "gg-export-ntsc-native-fm-off"
 #define COGMASTER_BATTERY_FIXTURE_SHA256 \
   "bebe7dd486c9e0f4c903d0f2b83ddba312b5bf8c1ef1d199d372e50f4845c7fb"

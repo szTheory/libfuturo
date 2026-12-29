@@ -94,7 +94,7 @@ export function createRecents({ indexedDB = globalThis.indexedDB } = {}) {
 
   async function record({ fileName, name, system, contentSha256, openedAt = Date.now() } = {}) {
     const label = typeof name === "string" && name ? name : displayName(fileName);
-    const machine = ["nes", "gb", "gbc", "sms", "gg", "ngpc", "neogeo"].includes(system) ? system : "a78";
+    const machine = ["nes", "gb", "gbc", "sms", "gg", "md", "pce", "ws", "wsc", "ngpc", "neogeo"].includes(system) ? system : "a78";
     try {
       const db = await database();
       const transaction = db.transaction(STORE, "readwrite");

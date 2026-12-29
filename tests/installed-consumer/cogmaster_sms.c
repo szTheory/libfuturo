@@ -7,11 +7,11 @@
 int main(void) {
   lf_profile profile = {.struct_size = sizeof(profile)};
   lf_instance *instance = NULL;
-  if (lf_get_profile("cogmaster-sms-ntsc-v1", NULL, &profile) !=
+  if (lf_get_profile("sms-ntsc-v1", NULL, &profile) !=
           LF_INVALID_ARGUMENT ||
       profile.profile_id != NULL || profile.core_id != NULL ||
       profile.build_id != NULL ||
-      lf_create("cogmaster-sms-ntsc-v1", NULL, &instance) !=
+      lf_create("sms-ntsc-v1", NULL, &instance) !=
           LF_INVALID_ARGUMENT ||
       instance != NULL) {
     (void)lf_destroy(&instance);
@@ -58,7 +58,7 @@ static int input_fail(const char *message) {
 
 static int profile_matches(const lf_profile *profile) {
   return profile != NULL && profile->profile_id != NULL &&
-         strcmp(profile->profile_id, "cogmaster-sms-ntsc-v1") == 0 &&
+         strcmp(profile->profile_id, "sms-ntsc-v1") == 0 &&
          profile->core_id != NULL && strcmp(profile->core_id, "cogmaster") == 0 &&
          profile->video_format == LF_VIDEO_RGB24 &&
          profile->video_width == VIDEO_WIDTH &&
@@ -200,7 +200,7 @@ static int run_input_guest_journey(int mutate_input) {
   const size_t rom_size =
       lf_build_cogmaster_sms_input_fixture(rom, sizeof(rom));
   if (rom_size != sizeof(rom) ||
-      lf_create("cogmaster-sms-ntsc-v1", NULL, &instance) != LF_OK ||
+      lf_create("sms-ntsc-v1", NULL, &instance) != LF_OK ||
       instance == NULL) {
     (void)lf_destroy(&instance);
     return input_fail("input guest instance creation failed");
@@ -404,9 +404,9 @@ static int verify_mode_refusal(uint8_t r1_value, uint32_t expected_height) {
   const size_t rom_size = lf_build_cogmaster_sms_mode_fixture(
       rom, sizeof(rom), r1_value);
   if (rom_size != sizeof(rom) ||
-      lf_create("cogmaster-sms-ntsc-v1", NULL, &refused) != LF_OK ||
+      lf_create("sms-ntsc-v1", NULL, &refused) != LF_OK ||
       refused == NULL ||
-      lf_create("cogmaster-sms-ntsc-v1", NULL, &twin) != LF_OK ||
+      lf_create("sms-ntsc-v1", NULL, &twin) != LF_OK ||
       twin == NULL || !load_public_fixture(refused, rom, rom_size,
                                            &load_result) ||
       !load_public_fixture(twin, rom, rom_size, &load_result)) {
@@ -611,9 +611,9 @@ static int verify_failed_load_preserves_session(lf_status expected_status,
   lf_run_result failed_result = {.struct_size = sizeof(failed_result)};
   lf_run_result twin_result = {.struct_size = sizeof(twin_result)};
   if (rom_size != sizeof(rom) ||
-      lf_create("cogmaster-sms-ntsc-v1", NULL, &failed) != LF_OK ||
+      lf_create("sms-ntsc-v1", NULL, &failed) != LF_OK ||
       failed == NULL ||
-      lf_create("cogmaster-sms-ntsc-v1", NULL, &twin) != LF_OK ||
+      lf_create("sms-ntsc-v1", NULL, &twin) != LF_OK ||
       twin == NULL || !load_public_fixture(failed, rom, rom_size,
                                            &load_result) ||
       !load_public_fixture(twin, rom, rom_size, &load_result) ||
@@ -793,9 +793,9 @@ int main(int argc, char **argv) {
   const size_t rom_bytes =
       lf_build_cogmaster_sms_fixture(rom, sizeof(rom));
   const lf_status status =
-      lf_get_profile("cogmaster-sms-ntsc-v1", NULL, &profile);
+      lf_get_profile("sms-ntsc-v1", NULL, &profile);
   const lf_status named_status = lf_get_profile(
-      "cogmaster-sms-ntsc-v1", "sms2-export-ntsc-fm-off", &named_profile);
+      "sms-ntsc-v1", "sms2-export-ntsc-fm-off", &named_profile);
   if (status != LF_OK) {
     (void)fprintf(stderr,
                    "cogmaster_sms: profile lookup failed status=%u\n",
@@ -815,9 +815,9 @@ int main(int argc, char **argv) {
       !digest_matches(rom_digest, lf_cogmaster_sms_oracle_rom_sha256)) {
     return fail("fixture SHA-256 mismatch");
   }
-  if (lf_create("cogmaster-sms-ntsc-v1", NULL, &instance) != LF_OK ||
+  if (lf_create("sms-ntsc-v1", NULL, &instance) != LF_OK ||
       instance == NULL ||
-      lf_create("cogmaster-sms-ntsc-v1", NULL, &named_instance) != LF_OK ||
+      lf_create("sms-ntsc-v1", NULL, &named_instance) != LF_OK ||
       named_instance == NULL) {
     (void)lf_destroy(&instance);
     (void)lf_destroy(&named_instance);

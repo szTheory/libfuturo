@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build the browser player and its pinned cores (Muhtari, Nesturbator,
-# GeoSatchel and GabbaBoy, pinned Emscripten), serve it on loopback and open it
-# in Google Chrome.
+# GeoSatchel, GabbaBoy and Cogmaster, pinned Emscripten), add DuoSpool's
+# published PC Engine provider, Genewhip and AweBird, serve it on loopback
+# and open it in Google Chrome.
 #   scripts/play-web.sh [--no-open | --build-only]
 set -euo pipefail
 
@@ -37,8 +38,8 @@ SOURCE_REVISION="$(git -C "$ROOT_DIR" rev-parse HEAD)"
 readonly SOURCE_REVISION
 mkdir -p "$WORK_DIR"
 
-# Remove only the container this run created. The third and fourth cores' builds
-# remove their own when they are told to stop.
+# Remove only the container this run created. The third, fourth and fifth cores'
+# builds remove their own when they are told to stop.
 client=''
 module_build=''
 cleanup() {
@@ -181,6 +182,30 @@ module_build=$!
 wait "$module_build"
 module_build=''
 cp "$GB_DIR/libfuturo-gb.mjs" "$GB_DIR/libfuturo-gb.wasm" "$WORK_DIR/dist/"
+
+# Fifth core: Master System and Game Gear, from Cogmaster's public tag.
+SMS_DIR="$WORK_DIR/cogmaster"
+bash "$ROOT_DIR/scripts/build-web-cogmaster.sh" "$SMS_DIR" &
+module_build=$!
+wait "$module_build"
+module_build=''
+cp "$SMS_DIR/libfuturo-sms.mjs" "$SMS_DIR/libfuturo-sms.wasm" "$WORK_DIR/dist/"
+
+# Sixth core: TurboGrafx-16 and PC Engine, DuoSpool's published provider.
+PCE_DIR="$WORK_DIR/duospool"
+bash "$ROOT_DIR/scripts/build-web-duospool.sh" "$PCE_DIR"
+cp "$PCE_DIR/libfuturo-pce.mjs" "$PCE_DIR/libfuturo-pce.wasm" \
+  "$PCE_DIR/candidate.mjs" "$PCE_DIR/facade.mjs" "$WORK_DIR/dist/"
+
+# Seventh core: Mega Drive / Genesis, built from Genewhip's public tag.
+MD_DIR="$WORK_DIR/genewhip"
+bash "$ROOT_DIR/scripts/build-web-genewhip.sh" "$MD_DIR"
+cp "$MD_DIR/libfuturo-md.mjs" "$MD_DIR/libfuturo-md.wasm" "$WORK_DIR/dist/"
+
+# Eighth core: WonderSwan and Color, AweBird with the CC0 Metis boot firmware.
+WS_DIR="$WORK_DIR/awebird"
+bash "$ROOT_DIR/scripts/build-web-awebird.sh" "$WS_DIR"
+cp "$WS_DIR/libfuturo-ws.mjs" "$WS_DIR/libfuturo-ws.wasm" "$WORK_DIR/dist/"
 
 trap - EXIT INT TERM
 cleanup
