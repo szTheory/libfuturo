@@ -11,12 +11,12 @@
 // against each artifact's own receipt.
 
 /** The published version and tag. The namespace must stay desktop-v*. */
-export const VERSION = "0.4.0";
+export const VERSION = "0.5.0";
 export const TAG = `desktop-v${VERSION}`;
 export const RELEASE_TITLE = `FuturoPlayer ${VERSION}`;
 
 /** The browser release that must stay Latest after the desktop pre-release. */
-export const LATEST_BROWSER_TAG = "v0.9.0";
+export const LATEST_BROWSER_TAG = "v0.10.0";
 
 /** The repository the release belongs to. */
 export const REPOSITORY = "szTheory/libfuturo";
@@ -139,9 +139,10 @@ export function renderNotes({ version, digests, runId, headSha }) {
 
 FuturoPlayer bundles browser player ${LATEST_BROWSER_TAG} in Electron.
 
-- Game Boy and Game Boy Color games play, from .gb and .gbc files. Cartridges with up to 32 KiB of battery RAM keep their saves; cartridges without a battery have save states and rewind. MBC6, MBC7 and rumble cartridges are refused. No boot ROM and no games are included.
-- Copy error adds the app version, core build, operating system and architecture, so a report says what refused the file.
-- Home is now the last item in the pause menu, and About shows one version number.
+- Master System, Game Gear, Mega Drive (NTSC only), PC Engine HuCards and WonderSwan games play. Mega Drive and PC Engine are early cores: PC Engine has no saves or save states, and WonderSwan cartridges that save to EEPROM are refused.
+- NES PAL cartridges now play. Save states made by the previous version do not restore; battery saves carry over.
+- A new home screen with cover art, a page for each game with a running preview, and discovery of unplayed games. No games are included.
+- The interface is available in English, French, German, Italian and Spanish.
 
 The packaged player uses the browser Gamepad API. The experimental macOS
 controller reader used in development is separate. Home, Capture, battery

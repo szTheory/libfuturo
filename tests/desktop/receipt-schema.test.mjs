@@ -119,7 +119,7 @@ test("about-menu accepts the placeholder or a real shell version but not a malfo
       appVersion: applicationVersion,
       menuAbout: { role: "about", accelerator: null },
       showAboutPanel: "function",
-      manifestVersion: "0.9.0",
+      manifestVersion: "0.10.0",
     },
   });
   const statusOf = version => evaluateLifecycleReceipt({ lifecycle: lifecycleFor(version) })
