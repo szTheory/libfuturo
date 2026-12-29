@@ -281,7 +281,11 @@ left as they are; battery saves carry over. Atari 7800
 configurations, so the menu says "Save states aren't available for this game."
 and the game keeps running. Master System and Game Gear offer no save states;
 which of their battery saves are kept is in the [Master System and Game Gear
-guide](cogmaster-profile.md#in-the-player). State storage is IndexedDB under the app origin and
+guide](cogmaster-profile.md#in-the-player). Mega Drive cartridges without a
+battery capture and restore states; those with a battery offer none, so a
+restore cannot roll their save back. TurboGrafx-16 / PC Engine (DuoSpool) has
+neither saves nor states, and WonderSwan (AweBird) has battery saves but no
+states. State storage is IndexedDB under the app origin and
 is best effort: the browser can clear it, and the page does not request
 persistent storage.
 
@@ -291,7 +295,9 @@ machine-snapshot workflow; this section describes the shipped player only.
 ## Shipped player and release folder
 
 The shipped player is one JavaScript interface for NES, Atari 7800, Game Boy,
-Game Boy Color, Master System, Game Gear and Neo Geo Pocket Color. The page
+Game Boy Color, Master System, Game Gear, Mega Drive / Genesis, TurboGrafx-16 /
+PC Engine, WonderSwan / WonderSwan Color and Neo Geo Pocket Color. The PC
+Engine module is wasm64 and needs a browser with WebAssembly memory64. The page
 never displays the chosen file's name, path or bytes; it names the detected
 system and keeps the export filename local to the download.
 
