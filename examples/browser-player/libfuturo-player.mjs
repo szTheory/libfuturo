@@ -2262,6 +2262,8 @@ export function createPlayer(canvas, {
         saveState,
         saveStatus,
         saveNotice,
+        // False only when the core says this cartridge keeps nothing of its own.
+        persistentMedia: attached || !(reply.media?.ok === false && reply.media.status === 2),
       };
     } catch (error) {
       // The failure path mirrors the success order: the old worker's exact

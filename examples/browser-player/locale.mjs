@@ -2,6 +2,8 @@
 // Translate only authored copy. File names, game titles and device IDs are
 // interpolation values, never keys in the catalog.
 const french = Object.freeze({
+  "Turn preview sound on": "Activer le son de l’aperçu",
+  "Turn preview sound off": "Couper le son de l’aperçu",
   "The game crashed and was restarted a few seconds back.": "Le jeu a planté et a été relancé quelques secondes en arrière.",
   "The game crashed and was restarted.": "Le jeu a planté et a été relancé.",
   "Language": "Langue",
@@ -435,6 +437,8 @@ const french = Object.freeze({
 });
 
 const german = Object.freeze({
+  "Turn preview sound on": "Ton der Vorschau einschalten",
+  "Turn preview sound off": "Ton der Vorschau ausschalten",
   "The game crashed and was restarted a few seconds back.": "Das Spiel ist abgestürzt und wurde einige Sekunden früher neu gestartet.",
   "The game crashed and was restarted.": "Das Spiel ist abgestürzt und wurde neu gestartet.",
   "Language": "Sprache",
@@ -868,6 +872,8 @@ const german = Object.freeze({
 });
 
 const italian = Object.freeze({
+  "Turn preview sound on": "Attiva l’audio dell’anteprima",
+  "Turn preview sound off": "Disattiva l’audio dell’anteprima",
   "The game crashed and was restarted a few seconds back.": "Il gioco si è bloccato ed è stato riavviato da qualche secondo prima.",
   "The game crashed and was restarted.": "Il gioco si è bloccato ed è stato riavviato.",
   "Language": "Lingua",
@@ -1300,6 +1306,8 @@ const italian = Object.freeze({
 });
 
 const spanish = Object.freeze({
+  "Turn preview sound on": "Activar el sonido de la vista previa",
+  "Turn preview sound off": "Desactivar el sonido de la vista previa",
   "The game crashed and was restarted a few seconds back.": "El juego se ha bloqueado y se ha reiniciado unos segundos antes.",
   "The game crashed and was restarted.": "El juego se ha bloqueado y se ha reiniciado.",
   "Language": "Idioma",

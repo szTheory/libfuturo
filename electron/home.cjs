@@ -29,7 +29,7 @@ const HOME_VERSION = 1;
 const MAX_ROOTS = 50;
 const MAX_ENTRIES = 500;
 const MAX_SCAN = 2000;
-const MAX_MAP = 5000;
+const MAX_MAP = 25000;
 const NAME_MAX = 80;
 const ID_LENGTH = 16;
 
