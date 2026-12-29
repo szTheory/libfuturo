@@ -2732,7 +2732,8 @@ async function restoreStateNow(record, opener) {
   }
   if (identity !== stateIdentity) return;
   if (!restored?.ok) {
-    showStateNote(t("The state could not be restored. You can keep playing."), true);
+    showStateNote(record.buildId !== identity.buildId ? STATE_REFUSAL_COPY.build
+      : t("The state could not be restored. You can keep playing."), true);
     opener?.focus();
     return;
   }
@@ -2747,7 +2748,7 @@ async function deleteStateNow(record) {
   const identity = stateIdentity;
   const position = stateItems.indexOf(record);
   try {
-    await stateStore.delete(stateRules.stateKey(identity, record.slot));
+    await stateStore.delete(stateRules.stateKey(record, record.slot));
   } catch {
     if (identity !== stateIdentity) return;
     showStateNote(t("The state could not be deleted."), true);

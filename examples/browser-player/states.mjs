@@ -175,11 +175,13 @@ export function stateCompatibility(record, identity) {
   }
   // NES and Atari 7800 states made by another build are offered: the snapshot
   // names its core, and restoreAcrossBuilds decides from the bytes.
-  if (record.buildId !== identity.buildId && !CARRIED_SYSTEMS.includes(record.system)) {
+  const otherProfile = record.profileId !== identity.profileId
+    || record.configurationId !== identity.configurationId;
+  if (record.buildId !== identity.buildId
+      && (otherProfile || !CARRIED_SYSTEMS.includes(record.system))) {
     return { ok: false, reason: "build" };
   }
-  if (record.profileId !== identity.profileId
-      || record.configurationId !== identity.configurationId) {
+  if (otherProfile) {
     return { ok: false, reason: "profile" };
   }
   if (!Number.isInteger(record.extentBytes) || record.extentBytes <= 0
