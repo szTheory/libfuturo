@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build the browser player and its pinned cores (Muhtari, Nesturbator,
-# GeoSatchel, GabbaBoy and Cogmaster, pinned Emscripten), serve it on loopback
+# GeoSatchel, GabbaBoy and Cogmaster, pinned Emscripten), add DuoSpool's
+# published PC Engine provider, serve it on loopback
 # and open it in Google Chrome.
 #   scripts/play-web.sh [--no-open | --build-only]
 set -euo pipefail
@@ -189,6 +190,12 @@ module_build=$!
 wait "$module_build"
 module_build=''
 cp "$SMS_DIR/libfuturo-sms.mjs" "$SMS_DIR/libfuturo-sms.wasm" "$WORK_DIR/dist/"
+
+# Sixth core: TurboGrafx-16 and PC Engine, DuoSpool's published provider.
+PCE_DIR="$WORK_DIR/duospool"
+bash "$ROOT_DIR/scripts/build-web-duospool.sh" "$PCE_DIR"
+cp "$PCE_DIR/libfuturo-pce.mjs" "$PCE_DIR/libfuturo-pce.wasm" \
+  "$PCE_DIR/candidate.mjs" "$PCE_DIR/facade.mjs" "$WORK_DIR/dist/"
 
 trap - EXIT INT TERM
 cleanup

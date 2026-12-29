@@ -91,6 +91,9 @@ async function boot() {
         ...(roles.has("md-module") && roles.has("md-wasm") ? {
           md: { module: name("md-module"), wasm: name("md-wasm") },
         } : {}),
+        ...(roles.has("pce-module") && roles.has("pce-wasm") ? {
+          pce: { module: name("pce-module"), wasm: name("pce-wasm") },
+        } : {}),
         ...(roles.has("ngpc-module") && roles.has("ngpc-wasm") ? {
           ngpc: { module: name("ngpc-module"), wasm: name("ngpc-wasm") },
         } : {}),

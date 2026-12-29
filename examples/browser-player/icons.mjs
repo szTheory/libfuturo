@@ -118,6 +118,17 @@ const CONSOLES = Object.freeze({
     <path fill="#232530" d="M44 44h5v5h5v5h-5v5h-5v-5h-5v-5h5z"/>
     <circle fill="#232530" cx="65" cy="53" r="4.5"/><circle fill="#232530" cx="75" cy="47" r="4.5"/>
     <path stroke="#343443" stroke-width="2.5" d="M50 64h6m3 0h6m6-4h8m-8 4h8m-8 4h6"/>`,
+  "system-pce": `
+    <rect x="16" y="18" width="88" height="48" rx="6" fill="#c9c6bd"/>
+    <rect x="16" y="14" width="88" height="46" rx="6" fill="#eceae3"/>
+    <path fill="#bfbcb2" d="M16 46h88v14H16z"/>
+    <path fill="#d9d6cd" d="M24 19h54v22H24z"/>
+    <path fill="#2b2e35" d="M36 24h30v4H36z"/>
+    <path stroke="#a5a298" d="M24 33h54m-54 4h54"/>
+    <path fill="#d8503f" d="M85 20h12v5H85z"/>
+    <circle fill="#3a3d45" cx="91" cy="35" r="4"/>
+    <path fill="#22252c" d="M26 50h8v5h-8zm12 0h8v5h-8z"/>
+    <path fill="#e0a43a" d="M84 51h10v3H84z"/>`,
   "system-gg": `
     <rect x="4" y="8" width="112" height="62" rx="16" fill="#171a21"/>
     <rect x="4" y="6" width="112" height="60" rx="16" fill="#464d58"/>

@@ -112,7 +112,7 @@ function sanitizeIdentity(value) {
   return {
     contentSha256,
     size: Number.isSafeInteger(value.size) && value.size >= 0 ? value.size : null,
-    system: ["nes", "a78", "gb", "gbc", "sms", "gg", "md", "ngpc", "neogeo"].includes(value.system) ? value.system : null,
+    system: ["nes", "a78", "gb", "gbc", "sms", "gg", "md", "pce", "ngpc", "neogeo"].includes(value.system) ? value.system : null,
   };
 }
 
@@ -149,7 +149,7 @@ function sanitizeHostEvent(detail) {
   if (typeof detail.ok === "boolean") event.ok = detail.ok;
   if (typeof detail.code === "string" && detail.code.length <= 40) event.code = detail.code;
   if (typeof detail.slot === "string" && detail.slot.length <= 80) event.slot = detail.slot;
-  if (["nes", "a78", "gb", "gbc", "sms", "gg", "md", "ngpc", "neogeo"].includes(detail.system)) event.system = detail.system;
+  if (["nes", "a78", "gb", "gbc", "sms", "gg", "md", "pce", "ngpc", "neogeo"].includes(detail.system)) event.system = detail.system;
   const identity = sanitizeIdentity(detail.identity);
   if (identity) event.identity = identity;
   const capabilities = sanitizeCapabilities(detail.capabilities);
@@ -377,7 +377,7 @@ function announceReady() {
 // a folder or a path. "timeout" is the local no-ack branch, not an intake
 // reason; main never sends it.
 const INTAKE_COPY = Object.freeze({
-  unsupported: "That file type is not a game file. Choose a .nes, .a78, .bin, .gb, .gbc, .sms, .gg, .md, .gen, .ngc, .ngp or .gnmv file.",
+  unsupported: "That file type is not a game file. Choose a .nes, .a78, .bin, .gb, .gbc, .sms, .gg, .md, .gen, .pce, .ngc, .ngp or .gnmv file.",
   "not-file": "That is not a game file. Choose a file, not a folder or device.",
   "too-large": "That game file is too large to open (over 64 MiB).",
   empty: "That game file is empty.",
@@ -540,7 +540,7 @@ async function injectFile({ name, bytes }) {
 // extension allow-list and the predicate's dotfile handling. The extension is
 // checked before arrayBuffer, so an unsupported drop is refused without reading.
 const MAX_BYTES = 64 * 1024 * 1024;
-const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen", ".ngc", ".ngp", ".gnmv"]);
+const SUPPORTED_EXTENSIONS = Object.freeze([".nes", ".a78", ".bin", ".gb", ".gbc", ".sms", ".gg", ".md", ".gen", ".pce", ".ngc", ".ngp", ".gnmv"]);
 
 // Match intake.cjs's isSupportedName, which uses path.extname: a single leading
 // dot with no other dot (".nes") has no extension and is unsupported, while
@@ -629,7 +629,7 @@ function installDragDrop() {
 // when its id and name are strings and its system is one of the two; any path
 // field is dropped, never forwarded. The page requests the list and opens by
 // id, so a path never enters the renderer.
-const RECENTS_SYSTEMS = Object.freeze(["a78", "nes", "gb", "gbc", "sms", "gg", "md", "ngpc", "neogeo"]);
+const RECENTS_SYSTEMS = Object.freeze(["a78", "nes", "gb", "gbc", "sms", "gg", "md", "pce", "ngpc", "neogeo"]);
 const RECENTS_MAX = 50;
 const RECENTS_STATUS_REASONS = new Set(["missing", "changed"]);
 
@@ -723,7 +723,7 @@ function installRecents() {
 // operations: roots, list, addFolder, removeRoot and open. Every result is
 // rebuilt field by field, so a path field can never be forwarded.
 const HOME_KINDS = Object.freeze(["folder", "file"]);
-const HOME_SYSTEMS = Object.freeze(["nes", "a78", "gb", "gbc", "sms", "gg", "md", "ngpc", "neogeo"]);
+const HOME_SYSTEMS = Object.freeze(["nes", "a78", "gb", "gbc", "sms", "gg", "md", "pce", "ngpc", "neogeo"]);
 const HOME_REASONS = Object.freeze([
   "missing",
   "changed",

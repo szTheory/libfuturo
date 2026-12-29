@@ -30,6 +30,7 @@ export const MAX_BYTES = Object.freeze({
   a78: 1048704,
   gb: 8 * 1024 * 1024, gbc: 8 * 1024 * 1024, sms: 1049088, gg: 1049088,
   md: 4 * 1024 * 1024,
+  pce: 1024 * 1024,
   // A GSPK package: 16-byte header, 64 KiB Color BIOS and up to a 4 MiB cart.
   ngpc: 4259856,
   // The Glueyneo Star Catch bundle exactly; no other Neo Geo content is accepted.

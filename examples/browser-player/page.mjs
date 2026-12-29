@@ -10,7 +10,7 @@ localize(document);
 const find = selector => document.querySelector(selector);
 const input = find("#file");
 // Systems whose core only some builds include, by the extensions they open.
-const OPTIONAL_EXTENSIONS = { ".gb": "gb", ".gbc": "gbc", ".sms": "sms", ".gg": "gg", ".md": "md",
+const OPTIONAL_EXTENSIONS = { ".gb": "gb", ".gbc": "gbc", ".sms": "sms", ".gg": "gg", ".md": "md", ".pce": "pce",
   ".gen": "md", ".ngc": "ngpc", ".ngp": "ngpc", ".gnmv": "neogeo" };
 const status = find("#status");
 const launcher = find(".launcher");
@@ -601,6 +601,7 @@ const NEUTRAL_SCREEN_LABEL = t("Game screen");
 const SCREEN_LABELS = {
   a78: t("Atari 7800 game screen"),
   nes: t("NES game screen"), gb: "Game Boy", gbc: "Game Boy Color", sms: "Master System", gg: "Game Gear", md: "Mega Drive",
+  pce: "PC Engine",
   ngpc: "Neo Geo Pocket Color", neogeo: "Neo Geo",
 };
 // The 1x picture each system can need in CSS pixels: the wider of its TV shape
@@ -616,6 +617,7 @@ const HELP = {
   a78: t("Arrows move. Z or Space: button 1. X: button 2. Enter: Reset. Right Shift: Select. P: Pause. M: Mute. Esc: Menu."),
   sms: t("Arrows move. Z or Space: button 1. X: button 2. Enter: Pause. P: Pause. M: Mute. Esc: Menu."),
   md: t("Arrows move. Z, X, C: A, B, C. Enter: Start. P: Pause. M: Mute. Esc: Menu."),
+  pce: t("Arrows move. Z or Space: I. X: II. Enter: Run. Right Shift: Select. P: Pause. M: Mute. Esc: Menu."),
   gg: t("Arrows move. Z or Space: button 1. X: button 2. Enter: Start. P: Pause. M: Mute. Esc: Menu."),
   gb: t("Arrows move. Z or Space: A. X: B. Enter: Start. Right Shift: Select. P: Pause. M: Mute. Esc: Menu."),
   gbc: t("Arrows move. Z or Space: A. X: B. Enter: Start. Right Shift: Select. P: Pause. M: Mute. Esc: Menu."),
@@ -733,7 +735,7 @@ function renderGameControls(system = systemName, game = fileName) {
   const labels = inputLabels(pad);
   const switchPro = name === "Switch Pro Controller";
   const mapping = systems[system].pad;
-  const title = game.replace(/\.(nes|a78|bin|gbc?|sms|gg|md|gen|ngc|ngp|gnmv)$/i, "").replace(/(?:\s*\([^()]*\))+$/, "").trim();
+  const title = game.replace(/\.(nes|a78|bin|gbc?|sms|gg|md|gen|pce|ngc|ngp|gnmv)$/i, "").replace(/(?:\s*\([^()]*\))+$/, "").trim();
   const asteroids = system === "a78" && /^asteroids$/i.test(title);
   const lolo = system === "nes" && /^adventures of lolo$/i.test(title);
   const guide = find("#game-controls-map");
@@ -811,8 +813,9 @@ function renderGameControls(system = systemName, game = fileName) {
   } else {
     add(["↑", "↓", "←", "→"], t("Move"), "dpad");
     const actions = {
-      a: lolo ? t("Magic shot or power") : ["nes", "gb", "gbc", "ngpc"].includes(system) ? "A" : t("Button 1"),
-      b: ["nes", "gb", "gbc", "ngpc"].includes(system) ? "B" : t("Button 2"),
+      a: lolo ? t("Magic shot or power") : ["nes", "gb", "gbc", "ngpc"].includes(system) ? "A"
+        : system === "pce" ? "I" : t("Button 1"),
+      b: ["nes", "gb", "gbc", "ngpc"].includes(system) ? "B" : system === "pce" ? "II" : t("Button 2"),
     };
     for (const index of [0, 1]) {
       if (lolo && mapping[index] === "b") continue;
@@ -822,7 +825,7 @@ function renderGameControls(system = systemName, game = fileName) {
   if (!["sms", "gg", "md", "ngpc"].includes(system)) {
     add([labels[8]], system === "neogeo" ? t("Coin") : lolo ? t("Give up") : "Select");
   }
-  add([labels[9]], system === "sms" ? t("Pause") : system === "ngpc" ? "Option" : system !== "a78" ? "Start" : t("Reset"));
+  add([labels[9]], system === "sms" ? t("Pause") : system === "ngpc" ? "Option" : system === "pce" ? "Run" : system !== "a78" ? "Start" : t("Reset"));
   const homeLabel = homeButtonLabel(name);
   add([homeLabel], t("Open or close the menu"), homeLabel === "Home" ? "home" : null);
   if (pad?.id === "Nintendo Switch 2 Pro Controller") add(["C"], t("Mute"));
@@ -860,7 +863,7 @@ const isLoaded = () => !parked && ["playing", "paused", "suspended"].includes(la
 
 // The machine's label and its own mark, shared by the rail, the recents rows
 // and the host contract.
-const systemLabelOf = system => (system === "neogeo" ? "Neo Geo" : system === "ngpc" ? "Neo Geo Pocket Color" : system === "md" ? "Mega Drive" : system === "sms" ? "Master System" : system === "gg" ? "Game Gear" : system === "gb" ? "Game Boy" : system === "gbc" ? "Game Boy Color" : system === "nes" ? "NES" : system === "a78" ? "Atari 7800" : t("Game"));
+const systemLabelOf = system => (system === "neogeo" ? "Neo Geo" : system === "ngpc" ? "Neo Geo Pocket Color" : system === "md" ? "Mega Drive" : system === "sms" ? "Master System" : system === "gg" ? "Game Gear" : system === "pce" ? "PC Engine" : system === "gb" ? "Game Boy" : system === "gbc" ? "Game Boy Color" : system === "nes" ? "NES" : system === "a78" ? "Atari 7800" : t("Game"));
 const systemGlyph = system => glyph("system-" + system) ?? glyph("cartridge");
 
 // Once a game runs, the picture is the page: the rail and the deck float over
@@ -889,7 +892,7 @@ function message({ state, code, detail, audioBlocked, system }) {
   if (state === "loading") return t("Loading game...");
   if (state === "playing") {
     if (audioBlocked) return t("Playing without sound. Select Turn on sound.");
-    if (["gb", "gbc", "sms", "gg", "md", "ngpc", "neogeo"].includes(system)) return t`Playing ${systemLabelOf(system)}.`;
+    if (["gb", "gbc", "sms", "gg", "md", "pce", "ngpc", "neogeo"].includes(system)) return t`Playing ${systemLabelOf(system)}.`;
     return (system ?? systemName) === "nes"
       ? t("Playing your NES game.")
       : t("Playing your Atari 7800 game.");
@@ -3550,7 +3553,7 @@ function updateGameInfo(target) {
   updateFavoriteButtons(favoriteKey(target));
   const title = target === menuOptions ? gameLabel.textContent : target.querySelector(".recents-name, .home-row-name").textContent;
   // The heading is the game's name; the dump's bracketed tags read as facts.
-  const fullName = title.replace(/\.(nes|a78|gbc?|sms|gg|md|gen|ngc|ngp|gnmv)$/i, "");
+  const fullName = title.replace(/\.(nes|a78|gbc?|sms|gg|md|gen|pce|ngc|ngp|gnmv)$/i, "");
   const tags = [...(target.dataset.gameName ?? fullName).matchAll(/\(([^()]+)\)/g)].map(match => match[1]);
   gameOptions.querySelector("h2").textContent = fullName.replace(/(?:\s*\([^()]*\))+$/, "").trim() || fullName;
   const facts = gameOptions.querySelector(".game-facts");
@@ -3763,7 +3766,7 @@ let attractFile = null;
 let attractId = null;
 // The preview frame takes the picture's own shape, so there are no bars round
 // it. These stand in until the first frame says what the shape is.
-const ATTRACT_RATIOS = { nes: 1.265, gb: 10 / 9, gbc: 10 / 9 };
+const ATTRACT_RATIOS = { nes: 1.265, gb: 10 / 9, gbc: 10 / 9, pce: 128 / 105 };
 const attractShape = ratio => gameOptions.style.setProperty("--preview-ratio", String(ratio));
 const attractScreen = find("#preview-screen");
 // The running preview fills the window; the same input, or Back, returns.
@@ -3865,7 +3868,7 @@ function attractQueue(item) {
   attractStop();
   attractItem = item;
   attractSoundLabel();
-  if (!item.id || !window.lfPreview || !["nes", "a78", "gb", "gbc", "sms", "gg", "md"].includes(item.system)) return;
+  if (!item.id || !window.lfPreview || !["nes", "a78", "gb", "gbc", "sms", "gg", "md", "pce"].includes(item.system)) return;
   const run = attractRun;
   // The screen holds its place, box in the corner, while the game starts.
   attractStage.hidden = false;
@@ -3876,7 +3879,7 @@ function attractQueue(item) {
   attractTimer = setTimeout(async () => {
     const game = await window.lfPreview(item.id).catch(() => null);
     if (run !== attractRun) return;
-    if (!game || !/\.(nes|a78|gbc?|sms|gg|md|gen)$/i.test(game.name)) return attractStop();
+    if (!game || !/\.(nes|a78|gbc?|sms|gg|md|gen|pce)$/i.test(game.name)) return attractStop();
     try {
       attractPlayer = createPlayer(attractScreen, {
         cropNes: true,

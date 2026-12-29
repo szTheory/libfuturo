@@ -1,0 +1,63 @@
+name: PC Engine module
+
+# The player release carries DuoSpool's published TurboGrafx-16 and PC Engine
+# HuCard module. This fetches it by its pinned digest and checks that it behaves
+# as the player expects, with its authored test cards. No firmware or games.
+
+on:
+  pull_request:
+    paths:
+      - "examples/browser-player/**"
+      - "scripts/build-web-duospool.sh"
+      - "scripts/check-duospool-module.mjs"
+      - "scripts/fp"
+      - "scripts/fp-run.mjs"
+      - "tests/web-module/pce.test.mjs"
+      - "tests/web-module/fake-dom.mjs"
+      - "tests/web-module/fake-glue/**"
+      - "tests/web-module/fixtures.mjs"
+      - ".github/workflows/pce-module.yml"
+  push:
+    branches: [main]
+    paths:
+      - "examples/browser-player/**"
+      - "scripts/build-web-duospool.sh"
+      - "scripts/check-duospool-module.mjs"
+      - "scripts/fp"
+      - "scripts/fp-run.mjs"
+      - "tests/web-module/pce.test.mjs"
+      - "tests/web-module/fake-dom.mjs"
+      - "tests/web-module/fake-glue/**"
+      - "tests/web-module/fixtures.mjs"
+      - ".github/workflows/pce-module.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pce-module:
+    name: Fetch and check the PC Engine module
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: false
+      - name: Set up Node.js
+        uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6 # v4.0.4
+        with:
+          node-version: 24
+      - name: Prepare the module from the public DuoSpool release
+        run: bash scripts/build-web-duospool.sh build/duospool-web
+      - name: Check the published provider headlessly
+        run: node scripts/check-duospool-module.mjs build/duospool-check
+      - name: Check play and refusals in the player
+        env:
+          LF_PCE_MODULE: build/duospool-web
+        run: node --test --test-timeout=120000 --test-force-exit tests/web-module/pce.test.mjs

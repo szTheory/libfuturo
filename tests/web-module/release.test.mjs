@@ -46,7 +46,7 @@ test("the shipped manifest covers every file with a matching digest", async t =>
   }
 
   // The pinned core identities, including the four play configurations.
-  const [a78, nes, ngpc, gb, sms] = manifest.cores;
+  const [a78, nes, ngpc, gb, sms, pce] = manifest.cores;
   assert.equal(a78.core, "muhtari");
   assert.equal(a78.version, "0.18.2");
   assert.equal(a78.sourceRevision, "9a16023de2c5445653d877c4af3ca4ed051c451b");
@@ -88,6 +88,12 @@ test("the shipped manifest covers every file with a matching digest", async t =>
   assert.deepEqual(sms.profiles, ["sms-ntsc-v1", "gg-ntsc-v1"]);
   assert.deepEqual(sms.configurations, ["sms2-export-ntsc-fm-off", "gg-export-ntsc-native-fm-off"]);
 
+  assert.equal(pce.core, "duospool");
+  assert.equal(pce.version, "v1.24-preview.2");
+  assert.equal(pce.sourceRevision, "19beeed9e7dda6fa48be9b0bbf682ccf59c95b4d");
+  assert.deepEqual(pce.profiles, ["duospool-pce-hucard-2btn-v1"]);
+  assert.deepEqual(pce.configurations, ["duospool-hucard-default", "duospool-hucard-pc-engine"]);
+
   // Exactly one file carries the worker role; boot.mjs resolves it by role.
   const workers = manifest.files.filter(file => file.role === "worker");
   assert.equal(workers.length, 1, "the manifest must name exactly one worker role");
@@ -101,7 +107,7 @@ test("the release ships its notices and a meta CSP", async t => {
   if (!existsSync(MANIFEST)) return t.skip(MISSING);
   const notice = await readFile(join(DIST, "NOTICE.md"), "utf8");
   for (const name of ["libfuturo", "Muhtari", "Nesturbator", "GeoSatchel", "GabbaBoy", "Cogmaster",
-    "emu2413", "TMS9918A", "Emscripten", "musl", "compiler-rt", "palette"]) {
+    "DuoSpool", "LLVM", "emu2413", "TMS9918A", "Emscripten", "musl", "compiler-rt", "palette"]) {
     assert.match(notice, new RegExp(name, "i"), name);
   }
   const license = await readFile(join(DIST, "LICENSE"), "utf8");
@@ -250,7 +256,8 @@ test("a clean copy with digested names resolves every file", async t => {
     copied.files.forEach((file, index) => {
       const originalFile = original.files[index];
       assert.equal(file.role, originalFile.role);
-      if (file.role === "entry" || file.role === "hosted") {
+      // The PC Engine module imports its two parts by name, so those stay too.
+      if (["entry", "hosted", "pce-candidate", "pce-facade"].includes(file.role)) {
         assert.equal(file.name, originalFile.name);
       } else {
         assert.ok(file.name.includes(file.sha256.slice(0, 16)), file.name);
