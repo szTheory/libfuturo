@@ -3716,3 +3716,4 @@ body #game-options .game-actions #game-favorite:is(:focus, :focus-visible) > svg
 @media (max-height: 700px) {
   .recents-list.all-games { grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); }
 }
+#game-options .game-actions .button { text-align: start; }

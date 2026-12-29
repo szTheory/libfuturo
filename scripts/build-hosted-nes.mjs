@@ -10,7 +10,7 @@ const digest = data => createHash("sha256").update(data).digest("hex");
 const source = new URL("../examples/browser-player/", import.meta.url);
 const manifest = JSON.parse(readFileSync(join(core, "manifest.json")));
 const nes = manifest.cores.find(entry => entry.core === "nesturbator");
-if (nes?.sourceRevision !== "19556cf174d65aee0793b61d188b3ae3e6a25ba3" || nes.behaviorRevision !== 26) {
+if (nes?.sourceRevision !== "8e5eea24386821d6f9d64197fb11a2be4189f6ed" || nes.behaviorRevision !== 31) {
   throw new Error("Expected Nesturbator 0.1.55");
 }
 const files = [];

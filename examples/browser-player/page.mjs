@@ -4094,8 +4094,14 @@ function navigateGameOptions(action) {
   // The pictures sit below the buttons: down enters them, left and right pick
   // one, up returns to Play.
   const thumbs = gameOptions.querySelector(".game-thumbs");
+  const speaker = find("#attract-sound");
+  if (document.activeElement === speaker) {
+    if (action === "down") return (thumbs.children[galleryIndex] ?? gamePlay).focus();
+    if (action === "right" || action === "up") return gamePlay.focus();
+    if (action === "left") return;
+  }
   if (!zoomed && document.activeElement.closest(".game-gallery")) {
-    if (action === "up") return gamePlay.focus();
+    if (action === "up") return speaker.checkVisibility() ? speaker.focus() : gamePlay.focus();
     if (action === "down") return;
     if ((action === "left" || action === "right") && galleryMedia.length > 1) {
       moveGallery(action === "left" ? -1 : 1);
@@ -6492,6 +6498,8 @@ try {
     }
     const direction = ["up", "down", "left", "right"].find(key => actions[key]);
     const action = pressed ?? (now >= nextMove ? direction : null);
+    // A controller counts as somebody listening, too.
+    if (action) attractAwake();
     held.clear();
     for (const key of Object.keys(actions)) if (actions[key]) held.add(key);
     if (adjustingVolume) {
