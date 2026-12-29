@@ -210,10 +210,11 @@ digests); it never creates, modifies or deletes the old database, and it writes 
 new record only at the next commit. The NES path has no legacy row.
 
 NES support: the shipped player accepts `.nes` files by the iNES or NES 2.0
-header, plays them through `libfuturo-nes` (Nesturbator v0.1.38) at 256x240
-RGB24 and 39375000/655171 frames per second with 8:7 pixels, and maps the D-pad,
-A, B, Select and Start. PAL and unsupported cartridges are refused with a
-specific reason. Reset is a power cycle: it reloads the same cartridge bytes and
+header, plays them through `libfuturo-nes` (Nesturbator v0.1.55) at 256x240
+RGB24 with 8:7 pixels, and maps the D-pad, A, B, Select and Start. NTSC runs at
+39375000/655171 frames per second. A cartridge whose header or file name says
+Europe or PAL runs as PAL. Unsupported cartridges are refused with a specific
+reason. Reset is a power cycle: it reloads the same cartridge bytes and
 restores the game's save before the new instance advances.
 
 The shipped 7800 player runs Muhtari 0.18.2 through four play configurations:
@@ -273,7 +274,9 @@ build, profile and configuration, so a state from another game or build is
 refused before the core is called. No state loads on its own, and a state never
 replaces the game's own battery save or its history.
 
-NES (Nesturbator 0.1.38) captures and restores a real state. Atari 7800
+NES (Nesturbator 0.1.55) captures and restores a real state. A state belongs to
+the build that captured it, so states from an earlier NES core are refused and
+left as they are; battery saves carry over. Atari 7800
 (Muhtari 0.18.2) returns unsupported for snapshot size in the shipped play
 configurations, so the menu says "Save states aren't available for this game."
 and the game keeps running. Master System and Game Gear offer no save states;

@@ -498,9 +498,10 @@ if(LIBFUTURO_BUILD_WEB)
     set(_libfuturo_web_forbidden_core_pattern "[Nn]esturbator")
     set(_libfuturo_web_forbidden_core_name "Nesturbator")
   else()
-    set(LIBFUTURO_WEB_PROFILE_IDS "nesturbator-ntsc-v1")
-    set(LIBFUTURO_WEB_CONFIGURATION_IDS "nesturbator-default")
-    set(LIBFUTURO_WEB_BEHAVIOR_REVISION "26")
+    set(LIBFUTURO_WEB_PROFILE_IDS "nesturbator-ntsc-v1;nesturbator-pal-v1")
+    set(LIBFUTURO_WEB_CONFIGURATION_IDS
+      "nesturbator-default;nesturbator-default")
+    set(LIBFUTURO_WEB_BEHAVIOR_REVISION "31")
     set(_libfuturo_web_core_version "${_nesturbator_verified_version}")
     set(_libfuturo_web_core_api_revision "1")
     set(_libfuturo_web_core_source_revision "${_nesturbator_verified_revision}")
@@ -515,6 +516,7 @@ if(LIBFUTURO_BUILD_WEB)
     set(_libfuturo_web_definitions
       LF_WEB_BUILD=1
       LF_HAS_NESTURBATOR=1
+      LF_WEB_NES_REGIONS=1
       "LF_NESTURBATOR_SOURCE_REVISION=\"${_nesturbator_verified_revision}\"")
     set(_libfuturo_web_forbidden_core_pattern "[Mm]uhtari")
     set(_libfuturo_web_forbidden_core_name "Muhtari")

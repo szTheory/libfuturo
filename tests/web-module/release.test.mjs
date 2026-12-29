@@ -61,12 +61,12 @@ test("the shipped manifest covers every file with a matching digest", async t =>
     assert.ok(a78.configurations.includes(id), id);
   }
   assert.equal(nes.core, "nesturbator");
-  assert.equal(nes.version, "0.1.38");
-  assert.equal(nes.sourceRevision, "19556cf174d65aee0793b61d188b3ae3e6a25ba3");
+  assert.equal(nes.version, "0.1.55");
+  assert.equal(nes.sourceRevision, "8e5eea24386821d6f9d64197fb11a2be4189f6ed");
   assert.equal(nes.apiRevision, 1);
-  assert.equal(nes.behaviorRevision, 26);
-  assert.deepEqual(nes.profiles, ["nesturbator-ntsc-v1"]);
-  assert.deepEqual(nes.configurations, ["nesturbator-default"]);
+  assert.equal(nes.behaviorRevision, 31);
+  assert.deepEqual(nes.profiles, ["nesturbator-ntsc-v1", "nesturbator-pal-v1"]);
+  assert.deepEqual(nes.configurations, ["nesturbator-default", "nesturbator-default"]);
   assert.equal(ngpc.core, "geosatchel");
   assert.equal(ngpc.version, "0.23.1");
   assert.equal(ngpc.sourceRevision, "4af406df89ce94f452360de1f8052b84606d5432");

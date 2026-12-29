@@ -11,7 +11,7 @@ const source = new URL("../examples/browser-player/", import.meta.url);
 const manifest = JSON.parse(readFileSync(join(core, "manifest.json")));
 const nes = manifest.cores.find(entry => entry.core === "nesturbator");
 if (nes?.sourceRevision !== "19556cf174d65aee0793b61d188b3ae3e6a25ba3" || nes.behaviorRevision !== 26) {
-  throw new Error("Expected Nesturbator 0.1.38");
+  throw new Error("Expected Nesturbator 0.1.55");
 }
 const files = [];
 mkdirSync(output);

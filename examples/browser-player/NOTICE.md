@@ -243,10 +243,10 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE
 USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## Nesturbator 0.1.38
+## Nesturbator 0.1.55
 
-The NES core is Nesturbator 0.1.38, source revision
-`19556cf174d65aee0793b61d188b3ae3e6a25ba3`, MIT licensed. Its third-party
+The NES core is Nesturbator 0.1.55, source revision
+`8e5eea24386821d6f9d64197fb11a2be4189f6ed`, MIT licensed. Its third-party
 notices follow the licence text.
 
 ### Nesturbator licence
@@ -366,6 +366,8 @@ Test ROMs for the mapper 1, 2, 3, 4 and 7 boards, unmodified, under `tests/roms/
   - `M2_P128K_CR8K_V.nes` SHA-256 c7e83755bd9adbb7c705ea9f29535442af7390444632f9f824fcf4c00632069b
   - `M3_P32K_C32K_H.nes` SHA-256 499891c6d8c7a1e7631bdc601d9d624938842735f92fe1fda7b19ef9fae514b7
   - `M7_P128K_CR8K.nes` SHA-256 4aa0050f36ae17e17701506821e5147df5b843bcdf2827468fa9c66e4b7ac1ba
+  - `M11_P64K_C64K_V.nes` SHA-256 ce96c35263788dec062aed329d951b351415a48bd1681cd7c6eb7328a342c321
+  - `M66_P64K_C16K_V.nes` SHA-256 e62c4e897063fbf71e5bd3901dfb39fe04082150d0fb9291cc6756e08a688496
   - `M1_P512K_CR8K_S32K.nes` SHA-256 7db5b5191ce842d44a5a8cb132a58d7116741053d4bd0f8a5def832be80e655a
   - `M1_P128K_CR8K.nes` SHA-256 0595f0896d71d6e54ad19b00a2cdfb6d1665e3166167a06935c5971105ed5793
   - `M1_P128K_C32K_W8K.nes` SHA-256 3d330d32bb45d41ce6c9666b80f580ff2912444b44f833ee89d062794abdfe32
@@ -469,6 +471,7 @@ The ROM and this notice are excluded from the published component archives and
 installed package. If a downstream distribution includes the DABG ROM, this
 project requires that it carry the same notice. This repository has not edited
 or otherwise changed any downstream distribution.
+
 
 ## GeoSatchel 0.23.1
 
@@ -1359,11 +1362,6 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
 CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
-## Local development core updates
-
-Nesturbator 0.1.55 uses revision `8e5eea24386821d6f9d64197fb11a2be4189f6ed`.
-The Nesturbator license and third-party notices above apply to this version.
 
 ## Genewhip 0.9.1 (optional development core)
 

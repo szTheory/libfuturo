@@ -40,22 +40,23 @@ if(LFWEB_CORE STREQUAL "a7800")
 elseif(LFWEB_CORE STREQUAL "nes")
   if(NOT TARGET libfuturo::web OR
      NOT libfuturo_web_CORE STREQUAL "nesturbator" OR
-     NOT libfuturo_web_CORE_VERSION STREQUAL "0.1.38" OR
+     NOT libfuturo_web_CORE_VERSION STREQUAL "0.1.55" OR
      NOT libfuturo_web_CORE_API_REVISION STREQUAL "1" OR
      NOT libfuturo_web_CORE_ABI_REVISION STREQUAL "1" OR
-     NOT libfuturo_web_CORE_BEHAVIOR_REVISION STREQUAL "26" OR
+     NOT libfuturo_web_CORE_BEHAVIOR_REVISION STREQUAL "31" OR
      NOT libfuturo_web_CORE_SOURCE_REVISION STREQUAL
-         "19556cf174d65aee0793b61d188b3ae3e6a25ba3" OR
-     NOT "nesturbator-ntsc-v1" IN_LIST libfuturo_web_PROFILE_IDS)
+         "8e5eea24386821d6f9d64197fb11a2be4189f6ed" OR
+     NOT "nesturbator-ntsc-v1" IN_LIST libfuturo_web_PROFILE_IDS OR
+     NOT "nesturbator-pal-v1" IN_LIST libfuturo_web_PROFILE_IDS)
     message(FATAL_ERROR
-      "installed browser package is not the exact Nesturbator 0.1.38 player tuple")
+      "installed browser package is not the exact Nesturbator 0.1.55 player tuple")
   endif()
   set(_lfweb_target libfuturo_nes)
   set(_lfweb_output libfuturo-nes)
   set(_lfweb_export_name createLibFuturoNes)
   set(_lfweb_profile_id "nesturbator-ntsc-v1")
   set(_lfweb_configuration_id "nesturbator-default")
-  set(_lfweb_core_version "0.1.38")
+  set(_lfweb_core_version "0.1.55")
 else()
   message(FATAL_ERROR "LFWEB_CORE must be exactly a7800 or nes")
 endif()
