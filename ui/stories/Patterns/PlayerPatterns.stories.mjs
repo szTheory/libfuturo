@@ -359,7 +359,8 @@ const seedForeignState = async (page, cartridge) => {
     contentSha256: await hexOf(win, cartridge),
     system: "nes",
     buildId: "storybook-fake-old",
-    profileId: "",
+    // Another build and another profile: nothing can carry this one over.
+    profileId: "storybook-other-profile",
     configurationId: "",
     slot: "foreign-state",
     capturedAt: "2026-01-02T03:04:05.000Z",
