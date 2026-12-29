@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build the browser player and its pinned cores (Muhtari, Nesturbator,
-# GeoSatchel and GabbaBoy, pinned Emscripten), serve it on loopback and open it
-# in Google Chrome.
+# GeoSatchel, GabbaBoy and Cogmaster, pinned Emscripten), serve it on loopback
+# and open it in Google Chrome.
 #   scripts/play-web.sh [--no-open | --build-only]
 set -euo pipefail
 
@@ -37,8 +37,8 @@ SOURCE_REVISION="$(git -C "$ROOT_DIR" rev-parse HEAD)"
 readonly SOURCE_REVISION
 mkdir -p "$WORK_DIR"
 
-# Remove only the container this run created. The third and fourth cores' builds
-# remove their own when they are told to stop.
+# Remove only the container this run created. The third, fourth and fifth cores'
+# builds remove their own when they are told to stop.
 client=''
 module_build=''
 cleanup() {
@@ -181,6 +181,14 @@ module_build=$!
 wait "$module_build"
 module_build=''
 cp "$GB_DIR/libfuturo-gb.mjs" "$GB_DIR/libfuturo-gb.wasm" "$WORK_DIR/dist/"
+
+# Fifth core: Master System and Game Gear, from Cogmaster's public tag.
+SMS_DIR="$WORK_DIR/cogmaster"
+bash "$ROOT_DIR/scripts/build-web-cogmaster.sh" "$SMS_DIR" &
+module_build=$!
+wait "$module_build"
+module_build=''
+cp "$SMS_DIR/libfuturo-sms.mjs" "$SMS_DIR/libfuturo-sms.wasm" "$WORK_DIR/dist/"
 
 trap - EXIT INT TERM
 cleanup

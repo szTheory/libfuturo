@@ -183,15 +183,15 @@ static BOOL lf_identity_tuple_is_allowed(NSString *profileID,
       mediaExtent == LFHostBatterySaveDMGExtent) {
     return YES;
   }
-  if ([profileID isEqualToString:@"cogmaster-sms-ntsc-v1"] &&
+  if ([profileID isEqualToString:@"sms-ntsc-v1"] &&
       [configurationID isEqualToString:@"sms2-export-ntsc-fm-off"] &&
-      [mediaIdentity isEqualToString:@"cogmaster-sms-sega-sram-v1"] &&
+      [mediaIdentity isEqualToString:@"sms-sega-sram-v1"] &&
       mediaExtent == 32768U) {
     return YES;
   }
-  if ([profileID isEqualToString:@"cogmaster-gg-ntsc-v1"] &&
+  if ([profileID isEqualToString:@"gg-ntsc-v1"] &&
       [configurationID isEqualToString:@"gg-export-ntsc-native-fm-off"] &&
-      [mediaIdentity isEqualToString:@"cogmaster-gg-sega-eeprom-v1"] &&
+      [mediaIdentity isEqualToString:@"gg-sega-eeprom-v1"] &&
       mediaExtent == 128U) {
     return YES;
   }

@@ -350,12 +350,12 @@ static NSUInteger lf_battery_save_extent_for_profile(
     return LFHostBatterySaveDMGExtent;
   }
   if (kind == LFHostProfileKindSMS &&
-      [profileID isEqualToString:@"cogmaster-sms-ntsc-v1"] &&
+      [profileID isEqualToString:@"sms-ntsc-v1"] &&
       [configurationID isEqualToString:@"sms2-export-ntsc-fm-off"]) {
     return 32768U;
   }
   if (kind == LFHostProfileKindGameGear &&
-      [profileID isEqualToString:@"cogmaster-gg-ntsc-v1"] &&
+      [profileID isEqualToString:@"gg-ntsc-v1"] &&
       [configurationID isEqualToString:@"gg-export-ntsc-native-fm-off"]) {
     return 128U;
   }
@@ -437,11 +437,11 @@ typedef struct LFHostCoreWaveProfileContract {
 } LFHostCoreWaveProfileContract;
 
 static const LFHostCoreWaveProfileContract kLFHostCoreWaveContracts[] = {
-    {LFHostProfileKindSMS, "cogmaster-sms-ntsc-v1", "cogmaster",
+    {LFHostProfileKindSMS, "sms-ntsc-v1", "cogmaster",
      "sms2-export-ntsc-fm-off", UINT32_C(0x0003F3F3), 1U, LF_VIDEO_RGB24,
      256U, 192U, 3U, 48000U, 1U, 1U, LF_AUDIO_S16_NATIVE,
      LF_AUDIO_INTERLEAVED, 802U, 1640625U, 27379U, (size_t)1049088U},
-    {LFHostProfileKindGameGear, "cogmaster-gg-ntsc-v1", "cogmaster",
+    {LFHostProfileKindGameGear, "gg-ntsc-v1", "cogmaster",
      "gg-export-ntsc-native-fm-off", UINT32_C(0x000200F3), 1U,
      LF_VIDEO_RGB24, 160U, 144U, 3U, 48000U, 1U, 2U,
      LF_AUDIO_S16_NATIVE, LF_AUDIO_INTERLEAVED, 1604U, 1640625U, 27379U,
@@ -926,9 +926,9 @@ static NSString *lf_host_diagnostics_profile_identity(const lf_profile *profile)
     case LFHostProfileKindA78:
       return @"muhtari-ntsc-v1";
     case LFHostProfileKindSMS:
-      return @"cogmaster-sms-ntsc-v1";
+      return @"sms-ntsc-v1";
     case LFHostProfileKindGameGear:
-      return @"cogmaster-gg-ntsc-v1";
+      return @"gg-ntsc-v1";
     case LFHostProfileKindGenesis:
       return @"genewhip-ntsc-v1";
 #if defined(LF_HOST_TWENTYSIXHUNDO)

@@ -141,7 +141,7 @@ if [[ "${1:-}" == --consumer-stage ]]; then
   if ! grep -Eq '100% tests passed(, 0 tests failed)? out of 5' \
       "$scratch/consumer-ctest.log" ||
      ! grep -Fq \
-      'cogmaster_gg: profile=cogmaster-gg-ntsc-v1 crop=160x144 stereo=start-guest result=pass' \
+      'cogmaster_gg: profile=gg-ntsc-v1 crop=160x144 stereo=start-guest result=pass' \
       "$scratch/consumer-ctest.log" ||
      ! grep -Fq \
       'cogmaster_gg: video,PCM,Start oracle mutations rejected result=pass' \
@@ -555,6 +555,6 @@ if [[ -r "$scratch/consumer-report.txt" ]]; then
 fi
 cat "$report_tmp"
 printf 'cogmaster_sms_relocated: source=public consumer=relocated denial=verified mutations=complete result=pass\n'
-printf 'cogmaster_gg_installed: package=relocated profile=cogmaster-gg-ntsc-v1 crop=160x144 stereo=interleaved Start=guest oracle=pass denial=verified result=pass\n'
+printf 'cogmaster_gg_installed: package=relocated profile=gg-ntsc-v1 crop=160x144 stereo=interleaved Start=guest oracle=pass denial=verified result=pass\n'
 printf 'cogmaster_gg_eeprom: verified 128-byte EEPROM fresh=1 restored=2 disabled-write=preserved result=pass\n'
 printf 'cogmaster_battery_installed: package=relocated fixture=cogmaster-v0.22.0-battery.sms bytes=65536 sram=32768 children=5 unique-pids=pass failed-replacement=97-byte prior=preserved recovery=pass denial=verified result=pass\n'

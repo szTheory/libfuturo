@@ -13,8 +13,8 @@ selected ROM contents and private paths out of the bundle and diagnostics.
 | --- | --- | --- |
 | Atari 7800 | `.a78` | `muhtari-ntsc-v1` |
 | Game Boy | `.gb`, `.gbc` | `gb-dmg-v1` |
-| Master System | `.sms` | `cogmaster-sms-ntsc-v1` |
-| Game Gear | `.gg` | `cogmaster-gg-ntsc-v1` |
+| Master System | `.sms` | `sms-ntsc-v1` |
+| Game Gear | `.gg` | `gg-ntsc-v1` |
 | Genesis | `.md`, `.gen`, `.bin` | `genewhip-ntsc-v1` |
 
 Suffix matching is case-insensitive. The chosen profile checks the file before

@@ -5,7 +5,7 @@
 // and lets this module import the save rules at load time.
 
 const AUDIO_RATE = 48000; // both supported cores produce 48 kHz mono
-const MODULE_VERSION = "0.9.0"; // the LibFuturo browser module, recorded as provenance
+const MODULE_VERSION = "0.10.0"; // the LibFuturo browser module, recorded as provenance
 const AUDIO_WAKE_MS = 250; // a resume() still pending after this has failed
 // The teardown bound for the final exact copy and shutdown: a wedged worker
 // cannot hang destroy() past this window (D-05).
@@ -84,7 +84,7 @@ for (const name of ["sms", "gg"]) {
     ...SYSTEMS.nes, glue: "libfuturo-sms.mjs", maxBytes: 1049088,
     mediaMaxBytes: gameGear ? 128 : 32768, magic: null,
     profiles: { ntsc: {
-      profile: "cogmaster-" + name + "-ntsc-v1",
+      profile: name + "-ntsc-v1",
       play: gameGear ? "gg-export-ntsc-native-fm-off" : "sms2-export-ntsc-fm-off",
     } },
     bits: { ...SYSTEMS.nes.bits, start: 1 << 17, select: 0 },

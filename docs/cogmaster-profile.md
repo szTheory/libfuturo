@@ -2,7 +2,7 @@
 
 LibFuturo exposes one narrowly qualified Cogmaster configuration:
 
-- Profile: `cogmaster-sms-ntsc-v1`
+- Profile: `sms-ntsc-v1`
 - Configuration: `sms2-export-ntsc-fm-off`
 - Machine: SMS II, export region, NTSC video, FM audio expansion disabled
 - Input sampling: once at the start of each frame advance
@@ -18,6 +18,37 @@ second. Output is fixed to the full 256 × 192 frame. The adapter stages video
 and audio and publishes them only after the core returns the expected full
 frame and valid audio. Unsupported core output is refused without exposing a
 partial frame.
+
+## Identifier names
+
+Profile and save-format identifiers start with `sms-` and `gg-`: they name the
+machine, so a later change of core does not strand stored saves. `core_id` still
+reports `cogmaster`, the core that runs them. Development builds before the first
+player release used `cogmaster-*` identifiers. A battery save stored in one of
+those formats is refused and left unchanged.
+
+## In the player
+
+The browser player's release build and the desktop app built on it carry Master
+System and Game Gear as one module, built by
+[`scripts/build-web-cogmaster.sh`](../scripts/build-web-cogmaster.sh) from
+Cogmaster v0.44.1 (`ce0bbf73fff659c30f5f651fee43f42b46245302`). The native
+packages keep their own v0.31.0 pin, and the installed-package sections of this
+guide describe that pin. In the player, Game Gear audio is averaged to mono and
+neither system offers save states or rewind.
+
+Saves are kept for two cartridge kinds only, and only when the core's cartridge
+table recognizes the image:
+
+| System | Kept | Not kept yet |
+| --- | --- | --- |
+| Master System | 32 KiB battery RAM | 8 KiB battery RAM, the more common size |
+| Game Gear | 128-byte EEPROM | battery RAM of any size |
+
+For a cartridge whose save is not kept, the player says the game does not save
+your progress. A save made inside such a game is lost when you leave it. An
+image the table does not know, such as a modified or homebrew one, keeps no
+save either.
 
 ## Input mapping
 
@@ -97,7 +128,7 @@ The pinned inputs are recorded in
 
 ## Game Gear profile
 
-The second qualified configuration is `cogmaster-gg-ntsc-v1`, with default
+The second qualified configuration is `gg-ntsc-v1`, with default
 configuration `gg-export-ntsc-native-fm-off`. It selects the export NTSC Game
 Gear mode with native FM disabled. The public image is RGB24 at 160 × 144,
 cropped from field coordinates (48, 24) in a 256 × 192 field. Input is sampled
@@ -121,7 +152,7 @@ SDK.
 ## Qualified SMS battery media
 
 For the classified Sega battery board in the SMS II profile, the public media
-identity is `cogmaster-sms-sega-sram-v1` and its exact extent is 32,768 bytes.
+identity is `sms-sega-sram-v1` and its exact extent is 32,768 bytes.
 The adapter exposes it only when both the pinned core's probe and live battery
 report identify the supported board and exact extent. An unclassified image
 and unsupported persistence geometry return `LF_UNSUPPORTED` for media copy
@@ -185,7 +216,7 @@ runner removes and verifies removal of its unique scratch directory.
 For Game Gear, the adapter exposes persistent media only when the pinned
 Cogmaster classifier confirms a Sega EEPROM with supported battery geometry
 and an exact 128-byte live extent. The stable public identity is
-`cogmaster-gg-sega-eeprom-v1`. Unclassified cartridges, other boards,
+`gg-sega-eeprom-v1`. Unclassified cartridges, other boards,
 unsupported geometry, and unexpected extents return `LF_UNSUPPORTED` for
 media copy or import. The profile-level media capability query remains
 available before load. `lf_profile.media_extent_bytes` is always zero for this

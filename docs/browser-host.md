@@ -276,7 +276,9 @@ replaces the game's own battery save or its history.
 NES (Nesturbator 0.1.38) captures and restores a real state. Atari 7800
 (Muhtari 0.18.2) returns unsupported for snapshot size in the shipped play
 configurations, so the menu says "Save states aren't available for this game."
-and the game keeps running. State storage is IndexedDB under the app origin and
+and the game keeps running. Master System and Game Gear offer no save states;
+which of their battery saves are kept is in the [Master System and Game Gear
+guide](cogmaster-profile.md#in-the-player). State storage is IndexedDB under the app origin and
 is best effort: the browser can clear it, and the page does not request
 persistent storage.
 
@@ -286,7 +288,7 @@ machine-snapshot workflow; this section describes the shipped player only.
 ## Shipped player and release folder
 
 The shipped player is one JavaScript interface for NES, Atari 7800, Game Boy,
-Game Boy Color and Neo Geo Pocket Color. The page
+Game Boy Color, Master System, Game Gear and Neo Geo Pocket Color. The page
 never displays the chosen file's name, path or bytes; it names the detected
 system and keeps the export filename local to the download.
 

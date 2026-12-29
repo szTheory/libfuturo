@@ -9,7 +9,7 @@
 int main(void) {
   lf_instance *instance = NULL;
   const lf_status status =
-      lf_create("cogmaster-sms-ntsc-v1", NULL, &instance);
+      lf_create("sms-ntsc-v1", NULL, &instance);
   if (status != LF_UNSUPPORTED || instance != NULL) {
     (void)lf_destroy(&instance);
     (void)fprintf(stderr,

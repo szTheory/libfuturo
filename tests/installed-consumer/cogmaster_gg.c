@@ -30,7 +30,7 @@
 #define GG_ACTIVE_VIDEO_BYTES ((size_t)GG_WIDTH * (size_t)GG_HEIGHT * 3U)
 #define GG_EEPROM_ROM_BYTES ((size_t)65536U)
 #define GG_EEPROM_MEDIA_BYTES ((size_t)128U)
-#define GG_EEPROM_IDENTITY "cogmaster-gg-sega-eeprom-v1"
+#define GG_EEPROM_IDENTITY "gg-sega-eeprom-v1"
 
 typedef enum gg_oracle_mutation {
   GG_MUTATION_NONE = 0,
@@ -407,25 +407,25 @@ static int run_consumer(gg_oracle_mutation mutation) {
              sizeof(rom_digest)) != 0) {
     return fail_exit("fixture SHA-256 mismatch");
   }
-  if (lf_get_profile("cogmaster-gg-ntsc-v1", NULL, &default_profile) !=
+  if (lf_get_profile("gg-ntsc-v1", NULL, &default_profile) !=
           LF_OK ||
-      lf_get_profile("cogmaster-gg-ntsc-v1",
+      lf_get_profile("gg-ntsc-v1",
                       "gg-export-ntsc-native-fm-off", &explicit_profile) !=
           LF_OK ||
-      !profile_matches(&default_profile, "cogmaster-gg-ntsc-v1",
+      !profile_matches(&default_profile, "gg-ntsc-v1",
                        "gg-export-ntsc-native-fm-off") ||
-      !profile_matches(&explicit_profile, "cogmaster-gg-ntsc-v1",
+      !profile_matches(&explicit_profile, "gg-ntsc-v1",
                        "gg-export-ntsc-native-fm-off")) {
     return fail_exit("default or explicit profile metadata mismatch");
   }
-  if (lf_get_profile("cogmaster-gg-ntsc-v1", "sms2-export-ntsc-fm-off",
+  if (lf_get_profile("gg-ntsc-v1", "sms2-export-ntsc-fm-off",
                      &mismatched_profile) != LF_UNSUPPORTED ||
       mismatched_profile.profile_id != NULL) {
     return fail_exit("mismatched configuration was not refused");
   }
-  if (lf_create("cogmaster-gg-ntsc-v1", NULL, &instance) != LF_OK ||
+  if (lf_create("gg-ntsc-v1", NULL, &instance) != LF_OK ||
       instance == NULL ||
-      lf_create("cogmaster-gg-ntsc-v1", NULL, &twin) != LF_OK ||
+      lf_create("gg-ntsc-v1", NULL, &twin) != LF_OK ||
       twin == NULL) {
     (void)lf_destroy(&instance);
     (void)lf_destroy(&twin);
@@ -534,7 +534,7 @@ static int run_consumer(gg_oracle_mutation mutation) {
       lf_destroy(&twin) != LF_OK || twin != NULL) {
     return fail_exit("instance destroy failed");
   }
-  (void)puts("cogmaster_gg: profile=cogmaster-gg-ntsc-v1 crop=160x144 "
+  (void)puts("cogmaster_gg: profile=gg-ntsc-v1 crop=160x144 "
              "stereo=start-guest result=pass");
   return EXIT_SUCCESS;
 }
@@ -554,14 +554,14 @@ static int run_input_controls(void) {
       lf_build_cogmaster_gg_input_fixture(rom, sizeof(rom));
 
   if (rom_size != sizeof(rom) ||
-      lf_create("cogmaster-gg-ntsc-v1", NULL, &instance) != LF_OK ||
+      lf_create("gg-ntsc-v1", NULL, &instance) != LF_OK ||
       instance == NULL ||
       !load_fixture(instance, rom, rom_size,
                     "gg-export-ntsc-native-fm-off") ||
-      lf_get_profile("cogmaster-gg-ntsc-v1",
+      lf_get_profile("gg-ntsc-v1",
                      "gg-export-ntsc-native-fm-off", &profile) != LF_OK ||
       profile.media_extent_bytes != 0U ||
-      lf_get_capability("cogmaster-gg-ntsc-v1",
+      lf_get_capability("gg-ntsc-v1",
                         "gg-export-ntsc-native-fm-off",
                         LF_CAP_IN_MEMORY_MEDIA_COPY, &mediaCapability) !=
           LF_OK ||
@@ -581,7 +581,7 @@ static int run_input_controls(void) {
     memset(mediaSource, UINT8_C(0x55), sizeof(mediaSource));
     if (lf_copy_media(instance, no_media, sizeof(no_media), &mediaInfo) !=
             LF_UNSUPPORTED ||
-        lf_import_media(instance, "cogmaster-gg-sega-eeprom-v1", mediaSource,
+        lf_import_media(instance, "gg-sega-eeprom-v1", mediaSource,
                         sizeof(mediaSource)) != LF_UNSUPPORTED ||
         mediaInfo.struct_size != sizeof(mediaInfo) ||
         strcmp(mediaInfo.identity, "unchanged-unclassified-media") != 0 ||
@@ -692,9 +692,9 @@ static int run_eeprom_contract(const char *fixture_path) {
     (void)fail("verified EEPROM fixture file or digest failed");
     goto cleanup;
   }
-  if (lf_create("cogmaster-gg-ntsc-v1", NULL, &fresh_instance) != LF_OK ||
+  if (lf_create("gg-ntsc-v1", NULL, &fresh_instance) != LF_OK ||
       fresh_instance == NULL ||
-      lf_create("cogmaster-gg-ntsc-v1", NULL, &restored_instance) != LF_OK ||
+      lf_create("gg-ntsc-v1", NULL, &restored_instance) != LF_OK ||
       restored_instance == NULL) {
     (void)fail("EEPROM instance creation failed");
     goto cleanup;
