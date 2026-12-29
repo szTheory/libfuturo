@@ -8,7 +8,7 @@
 // limited sandboxed process object.
 
 const { contextBridge, ipcRenderer } = require("electron");
-const language = process.argv?.find(arg => /^--lf-locale=(fr|de|en)$/.test(arg));
+const language = process.argv?.find(arg => /^--lf-locale=(fr|de|it|es|en)$/.test(arg));
 if (language) contextBridge.exposeInMainWorld("lfLocale", language.slice(12));
 // App and OS versions for the player's copyable error report.
 const host = process.argv?.find(arg => arg.startsWith("--lf-host="));
@@ -919,6 +919,8 @@ function installHome() {
     }
     return images;
   };
+  contextBridge.exposeInMainWorld("lfPreview", id => ipcRenderer.invoke("lf:preview-game", String(id)));
+  contextBridge.exposeInMainWorld("lfPreviewPlayed", id => ipcRenderer.invoke("lf:preview-played", String(id)));
   contextBridge.exposeInMainWorld("lfHome", Object.freeze({
     roots, list, addFolder, removeRoot, open, browse, artwork,
   }));

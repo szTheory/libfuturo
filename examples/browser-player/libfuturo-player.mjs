@@ -614,6 +614,7 @@ export function createPlayer(canvas, {
       case "stopped": {
         cachedProvenance = null;
         fail("stopped");
+        retireHost();
         return;
       }
     }
@@ -915,6 +916,18 @@ export function createPlayer(canvas, {
     watchRatio();
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
+  }
+
+  // A crashed core takes its worker and audio path with it: the next load starts
+  // both afresh instead of reusing anything the failure touched.
+  function retireHost() {
+    host?.terminate();
+    host?.close();
+    host = null;
+    hostPromise = null;
+    pendingHost = null;
+    audio?.context.close().catch(() => {});
+    audio = null;
   }
 
   function stopLoop() {

@@ -207,7 +207,7 @@ async function openGateWindow() {
 function readLanguageChoice(file) {
   try {
     const { language } = JSON.parse(require("node:fs").readFileSync(file, "utf8"));
-    return ["en", "fr", "de"].includes(language) ? language : null;
+    return ["en", "fr", "de", "it", "es"].includes(language) ? language : null;
   } catch { return null; }
 }
 
@@ -541,7 +541,17 @@ function run() {
     // crash so a file that arrives during the gap is queued again and flushed by
     // the next ready instead of being sent to a page that is not ready and lost.
     win.webContents.on("did-start-navigation", intake.resetOnNavigation);
-    win.webContents.on("render-process-gone", () => intake.reset());
+    // Supervisor for the page itself: reload after a crash, at most three times a
+    // minute so a page that cannot start does not loop.
+    let reloads = [];
+    win.webContents.on("render-process-gone", (_event, details) => {
+      intake.reset();
+      if (details?.reason === "clean-exit" || win.isDestroyed()) return;
+      reloads = reloads.filter(at => Date.now() - at < 60_000);
+      if (reloads.length >= 3) return;
+      reloads.push(Date.now());
+      setTimeout(() => { if (!win.isDestroyed()) win.webContents.reload(); }, 250);
+    });
     const openGameDialogAction = () => openGameDialog({
       win,
       showOpenDialog: (target, options) => dialog.showOpenDialog(target, options),
@@ -696,7 +706,7 @@ function run() {
     buildAppMenu();
     attachGameMenuIpc();
     ipcMain.on("lf:language", (event, value) => {
-      if (!isAuthorizedEvent(event, win) || !["system", "en", "fr", "de"].includes(value)) return;
+      if (!isAuthorizedEvent(event, win) || !["system", "en", "fr", "de", "it", "es"].includes(value)) return;
       const next = value === "system" ? null : value;
       if (next === chosenLanguage) return;
       chosenLanguage = next;
@@ -729,6 +739,32 @@ function run() {
       if (!entry) return null;
       return enrich.artwork(entry, details === true).catch(() => null);
     });
+    // The preview reads a library or recent game by id. The path stays here, so
+    // that Play from the preview can still be recorded in recents.
+    const previewed = new Map();
+    ipcMain.handle("lf:preview-game", async (event, id) => {
+      if (!isAuthorizedEvent(event, win)) return null;
+      const fs = require("node:fs/promises");
+      let game = null;
+      const read = async file => {
+        if ((await fs.stat(file)).size > 8 * 1024 * 1024) return { ok: false };
+        const bytes = await fs.readFile(file);
+        const name = require("node:path").basename(file);
+        const hash = kind => require("node:crypto").createHash(kind).update(bytes).digest("hex");
+        previewed.set(id, { path: file, name, size: bytes.length,
+          contentSha256: hash("sha256"), catalogHash: hash("sha1") });
+        game = { name, bytes };
+        return { ok: true };
+      };
+      await home.openFile(id, { openPath: read }).catch(() => null);
+      if (!game) await recents.open(id, { openPath: read }).catch(() => null);
+      return game;
+    });
+    ipcMain.handle("lf:preview-played", (event, id) => {
+      if (!isAuthorizedEvent(event, win) || !previewed.has(id)) return false;
+      recents.record(previewed.get(id));
+      return true;
+    });
     ipcMain.handle("lf:sync-metadata", async (event, id) => {
       if (!isAuthorizedEvent(event, win) || typeof id !== "string") return false;
       const entry = recents.metadataEntries().find(item => item.id === id);
@@ -756,6 +792,8 @@ function run() {
     win.once("closed", () => {
       ipcMain.removeHandler("lf:discovery-art");
       ipcMain.removeHandler("lf:sync-metadata");
+      ipcMain.removeHandler("lf:preview-game");
+      ipcMain.removeHandler("lf:preview-played");
       ipcMain.removeHandler("lf:read-preview-clip");
       ipcMain.removeHandler("lf:preview-clip");
       ipcMain.removeHandler("lf:clear-clips");

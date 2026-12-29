@@ -264,6 +264,13 @@
       </button>
     </div>
     <div class="launcher-options">
+      <div id="library-art" role="group" aria-labelledby="library-art-label" hidden>
+        <strong id="library-art-label">Box art and details</strong>
+        <progress id="library-art-progress" max="1" value="0" aria-labelledby="library-art-label"></progress>
+        <span id="library-art-status" class="meta"></span>
+        <span id="library-art-current" class="meta"></span>
+        <span id="library-art-found" class="meta"></span>
+      </div>
       <div id="appearance" role="group" aria-labelledby="appearance-label">
         <strong id="appearance-label">Appearance</strong>
         <div class="theme-options">
@@ -286,6 +293,8 @@
           <button type="button" class="button" data-language="en" lang="en" aria-pressed="false">English (US)</button>
           <button type="button" class="button" data-language="fr" lang="fr" aria-pressed="false">Français</button>
           <button type="button" class="button" data-language="de" lang="de" aria-pressed="false">Deutsch</button>
+          <button type="button" class="button" data-language="it" lang="it" aria-pressed="false">Italiano</button>
+          <button type="button" class="button" data-language="es" lang="es" aria-pressed="false">Español (España)</button>
         </div>
         <span id="language-hint" class="meta" hidden>Close the game to change the language.</span>
       </div>
@@ -513,18 +522,24 @@
   <dialog id="game-options" aria-labelledby="game-options-title">
     <div class="game-options-layout">
       <button class="button game-options-back" type="button"><kbd aria-hidden="true" hidden>B</kbd><span>Done</span></button>
+      <p id="spotlight-head" hidden></p>
       <div class="game-gallery">
+        <div id="preview-stage" hidden><canvas id="preview-screen" tabindex="-1" aria-hidden="true"></canvas><img id="preview-still" alt="" hidden></div>
         <button class="game-art" type="button" aria-label="View artwork" aria-pressed="false"></button>
         <button type="button" class="gallery-step" data-step="-1" data-icon="chevron-down" aria-label="Previous preview" hidden></button>
         <button type="button" class="gallery-step" data-step="1" data-icon="chevron-down" aria-label="Next preview" hidden></button>
+        <div class="game-thumbs" role="group" aria-label="Pictures" hidden></div>
       </div>
       <section class="game-info">
         <div class="game-platform"></div>
         <h2 id="game-options-title"></h2>
+        <ul class="game-facts" hidden></ul>
         <p class="game-description"></p>
         <div class="game-actions">
-          <button id="game-favorite" type="button" class="button" data-icon="star" aria-pressed="false">Favorite</button>
           <button type="button" class="button primary" data-icon="play" autofocus><span>Play</span></button>
+          <button id="spotlight-previous" type="button" class="button" data-icon="arrow-left" hidden>Previous</button>
+          <button id="spotlight-next" type="button" class="button" data-icon="arrow-left" hidden>Next</button>
+          <button id="game-favorite" type="button" class="button" data-icon="star" aria-pressed="false">Favorite</button>
           <button type="button" class="button" data-icon="launcher-controller" data-view="controls">Controls</button>
           <button type="button" class="button" data-icon="sliders" data-view="settings">Game settings</button>
           <button id="sync-metadata" type="button" class="button" data-icon="sync" aria-live="polite" hidden>Sync metadata</button>
@@ -654,6 +669,7 @@
               <span id="menu-session" class="menu-session"></span>
               <span id="menu-controller" class="menu-note" hidden></span>
             </div>
+            <ul id="menu-facts" class="game-facts" hidden></ul>
             <p id="menu-description" hidden></p>
             <button id="menu-options" type="button" class="button" aria-haspopup="dialog" aria-label="Game options">
               <kbd aria-hidden="true" hidden>+</kbd><span>Options</span>

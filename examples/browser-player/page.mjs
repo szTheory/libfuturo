@@ -67,6 +67,11 @@ const refusalText = find("#refusal-text");
 const refusalHome = find("#refusal-home");
 const refusalRetry = find("#refusal-retry");
 let retryGame = null;
+// Supervisor: a game that crashes is restarted, but only so often.
+const RESTART_LIMIT = 3;
+const RESTART_WINDOW_MS = 60_000;
+let restarts = [];
+let recovery = null;
 let launchOrigin = null;
 let launchPosition = null;
 let returnPosition = null;
@@ -121,6 +126,27 @@ const REWIND_HOLD = 350;
 let rewindHistory = null;
 let grip = null;
 let rewinding = false;
+
+// Only a game that was already running is restarted: one that fails while
+// loading would fail again.
+function superviseCrash(previousState) {
+  if (!retryGame || (previousState !== "playing" && previousState !== "paused")) return;
+  const now = performance.now();
+  restarts = restarts.filter(at => now - at < RESTART_WINDOW_MS);
+  if (restarts.length >= RESTART_LIMIT) return;
+  restarts.push(now);
+  // Resume a few seconds back, clear of whatever led to the crash. A second
+  // crash starts the game over.
+  const point = restarts.length === 1 ? rewindHistory?.points.findLast(item => now - item.now >= 3000) : null;
+  const { file, options } = retryGame;
+  // Deferred: this runs inside the player's own state callback.
+  setTimeout(() => {
+    if (latest.state !== "error" || retryGame?.file !== file) return;
+    recovery = { point };
+    returnToLauncher();
+    void startLoad(file, options);
+  }, 0);
+}
 
 function clearRewind(available = false) {
   if (transport?.button === rewindButton) {
@@ -1588,6 +1614,11 @@ function renderRecents() {
     const info = document.createElement("span");
     info.className = "recents-info";
     info.append(meta, hint);
+    // The tile's one label: the console's mark, then the name.
+    const mark = glyph("system-" + item.system) ?? glyph("cartridge");
+    const words = document.createElement("span");
+    words.textContent = name.textContent;
+    name.replaceChildren(...[mark, words].filter(Boolean));
     button.append(thumb, name, info);
     updateFavoriteCard(button);
     if (item.active) {
@@ -1659,7 +1690,10 @@ function renderRecents() {
           badge.title = t("Save state");
           const camera = glyph("save-state");
           if (camera) badge.append(camera);
-          badge.append({ fr: "Sauvé", de: "Gespeichert" }[document.documentElement.lang] ?? "Saved");
+          const words = document.createElement("span");
+          words.className = "sr-only";
+          words.textContent = t("Saved");
+          badge.append(words);
           button.append(badge);
           button.setAttribute("aria-label", button.getAttribute("aria-label") + t(", save state available"));
         }
@@ -2986,6 +3020,7 @@ function show(update) {
     recordRecent();
   }
 
+  if (state === "error" && previousState !== "error" && update.detail === "stopped") superviseCrash(previousState);
   if (state === "error") {
     reloading = false;
     showError(message(update));
@@ -3300,7 +3335,16 @@ function openMenu() {
     const preview = capturePreview();
     recordPending = recordPending.then(() => recentsStore.savePreview(digest, preview)).catch(() => null);
   }
-  if (menuTitle) menuTitle.textContent = gameLabel.textContent || t("Paused");
+  // As on the game page: the heading is the name, bracketed tags read as facts.
+  const played = gameLabel.textContent;
+  if (menuTitle) menuTitle.textContent = played.replace(/(?:\s*\([^()]*\))+$/, "").trim() || played || t("Paused");
+  const menuFacts = find("#menu-facts");
+  menuFacts.replaceChildren(...[...played.matchAll(/\(([^()]+)\)/g)].map(match => {
+    const fact = document.createElement("li");
+    fact.textContent = match[1];
+    return fact;
+  }));
+  menuFacts.hidden = !menuFacts.children.length;
   if (menuSession) menuSession.textContent = sessionText();
   menuGameMark.dataset.system = systemName;
   updatePauseArt(currentGameItem());
@@ -3310,6 +3354,8 @@ function openMenu() {
       span.textContent = part;
       return span;
     }));
+    const mark = glyph("system-" + systemName);
+    if (mark) menuGameMeta.prepend(mark);
   }
   menuResume.focus();
 }
@@ -3500,22 +3546,37 @@ function updateGameInfo(target) {
   updateMetadataAction(item);
   updateFavoriteButtons(favoriteKey(target));
   const title = target === menuOptions ? gameLabel.textContent : target.querySelector(".recents-name, .home-row-name").textContent;
-  gameOptions.querySelector("h2").textContent = title.replace(/\.(nes|a78|gbc?|sms|gg|md|gen|ngc|ngp|gnmv)$/i, "");
+  // The heading is the game's name; the dump's bracketed tags read as facts.
+  const fullName = title.replace(/\.(nes|a78|gbc?|sms|gg|md|gen|ngc|ngp|gnmv)$/i, "");
+  const tags = [...(target.dataset.gameName ?? fullName).matchAll(/\(([^()]+)\)/g)].map(match => match[1]);
+  gameOptions.querySelector("h2").textContent = fullName.replace(/(?:\s*\([^()]*\))+$/, "").trim() || fullName;
+  const facts = gameOptions.querySelector(".game-facts");
+  facts.replaceChildren(...tags.map(tag => {
+    const fact = document.createElement("li");
+    fact.textContent = tag;
+    return fact;
+  }));
+  facts.hidden = !tags.length;
   const platform = gameOptions.querySelector(".game-platform");
   platform.textContent = systemLabelOf(target.dataset.gameSystem);
   const consoleArt = glyph("system-" + target.dataset.gameSystem);
   if (consoleArt) platform.prepend(consoleArt);
-  gameOptions.querySelector(".game-description").textContent = item?.description ?? "";
+  gameOptions.querySelector("h2").toggleAttribute("data-loading",
+    "fetching" in target.dataset || metadataJobs.has(item?.id));
+  const description = gameOptions.querySelector(".game-description");
+  description.textContent = item?.description || t("No description for this game yet.");
+  description.toggleAttribute("data-empty", !item?.description);
   const media = cardMedia.get(target);
   const selected = galleryMedia[galleryIndex]?.value;
   galleryMedia = [
-    { value: media?.item.video, label: t("Downloaded video") },
-    { value: media?.item.personal, label: t("Your gameplay") },
     ...(media?.sources ?? []).map(value => ({
       value,
       label: t(value === item?.titleArt ? "Title screen" : value === item?.artwork ? "Box art" : "Screenshot"),
     })),
-  ].filter(entry => entry.value);
+    { value: media?.item.video, label: t("Downloaded video") },
+    { value: media?.item.personal, label: t("Your gameplay") },
+  ].filter(entry => entry.value &&
+    !(gameOptions.hasAttribute("data-live") && entry.value === item?.titleArt));
   const index = galleryMedia.findIndex(entry => entry.value === selected);
   if (index >= 0) galleryIndex = index;
   else galleryIndex = Math.min(galleryIndex, Math.max(0, galleryMedia.length - 1));
@@ -3527,12 +3588,42 @@ function updateGameInfo(target) {
 
 function updateGalleryCount() {
   for (const step of gallerySteps) step.hidden = galleryMedia.length < 2;
+  renderGalleryThumbs();
   const entry = galleryMedia[galleryIndex];
   if (!entry) return;
   const count = gameArt.querySelector(".game-art-count") ?? document.createElement("span");
   count.className = "game-art-count";
   count.textContent = entry.label + " · " + (galleryIndex + 1) + " / " + galleryMedia.length;
   if (!count.parentElement) gameArt.append(count);
+}
+
+function renderGalleryThumbs() {
+  const strip = gameOptions.querySelector(".game-thumbs");
+  strip.hidden = galleryMedia.length < 2;
+  const focusedIndex = [...strip.children].indexOf(document.activeElement);
+  strip.replaceChildren(...(strip.hidden ? [] : galleryMedia.map((entry, index) => {
+    const thumb = document.createElement("button");
+    thumb.type = "button";
+    thumb.className = "game-thumb";
+    thumb.setAttribute("aria-label", entry.label ?? "");
+    thumb.setAttribute("aria-current", String(index === galleryIndex));
+    if (typeof entry.value === "string") {
+      const image = document.createElement("img");
+      image.alt = "";
+      image.src = entry.value;
+      thumb.append(image);
+    } else thumb.append(glyph("play"));
+    thumb.addEventListener("click", () => {
+      if (galleryIndex === index) {
+        if (index === 0 && gameOptions.hasAttribute("data-live")) return attractStage.click();
+        return gameArt.click();
+      }
+      galleryIndex = index;
+      renderGalleryMedia();
+    });
+    return thumb;
+  })));
+  if (focusedIndex >= 0) strip.children[focusedIndex]?.focus();
 }
 
 function moveGallery(delta) {
@@ -3544,15 +3635,27 @@ function moveGallery(delta) {
 function renderGalleryMedia() {
   stopPreviewVideo();
   gameArt.replaceChildren();
-  const entry = galleryMedia[galleryIndex];
+  const zoomed = gameArt.getAttribute("aria-pressed") === "true";
+  // Beside the running preview the box stays put, and the other pictures take
+  // the preview's place. Full screen shows whichever picture is chosen.
+  const beside = gameOptions.hasAttribute("data-live") && !zoomed;
+  const still = find("#preview-still");
+  const chosen = galleryMedia[galleryIndex]?.value;
+  still.hidden = !(beside && galleryIndex > 0 && typeof chosen === "string");
+  if (still.hidden) still.removeAttribute("src");
+  else still.src = chosen;
+  still.parentElement.toggleAttribute("data-still", !still.hidden);
+  const entry = galleryMedia[beside ? 0 : galleryIndex];
   gameArt.disabled = !entry;
   updateGalleryCount();
+  for (const [index, thumb] of [...gameOptions.querySelector(".game-thumbs").children].entries()) {
+    thumb.setAttribute("aria-current", String(index === galleryIndex));
+  }
   if (!entry) {
     const mark = systemGlyph(optionTarget.dataset.gameSystem);
     if (mark) gameArt.append(mark);
     return;
   }
-  const zoomed = gameArt.getAttribute("aria-pressed") === "true";
   const video = entry.value === true || entry.value instanceof Uint8Array;
   if (video && (zoomed || !matchMedia("(prefers-reduced-motion: reduce)").matches)) {
     playClip(gameArt, entry.value === true ? cardMedia.get(optionTarget).item.contentSha256 : entry.value, () => {
@@ -3626,10 +3729,273 @@ function openGameOptions(target) {
   target.focus({ preventScroll: true });
   gameOptions.showModal();
   cycleHighlights(null);
+  if (!fromPause && !active) {
+    attractQueue({ id: target.dataset.entryId ?? target.dataset.recentId ?? media?.item?.id, system: target.dataset.gameSystem });
+  }
   updateGameInfo(target);
   gamePlay.querySelector("span").textContent = t(active ? "Resume" : "Play");
 
   gamePlay.focus();
+}
+
+// The opening screen: one unplayed game at a time, each as its full game page.
+const spotlight = { items: [], index: 0, host: null };
+const spotlightButtons = [find("#spotlight-next"), find("#spotlight-previous")];
+
+function showSpotlightPlace() {
+  const head = find("#spotlight-head");
+  head.hidden = false;
+  head.textContent = t("Discover") + " · " + (spotlight.index + 1) + " / " + spotlight.items.length;
+}
+
+// Attract mode: the game in front runs its own title and demo, with sound. It
+// is a separate player with its own save area, and no controller drives it.
+const attractStage = find("#preview-stage");
+let attractPlayer = null;
+let attractRun = 0;
+let attractTimer = 0;
+let attractLoaded = null;
+let attractFile = null;
+let attractId = null;
+// The preview frame takes the picture's own shape, so there are no bars round
+// it. These stand in until the first frame says what the shape is.
+const ATTRACT_RATIOS = { nes: 1.265, gb: 10 / 9, gbc: 10 / 9 };
+const attractShape = ratio => gameOptions.style.setProperty("--preview-ratio", String(ratio));
+const attractScreen = find("#preview-screen");
+// The running preview fills the window; the same input, or Back, returns.
+const attractFull = on => attractStage.toggleAttribute("data-full", on);
+attractStage.addEventListener("click", () => {
+  if (!find("#preview-still").hidden) return gameArt.click();
+  if (!("loading" in attractStage.dataset)) attractFull(!attractStage.hasAttribute("data-full"));
+});
+new MutationObserver(() => {
+  if (attractPlayer && attractScreen.width && attractScreen.height) attractShape(attractScreen.width / attractScreen.height);
+}).observe(attractScreen, { attributes: true, attributeFilter: ["width", "height"] });
+// Set while Play loads the previewed game behind the still running preview.
+let attractCarry = null;
+
+function attractClose() {
+  attractStop();
+  if (gameOptions.open) gameOptions.close();
+}
+
+// The preview stays on screen, with sound, until the real game is ready.
+function attractPlay() {
+  if (attractCarry) return;
+  attractCarry = { source: attractPlayer, loaded: attractLoaded, id: attractId };
+  void openChosenFile(attractFile);
+}
+
+function attractStop() {
+  attractRun++;
+  clearTimeout(attractTimer);
+  attractPlayer?.destroy();
+  attractPlayer = null;
+  attractLoaded = null;
+  attractStage.hidden = true;
+  delete attractStage.dataset.loading;
+  attractFull(false);
+  gameOptions.removeAttribute("data-live");
+}
+
+async function attractSaveLock(name) {
+  const rules = await import(new URL(files?.saveRules ?? "saves.mjs", document.baseURI).href);
+  return rules.holdSaveLock("preview:" + name);
+}
+
+// Waits a moment, so flicking through games does not start each one.
+function attractQueue(item) {
+  attractStop();
+  if (!item.id || !window.lfPreview || !["nes", "a78", "gb", "gbc", "sms", "gg", "md"].includes(item.system)) return;
+  const run = attractRun;
+  // The screen holds its place, box in the corner, while the game starts.
+  attractStage.hidden = false;
+  attractStage.dataset.loading = "";
+  attractShape(ATTRACT_RATIOS[item.system] ?? 4 / 3);
+  gameOptions.setAttribute("data-live", "");
+  attractTimer = setTimeout(async () => {
+    const game = await window.lfPreview(item.id).catch(() => null);
+    if (run !== attractRun) return;
+    if (!game || !/\.(nes|a78|gbc?|sms|gg|md|gen)$/i.test(game.name)) return attractStop();
+    try {
+      attractPlayer = createPlayer(attractScreen, {
+        cropNes: true,
+        // A crashed preview is simply dropped; the pictures stay.
+        onState: update => { if (update.state === "error" && run === attractRun) setTimeout(attractStop, 0); },
+        assetBase: new URL("./", document.baseURI).href,
+        files,
+        saveNamespace: "libfuturo-preview",
+        legacyIndexedDB: null,
+        saveLock: attractSaveLock,
+        selectPad: () => [],
+        fallbackPad: () => null,
+      });
+      attractPlayer.setMuted(find("#start-muted").getAttribute("aria-checked") === "true");
+      attractFile = new File([game.bytes], game.name);
+      const loaded = await attractPlayer.load(attractFile);
+      if (run !== attractRun) return;
+      attractLoaded = loaded;
+      attractId = item.id;
+      if (attractScreen.width && attractScreen.height) attractShape(attractScreen.width / attractScreen.height);
+      delete attractStage.dataset.loading;
+      if (attractStage.contains(document.activeElement)) gamePlay.focus();
+    } catch {
+      if (run === attractRun) attractStop();
+    }
+  }, 700);
+}
+
+function showSpotlight(index) {
+  const count = spotlight.items.length;
+  spotlight.index = (index + count) % count;
+  const item = spotlight.items[spotlight.index];
+  const card = document.createElement("button");
+  card.type = "button";
+  card.tabIndex = -1;
+  card.dataset.gameSystem = item.system;
+  card.dataset.gameName = item.name;
+  const name = document.createElement("span");
+  name.className = "recents-name";
+  name.textContent = item.name;
+  card.append(name);
+  const sources = () => [item.artwork, item.titleArt, item.screenshot].filter(Boolean);
+  const media = { item, sources: sources(), index: 0 };
+  cardMedia.set(card, media);
+  card.addEventListener("click", () => {
+    attractStop();
+    void window.lfHome.open(item.id).catch(() => null);
+  });
+  spotlight.host.replaceChildren(card);
+  for (const button of spotlightButtons) button.hidden = count < 2;
+  showSpotlightPlace();
+  if (gameOptions.open) {
+    optionTarget = card;
+    galleryMedia = [];
+    galleryIndex = 0;
+    gameArt.setAttribute("aria-pressed", "false");
+    updateGameInfo(card);
+  } else {
+    gameOptions.setAttribute("data-spotlight", "");
+    openGameOptions(card);
+    if (!gameOptions.open) return gameOptions.removeAttribute("data-spotlight");
+    gameBack.querySelector("span").textContent = t("Home");
+  }
+  // The cover first; screenshots and the summary take longer.
+  const fetchArt = details => window.lfHome.artwork(item.id, details).then(art => {
+    if (!art) return;
+    Object.assign(item, art);
+    media.sources = sources();
+    if (gameOptions.open && optionTarget === card) updateGameInfo(card);
+  }).catch(() => {});
+  card.dataset.fetching = "";
+  void fetchArt(false).then(() => fetchArt(true)).finally(() => {
+    delete card.dataset.fetching;
+    if (gameOptions.open && optionTarget === card) updateGameInfo(card);
+  });
+}
+
+// Box art, title screens, screenshots and summaries are fetched for the whole
+// library whenever the app is open. It waits while a game is running, so it
+// never competes with play. Only ids are kept here; the host caches pictures.
+const backfill = { done: 0, total: 0, found: 0, seen: new Set(), onFound: null };
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+// Progress lives in Settings.
+function showBackfill() {
+  const section = find("#library-art");
+  section.hidden = !backfill.total;
+  const running = backfill.done < backfill.total;
+  const bar = find("#library-art-progress");
+  bar.max = backfill.total || 1;
+  bar.value = backfill.done;
+  find("#library-art-status").textContent = (running ? t("Finding box art and details") : t("Library art up to date")) +
+    " · " + backfill.done + " / " + backfill.total;
+  if (!running) find("#library-art-current").textContent = "";
+  find("#library-art-found").textContent = t("Games with pictures") + " · " + backfill.found;
+}
+
+async function scanLibrary() {
+  await home.refresh();
+  const queue = home.getRoots().map(root => [root.id, null]);
+  const games = [];
+  for (let i = 0; i < queue.length && i < 500 && games.length < 20000; i++) {
+    const [root, folder] = queue[i];
+    const result = await window.lfHome.list(root, folder).catch(() => null);
+    if (!result?.ok) continue;
+    for (const entry of result.entries) {
+      if (entry.kind === "folder") queue.push([root, entry.id]);
+      else if (entry.supported && Object.hasOwn(systems, entry.system)) {
+        games.push({ ...entry, name: entry.name.replace(/\.[^.]+$/, "") });
+      }
+    }
+  }
+  for (let i = games.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [games[i], games[j]] = [games[j], games[i]];
+  }
+  return games;
+}
+
+async function runBackfill() {
+  if (!window.lfHome?.artwork) return;
+  for (;;) {
+    const games = await scanLibrary();
+    const pending = games.filter(game => !backfill.seen.has(game.id));
+    backfill.total = games.length;
+    backfill.done = games.length - pending.length;
+    showBackfill();
+    let next = 0;
+    const work = async () => {
+      while (next < pending.length) {
+        if (document.body.dataset.mode !== "launcher") { await sleep(2000); continue; }
+        const game = pending[next++];
+        find("#library-art-current").textContent = game.name;
+        const art = await window.lfHome.artwork(game.id, true).catch(() => null);
+        backfill.done++;
+        // A game with no pictures yet is asked about again on the next pass.
+        if (art && (art.artwork || art.titleArt || art.screenshot)) {
+          backfill.seen.add(game.id);
+          backfill.found++;
+          backfill.onFound?.(game);
+        }
+        showBackfill();
+      }
+    };
+    await Promise.all([work(), work()]);
+    await sleep(10 * 60 * 1000);
+  }
+}
+
+// Suggestions are unplayed games whose pictures are already on this computer.
+function startSpotlight() {
+  if (!window.lfHome?.artwork) return;
+  // Anyone already using the launcher keeps it.
+  let touched = false;
+  let opened = false;
+  const note = () => { touched = true; };
+  for (const type of ["pointerdown", "keydown"]) window.addEventListener(type, note, { once: true, capture: true });
+  spotlight.host = document.createElement("div");
+  spotlight.host.className = "sr-only";
+  spotlight.host.setAttribute("aria-hidden", "true");
+  document.body.append(spotlight.host);
+  backfill.onFound = game => {
+    if (discoveryPlayed().has(discoveryKey(game.system, game.name))) return;
+    spotlight.items.push(game);
+    if (gameOptions.open && gameOptions.hasAttribute("data-spotlight")) {
+      for (const button of spotlightButtons) button.hidden = spotlight.items.length < 2;
+      showSpotlightPlace();
+    }
+    const why = opened ? "opened" : touched ? "touched" : parked ? "parked"
+      : document.body.dataset.mode !== "launcher" ? "playing" : document.querySelector("dialog[open]") ? "dialog" : null;
+    if (why) { document.body.dataset.spotlight = why; return; }
+    try {
+      showSpotlight(spotlight.items.length - 1);
+      opened = gameOptions.open;
+      document.body.dataset.spotlight = opened ? "opened" : "refused";
+    } catch (error) {
+      document.body.dataset.spotlight = String(error?.stack ?? error).slice(0, 300);
+    }
+  };
 }
 
 function navigateGameOptions(action) {
@@ -3645,12 +4011,32 @@ function navigateGameOptions(action) {
     }
     return;
   }
+  if (find("#preview-stage").hasAttribute("data-full")) {
+    if (["confirm", "back", "options", "home"].includes(action)) attractFull(false);
+    return;
+  }
   const zoomed = gameArt.getAttribute("aria-pressed") === "true";
+  // The pictures sit below the buttons: down enters them, left and right pick
+  // one, up returns to Play.
+  const thumbs = gameOptions.querySelector(".game-thumbs");
+  if (!zoomed && document.activeElement.closest(".game-gallery")) {
+    if (action === "up") return gamePlay.focus();
+    if (action === "down") return;
+    if ((action === "left" || action === "right") && galleryMedia.length > 1) {
+      moveGallery(action === "left" ? -1 : 1);
+      thumbs.children[galleryIndex]?.focus();
+      return;
+    }
+  }
   if ((zoomed || document.activeElement.closest(".game-gallery")) && (action === "left" || action === "right")) {
     if (galleryMedia.length > 1) {
       moveGallery(action === "left" ? -1 : 1);
       return;
     }
+  }
+  if (!zoomed && gameOptions.hasAttribute("data-spotlight") && (action === "left" || action === "right")) {
+    showSpotlight(spotlight.index + (action === "left" ? -1 : 1));
+    return;
   }
   if (action === "back" || action === "options" || action === "home") {
     if (zoomed) gameArt.click();
@@ -3658,13 +4044,17 @@ function navigateGameOptions(action) {
   } else if (action === "confirm") {
     document.activeElement.click();
   } else if (!zoomed) {
-    const actions = [...gameOptions.querySelectorAll(".game-actions button:not([hidden])")];
+    const actions = [...gameOptions.querySelectorAll(".game-actions button:not([hidden])")]
+      .filter(button => !gameOptions.hasAttribute("data-spotlight") ||
+        !(spotlightButtons.includes(button) || button === gameFavorite || button.dataset.view));
     const index = actions.indexOf(document.activeElement);
     if (document.activeElement === gameBack && action === "down") return actions[0].focus();
     if (action === "left" && !gameArt.disabled) gameArt.focus();
     if (action === "right") (index >= 0 ? gameBack : actions[0]).focus();
     if (action === "up") (actions[index - 1] ?? actions.at(-1)).focus();
-    if (action === "down") (actions[index + 1] ?? actions[0]).focus();
+    if (action === "down") {
+      (actions[index + 1] ?? (index >= 0 && !thumbs.hidden ? thumbs.children[galleryIndex] : actions[0])).focus();
+    }
   }
 }
 
@@ -4164,6 +4554,10 @@ async function startLoad(file, options) {
   pendingRecord = true;
   clearRewind();
   stateIdentity = null;
+  const carry = attractCarry;
+  attractCarry = null;
+  const recovering = recovery;
+  recovery = null;
   loadedSize = typeof file?.size === "number"
     ? file.size
     : (typeof file?.byteLength === "number" ? file.byteLength : null);
@@ -4175,7 +4569,8 @@ async function startLoad(file, options) {
     buttons.sharp.setAttribute("aria-pressed", sharp);
     player.setSharpPixels(sharp === "true");
     const loaded = await player.load(file, { ...options, startPaused: true });
-    if (!loaded) return;
+    if (!loaded) return attractClose();
+    if (carry) void window.lfPreviewPlayed?.(carry.id);
     applyLoadedIdentity(loaded);
     const fallbackKey = systemName + ":" + fileName.split(/[\/]/).pop().replace(/\.[^.]+$/, "");
     if (loaded?.contentSha256 && gamePreferences(fallbackKey).favorite === true) {
@@ -4189,7 +4584,16 @@ async function startLoad(file, options) {
       player.setSharpPixels(prefs.sharp);
     }
     const identity = stateIdentity;
-    if (prefs.restore !== false && stateStore && stateRules && identity) {
+    let chose = false;
+    if (recovering) {
+      if (recovering.point) {
+        await player.restoreState(recovering.point.bytes, { frame: recovering.point.frame }).catch(() => null);
+        if (identity !== stateIdentity || !player) return;
+      }
+      showStateNote(t(recovering.point
+        ? "The game crashed and was restarted a few seconds back."
+        : "The game crashed and was restarted."), true);
+    } else if (prefs.restore !== false && stateStore && stateRules && identity) {
       const available = await loadStateItems();
       if (identity !== stateIdentity || !player) return;
       const records = [];
@@ -4201,6 +4605,8 @@ async function startLoad(file, options) {
       }
       while (records.length || warning) {
         if (identity !== stateIdentity || !player) return;
+        chose = true;
+        attractClose();
         const choice = await chooseLaunch(records, warning);
         if (identity !== stateIdentity || !player) return;
         if (!choice) return returnToLauncher();
@@ -4213,6 +4619,16 @@ async function startLoad(file, options) {
         warning = t("This state could not be restored.");
       }
     }
+    // Carry on from the preview, unless the player was asked how to start.
+    // A cartridge that keeps its own save is left out: the preview's save memory
+    // is blank, and carrying it over would replace the player's.
+    if (!chose && carry && loaded.persistentMedia === false && carry.loaded.contentSha256 === loaded.contentSha256) {
+      const captured = await carry.source.captureState({ withFrame: true }).catch(() => null);
+      if (identity !== stateIdentity || !player) return;
+      if (captured?.ok) await player.restoreState(captured.bytes, { frame: captured.frame }).catch(() => null);
+      if (identity !== stateIdentity || !player) return;
+    }
+    if (carry) attractClose();
     if (latest.state === "paused") player.resume();
     if (pendingRecord && latest.state === "playing") {
       pendingRecord = false;
@@ -4229,6 +4645,7 @@ async function startLoad(file, options) {
     void probeSnapshotSupport();
   } catch {
     pendingRecord = false;
+    attractClose();
     // onState already shows the reason.
   }
 }
@@ -4359,6 +4776,15 @@ try {
     stopPreviewVideo();
     galleryMedia = [];
     if (!gameDetail.hidden) closeGameDetail();
+    if (gameOptions.hasAttribute("data-spotlight")) {
+      gameOptions.removeAttribute("data-spotlight");
+      attractStop();
+      for (const button of spotlightButtons) button.hidden = true;
+      find("#spotlight-head").hidden = true;
+      gameBack.querySelector("span").textContent = t("Done");
+      spotlight.host.replaceChildren();
+      return;
+    }
     if (optionTarget === menuOptions) {
       if (menuOpen && menuView === "tiles") (optionsReturnFocus ?? menuResume).focus();
       optionsReturnFocus = null;
@@ -4373,7 +4799,10 @@ try {
   });
   detailBack.addEventListener("click", closeGameDetail);
   gameOptions.addEventListener("cancel", event => {
-    if (!gameDetail.hidden) {
+    if (attractStage.hasAttribute("data-full")) {
+      event.preventDefault();
+      attractFull(false);
+    } else if (!gameDetail.hidden) {
       event.preventDefault();
       closeGameDetail();
     }
@@ -4403,6 +4832,9 @@ try {
       gameOptions.close();
       return confirmQuit(true);
     }
+    if (spotlightButtons.includes(action)) {
+      return showSpotlight(spotlight.index + (action === spotlightButtons[0] ? 1 : -1));
+    }
     if (action === gameFavorite) return toggleFavorite(favoriteKey(optionTarget));
     if (action === syncMetadata) {
       if (action.getAttribute("aria-disabled") === "true") return;
@@ -4428,6 +4860,7 @@ try {
       showGameDetail(action.dataset.view);
       return;
     }
+    if (!action.dataset.view && attractLoaded) return attractPlay();
     gameOptions.close();
     if (!action.dataset.view) return optionTarget.click();
     if (!parked || !optionTarget.hasAttribute("data-active-game")) return;
@@ -5698,7 +6131,12 @@ try {
     if (state.launcherSettings) applyLanguage();
     showLauncherScreen(state);
   }
-  discoverButton.addEventListener("click", () => openLauncherScreen({ discover: true }));
+  // Discover is the one-game-at-a-time queue; the grid stands in until a game
+  // with pictures has been found.
+  discoverButton.addEventListener("click", () => {
+    if (spotlight.items.length) showSpotlight(spotlight.index);
+    else openLauncherScreen({ discover: true });
+  });
   shufflePicks.addEventListener("click", shuffleDiscovery);
   find("#first-game").addEventListener("click", () => input.click());
   find("#first-folder").addEventListener("click", () => openLauncherScreen({ folders: true }));
@@ -6112,7 +6550,11 @@ try {
   window.addEventListener("pointerdown", clearPadFocus);
   window.addEventListener("keydown", clearPadFocus);
   home?.start();
-  if (home && window.lfHome?.artwork) setTimeout(() => void warmDiscovery(), 2500);
+  if (home && window.lfHome?.artwork) {
+    startSpotlight();
+    setTimeout(() => void runBackfill().catch(() => {}), 400);
+    setTimeout(() => void warmDiscovery(), 2500);
+  }
   // Reload keeps the current history entry. Restore it without adding a Back step.
   showLauncherScreen(window.history.state, false);
   // Each new renderer subscribes before asking the host for a fresh sample.
