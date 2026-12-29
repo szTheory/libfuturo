@@ -3685,7 +3685,9 @@ body #game-options .game-actions #game-favorite:is(:focus, :focus-visible) > svg
 #game-options[data-live] .game-art:not([aria-pressed="true"]) {
   position: absolute;
   top: -28px;
-  left: calc((100% - min(100%, 75% * var(--preview-ratio, 1.333))) / 2 - 28px);
+  /* Half the box hangs outside the picture, so it hides little of it. Narrow
+     windows have less room before the arrow, so it hangs out less. */
+  left: calc((100% - min(100%, 75% * var(--preview-ratio, 1.333))) / 2 - min(15%, clamp(28px, 15vw - 110px, 96px)));
   z-index: 2;
   width: 30%;
   aspect-ratio: 3 / 4;
